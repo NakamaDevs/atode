@@ -86,8 +86,10 @@ output. A later install keeps both files. It writes `shared/postgres.env` and
 `openssl`, `sudo`, `systemctl`, and `curl` commands, and the deploy output.
 
 **M7-AC5.** Given an upload, when `install-exe.sh` runs, then it loads the
-image archive and refuses to go on when the loaded image ID is not the ID in
-`release.json`. When Postgres already runs, it writes a backup of the `atode` database to
+image archive and refuses to go on when the loaded image ID is not the one
+in `release.env`. Docker on the VM uses the containerd image store, so the
+image ID is the OCI manifest digest. `scripts/image-digest.sh` reads that
+digest from the archive on the Mac, and the release names the image by it. When Postgres already runs, it writes a backup of the `atode` database to
 `shared/backups/before-<release>.dump` first (M7-AC6). Then it
 points `current` at the release, runs `docker compose up`, and waits until
 the API answers on `127.0.0.1:8080`. When a step fails after the switch, it

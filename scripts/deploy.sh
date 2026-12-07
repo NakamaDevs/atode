@@ -23,7 +23,6 @@ commit=$(git rev-parse HEAD)
 scripts/server-image.sh
 release=$(cat build/server/release)
 tag=$(cat build/server/image-tag)
-image_id=$(cat build/server/image-id)
 
 bundle=build/server/bundle
 rm -rf "$bundle"
@@ -31,6 +30,8 @@ mkdir -p "$bundle"
 cp deploy/compose.yaml deploy/install-exe.sh deploy/backup.sh "$bundle/"
 docker save --output "$bundle/image.tar" "$tag"
 gzip -n "$bundle/image.tar"
+# The OCI manifest digest: the image ID after docker load on the VM.
+image_id=$(scripts/image-digest.sh "$bundle/image.tar.gz")
 printf 'ATODE_RELEASE=%s\nATODE_IMAGE=%s\nATODE_IMAGE_ID=%s\n' "$release" "$tag" "$image_id" >"$bundle/release.env"
 printf 'ATODE_IMAGE=%s\n' "$tag" >"$bundle/.env"
 cat >"$bundle/release.json" <<EOF
@@ -47,7 +48,7 @@ echo "Uploading $release to $host"
 # shellcheck disable=SC2029 # $release is expanded here on purpose.
 ssh "$host" "rm -rf atode/incoming/$release && mkdir -p atode/incoming/$release"
 # shellcheck disable=SC2029
-tar -C "$bundle" -cf - . | ssh "$host" "tar -xf - -C atode/incoming/$release"
+COPYFILE_DISABLE=1 tar --no-xattrs -C "$bundle" -cf - . | ssh "$host" "tar -xf - -C atode/incoming/$release"
 # shellcheck disable=SC2029
 ssh "$host" "cd atode/incoming/$release && sh ./install-exe.sh"
 echo "Deployed $release to https://${host%%.*}.exe.xyz (image $image_id)."
