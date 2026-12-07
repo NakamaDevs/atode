@@ -175,7 +175,7 @@ review and post the milestone comment with its evidence table.
       `atode_core`. Endpoints `save` and `list` (cursor pagination).
 - [x] Postgres for development in Docker (OrbStack). Serverpod tests with
       `serverpod_test`.
-- [ ] A single-user API token for now. Multi-tenant auth is a later issue.
+- [x] A single-user API token for now. Multi-tenant auth is a later issue.
 - [ ] Local code review of M4, fixes committed, `verify` passes.
 
 ### M5. Extension sync (release v0.2.0)

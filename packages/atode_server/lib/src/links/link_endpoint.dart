@@ -7,8 +7,11 @@ import '../generated/protocol.dart';
 import 'link_mapping.dart';
 import 'postgres_link_store.dart';
 
-/// Saves links and reads the list feed.
+/// Saves links and reads the list feed. Every call needs the API token.
 class LinkEndpoint extends Endpoint {
+  @override
+  bool get requireLogin => true;
+
   /// The most links one [save] call takes.
   static const maxSaveBatch = 100;
 

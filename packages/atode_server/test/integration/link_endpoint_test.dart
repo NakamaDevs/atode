@@ -17,8 +17,14 @@ Link link(String path, {DateTime? savedAt, String title = ''}) => Link.capture(
 
 LinkData data(String path) => link(path).toData();
 
+/// The endpoint needs the API token; these tests call it as the owner.
+TestSessionBuilder owner(TestSessionBuilder builder) => builder.copyWith(
+  authentication: AuthenticationOverride.authenticationInfo('owner', {}),
+);
+
 void main() {
-  withServerpod('Given the link endpoint', (sessionBuilder, endpoints) {
+  withServerpod('Given the link endpoint', (unauthenticated, endpoints) {
+    final sessionBuilder = owner(unauthenticated);
     Future<List<SaveOutcome>> save(List<Link> links) => endpoints.link.save(
       sessionBuilder,
       [for (final l in links) l.toData()],
@@ -198,7 +204,8 @@ void main() {
   withServerpod(
     'Given overlapping saves',
     rollbackDatabase: RollbackDatabase.disabled,
-    (sessionBuilder, endpoints) {
+    (unauthenticated, endpoints) {
+      final sessionBuilder = owner(unauthenticated);
       tearDown(() async {
         await LinkRow.db.deleteWhere(
           sessionBuilder.build(),
