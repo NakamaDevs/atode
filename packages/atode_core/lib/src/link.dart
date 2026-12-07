@@ -59,6 +59,13 @@ final class Link {
     source: source,
   );
 
+  /// Decodes a link that [toJson] encoded.
+  ///
+  /// Throws [FormatException] when a field is missing or has the wrong type,
+  /// the source is unknown, or a time is not valid.
+  factory Link.fromJson(Map<String, Object?> json) =>
+      throw UnimplementedError('Link.fromJson');
+
   /// The URL as the user saved it.
   final String url;
 
@@ -140,6 +147,9 @@ final class Link {
         archivedAt: archivedAt,
         source: source,
       );
+
+  /// Encodes this link as JSON-compatible values.
+  Map<String, Object?> toJson() => throw UnimplementedError('Link.toJson');
 
   @override
   bool operator ==(Object other) =>
