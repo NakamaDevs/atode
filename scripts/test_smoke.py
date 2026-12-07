@@ -1,0 +1,143 @@
+"""Tests for scripts/smoke.sh (M7-AC9, M7-AC10). Run with `mise run scripts:test`.
+
+The script runs with fake `curl` and `ssh`. The fake curl answers like the
+Atode server: 401 without the right bearer token, and `save` and `list`
+with it. It remembers saved urls in a state file.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TOKEN = "c" * 64
+
+FAKE_CURL = r"""#!/bin/sh
+out=/dev/null data= auth=none
+while [ $# -gt 0 ]; do
+  case $1 in
+    --output) out=$2; shift ;;
+    --data) data=$2; shift ;;
+    --header)
+      case $2 in
+        @*) h=$(cat "${2#@}") ;;
+        *) h=$2 ;;
+      esac
+      case $h in
+        *"Bearer $FAKE_TOKEN"*) auth=good ;;
+        *Bearer*) [ "$auth" = good ] || auth=wrong ;;
+      esac
+      shift ;;
+  esac
+  shift
+done
+echo "curl auth=$auth" >>"$FAKE_LOG"
+if [ "$auth" != good ]; then
+  printf '' >"$out"; printf '%s' "${FAKE_NOAUTH_CODE:-401}"; exit 0
+fi
+case $data in
+  *'"method":"save"'*)
+    url=$(printf '%s' "$data" | sed 's/.*"url":"\([^"]*\)".*/\1/')
+    echo "$url" >>"$FAKE_STATE"
+    printf '[{"__className__":"SaveOutcome","link":{"url":"%s"},"created":true}]' "$url" >"$out" ;;
+  *'"method":"list"'*)
+    links=""
+    if [ "${FAKE_LIST_DROPS:-0}" != 1 ]; then
+      while IFS= read -r u; do links="$links{\"url\":\"$u\"},"; done <"$FAKE_STATE"
+    fi
+    printf '{"links":[%s{"url":"https://other.example/"}],"cursor":"1","hasMore":false}' "$links" >"$out" ;;
+esac
+printf '200'
+"""
+
+FAKE_SSH = r"""#!/bin/sh
+echo "ssh $*" >>"$FAKE_LOG"
+case $* in
+  *atode/shared/api-token*) echo "$FAKE_TOKEN" ;;
+esac
+exit 0
+"""
+
+
+class SmokeTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        for name, body in (("curl", FAKE_CURL), ("ssh", FAKE_SSH)):
+            (self.bin / name).write_text(body, encoding="utf-8")
+            (self.bin / name).chmod(0o755)
+        self.evidence = self.tmp / "evidence"
+        self.evidence.mkdir()
+        self.log = self.tmp / "calls.log"
+        self.state = self.tmp / "state"
+        self.log.touch()
+        self.state.touch()
+
+    def smoke(self, **env: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["sh", str(ROOT / "scripts" / "smoke.sh")],
+            cwd=ROOT,
+            env={
+                "PATH": f"{self.bin}:/usr/bin:/bin",
+                "HOME": str(self.tmp),
+                "ATODE_EVIDENCE_DIR": str(self.evidence),
+                "FAKE_TOKEN": TOKEN,
+                "FAKE_LOG": str(self.log),
+                "FAKE_STATE": str(self.state),
+                **env,
+            },
+            capture_output=True, text=True, check=False, timeout=60,
+        )
+
+    def test_M7_AC9_passes_against_a_server_that_checks_the_token(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        for line in (
+            "PASS list with no token is refused (401)",
+            "PASS list with a wrong token is refused (401)",
+            "PASS save with the token works (200)",
+            "PASS list with the token holds the saved link",
+        ):
+            self.assertIn(line, output)
+        self.assertEqual(result.stdout, output)
+
+    def test_M7_AC9_fails_when_a_call_without_the_token_works(self) -> None:
+        result = self.smoke(FAKE_NOAUTH_CODE="200")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FAIL list with no token", result.stdout)
+
+    def test_M7_AC9_fails_when_list_misses_the_saved_link(self) -> None:
+        result = self.smoke(FAKE_LIST_DROPS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FAIL list with the token holds the saved link", result.stdout)
+
+    def test_M7_AC9_removes_the_smoke_link_afterwards(self) -> None:
+        self.smoke()
+        calls = self.log.read_text()
+        self.assertIn("DELETE FROM link WHERE url LIKE", calls)
+        self.assertIn("https://atode-smoke.example/", calls)
+
+    def test_M7_AC10_never_prints_or_logs_the_token(self) -> None:
+        result = self.smoke()
+        self.assertNotIn(TOKEN, result.stdout + result.stderr)
+        self.assertNotIn(TOKEN, self.log.read_text())
+        self.assertIn("PASS no evidence file holds the token", result.stdout)
+
+    def test_M7_AC10_fails_when_an_evidence_file_holds_the_token(self) -> None:
+        (self.evidence / "leak.txt").write_text(f"oops {TOKEN}\n")
+        result = self.smoke()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FAIL an evidence file holds the token: leak.txt", result.stdout)
+        self.assertNotIn(TOKEN, result.stdout + result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
