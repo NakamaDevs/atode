@@ -23,14 +23,8 @@ jobs:
   verify:
     name: Verify repository
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-    # nakama-workload: server-only
-    runs-on: >-
-      ${{
-        github.event_name == 'pull_request' &&
-        github.event.pull_request.user.login == 'dependabot[bot]' &&
-        'nakama-dependabot-linux-x64' ||
-        'nakama-linux-x64'
-      }}
+    # Atode is public and uses GitHub-hosted runners (owner decision, 2026-12-07).
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:

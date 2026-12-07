@@ -15,6 +15,11 @@ validation and repair missing links without rewriting published history.
 
 ## Atode
 
+- The repository is public. CI runs on GitHub-hosted runners, not on the
+  NakamaDevs self-hosted fleet. The owner decided this on 2026-12-07.
+- Delivery is `solo`: commit and push to `main`. No pull requests. Ship a
+  release of each component as soon as it works.
+
 - Write everything in English: code, comments, folder names, commit messages,
   PRs, Linear issues, and status text.
 - Write human-facing updates with the `write-colleague-notes` skill.
