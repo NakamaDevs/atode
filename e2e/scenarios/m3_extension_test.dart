@@ -201,7 +201,7 @@ void main() {
     await serviceWorkers.startWorker('chrome-extension://$extensionId/');
     worker = await serviceWorker();
     final listening = await worker.evaluate<bool>(
-      '() => chrome.action.onClicked.hasListeners() && '
+      '() => chrome.runtime.onMessage.hasListeners() && '
       'chrome.contextMenus.onClicked.hasListeners()',
     );
     expect(listening, isTrue);

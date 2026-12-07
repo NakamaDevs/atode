@@ -37,11 +37,21 @@ method throws `FormatException` and the store writes nothing. Proof: unit test.
 
 ## Service worker
 
+The worker owns every write. The popup reads `chrome.storage.local` directly,
+but it sends saves and changes to the worker as `chrome.runtime` messages. So
+the store's write queue (M2-AC13) covers every writer.
+
+A toolbar button with a popup never fires `action.onClicked` in MV3. So a
+toolbar click opens the popup, and the popup asks the worker to save the
+current tab. The click grants `activeTab`, so the popup can read the tab's url
+and title. The popup saves only when it opens as the toolbar popup, not when it
+opens as a page in a tab.
+
 **M3-AC4.** Given an `http` or `https` tab, when the user clicks the toolbar
-button, then the worker saves the tab url and title with source
-`chromeExtension`, and the badge on that tab shows `✓` for a new link or `=`
-for a link that was already saved. Proof: E2E through the save hook (M3-AC8),
-and agent-desktop for the real click.
+button, then the popup opens, the worker saves the tab url and title with
+source `chromeExtension`, and the badge on that tab shows `✓` for a new link or
+`=` for a link that was already saved. The popup shows the same result. Proof:
+E2E through the save hook (M3-AC8), and agent-desktop for the real click.
 
 **M3-AC5.** Given any page, when the user picks "Save to Atode" from the
 context menu, then the worker saves the page, as in M3-AC4. On a link, it saves
@@ -53,15 +63,16 @@ agent-desktop for the real menu.
 badge shows `!`. Proof: unit test of the save logic, and E2E.
 
 **M3-AC7.** Given the worker stopped while idle, when Chrome starts it again,
-then the toolbar and menu listeners are registered and a save works. The
+then the message and menu listeners are registered and a save works. The
 worker registers every listener synchronously at the start of `main()`.
 Proof: E2E stops and starts the worker through the Chrome DevTools Protocol,
-checks `hasListener` on both events, and saves again. A restart caused by a
+checks `hasListeners` on `runtime.onMessage` and `contextMenus.onClicked`,
+and saves again. A restart caused by a
 real toolbar event after idle is checked only by hand (not automated).
 
 **M3-AC8.** The worker sets `globalThis.atodeSaveTab(tab)` to the same
-handler the toolbar button uses. `tab` has the `id`, `url`, and `title` that
-the toolbar event gives. Only code inside the worker can call it. The E2E uses
+handler the popup's save message uses. It returns a promise. `tab` has the `id`, `url`, and `title` of
+a Chrome tab. Only code inside the worker can call it. The E2E uses
 it, because puppeteer cannot click the native toolbar, and without a user
 gesture the worker cannot read a tab's url. Proof: E2E.
 
@@ -75,7 +86,8 @@ Proof: E2E.
 **M3-AC10.** Given a row in the popup, when the user picks open, mark read (or
 mark unread), archive, or delete, then the extension opens the url in a new
 tab, toggles `readAt`, hides the link from the list, or removes it from
-storage. Nothing asks for confirmation. Proof: E2E.
+storage. Changes go through the worker. Nothing asks for confirmation. Proof:
+E2E.
 
 ## Build and package
 
