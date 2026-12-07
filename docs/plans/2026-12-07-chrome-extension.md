@@ -189,7 +189,7 @@ review and post the milestone comment with its evidence table.
 - [x] `mise run e2e` passes, including sync. Save its output as evidence.
 - [x] agent-desktop acceptance on macOS for the options page and sync.
 - [x] Local code review of M5, fixes committed, `verify` and `e2e` pass.
-- [ ] CI on the release tag passes. Release `chrome-extension-v0.2.0` with the
+- [x] CI on the release tag passes. Release `chrome-extension-v0.2.0` with the
       zip and the same evidence as v0.1.0.
 
 ## Out of scope here
