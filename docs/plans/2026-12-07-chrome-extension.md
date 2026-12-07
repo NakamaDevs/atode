@@ -164,7 +164,7 @@ review and post the milestone comment with its evidence table.
 - [x] agent-desktop v1.3.1 acceptance script on macOS: toolbar button, context
       menu, popup. Save the snapshots and screenshots as evidence.
 - [x] Local code review of M3, fixes committed, `verify` and `e2e` pass.
-- [ ] CI on the release tag runs `verify` and builds the zip as a final check.
+- [x] CI on the release tag runs `verify` and builds the zip as a final check.
       Release `chrome-extension-v0.1.0` on GitHub with the zip, the E2E output,
       the agent-desktop evidence, the criteria table, and short notes on how to
       load it.
