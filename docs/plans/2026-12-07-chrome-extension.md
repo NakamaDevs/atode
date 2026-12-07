@@ -152,7 +152,7 @@ review and post the milestone comment with its evidence table.
       one entry after two saves.
 - [x] `apps/chrome_extension` with `manifest.json` (MV3, `action`,
       `contextMenus`, `storage`, `tabs`/`activeTab`).
-- [ ] `web/background.dart`: action click and a "Save to Atode" context menu
+- [x] `web/background.dart`: action click and a "Save to Atode" context menu
       save the tab through a `chrome.storage.local` implementation of
       `LinkStore`. Show a badge on success.
 - [ ] Jaspr popup in client mode: recent links, open, mark read, archive,
