@@ -31,8 +31,8 @@ Files live under `/home/exedev/atode`, like the Gakushu exe.dev layout:
 - `releases/<version>-<commit>/` holds one release: the Compose file, the
   image archive, the scripts, and `release.json`. A release is never changed.
 - `current` links to the active release.
-- `shared/` (mode 700) holds what outlives a release: the secrets (mode 600),
-  the backups, and `server.env`.
+- `shared/` (mode 700) holds what outlives a release: the secrets and the
+  env files made from them (mode 600), and the backups.
 - The Postgres data is in the Docker volume `atode_pgdata`.
 
 ## The server image
@@ -40,8 +40,10 @@ Files live under `/home/exedev/atode`, like the Gakushu exe.dev layout:
 **M7-AC1.** Given `deploy/Dockerfile`, then its only base is
 `cgr.dev/chainguard/glibc-dynamic`, pinned by digest, built at least 7 days
 before the digest was pinned. The image holds the Dart AOT binary for
-linux/amd64, `config/production.yaml`, `config/passwords.yaml`, the
-`migrations/` directory, and `lib/src/generated/protocol.yaml`. It runs as
+linux/amd64, `config/production.yaml`, the `migrations/` directory, and
+`lib/src/generated/protocol.yaml`. It does not hold `config/passwords.yaml`,
+so the public test token is not in the image: the server reads its passwords
+from the environment. It runs as
 the non-root user of the base image, and it starts the server in the
 production run mode with `--apply-migrations`. The Dockerfile has no `RUN`
 step, so a build on the Mac needs no emulation. Proof: script test, and the
@@ -60,10 +62,14 @@ as development. The file has no password and no token, and no other server
 and `server`. Postgres uses `cgr.dev/chainguard/postgres`, pinned by digest,
 built at least 7 days before it was pinned. Only the server publishes a port:
 8080 on the VM. Postgres publishes no port and keeps its data in the
-`pgdata` volume. Both services read their secrets from
-`/home/exedev/atode/shared/server.env`, restart unless stopped, and have a
-health check. The server starts only when Postgres is healthy. Proof: script
-test.
+`pgdata` volume. Postgres reads its password from
+`/home/exedev/atode/shared/postgres.env`. The server reads the database
+password and the API token from `/home/exedev/atode/shared/server.env`, so
+the Postgres container never gets the token. Both services restart unless
+stopped. Postgres has a health check, and the server starts only when
+Postgres is healthy. The server image has no shell, so `install-exe.sh`
+checks the API from the VM instead (M7-AC5). The server image comes from
+`ATODE_IMAGE`, which the release's `.env` file sets. Proof: script test.
 
 ## Install on the VM
 
@@ -73,8 +79,8 @@ test.
 `shared/` with mode 700, and it generates the API token and the database
 password with `openssl rand -hex 32` into `shared/api-token` and
 `shared/db-password`, each with mode 600. It never writes either value to its
-output. A later install keeps both files. It writes `shared/server.env` (mode
-600) from them. Proof: script test that runs the script with fake `docker`,
+output. A later install keeps both files. It writes `shared/postgres.env` and
+`shared/server.env` (mode 600) from them. Proof: script test that runs the script with fake `docker`,
 `openssl`, `sudo`, and `systemctl` commands, and the deploy output.
 
 **M7-AC5.** Given an upload, when `install-exe.sh` runs, then it loads the
