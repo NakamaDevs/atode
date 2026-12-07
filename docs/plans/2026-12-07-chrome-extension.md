@@ -137,7 +137,7 @@ review and post the milestone comment with its evidence table.
 - [x] Local code review of M0 and M1, fixes committed, `verify` passes.
 
 ### M2. `atode_sync`
-- [ ] Spec `docs/specs/m2-atode-sync.md`.
+- [x] Spec `docs/specs/m2-atode-sync.md`.
 - [ ] `LinkStore` interface (save, list, update, delete) and an in-memory
       implementation that deduplicates by the core key.
 - [ ] `SyncBackend` interface, no implementation yet.
