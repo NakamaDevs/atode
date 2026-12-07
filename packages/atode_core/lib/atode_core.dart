@@ -5,3 +5,4 @@
 library;
 
 export 'src/link.dart';
+export 'src/normalize_url.dart';

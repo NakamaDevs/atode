@@ -41,6 +41,16 @@ final class Link {
     }
   }
 
+  /// Captures [url] now: trims it and computes its duplicate key.
+  ///
+  /// Throws [FormatException] when [url] is not an absolute http or https URL.
+  factory Link.capture({
+    required String url,
+    required String title,
+    required DateTime savedAt,
+    required LinkSource source,
+  }) => throw UnimplementedError('Link.capture');
+
   /// The URL as the user saved it.
   final String url;
 
