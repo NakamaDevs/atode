@@ -9,6 +9,14 @@ description = "Synthetic rule proving the configured scanner is operational"
 regex = '''NAKAMA_SECRET_SCAN_CANARY_[A-Z0-9]{32}'''
 keywords = ["NAKAMA_SECRET_SCAN_CANARY_"]
 
+# Atode API tokens (M8-AC3): atode_ plus 43 base64url characters, 32 random
+# bytes. scripts/test_gitleaks_rule.py builds a fake one at test time.
+[[rules]]
+id = "atode-api-token"
+description = "Atode API token"
+regex = '''\batode_[A-Za-z0-9_-]{43}(?:[^A-Za-z0-9_-]|$)'''
+keywords = ["atode_"]
+
 # Entire (entire.io) keeps agent session transcripts under refs/entire/*, and
 # the history scan reads every ref. Transcripts list API beta-flag names such
 # as `oauth-2025-04-20`. The generic-api-key rule takes a dated flag name for a

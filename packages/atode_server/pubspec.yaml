@@ -11,6 +11,8 @@ environment:
 dependencies:
   atode_core: any
   atode_sync: any
+  # 3.0.8 was published on 2026-10-26, outside the 7-day quarantine.
+  crypto: 3.0.8
   # 3.4.14 (2026-12-05) is inside the 7-day supply-chain quarantine.
   serverpod: 3.4.13
 

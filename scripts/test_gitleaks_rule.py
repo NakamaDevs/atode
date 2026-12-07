@@ -1,0 +1,51 @@
+"""Tests for the atode-api-token gitleaks rule (M8-AC3).
+
+Run with `mise run scripts:test`. The fake token is built at test time, so
+no token-shaped value is committed. gitleaks reads from stdin only: no git.
+"""
+
+from __future__ import annotations
+
+import base64
+import os
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG = ROOT / ".gitleaks.toml"
+
+
+def scan(text: str) -> int:
+    gitleaks = shutil.which("gitleaks")
+    if gitleaks is None:
+        raise unittest.SkipTest("gitleaks is not on PATH")
+    return subprocess.run(
+        [gitleaks, "stdin", "--config", str(CONFIG), "--redact=100", "--no-banner"],
+        input=text,
+        text=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    ).returncode
+
+
+def fake_token() -> str:
+    body = base64.urlsafe_b64encode(os.urandom(32)).decode().rstrip("=")
+    return "atode" + "_" + body
+
+
+class GitleaksRuleTest(unittest.TestCase):
+    def test_m8_ac3_a_generated_token_is_a_finding(self) -> None:
+        self.assertEqual(scan(f"saved {fake_token()} here\n"), 1)
+
+    def test_m8_ac3_the_prefix_alone_is_not_a_finding(self) -> None:
+        self.assertEqual(scan("The format is atode_ plus 43 characters.\n"), 0)
+
+    def test_m8_ac3_the_rule_is_in_the_config(self) -> None:
+        self.assertIn('id = "atode-api-token"', CONFIG.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()
