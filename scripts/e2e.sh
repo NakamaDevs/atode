@@ -1,13 +1,23 @@
 #!/bin/sh
 # Build the extension and run the local E2E checks in e2e/scenarios.
-# Writes the output to build/evidence/e2e-output.txt for the release.
+# Writes the output, with a header that names the commit, the tools, and the
+# Chrome build, to build/evidence/e2e-output.txt for the release.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 mkdir -p build/evidence
 out=build/evidence/e2e-output.txt
+chrome=${CHROME_EXECUTABLE:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 mise run extension:build
+{
+  echo "Atode E2E run"
+  echo "date:   $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "commit: $(git rev-parse HEAD)$(git diff --quiet HEAD || echo ' (with local changes)')"
+  echo "dart:   $(dart --version 2>&1)"
+  echo "chrome: $("$chrome" --version 2>&1)"
+  echo
+} >"$out"
 set +e
-(cd e2e && dart test scenarios --reporter expanded --concurrency=1) >"$out" 2>&1
+(cd e2e && dart test scenarios --reporter expanded --concurrency=1) >>"$out" 2>&1
 status=$?
 set -e
 cat "$out"
