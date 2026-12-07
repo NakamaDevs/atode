@@ -116,7 +116,14 @@ and stores nothing. With the right token, the call works. The server compares
 tokens in constant time. Proof: test over HTTP with the generated client.
 
 **M4-AC13.** Given a token shorter than 32 characters, or no token, when the
-server starts, then it refuses to start and says why. Proof: test.
+server starts, then it refuses to start and says why. The repository is
+public, so `config/passwords.yaml` holds a token for the test run mode only,
+and the server refuses that token in every other run mode. The development
+run mode has no committed token: set `SERVERPOD_PASSWORD_atodeApiToken`, for
+example to the output of `openssl rand -hex 32`. Proof: test.
+
+The API server listens on every network interface (Serverpod 3.4.13 has no
+bind address setting). This is why no committed token may work outside tests.
 
 ## Contracts from `atode_sync`
 

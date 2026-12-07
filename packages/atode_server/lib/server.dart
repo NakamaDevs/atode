@@ -16,7 +16,9 @@ Serverpod buildServer(List<String> args) {
     Endpoints(),
     authenticationHandler: (session, token) => handler(session, token),
   );
-  handler = apiTokenHandler(requireApiToken(pod.getPassword));
+  handler = apiTokenHandler(
+    requireApiToken(pod.getPassword, runMode: pod.runMode),
+  );
   return pod;
 }
 

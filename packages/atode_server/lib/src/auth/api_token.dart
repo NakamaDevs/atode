@@ -8,9 +8,17 @@ const apiTokenPassword = 'atodeApiToken';
 /// The shortest API token the server accepts.
 const minApiTokenLength = 32;
 
+/// The token in config/passwords.yaml for the test run mode. The repository
+/// is public, so this token protects nothing.
+const committedTestToken = 'atode-test-token-for-local-tests-only';
+
 /// Returns the API token from [getPassword], or throws [StateError] when it
-/// is missing or shorter than [minApiTokenLength].
-String requireApiToken(String? Function(String name) getPassword) {
+/// is missing, shorter than [minApiTokenLength], or the public
+/// [committedTestToken] in any [runMode] but test.
+String requireApiToken(
+  String? Function(String name) getPassword, {
+  required String runMode,
+}) {
   const where =
       'Set it in config/passwords.yaml or in the '
       'SERVERPOD_PASSWORD_$apiTokenPassword environment variable.';
