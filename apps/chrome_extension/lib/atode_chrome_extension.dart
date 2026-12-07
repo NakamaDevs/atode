@@ -4,3 +4,4 @@ library;
 export 'src/chrome_storage_link_store.dart';
 export 'src/link_saver.dart';
 export 'src/storage_area.dart';
+export 'src/worker_commands.dart';
