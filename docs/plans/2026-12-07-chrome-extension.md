@@ -160,7 +160,7 @@ review and post the milestone comment with its evidence table.
 - [x] `mise run extension:build` writes `apps/chrome_extension/build/` and
       `mise run extension:zip` writes `atode-chrome-extension-<version>.zip`.
 - [x] `mise run e2e` passes. Save its output as evidence.
-- [ ] agent-desktop v1.3.1 acceptance script on macOS: toolbar button, context
+- [x] agent-desktop v1.3.1 acceptance script on macOS: toolbar button, context
       menu, popup. Save the snapshots and screenshots as evidence.
 - [ ] Local code review of M3, fixes committed, `verify` and `e2e` pass.
 - [ ] CI on the release tag runs `verify` and builds the zip as a final check.

@@ -115,7 +115,15 @@ popup, then the popup shows exactly one entry for that page. Proof: E2E.
 
 **M3-AC14.** Given macOS and agent-desktop v1.3.1, when the acceptance script
 clicks the toolbar button, uses the context menu, and opens the popup, then
-each step shows the expected result. Proof: saved snapshots and screenshots.
+each step shows the expected result: the first toolbar click shows "Saved."
+and stores the page, "Save to Atode" on a link stores the link target with an
+empty title, the next toolbar click shows "Already saved." with two links
+(newest first), and "Mark read" in the popup sets `readAt`. Proof:
+`mise run acceptance:desktop` (`scripts/acceptance_desktop.py`, local only),
+with snapshots, screenshots, and a step log in `build/evidence/m3-desktop/`.
+It runs a separate headed Chrome with a fresh temporary profile. The toolbar
+clicks are physical clicks. The popup button uses the accessibility press,
+because a physical click on it did not register in a hand run.
 
 **M3-AC15.** Given the extension Dart tests, when `mise run verify` runs, then
 they pass. Proof: the verify output.
