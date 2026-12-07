@@ -50,7 +50,7 @@ and green CI. Tick the box in this file in the same commit.
 - [x] CI installs Dart and Chrome so `-p chrome` tests run.
 
 ### M1. `atode_core`
-- [ ] `Link` entity: url, normalized url, title, savedAt, tags, favorite,
+- [x] `Link` entity: url, normalized url, title, savedAt, tags, favorite,
       readAt, archivedAt, source.
 - [ ] URL normalization and duplicate key: lower-case scheme and host, drop
       default ports, fragments, and tracking parameters (`utm_*`, `fbclid`,
