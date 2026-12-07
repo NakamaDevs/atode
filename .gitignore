@@ -4,3 +4,6 @@ build/
 
 # Extension release archives
 *.zip
+
+# Python
+__pycache__/
