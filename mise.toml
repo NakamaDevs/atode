@@ -68,7 +68,7 @@ run = ["mise run governance:test", "mise run security:secrets:staged"]
 
 [tasks.verify]
 description = "Run organization gates; append repository-specific tests"
-run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run scripts:test", "mise run dart"]
+run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run scripts:test", "mise run server:db:up", "mise run dart"]
 
 [tasks."git-hooks:install"]
 run = "python scripts/nakama_governance.py install-hooks"
@@ -79,3 +79,11 @@ run = "mise lock --platform linux-x64,macos-arm64"
 [tasks."server:generate"]
 description = "Generate the Serverpod server and client code (pass create-migration for a migration)"
 run = "scripts/server-generate.sh"
+
+[tasks."server:db:up"]
+description = "Start the local Postgres for the server on 127.0.0.1:54390 (Docker)"
+run = "scripts/server-db-up.sh"
+
+[tasks."server:db:down"]
+description = "Stop and remove the local Postgres container (the data volume stays)"
+run = "scripts/server-db-down.sh"
