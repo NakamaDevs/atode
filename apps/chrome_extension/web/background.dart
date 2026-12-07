@@ -11,15 +11,28 @@ import 'package:atode_chrome_extension/src/chrome_api.dart';
 const _menuId = 'atode-save';
 
 void main() {
-  final store = ChromeStorageLinkStore(ChromeLocalStorage());
-  final saver = LinkSaver(store, ChromeBadge());
+  final local = ChromeLocalStorage();
+  final store = ChromeStorageLinkStore(local);
+  final syncer = LinkSyncer(
+    store: store,
+    settings: SyncSettingsStore(local),
+    state: SyncStateStore(local),
+    open: openServerpodBackend,
+  );
+  final saver = LinkSaver(
+    store,
+    ChromeBadge(),
+    onCreated: (link) => syncer.linkCreated(link.normalizedUrl),
+  );
   final commands = WorkerCommands(
     store,
     saver,
     settings: SettingsCommands(
-      SyncSettingsStore(ChromeLocalStorage()),
+      SyncSettingsStore(local),
       checkServerpod,
+      onChanged: syncer.settingsChanged,
     ),
+    sync: syncer.requestSync,
   );
 
   createMenuOnInstall(_menuId, 'Save to Atode');
@@ -38,4 +51,8 @@ void main() {
     'atodeSaveTab',
     (tab) => commands.handle({'type': 'save', 'tab': tab}),
   );
+
+  // Every listener is in place. Sync once each time the worker starts
+  // (M5-AC6); a run without settings does nothing.
+  syncer.requestSync();
 }

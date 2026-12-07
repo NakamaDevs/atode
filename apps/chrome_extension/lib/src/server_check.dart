@@ -1,5 +1,6 @@
 import 'package:atode_client/atode_client.dart';
 
+import 'link_syncer.dart';
 import 'sync_settings.dart';
 
 /// What one check of the Atode server found (M5-AC2).
@@ -38,4 +39,12 @@ Future<ServerCheck> checkServerpod(SyncSettings settings) async {
   } finally {
     client.close();
   }
+}
+
+/// Opens a [ServerpodSyncBackend] for [settings], for [LinkSyncer].
+({ServerpodSyncBackend backend, void Function() close}) openServerpodBackend(
+  SyncSettings settings,
+) {
+  final client = openClient(settings);
+  return (backend: ServerpodSyncBackend(client.link), close: client.close);
 }

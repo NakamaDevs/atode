@@ -3,6 +3,7 @@ library;
 
 export 'src/chrome_storage_link_store.dart';
 export 'src/link_saver.dart';
+export 'src/link_syncer.dart';
 export 'src/options_controller.dart';
 export 'src/popup_controller.dart';
 export 'src/server_check.dart';

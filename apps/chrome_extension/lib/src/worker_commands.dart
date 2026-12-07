@@ -13,6 +13,7 @@ import 'settings_commands.dart';
 ///   replies `{ok: true}`.
 /// - `saveSettings` with `serverUrl` and `token`, and `clearSettings`: see
 ///   [SettingsCommands].
+/// - `sync`: runs a sync and replies `{ok: true}` when it ends.
 ///
 /// A message the worker cannot handle replies `{error: text}`.
 final class WorkerCommands {
@@ -20,6 +21,7 @@ final class WorkerCommands {
     this.store,
     this.saver, {
     this.settings,
+    this.sync,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -28,6 +30,9 @@ final class WorkerCommands {
 
   /// Handles the options page messages. Null refuses them.
   final SettingsCommands? settings;
+
+  /// Runs a sync and ends when it ends. Null refuses the `sync` message.
+  final Future<void> Function()? sync;
   final DateTime Function() _clock;
 
   Future<Map<String, Object?>> handle(Object? message) async {
@@ -60,6 +65,11 @@ final class WorkerCommands {
           );
         case 'saveSettings':
           return await settings?.save(message) ?? _noSettings;
+        case 'sync':
+          final run = sync;
+          if (run == null) return _error('This worker does not sync.');
+          await run();
+          return {'ok': true};
         case 'clearSettings':
           return await settings?.clear() ?? _noSettings;
         default:

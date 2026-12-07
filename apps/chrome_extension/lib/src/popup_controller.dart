@@ -1,5 +1,7 @@
 import 'package:atode_core/atode_core.dart';
 
+import 'link_syncer.dart';
+
 /// A tab the popup can save: the toolbar tab it was opened for.
 typedef ToolbarTab = ({int id, String url, String title});
 
@@ -18,6 +20,12 @@ abstract interface class PopupBackend {
 
   /// Opens [url] in a new tab.
   Future<void> openTab(String url);
+
+  /// Asks the worker to sync, and ends when the sync ends.
+  Future<void> sync();
+
+  /// What to show about sync.
+  Future<SyncView> syncView();
 }
 
 /// One row of the popup list.
@@ -38,9 +46,21 @@ final class LinkRow {
 
 /// What the popup shows.
 final class PopupState {
-  const PopupState({this.rows = const [], this.notice, this.loading = true});
+  const PopupState({
+    this.rows = const [],
+    this.notice,
+    this.loading = true,
+    this.syncStatus,
+    this.syncOff = false,
+  });
 
   final List<LinkRow> rows;
+
+  /// The sync status line (M5-AC7), or null when it cannot be read.
+  final String? syncStatus;
+
+  /// True when no server is set, so the popup links to the options page.
+  final bool syncOff;
 
   /// A one-line message: the save result or an error.
   final String? notice;
@@ -64,7 +84,8 @@ final class PopupController {
     'failed': 'Could not save this page.',
   };
 
-  /// Saves the toolbar tab when there is one, then loads the list.
+  /// Saves the toolbar tab when there is one, loads the list, then syncs
+  /// and loads the list again, with any pulled links.
   Future<void> start() async {
     String? notice;
     try {
@@ -78,6 +99,12 @@ final class PopupController {
       }
     } on Object {
       notice = _noAnswer;
+    }
+    await _reload(notice);
+    try {
+      await backend.sync();
+    } on Object {
+      // The sync state says what went wrong.
     }
     await _reload(notice);
   }
@@ -108,17 +135,42 @@ final class PopupController {
   /// Loads the list and shows [notice]. Never throws: an error shows as the
   /// notice, so the popup always leaves "Loading…".
   Future<void> _reload(String? notice) async {
+    SyncView? view;
+    try {
+      view = await backend.syncView();
+    } on Object {
+      view = null;
+    }
+    final syncStatus = view == null ? null : syncStatusText(view);
+    final syncOff = view != null && !view.on;
     try {
       final links = await backend.recentLinks();
       state = PopupState(
         rows: List.unmodifiable(links.map(LinkRow.new)),
         notice: notice,
         loading: false,
+        syncStatus: syncStatus,
+        syncOff: syncOff,
       );
     } on Object {
-      state = PopupState(notice: _unreadable, loading: false);
+      state = PopupState(
+        notice: _unreadable,
+        loading: false,
+        syncStatus: syncStatus,
+        syncOff: syncOff,
+      );
     }
     onChange?.call();
+  }
+
+  /// The status line for [view], with the time in local time.
+  static String syncStatusText(SyncView view) {
+    if (!view.on) return 'Sync is off.';
+    if (view.error != null) return 'Sync failed: ${view.error}.';
+    final at = view.syncedAt?.toLocal();
+    if (at == null) return 'Not synced yet.';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return 'Synced at ${two(at.hour)}:${two(at.minute)}.';
   }
 
   static const _noAnswer = 'The extension did not answer.';

@@ -8,7 +8,9 @@ import 'package:atode_core/atode_core.dart';
 
 import 'chrome_api.dart';
 import 'chrome_storage_link_store.dart';
+import 'link_syncer.dart';
 import 'popup_controller.dart';
+import 'sync_settings.dart';
 
 @JS('chrome')
 external JSObject get _chrome;
@@ -61,4 +63,13 @@ final class ChromePopupBackend implements PopupBackend {
   Future<void> openTab(String url) async {
     await _call('tabs', 'create', dartToJs({'url': url}));
   }
+
+  @override
+  Future<void> sync() => send({'type': 'sync'});
+
+  @override
+  Future<SyncView> syncView() => readSyncView(
+    SyncSettingsStore(ChromeLocalStorage()),
+    SyncStateStore(ChromeLocalStorage()),
+  );
 }

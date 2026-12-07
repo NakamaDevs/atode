@@ -20,11 +20,19 @@ enum SaveOutcome {
 
 /// Turns a tab or a context-menu click into a saved link.
 final class LinkSaver {
-  LinkSaver(this.store, this.badge, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  LinkSaver(
+    this.store,
+    this.badge, {
+    this.onCreated,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final LinkStore store;
   final Badge badge;
+
+  /// Called after a save adds a new link, for the sync (M5-AC6). An error in
+  /// it does not change the save outcome.
+  final void Function(Link link)? onCreated;
   final DateTime Function() _clock;
 
   /// Saves the page [url] with [title], and shows the outcome on [tabId].
@@ -72,7 +80,13 @@ final class LinkSaver {
     }
     try {
       final result = await store.save(link);
-      return result.created ? SaveOutcome.created : SaveOutcome.duplicate;
+      if (!result.created) return SaveOutcome.duplicate;
+      try {
+        onCreated?.call(result.link);
+      } on Object {
+        // Sync is best effort. The link is saved here either way.
+      }
+      return SaveOutcome.created;
     } on Object {
       return SaveOutcome.failed;
     }

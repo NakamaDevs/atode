@@ -32,6 +32,22 @@ class _PopupViewState extends State<PopupView> {
           attributes: {'data-test': 'notice'},
           [Component.text(state.notice!)],
         ),
+      if (state.syncStatus != null)
+        p(
+          classes: 'sync',
+          attributes: {'data-test': 'sync-status'},
+          [
+            Component.text(state.syncStatus!),
+            if (state.syncOff) ...[
+              Component.text(' '),
+              a(
+                href: 'options.html',
+                attributes: {'target': '_blank', 'data-action': 'options'},
+                [Component.text('Set up sync')],
+              ),
+            ],
+          ],
+        ),
       if (state.loading)
         p([Component.text('Loading…')])
       else if (state.rows.isEmpty)
