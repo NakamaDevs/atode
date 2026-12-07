@@ -197,7 +197,7 @@ class InstallReleaseTest(unittest.TestCase):
     def test_M7_AC5_refuses_a_release_that_exists(self) -> None:
         self.box.upload()
         self.box.install()
-        shutil.rmtree(self.box.root / "incoming" / RELEASE)
+        self.assertFalse((self.box.root / "incoming" / RELEASE).exists())
         self.box.upload()
         result = self.box.install()
         self.assertNotEqual(result.returncode, 0)
@@ -205,9 +205,13 @@ class InstallReleaseTest(unittest.TestCase):
 
     def test_M7_AC5_backs_up_a_running_database_first(self) -> None:
         self.box.upload()
-        result = self.box.install(FAKE_PG_RUNNING="1")
+        self.assertEqual(self.box.install().returncode, 0)
+        new_release = "0.1.1-0123456789ab"
+        self.box.upload(release=new_release)
+        self.box.log.write_text("")
+        result = self.box.install(release=new_release, FAKE_PG_RUNNING="1")
         self.assertEqual(result.returncode, 0, result.stderr)
-        backup = self.box.root / "shared" / "backups" / f"before-{RELEASE}.dump"
+        backup = self.box.root / "shared" / "backups" / f"before-{new_release}.dump"
         self.assertEqual(backup.read_text(), "PGDMP-fake\n")
         calls = self.box.calls()
         self.assertLess(calls.index("compose exec"), calls.index("compose up"))
@@ -298,10 +302,14 @@ class DeployTest(unittest.TestCase):
         repo = box.tmp / "repo"
         (repo / "scripts").mkdir(parents=True)
         shutil.copy(ROOT / "scripts" / "deploy.sh", repo / "scripts" / "deploy.sh")
-        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
-        subprocess.run(["git", "init", "-q", str(repo)], check=True)
-        subprocess.run([*git, "-C", str(repo), "add", "."], check=True)
-        subprocess.run([*git, "-C", str(repo), "commit", "-q", "-m", "init"], check=True)
+        # A clean git: no GIT_* variables from a calling hook, no user config.
+        git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        git_env.update(HOME=str(box.tmp), GIT_CONFIG_NOSYSTEM="1")
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com",
+               "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+        subprocess.run([*git, "init", "-q", str(repo)], check=True, env=git_env)
+        subprocess.run([*git, "-C", str(repo), "add", "."], check=True, env=git_env)
+        subprocess.run([*git, "-C", str(repo), "commit", "-q", "-m", "init"], check=True, env=git_env)
         (repo / "dirty.txt").write_text("x")
         result = subprocess.run(
             ["sh", "scripts/deploy.sh"], cwd=repo, env={**box.env, "PATH": f"{box.bin}:{os.environ['PATH']}"},

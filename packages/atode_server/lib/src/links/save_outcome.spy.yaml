@@ -1,5 +1,0 @@
-### The result of saving one link: the stored link and whether it is new.
-class: SaveOutcome
-fields:
-  link: LinkData
-  created: bool

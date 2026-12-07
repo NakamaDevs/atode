@@ -1,8 +1,0 @@
-### One page of the list feed, oldest first.
-class: LinkPage
-fields:
-  links: List<LinkData>
-  ### Pass it to the next list call. It is opaque to clients.
-  cursor: String
-  ### Whether more links follow at once.
-  hasMore: bool

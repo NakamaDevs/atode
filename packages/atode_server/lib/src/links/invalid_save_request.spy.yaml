@@ -1,4 +1,0 @@
-### A save call the server refuses. It stored none of its links.
-exception: InvalidSaveRequest
-fields:
-  message: String

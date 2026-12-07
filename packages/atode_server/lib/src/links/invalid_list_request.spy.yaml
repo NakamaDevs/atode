@@ -1,4 +1,0 @@
-### A list call the server refuses: a limit out of range or a bad cursor.
-exception: InvalidListRequest
-fields:
-  message: String
