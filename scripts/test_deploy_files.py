@@ -173,7 +173,14 @@ class ComposeTest(unittest.TestCase):
             [(p.get("host_ip"), p["target"], p["published"]) for p in server["ports"]],
             [("127.0.0.1", 8080, "8080")],
         )
-        self.assertEqual([e["path"] for e in server["env_file"]], [f"{SHARED}/server.env"])
+        self.assertEqual(
+            [(e["path"], e.get("required", True)) for e in server["env_file"]],
+            [
+                (f"{SHARED}/server.env", True),
+                (f"{SHARED}/access.env", True),
+                (f"{SHARED}/github-oauth.env", False),
+            ],
+        )
         self.assertEqual(server["depends_on"]["postgres"]["condition"], "service_healthy")
 
     def test_M7_AC3_both_services_restart_unless_stopped(self) -> None:
@@ -188,6 +195,26 @@ class ComposeTest(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("ATODE_IMAGE", result.stderr)
+
+
+class OwnerEnvTest(unittest.TestCase):
+    def test_M8_AC19_owner_env_names_the_owner_by_numeric_id(self) -> None:
+        values = dict(
+            line.split("=", 1)
+            for line in (DEPLOY / "owner.env").read_text(encoding="utf-8").splitlines()
+            if line and not line.startswith("#")
+        )
+        self.assertEqual(
+            set(values),
+            {"ATODE_OWNER_GITHUB_ID", "ATODE_OWNER_GITHUB_LOGIN", "ATODE_ALLOWED_GITHUB_IDS"},
+        )
+        self.assertRegex(values["ATODE_OWNER_GITHUB_ID"], r"^[1-9][0-9]*$")
+        self.assertRegex(values["ATODE_OWNER_GITHUB_LOGIN"], r"^[A-Za-z0-9-]+$")
+        self.assertRegex(values["ATODE_ALLOWED_GITHUB_IDS"], r"^[1-9][0-9]*(,[1-9][0-9]*)*$")
+        self.assertIn(values["ATODE_OWNER_GITHUB_ID"], values["ATODE_ALLOWED_GITHUB_IDS"].split(","))
+
+    def test_M8_AC19_deploy_ships_owner_env(self) -> None:
+        self.assertIn("deploy/owner.env", (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

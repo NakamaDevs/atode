@@ -99,7 +99,7 @@ class Box:
         incoming = self.root / "incoming" / release
         shutil.rmtree(incoming, ignore_errors=True)
         incoming.mkdir(parents=True)
-        for name in ("install-exe.sh", "backup.sh", "compose.yaml"):
+        for name in ("install-exe.sh", "backup.sh", "compose.yaml", "owner.env"):
             shutil.copy(DEPLOY / name, incoming / name)
         (incoming / "image.tar.gz").write_bytes(b"fake image")
         (incoming / "release.env").write_text(
@@ -171,6 +171,46 @@ class InstallSecretsTest(unittest.TestCase):
         self.assertEqual(token.read_text(), "kept-token-" + "0" * 40 + "\n")
         self.assertEqual(self.box.calls().count("openssl rand -hex 32"), 2)
         self.assertIn("kept-token-", (self.box.root / "shared" / "server.env").read_text())
+
+
+class InstallAccessTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.box = Box()
+        self.addCleanup(self.box.close)
+        self.box.upload()
+        self.shared = self.box.root / "shared"
+
+    def test_M8_AC19_first_install_writes_access_env_from_owner_env(self) -> None:
+        result = self.box.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        access = self.shared / "access.env"
+        self.assertEqual(mode(access), 0o600)
+        self.assertEqual(access.read_text(), (DEPLOY / "owner.env").read_text())
+
+    def test_M8_AC19_a_later_install_keeps_an_edited_access_env(self) -> None:
+        self.box.install()
+        access = self.shared / "access.env"
+        access.write_text("ATODE_ALLOWED_GITHUB_IDS=1,2\n")
+        self.box.upload(release="0.1.1-0123456789ab")
+        result = self.box.install(release="0.1.1-0123456789ab")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(access.read_text(), "ATODE_ALLOWED_GITHUB_IDS=1,2\n")
+        self.assertEqual(mode(access), 0o600)
+
+    def test_M8_AC19_the_oauth_file_is_optional_and_kept_private(self) -> None:
+        result = self.box.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.shared / "github-oauth.env").exists())
+
+        oauth = self.shared / "github-oauth.env"
+        oauth.write_text(f"SERVERPOD_PASSWORD_githubClientSecret={SECRET}\n")
+        oauth.chmod(0o644)
+        self.box.upload(release="0.1.1-0123456789ab")
+        result = self.box.install(release="0.1.1-0123456789ab")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(mode(oauth), 0o600)
+        self.assertNotIn(SECRET, result.stdout + result.stderr)
+        self.assertNotIn(SECRET, self.box.calls())
 
 
 class InstallReleaseTest(unittest.TestCase):

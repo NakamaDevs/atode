@@ -5,7 +5,8 @@
 # runs this script there. The script:
 #
 # 1. creates shared/ (mode 700), and on the first install generates the API
-#    token and the database password (mode 600). It never prints them;
+#    token and the database password (mode 600) and copies owner.env to
+#    shared/access.env (M8). It never prints them;
 # 2. copies the release to releases/<release>/ and loads its image, and
 #    refuses an image whose ID is not the one in release.env;
 # 3. backs up the running database to shared/backups/before-<release>.dump;
@@ -81,6 +82,20 @@ for name in postgres.env server.env; do
   mv "$shared/$name.new" "$shared/$name"
 done
 chmod 600 "$shared/smoke-header"
+
+# The owner and the allowlist (M8). Written once from the release's
+# owner.env; the owner edits shared/access.env later. The OAuth App file is
+# the owner's; the install only keeps it private.
+if [ ! -s "$shared/access.env" ]; then
+  [ -s "$incoming/owner.env" ] || fail "the release has no owner.env."
+  cp "$incoming/owner.env" "$shared/access.env.new"
+  chmod 600 "$shared/access.env.new"
+  mv "$shared/access.env.new" "$shared/access.env"
+fi
+chmod 600 "$shared/access.env"
+if [ -e "$shared/github-oauth.env" ]; then
+  chmod 600 "$shared/github-oauth.env"
+fi
 
 # 2. The release and its image. From here on, a failed install removes the
 # new release directory, unless current points at it.

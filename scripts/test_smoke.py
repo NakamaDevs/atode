@@ -18,11 +18,13 @@ ROOT = Path(__file__).resolve().parent.parent
 TOKEN = "c" * 64
 
 FAKE_CURL = r"""#!/bin/sh
-out=/dev/null data= auth=none
+out=/dev/null data= auth=none url=
 while [ $# -gt 0 ]; do
   case $1 in
     --output) out=$2; shift ;;
     --data) data=$2; shift ;;
+    --write-out|--max-time) shift ;;
+    http*) url=$1 ;;
     --header)
       case $2 in
         @*) h=$(cat "${2#@}") ;;
@@ -36,6 +38,13 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+case $url in
+  */auth/github/start)
+    echo "curl sign-in" >>"$FAKE_LOG"
+    printf '' >"$out"
+    printf '%s' "${FAKE_SIGNIN:-302 https://github.com/login/oauth/authorize?client_id=x}"
+    exit 0 ;;
+esac
 echo "curl auth=$auth" >>"$FAKE_LOG"
 if [ "$auth" != good ]; then
   printf '' >"$out"; printf '%s' "${FAKE_NOAUTH_CODE:-401}"; exit 0
@@ -116,6 +125,31 @@ class SmokeTest(unittest.TestCase):
         ):
             self.assertIn(line, output)
         self.assertEqual(result.stdout, output)
+
+    def test_M8_AC20_an_unknown_atode_token_is_refused(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS list with an unknown atode_ token is refused (401)", result.stdout)
+
+    def test_M8_AC20_fails_when_an_unknown_atode_token_works(self) -> None:
+        result = self.smoke(FAKE_NOAUTH_CODE="200")
+        self.assertIn("FAIL list with an unknown atode_ token", result.stdout)
+
+    def test_M8_AC20_sign_in_redirects_to_github(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS sign-in redirects to GitHub (302)", result.stdout)
+
+    def test_M8_AC20_sign_in_before_the_oauth_app_exists(self) -> None:
+        result = self.smoke(FAKE_SIGNIN="503 ")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS sign-in is not configured yet (503)", result.stdout)
+
+    def test_M8_AC20_fails_when_sign_in_goes_elsewhere(self) -> None:
+        for answer in ("302 https://evil.example/", "200 ", "500 "):
+            result = self.smoke(FAKE_SIGNIN=answer)
+            self.assertNotEqual(result.returncode, 0, answer)
+            self.assertIn("FAIL sign-in", result.stdout, answer)
 
     def test_M7_AC9_fails_when_a_call_without_the_token_works(self) -> None:
         result = self.smoke(FAKE_NOAUTH_CODE="200")

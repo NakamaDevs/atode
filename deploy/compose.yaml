@@ -36,10 +36,17 @@ services:
 
   server:
     image: ${ATODE_IMAGE:?ATODE_IMAGE must name the server image; the release .env file sets it}
-    # SERVERPOD_DATABASE_PASSWORD and SERVERPOD_PASSWORD_atodeApiToken.
+    # server.env: SERVERPOD_DATABASE_PASSWORD and
+    # SERVERPOD_PASSWORD_atodeApiToken. access.env: the owner and the
+    # allowlist (M8). github-oauth.env: the OAuth App's client id and secret,
+    # written by the owner (M8); sign-in answers 503 until it exists.
     env_file:
       - path: /home/exedev/atode/shared/server.env
         required: true
+      - path: /home/exedev/atode/shared/access.env
+        required: true
+      - path: /home/exedev/atode/shared/github-oauth.env
+        required: false
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

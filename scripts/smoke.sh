@@ -1,8 +1,10 @@
 #!/bin/sh
-# Smoke-check the deployed Atode server (M7-AC9, M7-AC10).
+# Smoke-check the deployed Atode server (M7-AC9, M7-AC10, M8-AC20).
 #
-# Calls the public API: `list` with no token and with a wrong token must be
-# refused (401); `save` with the token must work, and `list` must then hold
+# Calls the public API: `list` with no token, a wrong token, and an unknown
+# atode_ token must be refused (401); /auth/github/start must redirect to
+# GitHub, or answer 503 before the OAuth App exists; `save` with the token
+# (the migrated client's) must work, and `list` must then hold
 # the saved link. The token comes over ssh into a variable and a mode-600
 # header file, and is never printed. The smoke link
 # (https://atode-smoke.example/<time>) is deleted from the database
@@ -43,6 +45,9 @@ case $token in
 esac
 printf 'Authorization: Bearer %s\n' "$token" >"$work/good"
 printf 'Authorization: Bearer %s\n' "not-the-token-but-long-enough-0123456789" >"$work/wrong"
+# A well-formed atode_ token that no client holds (M8-AC20).
+unknown="atode_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' | cut -c1-43)"
+printf 'Authorization: Bearer %s\n' "$unknown" >"$work/unknown"
 printf 'X-Atode-Smoke: 1\n' >"$work/none"
 
 call() { # call <header file> <json body>; prints the HTTP code, body in $work/body
@@ -65,6 +70,20 @@ check "$ok" "list with no token is refused ($code)"
 code=$(call wrong "$list")
 [ "$code" = 401 ] && ok=yes || ok=no
 check "$ok" "list with a wrong token is refused ($code)"
+
+code=$(call unknown "$list")
+[ "$code" = 401 ] && ok=yes || ok=no
+check "$ok" "list with an unknown atode_ token is refused ($code)"
+
+# Sign-in redirects to GitHub, or answers 503 until the owner writes
+# shared/github-oauth.env (M8-AC20).
+signin=$(curl --silent --show-error --max-time 10 --output /dev/null \
+  --write-out '%{http_code} %{redirect_url}' "$url/auth/github/start" || true)
+case $signin in
+  "302 https://github.com/login/oauth/authorize?"*) check yes "sign-in redirects to GitHub (302)" ;;
+  "503 "*) check yes "sign-in is not configured yet (503)" ;;
+  *) check no "sign-in answered ${signin%% *}, not a redirect to GitHub or 503" ;;
+esac
 
 save='{"links":[{"url":"'$smoke_url'","normalizedUrl":"'$smoke_url'","title":"Atode smoke check","savedAt":"'$now'","tags":[],"favorite":false,"source":"manual"}],"method":"save"}'
 code=$(call good "$save")
