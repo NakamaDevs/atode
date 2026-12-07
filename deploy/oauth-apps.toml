@@ -1,0 +1,7 @@
+# Public form values only. Keep OAuth credentials on the VM.
+[production]
+application_name = "Atode"
+homepage_url = "https://atode-hdd.exe.xyz"
+description = "Read-later app: save links and read them later."
+callback_url = "https://atode-hdd.exe.xyz/auth/github/callback"
+device_flow = false
