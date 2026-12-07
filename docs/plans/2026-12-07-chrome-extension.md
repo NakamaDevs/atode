@@ -155,7 +155,7 @@ review and post the milestone comment with its evidence table.
 - [x] `web/background.dart`: action click and a "Save to Atode" context menu
       save the tab through a `chrome.storage.local` implementation of
       `LinkStore`. Show a badge on success.
-- [ ] Jaspr popup in client mode: recent links, open, mark read, archive,
+- [x] Jaspr popup in client mode: recent links, open, mark read, archive,
       delete.
 - [ ] `mise run extension:build` writes `apps/chrome_extension/build/` and
       `mise run extension:zip` writes `atode-chrome-extension-<version>.zip`.

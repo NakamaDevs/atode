@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:puppeteer/protocol/target.dart' show TargetInfo;
 import 'package:puppeteer/puppeteer.dart';
 import 'package:test/test.dart';
 
@@ -16,7 +17,6 @@ const storageKey = 'atode.links.v1';
 late Browser browser;
 late HttpServer server;
 late String extensionId;
-late Worker worker;
 
 String chromePath() =>
     Platform.environment['CHROME_EXECUTABLE'] ??
@@ -37,14 +37,55 @@ Future<HttpServer> serve() async {
   return server;
 }
 
-Future<Worker> serviceWorker() async {
-  final target = await browser.waitForTarget(
-    (t) =>
-        t.type == 'service_worker' &&
-        t.url.startsWith('chrome-extension://$extensionId/'),
-    timeout: const Duration(seconds: 20),
+/// The extension's live worker targets, asked from Chrome.
+///
+/// `browser.targets` can still list a worker that Chrome has stopped.
+Future<List<Map<String, dynamic>>> liveWorkers() async {
+  final reply = await browser.connection.send('Target.getTargets', {});
+  return [
+    for (final info in reply['targetInfos'] as List)
+      if (info['type'] == 'service_worker' &&
+          (info['url'] as String).startsWith(
+            'chrome-extension://$extensionId/',
+          ))
+        (info as Map).cast<String, dynamic>(),
+  ];
+}
+
+/// Sessions by target id. puppeteer does not export its `Session` type.
+final _sessions = <String, dynamic>{};
+
+/// Runs the JS [function] with [args] in the extension worker and returns
+/// its value.
+///
+/// It uses a raw DevTools session instead of puppeteer's `Worker`. In
+/// puppeteer 3.29.0, `Worker` throws "Future already completed" when the
+/// worker restarts, because it completes its context completer for every
+/// execution context.
+Future<T?> inWorker<T>(String function, [List<Object?> args = const []]) async {
+  List<Map<String, dynamic>> workers = [];
+  for (var i = 0; i < 100 && workers.isEmpty; i++) {
+    workers = await liveWorkers();
+    if (workers.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+  expect(workers, isNotEmpty, reason: 'The extension worker is not running.');
+  final id = workers.first['targetId'] as String;
+  final session = _sessions[id] ??= await browser.connection.createSession(
+    TargetInfo.fromJson(workers.first),
+    // Marks the session as ours, so puppeteer's target manager keeps it.
+    isAutoAttachEmulated: false,
   );
-  return (await target.worker)!;
+  final reply = await (session.send('Runtime.evaluate', {
+    'expression': '($function)(...${jsonEncode(args)})',
+    'awaitPromise': true,
+    'returnByValue': true,
+  }) as Future<Map<String, dynamic>>);
+  if (reply['exceptionDetails'] != null) {
+    throw StateError('Worker evaluation failed: ${reply['exceptionDetails']}');
+  }
+  return (reply['result'] as Map)['value'] as T?;
 }
 
 /// Saves [page] through the worker hook, as the toolbar button would.
@@ -53,21 +94,21 @@ Future<Worker> serviceWorker() async {
 /// page url, to test a tab the extension must refuse.
 Future<Map<String, Object?>> saveThroughWorker(Page page, {String? url}) async {
   await page.bringToFront();
-  final result = await worker.evaluate<Map<dynamic, dynamic>>(
+  final result = await inWorker<Map<dynamic, dynamic>>(
     '''async (url, title) => {
       const [tab] = await chrome.tabs.query({active: true, lastFocusedWindow: true});
       await globalThis.atodeSaveTab({id: tab.id, url, title});
       return {tabId: tab.id, badge: await chrome.action.getBadgeText({tabId: tab.id})};
     }''',
-    args: [url ?? page.url, await page.title],
+    [url ?? page.url, await page.title],
   );
   return result!.cast<String, Object?>();
 }
 
 Future<Map<String, Object?>> storedLinks() async {
-  final stored = await worker.evaluate<Map<dynamic, dynamic>>(
+  final stored = await inWorker<Map<dynamic, dynamic>>(
     'async (key) => (await chrome.storage.local.get(key))[key] ?? {}',
-    args: [storageKey],
+    [storageKey],
   );
   return stored!.cast<String, Object?>();
 }
@@ -103,7 +144,6 @@ void main() {
       enableExtensions: true,
     );
     extensionId = await browser.installExtension(buildDir);
-    worker = await serviceWorker();
   });
 
   tearDownAll(() async {
@@ -187,20 +227,34 @@ void main() {
     expect(await storedLinks(), hasLength(1));
   });
 
-  test('M3-AC7: the listeners come back after a worker restart', () async {
+  test('M3-AC7: a message wakes a stopped worker with its listeners', () async {
+    expect(await inWorker<bool>('() => true'), isTrue, reason: 'worker up');
+    // A DevTools session left on the worker keeps Chrome from starting it
+    // again (checked by hand: sendMessage then never answers). Detach first.
+    for (final session in _sessions.values) {
+      await (session.detach() as Future<void>);
+    }
+    _sessions.clear();
     final page = await browser.newPage();
     final serviceWorkers = page.devTools.serviceWorker;
     await serviceWorkers.enable();
     await serviceWorkers.stopAllWorkers();
-    await browser
-        .waitForTarget(
-          (t) => t.type == 'service_worker' && t.url.contains(extensionId),
-          timeout: const Duration(seconds: 1),
-        )
-        .then((_) => null, onError: (_) => null);
-    await serviceWorkers.startWorker('chrome-extension://$extensionId/');
-    worker = await serviceWorker();
-    final listening = await worker.evaluate<bool>(
+    for (var i = 0; i < 50 && (await liveWorkers()).isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(await liveWorkers(), isEmpty, reason: 'worker stopped');
+
+    // A runtime message from an extension page is a real event: Chrome must
+    // start the worker, and the worker must have registered its listener.
+    final popup = await openPopup();
+    final reply = await popup.evaluate<Map<dynamic, dynamic>>(
+      '() => chrome.runtime.sendMessage({type: "ping"})',
+    );
+    expect(reply, containsPair('error', contains('ping')));
+    await popup.close();
+
+    expect(await liveWorkers(), isNotEmpty, reason: 'the message woke it');
+    final listening = await inWorker<bool>(
       '() => chrome.runtime.onMessage.hasListeners() && '
       'chrome.contextMenus.onClicked.hasListeners()',
     );
@@ -223,11 +277,16 @@ void main() {
       containsPair('readAt', isNotNull),
     );
 
+    // chrome.tabs.create sets no opener, so wait for a tab that is new.
+    final before = browser.targets.toSet();
     final opened = browser.waitForTarget(
-      (t) => t.url == pageUrl('a') && t.type == 'page' && t.opener != null,
+      (t) => t.url == pageUrl('a') && t.type == 'page' && !before.contains(t),
     );
     await clickAction(popup, pageUrl('a'), 'open');
-    await opened;
+    await (await opened).page.then((tab) => tab.close());
+    // The new tab took focus. Background pages throttle animation frames,
+    // which puppeteer's waits poll on.
+    await popup.bringToFront();
 
     await clickAction(popup, pageUrl('b'), 'archive');
     await popup.waitForFunction(

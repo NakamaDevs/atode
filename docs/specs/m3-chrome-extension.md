@@ -62,13 +62,14 @@ agent-desktop for the real menu.
 `chrome://extensions`), when the user saves it, then nothing is stored and the
 badge shows `!`. Proof: unit test of the save logic, and E2E.
 
-**M3-AC7.** Given the worker stopped while idle, when Chrome starts it again,
-then the message and menu listeners are registered and a save works. The
-worker registers every listener synchronously at the start of `main()`.
-Proof: E2E stops and starts the worker through the Chrome DevTools Protocol,
-checks `hasListeners` on `runtime.onMessage` and `contextMenus.onClicked`,
-and saves again. A restart caused by a
-real toolbar event after idle is checked only by hand (not automated).
+**M3-AC7.** Given the worker stopped while idle, when an event comes, then
+Chrome starts it, the message and menu listeners are registered, and a save
+works. The worker registers every listener synchronously at the start of
+`main()`. Proof: E2E stops the worker through the Chrome DevTools Protocol,
+waits until Chrome lists no worker, wakes it with a `runtime.sendMessage` from
+an extension page, checks the reply and `hasListeners` on `runtime.onMessage`
+and `contextMenus.onClicked`, and saves again. A wake caused by a real
+context-menu click after idle is checked only by hand (not automated).
 
 **M3-AC8.** The worker sets `globalThis.atodeSaveTab(tab)` to the same
 handler the popup's save message uses. It returns a promise. `tab` has the `id`, `url`, and `title` of
