@@ -141,7 +141,7 @@ review and post the milestone comment with its evidence table.
 - [x] `LinkStore` interface (save, list, update, delete) and an in-memory
       implementation that deduplicates by the core key.
 - [x] `SyncBackend` interface, no implementation yet.
-- [ ] Tests on the VM and in Chrome.
+- [x] Tests on the VM and in Chrome.
 - [ ] Local code review of M2, fixes committed, `verify` passes.
 
 ### M3. Extension that saves locally (release v0.1.0)
