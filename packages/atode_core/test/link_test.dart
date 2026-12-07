@@ -13,7 +13,7 @@ void main() {
   );
 
   group('Link', () {
-    test('a new link is unread, not archived, and not a favorite', () {
+    test('M1-AC1: a new link is unread, not archived, and not a favorite', () {
       final link = sample();
       expect(link.isRead, isFalse);
       expect(link.isArchived, isFalse);
@@ -23,7 +23,7 @@ void main() {
       expect(link.archivedAt, isNull);
     });
 
-    test('keeps every field it was given', () {
+    test('M1-AC2: keeps every field it was given', () {
       final readAt = DateTime.utc(2026, 12, 8);
       final archivedAt = DateTime.utc(2026, 12, 9);
       final link = Link(
@@ -48,7 +48,7 @@ void main() {
       expect(link.source, LinkSource.manual);
     });
 
-    test('stores every time in UTC', () {
+    test('M1-AC3: stores every time in UTC', () {
       final local = DateTime(2026, 12, 7, 9, 30);
       final link = sample().markRead(local).archive(local);
       final fresh = Link(
@@ -64,12 +64,12 @@ void main() {
       expect(link.archivedAt!.isUtc, isTrue);
     });
 
-    test('drops blank and repeated tags, and trims the rest', () {
+    test('M1-AC4: drops blank and repeated tags, and trims the rest', () {
       final link = sample().copyWith(tags: [' dart ', 'dart', '', 'web']);
       expect(link.tags, ['dart', 'web']);
     });
 
-    test('tags cannot be changed from outside', () {
+    test('M1-AC5: tags cannot be changed from outside', () {
       final tags = ['dart'];
       final link = sample().copyWith(tags: tags);
       tags.add('web');
@@ -77,7 +77,7 @@ void main() {
       expect(() => link.tags.add('x'), throwsUnsupportedError);
     });
 
-    test('markRead and markUnread set and clear readAt', () {
+    test('M1-AC6: markRead and markUnread set and clear readAt', () {
       final at = DateTime.utc(2026, 12, 8);
       final read = sample().markRead(at);
       expect(read.isRead, isTrue);
@@ -85,7 +85,7 @@ void main() {
       expect(read.markUnread().readAt, isNull);
     });
 
-    test('archive and unarchive set and clear archivedAt', () {
+    test('M1-AC7: archive and unarchive set and clear archivedAt', () {
       final at = DateTime.utc(2026, 12, 8);
       final archived = sample().archive(at);
       expect(archived.isArchived, isTrue);
@@ -93,7 +93,7 @@ void main() {
       expect(archived.unarchive().archivedAt, isNull);
     });
 
-    test('copyWith changes only the given fields', () {
+    test('M1-AC8: copyWith changes only the given fields', () {
       final link = sample().copyWith(title: 'New', favorite: true);
       expect(link.title, 'New');
       expect(link.favorite, isTrue);
@@ -101,7 +101,7 @@ void main() {
       expect(link.savedAt, savedAt);
     });
 
-    test('links with the same fields are equal', () {
+    test('M1-AC9: links with the same fields are equal', () {
       expect(sample(), sample());
       expect(sample().hashCode, sample().hashCode);
       expect(sample().copyWith(tags: ['a']), sample().copyWith(tags: ['a']));
@@ -109,7 +109,7 @@ void main() {
       expect(sample(), isNot(sample().copyWith(tags: ['a'])));
     });
 
-    test('rejects an empty url or normalized url', () {
+    test('M1-AC10: rejects an empty url or normalized url', () {
       expect(
         () => Link(
           url: '',

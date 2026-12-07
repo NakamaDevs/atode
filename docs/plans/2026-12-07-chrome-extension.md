@@ -127,7 +127,7 @@ review and post the milestone comment with its evidence table.
 ### M1. `atode_core`
 - [x] `Link` entity: url, normalized url, title, savedAt, tags, favorite,
       readAt, archivedAt, source.
-- [ ] Spec `docs/specs/m1-atode-core.md`. The `Link` entity came before this
+- [x] Spec `docs/specs/m1-atode-core.md`. The `Link` entity came before this
       rule, so the spec covers it too, and its tests get criterion names.
 - [ ] URL normalization and duplicate key: lower-case scheme and host, drop
       default ports, fragments, and tracking parameters (`utm_*`, `fbclid`,
