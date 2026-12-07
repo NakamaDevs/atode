@@ -13,6 +13,20 @@
 
 import 'package:serverpod_client/serverpod_client.dart' as _i1;
 
+import 'links/invalid_list_request.dart' as _i2;
+import 'links/invalid_save_request.dart' as _i3;
+import 'links/link_data.dart' as _i4;
+import 'links/link_page.dart' as _i5;
+import 'links/save_outcome.dart' as _i6;
+
+import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i7;
+import 'package:atode_client/src/protocol/links/link_data.dart' as _i8;
+
+export 'links/invalid_list_request.dart';
+export 'links/invalid_save_request.dart';
+export 'links/link_data.dart';
+export 'links/link_page.dart';
+export 'links/save_outcome.dart';
 export 'client.dart';
 
 class Protocol extends _i1.SerializationManager {
@@ -46,11 +60,61 @@ class Protocol extends _i1.SerializationManager {
       }
     }
 
+    if (t == _i2.InvalidListRequest) {
+      return _i2.InvalidListRequest.fromJson(data) as T;
+    }
+    if (t == _i3.InvalidSaveRequest) {
+      return _i3.InvalidSaveRequest.fromJson(data) as T;
+    }
+    if (t == _i4.LinkData) {
+      return _i4.LinkData.fromJson(data) as T;
+    }
+    if (t == _i5.LinkPage) {
+      return _i5.LinkPage.fromJson(data) as T;
+    }
+    if (t == _i6.SaveOutcome) {
+      return _i6.SaveOutcome.fromJson(data) as T;
+    }
+    if (t == _i1.getType<_i2.InvalidListRequest?>()) {
+      return (data != null ? _i2.InvalidListRequest.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i3.InvalidSaveRequest?>()) {
+      return (data != null ? _i3.InvalidSaveRequest.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i4.LinkData?>()) {
+      return (data != null ? _i4.LinkData.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i5.LinkPage?>()) {
+      return (data != null ? _i5.LinkPage.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i6.SaveOutcome?>()) {
+      return (data != null ? _i6.SaveOutcome.fromJson(data) : null) as T;
+    }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<_i4.LinkData>) {
+      return (data as List).map((e) => deserialize<_i4.LinkData>(e)).toList()
+          as T;
+    }
+    if (t == List<_i7.SaveOutcome>) {
+      return (data as List).map((e) => deserialize<_i7.SaveOutcome>(e)).toList()
+          as T;
+    }
+    if (t == List<_i8.LinkData>) {
+      return (data as List).map((e) => deserialize<_i8.LinkData>(e)).toList()
+          as T;
+    }
     return super.deserialize<T>(data, t);
   }
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
+      _i2.InvalidListRequest => 'InvalidListRequest',
+      _i3.InvalidSaveRequest => 'InvalidSaveRequest',
+      _i4.LinkData => 'LinkData',
+      _i5.LinkPage => 'LinkPage',
+      _i6.SaveOutcome => 'SaveOutcome',
       _ => null,
     };
   }
@@ -64,6 +128,18 @@ class Protocol extends _i1.SerializationManager {
       return (data['__className__'] as String).replaceFirst('atode.', '');
     }
 
+    switch (data) {
+      case _i2.InvalidListRequest():
+        return 'InvalidListRequest';
+      case _i3.InvalidSaveRequest():
+        return 'InvalidSaveRequest';
+      case _i4.LinkData():
+        return 'LinkData';
+      case _i5.LinkPage():
+        return 'LinkPage';
+      case _i6.SaveOutcome():
+        return 'SaveOutcome';
+    }
     return null;
   }
 
@@ -72,6 +148,21 @@ class Protocol extends _i1.SerializationManager {
     var dataClassName = data['className'];
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
+    }
+    if (dataClassName == 'InvalidListRequest') {
+      return deserialize<_i2.InvalidListRequest>(data['data']);
+    }
+    if (dataClassName == 'InvalidSaveRequest') {
+      return deserialize<_i3.InvalidSaveRequest>(data['data']);
+    }
+    if (dataClassName == 'LinkData') {
+      return deserialize<_i4.LinkData>(data['data']);
+    }
+    if (dataClassName == 'LinkPage') {
+      return deserialize<_i5.LinkPage>(data['data']);
+    }
+    if (dataClassName == 'SaveOutcome') {
+      return deserialize<_i6.SaveOutcome>(data['data']);
     }
     return super.deserializeByClassName(data);
   }

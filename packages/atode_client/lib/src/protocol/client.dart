@@ -13,7 +13,35 @@
 
 import 'package:serverpod_client/serverpod_client.dart' as _i1;
 
-import 'protocol.dart' as _i2;
+import 'dart:async' as _i2;
+
+import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i3;
+import 'package:atode_client/src/protocol/links/link_data.dart' as _i4;
+import 'package:atode_client/src/protocol/links/link_page.dart' as _i5;
+
+import 'protocol.dart' as _i6;
+
+/// Saves links and reads the list feed.
+/// {@category Endpoint}
+class EndpointLink extends _i1.EndpointRef {
+  EndpointLink(_i1.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'link';
+
+  /// Saves [links] and returns one outcome for each, in request order.
+  _i2.Future<List<_i3.SaveOutcome>> save(List<_i4.LinkData> links) =>
+      caller.callServerEndpoint<List<_i3.SaveOutcome>>('link', 'save', {
+        'links': links,
+      });
+
+  /// Returns the links stored after [cursor], oldest first, at most [limit].
+  _i2.Future<_i5.LinkPage> list(String? cursor, int limit) =>
+      caller.callServerEndpoint<_i5.LinkPage>('link', 'list', {
+        'cursor': cursor,
+        'limit': limit,
+      });
+}
 
 class Client extends _i1.ServerpodClientShared {
   Client(
@@ -30,7 +58,7 @@ class Client extends _i1.ServerpodClientShared {
     bool? disconnectStreamsOnLostInternetConnection,
   }) : super(
          host,
-         _i2.Protocol(),
+         _i6.Protocol(),
          securityContext: securityContext,
          streamingConnectionTimeout: streamingConnectionTimeout,
          connectionTimeout: connectionTimeout,
@@ -38,10 +66,14 @@ class Client extends _i1.ServerpodClientShared {
          onSucceededCall: onSucceededCall,
          disconnectStreamsOnLostInternetConnection:
              disconnectStreamsOnLostInternetConnection,
-       ) {}
+       ) {
+    link = EndpointLink(this);
+  }
+
+  late final EndpointLink link;
 
   @override
-  Map<String, _i1.EndpointRef> get endpointRefLookup => {};
+  Map<String, _i1.EndpointRef> get endpointRefLookup => {'link': link};
 
   @override
   Map<String, _i1.ModuleEndpointCaller> get moduleLookup => {};

@@ -50,8 +50,8 @@ title, savedAt, tags, favorite, readAt, archivedAt, and source. It also has
 the Serverpod `id`, which is the server's change sequence for `list`.
 
 **M4-AC3.** Given the applied migrations, when we read the indexes of the
-`link` table, then there is a unique index on `normalizedUrl` and on no other
-column. Proof: test.
+`link` table, then the only unique index besides the primary key is on
+`normalizedUrl`. Proof: test.
 
 ## `save`
 
