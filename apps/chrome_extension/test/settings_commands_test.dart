@@ -5,7 +5,7 @@ import 'package:test/test.dart';
 
 import 'fake_storage_area.dart';
 
-const token = 'a-token-that-has-thirty-two-chars';
+const token = 'a-token-that-has-thirty-two-char';
 
 final class SilentBadge implements Badge {
   @override

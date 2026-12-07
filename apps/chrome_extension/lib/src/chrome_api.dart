@@ -46,6 +46,13 @@ final class ChromeLocalStorage implements StorageArea {
         .callMethod<JSPromise<JSAny?>>('set'.toJS, items)
         .toDart;
   }
+
+  @override
+  Future<void> remove(String key) async {
+    await _api('storage.local')
+        .callMethod<JSPromise<JSAny?>>('remove'.toJS, key.toJS)
+        .toDart;
+  }
 }
 
 /// The toolbar badge, through `chrome.action.setBadgeText`.

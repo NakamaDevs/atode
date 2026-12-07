@@ -75,7 +75,7 @@ def inline_scripts(html: str) -> list[str]:
 
 
 def check_build(build: Path, version: str) -> list[str]:
-    """Return the M3-AC11 problems of the build in [build]; empty means good."""
+    """Return the M3-AC11 and M5-AC8 problems of the build in [build]; empty means good."""
     manifest_file = build / "manifest.json"
     if not manifest_file.is_file():
         return [f"{manifest_file} does not exist. Run the build first."]
@@ -94,7 +94,11 @@ def check_build(build: Path, version: str) -> list[str]:
     named = [
         manifest.get("background", {}).get("service_worker"),
         manifest.get("action", {}).get("default_popup"),
+        manifest.get("options_ui", {}).get("page"),
     ]
+    options = manifest.get("options_ui")
+    if options is not None and options.get("open_in_tab") is not True:
+        errors.append("options_ui must set open_in_tab to true (M5-AC8).")
     for name in filter(None, named):
         if not (build / name).is_file():
             errors.append(f"The manifest names {name}, which is not in the build.")
@@ -124,7 +128,7 @@ def write_zip(build: Path, archive: Path) -> None:
 
 
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
-_ENTRY_POINTS = ("background.dart", "popup.dart")
+_ENTRY_POINTS = ("background.dart", "options.dart", "popup.dart")
 
 
 def build_extension(app: Path = APP) -> Path:

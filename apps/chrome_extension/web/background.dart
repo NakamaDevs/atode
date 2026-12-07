@@ -13,7 +13,14 @@ const _menuId = 'atode-save';
 void main() {
   final store = ChromeStorageLinkStore(ChromeLocalStorage());
   final saver = LinkSaver(store, ChromeBadge());
-  final commands = WorkerCommands(store, saver);
+  final commands = WorkerCommands(
+    store,
+    saver,
+    settings: SettingsCommands(
+      SyncSettingsStore(ChromeLocalStorage()),
+      checkServerpod,
+    ),
+  );
 
   createMenuOnInstall(_menuId, 'Save to Atode');
   addMenuClickListener(_menuId, (click) {

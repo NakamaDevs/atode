@@ -2,14 +2,22 @@
   "manifest_version": 3,
   "name": "Atode",
   "description": "Save the page you are on and read it later.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minimum_chrome_version": "120",
-  "permissions": ["storage", "contextMenus", "activeTab"],
+  "permissions": [
+    "storage",
+    "contextMenus",
+    "activeTab"
+  ],
   "background": {
     "service_worker": "background.dart.js"
   },
   "action": {
     "default_title": "Save to Atode",
     "default_popup": "index.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
   }
 }

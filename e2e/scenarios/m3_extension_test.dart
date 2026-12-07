@@ -158,7 +158,13 @@ void main() {
         File(p.join(buildDir, 'manifest.json')).readAsStringSync(),
       ) as Map<String, Object?>;
       expect(manifest['manifest_version'], 3);
-      expect(manifest['version'], '0.1.0');
+      final pubspec = File(
+        p.join(root, 'apps', 'chrome_extension', 'pubspec.yaml'),
+      ).readAsStringSync();
+      expect(
+        manifest['version'],
+        RegExp(r'^version:\s*(\S+)', multiLine: true).firstMatch(pubspec)![1],
+      );
       expect((manifest['permissions']! as List).toSet(), {
         'storage',
         'contextMenus',

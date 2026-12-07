@@ -183,7 +183,7 @@ review and post the milestone comment with its evidence table.
 - [x] Spec `docs/specs/m5-extension-sync.md`.
 - [x] Failing puppeteer E2E for sync, written before the code, against a real
       Serverpod server and Postgres in Docker. Part of `mise run e2e`.
-- [ ] Options page: server URL and token, stored in `chrome.storage.local`.
+- [x] Options page: server URL and token, stored in `chrome.storage.local`.
 - [ ] `ServerpodSyncBackend` pushes local links and pulls new ones. Local save
       still works with no server or no network.
 - [ ] `mise run e2e` passes, including sync. Save its output as evidence.

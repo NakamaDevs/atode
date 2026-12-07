@@ -8,4 +8,7 @@ abstract interface class StorageArea {
 
   /// Stores [value] for [key], replacing any earlier value.
   Future<void> set(String key, Object? value);
+
+  /// Removes [key] and its value. Removing a missing key does nothing.
+  Future<void> remove(String key);
 }

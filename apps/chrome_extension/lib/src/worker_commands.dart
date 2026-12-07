@@ -2,6 +2,7 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'link_saver.dart';
+import 'settings_commands.dart';
 
 /// Handles the messages the popup sends to the worker.
 ///
@@ -10,14 +11,23 @@ import 'link_saver.dart';
 /// - `save` with `tab` (`id`, `url`, `title`): replies `{outcome: name}`.
 /// - `markRead`, `markUnread`, `archive`, `delete` with `normalizedUrl`:
 ///   replies `{ok: true}`.
+/// - `saveSettings` with `serverUrl` and `token`, and `clearSettings`: see
+///   [SettingsCommands].
 ///
 /// A message the worker cannot handle replies `{error: text}`.
 final class WorkerCommands {
-  WorkerCommands(this.store, this.saver, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  WorkerCommands(
+    this.store,
+    this.saver, {
+    this.settings,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final LinkStore store;
   final LinkSaver saver;
+
+  /// Handles the options page messages. Null refuses them.
+  final SettingsCommands? settings;
   final DateTime Function() _clock;
 
   Future<Map<String, Object?>> handle(Object? message) async {
@@ -48,6 +58,10 @@ final class WorkerCommands {
                 ? {'ok': true}
                 : _error('No link for $key.'),
           );
+        case 'saveSettings':
+          return await settings?.save(message) ?? _noSettings;
+        case 'clearSettings':
+          return await settings?.clear() ?? _noSettings;
         default:
           return _error('Unknown message type ${message['type']}.');
       }
@@ -86,6 +100,8 @@ final class WorkerCommands {
       return {'ok': true};
     });
   }
+
+  static final _noSettings = _error('This worker has no sync settings.');
 
   static Map<String, Object?> _error(String text) => {'error': text};
 }

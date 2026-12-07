@@ -1,7 +1,7 @@
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:test/test.dart';
 
-const token = 'a-token-that-has-thirty-two-chars';
+const token = 'a-token-that-has-thirty-two-char';
 
 final class FakeOptionsBackend implements OptionsBackend {
   SyncSettings? stored;
