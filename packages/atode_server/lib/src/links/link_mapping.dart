@@ -1,5 +1,7 @@
 import 'package:atode_core/atode_core.dart';
 
+import 'package:serverpod/serverpod.dart' show UuidValue;
+
 import '../generated/protocol.dart';
 
 /// Converts between the core [Link] and the server's wire and row types.
@@ -17,18 +19,22 @@ extension LinkToData on Link {
     source: source.name,
   );
 
-  /// A new table row for this link.
-  LinkRow toRow() => LinkRow(
-    url: url,
-    normalizedUrl: normalizedUrl,
-    title: title,
-    savedAt: savedAt,
-    tags: tags.toList(),
-    favorite: favorite,
-    readAt: readAt,
-    archivedAt: archivedAt,
-    source: source.name,
-  );
+  /// A new table row for this link in the list of [accountId], saved by
+  /// [clientId].
+  LinkRow toRow({required UuidValue accountId, required UuidValue clientId}) =>
+      LinkRow(
+        url: url,
+        normalizedUrl: normalizedUrl,
+        title: title,
+        savedAt: savedAt,
+        tags: tags.toList(),
+        favorite: favorite,
+        readAt: readAt,
+        archivedAt: archivedAt,
+        source: source.name,
+        accountId: accountId,
+        clientId: clientId,
+      );
 }
 
 /// Builds the core [Link] from a wire link.

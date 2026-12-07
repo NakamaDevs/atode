@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_server/src/accounts/accounts.dart';
 import 'package:atode_server/src/generated/protocol.dart';
 import 'package:atode_server/src/links/link_mapping.dart';
 import 'package:test/test.dart';
@@ -19,14 +20,44 @@ Link link(String path, {DateTime? savedAt, String title = ''}) => Link.capture(
 
 LinkData data(String path) => link(path).toData();
 
-/// The endpoint needs the API token; these tests call it as the owner.
-TestSessionBuilder owner(TestSessionBuilder builder) => builder.copyWith(
-  authentication: AuthenticationOverride.authenticationInfo('owner', {}),
-);
+/// Creates an account and a client, and returns a builder of sessions that
+/// are authenticated as that client, as the authentication handler would.
+Future<TestSessionBuilder> asClient(TestSessionBuilder unauthenticated) async {
+  final accounts = Accounts(unauthenticated.build());
+  final account = await accounts.findOrCreate(
+    githubUserId: 7,
+    githubLogin: 'tester',
+  );
+  final created = await accounts.createClient(account.id!, 'Test client');
+  return unauthenticated.copyWith(
+    authentication: AuthenticationOverride.authenticationInfo(
+      created.client.accountId.uuid,
+      {},
+      authId: created.client.id!.uuid,
+    ),
+  );
+}
 
 void main() {
   withServerpod('Given the link endpoint', (unauthenticated, endpoints) {
-    final sessionBuilder = owner(unauthenticated);
+    // The endpoint needs a token. These tests call it as one client of one
+    // account, as the authentication handler would.
+    late TestSessionBuilder sessionBuilder;
+    setUp(() async {
+      final created = await Accounts(unauthenticated.build()).createClient(
+        (await Accounts(
+          unauthenticated.build(),
+        ).findOrCreate(githubUserId: 7, githubLogin: 'tester')).id!,
+        'Test client',
+      );
+      sessionBuilder = unauthenticated.copyWith(
+        authentication: AuthenticationOverride.authenticationInfo(
+          created.client.accountId.uuid,
+          {},
+          authId: created.client.id!.uuid,
+        ),
+      );
+    });
     Future<List<SaveOutcome>> save(List<Link> links) => endpoints.link.save(
       sessionBuilder,
       [for (final l in links) l.toData()],
@@ -41,19 +72,20 @@ void main() {
 
     Future<int> rows() => LinkRow.db.count(sessionBuilder.build());
 
-    test(
-      'M4-AC3: the link table has one unique index, on normalizedUrl',
-      () async {
-        final result = await sessionBuilder.build().db.unsafeQuery('''
+    test('M4-AC3: the link table has one unique index, on normalizedUrl (M8: '
+        'with accountId)', () async {
+      final result = await sessionBuilder.build().db.unsafeQuery('''
         SELECT a.attname
         FROM pg_index i
         JOIN pg_class c ON c.oid = i.indrelid
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = ANY(i.indkey)
         WHERE c.relname = 'link' AND i.indisunique AND NOT i.indisprimary
       ''');
-        expect([for (final row in result) row.first], ['normalizedUrl']);
-      },
-    );
+      expect(
+        {for (final row in result) row.first},
+        {'accountId', 'normalizedUrl'},
+      );
+    });
 
     test('M4-AC4: saving a new link creates it and lists it', () async {
       final a = link('a', title: 'A')
@@ -222,10 +254,17 @@ void main() {
     'Given overlapping saves',
     rollbackDatabase: RollbackDatabase.disabled,
     (unauthenticated, endpoints) {
-      final sessionBuilder = owner(unauthenticated);
+      late TestSessionBuilder sessionBuilder;
+      setUpAll(() async => sessionBuilder = await asClient(unauthenticated));
       tearDown(() async {
         await LinkRow.db.deleteWhere(
           sessionBuilder.build(),
+          where: (t) => t.id.notEquals(null),
+        );
+      });
+      tearDownAll(() async {
+        await AccountRow.db.deleteWhere(
+          unauthenticated.build(),
           where: (t) => t.id.notEquals(null),
         );
       });

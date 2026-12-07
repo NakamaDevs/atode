@@ -19,7 +19,8 @@ fi
 
 serverpod generate
 if [ "${1:-}" = "create-migration" ]; then
-  serverpod create-migration
+  shift
+  serverpod create-migration "$@"
 fi
 # The generator writes its own layout; keep the repository format gate green.
 dart format lib/src/generated test/integration/test_tools ../atode_client/lib/src/protocol >/dev/null

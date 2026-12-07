@@ -154,6 +154,9 @@ final class AtodeServerHarness {
         'SERVERPOD_API_SERVER_PORT': '$port',
         'SERVERPOD_API_SERVER_PUBLIC_PORT': '$port',
         'SERVERPOD_PASSWORD_atodeApiToken': token,
+        // M8: the token becomes the "Migrated client" of this owner.
+        'ATODE_OWNER_GITHUB_ID': '1',
+        'ATODE_OWNER_GITHUB_LOGIN': 'atode-e2e-owner',
       },
     );
     _process = process;

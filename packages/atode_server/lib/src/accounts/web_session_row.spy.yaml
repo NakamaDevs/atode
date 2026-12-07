@@ -1,0 +1,14 @@
+### A web app session. Only the SHA-256 of the cookie value is stored (M8).
+class: WebSessionRow
+serverOnly: true
+table: web_session
+fields:
+  ### The hex SHA-256 of the atode_session cookie value.
+  sessionHash: String
+  account: AccountRow?, relation(onDelete=Cascade)
+  createdAt: DateTime
+  expiresAt: DateTime
+indexes:
+  web_session_hash_idx:
+    fields: sessionHash
+    unique: true

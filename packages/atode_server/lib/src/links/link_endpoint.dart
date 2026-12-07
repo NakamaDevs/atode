@@ -7,7 +7,8 @@ import '../generated/protocol.dart';
 import 'link_mapping.dart';
 import 'postgres_link_store.dart';
 
-/// Saves links and reads the list feed. Every call needs the API token.
+/// Saves links and reads the list feed of the token's account. Every call
+/// needs an API token (M8).
 class LinkEndpoint extends Endpoint {
   @override
   bool get requireLogin => true;
@@ -37,7 +38,7 @@ class LinkEndpoint extends Endpoint {
         throw InvalidSaveRequest(message: 'Link $index: ${error.message}');
       }
     }
-    final results = await PostgresLinkStore(session).saveAll(parsed);
+    final results = await _store(session).saveAll(parsed);
     return [
       for (final result in results)
         SaveOutcome(link: result.link.toData(), created: result.created),
@@ -55,7 +56,7 @@ class LinkEndpoint extends Endpoint {
         message: 'The limit must be between 1 and $maxListLimit, not $limit.',
       );
     }
-    final store = PostgresLinkStore(session);
+    final store = _store(session);
     final afterId = cursor == null ? 0 : _decodeCursor(cursor);
     if (afterId > await store.lastIssuedId()) {
       throw InvalidListRequest(message: 'The cursor "$cursor" is not valid.');
@@ -68,6 +69,17 @@ class LinkEndpoint extends Endpoint {
       hasMore: rows.length > limit,
     );
   }
+}
+
+/// The store of the account and client that the authentication handler
+/// found for the token.
+PostgresLinkStore _store(Session session) {
+  final info = session.authenticated!;
+  return PostgresLinkStore(
+    session,
+    accountId: UuidValue.withValidation(info.userIdentifier),
+    clientId: UuidValue.withValidation(info.authId),
+  );
 }
 
 const _cursorPrefix = 'link:';

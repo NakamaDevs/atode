@@ -5,15 +5,26 @@ import 'package:serverpod/serverpod.dart';
 import '../generated/protocol.dart';
 import 'link_mapping.dart';
 
-/// The server's [LinkStore] on the `link` table.
+/// The server's [LinkStore] on the `link` table, for the links of one
+/// account. Saves record the client that saved them.
 ///
 /// Every write runs in a transaction that first takes one advisory lock.
 /// So writes run one at a time, and row ids commit in the order they were
 /// given out: a [feed] cursor never skips a row that commits later.
 class PostgresLinkStore implements LinkStore {
-  PostgresLinkStore(this._session);
+  PostgresLinkStore(
+    this._session, {
+    required this.accountId,
+    required this.clientId,
+  });
 
   final Session _session;
+
+  /// Whose links this store reads and writes.
+  final UuidValue accountId;
+
+  /// The client that saves through this store.
+  final UuidValue clientId;
 
   /// The advisory lock key for writes to the `link` table ("Atod").
   static const _writeLock = 0x41746f64;
@@ -42,7 +53,7 @@ class PostgresLinkStore implements LinkStore {
           } else {
             await LinkRow.db.insertRow(
               _session,
-              link.toRow(),
+              link.toRow(accountId: accountId, clientId: clientId),
               transaction: transaction,
             );
             results.add(SaveResult(link: link, created: true));
@@ -59,11 +70,14 @@ class PostgresLinkStore implements LinkStore {
     // Order by the code units of the normalized url (COLLATE "C"), as
     // compareForList does, whatever the collation of the database.
     final ids = await _session.db.unsafeQuery(
-      'SELECT id FROM link '
-      '${includeArchived ? '' : 'WHERE "archivedAt" IS NULL '}'
+      'SELECT id FROM link WHERE "accountId" = @account '
+      '${includeArchived ? '' : 'AND "archivedAt" IS NULL '}'
       'ORDER BY "savedAt" DESC, "normalizedUrl" COLLATE "C" ASC '
       '${limit == null ? '' : 'LIMIT @limit'}',
-      parameters: QueryParameters.named({'limit': ?limit}),
+      parameters: QueryParameters.named({
+        'account': accountId.uuid,
+        'limit': ?limit,
+      }),
     );
     final order = [for (final row in ids) row.first! as int];
     if (order.isEmpty) return List.unmodifiable(const <Link>[]);
@@ -75,17 +89,18 @@ class PostgresLinkStore implements LinkStore {
     return List.unmodifiable([for (final id in order) byId[id]!.toLink()]);
   }
 
-  /// Returns up to [limit] rows stored after the row with id [afterId],
-  /// oldest first.
+  /// Returns up to [limit] rows of the account stored after the row with id
+  /// [afterId], oldest first.
   Future<List<LinkRow>> feed({required int afterId, required int limit}) =>
       LinkRow.db.find(
         _session,
-        where: (t) => t.id > afterId,
+        where: (t) => (t.id > afterId) & t.accountId.equals(accountId),
         orderBy: (t) => t.id,
         limit: limit,
       );
 
-  /// The highest id the `link` table has given out, or 0 if none.
+  /// The highest id the `link` table has given out, to any account, or 0 if
+  /// none.
   ///
   /// It reads the id sequence, so it stays right after deletes.
   Future<int> lastIssuedId() async {
@@ -106,7 +121,8 @@ class PostgresLinkStore implements LinkStore {
     if (stored == null) throw LinkNotFoundException(link.normalizedUrl);
     await LinkRow.db.updateRow(
       _session,
-      link.toRow()..id = stored.id,
+      link.toRow(accountId: accountId, clientId: stored.clientId)
+        ..id = stored.id,
       transaction: transaction,
     );
   });
@@ -115,7 +131,8 @@ class PostgresLinkStore implements LinkStore {
   Future<bool> delete(String normalizedUrl) => _write((transaction) async {
     final deleted = await LinkRow.db.deleteWhere(
       _session,
-      where: (t) => t.normalizedUrl.equals(normalizedUrl),
+      where: (t) =>
+          t.accountId.equals(accountId) & t.normalizedUrl.equals(normalizedUrl),
       transaction: transaction,
     );
     return deleted.isNotEmpty;
@@ -124,7 +141,9 @@ class PostgresLinkStore implements LinkStore {
   Future<LinkRow?> _findRow(String normalizedUrl, Transaction? transaction) =>
       LinkRow.db.findFirstRow(
         _session,
-        where: (t) => t.normalizedUrl.equals(normalizedUrl),
+        where: (t) =>
+            t.accountId.equals(accountId) &
+            t.normalizedUrl.equals(normalizedUrl),
         transaction: transaction,
       );
 }

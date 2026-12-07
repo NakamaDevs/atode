@@ -1,0 +1,13 @@
+### A client (device) of an account, such as "Chrome on MacBook" (M8).
+class: ClientRow
+serverOnly: true
+table: client
+fields:
+  id: UuidValue?, defaultPersist=random
+  account: AccountRow?, relation(onDelete=Cascade)
+  label: String
+  createdAt: DateTime
+  revokedAt: DateTime?
+indexes:
+  client_account_idx:
+    fields: accountId

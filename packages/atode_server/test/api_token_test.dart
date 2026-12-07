@@ -1,55 +1,104 @@
 @TestOn('vm')
 library;
 
-import 'dart:io';
-
-import 'package:atode_server/server.dart';
+import 'package:atode_server/src/accounts/bootstrap.dart';
 import 'package:atode_server/src/auth/api_token.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('M4-AC13: the server refuses a missing or short token', () {
-    test('no token', () {
+  group('M8-AC17: the legacy token is optional', () {
+    test('no token reads as null', () {
+      expect(readLegacyToken((_) => null, runMode: 'production'), isNull);
+      expect(readLegacyToken((_) => '', runMode: 'production'), isNull);
+    });
+
+    test('no token needs no owner', () {
       expect(
-        () => requireApiToken((_) => null, runMode: 'test'),
-        throwsA(
-          isA<StateError>().having(
-            (e) => e.message,
-            'message',
-            allOf(contains('atodeApiToken'), contains('SERVERPOD_PASSWORD_')),
-          ),
-        ),
+        readOwner(const {}, legacyToken: null, runMode: 'production'),
+        isNull,
       );
     });
 
+    test('a token without a valid owner is refused', () {
+      for (final environment in [
+        const <String, String>{},
+        const {'ATODE_OWNER_GITHUB_ID': '303818'},
+        const {'ATODE_OWNER_GITHUB_LOGIN': 'owner'},
+        const {
+          'ATODE_OWNER_GITHUB_ID': 'owner',
+          'ATODE_OWNER_GITHUB_LOGIN': 'owner',
+        },
+        const {
+          'ATODE_OWNER_GITHUB_ID': '0',
+          'ATODE_OWNER_GITHUB_LOGIN': 'owner',
+        },
+      ]) {
+        expect(
+          () => readOwner(
+            environment,
+            legacyToken: 'x' * 64,
+            runMode: 'production',
+          ),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              contains('ATODE_OWNER_GITHUB_ID'),
+            ),
+          ),
+          reason: '$environment',
+        );
+      }
+    });
+
+    test('a token with the owner reads the owner', () {
+      final owner = readOwner(
+        const {
+          'ATODE_OWNER_GITHUB_ID': '303818',
+          'ATODE_OWNER_GITHUB_LOGIN': 'owner',
+        },
+        legacyToken: 'x' * 64,
+        runMode: 'production',
+      );
+      expect(owner?.githubUserId, 303818);
+      expect(owner?.githubLogin, 'owner');
+    });
+
+    test('only the test run mode falls back on the test owner', () {
+      expect(
+        readOwner(const {}, legacyToken: committedTestToken, runMode: 'test'),
+        same(testOwner),
+      );
+    });
+  });
+
+  group('M4-AC13: a legacy token must be usable', () {
     test('a token shorter than 32 characters', () {
       final short = 'x' * 31;
       expect(
-        () => requireApiToken((_) => short, runMode: 'test'),
+        () => readLegacyToken((_) => short, runMode: 'test'),
         throwsA(
           isA<StateError>().having((e) => e.message, 'message', contains('32')),
         ),
       );
       final enough = 'x' * 32;
       expect(
-        requireApiToken(
+        readLegacyToken(
           (name) => name == apiTokenPassword ? enough : null,
           runMode: 'production',
         ),
         enough,
       );
     });
-  });
 
-  group('M4-AC13: no public token outside the test run mode', () {
     test('the committed test token works only in test mode', () {
       expect(
-        requireApiToken((_) => committedTestToken, runMode: 'test'),
+        readLegacyToken((_) => committedTestToken, runMode: 'test'),
         committedTestToken,
       );
       for (final mode in ['development', 'staging', 'production']) {
         expect(
-          () => requireApiToken((_) => committedTestToken, runMode: mode),
+          () => readLegacyToken((_) => committedTestToken, runMode: mode),
           throwsA(
             isA<StateError>().having(
               (e) => e.message,
@@ -61,24 +110,5 @@ void main() {
         );
       }
     });
-
-    test(
-      'the development run mode has no committed token',
-      () {
-        expect(
-          () => buildServer(['--mode', 'development']),
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              contains('SERVERPOD_PASSWORD_atodeApiToken'),
-            ),
-          ),
-        );
-      },
-      skip: Platform.environment.containsKey('SERVERPOD_PASSWORD_atodeApiToken')
-          ? 'SERVERPOD_PASSWORD_atodeApiToken is set in this shell'
-          : null,
-    );
   });
 }

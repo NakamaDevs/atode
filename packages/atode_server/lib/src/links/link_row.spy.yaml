@@ -1,4 +1,5 @@
-### A stored link: one row for each duplicate key (normalized url).
+### A stored link: one row for each account and duplicate key (normalized
+### url).
 ### The id is the server's change sequence for the list feed.
 class: LinkRow
 serverOnly: true
@@ -13,7 +14,11 @@ fields:
   readAt: DateTime?
   archivedAt: DateTime?
   source: String
+  ### Whose list the link is in (M8).
+  account: AccountRow?, relation(onDelete=Restrict)
+  ### Which client saved the link (M8).
+  client: ClientRow?, relation(onDelete=Restrict)
 indexes:
-  link_normalized_url_idx:
-    fields: normalizedUrl
+  link_account_normalized_url_idx:
+    fields: accountId, normalizedUrl
     unique: true

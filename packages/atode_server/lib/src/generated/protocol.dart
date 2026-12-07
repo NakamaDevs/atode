@@ -14,16 +14,24 @@
 import 'package:serverpod/serverpod.dart' as _i1;
 import 'package:serverpod/protocol.dart' as _i2;
 
-import 'links/invalid_list_request.dart' as _i3;
-import 'links/invalid_save_request.dart' as _i4;
-import 'links/link_data.dart' as _i5;
-import 'links/link_page.dart' as _i6;
-import 'links/link_row.dart' as _i7;
-import 'links/save_outcome.dart' as _i8;
+import 'accounts/account_row.dart' as _i3;
+import 'accounts/api_token_row.dart' as _i4;
+import 'accounts/client_row.dart' as _i5;
+import 'accounts/web_session_row.dart' as _i6;
+import 'links/invalid_list_request.dart' as _i7;
+import 'links/invalid_save_request.dart' as _i8;
+import 'links/link_data.dart' as _i9;
+import 'links/link_page.dart' as _i10;
+import 'links/link_row.dart' as _i11;
+import 'links/save_outcome.dart' as _i12;
 
-import 'package:atode_server/src/generated/links/save_outcome.dart' as _i9;
-import 'package:atode_server/src/generated/links/link_data.dart' as _i10;
+import 'package:atode_server/src/generated/links/save_outcome.dart' as _i13;
+import 'package:atode_server/src/generated/links/link_data.dart' as _i14;
 
+export 'accounts/account_row.dart';
+export 'accounts/api_token_row.dart';
+export 'accounts/client_row.dart';
+export 'accounts/web_session_row.dart';
 export 'links/invalid_list_request.dart';
 export 'links/invalid_save_request.dart';
 export 'links/link_data.dart';
@@ -39,6 +47,248 @@ class Protocol extends _i1.SerializationManagerServer {
   static final Protocol _instance = Protocol._();
 
   static final List<_i2.TableDefinition> targetTableDefinitions = [
+    _i2.TableDefinition(
+      name: 'account',
+      dartName: 'AccountRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'gen_random_uuid()',
+        ),
+        _i2.ColumnDefinition(
+          name: 'githubUserId',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'githubLogin',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'account_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'account_github_user_id_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'githubUserId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'api_token',
+      dartName: 'ApiTokenRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'nextval(\'api_token_id_seq\'::regclass)',
+        ),
+        _i2.ColumnDefinition(
+          name: 'tokenHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'clientId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'lastUsedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'revokedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+      ],
+      foreignKeys: [
+        _i2.ForeignKeyDefinition(
+          constraintName: 'api_token_fk_0',
+          columns: ['clientId'],
+          referenceTable: 'client',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _i2.ForeignKeyAction.noAction,
+          onDelete: _i2.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'api_token_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'api_token_hash_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'tokenHash',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'api_token_client_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'clientId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'client',
+      dartName: 'ClientRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'gen_random_uuid()',
+        ),
+        _i2.ColumnDefinition(
+          name: 'accountId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _i2.ColumnDefinition(
+          name: 'label',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'revokedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+      ],
+      foreignKeys: [
+        _i2.ForeignKeyDefinition(
+          constraintName: 'client_fk_0',
+          columns: ['accountId'],
+          referenceTable: 'account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _i2.ForeignKeyAction.noAction,
+          onDelete: _i2.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'client_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'client_account_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
     _i2.TableDefinition(
       name: 'link',
       dartName: 'LinkRow',
@@ -106,8 +356,41 @@ class Protocol extends _i1.SerializationManagerServer {
           isNullable: false,
           dartType: 'String',
         ),
+        _i2.ColumnDefinition(
+          name: 'accountId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _i2.ColumnDefinition(
+          name: 'clientId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
       ],
-      foreignKeys: [],
+      foreignKeys: [
+        _i2.ForeignKeyDefinition(
+          constraintName: 'link_fk_0',
+          columns: ['accountId'],
+          referenceTable: 'account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _i2.ForeignKeyAction.noAction,
+          onDelete: _i2.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+        _i2.ForeignKeyDefinition(
+          constraintName: 'link_fk_1',
+          columns: ['clientId'],
+          referenceTable: 'client',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _i2.ForeignKeyAction.noAction,
+          onDelete: _i2.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+      ],
       indexes: [
         _i2.IndexDefinition(
           indexName: 'link_pkey',
@@ -123,12 +406,96 @@ class Protocol extends _i1.SerializationManagerServer {
           isPrimary: true,
         ),
         _i2.IndexDefinition(
-          indexName: 'link_normalized_url_idx',
+          indexName: 'link_account_normalized_url_idx',
           tableSpace: null,
           elements: [
             _i2.IndexElementDefinition(
               type: _i2.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
               definition: 'normalizedUrl',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'web_session',
+      dartName: 'WebSessionRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'nextval(\'web_session_id_seq\'::regclass)',
+        ),
+        _i2.ColumnDefinition(
+          name: 'sessionHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'accountId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'expiresAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [
+        _i2.ForeignKeyDefinition(
+          constraintName: 'web_session_fk_0',
+          columns: ['accountId'],
+          referenceTable: 'account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _i2.ForeignKeyAction.noAction,
+          onDelete: _i2.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'web_session_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'web_session_hash_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'sessionHash',
             ),
           ],
           type: 'btree',
@@ -165,55 +532,81 @@ class Protocol extends _i1.SerializationManagerServer {
       }
     }
 
-    if (t == _i3.InvalidListRequest) {
-      return _i3.InvalidListRequest.fromJson(data) as T;
+    if (t == _i3.AccountRow) {
+      return _i3.AccountRow.fromJson(data) as T;
     }
-    if (t == _i4.InvalidSaveRequest) {
-      return _i4.InvalidSaveRequest.fromJson(data) as T;
+    if (t == _i4.ApiTokenRow) {
+      return _i4.ApiTokenRow.fromJson(data) as T;
     }
-    if (t == _i5.LinkData) {
-      return _i5.LinkData.fromJson(data) as T;
+    if (t == _i5.ClientRow) {
+      return _i5.ClientRow.fromJson(data) as T;
     }
-    if (t == _i6.LinkPage) {
-      return _i6.LinkPage.fromJson(data) as T;
+    if (t == _i6.WebSessionRow) {
+      return _i6.WebSessionRow.fromJson(data) as T;
     }
-    if (t == _i7.LinkRow) {
-      return _i7.LinkRow.fromJson(data) as T;
+    if (t == _i7.InvalidListRequest) {
+      return _i7.InvalidListRequest.fromJson(data) as T;
     }
-    if (t == _i8.SaveOutcome) {
-      return _i8.SaveOutcome.fromJson(data) as T;
+    if (t == _i8.InvalidSaveRequest) {
+      return _i8.InvalidSaveRequest.fromJson(data) as T;
     }
-    if (t == _i1.getType<_i3.InvalidListRequest?>()) {
-      return (data != null ? _i3.InvalidListRequest.fromJson(data) : null) as T;
+    if (t == _i9.LinkData) {
+      return _i9.LinkData.fromJson(data) as T;
     }
-    if (t == _i1.getType<_i4.InvalidSaveRequest?>()) {
-      return (data != null ? _i4.InvalidSaveRequest.fromJson(data) : null) as T;
+    if (t == _i10.LinkPage) {
+      return _i10.LinkPage.fromJson(data) as T;
     }
-    if (t == _i1.getType<_i5.LinkData?>()) {
-      return (data != null ? _i5.LinkData.fromJson(data) : null) as T;
+    if (t == _i11.LinkRow) {
+      return _i11.LinkRow.fromJson(data) as T;
     }
-    if (t == _i1.getType<_i6.LinkPage?>()) {
-      return (data != null ? _i6.LinkPage.fromJson(data) : null) as T;
+    if (t == _i12.SaveOutcome) {
+      return _i12.SaveOutcome.fromJson(data) as T;
     }
-    if (t == _i1.getType<_i7.LinkRow?>()) {
-      return (data != null ? _i7.LinkRow.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i3.AccountRow?>()) {
+      return (data != null ? _i3.AccountRow.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i8.SaveOutcome?>()) {
-      return (data != null ? _i8.SaveOutcome.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i4.ApiTokenRow?>()) {
+      return (data != null ? _i4.ApiTokenRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i5.ClientRow?>()) {
+      return (data != null ? _i5.ClientRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i6.WebSessionRow?>()) {
+      return (data != null ? _i6.WebSessionRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i7.InvalidListRequest?>()) {
+      return (data != null ? _i7.InvalidListRequest.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i8.InvalidSaveRequest?>()) {
+      return (data != null ? _i8.InvalidSaveRequest.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i9.LinkData?>()) {
+      return (data != null ? _i9.LinkData.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i10.LinkPage?>()) {
+      return (data != null ? _i10.LinkPage.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i11.LinkRow?>()) {
+      return (data != null ? _i11.LinkRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i12.SaveOutcome?>()) {
+      return (data != null ? _i12.SaveOutcome.fromJson(data) : null) as T;
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
-    if (t == List<_i5.LinkData>) {
-      return (data as List).map((e) => deserialize<_i5.LinkData>(e)).toList()
+    if (t == List<_i9.LinkData>) {
+      return (data as List).map((e) => deserialize<_i9.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i9.SaveOutcome>) {
-      return (data as List).map((e) => deserialize<_i9.SaveOutcome>(e)).toList()
+    if (t == List<_i13.SaveOutcome>) {
+      return (data as List)
+              .map((e) => deserialize<_i13.SaveOutcome>(e))
+              .toList()
           as T;
     }
-    if (t == List<_i10.LinkData>) {
-      return (data as List).map((e) => deserialize<_i10.LinkData>(e)).toList()
+    if (t == List<_i14.LinkData>) {
+      return (data as List).map((e) => deserialize<_i14.LinkData>(e)).toList()
           as T;
     }
     try {
@@ -224,12 +617,16 @@ class Protocol extends _i1.SerializationManagerServer {
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
-      _i3.InvalidListRequest => 'InvalidListRequest',
-      _i4.InvalidSaveRequest => 'InvalidSaveRequest',
-      _i5.LinkData => 'LinkData',
-      _i6.LinkPage => 'LinkPage',
-      _i7.LinkRow => 'LinkRow',
-      _i8.SaveOutcome => 'SaveOutcome',
+      _i3.AccountRow => 'AccountRow',
+      _i4.ApiTokenRow => 'ApiTokenRow',
+      _i5.ClientRow => 'ClientRow',
+      _i6.WebSessionRow => 'WebSessionRow',
+      _i7.InvalidListRequest => 'InvalidListRequest',
+      _i8.InvalidSaveRequest => 'InvalidSaveRequest',
+      _i9.LinkData => 'LinkData',
+      _i10.LinkPage => 'LinkPage',
+      _i11.LinkRow => 'LinkRow',
+      _i12.SaveOutcome => 'SaveOutcome',
       _ => null,
     };
   }
@@ -244,17 +641,25 @@ class Protocol extends _i1.SerializationManagerServer {
     }
 
     switch (data) {
-      case _i3.InvalidListRequest():
+      case _i3.AccountRow():
+        return 'AccountRow';
+      case _i4.ApiTokenRow():
+        return 'ApiTokenRow';
+      case _i5.ClientRow():
+        return 'ClientRow';
+      case _i6.WebSessionRow():
+        return 'WebSessionRow';
+      case _i7.InvalidListRequest():
         return 'InvalidListRequest';
-      case _i4.InvalidSaveRequest():
+      case _i8.InvalidSaveRequest():
         return 'InvalidSaveRequest';
-      case _i5.LinkData():
+      case _i9.LinkData():
         return 'LinkData';
-      case _i6.LinkPage():
+      case _i10.LinkPage():
         return 'LinkPage';
-      case _i7.LinkRow():
+      case _i11.LinkRow():
         return 'LinkRow';
-      case _i8.SaveOutcome():
+      case _i12.SaveOutcome():
         return 'SaveOutcome';
     }
     className = _i2.Protocol().getClassNameForObject(data);
@@ -270,23 +675,35 @@ class Protocol extends _i1.SerializationManagerServer {
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
     }
+    if (dataClassName == 'AccountRow') {
+      return deserialize<_i3.AccountRow>(data['data']);
+    }
+    if (dataClassName == 'ApiTokenRow') {
+      return deserialize<_i4.ApiTokenRow>(data['data']);
+    }
+    if (dataClassName == 'ClientRow') {
+      return deserialize<_i5.ClientRow>(data['data']);
+    }
+    if (dataClassName == 'WebSessionRow') {
+      return deserialize<_i6.WebSessionRow>(data['data']);
+    }
     if (dataClassName == 'InvalidListRequest') {
-      return deserialize<_i3.InvalidListRequest>(data['data']);
+      return deserialize<_i7.InvalidListRequest>(data['data']);
     }
     if (dataClassName == 'InvalidSaveRequest') {
-      return deserialize<_i4.InvalidSaveRequest>(data['data']);
+      return deserialize<_i8.InvalidSaveRequest>(data['data']);
     }
     if (dataClassName == 'LinkData') {
-      return deserialize<_i5.LinkData>(data['data']);
+      return deserialize<_i9.LinkData>(data['data']);
     }
     if (dataClassName == 'LinkPage') {
-      return deserialize<_i6.LinkPage>(data['data']);
+      return deserialize<_i10.LinkPage>(data['data']);
     }
     if (dataClassName == 'LinkRow') {
-      return deserialize<_i7.LinkRow>(data['data']);
+      return deserialize<_i11.LinkRow>(data['data']);
     }
     if (dataClassName == 'SaveOutcome') {
-      return deserialize<_i8.SaveOutcome>(data['data']);
+      return deserialize<_i12.SaveOutcome>(data['data']);
     }
     if (dataClassName.startsWith('serverpod.')) {
       data['className'] = dataClassName.substring(10);
@@ -304,8 +721,16 @@ class Protocol extends _i1.SerializationManagerServer {
       }
     }
     switch (t) {
-      case _i7.LinkRow:
-        return _i7.LinkRow.t;
+      case _i3.AccountRow:
+        return _i3.AccountRow.t;
+      case _i4.ApiTokenRow:
+        return _i4.ApiTokenRow.t;
+      case _i5.ClientRow:
+        return _i5.ClientRow.t;
+      case _i6.WebSessionRow:
+        return _i6.WebSessionRow.t;
+      case _i11.LinkRow:
+        return _i11.LinkRow.t;
     }
     return null;
   }

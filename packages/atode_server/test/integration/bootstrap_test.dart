@@ -1,0 +1,126 @@
+@TestOn('vm')
+library;
+
+import 'package:atode_server/src/accounts/accounts.dart';
+import 'package:atode_server/src/accounts/bootstrap.dart';
+import 'package:atode_server/src/auth/token.dart';
+import 'package:atode_server/src/generated/protocol.dart';
+import 'package:serverpod/serverpod.dart';
+import 'package:test/test.dart';
+
+import 'test_tools/serverpod_test_tools.dart';
+
+const _legacyToken =
+    'legacy-token-of-sixty-four-characters-0123456789abcdef0123456789';
+
+void main() {
+  withServerpod('Given the M7 data after the M8 migration', (
+    sessionBuilder,
+    _,
+  ) {
+    Session session() => sessionBuilder.build();
+
+    Future<void> insertMigratedRows() async {
+      // What the migration SQL writes when link has rows.
+      await session().db.unsafeExecute('''
+        INSERT INTO account (id, "createdAt")
+          VALUES ('$migratedAccountId', now());
+        INSERT INTO client (id, "accountId", label, "createdAt")
+          VALUES ('$migratedClientId', '$migratedAccountId', 'Migrated client', now());
+        INSERT INTO link (url, "normalizedUrl", title, "savedAt", tags,
+            favorite, source, "accountId", "clientId")
+          VALUES ('https://example.com/m', 'https://example.com/m', 'm', now(),
+            '[]', false, 'chromeExtension', '$migratedAccountId',
+            '$migratedClientId');
+      ''');
+    }
+
+    Future<Map<String, int>> counts() async => {
+      for (final table in ['account', 'client', 'api_token', 'link'])
+        table:
+            (await session().db.unsafeQuery('SELECT count(*) FROM $table'))
+                    .single
+                    .single!
+                as int,
+    };
+
+    test('M8-AC16: the owner claims the migrated account and token', () async {
+      await insertMigratedRows();
+      await bootstrapOwner(
+        session(),
+        legacyToken: _legacyToken,
+        owner: const Owner(githubUserId: 303818, githubLogin: 'owner'),
+      );
+
+      final account = await AccountRow.db.findById(
+        session(),
+        migratedAccountId,
+      );
+      expect(account?.githubUserId, 303818);
+      expect(account?.githubLogin, 'owner');
+      final tokenOwner = await Accounts(session())
+          .authenticateToken(_legacyToken);
+      expect(tokenOwner?.accountId, migratedAccountId);
+      expect(tokenOwner?.clientId, migratedClientId);
+
+      final before = await counts();
+      await bootstrapOwner(
+        session(),
+        legacyToken: _legacyToken,
+        owner: const Owner(githubUserId: 303818, githubLogin: 'owner'),
+      );
+      expect(await counts(), before);
+      expect(before, {'account': 1, 'client': 1, 'api_token': 1, 'link': 1});
+    });
+
+    test(
+      'M8-AC16: on a new database the owner gets a migrated client',
+      () async {
+        await bootstrapOwner(
+          session(),
+          legacyToken: _legacyToken,
+          owner: const Owner(githubUserId: 303818, githubLogin: 'owner'),
+        );
+        final tokenOwner = await Accounts(session())
+            .authenticateToken(_legacyToken);
+        final client = await ClientRow.db.findById(
+          session(),
+          tokenOwner!.clientId,
+        );
+        expect(client?.label, 'Migrated client');
+        final account = await AccountRow.db.findById(
+          session(),
+          client!.accountId,
+        );
+        expect(account?.githubUserId, 303818);
+      },
+    );
+
+    test('M8-AC16: an owner who already signed in keeps the account', () async {
+      final existing = await Accounts(session())
+          .findOrCreate(githubUserId: 303818, githubLogin: 'owner');
+      await insertMigratedRows();
+      await bootstrapOwner(
+        session(),
+        legacyToken: _legacyToken,
+        owner: const Owner(githubUserId: 303818, githubLogin: 'owner'),
+      );
+      final tokenOwner = await Accounts(session())
+          .authenticateToken(_legacyToken);
+      expect(tokenOwner?.accountId, existing.id);
+      final links = await LinkRow.db.find(session());
+      expect({for (final l in links) l.accountId}, {existing.id});
+      expect(hashToken(_legacyToken), isNotEmpty);
+    });
+
+    test('M8-AC17: no legacy token, no migrated client', () async {
+      await bootstrapOwner(session(), legacyToken: null, owner: null);
+      expect(await counts(), {
+        'account': 0,
+        'client': 0,
+        'api_token': 0,
+        'link': 0,
+      });
+    });
+  });
+}

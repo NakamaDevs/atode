@@ -1,0 +1,18 @@
+### An Atode account: one GitHub user (M8).
+### The migrated placeholder account has no GitHub user until the server
+### claims it for the owner at start.
+class: AccountRow
+serverOnly: true
+table: account
+fields:
+  id: UuidValue?, defaultPersist=random
+  ### The numeric GitHub user id. It never changes, so sign-in and the
+  ### allowlist match on it.
+  githubUserId: int?
+  ### The GitHub login, only to show. Updated at each sign-in.
+  githubLogin: String?
+  createdAt: DateTime
+indexes:
+  account_github_user_id_idx:
+    fields: githubUserId
+    unique: true

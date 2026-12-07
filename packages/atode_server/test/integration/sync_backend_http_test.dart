@@ -29,8 +29,7 @@ void main() {
   }
 
   setUpAll(() async {
-    pod = buildServer(['--mode', 'test', '--apply-migrations']);
-    await pod.start();
+    pod = await startServer(['--mode', 'test', '--apply-migrations']);
     await clearLinks();
     client = Client('http://localhost:${pod.server.port}/')
       ..authKeyProvider = ApiTokenAuth(testToken);

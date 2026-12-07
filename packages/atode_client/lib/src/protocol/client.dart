@@ -21,7 +21,8 @@ import 'package:atode_client/src/protocol/links/link_page.dart' as _i5;
 
 import 'protocol.dart' as _i6;
 
-/// Saves links and reads the list feed.
+/// Saves links and reads the list feed of the token's account. Every call
+/// needs an API token (M8).
 /// {@category Endpoint}
 class EndpointLink extends _i1.EndpointRef {
   EndpointLink(_i1.EndpointCaller caller) : super(caller);
@@ -30,12 +31,19 @@ class EndpointLink extends _i1.EndpointRef {
   String get name => 'link';
 
   /// Saves [links] and returns one outcome for each, in request order.
+  ///
+  /// Throws [InvalidSaveRequest], and stores nothing, when there are more
+  /// than [maxSaveBatch] links or atode_core rejects one of them.
   _i2.Future<List<_i3.SaveOutcome>> save(List<_i4.LinkData> links) =>
       caller.callServerEndpoint<List<_i3.SaveOutcome>>('link', 'save', {
         'links': links,
       });
 
   /// Returns the links stored after [cursor], oldest first, at most [limit].
+  ///
+  /// A null [cursor] starts at the beginning. Throws [InvalidListRequest]
+  /// when [limit] is not between 1 and [maxListLimit], or when [cursor] is
+  /// not one that [list] returned.
   _i2.Future<_i5.LinkPage> list(String? cursor, int limit) =>
       caller.callServerEndpoint<_i5.LinkPage>('link', 'list', {
         'cursor': cursor,

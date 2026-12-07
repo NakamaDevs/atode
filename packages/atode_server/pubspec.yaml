@@ -20,5 +20,8 @@ dev_dependencies:
   atode_client: any
   atode_sync_testing: any
   lints: 6.1.0
+  # 3.7.0 was published on 2026-11-22. Serverpod already depends on it; the
+  # M8 migration test talks to Postgres directly.
+  postgres: 3.7.0
   serverpod_test: 3.4.13
   test: 1.33.0

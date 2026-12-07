@@ -8,13 +8,18 @@
 // ignore_for_file: type_literal_in_constant_pattern
 // ignore_for_file: use_super_parameters
 // ignore_for_file: invalid_use_of_internal_member
-
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+// ignore_for_file: unnecessary_null_comparison
 
 import 'package:serverpod/serverpod.dart' as _i1;
-import 'package:atode_server/src/generated/protocol.dart' as _i2;
 
-/// A stored link: one row for each duplicate key (normalized url).
+import '../accounts/account_row.dart' as _i2;
+import '../accounts/client_row.dart' as _i3;
+
+import 'package:atode_server/src/generated/protocol.dart' as _i4;
+
+/// A stored link: one row for each account and duplicate key (normalized
+/// url).
 /// The id is the server's change sequence for the list feed.
 abstract class LinkRow
     implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
@@ -29,6 +34,10 @@ abstract class LinkRow
     this.readAt,
     this.archivedAt,
     required this.source,
+    required this.accountId,
+    this.account,
+    required this.clientId,
+    this.client,
   });
 
   factory LinkRow({
@@ -42,6 +51,10 @@ abstract class LinkRow
     DateTime? readAt,
     DateTime? archivedAt,
     required String source,
+    required _i1.UuidValue accountId,
+    _i2.AccountRow? account,
+    required _i1.UuidValue clientId,
+    _i3.ClientRow? client,
   }) = _LinkRowImpl;
 
   factory LinkRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -51,7 +64,7 @@ abstract class LinkRow
       normalizedUrl: jsonSerialization['normalizedUrl'] as String,
       title: jsonSerialization['title'] as String,
       savedAt: _i1.DateTimeJsonExtension.fromJson(jsonSerialization['savedAt']),
-      tags: _i2.Protocol().deserialize<List<String>>(jsonSerialization['tags']),
+      tags: _i4.Protocol().deserialize<List<String>>(jsonSerialization['tags']),
       favorite: _i1.BoolJsonExtension.fromJson(jsonSerialization['favorite']),
       readAt: jsonSerialization['readAt'] == null
           ? null
@@ -60,6 +73,22 @@ abstract class LinkRow
           ? null
           : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['archivedAt']),
       source: jsonSerialization['source'] as String,
+      accountId: _i1.UuidValueJsonExtension.fromJson(
+        jsonSerialization['accountId'],
+      ),
+      account: jsonSerialization['account'] == null
+          ? null
+          : _i4.Protocol().deserialize<_i2.AccountRow>(
+              jsonSerialization['account'],
+            ),
+      clientId: _i1.UuidValueJsonExtension.fromJson(
+        jsonSerialization['clientId'],
+      ),
+      client: jsonSerialization['client'] == null
+          ? null
+          : _i4.Protocol().deserialize<_i3.ClientRow>(
+              jsonSerialization['client'],
+            ),
     );
   }
 
@@ -88,6 +117,16 @@ abstract class LinkRow
 
   String source;
 
+  _i1.UuidValue accountId;
+
+  /// Whose list the link is in (M8).
+  _i2.AccountRow? account;
+
+  _i1.UuidValue clientId;
+
+  /// Which client saved the link (M8).
+  _i3.ClientRow? client;
+
   @override
   _i1.Table<int?> get table => t;
 
@@ -105,6 +144,10 @@ abstract class LinkRow
     DateTime? readAt,
     DateTime? archivedAt,
     String? source,
+    _i1.UuidValue? accountId,
+    _i2.AccountRow? account,
+    _i1.UuidValue? clientId,
+    _i3.ClientRow? client,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -120,6 +163,10 @@ abstract class LinkRow
       if (readAt != null) 'readAt': readAt?.toJson(),
       if (archivedAt != null) 'archivedAt': archivedAt?.toJson(),
       'source': source,
+      'accountId': accountId.toJson(),
+      if (account != null) 'account': account?.toJson(),
+      'clientId': clientId.toJson(),
+      if (client != null) 'client': client?.toJson(),
     };
   }
 
@@ -128,8 +175,11 @@ abstract class LinkRow
     return {};
   }
 
-  static LinkRowInclude include() {
-    return LinkRowInclude._();
+  static LinkRowInclude include({
+    _i2.AccountRowInclude? account,
+    _i3.ClientRowInclude? client,
+  }) {
+    return LinkRowInclude._(account: account, client: client);
   }
 
   static LinkRowIncludeList includeList({
@@ -172,6 +222,10 @@ class _LinkRowImpl extends LinkRow {
     DateTime? readAt,
     DateTime? archivedAt,
     required String source,
+    required _i1.UuidValue accountId,
+    _i2.AccountRow? account,
+    required _i1.UuidValue clientId,
+    _i3.ClientRow? client,
   }) : super._(
          id: id,
          url: url,
@@ -183,6 +237,10 @@ class _LinkRowImpl extends LinkRow {
          readAt: readAt,
          archivedAt: archivedAt,
          source: source,
+         accountId: accountId,
+         account: account,
+         clientId: clientId,
+         client: client,
        );
 
   /// Returns a shallow copy of this [LinkRow]
@@ -200,6 +258,10 @@ class _LinkRowImpl extends LinkRow {
     Object? readAt = _Undefined,
     Object? archivedAt = _Undefined,
     String? source,
+    _i1.UuidValue? accountId,
+    Object? account = _Undefined,
+    _i1.UuidValue? clientId,
+    Object? client = _Undefined,
   }) {
     return LinkRow(
       id: id is int? ? id : this.id,
@@ -212,6 +274,10 @@ class _LinkRowImpl extends LinkRow {
       readAt: readAt is DateTime? ? readAt : this.readAt,
       archivedAt: archivedAt is DateTime? ? archivedAt : this.archivedAt,
       source: source ?? this.source,
+      accountId: accountId ?? this.accountId,
+      account: account is _i2.AccountRow? ? account : this.account?.copyWith(),
+      clientId: clientId ?? this.clientId,
+      client: client is _i3.ClientRow? ? client : this.client?.copyWith(),
     );
   }
 }
@@ -245,6 +311,13 @@ class LinkRowUpdateTable extends _i1.UpdateTable<LinkRowTable> {
 
   _i1.ColumnValue<String, String> source(String value) =>
       _i1.ColumnValue(table.source, value);
+
+  _i1.ColumnValue<_i1.UuidValue, _i1.UuidValue> accountId(
+    _i1.UuidValue value,
+  ) => _i1.ColumnValue(table.accountId, value);
+
+  _i1.ColumnValue<_i1.UuidValue, _i1.UuidValue> clientId(_i1.UuidValue value) =>
+      _i1.ColumnValue(table.clientId, value);
 }
 
 class LinkRowTable extends _i1.Table<int?> {
@@ -259,6 +332,8 @@ class LinkRowTable extends _i1.Table<int?> {
     readAt = _i1.ColumnDateTime('readAt', this);
     archivedAt = _i1.ColumnDateTime('archivedAt', this);
     source = _i1.ColumnString('source', this);
+    accountId = _i1.ColumnUuid('accountId', this);
+    clientId = _i1.ColumnUuid('clientId', this);
   }
 
   late final LinkRowUpdateTable updateTable;
@@ -281,6 +356,42 @@ class LinkRowTable extends _i1.Table<int?> {
 
   late final _i1.ColumnString source;
 
+  late final _i1.ColumnUuid accountId;
+
+  /// Whose list the link is in (M8).
+  _i2.AccountRowTable? _account;
+
+  late final _i1.ColumnUuid clientId;
+
+  /// Which client saved the link (M8).
+  _i3.ClientRowTable? _client;
+
+  _i2.AccountRowTable get account {
+    if (_account != null) return _account!;
+    _account = _i1.createRelationTable(
+      relationFieldName: 'account',
+      field: LinkRow.t.accountId,
+      foreignField: _i2.AccountRow.t.id,
+      tableRelation: tableRelation,
+      createTable: (foreignTableRelation) =>
+          _i2.AccountRowTable(tableRelation: foreignTableRelation),
+    );
+    return _account!;
+  }
+
+  _i3.ClientRowTable get client {
+    if (_client != null) return _client!;
+    _client = _i1.createRelationTable(
+      relationFieldName: 'client',
+      field: LinkRow.t.clientId,
+      foreignField: _i3.ClientRow.t.id,
+      tableRelation: tableRelation,
+      createTable: (foreignTableRelation) =>
+          _i3.ClientRowTable(tableRelation: foreignTableRelation),
+    );
+    return _client!;
+  }
+
   @override
   List<_i1.Column> get columns => [
     id,
@@ -293,14 +404,40 @@ class LinkRowTable extends _i1.Table<int?> {
     readAt,
     archivedAt,
     source,
+    accountId,
+    clientId,
   ];
+
+  @override
+  _i1.Table? getRelationTable(String relationField) {
+    if (relationField == 'account') {
+      return account;
+    }
+    if (relationField == 'client') {
+      return client;
+    }
+    return null;
+  }
 }
 
 class LinkRowInclude extends _i1.IncludeObject {
-  LinkRowInclude._();
+  LinkRowInclude._({
+    _i2.AccountRowInclude? account,
+    _i3.ClientRowInclude? client,
+  }) {
+    _account = account;
+    _client = client;
+  }
+
+  _i2.AccountRowInclude? _account;
+
+  _i3.ClientRowInclude? _client;
 
   @override
-  Map<String, _i1.Include?> get includes => {};
+  Map<String, _i1.Include?> get includes => {
+    'account': _account,
+    'client': _client,
+  };
 
   @override
   _i1.Table<int?> get table => LinkRow.t;
@@ -328,6 +465,8 @@ class LinkRowIncludeList extends _i1.IncludeList {
 
 class LinkRowRepository {
   const LinkRowRepository._();
+
+  final attachRow = const LinkRowAttachRowRepository._();
 
   /// Returns a list of [LinkRow]s matching the given query parameters.
   ///
@@ -360,6 +499,7 @@ class LinkRowRepository {
     bool orderDescending = false,
     _i1.OrderByListBuilder<LinkRowTable>? orderByList,
     _i1.Transaction? transaction,
+    LinkRowInclude? include,
     _i1.LockMode? lockMode,
     _i1.LockBehavior? lockBehavior,
   }) async {
@@ -371,6 +511,7 @@ class LinkRowRepository {
       limit: limit,
       offset: offset,
       transaction: transaction,
+      include: include,
       lockMode: lockMode,
       lockBehavior: lockBehavior,
     );
@@ -401,6 +542,7 @@ class LinkRowRepository {
     bool orderDescending = false,
     _i1.OrderByListBuilder<LinkRowTable>? orderByList,
     _i1.Transaction? transaction,
+    LinkRowInclude? include,
     _i1.LockMode? lockMode,
     _i1.LockBehavior? lockBehavior,
   }) async {
@@ -411,6 +553,7 @@ class LinkRowRepository {
       orderDescending: orderDescending,
       offset: offset,
       transaction: transaction,
+      include: include,
       lockMode: lockMode,
       lockBehavior: lockBehavior,
     );
@@ -421,12 +564,14 @@ class LinkRowRepository {
     _i1.DatabaseSession session,
     int id, {
     _i1.Transaction? transaction,
+    LinkRowInclude? include,
     _i1.LockMode? lockMode,
     _i1.LockBehavior? lockBehavior,
   }) async {
     return session.db.findById<LinkRow>(
       id,
       transaction: transaction,
+      include: include,
       lockMode: lockMode,
       lockBehavior: lockBehavior,
     );
@@ -599,6 +744,56 @@ class LinkRowRepository {
       where: where(LinkRow.t),
       lockMode: lockMode,
       lockBehavior: lockBehavior,
+      transaction: transaction,
+    );
+  }
+}
+
+class LinkRowAttachRowRepository {
+  const LinkRowAttachRowRepository._();
+
+  /// Creates a relation between the given [LinkRow] and [AccountRow]
+  /// by setting the [LinkRow]'s foreign key `accountId` to refer to the [AccountRow].
+  Future<void> account(
+    _i1.DatabaseSession session,
+    LinkRow linkRow,
+    _i2.AccountRow account, {
+    _i1.Transaction? transaction,
+  }) async {
+    if (linkRow.id == null) {
+      throw ArgumentError.notNull('linkRow.id');
+    }
+    if (account.id == null) {
+      throw ArgumentError.notNull('account.id');
+    }
+
+    var $linkRow = linkRow.copyWith(accountId: account.id);
+    await session.db.updateRow<LinkRow>(
+      $linkRow,
+      columns: [LinkRow.t.accountId],
+      transaction: transaction,
+    );
+  }
+
+  /// Creates a relation between the given [LinkRow] and [ClientRow]
+  /// by setting the [LinkRow]'s foreign key `clientId` to refer to the [ClientRow].
+  Future<void> client(
+    _i1.DatabaseSession session,
+    LinkRow linkRow,
+    _i3.ClientRow client, {
+    _i1.Transaction? transaction,
+  }) async {
+    if (linkRow.id == null) {
+      throw ArgumentError.notNull('linkRow.id');
+    }
+    if (client.id == null) {
+      throw ArgumentError.notNull('client.id');
+    }
+
+    var $linkRow = linkRow.copyWith(clientId: client.id);
+    await session.db.updateRow<LinkRow>(
+      $linkRow,
+      columns: [LinkRow.t.clientId],
       transaction: transaction,
     );
   }

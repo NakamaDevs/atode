@@ -1,0 +1,17 @@
+### An API token of a client. Only the SHA-256 of the token is stored (M8).
+class: ApiTokenRow
+serverOnly: true
+table: api_token
+fields:
+  ### The hex SHA-256 of the whole token.
+  tokenHash: String
+  client: ClientRow?, relation(onDelete=Cascade)
+  createdAt: DateTime
+  lastUsedAt: DateTime?
+  revokedAt: DateTime?
+indexes:
+  api_token_hash_idx:
+    fields: tokenHash
+    unique: true
+  api_token_client_idx:
+    fields: clientId

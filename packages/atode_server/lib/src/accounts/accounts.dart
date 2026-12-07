@@ -1,0 +1,201 @@
+import 'package:serverpod/serverpod.dart';
+
+import '../auth/token.dart';
+import '../generated/protocol.dart';
+
+/// A new client and its token. Show the token once: only its hash is
+/// stored.
+typedef NewClient = ({ClientRow client, String token});
+
+/// The account and the client that a token belongs to.
+typedef TokenOwner = ({UuidValue accountId, UuidValue clientId});
+
+/// Thrown when a client does not exist or belongs to another account.
+class ClientNotFoundException implements Exception {
+  const ClientNotFoundException(this.clientId);
+
+  final UuidValue clientId;
+
+  @override
+  String toString() => 'ClientNotFoundException: no client $clientId';
+}
+
+/// Accounts, clients, and API tokens (M8).
+class Accounts {
+  Accounts(this._session);
+
+  final Session _session;
+
+  /// How long `lastUsedAt` may lag behind the real last use.
+  static const lastUsedPrecision = Duration(minutes: 1);
+
+  /// The longest client label.
+  static const maxLabelLength = 100;
+
+  /// Finds the account of [githubUserId], or creates it, and stores
+  /// [githubLogin] as its login.
+  Future<AccountRow> findOrCreate({
+    required int githubUserId,
+    required String githubLogin,
+    Transaction? transaction,
+  }) async {
+    final found = await AccountRow.db.findFirstRow(
+      _session,
+      where: (t) => t.githubUserId.equals(githubUserId),
+      transaction: transaction,
+    );
+    if (found == null) {
+      return AccountRow.db.insertRow(
+        _session,
+        AccountRow(
+          githubUserId: githubUserId,
+          githubLogin: githubLogin,
+          createdAt: DateTime.now().toUtc(),
+        ),
+        transaction: transaction,
+      );
+    }
+    if (found.githubLogin == githubLogin) return found;
+    return AccountRow.db.updateRow(
+      _session,
+      found.copyWith(githubLogin: githubLogin),
+      transaction: transaction,
+    );
+  }
+
+  /// Creates a client of [accountId] with [label] and its first token.
+  ///
+  /// Throws [ArgumentError] when [label] is empty or longer than
+  /// [maxLabelLength] characters.
+  Future<NewClient> createClient(
+    UuidValue accountId,
+    String label, {
+    Transaction? transaction,
+  }) {
+    final clean = label.trim();
+    if (clean.isEmpty || clean.length > maxLabelLength) {
+      throw ArgumentError.value(
+        label,
+        'label',
+        'must have 1 to $maxLabelLength characters',
+      );
+    }
+    Future<NewClient> body(Transaction transaction) async {
+      final client = await ClientRow.db.insertRow(
+        _session,
+        ClientRow(
+          accountId: accountId,
+          label: clean,
+          createdAt: DateTime.now().toUtc(),
+        ),
+        transaction: transaction,
+      );
+      final token = await _issueToken(client.id!, transaction);
+      return (client: client, token: token);
+    }
+
+    return transaction == null
+        ? _session.db.transaction(body)
+        : body(transaction);
+  }
+
+  /// Revokes the client [clientId] of [accountId] and all its tokens.
+  ///
+  /// Throws [ClientNotFoundException] when the client is not one of the
+  /// account's clients.
+  Future<void> revokeClient(UuidValue accountId, UuidValue clientId) =>
+      _session.db.transaction((transaction) async {
+        final client = await _ownClient(accountId, clientId, transaction);
+        final now = DateTime.now().toUtc();
+        await _revokeTokens(clientId, now, transaction);
+        if (client.revokedAt == null) {
+          await ClientRow.db.updateRow(
+            _session,
+            client.copyWith(revokedAt: now),
+            transaction: transaction,
+          );
+        }
+      });
+
+  /// Returns the owner of [token], or null when the token is unknown,
+  /// revoked, or on a revoked client.
+  ///
+  /// Records the use in `lastUsedAt`, at most once each
+  /// [lastUsedPrecision].
+  Future<TokenOwner?> authenticateToken(String token, {DateTime? now}) async {
+    final row = await ApiTokenRow.db.findFirstRow(
+      _session,
+      where: (t) => t.tokenHash.equals(hashToken(token)),
+      include: ApiTokenRow.include(client: ClientRow.include()),
+    );
+    final client = row?.client;
+    if (row == null || client == null) return null;
+    if (row.revokedAt != null || client.revokedAt != null) return null;
+    final time = now ?? DateTime.now().toUtc();
+    final last = row.lastUsedAt;
+    if (last == null || time.difference(last) >= lastUsedPrecision) {
+      await ApiTokenRow.db.updateRow(
+        _session,
+        row.copyWith(lastUsedAt: time),
+        columns: (t) => [t.lastUsedAt],
+      );
+    }
+    return (accountId: client.accountId, clientId: client.id!);
+  }
+
+  /// Stores the hash of [token] as a token of [clientId].
+  Future<void> addToken(
+    UuidValue clientId,
+    String token, {
+    required Transaction transaction,
+  }) async {
+    await ApiTokenRow.db.insertRow(
+      _session,
+      ApiTokenRow(
+        tokenHash: hashToken(token),
+        clientId: clientId,
+        createdAt: DateTime.now().toUtc(),
+      ),
+      transaction: transaction,
+    );
+  }
+
+  Future<String> _issueToken(
+    UuidValue clientId,
+    Transaction transaction,
+  ) async {
+    final token = generateToken();
+    await addToken(clientId, token, transaction: transaction);
+    return token;
+  }
+
+  Future<ClientRow> _ownClient(
+    UuidValue accountId,
+    UuidValue clientId,
+    Transaction transaction,
+  ) async {
+    final client = await ClientRow.db.findFirstRow(
+      _session,
+      where: (t) => t.id.equals(clientId) & t.accountId.equals(accountId),
+      transaction: transaction,
+    );
+    if (client == null) throw ClientNotFoundException(clientId);
+    return client;
+  }
+
+  Future<void> _revokeTokens(
+    UuidValue clientId,
+    DateTime now,
+    Transaction transaction,
+  ) async {
+    final live = await ApiTokenRow.db.find(
+      _session,
+      where: (t) => t.clientId.equals(clientId) & t.revokedAt.equals(null),
+      transaction: transaction,
+    );
+    if (live.isEmpty) return;
+    await ApiTokenRow.db.update(_session, [
+      for (final row in live) row.copyWith(revokedAt: now),
+    ], transaction: transaction);
+  }
+}
