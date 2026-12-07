@@ -89,12 +89,18 @@ output. A later install keeps both files. It writes `shared/postgres.env` and
 image archive and refuses to go on when the loaded image ID is not the one
 in `release.env`. Docker on the VM uses the containerd image store, so the
 image ID is the OCI manifest digest. `scripts/image-digest.sh` reads that
-digest from the archive on the Mac, and the release names the image by it. When Postgres already runs, it writes a backup of the `atode` database to
-`shared/backups/before-<release>.dump` first (M7-AC6). Then it
-points `current` at the release, runs `docker compose up`, and waits until
-the API answers on `127.0.0.1:8080`. When a step fails after the switch, it
-points `current` back at the previous release and starts it again. Proof:
-script test with fakes, and the deploy output.
+digest from the archive on the Mac, and `release.env` records it as
+`ATODE_IMAGE_ID`. When Postgres already runs, the script writes a backup of
+the `atode` database to `shared/backups/before-<release>.dump` (M7-AC6). A
+failed backup stops the install. Then it installs the backup timer, points
+`current` at the release, runs `docker compose up`, and waits up to 120
+seconds until the API answers on `127.0.0.1:8080`. Each probe has a 5-second
+limit. When the new release fails, it points `current` back at the previous
+release and starts it again. With no previous release, it stops the failed
+one and leaves no `current` link. A failed install removes the new release
+directory unless `current` points at it, so the same release can be deployed
+again. A good install deletes the image archive. Proof: script test with
+fakes, and the deploy output.
 
 **M7-AC6.** Given an install, then a systemd timer `atode-backup.timer` runs
 `deploy/backup.sh` once a night. The script writes a compressed

@@ -9,10 +9,13 @@
 # 2. copies the release to releases/<release>/ and loads its image, and
 #    refuses an image whose ID is not the one in release.env;
 # 3. backs up the running database to shared/backups/before-<release>.dump;
-# 4. points current at the release, starts it with Docker Compose, and waits
+# 4. installs the nightly backup timer;
+# 5. points current at the release, starts it with Docker Compose, and waits
 #    until the API answers. When that fails, it points current back at the
-#    previous release and starts that again;
-# 5. installs the nightly backup timer.
+#    previous release and starts that again.
+#
+# When the install fails, the new release directory is removed unless current
+# points at it, so the same release can be deployed again.
 #
 # ATODE_ROOT, ATODE_SYSTEMD_DIR, and ATODE_WAIT_SECONDS exist for the tests.
 set -eu
@@ -48,7 +51,12 @@ case $image_id in
 esac
 
 target=$root/releases/$release
-[ ! -e "$target" ] || fail "release $release already exists. Deploy a new commit or version."
+if [ -e "$target" ]; then
+  [ "$(readlink "$root/current" 2>/dev/null || true)" != "$target" ] ||
+    fail "release $release is the current release. Deploy a new commit or version."
+  # A directory left by an install that was cut off. Nothing runs from it.
+  rm -rf "$target"
+fi
 
 # 1. Secrets. Each one is made once and kept across releases.
 mkdir -p "$root/releases" "$shared/backups"
@@ -74,15 +82,20 @@ for name in postgres.env server.env; do
 done
 chmod 600 "$shared/smoke-header"
 
-# 2. The release and its image.
+# 2. The release and its image. From here on, a failed install removes the
+# new release directory, unless current points at it.
+installed=no
+cleanup() {
+  if [ "$installed" != yes ] && [ "$(readlink "$root/current" 2>/dev/null || true)" != "$target" ]; then
+    rm -rf "$target"
+  fi
+}
+trap cleanup EXIT
 mkdir "$target"
 cp -R "$incoming/." "$target/"
 docker load --input "$target/image.tar.gz" >/dev/null
 loaded=$(docker image inspect --format '{{.Id}}' "$image")
-if [ "$loaded" != "$image_id" ]; then
-  rm -rf "$target"
-  fail "the loaded image ID $loaded is not $image_id from release.env."
-fi
+[ "$loaded" = "$image_id" ] || fail "the loaded image ID $loaded is not $image_id from release.env."
 
 # 3. Back up the running database before a new release migrates it.
 previous=$(readlink "$root/current" 2>/dev/null || true)
@@ -90,37 +103,8 @@ if [ -n "$previous" ] && [ -n "$(cd "$previous" && docker compose ps --status ru
   (cd "$previous" && sh ./backup.sh "before-$release")
 fi
 
-# 4. Switch, start, and check.
-api_answers() {
-  tries=0
-  while [ "$tries" -lt "$wait_seconds" ]; do
-    code=$(curl --silent --output /dev/null --write-out '%{http_code}' \
-      --header "@$shared/smoke-header" --header 'Content-Type: application/json' \
-      --data '{"cursor":null,"limit":1,"method":"list"}' \
-      http://127.0.0.1:8080/link || true)
-    [ "$code" = 200 ] && return 0
-    tries=$((tries + 1))
-    sleep 1
-  done
-  return 1
-}
-
-start_release() {
-  ln -sfn "$1" "$root/current"
-  (cd "$root/current" && docker compose up --detach --remove-orphans) && api_answers
-}
-
-if ! start_release "$target"; then
-  if [ -n "$previous" ]; then
-    if start_release "$previous"; then
-      fail "release $release did not start or its API did not answer. Current is rolled back to $previous."
-    fi
-    fail "release $release failed, and the rollback to $previous failed too. Check docker compose logs."
-  fi
-  fail "release $release did not start or its API did not answer on 127.0.0.1:8080."
-fi
-
-# 5. The nightly backup timer.
+# 4. The nightly backup timer. It runs current/backup.sh, so it can be
+# installed before the switch.
 sudo tee "$units/atode-backup.service" >/dev/null <<EOF
 [Unit]
 Description=Atode nightly Postgres backup
@@ -147,5 +131,41 @@ EOF
 sudo systemctl daemon-reload
 sudo systemctl enable --now atode-backup.timer
 
+# 5. Switch, start, and check. Each probe has a time limit, and the wait
+# counts seconds, so a server that hangs cannot stop the rollback.
+api_answers() {
+  started=$(date +%s)
+  while [ $(($(date +%s) - started)) -lt "$wait_seconds" ]; do
+    code=$(curl --silent --max-time 5 --output /dev/null --write-out '%{http_code}' \
+      --header "@$shared/smoke-header" --header 'Content-Type: application/json' \
+      --data '{"cursor":null,"limit":1,"method":"list"}' \
+      http://127.0.0.1:8080/link || true)
+    [ "$code" = 200 ] && return 0
+    sleep 1
+  done
+  return 1
+}
+
+start_release() {
+  ln -sfn "$1" "$root/current"
+  (cd "$root/current" && docker compose up --detach --remove-orphans) && api_answers
+}
+
+if ! start_release "$target"; then
+  if [ -n "$previous" ]; then
+    if start_release "$previous"; then
+      fail "release $release did not start or its API did not answer. Current is rolled back to $previous."
+    fi
+    fail "release $release failed, and the rollback to $previous failed too. Check docker compose logs."
+  fi
+  # No release to go back to: stop the broken one and leave nothing current.
+  (cd "$target" && docker compose down) || true
+  rm -f "$root/current"
+  fail "release $release did not start or its API did not answer on 127.0.0.1:8080."
+fi
+
+installed=yes
+# The image is loaded; the archive only fills the disk.
+rm -f "$target/image.tar.gz"
 rm -rf "$incoming"
 echo "Installed $release ($image_id)."
