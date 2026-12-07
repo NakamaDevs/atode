@@ -57,11 +57,54 @@ final class PopupController {
   /// Called after every change of [state].
   void Function()? onChange;
 
-  /// Saves the toolbar tab when there is one, then loads the list.
-  Future<void> start() => throw UnimplementedError();
+  static const _notices = {
+    'created': 'Saved.',
+    'duplicate': 'Already saved.',
+    'refused': "This page can't be saved.",
+    'failed': 'Could not save this page.',
+  };
 
-  Future<void> open(LinkRow row) => throw UnimplementedError();
-  Future<void> toggleRead(LinkRow row) => throw UnimplementedError();
-  Future<void> archive(LinkRow row) => throw UnimplementedError();
-  Future<void> delete(LinkRow row) => throw UnimplementedError();
+  /// Saves the toolbar tab when there is one, then loads the list.
+  Future<void> start() async {
+    String? notice;
+    final tab = await backend.toolbarTab();
+    if (tab != null) {
+      final reply = await backend.send({
+        'type': 'save',
+        'tab': {'id': tab.id, 'url': tab.url, 'title': tab.title},
+      });
+      notice = _notices[reply['outcome']] ?? _errorText(reply);
+    }
+    await _reload(notice);
+  }
+
+  Future<void> open(LinkRow row) => backend.openTab(row.url);
+
+  Future<void> toggleRead(LinkRow row) =>
+      _change(row.isRead ? 'markUnread' : 'markRead', row);
+
+  Future<void> archive(LinkRow row) => _change('archive', row);
+
+  Future<void> delete(LinkRow row) => _change('delete', row);
+
+  Future<void> _change(String type, LinkRow row) async {
+    final reply = await backend.send({
+      'type': type,
+      'normalizedUrl': row.normalizedUrl,
+    });
+    await _reload(reply.containsKey('error') ? _errorText(reply) : null);
+  }
+
+  Future<void> _reload(String? notice) async {
+    final links = await backend.recentLinks();
+    state = PopupState(
+      rows: List.unmodifiable(links.map(LinkRow.new)),
+      notice: notice,
+      loading: false,
+    );
+    onChange?.call();
+  }
+
+  static String _errorText(Map<String, Object?> reply) =>
+      '${reply['error'] ?? 'The extension did not answer.'}';
 }
