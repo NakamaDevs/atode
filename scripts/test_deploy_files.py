@@ -74,6 +74,20 @@ class DockerfileTest(unittest.TestCase):
             self.assertIn(needed, joined)
         self.assertNotIn("passwords.yaml", joined)
 
+    def test_M7_AC1_only_the_binary_copy_sets_a_mode(self) -> None:
+        # COPY --chmod also sets the mode of the parent directories it makes.
+        # With 0644 the non-root user cannot enter config/, so the server
+        # starts without its config (seen on atode-hdd, 2026-12-07).
+        copies = [args for instruction, args in dockerfile_instructions() if instruction == "COPY"]
+        with_mode = [args for args in copies if "--chmod" in args]
+        self.assertEqual(len(with_mode), 1, with_mode)
+        self.assertIn("/app/atode_server", with_mode[0])
+
+    def test_M7_AC1_the_build_checks_that_app_directories_can_be_entered(self) -> None:
+        script = (ROOT / "scripts" / "server-image.sh").read_text(encoding="utf-8")
+        self.assertIn("docker export", script)
+        self.assertIn("cannot be entered", script)
+
     def test_M7_AC1_has_no_run_step_and_runs_as_non_root(self) -> None:
         instructions = dockerfile_instructions()
         self.assertNotIn("RUN", [instruction for instruction, _ in instructions])
