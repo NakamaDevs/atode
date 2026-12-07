@@ -17,8 +17,11 @@ the exception: the `mise run verify` output proves it.
 ## `LinkStore` and `InMemoryLinkStore`
 
 The criteria below hold for `InMemoryLinkStore`. Every later `LinkStore` must
-pass the same tests. The shared test suite takes a factory, so M3 can run it
-against the `chrome.storage.local` store.
+pass the same tests. The shared suite is `linkStoreContract` in
+`package:atode_sync_testing/link_store_contract.dart`. It takes a store
+factory, so M3 can run it against the `chrome.storage.local` store. It lives in
+its own package, so `package:test` stays out of the extension's runtime
+dependencies.
 
 **M2-AC1.** Given an empty store, when we save a link, then the result says it
 was created and holds that link, and `list()` returns it.
@@ -54,13 +57,29 @@ get the stored link, or null if there is none.
 **M2-AC10.** Given a list that `list()` returned, when someone tries to change
 it, then it throws `UnsupportedError`, and the store does not change.
 
+**M2-AC13.** Given an empty store, when calls start before earlier calls
+finish, then no write is lost. Two overlapping saves of the same normalized url
+give exactly one result with `created` true, and both results hold the stored
+link. Overlapping saves of different links store all of them. A store whose
+writes read, change, and write back the stored data must serialize them to
+pass. `InMemoryLinkStore` passes because its methods do not wait between the
+read and the write.
+
 ## `SyncBackend`
 
 **M2-AC11.** `SyncBackend` is an interface with no implementation yet. It has
 `push(links)`, which sends local links to a server, and `pull(cursor)`, which
-returns a `SyncPage` with the links changed since the cursor and the next
-cursor. A test double can implement it, and a pull loop over its pages
-collects every link once. Deletes and conflicts are out of scope until M5.
+returns a `SyncPage`. The page has the links changed since the cursor, the
+next cursor, and `hasMore`, which says whether more pages follow at once. A
+test double can implement it.
+
+`pullAll` pulls pages until `hasMore` is false and returns each link once,
+with the last cursor. A link that comes in more than one page is kept as the
+later page has it. A pull with nothing new may return the cursor it got; that
+is the normal end of an incremental sync. When a page with `hasMore` true
+returns a cursor that the loop already saw, `pullAll` throws `StateError`, so
+a faulty backend cannot loop forever. Deletes and conflicts are out of scope
+until M5.
 
 ## Platforms
 
