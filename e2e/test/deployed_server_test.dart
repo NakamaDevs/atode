@@ -2,6 +2,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:io';
+
 import 'package:atode_e2e/atode_server_harness.dart';
 import 'package:test/test.dart';
 
@@ -83,6 +85,60 @@ void main() {
           reason: prefix,
         );
       }
+    });
+  });
+
+  group('deployed lifecycle', () {
+    late List<String> commands;
+    late AtodeServerHarness harness;
+
+    setUp(() {
+      commands = [];
+      harness = AtodeServerHarness(
+        '/repo',
+        environment: {
+          'ATODE_E2E_SERVER_URL': 'https://127.0.0.1:1/',
+          'ATODE_E2E_TOKEN': token,
+        },
+        runCommand: (executable, arguments) async {
+          commands.add([executable, ...arguments].join(' '));
+          return ProcessResult(0, 0, '', '');
+        },
+        startTimeout: Duration.zero,
+      );
+    });
+
+    test('M7-AC11: stop stops the server service over ssh', () async {
+      await harness.stop();
+      expect(commands, [
+        'ssh 127.0.0.1 cd atode/current && docker compose stop server',
+      ]);
+    });
+
+    test(
+      'M7-AC11: tearDown deletes the run links, then starts a stopped server',
+      () async {
+        await harness.stop();
+        commands.clear();
+        // The server at 127.0.0.1:1 never answers, so the start times out
+        // after the ssh calls.
+        await expectLater(
+          harness.tearDown(savedUnder: 'http://127.0.0.1:53123/'),
+          throwsStateError,
+        );
+        expect(commands, [
+          'ssh 127.0.0.1 cd atode/current && docker compose exec -T postgres '
+              'psql --username atode --dbname atode --quiet --command '
+              '"DELETE FROM link WHERE url LIKE \'http://127.0.0.1:53123/%\'"',
+          'ssh 127.0.0.1 cd atode/current && docker compose start server',
+        ]);
+      },
+    );
+
+    test('M7-AC11: tearDown of a running server only deletes', () async {
+      await harness.tearDown(savedUnder: 'http://127.0.0.1:53123/');
+      expect(commands, hasLength(1));
+      expect(commands.single, contains('DELETE FROM link'));
     });
   });
 }

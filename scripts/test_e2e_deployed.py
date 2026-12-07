@@ -33,6 +33,35 @@ exit "${FAKE_E2E_STATUS:-0}"
 """
 
 
+class RedactTest(unittest.TestCase):
+    """scripts/redact.sh hides the token that e2e.sh output could hold, for
+    example in a failed expect() that prints the stored settings."""
+
+    def redact(self, text: str, token: str) -> str:
+        result = subprocess.run(
+            ["sh", str(ROOT / "scripts" / "redact.sh")], input=text,
+            env={"PATH": "/usr/bin:/bin", "ATODE_REDACT": token},
+            capture_output=True, text=True, check=True, timeout=30,
+        )
+        return result.stdout
+
+    def test_M7_AC10_replaces_every_copy_of_the_token(self) -> None:
+        text = f"Expected: null\n  Actual: {{serverUrl: x, token: {TOKEN}}} {TOKEN}\nok\n"
+        out = self.redact(text, TOKEN)
+        self.assertNotIn(TOKEN, out)
+        self.assertEqual(out.count("<redacted>"), 2)
+        self.assertTrue(out.endswith("ok\n"))
+
+    def test_M7_AC10_passes_text_through_without_a_token(self) -> None:
+        self.assertEqual(self.redact("a.b*c\n", ""), "a.b*c\n")
+
+
+class E2EScriptTest(unittest.TestCase):
+    def test_M7_AC10_e2e_sh_redacts_before_it_writes_or_prints(self) -> None:
+        script = (ROOT / "scripts" / "e2e.sh").read_text(encoding="utf-8")
+        self.assertIn("ATODE_REDACT=${ATODE_E2E_TOKEN:-} sh scripts/redact.sh", script)
+
+
 class E2EDeployedTest(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())

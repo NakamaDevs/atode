@@ -161,6 +161,8 @@ class ComposeTest(unittest.TestCase):
             [("pgdata", "/var/lib/postgresql/data")],
         )
         self.assertIn("pgdata", self.config["volumes"])
+        # The data must live in the volume, whatever a later image defaults to.
+        self.assertEqual(postgres["environment"]["PGDATA"], "/var/lib/postgresql/data")
         self.assertEqual([e["path"] for e in postgres["env_file"]], [f"{SHARED}/postgres.env"])
         self.assertIn("healthcheck", postgres)
 

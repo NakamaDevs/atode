@@ -46,6 +46,14 @@ case $data in
     echo "$url" >>"$FAKE_STATE"
     printf '[{"__className__":"SaveOutcome","link":{"url":"%s"},"created":true}]' "$url" >"$out" ;;
   *'"method":"list"'*)
+    echo "curl list $(printf '%s' "$data" | sed 's/.*"cursor":\([^,]*\),.*/cursor=\1/')" >>"$FAKE_LOG"
+    if [ "${FAKE_LIST_PAGES:-0}" = 1 ]; then
+      case $data in
+        *'"cursor":null'*)
+          printf '{"links":[{"url":"https://other.example/"}],"cursor":"1","hasMore":true}' >"$out"
+          printf '200'; exit 0 ;;
+      esac
+    fi
     links=""
     if [ "${FAKE_LIST_DROPS:-0}" != 1 ]; then
       while IFS= read -r u; do links="$links{\"url\":\"$u\"},"; done <"$FAKE_STATE"
@@ -118,6 +126,12 @@ class SmokeTest(unittest.TestCase):
         result = self.smoke(FAKE_LIST_DROPS="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("FAIL list with the token holds the saved link", result.stdout)
+
+    def test_M7_AC9_pages_through_list_with_the_cursor(self) -> None:
+        result = self.smoke(FAKE_LIST_PAGES="1")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS list with the token holds the saved link", result.stdout)
+        self.assertIn('curl list cursor="1"', self.log.read_text())
 
     def test_M7_AC9_removes_the_smoke_link_afterwards(self) -> None:
         self.smoke()
