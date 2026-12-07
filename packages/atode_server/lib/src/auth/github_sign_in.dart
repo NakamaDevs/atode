@@ -1,0 +1,359 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:serverpod/serverpod.dart';
+
+import '../accounts/accounts.dart';
+import '../generated/protocol.dart';
+import 'token.dart';
+
+/// The sign-in settings of the GitHub OAuth App (M8).
+final class GitHubSignInConfig {
+  const GitHubSignInConfig({
+    required this.clientId,
+    required this.clientSecret,
+    required this.webBase,
+    required this.apiBase,
+    required this.allowedIds,
+    required this.publicOrigin,
+  });
+
+  /// The OAuth App's client id and secret. Null before the owner creates
+  /// the app.
+  final String? clientId;
+  final String? clientSecret;
+
+  /// `https://github.com` and `https://api.github.com`, or a stub in tests.
+  final Uri webBase;
+  final Uri apiBase;
+
+  /// The GitHub user ids that may create an account.
+  final Set<int> allowedIds;
+
+  /// The server's public origin, such as `https://atode-hdd.exe.xyz`.
+  final Uri publicOrigin;
+
+  bool get configured =>
+      (clientId?.isNotEmpty ?? false) && (clientSecret?.isNotEmpty ?? false);
+
+  /// The callback URL registered in the OAuth App.
+  Uri get redirectUri => publicOrigin.replace(path: '/auth/github/callback');
+}
+
+final _github = Uri.parse('https://github.com');
+final _githubApi = Uri.parse('https://api.github.com');
+
+/// Reads the sign-in settings from the `githubClientId` and
+/// `githubClientSecret` passwords and from [environment].
+///
+/// `ATODE_ALLOWED_GITHUB_IDS` is the allowlist. `ATODE_GITHUB_WEB_URL` and
+/// `ATODE_GITHUB_API_URL` point at a stub GitHub, and only the test and
+/// development run modes take them. Throws [StateError] on a bad setting.
+GitHubSignInConfig readSignInConfig(
+  String? Function(String name) getPassword,
+  Map<String, String> environment, {
+  required String runMode,
+  required Uri publicOrigin,
+}) {
+  Uri base(String name, Uri real) {
+    final value = environment[name];
+    if (value == null || value.isEmpty) return real;
+    if (runMode != 'test' && runMode != 'development') {
+      throw StateError(
+        '$name points sign-in at another GitHub. Only the test and '
+        'development run modes take it, not $runMode.',
+      );
+    }
+    return Uri.parse(value);
+  }
+
+  return GitHubSignInConfig(
+    clientId: getPassword('githubClientId'),
+    clientSecret: getPassword('githubClientSecret'),
+    webBase: base('ATODE_GITHUB_WEB_URL', _github),
+    apiBase: base('ATODE_GITHUB_API_URL', _githubApi),
+    allowedIds: parseGitHubIds(
+      environment['ATODE_ALLOWED_GITHUB_IDS'],
+      name: 'ATODE_ALLOWED_GITHUB_IDS',
+    ),
+    publicOrigin: publicOrigin,
+  );
+}
+
+/// Parses a comma-separated list of numeric GitHub user ids.
+///
+/// Throws [StateError], naming [name], when an entry is not a positive
+/// integer. A login in the list would let in whoever claims it later.
+Set<int> parseGitHubIds(String? value, {required String name}) {
+  if (value == null || value.trim().isEmpty) return const {};
+  final ids = <int>{};
+  for (final entry in value.split(',')) {
+    final text = entry.trim();
+    final id = RegExp(r'^[1-9][0-9]{0,18}$').hasMatch(text)
+        ? int.tryParse(text)
+        : null;
+    if (id == null) {
+      throw StateError(
+        '$name must be a comma-separated list of numeric GitHub user ids, '
+        'not "$text". Find the id of a login with '
+        '`gh api users/<login> --jq .id`.',
+      );
+    }
+    ids.add(id);
+  }
+  return ids;
+}
+
+/// The cookie that holds `state` and the PKCE verifier during sign-in.
+const oauthCookie = 'atode_oauth';
+
+/// The cookie of a signed-in web app session.
+const sessionCookie = 'atode_session';
+
+/// How long a web app session lasts.
+const sessionLifetime = Duration(days: 7);
+
+const _oauthLifetime = Duration(minutes: 10);
+const _githubTimeout = Duration(seconds: 10);
+
+/// The `/auth/github/start` and `/auth/github/callback` routes, as a
+/// middleware in front of the Serverpod endpoints (M8-AC7 to AC12).
+///
+/// [config] is called once, at the first request, when the server knows
+/// its port.
+Middleware gitHubSignIn(
+  Serverpod pod,
+  GitHubSignInConfig Function() config, {
+  Random? random,
+}) {
+  final source = random ?? Random.secure();
+  GitHubSignInConfig? resolved;
+  return (next) => (request) async {
+    final path = request.url.path;
+    if (path != '/auth/github/start' && path != '/auth/github/callback') {
+      return next(request);
+    }
+    if (request.method != Method.get) {
+      return Response(HttpStatus.methodNotAllowed);
+    }
+    final settings = resolved ??= config();
+    if (!settings.configured) {
+      return Response(
+        HttpStatus.serviceUnavailable,
+        body: Body.fromString('Sign-in is not configured.'),
+        headers: _noStore(const []),
+      );
+    }
+    if (path == '/auth/github/start') return _start(settings, source);
+    return _callback(pod, settings, request, source);
+  };
+}
+
+Response _start(GitHubSignInConfig config, Random random) {
+  final state = _randomText(random);
+  final verifier = _randomText(random);
+  final challenge = base64Url
+      .encode(sha256.convert(ascii.encode(verifier)).bytes)
+      .replaceAll('=', '');
+  final authorize = config.webBase.replace(
+    path: '/login/oauth/authorize',
+    queryParameters: {
+      'client_id': config.clientId,
+      'redirect_uri': config.redirectUri.toString(),
+      'state': state,
+      'code_challenge': challenge,
+      'code_challenge_method': 'S256',
+      'scope': '',
+    },
+  );
+  return Response.found(
+    authorize,
+    headers: _noStore([
+      _cookie(
+        oauthCookie,
+        '$state.$verifier',
+        path: '/auth/github',
+        sameSite: 'Lax',
+        maxAge: _oauthLifetime,
+      ),
+    ]),
+  );
+}
+
+Future<Response> _callback(
+  Serverpod pod,
+  GitHubSignInConfig config,
+  Request request,
+  Random random,
+) async {
+  final clearOauth = _cookie(
+    oauthCookie,
+    '',
+    path: '/auth/github',
+    sameSite: 'Lax',
+    maxAge: Duration.zero,
+  );
+  Response redirect(String location, [List<String> cookies = const []]) =>
+      Response.found(
+        Uri.parse(location),
+        headers: _noStore([clearOauth, ...cookies]),
+      );
+  Response failed() => redirect('/?signin=failed');
+
+  final query = request.url.queryParameters;
+  final stored = request.headers.cookie?.cookies
+      .where((c) => c.name == oauthCookie)
+      .firstOrNull
+      ?.value;
+  final parts = stored?.split('.');
+  final state = query['state'];
+  final code = query['code'];
+  if (parts == null ||
+      parts.length != 2 ||
+      state == null ||
+      code == null ||
+      query.containsKey('error') ||
+      !_sameText(parts[0], state)) {
+    return failed();
+  }
+
+  final ({int id, String login})? user;
+  try {
+    user = await _fetchUser(config, code: code, verifier: parts[1]);
+  } on Object catch (error) {
+    pod.logVerbose('GitHub sign-in failed: ${error.runtimeType}');
+    return failed();
+  }
+  if (user == null) return failed();
+
+  final session = await pod.createSession(enableLogging: false);
+  try {
+    final known = await AccountRow.db.findFirstRow(
+      session,
+      where: (t) => t.githubUserId.equals(user!.id),
+    );
+    if (known == null && !config.allowedIds.contains(user.id)) {
+      return redirect('/?signin=not-invited');
+    }
+    final account = await Accounts(session)
+        .findOrCreate(githubUserId: user.id, githubLogin: user.login);
+    final value = _randomText(random);
+    final now = DateTime.now().toUtc();
+    await WebSessionRow.db.insertRow(
+      session,
+      WebSessionRow(
+        sessionHash: hashToken(value),
+        accountId: account.id!,
+        createdAt: now,
+        expiresAt: now.add(sessionLifetime),
+      ),
+    );
+    return redirect('/', [
+      _cookie(
+        sessionCookie,
+        value,
+        path: '/',
+        sameSite: 'Strict',
+        maxAge: sessionLifetime,
+      ),
+    ]);
+  } finally {
+    await session.close();
+  }
+}
+
+/// Exchanges [code] for an access token, and reads the GitHub user with
+/// it. Returns null when GitHub refuses either call.
+Future<({int id, String login})?> _fetchUser(
+  GitHubSignInConfig config, {
+  required String code,
+  required String verifier,
+}) async {
+  final http = HttpClient()..connectionTimeout = _githubTimeout;
+  try {
+    final exchange = await http
+        .postUrl(config.webBase.replace(path: '/login/oauth/access_token'))
+        .timeout(_githubTimeout);
+    exchange.headers
+      ..contentType = ContentType(
+        'application',
+        'x-www-form-urlencoded',
+        charset: 'utf-8',
+      )
+      ..set(HttpHeaders.acceptHeader, 'application/json');
+    exchange.write(
+      Uri(
+        queryParameters: {
+          'client_id': config.clientId,
+          'client_secret': config.clientSecret,
+          'code': code,
+          'redirect_uri': config.redirectUri.toString(),
+          'code_verifier': verifier,
+        },
+      ).query,
+    );
+    final tokenJson = await _readJson(exchange);
+    final accessToken = tokenJson?['access_token'];
+    if (accessToken is! String || accessToken.isEmpty) return null;
+
+    final userRequest = await http
+        .getUrl(config.apiBase.replace(path: '/user'))
+        .timeout(_githubTimeout);
+    userRequest.headers
+      ..set(HttpHeaders.authorizationHeader, 'Bearer $accessToken')
+      ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json')
+      ..set('X-GitHub-Api-Version', '2022-11-28')
+      ..set(HttpHeaders.userAgentHeader, 'atode-server');
+    final userJson = await _readJson(userRequest);
+    final id = userJson?['id'];
+    final login = userJson?['login'];
+    if (id is! int || id <= 0 || login is! String || login.isEmpty) {
+      return null;
+    }
+    return (id: id, login: login);
+  } finally {
+    http.close(force: true);
+  }
+}
+
+Future<Map<String, Object?>?> _readJson(HttpClientRequest request) async {
+  final response = await request.close().timeout(_githubTimeout);
+  final text = await utf8.decoder.bind(response).join().timeout(_githubTimeout);
+  if (response.statusCode != HttpStatus.ok) return null;
+  final json = jsonDecode(text);
+  return json is Map<String, Object?> ? json : null;
+}
+
+/// 32 random bytes as base64url without padding: 43 characters.
+String _randomText(Random random) => base64Url
+    .encode([for (var i = 0; i < 32; i++) random.nextInt(256)])
+    .replaceAll('=', '');
+
+String _cookie(
+  String name,
+  String value, {
+  required String path,
+  required String sameSite,
+  required Duration maxAge,
+}) =>
+    '$name=$value; Path=$path; Max-Age=${maxAge.inSeconds}; HttpOnly; '
+    'Secure; SameSite=$sameSite';
+
+Headers _noStore(List<String> cookies) => Headers.build((headers) {
+  headers['cache-control'] = ['no-store'];
+  if (cookies.isNotEmpty) headers['set-cookie'] = cookies;
+});
+
+/// Compares two strings in time that does not depend on where they differ.
+bool _sameText(String a, String b) {
+  final x = utf8.encode(a);
+  final y = utf8.encode(b);
+  var difference = x.length ^ y.length;
+  for (var i = 0; i < y.length; i++) {
+    difference |= (i < x.length ? x[i] : 0) ^ y[i];
+  }
+  return difference == 0;
+}

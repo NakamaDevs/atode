@@ -44,7 +44,7 @@ void main() {
                 as int,
     };
 
-    test('M8-AC16: the owner claims the migrated account and token', () async {
+    test('M8-AC17: the owner claims the migrated account and token', () async {
       await insertMigratedRows();
       await bootstrapOwner(
         session(),
@@ -74,7 +74,7 @@ void main() {
     });
 
     test(
-      'M8-AC16: on a new database the owner gets a migrated client',
+      'M8-AC17: on a new database the owner gets a migrated client',
       () async {
         await bootstrapOwner(
           session(),
@@ -96,7 +96,7 @@ void main() {
       },
     );
 
-    test('M8-AC16: an owner who already signed in keeps the account', () async {
+    test('M8-AC17: an owner who already signed in keeps the account', () async {
       final existing = await Accounts(session())
           .findOrCreate(githubUserId: 303818, githubLogin: 'owner');
       await insertMigratedRows();
@@ -113,7 +113,7 @@ void main() {
       expect(hashToken(_legacyToken), isNotEmpty);
     });
 
-    test('M8-AC17: no legacy token, no migrated client', () async {
+    test('M8-AC18: no legacy token, no migrated client', () async {
       await bootstrapOwner(session(), legacyToken: null, owner: null);
       expect(await counts(), {
         'account': 0,

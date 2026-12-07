@@ -1,0 +1,290 @@
+@TestOn('vm')
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:atode_server/server.dart';
+import 'package:atode_server/src/auth/github_sign_in.dart';
+import 'package:atode_server/src/auth/token.dart';
+import 'package:atode_server/src/generated/protocol.dart';
+import 'package:serverpod/serverpod.dart' show Serverpod;
+import 'package:test/test.dart';
+
+import 'test_tools/reset.dart';
+import 'test_tools/stub_github.dart';
+
+/// One response of the Atode server, read without following redirects.
+typedef Reply = ({
+  int status,
+  Uri? location,
+  List<Cookie> cookies,
+  String body,
+});
+
+void main() {
+  late StubGitHub github;
+  late Serverpod pod;
+  late HttpClient http;
+  late Uri server;
+
+  const allowed = {1001, 1002};
+
+  setUpAll(() async {
+    github = await StubGitHub.start();
+    pod = await startServer(
+      ['--mode', 'test', '--apply-migrations'],
+      signInConfig: (publicOrigin) => GitHubSignInConfig(
+        clientId: StubGitHub.clientId,
+        clientSecret: StubGitHub.clientSecret,
+        webBase: github.url,
+        apiBase: github.url,
+        allowedIds: allowed,
+        publicOrigin: publicOrigin,
+      ),
+    );
+    server = Uri.parse('http://localhost:${pod.server.port}');
+    http = HttpClient();
+  });
+
+  tearDownAll(() async {
+    http.close(force: true);
+    await resetAccounts(pod);
+    await pod.shutdown(exitProcess: false);
+    await github.close();
+  });
+
+  setUp(() async {
+    await resetAccounts(pod);
+    github
+      ..userId = 1001
+      ..login = 'ada'
+      ..failExchange = false
+      ..exchanges.clear();
+  });
+
+  Future<Reply> get(
+    String pathAndQuery, {
+    List<Cookie> cookies = const [],
+  }) async {
+    final request = await http.getUrl(server.resolve(pathAndQuery));
+    request.followRedirects = false;
+    request.cookies.addAll(cookies);
+    final response = await request.close();
+    final body = await utf8.decoder.bind(response).join();
+    final location = response.headers.value(HttpHeaders.locationHeader);
+    return (
+      status: response.statusCode,
+      location: location == null ? null : Uri.parse(location),
+      cookies: response.cookies,
+      body: body,
+    );
+  }
+
+  Cookie? cookie(Reply reply, String name) =>
+      reply.cookies.where((c) => c.name == name).firstOrNull;
+
+  /// Opens /auth/github/start like a browser and returns the authorize
+  /// URL and the atode_oauth cookie.
+  Future<(Uri, Cookie)> start() async {
+    final reply = await get('/auth/github/start');
+    expect(reply.status, HttpStatus.found);
+    final oauth = cookie(reply, 'atode_oauth')!;
+    final authorize = reply.location!;
+    github
+      ..expectedChallenge = authorize.queryParameters['code_challenge']
+      ..expectedRedirectUri = authorize.queryParameters['redirect_uri'];
+    return (authorize, oauth);
+  }
+
+  /// Runs the whole flow for the stub's current user.
+  Future<Reply> signIn() async {
+    final (authorize, oauth) = await start();
+    final state = authorize.queryParameters['state']!;
+    return get(
+      '/auth/github/callback?code=${github.code}&state=$state',
+      cookies: [Cookie(oauth.name, oauth.value)],
+    );
+  }
+
+  Future<int> count(String table) async {
+    final session = await pod.createSession();
+    try {
+      final result = await session.db.unsafeQuery(
+        'SELECT count(*) FROM $table',
+      );
+      return result.single.single! as int;
+    } finally {
+      await session.close();
+    }
+  }
+
+  void expectCleared(Reply reply) {
+    final oauth = cookie(reply, 'atode_oauth');
+    expect(oauth, isNotNull, reason: 'the callback clears atode_oauth');
+    expect(oauth!.value, isEmpty);
+    expect(oauth.maxAge, 0);
+  }
+
+  test('M8-AC7: start redirects to GitHub with state and PKCE', () async {
+    final reply = await get('/auth/github/start');
+    expect(reply.status, HttpStatus.found);
+    final authorize = reply.location!;
+    expect(
+      authorize.replace(query: '').toString(),
+      '${github.url}/login/oauth/authorize?',
+    );
+    final query = authorize.queryParameters;
+    expect(query['client_id'], StubGitHub.clientId);
+    expect(query['redirect_uri'], '$server/auth/github/callback');
+    expect(query['code_challenge_method'], 'S256');
+    expect(query['code_challenge'], matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
+    expect(query['scope'], '');
+    final state = query['state']!;
+    expect(base64Url.decode(base64Url.normalize(state)).length, 32);
+
+    final oauth = cookie(reply, 'atode_oauth')!;
+    expect(oauth.httpOnly, isTrue);
+    expect(oauth.secure, isTrue);
+    expect(oauth.sameSite, SameSite.lax);
+    expect(oauth.path, '/auth/github');
+    expect(oauth.maxAge, 600);
+    expect(oauth.value, startsWith('$state.'));
+
+    final again = await get('/auth/github/start');
+    expect(again.location!.queryParameters['state'], isNot(state));
+  });
+
+  group('M8-AC8: a callback that fails creates nothing', () {
+    test('no atode_oauth cookie', () async {
+      final (authorize, _) = await start();
+      final state = authorize.queryParameters['state']!;
+      final reply = await get(
+        '/auth/github/callback?code=good-code&state=$state',
+      );
+      expect(reply.location.toString(), '/?signin=failed');
+      expectCleared(reply);
+    });
+
+    test('a state that does not match', () async {
+      final (_, oauth) = await start();
+      final reply = await get(
+        '/auth/github/callback?code=good-code&state=forged',
+        cookies: [Cookie(oauth.name, oauth.value)],
+      );
+      expect(reply.location.toString(), '/?signin=failed');
+      expectCleared(reply);
+      expect(github.exchanges, isEmpty, reason: 'no exchange on a bad state');
+    });
+
+    test('an error from GitHub', () async {
+      final (authorize, oauth) = await start();
+      final state = authorize.queryParameters['state']!;
+      final reply = await get(
+        '/auth/github/callback?error=access_denied&state=$state',
+        cookies: [Cookie(oauth.name, oauth.value)],
+      );
+      expect(reply.location.toString(), '/?signin=failed');
+      expectCleared(reply);
+    });
+
+    test('a failed code exchange', () async {
+      github.failExchange = true;
+      final reply = await signIn();
+      expect(reply.location.toString(), '/?signin=failed');
+      expectCleared(reply);
+    });
+
+    tearDown(() async {
+      expect(await count('account'), 0);
+      expect(await count('web_session'), 0);
+    });
+  });
+
+  test('M8-AC9: a user id that is not allowed is not invited', () async {
+    github
+      ..userId = 9999
+      ..login = 'stranger';
+    final reply = await signIn();
+    expect(reply.location.toString(), '/?signin=not-invited');
+    expect(cookie(reply, 'atode_session'), isNull);
+    expect(await count('account'), 0);
+    expect(await count('web_session'), 0);
+  });
+
+  test('M8-AC10: an allowed user gets an account and a session', () async {
+    final reply = await signIn();
+    expect(reply.status, HttpStatus.found);
+    expect(reply.location.toString(), '/');
+    expectCleared(reply);
+
+    final session = cookie(reply, 'atode_session')!;
+    expect(session.httpOnly, isTrue);
+    expect(session.secure, isTrue);
+    expect(session.sameSite, SameSite.strict);
+    expect(session.path, '/');
+    expect(session.maxAge, 7 * 24 * 60 * 60);
+    expect(base64Url.decode(base64Url.normalize(session.value)).length, 32);
+
+    final db = await pod.createSession();
+    try {
+      final account = await AccountRow.db.findFirstRow(
+        db,
+        where: (t) => t.githubUserId.equals(1001),
+      );
+      expect(account?.githubLogin, 'ada');
+      final rows = await WebSessionRow.db.find(db);
+      expect(rows.single.sessionHash, hashToken(session.value));
+      expect(rows.single.accountId, account!.id);
+      final lifetime = rows.single.expiresAt.difference(rows.single.createdAt);
+      expect(lifetime, const Duration(days: 7));
+    } finally {
+      await db.close();
+    }
+  });
+
+  group('M8-AC11: a renamed login', () {
+    test('the same user id keeps the account and gets the new login', () async {
+      await signIn();
+      github.login = 'ada-renamed';
+      await signIn();
+      final db = await pod.createSession();
+      try {
+        final accounts = await AccountRow.db.find(db);
+        expect(accounts, hasLength(1));
+        expect(accounts.single.githubLogin, 'ada-renamed');
+      } finally {
+        await db.close();
+      }
+    });
+
+    test('another user who claims the old login is not invited', () async {
+      await signIn();
+      github
+        ..userId = 5555
+        ..login = 'ada';
+      final reply = await signIn();
+      expect(reply.location.toString(), '/?signin=not-invited');
+      expect(await count('account'), 1);
+    });
+
+    test('an allowlist entry that is not a positive integer is refused', () {
+      for (final value in ['ada', '1001,ada', '0', '-3', '1.5', '1001,,1002']) {
+        expect(
+          () => parseGitHubIds(value, name: 'ATODE_ALLOWED_GITHUB_IDS'),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              contains('ATODE_ALLOWED_GITHUB_IDS'),
+            ),
+          ),
+          reason: value,
+        );
+      }
+      expect(parseGitHubIds(' 1001, 1002 ', name: 'x'), {1001, 1002});
+      expect(parseGitHubIds(null, name: 'x'), isEmpty);
+      expect(parseGitHubIds('', name: 'x'), isEmpty);
+    });
+  });
+}

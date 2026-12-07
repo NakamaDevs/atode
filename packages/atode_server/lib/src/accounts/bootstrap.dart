@@ -60,7 +60,7 @@ Owner? readOwner(
   return Owner(githubUserId: githubUserId, githubLogin: login);
 }
 
-/// Moves the M7 data to the owner's account (M8-AC16). It runs at every
+/// Moves the M7 data to the owner's account (M8-AC17). It runs at every
 /// start and changes nothing the second time.
 ///
 /// - The owner claims the placeholder account of the migration, or, when

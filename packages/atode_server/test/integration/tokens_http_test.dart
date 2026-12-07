@@ -170,6 +170,21 @@ void main() {
     });
   });
 
+  test('M8-AC12: with no OAuth App, sign-in answers 503', () async {
+    final http = HttpClient();
+    addTearDown(() => http.close(force: true));
+    final request = await http.getUrl(
+      Uri.parse('http://localhost:${pod.server.port}/auth/github/start'),
+    );
+    request.followRedirects = false;
+    final response = await request.close();
+    final body = await systemEncoding.decoder.bind(response).join();
+    expect(response.statusCode, HttpStatus.serviceUnavailable);
+    expect(body, contains('Sign-in is not configured'));
+    // The rest of the server works.
+    expect((await client(testToken).link.list(null, 1)).links, isEmpty);
+  });
+
   Future<(int, String)> runMain(
     Map<String, String> environment, {
     String mode = 'test',
@@ -211,7 +226,7 @@ void main() {
     expect(output, contains('atodeApiToken'));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  test('M8-AC17: a token without the owner stops the server', () async {
+  test('M8-AC18: a token without the owner stops the server', () async {
     // Development has no test owner to fall back on.
     final (exitCode, output) = await runMain({
       ...baseEnvironment(),

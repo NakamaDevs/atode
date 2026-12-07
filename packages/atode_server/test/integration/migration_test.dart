@@ -53,7 +53,7 @@ void main() {
   });
 
   test(
-    'M8-AC16: the migration gives every M7 link to the migrated client',
+    'M8-AC17: the migration gives every M7 link to the migrated client',
     () async {
       for (final migration in _m7) {
         await _run(db, migration);
@@ -101,7 +101,7 @@ void main() {
   );
 
   test(
-    'M8-AC16: on an empty M7 database the migration makes no account',
+    'M8-AC17: on an empty M7 database the migration makes no account',
     () async {
       await db.execute('DROP SCHEMA public CASCADE');
       await db.execute('CREATE SCHEMA public');

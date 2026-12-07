@@ -6,7 +6,7 @@ import 'package:atode_server/src/auth/api_token.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('M8-AC17: the legacy token is optional', () {
+  group('M8-AC18: the legacy token is optional', () {
     test('no token reads as null', () {
       expect(readLegacyToken((_) => null, runMode: 'production'), isNull);
       expect(readLegacyToken((_) => '', runMode: 'production'), isNull);
