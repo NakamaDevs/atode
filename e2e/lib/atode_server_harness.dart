@@ -73,11 +73,27 @@ String deleteLinksUnder(String prefix) {
   return "DELETE FROM link WHERE url LIKE '$prefix%'";
 }
 
+/// Runs a command, like [Process.run]. Tests pass a fake.
+typedef CommandRunner = Future<ProcessResult> Function(
+  String executable,
+  List<String> arguments,
+);
+
 final class AtodeServerHarness {
-  AtodeServerHarness(this.root, {Map<String, String>? environment})
-    : deployed = DeployedServer.fromEnvironment(
-        environment ?? Platform.environment,
-      );
+  AtodeServerHarness(
+    this.root, {
+    Map<String, String>? environment,
+    CommandRunner? runCommand,
+    this.startTimeout = const Duration(minutes: 2),
+  }) : deployed = DeployedServer.fromEnvironment(
+         environment ?? Platform.environment,
+       ),
+       _run = runCommand ?? Process.run;
+
+  final CommandRunner _run;
+
+  /// How long [start] waits until `list` answers.
+  final Duration startTimeout;
 
   /// The repository root.
   final String root;
@@ -148,7 +164,7 @@ final class AtodeServerHarness {
   }
 
   Future<void> _waitForList() async {
-    final deadline = DateTime.now().add(const Duration(minutes: 2));
+    final deadline = DateTime.now().add(startTimeout);
     while (true) {
       final client = this.client();
       try {
@@ -158,7 +174,9 @@ final class AtodeServerHarness {
         if (DateTime.now().isAfter(deadline)) {
           // Never stop a deployed server here: it serves real clients.
           if (deployed == null) await stop();
-          throw StateError('The server did not answer in 2 minutes:\n$log');
+          throw StateError(
+            'The server did not answer in ${startTimeout.inSeconds} s:\n$log',
+          );
         }
         await Future<void>.delayed(const Duration(milliseconds: 500));
       } finally {
@@ -192,7 +210,8 @@ final class AtodeServerHarness {
   /// [savedUnder], the root URL of the run's page server.
   Future<void> tearDown({String? savedUnder}) async {
     if (deployed != null) {
-      if (_deployedStopped) await start();
+      // Delete first: psql runs in the Postgres container, so the cleanup
+      // works even when the server does not start again.
       if (savedUnder != null) {
         final sql = deleteLinksUnder(savedUnder);
         await _ssh(
@@ -200,6 +219,7 @@ final class AtodeServerHarness {
           '--dbname atode --quiet --command "$sql"',
         );
       }
+      if (_deployedStopped) await start();
       return;
     }
     await stop();
@@ -209,10 +229,7 @@ final class AtodeServerHarness {
   /// Runs [command] in the active release directory on the deployed VM.
   Future<void> _ssh(String command) async {
     final host = deployed!.sshHost;
-    final result = await Process.run('ssh', [
-      host,
-      'cd atode/current && $command',
-    ]);
+    final result = await _run('ssh', [host, 'cd atode/current && $command']);
     if (result.exitCode != 0) {
       throw StateError('ssh $host "$command" failed:\n${result.stderr}');
     }
@@ -221,12 +238,19 @@ final class AtodeServerHarness {
   /// A client with the right token. Close it after use.
   Client client() => Client(url)..authKeyProvider = ApiTokenAuth(token);
 
-  /// Every link url the server has, oldest first.
+  /// Every link url the server has, oldest first. A deployed server can
+  /// hold more than one page, so this follows the cursor.
   Future<List<String>> serverUrls() async {
     final client = this.client();
     try {
-      final page = await client.link.list(null, 500);
-      return [for (final link in page.links) link.url];
+      final urls = <String>[];
+      String? cursor;
+      while (true) {
+        final page = await client.link.list(cursor, 500);
+        urls.addAll([for (final link in page.links) link.url]);
+        if (!page.hasMore) return urls;
+        cursor = page.cursor;
+      }
     } finally {
       client.close();
     }

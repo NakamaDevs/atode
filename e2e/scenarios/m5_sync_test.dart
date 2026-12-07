@@ -68,9 +68,14 @@ void main() {
   tearDownAll(() async {
     // The root of the page server, read before it closes: a deployed
     // server deletes the links this run saved under it (M7-AC11).
+    // The server teardown runs even when Chrome's fails: it starts a
+    // deployed server that a failed test left stopped.
     final savedUnder = chrome.pageUrl('');
-    await chrome.tearDown();
-    await server.tearDown(savedUnder: savedUnder);
+    try {
+      await chrome.tearDown();
+    } finally {
+      await server.tearDown(savedUnder: savedUnder);
+    }
   });
 
   test('M5-AC8: the manifest has the options page and no host permissions', () {
@@ -202,7 +207,13 @@ void main() {
     await options.waitForSelector('[data-action="turn-off"]');
     await options.click('[data-action="turn-off"]');
     await waitForText(options, '[data-test="notice"]', 'Sync is off.');
-    expect(await chrome.stored(settingsKey), isNull);
+    // Never print the stored value: against a deployed server it holds the
+    // real token (M7-AC10).
+    expect(
+      await chrome.stored(settingsKey) == null,
+      isTrue,
+      reason: 'The settings were not removed.',
+    );
     await options.close();
 
     final popup = await chrome.openPopup();

@@ -17,6 +17,9 @@ services:
     environment:
       POSTGRES_USER: atode
       POSTGRES_DB: atode
+      # The image default too, set here so the data stays in the pgdata
+      # volume even if a later image moves its default.
+      PGDATA: /var/lib/postgresql/data
     # POSTGRES_PASSWORD only.
     env_file:
       - path: /home/exedev/atode/shared/postgres.env
