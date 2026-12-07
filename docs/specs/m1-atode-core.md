@@ -98,7 +98,7 @@ later change to the normalization rules does not break stored links.
 **M1-AC20.** Given any link, when we encode it with `toJson` and decode the
 result with `Link.fromJson`, then we get an equal link. This holds after a
 round trip through a JSON string too. Years outside 0000 to 9999 round-trip as
-well (Dart writes them with a sign and six digits, for example `+010000`).
+well. Dart writes them with a sign, for example `-0001` or `+010000`.
 
 **M1-AC21.** Given a link, when we encode it, then times are ISO 8601 strings
 in UTC, the source is its name (for example `chromeExtension`), and unset

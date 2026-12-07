@@ -31,16 +31,8 @@ final class Link {
        readAt = readAt?.toUtc(),
        archivedAt = archivedAt?.toUtc(),
        tags = _cleanTags(tags) {
-    if (url.trim().isEmpty) {
-      throw ArgumentError.value(url, 'url', 'must not be empty');
-    }
-    if (normalizedUrl.trim().isEmpty) {
-      throw ArgumentError.value(
-        normalizedUrl,
-        'normalizedUrl',
-        'must not be empty',
-      );
-    }
+    _requireHttpUrl(url, 'url');
+    _requireHttpUrl(normalizedUrl, 'normalizedUrl');
   }
 
   /// Captures [url] now: trims it and computes its duplicate key.
@@ -83,8 +75,8 @@ final class Link {
                 : throw FormatException('Every tag must be a string.', tag),
         ],
         favorite: _field<bool>(json, 'favorite'),
-        readAt: _time(_field<String?>(json, 'readAt', required: false)),
-        archivedAt: _time(_field<String?>(json, 'archivedAt', required: false)),
+        readAt: _time(_field<String?>(json, 'readAt')),
+        archivedAt: _time(_field<String?>(json, 'archivedAt')),
         source: source,
       );
     } on ArgumentError catch (error) {
@@ -237,13 +229,25 @@ bool _listEquals(List<String> a, List<String> b) {
   return true;
 }
 
-/// Reads [key] from [json] as a [T].
+/// Throws [ArgumentError] unless [value] is an absolute http or https URL.
 ///
-/// A missing key fails unless [required] is false; then it reads as null.
-T _field<T>(Map<String, Object?> json, String key, {bool required = true}) {
+/// This keeps `javascript:`, `data:`, and `file:` URLs out of stored links,
+/// whatever path builds them. It does not check that a normalized url equals
+/// `normalizeUrl(url)`, so a later change to the rules keeps old links valid.
+void _requireHttpUrl(String value, String name) {
+  try {
+    normalizeUrl(value);
+  } on FormatException catch (error) {
+    throw ArgumentError.value(value, name, error.message);
+  }
+}
+
+/// Reads the required [key] from [json] as a [T].
+///
+/// A nullable [T] accepts null, but the key must still be present.
+T _field<T>(Map<String, Object?> json, String key) {
   if (!json.containsKey(key)) {
-    if (required) throw FormatException('Missing field "$key".');
-    return null as T;
+    throw FormatException('Missing field "$key".');
   }
   final value = json[key];
   if (value is T) return value;
@@ -251,13 +255,14 @@ T _field<T>(Map<String, Object?> json, String key, {bool required = true}) {
 }
 
 final _utcTime = RegExp(
-  r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?Z$',
+  r'^([+-]\d{6}|-?\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?Z$',
 );
 
 /// Parses a UTC ISO 8601 time as [Link.toJson] writes it.
 ///
-/// DateTime.parse rolls an out-of-range month or day over into the next one,
-/// so the parts are checked after parsing.
+/// Years outside 0000 to 9999 have a sign, as `toIso8601String` writes them:
+/// `-0001` down to `-9999`, then six digits (`+010000`, `-010000`). DateTime.parse rolls an out-of-range month
+/// or day over into the next one, so the parts are checked after parsing.
 DateTime? _time(String? text) {
   if (text == null) return null;
   final match = _utcTime.firstMatch(text);

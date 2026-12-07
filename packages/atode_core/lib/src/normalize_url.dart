@@ -74,6 +74,12 @@ String _cleanQuery(String query) {
 }
 
 bool _isTracking(String rawName) {
-  final name = Uri.decodeQueryComponent(rawName).toLowerCase();
+  String name;
+  try {
+    name = Uri.decodeQueryComponent(rawName).toLowerCase();
+  } on FormatException {
+    // Not valid UTF-8 (legacy-charset sites). Match on the raw name instead.
+    name = rawName.toLowerCase();
+  }
   return name.startsWith('utm_') || trackingParameters.contains(name);
 }
