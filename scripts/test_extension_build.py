@@ -210,6 +210,17 @@ class IconBuildTest(unittest.TestCase):
         errors = self.check(change=lambda b: (b / "icons" / "atode-48.png").write_text("not a png"))
         self.assertTrue(any("atode-48.png" in e for e in errors), errors)
 
+    def test_m6_ac4_a_bad_icons_entry_is_not_hidden_by_default_icon(self) -> None:
+        manifest = {**MANIFEST, "icons": {**ICONS, "16": "icons/old-16.png"}}
+        errors = self.check(manifest)
+        self.assertTrue(any("old-16.png" in e for e in errors), errors)
+
+    def test_m6_ac4_each_size_maps_to_its_atode_png(self) -> None:
+        swapped = {**ICONS, "16": ICONS["32"], "32": ICONS["16"]}
+        manifest = {**MANIFEST, "action": {"default_popup": "index.html", "default_icon": swapped}}
+        errors = self.check(manifest)
+        self.assertTrue(any("action.default_icon" in e and "icons/atode-16.png" in e for e in errors), errors)
+
     def test_m6_ac4_the_zip_holds_the_icons(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             build = make_build(Path(tmp))
@@ -251,7 +262,10 @@ class IconSourceTest(unittest.TestCase):
         self.assertEqual(recorded, hashlib.sha256(self.svg.read_bytes()).hexdigest(), "Run mise run icons:build.")
 
     def test_m6_ac5_the_icon_contrasts_on_light_and_dark_toolbars(self) -> None:
-        tile, ribbon = (shape.get("fill") for shape in self.shapes()[:2])
+        shapes = self.shapes()
+        self.assertEqual(sorted(shape.tag.split("}")[-1] for shape in shapes), ["path", "rect"])
+        fills = {shape.tag.split("}")[-1]: shape.get("fill") for shape in shapes}
+        tile, ribbon = fills["rect"], fills["path"]
         self.assertGreaterEqual(eb.contrast(ribbon, tile), 4.5)
         self.assertGreaterEqual(eb.contrast(tile, "#FFFFFF"), 4.5)
         self.assertGreaterEqual(eb.contrast(tile, "#35363A"), 2.0)
