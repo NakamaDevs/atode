@@ -57,6 +57,13 @@ void main() {
       expect(normalizeUrl(url), 'https://example.com/a?id=42&q=dart');
     });
 
+    test('M1-AC14: keeps a parameter name that is not valid UTF-8', () {
+      expect(
+        normalizeUrl('https://example.com/?a%FF=1&utm_source=x'),
+        'https://example.com/?a%FF=1',
+      );
+    });
+
     test(
       'M1-AC15: sorts parameters by name and keeps repeated names in order',
       () {
@@ -88,8 +95,8 @@ void main() {
       );
     });
 
-    test('M1-AC18: accepts a Unicode host', () {
-      expect(normalizeUrl('https://bücher.de/a'), startsWith('https://b'));
+    test('M1-AC11: lower-cases a Unicode host', () {
+      expect(normalizeUrl('https://bücher.de/a'), 'https://b%C3%BCcher.de/a');
       expect(
         normalizeUrl('https://BÜCHER.de/a'),
         normalizeUrl('https://bücher.de/a'),

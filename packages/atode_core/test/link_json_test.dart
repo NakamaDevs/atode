@@ -41,6 +41,18 @@ void main() {
       }
     });
 
+    test('M1-AC20: round-trips years outside 0000 to 9999', () {
+      for (final year in [10000, 275759, -1, -271820]) {
+        final link = full.copyWith(savedAt: DateTime.utc(year, 6, 15, 12));
+        final json = link.toJson();
+        expect(
+          Link.fromJson(json),
+          link,
+          reason: 'year $year as ${json['savedAt']}',
+        );
+      }
+    });
+
     test('M1-AC21: encodes UTC ISO 8601 times, the source name, and nulls', () {
       final json = full.toJson();
       expect(json['url'], 'https://Example.com/b?utm_source=x#top');
@@ -69,6 +81,8 @@ void main() {
         'savedAt',
         'tags',
         'favorite',
+        'readAt',
+        'archivedAt',
         'source',
       ]) {
         final json = validJson()..remove(key);
@@ -120,6 +134,13 @@ void main() {
       }
       final badRead = validJson()..['readAt'] = 'soon';
       expect(() => Link.fromJson(badRead), throwsFormatException);
+    });
+
+    test('M1-AC24: rejects a url that is not http or https', () {
+      final json = validJson()..['url'] = 'javascript:alert(1)';
+      expect(() => Link.fromJson(json), throwsFormatException);
+      final key = validJson()..['normalizedUrl'] = 'data:text/plain,x';
+      expect(() => Link.fromJson(key), throwsFormatException);
     });
 
     test('M1-AC22: rejects an empty url', () {
