@@ -20,6 +20,9 @@ final class ExtensionHarness {
   late final String extensionId;
   late final HttpServer pages;
 
+  /// How long one worker evaluation may take.
+  static const evaluateTimeout = Duration(seconds: 30);
+
   /// Sessions by target id. puppeteer does not export its `Session` type.
   final _sessions = <String, dynamic>{};
 
@@ -50,7 +53,23 @@ final class ExtensionHarness {
       enableExtensions: true,
     );
     extensionId = await browser.installExtension(buildDir);
+    await _waitForWorker();
   }
+
+  /// Waits until the new worker answers and has registered its save hook.
+  ///
+  /// A worker evaluation that calls a `chrome.*` API in the first moments
+  /// after install sometimes never returns, and Chrome then lists no worker.
+  /// This happened with no Atode code in the evaluation, so it is a DevTools
+  /// race, not an extension defect. One plain evaluation first avoids it.
+  Future<void> _waitForWorker() => eventually(
+    () async =>
+        await inWorker<bool>(
+          "() => typeof globalThis.atodeSaveTab === 'function'",
+        ) ??
+        false,
+    reason: 'The extension worker never registered atodeSaveTab.',
+  );
 
   Future<void> tearDown() async {
     await browser.close();
@@ -99,11 +118,17 @@ final class ExtensionHarness {
       TargetInfo.fromJson(workers.first),
       isAutoAttachEmulated: false,
     );
-    final reply = await (session.send('Runtime.evaluate', {
-      'expression': '($function)(...${jsonEncode(args)})',
-      'awaitPromise': true,
-      'returnByValue': true,
-    }) as Future<Map<String, dynamic>>);
+    final reply =
+        await (session.send('Runtime.evaluate', {
+          'expression': '($function)(...${jsonEncode(args)})',
+          'awaitPromise': true,
+          'returnByValue': true,
+        }) as Future<Map<String, dynamic>>).timeout(
+          evaluateTimeout,
+          onTimeout: () => throw StateError(
+            'The worker did not answer in $evaluateTimeout: $function',
+          ),
+        );
     if (reply['exceptionDetails'] != null) {
       throw StateError(
         'Worker evaluation failed: ${reply['exceptionDetails']}',
