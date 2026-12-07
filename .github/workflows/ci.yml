@@ -46,3 +46,19 @@ jobs:
           "$chrome" --version
           echo "CHROME_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
       - run: mise run verify
+      # A release tag ships the zip, so CI builds and checks it here too
+      # (M3-AC11, M3-AC12), and the tag must name the extension version.
+      - run: mise run extension:zip
+      - name: Check that the tag names the extension version
+        if: startsWith(github.ref, 'refs/tags/chrome-extension-v')
+        run: |
+          version="$(python scripts/extension_build.py version)"
+          if [ "${GITHUB_REF_NAME#chrome-extension-v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match extension version $version."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: atode-chrome-extension
+          path: build/atode-chrome-extension-*.zip
+          if-no-files-found: error

@@ -3,6 +3,7 @@
     python scripts/extension_build.py build   # apps/chrome_extension/build/
     python scripts/extension_build.py check   # M3-AC11 checks on the build
     python scripts/extension_build.py zip     # build/atode-chrome-extension-<version>.zip
+    python scripts/extension_build.py version # the pubspec version, for the tag check
 
 The script uses only the standard library. `build` needs `dart` on PATH.
 """
@@ -149,10 +150,13 @@ def build_extension(app: Path = APP) -> Path:
 
 
 def main(argv: list[str]) -> int:
-    if argv not in (["build"], ["check"], ["zip"]):
-        print("Usage: extension_build.py build|check|zip", file=sys.stderr)
+    if argv not in (["build"], ["check"], ["zip"], ["version"]):
+        print("Usage: extension_build.py build|check|zip|version", file=sys.stderr)
         return 2
     version = pubspec_version((APP / "pubspec.yaml").read_text(encoding="utf-8"))
+    if argv == ["version"]:
+        print(version)
+        return 0
     build = APP / "build"
     if argv == ["build"]:
         build = build_extension()
