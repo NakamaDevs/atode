@@ -22,6 +22,15 @@ validation and repair missing links without rewriting published history.
   project in `.nakama/` stay only because the governance scripts require them.
 - Delivery is `solo`: commit and push to `main`. No pull requests. Ship a
   release of each component as soon as it works.
+- Verification is local (owner decision, 2026-12-07): no CI on each push and
+  no pull requests. `mise run verify` gates every push through the prek
+  `pre-push` hook. `mise run e2e` runs locally before each release. CI runs
+  only on `workflow_dispatch` and on `chrome-extension-v*` tags, as a final
+  check once per release. Don't watch CI after a push.
+- Code review is local at the end of each milestone. Fix the findings in
+  commits. Never post review findings to GitHub.
+- Work is spec-driven, test-driven, and evidence-driven. See "How we work" in
+  `docs/plans/2026-12-07-chrome-extension.md`.
 
 - Write everything in English: code, comments, folder names, commit messages,
   PRs, Linear issues, and status text.
