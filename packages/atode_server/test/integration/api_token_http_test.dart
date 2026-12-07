@@ -28,7 +28,7 @@ void main() {
   }
 
   setUpAll(() async {
-    pod = buildServer(['--mode', 'test']);
+    pod = buildServer(['--mode', 'test', '--apply-migrations']);
     await pod.start();
     await clearLinks();
   });
