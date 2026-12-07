@@ -34,6 +34,21 @@ final class FakeBackend implements PopupBackend {
 
   @override
   Future<void> openTab(String url) async => opened.add(url);
+
+  SyncView view = (on: false, syncedAt: null, error: null);
+  var syncs = 0;
+  void Function()? onSync;
+  Object? syncError;
+
+  @override
+  Future<void> sync() async {
+    syncs++;
+    if (syncError != null) throw syncError!;
+    onSync?.call();
+  }
+
+  @override
+  Future<SyncView> syncView() async => view;
 }
 
 Link link(String path, {String? title, bool read = false}) {
@@ -175,5 +190,74 @@ void main() {
         expect(controller.state.rows, hasLength(1));
       },
     );
+  });
+
+  group('M5-AC7: the sync status line', () {
+    for (final (name, view, text) in <(String, SyncView, String)>[
+      ('off', (on: false, syncedAt: null, error: null), 'Sync is off.'),
+      (
+        'never synced',
+        (on: true, syncedAt: null, error: null),
+        'Not synced yet.',
+      ),
+      (
+        'synced',
+        (on: true, syncedAt: DateTime(2026, 12, 7, 9, 5), error: null),
+        'Synced at 09:05.',
+      ),
+      (
+        'failed',
+        (
+          on: true,
+          syncedAt: DateTime(2026, 12, 7, 9, 5),
+          error: 'could not reach the server',
+        ),
+        'Sync failed: could not reach the server.',
+      ),
+    ]) {
+      test('shows "$text" when $name', () async {
+        final backend = FakeBackend()..view = view;
+        final controller = PopupController(backend);
+        await controller.start();
+        expect(controller.state.syncStatus, text);
+        expect(controller.state.syncOff, name == 'off');
+      });
+    }
+
+    test('start syncs after the save and shows the pulled links', () async {
+      final backend = FakeBackend(
+        tab: (id: 9, url: 'https://example.com/a', title: 'A'),
+      )..view = (on: true, syncedAt: null, error: null);
+      backend.onSync = () {
+        expect(backend.sent, hasLength(1), reason: 'the save goes first');
+        backend
+          ..links = [link('remote'), link('a')]
+          ..view = (
+            on: true,
+            syncedAt: DateTime(2026, 12, 7, 9, 5),
+            error: null,
+          );
+      };
+      final controller = PopupController(backend);
+      await controller.start();
+      expect(backend.syncs, 1);
+      expect(controller.state.rows.map((r) => r.label), ['remote', 'a']);
+      expect(controller.state.notice, 'Saved.');
+      expect(controller.state.syncStatus, 'Synced at 09:05.');
+    });
+
+    test('a sync that throws still shows the list and a status', () async {
+      final backend = FakeBackend()
+        ..links = [link('a')]
+        ..view = (on: true, syncedAt: null, error: 'could not reach the server')
+        ..syncError = StateError('no receiver');
+      final controller = PopupController(backend);
+      await controller.start();
+      expect(controller.state.rows, hasLength(1));
+      expect(
+        controller.state.syncStatus,
+        'Sync failed: could not reach the server.',
+      );
+    });
   });
 }

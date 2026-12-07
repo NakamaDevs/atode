@@ -98,4 +98,18 @@ void main() {
       );
     });
   });
+
+  group('M5-AC6: the sync message', () {
+    test('runs a sync and replies when it ends', () async {
+      final store = InMemoryLinkStore();
+      var syncs = 0;
+      final worker = WorkerCommands(
+        store,
+        LinkSaver(store, SilentBadge()),
+        sync: () async => syncs++,
+      );
+      expect(await worker.handle({'type': 'sync'}), {'ok': true});
+      expect(syncs, 1);
+    });
+  });
 }

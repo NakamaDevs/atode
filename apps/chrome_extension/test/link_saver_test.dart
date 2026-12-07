@@ -153,4 +153,32 @@ void main() {
       expect(await store.find('https://example.com/b'), isNotNull);
     });
   });
+
+  group('M5-AC6: LinkSaver.onCreated', () {
+    test('runs for a created link only', () async {
+      final store = InMemoryLinkStore();
+      final created = <String>[];
+      final saver = LinkSaver(
+        store,
+        RecordingBadge(),
+        onCreated: (link) => created.add(link.normalizedUrl),
+      );
+      await saver.saveTab(tabId: 1, url: 'https://example.com/a', title: 'A');
+      await saver.saveTab(tabId: 1, url: 'https://example.com/a', title: 'A');
+      await saver.saveTab(tabId: 1, url: 'chrome://extensions', title: '');
+      expect(created, ['https://example.com/a']);
+    });
+
+    test('an error in onCreated does not change the outcome', () async {
+      final saver = LinkSaver(
+        InMemoryLinkStore(),
+        RecordingBadge(),
+        onCreated: (_) => throw StateError('sync is broken'),
+      );
+      expect(
+        await saver.saveTab(tabId: 1, url: 'https://example.com/a', title: ''),
+        SaveOutcome.created,
+      );
+    });
+  });
 }
