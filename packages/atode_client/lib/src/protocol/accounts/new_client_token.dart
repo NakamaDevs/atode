@@ -1,0 +1,75 @@
+/* AUTOMATICALLY GENERATED CODE DO NOT MODIFY */
+/*   To generate run: "serverpod generate"    */
+
+// ignore_for_file: implementation_imports
+// ignore_for_file: library_private_types_in_public_api
+// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: public_member_api_docs
+// ignore_for_file: type_literal_in_constant_pattern
+// ignore_for_file: use_super_parameters
+// ignore_for_file: invalid_use_of_internal_member
+
+// ignore_for_file: no_leading_underscores_for_library_prefixes
+
+import 'package:serverpod_client/serverpod_client.dart' as _i1;
+
+import '../accounts/client_info.dart' as _i2;
+
+import 'package:atode_client/src/protocol/protocol.dart' as _i3;
+
+/// A client and its new token. The server shows the token only here, once.
+abstract class NewClientToken implements _i1.SerializableModel {
+  NewClientToken._({required this.client, required this.token});
+
+  factory NewClientToken({
+    required _i2.ClientInfo client,
+    required String token,
+  }) = _NewClientTokenImpl;
+
+  factory NewClientToken.fromJson(Map<String, dynamic> jsonSerialization) {
+    return NewClientToken(
+      client: _i3.Protocol().deserialize<_i2.ClientInfo>(
+        jsonSerialization['client'],
+      ),
+      token: jsonSerialization['token'] as String,
+    );
+  }
+
+  _i2.ClientInfo client;
+
+  String token;
+
+  /// Returns a shallow copy of this [NewClientToken]
+  /// with some or all fields replaced by the given arguments.
+  @_i1.useResult
+  NewClientToken copyWith({_i2.ClientInfo? client, String? token});
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__className__': 'NewClientToken',
+      'client': client.toJson(),
+      'token': token,
+    };
+  }
+
+  @override
+  String toString() {
+    return _i1.SerializationManager.encode(this);
+  }
+}
+
+class _NewClientTokenImpl extends NewClientToken {
+  _NewClientTokenImpl({required _i2.ClientInfo client, required String token})
+    : super._(client: client, token: token);
+
+  /// Returns a shallow copy of this [NewClientToken]
+  /// with some or all fields replaced by the given arguments.
+  @_i1.useResult
+  @override
+  NewClientToken copyWith({_i2.ClientInfo? client, String? token}) {
+    return NewClientToken(
+      client: client ?? this.client.copyWith(),
+      token: token ?? this.token,
+    );
+  }
+}

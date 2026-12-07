@@ -1,3 +1,10 @@
+account:
+  - me:
+  - listClients:
+  - createClient:
+  - rotateToken:
+  - revokeClient:
+  - signOut:
 link:
   - save:
   - list:

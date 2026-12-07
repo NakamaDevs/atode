@@ -1,0 +1,5 @@
+### A client call the server refuses: a bad label, or a client that is not
+### one of the account's clients or is revoked.
+exception: InvalidClientRequest
+fields:
+  message: String

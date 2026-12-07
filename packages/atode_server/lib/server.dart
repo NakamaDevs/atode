@@ -6,10 +6,12 @@ import 'src/accounts/accounts.dart';
 import 'src/accounts/bootstrap.dart';
 import 'src/auth/api_token.dart';
 import 'src/auth/github_sign_in.dart';
+import 'src/auth/public_origin.dart';
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
 
 export 'src/auth/github_sign_in.dart' show GitHubSignInConfig;
+export 'src/auth/public_origin.dart';
 
 /// Builds the Atode server from command line [args].
 ///
@@ -88,21 +90,6 @@ Future<AuthenticationInfo?> _authenticate(Session session, String token) async {
     owner.accountId.uuid,
     const {},
     authId: owner.clientId.uuid,
-  );
-}
-
-/// The public origin of the API server, such as `https://atode-hdd.exe.xyz`.
-/// A public port of 0 (tests) means the port the server listens on.
-Uri publicOrigin(Serverpod pod) {
-  final api = pod.config.apiServer;
-  final port = api.publicPort == 0 ? pod.server.port : api.publicPort;
-  final standard =
-      (api.publicScheme == 'https' && port == 443) ||
-      (api.publicScheme == 'http' && port == 80);
-  return Uri(
-    scheme: api.publicScheme,
-    host: api.publicHost,
-    port: standard ? null : port,
   );
 }
 

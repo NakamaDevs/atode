@@ -20,6 +20,16 @@ class ClientNotFoundException implements Exception {
   String toString() => 'ClientNotFoundException: no client $clientId';
 }
 
+/// Thrown when a revoked client would get a new token.
+class ClientRevokedException implements Exception {
+  const ClientRevokedException(this.clientId);
+
+  final UuidValue clientId;
+
+  @override
+  String toString() => 'ClientRevokedException: client $clientId is revoked';
+}
+
 /// Accounts, clients, and API tokens (M8).
 class Accounts {
   Accounts(this._session);
@@ -98,6 +108,20 @@ class Accounts {
         ? _session.db.transaction(body)
         : body(transaction);
   }
+
+  /// Revokes every token of the client [clientId] of [accountId] and issues
+  /// a new one. The old tokens stop working at once.
+  ///
+  /// Throws [ClientNotFoundException] when the client is not one of the
+  /// account's clients, and [ClientRevokedException] when it is revoked.
+  Future<NewClient> rotateToken(UuidValue accountId, UuidValue clientId) =>
+      _session.db.transaction((transaction) async {
+        final client = await _ownClient(accountId, clientId, transaction);
+        if (client.revokedAt != null) throw ClientRevokedException(clientId);
+        await _revokeTokens(clientId, DateTime.now().toUtc(), transaction);
+        final token = await _issueToken(clientId, transaction);
+        return (client: client, token: token);
+      });
 
   /// Revokes the client [clientId] of [accountId] and all its tokens.
   ///

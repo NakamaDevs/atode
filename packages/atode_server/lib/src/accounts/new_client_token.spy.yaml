@@ -1,0 +1,5 @@
+### A client and its new token. The server shows the token only here, once.
+class: NewClientToken
+fields:
+  client: ClientInfo
+  token: String

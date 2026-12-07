@@ -7,8 +7,8 @@ import 'package:crypto/crypto.dart';
 import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts.dart';
+import '../accounts/web_sessions.dart';
 import '../generated/protocol.dart';
-import 'token.dart';
 
 /// The sign-in settings of the GitHub OAuth App (M8).
 final class GitHubSignInConfig {
@@ -112,9 +112,6 @@ const oauthCookie = 'atode_oauth';
 
 /// The cookie of a signed-in web app session.
 const sessionCookie = 'atode_session';
-
-/// How long a web app session lasts.
-const sessionLifetime = Duration(days: 7);
 
 const _oauthLifetime = Duration(minutes: 10);
 const _githubTimeout = Duration(seconds: 10);
@@ -240,17 +237,10 @@ Future<Response> _callback(
     }
     final account = await Accounts(session)
         .findOrCreate(githubUserId: user.id, githubLogin: user.login);
-    final value = _randomText(random);
-    final now = DateTime.now().toUtc();
-    await WebSessionRow.db.insertRow(
+    final value = await WebSessions(
       session,
-      WebSessionRow(
-        sessionHash: hashToken(value),
-        accountId: account.id!,
-        createdAt: now,
-        expiresAt: now.add(sessionLifetime),
-      ),
-    );
+      random: random,
+    ).create(account.id!);
     return redirect('/', [
       _cookie(
         sessionCookie,

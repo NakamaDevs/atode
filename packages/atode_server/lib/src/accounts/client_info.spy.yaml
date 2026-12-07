@@ -1,0 +1,9 @@
+### A client of the signed-in account. It never holds a token or a hash.
+class: ClientInfo
+fields:
+  id: UuidValue
+  label: String
+  createdAt: DateTime
+  ### The last use of any of its tokens, to the minute.
+  lastUsedAt: DateTime?
+  revokedAt: DateTime?

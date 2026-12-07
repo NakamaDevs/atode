@@ -1,0 +1,125 @@
+/* AUTOMATICALLY GENERATED CODE DO NOT MODIFY */
+/*   To generate run: "serverpod generate"    */
+
+// ignore_for_file: implementation_imports
+// ignore_for_file: library_private_types_in_public_api
+// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: public_member_api_docs
+// ignore_for_file: type_literal_in_constant_pattern
+// ignore_for_file: use_super_parameters
+// ignore_for_file: invalid_use_of_internal_member
+
+// ignore_for_file: no_leading_underscores_for_library_prefixes
+
+import 'package:serverpod_client/serverpod_client.dart' as _i1;
+
+/// A client of the signed-in account. It never holds a token or a hash.
+abstract class ClientInfo implements _i1.SerializableModel {
+  ClientInfo._({
+    required this.id,
+    required this.label,
+    required this.createdAt,
+    this.lastUsedAt,
+    this.revokedAt,
+  });
+
+  factory ClientInfo({
+    required _i1.UuidValue id,
+    required String label,
+    required DateTime createdAt,
+    DateTime? lastUsedAt,
+    DateTime? revokedAt,
+  }) = _ClientInfoImpl;
+
+  factory ClientInfo.fromJson(Map<String, dynamic> jsonSerialization) {
+    return ClientInfo(
+      id: _i1.UuidValueJsonExtension.fromJson(jsonSerialization['id']),
+      label: jsonSerialization['label'] as String,
+      createdAt: _i1.DateTimeJsonExtension.fromJson(
+        jsonSerialization['createdAt'],
+      ),
+      lastUsedAt: jsonSerialization['lastUsedAt'] == null
+          ? null
+          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['lastUsedAt']),
+      revokedAt: jsonSerialization['revokedAt'] == null
+          ? null
+          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['revokedAt']),
+    );
+  }
+
+  _i1.UuidValue id;
+
+  String label;
+
+  DateTime createdAt;
+
+  /// The last use of any of its tokens, to the minute.
+  DateTime? lastUsedAt;
+
+  DateTime? revokedAt;
+
+  /// Returns a shallow copy of this [ClientInfo]
+  /// with some or all fields replaced by the given arguments.
+  @_i1.useResult
+  ClientInfo copyWith({
+    _i1.UuidValue? id,
+    String? label,
+    DateTime? createdAt,
+    DateTime? lastUsedAt,
+    DateTime? revokedAt,
+  });
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__className__': 'ClientInfo',
+      'id': id.toJson(),
+      'label': label,
+      'createdAt': createdAt.toJson(),
+      if (lastUsedAt != null) 'lastUsedAt': lastUsedAt?.toJson(),
+      if (revokedAt != null) 'revokedAt': revokedAt?.toJson(),
+    };
+  }
+
+  @override
+  String toString() {
+    return _i1.SerializationManager.encode(this);
+  }
+}
+
+class _Undefined {}
+
+class _ClientInfoImpl extends ClientInfo {
+  _ClientInfoImpl({
+    required _i1.UuidValue id,
+    required String label,
+    required DateTime createdAt,
+    DateTime? lastUsedAt,
+    DateTime? revokedAt,
+  }) : super._(
+         id: id,
+         label: label,
+         createdAt: createdAt,
+         lastUsedAt: lastUsedAt,
+         revokedAt: revokedAt,
+       );
+
+  /// Returns a shallow copy of this [ClientInfo]
+  /// with some or all fields replaced by the given arguments.
+  @_i1.useResult
+  @override
+  ClientInfo copyWith({
+    _i1.UuidValue? id,
+    String? label,
+    DateTime? createdAt,
+    Object? lastUsedAt = _Undefined,
+    Object? revokedAt = _Undefined,
+  }) {
+    return ClientInfo(
+      id: id ?? this.id,
+      label: label ?? this.label,
+      createdAt: createdAt ?? this.createdAt,
+      lastUsedAt: lastUsedAt is DateTime? ? lastUsedAt : this.lastUsedAt,
+      revokedAt: revokedAt is DateTime? ? revokedAt : this.revokedAt,
+    );
+  }
+}

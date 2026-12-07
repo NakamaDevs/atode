@@ -1,0 +1,4 @@
+### The signed-in account, as the web app shows it (M8).
+class: AccountInfo
+fields:
+  githubLogin: String
