@@ -45,7 +45,7 @@ and green CI. Tick the box in this file in the same commit.
 - [x] Pin Dart in `mise.toml` (latest stable that Serverpod 3.4.x and Jaspr
       0.23.x accept) and update `mise.lock` for linux-x64 and macos-arm64.
 - [x] Root `pubspec.yaml` as a pub workspace.
-- [ ] `mise run verify` runs `dart format --set-exit-if-changed`,
+- [x] `mise run verify` runs `dart format --set-exit-if-changed`,
       `dart analyze --fatal-infos`, and the tests of every package.
 - [ ] CI installs Dart and Chrome so `-p chrome` tests run.
 

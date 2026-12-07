@@ -34,5 +34,5 @@ jobs:
         with:
           version: 2026.7.17
           cache: false
-          install_args: actionlint gitleaks python
+          install_args: actionlint gitleaks python http:dart
       - run: mise run verify

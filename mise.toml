@@ -27,13 +27,33 @@ run = "python scripts/nakama_governance.py secrets staged"
 [tasks."governance:test"]
 run = ["python scripts/nakama_governance.py self-test", "python scripts/nakama_governance.py runner-policy", "python scripts/nakama_governance.py pr-branch", "python scripts/nakama_governance.py pr-title"]
 
+[tasks."dart:get"]
+description = "Resolve the pub workspace from the committed lockfile"
+run = "dart pub get --enforce-lockfile"
+
+[tasks."dart:format"]
+description = "Fail when any Dart file is not formatted"
+run = "dart format --output=none --set-exit-if-changed ."
+
+[tasks."dart:analyze"]
+description = "Analyze the whole workspace; infos fail too"
+run = "dart analyze --fatal-infos"
+
+[tasks."dart:test"]
+description = "Run the tests of every workspace member (packages on vm and chrome)"
+run = "python scripts/dart_test_all.py"
+
+[tasks.dart]
+description = "Run every Dart gate"
+run = ["mise run dart:get", "mise run dart:format", "mise run dart:analyze", "mise run dart:test"]
+
 [tasks."verify:quick"]
 description = "Run the fast organization gates"
 run = ["mise run governance:test", "mise run security:secrets:staged"]
 
 [tasks.verify]
 description = "Run organization gates; append repository-specific tests"
-run = ["mise run governance:test", "mise run security:secrets", "actionlint"]
+run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run dart"]
 
 [tasks."git-hooks:install"]
 run = "python scripts/nakama_governance.py install-hooks"
