@@ -150,7 +150,7 @@ review and post the milestone comment with its evidence table.
       extension code. It builds the extension, loads it in the local Chrome,
       saves a real page through the service worker, opens the popup, and checks
       one entry after two saves.
-- [ ] `apps/chrome_extension` with `manifest.json` (MV3, `action`,
+- [x] `apps/chrome_extension` with `manifest.json` (MV3, `action`,
       `contextMenus`, `storage`, `tabs`/`activeTab`).
 - [ ] `web/background.dart`: action click and a "Save to Atode" context menu
       save the tab through a `chrome.storage.local` implementation of
