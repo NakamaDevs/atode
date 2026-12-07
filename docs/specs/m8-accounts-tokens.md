@@ -11,7 +11,7 @@ replaces it with accounts and per-device tokens. The web app
 The owner decided the frame on 2026-12-07:
 
 - An account is a GitHub user. Sign-in is GitHub OAuth only.
-- Only GitHub logins on a server-side allowlist can create an account.
+- Only GitHub users on a server-side allowlist can create an account.
   Everyone else gets "not invited".
 - A new or rotated token is shown exactly once. The server stores only its
   SHA-256 hash. The format is `atode_` plus 43 base64url characters (32 random
@@ -49,8 +49,8 @@ We read its 3.4.13 source in the pub cache. What we found:
   19 tables, for one provider.
 - It reads the user from `https://api.github.com/user`, a fixed URL, so a
   browser E2E cannot point it at a stub GitHub.
-- It stores the GitHub user id, not the login. The allowlist is a list of
-  logins, so we would need its extra-info callback anyway.
+- It stores the GitHub user id and nothing else about the user. We still
+  want the login to show in the web app and the admin site.
 
 GitHub documents the web application flow for OAuth Apps
 ([Authorizing OAuth apps](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)):
@@ -128,12 +128,20 @@ The routes run on the public API port, in front of the Serverpod endpoints.
   and an empty scope (the public profile only).
 - `GET /auth/github/callback` checks `state` against the cookie, exchanges the
   code with the client secret and the verifier, reads the user from the
-  GitHub API, and checks the login against the allowlist.
+  GitHub API, and checks the user's numeric id against the allowlist.
 
 The client id and secret are the `githubClientId` and `githubClientSecret`
 passwords. On the VM they come from `shared/github-oauth.env` (mode 600), never
-from the repository. The allowlist is `ATODE_ALLOWED_GITHUB_LOGINS`, a
-comma-separated list of logins, compared without case.
+from the repository.
+
+The allowlist is `ATODE_ALLOWED_GITHUB_IDS`, a comma-separated list of
+numeric GitHub user ids. The #13 admin list, `ATODE_ADMIN_GITHUB_IDS`, has the
+same form. We match on the id, not the login: a user can rename a GitHub
+login, and someone else can then claim the old login. A list of logins could
+let that person in. The id never changes. To find the id of a login, run
+`gh api users/<login> --jq .id`. The server stores the login only to show
+it, and updates it at each sign-in. A list entry that is not a positive
+integer stops the server at start.
 
 **M8-AC7.** Given `/auth/github/start`, when a browser opens it, then the
 response is a redirect to GitHub's authorize URL with the parameters above,
@@ -145,18 +153,26 @@ not match it, an `error` from GitHub, or a failed code exchange, when it runs,
 then it creates no account and no session, clears the `atode_oauth` cookie,
 and redirects to `/?signin=failed`. Proof: test against a stub GitHub.
 
-**M8-AC9.** Given a GitHub login that is not on the allowlist and has no
+**M8-AC9.** Given a GitHub user whose id is not on the allowlist and has no
 account, when the callback runs, then it creates nothing and redirects to
 `/?signin=not-invited`. Proof: test against a stub GitHub.
 
-**M8-AC10.** Given an allowed login, when the callback runs, then the server
+**M8-AC10.** Given an allowed user id, when the callback runs, then the server
 finds the account by GitHub user id, or creates it, and updates its login.
 It creates a `web_session` and sets the `atode_session` cookie (HttpOnly,
 Secure, SameSite=Strict, path `/`, 7 days) to a random value whose hash is
-stored. Then it redirects to `/`. A login rename on GitHub keeps the same
-account. Proof: test against a stub GitHub.
+stored. Then it redirects to `/`. Proof: test against a stub GitHub.
 
-**M8-AC11.** Given no `githubClientId` or `githubClientSecret`, when a browser
+**M8-AC11.** Given an allowed user who renames the GitHub login, when that
+user signs in, then the server finds the same account by id and stores the
+new login. Given another GitHub user who has claimed the old login, with a
+different id, when that user signs in, then the server creates nothing and
+redirects to `/?signin=not-invited`, and the first account keeps its links.
+Given an allowlist entry that is not a positive integer, when the server
+starts, then it refuses to start and says why. Proof: test against a stub
+GitHub.
+
+**M8-AC12.** Given no `githubClientId` or `githubClientSecret`, when a browser
 opens `/auth/github/start`, then the server answers 503 with "Sign-in is not
 configured". The rest of the server works. Proof: test.
 
@@ -167,23 +183,23 @@ not a bearer token, so the web app never holds a token in JavaScript. Every
 call also needs an `Origin` header equal to the server's public origin. The
 cookie is SameSite=Strict, so a cross-site page cannot send it.
 
-**M8-AC12.** Given a valid session, when the web app calls `me`, then it gets
+**M8-AC13.** Given a valid session, when the web app calls `me`, then it gets
 the account's GitHub login. With no cookie, an expired session, an unknown
 cookie, or a wrong or missing `Origin`, every `account` method fails as
 unauthenticated. Proof: test over HTTP.
 
-**M8-AC13.** Given a valid session, when the web app calls `createClient` with
+**M8-AC14.** Given a valid session, when the web app calls `createClient` with
 a label, then it gets the new client and its token, once. `listClients`
 returns the account's clients with label, created, last used, and revoked,
 and never a token or a hash. A label that is empty or longer than 100
 characters is refused. Proof: test.
 
-**M8-AC14.** Given a client, when the web app calls `rotateToken`, then the old
+**M8-AC15.** Given a client, when the web app calls `rotateToken`, then the old
 token is refused at once, and the new token works. When it calls
 `revokeClient`, then every token of that client is refused. A client of
 another account is "not found" for both. Proof: test over HTTP.
 
-**M8-AC15.** Given a valid session, when the web app calls `signOut`, then the
+**M8-AC16.** Given a valid session, when the web app calls `signOut`, then the
 session row is deleted, and the cookie no longer works. Proof: test.
 
 ## Migration of the current data
@@ -200,42 +216,43 @@ The migration and a start-up step move the M7 data to the owner's account:
   "Migrated client" of that account. The step runs at every start and changes
   nothing the second time.
 
-On the VM, `install-exe.sh` writes the owner id and login, and the allowlist,
+On the VM, `install-exe.sh` writes the owner id and login, and the allowlist
+of ids,
 to `shared/access.env` on the first install, from `deploy/owner.env`. The owner
 can edit that file later. `shared/api-token` stays, so the smoke check and the
 deployed E2E keep using the migrated client's token.
 
-**M8-AC16.** Given an M7 database with links, when the M8 migration runs and
+**M8-AC17.** Given an M7 database with links, when the M8 migration runs and
 the server starts with the old token and the owner's id and login, then every
 link belongs to the owner's account and its "Migrated client", and the old
 token lists them. A second start changes nothing. Proof: test that applies
 the M7 migrations, saves links, and then applies M8.
 
-**M8-AC17.** Given the `atodeApiToken` password without the owner's id and
+**M8-AC18.** Given the `atodeApiToken` password without the owner's id and
 login, when the server starts, then it refuses to start and says why. With no
 `atodeApiToken`, the server starts and has no migrated client. Proof: test.
 
 ## Deploy
 
-**M8-AC18.** Given `deploy/compose.yaml` and `install-exe.sh`, then the server
+**M8-AC19.** Given `deploy/compose.yaml` and `install-exe.sh`, then the server
 reads `shared/server.env`, `shared/access.env`, and `shared/github-oauth.env`
 (optional, mode 600). The first install writes `shared/access.env` from
 `deploy/owner.env` and keeps it afterwards. The install never prints a value
 from these files. Proof: script test with fakes.
 
-**M8-AC19.** Given the deployed server, when `mise run smoke` runs, then a call
+**M8-AC20.** Given the deployed server, when `mise run smoke` runs, then a call
 with no token, a wrong token, and a well-formed unknown `atode_` token are
 refused, and `save` and `list` work with the migrated client's token.
 `/auth/github/start` answers with a redirect to GitHub, or 503 before the
 OAuth App exists. Proof: smoke output.
 
-**M8-AC20.** Given the deployed server, when `mise run e2e:deployed` runs, then
+**M8-AC21.** Given the deployed server, when `mise run e2e:deployed` runs, then
 the M5 E2E passes with the migrated client's token, which is now a per-client
 token. Proof: E2E output.
 
-**M8-AC21.** Given the local stack and a stub GitHub, when the M8 E2E runs,
+**M8-AC22.** Given the local stack and a stub GitHub, when the M8 E2E runs,
 then a browser signs in through `/auth/github/start` and the stub, and gets
-the session cookie. A login that is not allowed gets "not invited". Real
+the session cookie. A user id that is not allowed gets "not invited". Real
 GitHub sign-in cannot be automated, so the deployed check of the real flow is
 one manual sign-in by the owner, recorded in the evidence. Proof: E2E output.
 
