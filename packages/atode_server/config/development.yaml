@@ -1,0 +1,26 @@
+# Local development. Postgres runs in Docker: start it with
+# `mise run server:db:up`. Ports avoid the Serverpod defaults (8080, 8090) so
+# that other local Serverpod projects can run at the same time.
+apiServer:
+  port: 8190
+  publicHost: localhost
+  publicPort: 8190
+  publicScheme: http
+
+database:
+  host: localhost
+  port: 54390
+  name: atode
+  user: postgres
+
+redis:
+  enabled: false
+  host: localhost
+  port: 6379
+
+maxRequestSize: 524288
+
+sessionLogs:
+  persistentEnabled: false
+  consoleEnabled: true
+  consoleLogFormat: text

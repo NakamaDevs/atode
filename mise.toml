@@ -75,3 +75,7 @@ run = "python scripts/nakama_governance.py install-hooks"
 
 [tasks."tools:lock"]
 run = "mise lock --platform linux-x64,macos-arm64"
+
+[tasks."server:generate"]
+description = "Generate the Serverpod server and client code (pass create-migration for a migration)"
+run = "scripts/server-generate.sh"

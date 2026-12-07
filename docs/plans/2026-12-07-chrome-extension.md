@@ -170,7 +170,7 @@ review and post the milestone comment with its evidence table.
 
 ### M4. Serverpod backend
 - [x] Spec `docs/specs/m4-serverpod-backend.md`.
-- [ ] `packages/atode_server` and `packages/atode_client` (Serverpod 3.4.x).
+- [x] `packages/atode_server` and `packages/atode_client` (Serverpod 3.4.x).
 - [ ] `Link` table with a unique index on the duplicate key from
       `atode_core`. Endpoints `save` and `list` (cursor pagination).
 - [ ] Postgres for development in Docker (OrbStack). Serverpod tests with

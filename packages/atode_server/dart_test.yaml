@@ -1,0 +1,7 @@
+# The server uses dart:io. Each test file also has @TestOn('vm'), so the
+# `-p vm,chrome` run in `mise run dart:test` skips it in Chrome.
+platforms: [vm]
+tags:
+  integration: {}
+# Integration tests share one test database.
+concurrency: 1

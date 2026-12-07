@@ -1,0 +1,22 @@
+# Tests. Port 0 lets each test server pick a free port. The database is
+# `atode_test` in the same local container as development.
+apiServer:
+  port: 0
+  publicHost: localhost
+  publicPort: 0
+  publicScheme: http
+
+database:
+  host: localhost
+  port: 54390
+  name: atode_test
+  user: postgres
+
+redis:
+  enabled: false
+  host: localhost
+  port: 6379
+
+sessionLogs:
+  persistentEnabled: false
+  consoleEnabled: false
