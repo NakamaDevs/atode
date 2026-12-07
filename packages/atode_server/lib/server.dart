@@ -24,11 +24,13 @@ Serverpod buildServer(List<String> args) =>
 /// (M8-AC17). [environment] defaults to the process environment.
 ///
 /// GitHub sign-in reads its settings from the passwords and [environment]
-/// (M8-AC12). Tests pass [signInConfig] to use a stub GitHub.
+/// (M8-AC12). Tests pass [signInConfig] to use a stub GitHub, and
+/// [signInWarning] to read the sign-in failure lines.
 Future<Serverpod> startServer(
   List<String> args, {
   Map<String, String>? environment,
   GitHubSignInConfig Function(Uri publicOrigin)? signInConfig,
+  void Function(String message)? signInWarning,
 }) async {
   final env = environment ?? Platform.environment;
   final (pod, legacyToken, owner) = _build(args, env);
@@ -49,7 +51,7 @@ Future<Serverpod> startServer(
             runMode: pod.runMode,
             publicOrigin: origin,
           );
-    }),
+    }, warn: signInWarning),
   );
 
   await pod.start();

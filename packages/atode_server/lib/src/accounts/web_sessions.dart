@@ -24,6 +24,12 @@ class WebSessions {
         .encode([for (var i = 0; i < 32; i++) _random.nextInt(256)])
         .replaceAll('=', '');
     final start = now ?? DateTime.now().toUtc();
+    // Expired sessions are never used again. Remove them here, so the
+    // table does not grow with each sign-in.
+    await WebSessionRow.db.deleteWhere(
+      _session,
+      where: (t) => t.expiresAt <= start,
+    );
     await WebSessionRow.db.insertRow(
       _session,
       WebSessionRow(

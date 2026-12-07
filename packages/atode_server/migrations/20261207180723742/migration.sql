@@ -44,7 +44,7 @@ CREATE TABLE "client" (
 CREATE INDEX "client_account_idx" ON "client" USING btree ("accountId");
 
 --
--- ACTION ALTER TABLE (edited by hand, M8-AC16)
+-- ACTION ALTER TABLE (edited by hand, M8-AC17)
 --
 -- The generator drops and recreates "link", which would lose the M7 links.
 -- Instead, the columns are added, every M7 link goes to a placeholder

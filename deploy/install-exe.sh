@@ -12,8 +12,9 @@
 # 3. backs up the running database to shared/backups/before-<release>.dump;
 # 4. installs the nightly backup timer;
 # 5. points current at the release, starts it with Docker Compose, and waits
-#    until the API answers. When that fails, it points current back at the
-#    previous release and starts that again.
+#    until the API answers. When that fails, it restores the database from
+#    the step 3 backup, because the new release can have migrated it, then
+#    points current back at the previous release and starts that again.
 #
 # When the install fails, the new release directory is removed unless current
 # points at it, so the same release can be deployed again.
@@ -114,8 +115,10 @@ loaded=$(docker image inspect --format '{{.Id}}' "$image")
 
 # 3. Back up the running database before a new release migrates it.
 previous=$(readlink "$root/current" 2>/dev/null || true)
+backup=
 if [ -n "$previous" ] && [ -n "$(cd "$previous" && docker compose ps --status running --quiet postgres)" ]; then
   (cd "$previous" && sh ./backup.sh "before-$release")
+  backup=$shared/backups/before-$release.dump
 fi
 
 # 4. The nightly backup timer. It runs current/backup.sh, so it can be
@@ -161,6 +164,17 @@ api_answers() {
   return 1
 }
 
+# Puts the database back as it was before this install. The new release
+# can have applied a migration before it failed, and an old release cannot
+# always run on the new schema (M8 makes link columns NOT NULL). A fresh
+# database gets the dump, so tables of the new release do not stay behind.
+restore_backup() {
+  (cd "$target" && docker compose stop server) &&
+    (cd "$target" && docker compose exec -T postgres dropdb --username atode --force atode) &&
+    (cd "$target" && docker compose exec -T postgres createdb --username atode atode) &&
+    (cd "$target" && docker compose exec -T postgres pg_restore --username atode --dbname atode --exit-on-error) <"$backup"
+}
+
 start_release() {
   ln -sfn "$1" "$root/current"
   (cd "$root/current" && docker compose up --detach --remove-orphans) && api_answers
@@ -168,8 +182,14 @@ start_release() {
 
 if ! start_release "$target"; then
   if [ -n "$previous" ]; then
+    restored=
+    if [ -n "$backup" ]; then
+      restore_backup ||
+        fail "release $release failed, and the restore of $backup failed. Current still points at $release and its server is stopped. Restore by hand (docs/deployment.md), then start $previous."
+      restored=" The database is restored from $backup."
+    fi
     if start_release "$previous"; then
-      fail "release $release did not start or its API did not answer. Current is rolled back to $previous."
+      fail "release $release did not start or its API did not answer.$restored Current is rolled back to $previous."
     fi
     fail "release $release failed, and the rollback to $previous failed too. Check docker compose logs."
   fi

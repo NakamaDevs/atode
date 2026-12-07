@@ -52,13 +52,17 @@ void main() {
 
   /// The generated client as the web app in a browser uses it: with the
   /// session cookie and an Origin header, through a local proxy.
-  Future<Client> browser(String? session, {String? from}) async {
+  Future<Client> browser(
+    String? session, {
+    String? from,
+    bool sendOrigin = true,
+  }) async {
     final proxy =
         await BrowserProxy.start(
             Uri.parse('http://localhost:${pod.server.port}'),
           )
           ..session = session
-          ..origin = from ?? origin;
+          ..origin = sendOrigin ? from ?? origin : null;
     final client = proxy.client();
     addTearDown(() async {
       client.close();
@@ -125,6 +129,25 @@ void main() {
           reason: from,
         );
       }
+      await expectLater(
+        (await browser(session, sendOrigin: false)).account.me(),
+        unauthenticated,
+        reason: 'no Origin header',
+      );
+    });
+
+    test('a new sign-in removes expired sessions', () async {
+      final now = DateTime.now().toUtc();
+      await signIn(305, now: now.subtract(const Duration(days: 8)));
+      Future<int> expired() => db(
+        (session) => server.WebSessionRow.db.count(
+          session,
+          where: (t) => t.expiresAt <= now,
+        ),
+      );
+      expect(await expired(), greaterThan(0));
+      await signIn(305, now: now);
+      expect(await expired(), 0);
     });
 
     test('a bearer token is not a session', () async {

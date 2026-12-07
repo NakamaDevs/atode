@@ -27,6 +27,7 @@ void main() {
   late Serverpod pod;
   late HttpClient http;
   late Uri server;
+  final warnings = <String>[];
 
   const allowed = {1001, 1002};
 
@@ -42,6 +43,7 @@ void main() {
         allowedIds: allowed,
         publicOrigin: publicOrigin,
       ),
+      signInWarning: warnings.add,
     );
     server = Uri.parse('http://localhost:${pod.server.port}');
     http = HttpClient();
@@ -61,6 +63,7 @@ void main() {
       ..login = 'ada'
       ..failExchange = false
       ..exchanges.clear();
+    warnings.clear();
   });
 
   Future<Reply> get(
@@ -181,11 +184,13 @@ void main() {
       final (authorize, oauth) = await start();
       final state = authorize.queryParameters['state']!;
       final reply = await get(
-        '/auth/github/callback?error=access_denied&state=$state',
+        '/auth/github/callback?error=access_denied&code=${github.code}'
+        '&state=$state',
         cookies: [Cookie(oauth.name, oauth.value)],
       );
       expect(reply.location.toString(), '/?signin=failed');
       expectCleared(reply);
+      expect(github.exchanges, isEmpty, reason: 'no exchange after an error');
     });
 
     test('a failed code exchange', () async {
@@ -193,6 +198,11 @@ void main() {
       final reply = await signIn();
       expect(reply.location.toString(), '/?signin=failed');
       expectCleared(reply);
+      // The owner can see why in the log, and the log holds no secret.
+      expect(warnings, [contains('bad_verification_code')]);
+      for (final secret in [StubGitHub.clientSecret, github.code]) {
+        expect(warnings.single, isNot(contains(secret)));
+      }
     });
 
     tearDown(() async {

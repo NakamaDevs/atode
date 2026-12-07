@@ -3,7 +3,6 @@ library;
 
 import 'package:atode_server/src/accounts/accounts.dart';
 import 'package:atode_server/src/accounts/bootstrap.dart';
-import 'package:atode_server/src/auth/token.dart';
 import 'package:atode_server/src/generated/protocol.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
@@ -99,18 +98,40 @@ void main() {
     test('M8-AC17: an owner who already signed in keeps the account', () async {
       final existing = await Accounts(session())
           .findOrCreate(githubUserId: 303818, githubLogin: 'owner');
+      // The owner saved the same page with a new client before the merge.
+      final own = await Accounts(session()).createClient(existing.id!, 'New');
+      await session().db.unsafeExecute('''
+        INSERT INTO link (url, "normalizedUrl", title, "savedAt", tags,
+            favorite, source, "accountId", "clientId")
+          VALUES ('https://example.com/m', 'https://example.com/m', 'own',
+            now(), '[]', false, 'chromeExtension', '${existing.id}',
+            '${own.client.id}');
+      ''');
       await insertMigratedRows();
-      await bootstrapOwner(
+      Future<void> bootstrap() => bootstrapOwner(
         session(),
         legacyToken: _legacyToken,
         owner: const Owner(githubUserId: 303818, githubLogin: 'owner'),
       );
+      await bootstrap();
+
       final tokenOwner = await Accounts(session())
           .authenticateToken(_legacyToken);
       expect(tokenOwner?.accountId, existing.id);
       final links = await LinkRow.db.find(session());
-      expect({for (final l in links) l.accountId}, {existing.id});
-      expect(hashToken(_legacyToken), isNotEmpty);
+      expect(
+        [for (final l in links) l.normalizedUrl],
+        ['https://example.com/m'],
+      );
+      expect(links.single.accountId, existing.id);
+      expect(
+        await AccountRow.db.findById(session(), migratedAccountId),
+        isNull,
+      );
+
+      final before = await counts();
+      await bootstrap();
+      expect(await counts(), before, reason: 'a second start changes nothing');
     });
 
     test('M8-AC18: no legacy token, no migrated client', () async {

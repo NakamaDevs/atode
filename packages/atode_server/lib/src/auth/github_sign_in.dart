@@ -120,13 +120,18 @@ const _githubTimeout = Duration(seconds: 10);
 /// middleware in front of the Serverpod endpoints (M8-AC7 to AC12).
 ///
 /// [config] is called once, at the first request, when the server knows
-/// its port.
+/// its port. [warn] gets one line for each sign-in that GitHub refused or
+/// that failed on the way, so the owner can see why in the server log. It
+/// defaults to standard error. The line never holds a code, a token, or the
+/// client secret.
 Middleware gitHubSignIn(
   Serverpod pod,
   GitHubSignInConfig Function() config, {
   Random? random,
+  void Function(String message)? warn,
 }) {
   final source = random ?? Random.secure();
+  final log = warn ?? (message) => stderr.writeln('WARNING $message');
   GitHubSignInConfig? resolved;
   return (next) => (request) async {
     final path = request.url.path;
@@ -145,7 +150,7 @@ Middleware gitHubSignIn(
       );
     }
     if (path == '/auth/github/start') return _start(settings, source);
-    return _callback(pod, settings, request, source);
+    return _callback(pod, settings, request, source, log);
   };
 }
 
@@ -185,6 +190,7 @@ Future<Response> _callback(
   GitHubSignInConfig config,
   Request request,
   Random random,
+  void Function(String message) warn,
 ) async {
   final clearOauth = _cookie(
     oauthCookie,
@@ -217,20 +223,22 @@ Future<Response> _callback(
     return failed();
   }
 
-  final ({int id, String login})? user;
+  final ({int id, String login}) user;
   try {
     user = await _fetchUser(config, code: code, verifier: parts[1]);
+  } on _GitHubRefused catch (error) {
+    warn('GitHub sign-in failed: ${error.reason}');
+    return failed();
   } on Object catch (error) {
-    pod.logVerbose('GitHub sign-in failed: ${error.runtimeType}');
+    warn('GitHub sign-in failed: ${error.runtimeType}');
     return failed();
   }
-  if (user == null) return failed();
 
   final session = await pod.createSession(enableLogging: false);
   try {
     final known = await AccountRow.db.findFirstRow(
       session,
-      where: (t) => t.githubUserId.equals(user!.id),
+      where: (t) => t.githubUserId.equals(user.id),
     );
     if (known == null && !config.allowedIds.contains(user.id)) {
       return redirect('/?signin=not-invited');
@@ -256,8 +264,8 @@ Future<Response> _callback(
 }
 
 /// Exchanges [code] for an access token, and reads the GitHub user with
-/// it. Returns null when GitHub refuses either call.
-Future<({int id, String login})?> _fetchUser(
+/// it. Throws [_GitHubRefused] when GitHub refuses either call.
+Future<({int id, String login})> _fetchUser(
   GitHubSignInConfig config, {
   required String code,
   required String verifier,
@@ -285,9 +293,14 @@ Future<({int id, String login})?> _fetchUser(
         },
       ).query,
     );
-    final tokenJson = await _readJson(exchange);
-    final accessToken = tokenJson?['access_token'];
-    if (accessToken is! String || accessToken.isEmpty) return null;
+    final tokenJson = await _readJson(exchange, 'the token exchange');
+    final accessToken = tokenJson['access_token'];
+    if (accessToken is! String || accessToken.isEmpty) {
+      throw _GitHubRefused(
+        'the token exchange returned no access token '
+        '(error: ${_errorCode(tokenJson['error'])})',
+      );
+    }
 
     final userRequest = await http
         .getUrl(config.apiBase.replace(path: '/user'))
@@ -297,11 +310,11 @@ Future<({int id, String login})?> _fetchUser(
       ..set(HttpHeaders.acceptHeader, 'application/vnd.github+json')
       ..set('X-GitHub-Api-Version', '2022-11-28')
       ..set(HttpHeaders.userAgentHeader, 'atode-server');
-    final userJson = await _readJson(userRequest);
-    final id = userJson?['id'];
-    final login = userJson?['login'];
+    final userJson = await _readJson(userRequest, 'GET /user');
+    final id = userJson['id'];
+    final login = userJson['login'];
     if (id is! int || id <= 0 || login is! String || login.isEmpty) {
-      return null;
+      throw const _GitHubRefused('GET /user returned no id or login');
     }
     return (id: id, login: login);
   } finally {
@@ -309,13 +322,34 @@ Future<({int id, String login})?> _fetchUser(
   }
 }
 
-Future<Map<String, Object?>?> _readJson(HttpClientRequest request) async {
+Future<Map<String, Object?>> _readJson(
+  HttpClientRequest request,
+  String what,
+) async {
   final response = await request.close().timeout(_githubTimeout);
   final text = await utf8.decoder.bind(response).join().timeout(_githubTimeout);
-  if (response.statusCode != HttpStatus.ok) return null;
+  if (response.statusCode != HttpStatus.ok) {
+    throw _GitHubRefused('$what answered ${response.statusCode}');
+  }
   final json = jsonDecode(text);
-  return json is Map<String, Object?> ? json : null;
+  if (json is! Map<String, Object?>) {
+    throw _GitHubRefused('$what did not return a JSON object');
+  }
+  return json;
 }
+
+/// A sign-in that GitHub refused, with a reason that is safe to log.
+final class _GitHubRefused implements Exception {
+  const _GitHubRefused(this.reason);
+  final String reason;
+}
+
+/// GitHub's OAuth error code, such as `bad_verification_code`, or `none`.
+/// Anything that is not a short code is not logged.
+String _errorCode(Object? error) =>
+    error is String && RegExp(r'^[a-z_]{1,64}$').hasMatch(error)
+    ? error
+    : 'none';
 
 /// 32 random bytes as base64url without padding: 43 characters.
 String _randomText(Random random) => base64Url

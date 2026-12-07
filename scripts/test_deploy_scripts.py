@@ -36,6 +36,12 @@ case "$1 $2" in
     cat "$3" >/dev/null ;;
   "compose ps") [ "${FAKE_PG_RUNNING:-0}" = 1 ] && echo c0ffee ;;
   "compose exec")
+    case "$*" in
+      *pg_restore*|*dropdb*|*createdb*)
+        [ "${FAKE_RESTORE_FAILS:-0}" = 1 ] && { echo "restore failed" >&2; exit 1; }
+        case "$*" in *pg_restore*) cat >/dev/null ;; esac
+        exit 0 ;;
+    esac
     [ "${FAKE_DUMP_FAILS:-0}" = 1 ] && { echo "pg_dump: error" >&2; exit 1; }
     echo "PGDMP-fake" ;;
   "compose up")
@@ -286,6 +292,35 @@ class InstallReleaseTest(unittest.TestCase):
         self.assertEqual(self.box.calls().count("compose up"), 2)
         self.assertIn(f"[cwd={old}]", self.box.calls())
         self.assertFalse((self.box.root / "releases" / new_release).exists())
+
+    def test_M8_rolls_the_database_back_with_the_release(self) -> None:
+        # The new release can have migrated the database before it failed.
+        # The old release cannot run on that schema (M8 makes link columns
+        # NOT NULL), so the install restores the dump it took first.
+        old, new_release, result = self.install_two(FAKE_PG_RUNNING="1", FAKE_UP_FAILS="0.1.1-")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(os.readlink(self.box.root / "current"), str(old))
+        calls = self.box.calls()
+        new_up = calls.index("compose up")
+        old_up = calls.index("compose up", new_up + 1)
+        steps = [calls.index(step, new_up) for step in (
+            "compose stop server", "dropdb --username atode --force atode",
+            "createdb --username atode atode", "pg_restore --username atode --dbname atode",
+        )]
+        self.assertEqual(steps, sorted(steps))
+        self.assertLess(steps[-1], old_up)
+        self.assertIn(f"before-{new_release}.dump", result.stderr)
+        self.assertIn("rolled back", result.stderr)
+
+    def test_M8_a_failed_restore_does_not_start_the_old_release(self) -> None:
+        old, new_release, result = self.install_two(
+            FAKE_PG_RUNNING="1", FAKE_UP_FAILS="0.1.1-", FAKE_RESTORE_FAILS="1",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("restore", result.stderr)
+        self.assertIn(f"before-{new_release}.dump", result.stderr)
+        self.assertEqual(self.box.calls().count("compose up"), 1)
+        self.assertNotIn(f"compose up --detach --remove-orphans [cwd={old}]", self.box.calls())
 
     def test_M7_AC5_says_when_the_rollback_fails_too(self) -> None:
         _, _, result = self.install_two(FAKE_UP_FAILS="releases/0.1.")

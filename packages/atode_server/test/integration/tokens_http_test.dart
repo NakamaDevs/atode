@@ -226,6 +226,15 @@ void main() {
     expect(output, contains('atodeApiToken'));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
+  test('M8-AC11: a bad allowlist stops the server', () async {
+    final (exitCode, output) = await runMain({
+      ...baseEnvironment(),
+      'ATODE_ALLOWED_GITHUB_IDS': 'ada',
+    });
+    expect(exitCode, isNot(anyOf(0, -1)), reason: 'it must exit by itself');
+    expect(output, contains('ATODE_ALLOWED_GITHUB_IDS'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test('M8-AC18: a token without the owner stops the server', () async {
     // Development has no test owner to fall back on.
     final (exitCode, output) = await runMain({

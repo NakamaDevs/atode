@@ -104,8 +104,8 @@ backs up the running database to `shared/backups/before-<release>.dump`. A
 failed backup stops the install. It installs the backup timer, points
 `current` at the new release, runs `docker compose up`, and waits up to 120
 seconds until `list` answers on `127.0.0.1:8080` (5 seconds for each probe).
-When that fails, it points `current` back at the previous release and starts
-that again. With no previous release, it stops the failed one and leaves no
+When that fails, it restores `before-<release>.dump`, points `current` back at
+the previous release, and starts that again. With no previous release, it stops the failed one and leaves no
 `current` link. The server applies new migrations at start
 (`--apply-migrations`).
 
@@ -176,7 +176,18 @@ ssh atode-hdd.exe.xyz 'cd atode/current && docker compose up --detach --force-re
 ```
 
 A user who is not on the allowlist and has no account gets "not invited".
-Removing an id from the list does not delete that account or its tokens.
+The allowlist controls only who can create an account. When you remove an id,
+that user can still sign in, and the account and its tokens stay. To stop a
+user's API access now, revoke the user's clients in the database. The admin
+site ([#13](https://github.com/NakamaDevs/atode/issues/13)) adds a tool for
+this.
+
+Do not rotate or revoke the "Migrated client" without care. The install check,
+`mise run smoke`, and `mise run e2e:deployed` all use the token in
+`shared/api-token`. After a rotation, write the new token to that file. The
+next install then writes it to `server.env` and `smoke-header`. After a
+revoke, these checks fail until `shared/api-token` holds the token of a client
+that is not revoked.
 
 ### Owner step: the GitHub OAuth App
 
@@ -195,11 +206,12 @@ SERVERPOD_PASSWORD_githubClientId=<client id>
 SERVERPOD_PASSWORD_githubClientSecret=<client secret>
 ```
 
-This command creates the file with mode 600 and does not show what you type.
-Paste the two lines, then press Control-D:
+This command creates the file with mode 600. It turns off the terminal echo,
+so the secret does not show on the screen or in the scrollback. Paste the two
+lines, then press Control-D:
 
 ```sh
-ssh atode-hdd.exe.xyz 'umask 077 && cat >atode/shared/github-oauth.env'
+ssh -t atode-hdd.exe.xyz 'umask 077 && stty -echo && cat >atode/shared/github-oauth.env; stty echo'
 ```
 
 Then recreate the server container with the command above. The secret never
@@ -255,9 +267,14 @@ ln -sfn /home/exedev/atode/releases/<older release> atode/current
 cd atode/current && docker compose up --detach
 ```
 
-A rollback does not undo a migration that the newer release applied. When an
-old release cannot run on the migrated schema, restore its
-`before-<release>.dump`.
+When an install fails after it made `before-<release>.dump`, it restores that
+dump into a new `atode` database before it starts the previous release. The
+new release can have migrated the database, and the previous release cannot
+always run on the new schema.
+
+A rollback by hand does not undo a migration. A release older than
+`server-v0.2.0` (M8) cannot save links on the M8 schema. To go back below
+`server-v0.2.0`, restore the `before-<release>.dump` of the M8 install too.
 
 ## Proxy facts for issue #10
 
