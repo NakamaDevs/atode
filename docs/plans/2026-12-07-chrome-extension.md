@@ -138,7 +138,7 @@ review and post the milestone comment with its evidence table.
 
 ### M2. `atode_sync`
 - [x] Spec `docs/specs/m2-atode-sync.md`.
-- [ ] `LinkStore` interface (save, list, update, delete) and an in-memory
+- [x] `LinkStore` interface (save, list, update, delete) and an in-memory
       implementation that deduplicates by the core key.
 - [ ] `SyncBackend` interface, no implementation yet.
 - [ ] Tests on the VM and in Chrome.

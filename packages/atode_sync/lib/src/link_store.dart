@@ -22,6 +22,13 @@ final class LinkNotFoundException implements Exception {
   String toString() => 'LinkNotFoundException: no link for $normalizedUrl';
 }
 
+/// Orders links as [LinkStore.list] returns them: newest `savedAt` first,
+/// then by normalized url.
+int compareForList(Link a, Link b) {
+  final byTime = b.savedAt.compareTo(a.savedAt);
+  return byTime != 0 ? byTime : a.normalizedUrl.compareTo(b.normalizedUrl);
+}
+
 /// Stores links, one entry for each normalized url.
 ///
 /// Every method is asynchronous, because some stores (for example
