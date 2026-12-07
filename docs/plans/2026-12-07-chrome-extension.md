@@ -169,7 +169,7 @@ review and post the milestone comment with its evidence table.
       load it.
 
 ### M4. Serverpod backend
-- [ ] Spec `docs/specs/m4-serverpod-backend.md`.
+- [x] Spec `docs/specs/m4-serverpod-backend.md`.
 - [ ] `packages/atode_server` and `packages/atode_client` (Serverpod 3.4.x).
 - [ ] `Link` table with a unique index on the duplicate key from
       `atode_core`. Endpoints `save` and `list` (cursor pagination).
