@@ -1,4 +1,79 @@
+/// Query parameter names that only track where a click came from.
+///
+/// Any name that starts with `utm_` is also dropped.
+const trackingParameters = {
+  'fbclid',
+  'gclid',
+  'dclid',
+  'gbraid',
+  'wbraid',
+  'msclkid',
+  'mc_cid',
+  'mc_eid',
+  'igshid',
+  'yclid',
+  '_hsenc',
+  '_hsmi',
+};
+
 /// Returns the duplicate key for [url].
 ///
-/// Not implemented yet: the M1-AC11 to M1-AC18 tests come first.
-String normalizeUrl(String url) => throw UnimplementedError('normalizeUrl');
+/// Two URLs with the same key are the same saved item. The key has a
+/// lower-case scheme and host, no default port, no fragment, no tracking
+/// parameters, and the other query parameters sorted by name. Repeated names
+/// keep their order.
+///
+/// Throws [FormatException] when [url] is not an absolute http or https URL.
+String normalizeUrl(String url) {
+  final input = url.trim();
+  if (input.isEmpty) {
+    throw const FormatException('A URL is required.');
+  }
+  final uri = Uri.parse(input);
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') {
+    throw FormatException('Only http and https URLs can be saved.', url);
+  }
+  if (uri.host.isEmpty) {
+    throw FormatException('The URL has no host.', url);
+  }
+  // Uri.parse percent-encodes a space in the host instead of rejecting it.
+  // Unicode hosts are encoded the same way and stay valid.
+  final host = Uri.decodeComponent(uri.host);
+  if (_forbiddenInHost.hasMatch(host)) {
+    throw FormatException('The URL host is not valid.', url);
+  }
+  final query = _cleanQuery(uri.query);
+  return Uri(
+    scheme: scheme,
+    userInfo: uri.userInfo.isEmpty ? null : uri.userInfo,
+    host: host.toLowerCase(),
+    port: uri.hasPort ? uri.port : null,
+    path: uri.path.isEmpty ? '/' : uri.path,
+    query: query.isEmpty ? null : query,
+  ).toString();
+}
+
+final _forbiddenInHost = RegExp(r'[\s\x00-\x1f\x7f<>^|\\"`{}]');
+
+String _cleanQuery(String query) {
+  final parameters = <(int, String, String)>[];
+  var index = 0;
+  for (final part in query.split('&')) {
+    if (part.isEmpty) continue;
+    final name = part.split('=').first;
+    if (_isTracking(name)) continue;
+    parameters.add((index++, name, part));
+  }
+  // List.sort is not stable, so the original index breaks ties.
+  parameters.sort((a, b) {
+    final byName = a.$2.compareTo(b.$2);
+    return byName != 0 ? byName : a.$1.compareTo(b.$1);
+  });
+  return parameters.map((parameter) => parameter.$3).join('&');
+}
+
+bool _isTracking(String rawName) {
+  final name = Uri.decodeQueryComponent(rawName).toLowerCase();
+  return name.startsWith('utm_') || trackingParameters.contains(name);
+}

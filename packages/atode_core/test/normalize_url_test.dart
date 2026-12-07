@@ -88,6 +88,14 @@ void main() {
       );
     });
 
+    test('M1-AC18: accepts a Unicode host', () {
+      expect(normalizeUrl('https://bücher.de/a'), startsWith('https://b'));
+      expect(
+        normalizeUrl('https://BÜCHER.de/a'),
+        normalizeUrl('https://bücher.de/a'),
+      );
+    });
+
     test('M1-AC17: ignores surrounding spaces', () {
       expect(
         normalizeUrl('  https://example.com/a \n'),

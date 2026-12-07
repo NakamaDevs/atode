@@ -1,3 +1,5 @@
+import 'normalize_url.dart';
+
 /// Where a link was captured.
 enum LinkSource {
   /// Saved from the Chrome extension.
@@ -49,7 +51,13 @@ final class Link {
     required String title,
     required DateTime savedAt,
     required LinkSource source,
-  }) => throw UnimplementedError('Link.capture');
+  }) => Link(
+    url: url.trim(),
+    normalizedUrl: normalizeUrl(url),
+    title: title,
+    savedAt: savedAt,
+    source: source,
+  );
 
   /// The URL as the user saved it.
   final String url;
