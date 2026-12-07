@@ -203,7 +203,7 @@ Issue [#8](https://github.com/NakamaDevs/atode/issues/8).
 - [x] `mise run e2e` and `mise run acceptance:desktop` pass. The evidence has
       the icon in the toolbar and in the context menu.
 - [x] Local code review of M6, fixes committed, `verify` and `e2e` pass.
-- [ ] Release `chrome-extension-v0.3.0` with the zip and the evidence.
+- [x] Release `chrome-extension-v0.3.0` with the zip and the evidence.
 
 ## Out of scope here
 
