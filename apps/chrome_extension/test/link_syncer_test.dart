@@ -27,6 +27,9 @@ final class FakeServer implements SyncBackend {
   Object? error;
   Completer<void>? gate;
 
+  /// Refuses any cursor, like a server whose database was reset (M4-AC11).
+  var refuseCursors = false;
+
   @override
   Future<void> push(Iterable<Link> batch) async {
     await gate?.future;
@@ -40,6 +43,9 @@ final class FakeServer implements SyncBackend {
   @override
   Future<SyncPage> pull(String? cursor) async {
     if (error != null) throw error!;
+    if (refuseCursors && cursor != null) {
+      throw InvalidListRequest(message: 'Unknown cursor.');
+    }
     pulls++;
     final from = cursor == null ? 0 : int.parse(cursor);
     return SyncPage(
@@ -248,6 +254,81 @@ void main() {
       await syncer.requestSync();
       view = await syncer.view();
       expect(view.error, 'could not reach the server');
+    });
+  });
+
+  group('M5-AC4: a server change during a run', () {
+    test('keeps every link for the new server', () async {
+      final servers = {
+        'http://a.example/': FakeServer(),
+        'http://b.example/': FakeServer(),
+      };
+      final switching = LinkSyncer(
+        store: store,
+        settings: SyncSettingsStore(area),
+        state: SyncStateStore(area),
+        open: (settings) =>
+            (backend: servers[settings.serverUrl]!, close: () {}),
+        clock: () => noon,
+      );
+      await configure('http://a.example');
+      await store.save(link('a'));
+      await store.save(link('b'));
+      servers['http://a.example/']!.gate = Completer<void>();
+      final run = switching.requestSync();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      await configure('http://b.example');
+      final changed = switching.settingsChanged(
+        await SyncSettingsStore(area).read(),
+      );
+      servers['http://a.example/']!
+        ..links.add(link('only-on-a'))
+        ..gate!.complete();
+      await Future.wait([run, changed]);
+
+      expect(servers['http://b.example/']!.links.map((l) => l.url).toSet(), {
+        link('a').url,
+        link('b').url,
+      });
+      final s = await state();
+      expect(s.serverUrl, 'http://b.example/');
+      expect(s.error, isNull);
+      expect(s.pending, isEmpty);
+    });
+  });
+
+  group('M5-AC5: recovery', () {
+    test('a cursor the server refuses starts the pull over', () async {
+      await configure();
+      server.links.add(link('remote'));
+      await syncer.requestSync();
+      expect((await state()).cursor, '1');
+
+      server
+        ..links.clear()
+        ..links.add(link('after-reset'))
+        ..refuseCursors = true;
+      await syncer.requestSync();
+      final s = await state();
+      expect(s.error, isNull);
+      expect(s.cursor, isNull, reason: 'the fake refuses any cursor');
+      expect(await store.find(link('after-reset').normalizedUrl), isNotNull);
+    });
+
+    test('turning sync off clears the sync state', () async {
+      await configure();
+      await store.save(link('a'));
+      await syncer.requestSync();
+      server.links.clear();
+
+      await SyncSettingsStore(area).clear();
+      await syncer.settingsChanged(null);
+      expect(await area.get(SyncStateStore.key), isNull);
+
+      await configure();
+      await syncer.settingsChanged(await SyncSettingsStore(area).read());
+      expect(server.links.map((l) => l.url), [link('a').url]);
     });
   });
 }
