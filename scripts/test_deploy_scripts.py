@@ -295,6 +295,44 @@ class BackupTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
 
 
+class ImageDigestTest(unittest.TestCase):
+    """The VM's Docker uses the containerd image store, whose image ID is the
+    OCI manifest digest, so deploy.sh compares that digest, read from the
+    archive that `docker save` wrote."""
+
+    def archive(self, index: str) -> Path:
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "in").mkdir()
+        (tmp / "in" / "index.json").write_text(index, encoding="utf-8")
+        (tmp / "in" / "manifest.json").write_text("[]", encoding="utf-8")
+        out = tmp / "image.tar.gz"
+        subprocess.run(["tar", "-czf", str(out), "-C", str(tmp / "in"), "index.json", "manifest.json"], check=True)
+        return out
+
+    def digest(self, archive: Path) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["sh", str(ROOT / "scripts" / "image-digest.sh"), str(archive)],
+            capture_output=True, text=True, check=False, timeout=30,
+        )
+
+    def test_M7_AC5_prints_the_manifest_digest_of_a_saved_image(self) -> None:
+        digest = "sha256:" + "e" * 64
+        index = (
+            '{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":'
+            f'[{{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":"{digest}","size":1764}}]}}'
+        )
+        result = self.digest(self.archive(index))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, digest + "\n")
+
+    def test_M7_AC5_refuses_an_archive_with_two_manifests(self) -> None:
+        one, two = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+        index = f'{{"manifests":[{{"digest":"{one}"}},{{"digest":"{two}"}}]}}'
+        result = self.digest(self.archive(index))
+        self.assertNotEqual(result.returncode, 0)
+
+
 class DeployTest(unittest.TestCase):
     def test_M7_AC7_refuses_a_dirty_worktree(self) -> None:
         box = Box()
