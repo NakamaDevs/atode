@@ -176,7 +176,7 @@ review and post the milestone comment with its evidence table.
 - [x] Postgres for development in Docker (OrbStack). Serverpod tests with
       `serverpod_test`.
 - [x] A single-user API token for now. Multi-tenant auth is a later issue.
-- [ ] Local code review of M4, fixes committed, `verify` passes.
+- [x] Local code review of M4, fixes committed, `verify` passes.
 
 ### M5. Extension sync (release v0.2.0)
 - [ ] Spec `docs/specs/m5-extension-sync.md`.
