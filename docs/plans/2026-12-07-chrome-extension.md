@@ -142,7 +142,7 @@ review and post the milestone comment with its evidence table.
       implementation that deduplicates by the core key.
 - [x] `SyncBackend` interface, no implementation yet.
 - [x] Tests on the VM and in Chrome.
-- [ ] Local code review of M2, fixes committed, `verify` passes.
+- [x] Local code review of M2, fixes committed, `verify` passes.
 
 ### M3. Extension that saves locally (release v0.1.0)
 - [ ] Spec `docs/specs/m3-chrome-extension.md`.
