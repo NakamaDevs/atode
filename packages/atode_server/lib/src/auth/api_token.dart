@@ -32,6 +32,13 @@ String requireApiToken(
       '$minApiTokenLength characters, not ${token.length}. $where',
     );
   }
+  if (token == committedTestToken && runMode != 'test') {
+    throw StateError(
+      'The $apiTokenPassword password is the public test token from the '
+      'repository. It works only in the test run mode, not in $runMode. '
+      '$where',
+    );
+  }
   return token;
 }
 

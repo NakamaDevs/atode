@@ -4,13 +4,13 @@ library;
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_server/server.dart';
+import 'package:atode_server/src/auth/api_token.dart';
 import 'package:atode_server/src/generated/protocol.dart' as server;
 import 'package:atode_sync/atode_sync.dart';
 import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
-/// The token in config/passwords.yaml for the test run mode.
-const testToken = 'atode-test-token-for-local-tests-only';
+const testToken = committedTestToken;
 
 void main() {
   late Serverpod pod;
