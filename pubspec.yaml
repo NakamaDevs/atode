@@ -10,3 +10,4 @@ environment:
 workspace:
   - packages/atode_core
   - packages/atode_sync
+  - packages/atode_sync_testing

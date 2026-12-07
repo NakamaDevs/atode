@@ -1,3 +1,8 @@
+/// The behavior every `LinkStore` implementation must have.
+///
+/// Run [linkStoreContract] inside a `group` with a factory for your store.
+library;
+
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
