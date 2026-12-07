@@ -9,3 +9,4 @@ environment:
 
 workspace:
   - packages/atode_core
+  - packages/atode_sync
