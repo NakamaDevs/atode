@@ -85,6 +85,17 @@ class PostgresLinkStore implements LinkStore {
         limit: limit,
       );
 
+  /// The highest id the `link` table has given out, or 0 if none.
+  ///
+  /// It reads the id sequence, so it stays right after deletes.
+  Future<int> lastIssuedId() async {
+    final result = await _session.db.unsafeQuery(
+      "SELECT CASE WHEN is_called THEN last_value ELSE 0 END "
+      "FROM link_id_seq",
+    );
+    return result.first.first! as int;
+  }
+
   @override
   Future<Link?> find(String normalizedUrl) async =>
       (await _findRow(normalizedUrl, null))?.toLink();

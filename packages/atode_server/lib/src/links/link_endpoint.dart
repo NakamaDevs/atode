@@ -55,9 +55,12 @@ class LinkEndpoint extends Endpoint {
         message: 'The limit must be between 1 and $maxListLimit, not $limit.',
       );
     }
+    final store = PostgresLinkStore(session);
     final afterId = cursor == null ? 0 : _decodeCursor(cursor);
-    final rows = await PostgresLinkStore(session)
-        .feed(afterId: afterId, limit: limit + 1);
+    if (afterId > await store.lastIssuedId()) {
+      throw InvalidListRequest(message: 'The cursor "$cursor" is not valid.');
+    }
+    final rows = await store.feed(afterId: afterId, limit: limit + 1);
     final page = rows.take(limit).toList();
     return LinkPage(
       links: [for (final row in page) row.toLink().toData()],
