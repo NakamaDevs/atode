@@ -45,13 +45,24 @@ void main() {
       }
     });
 
-    test('M5-AC8: has version 0.2.0 and an options page in a tab', () {
-      expect(pubspecVersion(), '0.2.0');
+    test('M5-AC8: has an options page in a tab', () {
       expect(manifest['options_ui'], {
         'page': 'options.html',
         'open_in_tab': true,
       });
       expect(File('web/options.html').existsSync(), isTrue);
+    });
+
+    test('M6-AC4: has version 0.3.0 and an icon for every size', () {
+      expect(pubspecVersion(), '0.3.0');
+      final icons = {
+        for (final size in [16, 32, 48, 128]) '$size': 'icons/atode-$size.png',
+      };
+      expect(manifest['icons'], icons);
+      expect((manifest['action']! as Map)['default_icon'], icons);
+      for (final path in icons.values) {
+        expect(File('web/$path').existsSync(), isTrue, reason: path);
+      }
     });
 
     test('M3-AC11: points at the compiled worker and the popup', () {

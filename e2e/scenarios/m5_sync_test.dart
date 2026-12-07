@@ -72,7 +72,13 @@ void main() {
 
   test('M5-AC8: the manifest has the options page and no host permissions', () {
     final manifest = chrome.manifest;
-    expect(manifest['version'], '0.2.0');
+    final pubspec = File(
+      p.join(root, 'apps', 'chrome_extension', 'pubspec.yaml'),
+    ).readAsStringSync();
+    expect(
+      manifest['version'],
+      RegExp(r'^version:\s*(\S+)', multiLine: true).firstMatch(pubspec)![1],
+    );
     expect(manifest['options_ui'], {
       'page': 'options.html',
       'open_in_tab': true,

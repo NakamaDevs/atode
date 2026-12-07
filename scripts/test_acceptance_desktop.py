@@ -76,5 +76,15 @@ class RunTest(unittest.TestCase):
             self.assertIn("***", str(caught.exception))
 
 
+class IconShotsTest(unittest.TestCase):
+    def test_m6_ac7_the_toolbar_and_menu_screenshots_are_evidence(self) -> None:
+        self.assertEqual(ad.ICON_SHOTS, ("00-toolbar-icon.png", "02-context-menu.png"))
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(ad.missing_shots(Path(tmp)), list(ad.ICON_SHOTS))
+            for name in ad.ICON_SHOTS:
+                Path(tmp, name).write_bytes(b"png")
+            self.assertEqual(ad.missing_shots(Path(tmp)), [])
+
+
 if __name__ == "__main__":
     unittest.main()
