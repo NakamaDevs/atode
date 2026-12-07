@@ -132,7 +132,7 @@ review and post the milestone comment with its evidence table.
 - [x] URL normalization and duplicate key: lower-case scheme and host, drop
       default ports, fragments, and tracking parameters (`utm_*`, `fbclid`,
       `gclid`, and similar), keep the rest of the query in a stable order.
-- [ ] JSON round-trip.
+- [x] JSON round-trip.
 - [ ] Tests first. They pass on the VM and in Chrome.
 - [ ] Local code review of M0 and M1, fixes committed, `verify` passes.
 

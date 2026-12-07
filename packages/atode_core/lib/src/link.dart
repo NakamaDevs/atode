@@ -63,8 +63,34 @@ final class Link {
   ///
   /// Throws [FormatException] when a field is missing or has the wrong type,
   /// the source is unknown, or a time is not valid.
-  factory Link.fromJson(Map<String, Object?> json) =>
-      throw UnimplementedError('Link.fromJson');
+  factory Link.fromJson(Map<String, Object?> json) {
+    final tags = _field<List<Object?>>(json, 'tags');
+    final sourceName = _field<String>(json, 'source');
+    final source = LinkSource.values.asNameMap()[sourceName];
+    if (source == null) {
+      throw FormatException('Unknown link source.', sourceName);
+    }
+    try {
+      return Link(
+        url: _field<String>(json, 'url'),
+        normalizedUrl: _field<String>(json, 'normalizedUrl'),
+        title: _field<String>(json, 'title'),
+        savedAt: _time(_field<String>(json, 'savedAt'))!,
+        tags: [
+          for (final tag in tags)
+            tag is String
+                ? tag
+                : throw FormatException('Every tag must be a string.', tag),
+        ],
+        favorite: _field<bool>(json, 'favorite'),
+        readAt: _time(_field<String?>(json, 'readAt', required: false)),
+        archivedAt: _time(_field<String?>(json, 'archivedAt', required: false)),
+        source: source,
+      );
+    } on ArgumentError catch (error) {
+      throw FormatException('Invalid link: ${error.message}');
+    }
+  }
 
   /// The URL as the user saved it.
   final String url;
@@ -149,7 +175,17 @@ final class Link {
       );
 
   /// Encodes this link as JSON-compatible values.
-  Map<String, Object?> toJson() => throw UnimplementedError('Link.toJson');
+  Map<String, Object?> toJson() => {
+    'url': url,
+    'normalizedUrl': normalizedUrl,
+    'title': title,
+    'savedAt': savedAt.toIso8601String(),
+    'tags': tags,
+    'favorite': favorite,
+    'readAt': readAt?.toIso8601String(),
+    'archivedAt': archivedAt?.toIso8601String(),
+    'source': source.name,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -199,4 +235,42 @@ bool _listEquals(List<String> a, List<String> b) {
     if (a[i] != b[i]) return false;
   }
   return true;
+}
+
+/// Reads [key] from [json] as a [T].
+///
+/// A missing key fails unless [required] is false; then it reads as null.
+T _field<T>(Map<String, Object?> json, String key, {bool required = true}) {
+  if (!json.containsKey(key)) {
+    if (required) throw FormatException('Missing field "$key".');
+    return null as T;
+  }
+  final value = json[key];
+  if (value is T) return value;
+  throw FormatException('Field "$key" has the wrong type.', value);
+}
+
+final _utcTime = RegExp(
+  r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,6})?Z$',
+);
+
+/// Parses a UTC ISO 8601 time as [Link.toJson] writes it.
+///
+/// DateTime.parse rolls an out-of-range month or day over into the next one,
+/// so the parts are checked after parsing.
+DateTime? _time(String? text) {
+  if (text == null) return null;
+  final match = _utcTime.firstMatch(text);
+  final parsed = match == null ? null : DateTime.tryParse(text);
+  if (match == null ||
+      parsed == null ||
+      parsed.year != int.parse(match[1]!) ||
+      parsed.month != int.parse(match[2]!) ||
+      parsed.day != int.parse(match[3]!) ||
+      parsed.hour != int.parse(match[4]!) ||
+      parsed.minute != int.parse(match[5]!) ||
+      parsed.second != int.parse(match[6]!)) {
+    throw FormatException('Not a UTC ISO 8601 time.', text);
+  }
+  return parsed;
 }
