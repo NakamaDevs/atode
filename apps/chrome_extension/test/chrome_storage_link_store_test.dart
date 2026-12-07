@@ -40,6 +40,23 @@ void main() {
       },
     );
 
+    test('M3-AC3: a save to the key of an unreadable entry keeps it', () async {
+      final area = FakeStorageArea();
+      final broken = {'url': 'javascript:alert(1)', 'title': 'x'};
+      area.values[key] = jsonEncode({'https://bad.example/': broken});
+      final store = ChromeStorageLinkStore(area);
+      final same = Link.capture(
+        url: 'https://bad.example/',
+        title: 'Bad',
+        savedAt: DateTime.utc(2026, 12, 7),
+        source: LinkSource.chromeExtension,
+      );
+      expect(same.normalizedUrl, 'https://bad.example/');
+      await expectLater(store.save(same), throwsFormatException);
+      expect(jsonDecode(area.values[key]!), {'https://bad.example/': broken});
+      expect(area.writes, 0);
+    });
+
     test('M3-AC3: skips an unreadable entry and keeps it on writes', () async {
       final area = FakeStorageArea();
       final broken = {'url': 'javascript:alert(1)', 'title': 'x'};
