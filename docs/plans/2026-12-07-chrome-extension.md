@@ -36,10 +36,85 @@ Dart is settled for the extension. Don't propose TypeScript.
 - **One workspace resolution.** If Serverpod and Jaspr clash on a dependency,
   write it down in issue #1 before splitting the workspace.
 
+## How we work
+
+The owner set these rules on 2026-12-07. The method is spec-driven, test-driven,
+and evidence-driven, all three.
+
+### Spec first
+
+Before a milestone's code, write a short spec in `docs/specs/` (for example
+`docs/specs/m1-atode-core.md`) and commit it. The spec has numbered acceptance
+criteria in Given/When/Then form, such as `M1-AC3`.
+
+### TDD at every level
+
+- Each criterion maps to a test named after it, for example
+  `test('M1-AC3: drops tracking parameters', ...)`.
+- That test fails first. When it's practical, commit the failing test
+  separately from the code that makes it pass, so the history shows red, then
+  green.
+- For M3 and M5, write the failing puppeteer E2E test before the extension
+  code.
+
+### Local gates, no CI per push, no pull requests
+
+- `mise run verify` is the gate for every step. The prek `pre-push` hook runs
+  it, so a push can't skip it. It runs format, analyze, the unit tests, and the
+  `-p vm,chrome` package tests.
+- `mise run e2e` is the end-to-end gate. It runs locally with the local Chrome,
+  and it isn't part of `verify` or CI. Run it before every release.
+- CI runs only on `workflow_dispatch` and on tags that match
+  `chrome-extension-v*`. It's a final check once per release, not a gate for
+  each push. Don't watch CI after each push.
+- Delivery is `solo`: commit and push to `main`. No pull requests.
+
+### E2E in Dart (local)
+
+`mise run e2e` uses the pub package `puppeteer` (3.29.0) to launch the local
+Chrome with `--load-extension` on the built extension (`headless: new`
+supports extensions). The test finds the service worker target, saves a real
+page through the extension, opens `chrome-extension://<id>/popup.html`, and
+checks that the link is listed once, also after a second save. Save its
+output as evidence.
+
+### Native UI acceptance on macOS (local)
+
+Page automation can't click the toolbar button or the right-click menu.
+[agent-desktop](https://github.com/vercel-labs/agent-desktop) drives them
+through the macOS accessibility tree. Pin v1.3.1 (2026-11-13), not v1.4.0
+(2026-12-01), because of the 7-day supply-chain rule. A script clicks the Atode
+toolbar button, uses **Save to Atode** from the context menu, opens the popup,
+and saves the accessibility snapshots and screenshots as evidence. It runs
+locally, never in CI.
+
+### Code review (local)
+
+When a milestone's boxes are ticked, run the `code-review` skill on the
+milestone diff (`git diff <first commit of the milestone>^..HEAD`). Fix the real
+findings in new commits, then run `mise run verify` again. M0 had no review, so
+the first review covers M0 and M1 together.
+
+The review is local only. Never post review findings to GitHub: no PR
+reviews, and no issue comment for each finding.
+
+### Evidence
+
+- Every milestone comment on issue #1 has a table that lists each acceptance
+  criterion with the test or artifact that proves it. A criterion with no proof
+  is listed as not verified.
+- The comment cites the local `mise run verify` output, and the `mise run e2e`
+  and agent-desktop evidence when the milestone has them. The review gets one
+  line at most, for example "Local review found 3 issues, all fixed."
+- A release is cut only when `mise run e2e` passes. The release has the same
+  criteria table, links the evidence, lists what wasn't verified, and attaches
+  the E2E output and the agent-desktop evidence next to the zip.
+
 ## Milestones
 
-Each milestone ends with `mise run verify` passing locally, a push to `main`,
-and green CI. Tick the box in this file in the same commit.
+Each milestone ends with `mise run verify` passing locally and a push to
+`main`. Tick the box in this file in the same commit. Then do the local code
+review and post the milestone comment with its evidence table.
 
 ### M0. Toolchain
 - [x] Pin Dart in `mise.toml` (latest stable that Serverpod 3.4.x and Jaspr
@@ -52,19 +127,29 @@ and green CI. Tick the box in this file in the same commit.
 ### M1. `atode_core`
 - [x] `Link` entity: url, normalized url, title, savedAt, tags, favorite,
       readAt, archivedAt, source.
+- [ ] Spec `docs/specs/m1-atode-core.md`. The `Link` entity came before this
+      rule, so the spec covers it too, and its tests get criterion names.
 - [ ] URL normalization and duplicate key: lower-case scheme and host, drop
       default ports, fragments, and tracking parameters (`utm_*`, `fbclid`,
       `gclid`, and similar), keep the rest of the query in a stable order.
 - [ ] JSON round-trip.
 - [ ] Tests first. They pass on the VM and in Chrome.
+- [ ] Local code review of M0 and M1, fixes committed, `verify` passes.
 
 ### M2. `atode_sync`
+- [ ] Spec `docs/specs/m2-atode-sync.md`.
 - [ ] `LinkStore` interface (save, list, update, delete) and an in-memory
       implementation that deduplicates by the core key.
 - [ ] `SyncBackend` interface, no implementation yet.
 - [ ] Tests on the VM and in Chrome.
+- [ ] Local code review of M2, fixes committed, `verify` passes.
 
 ### M3. Extension that saves locally (release v0.1.0)
+- [ ] Spec `docs/specs/m3-chrome-extension.md`.
+- [ ] Failing puppeteer E2E test and `mise run e2e`, written before the
+      extension code. It builds the extension, loads it in the local Chrome,
+      saves a real page through the service worker, opens the popup, and checks
+      one entry after two saves.
 - [ ] `apps/chrome_extension` with `manifest.json` (MV3, `action`,
       `contextMenus`, `storage`, `tabs`/`activeTab`).
 - [ ] `web/background.dart`: action click and a "Save to Atode" context menu
@@ -74,24 +159,37 @@ and green CI. Tick the box in this file in the same commit.
       delete.
 - [ ] `mise run extension:build` writes `apps/chrome_extension/build/` and
       `mise run extension:zip` writes `atode-chrome-extension-<version>.zip`.
-- [ ] Manual check: load unpacked in Chrome, save a tab, see it in the popup,
-      save it again and still see one entry. Write down what you checked.
-- [ ] CI builds the zip. Release `chrome-extension-v0.1.0` on GitHub with the
-      zip attached and short notes on how to load it.
+- [ ] `mise run e2e` passes. Save its output as evidence.
+- [ ] agent-desktop v1.3.1 acceptance script on macOS: toolbar button, context
+      menu, popup. Save the snapshots and screenshots as evidence.
+- [ ] Local code review of M3, fixes committed, `verify` and `e2e` pass.
+- [ ] CI on the release tag runs `verify` and builds the zip as a final check.
+      Release `chrome-extension-v0.1.0` on GitHub with the zip, the E2E output,
+      the agent-desktop evidence, the criteria table, and short notes on how to
+      load it.
 
 ### M4. Serverpod backend
+- [ ] Spec `docs/specs/m4-serverpod-backend.md`.
 - [ ] `packages/atode_server` and `packages/atode_client` (Serverpod 3.4.x).
 - [ ] `Link` table with a unique index on the duplicate key from
       `atode_core`. Endpoints `save` and `list` (cursor pagination).
 - [ ] Postgres for development in Docker (OrbStack). Serverpod tests with
       `serverpod_test`.
 - [ ] A single-user API token for now. Multi-tenant auth is a later issue.
+- [ ] Local code review of M4, fixes committed, `verify` passes.
 
 ### M5. Extension sync (release v0.2.0)
+- [ ] Spec `docs/specs/m5-extension-sync.md`.
+- [ ] Failing puppeteer E2E for sync, written before the code, against a real
+      Serverpod server and Postgres in Docker. Part of `mise run e2e`.
 - [ ] Options page: server URL and token, stored in `chrome.storage.local`.
 - [ ] `ServerpodSyncBackend` pushes local links and pulls new ones. Local save
       still works with no server or no network.
-- [ ] Release `chrome-extension-v0.2.0`.
+- [ ] `mise run e2e` passes, including sync. Save its output as evidence.
+- [ ] agent-desktop acceptance on macOS for the options page and sync.
+- [ ] Local code review of M5, fixes committed, `verify` and `e2e` pass.
+- [ ] CI on the release tag passes. Release `chrome-extension-v0.2.0` with the
+      zip and the same evidence as v0.1.0.
 
 ## Out of scope here
 
