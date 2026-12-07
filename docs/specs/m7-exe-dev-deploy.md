@@ -2,6 +2,8 @@
 
 Issue: [#9](https://github.com/NakamaDevs/atode/issues/9).
 Release: `server-v0.1.0`.
+Status: released on 2026-12-07 from commit `6847c11`. The release notes hold
+the evidence for each criterion.
 
 M7 runs the M4 Serverpod server and its Postgres on one exe.dev VM, so the
 extension can sync without a server on a laptop. The owner decided the frame
