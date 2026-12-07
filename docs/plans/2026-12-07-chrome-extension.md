@@ -47,7 +47,7 @@ and green CI. Tick the box in this file in the same commit.
 - [x] Root `pubspec.yaml` as a pub workspace.
 - [x] `mise run verify` runs `dart format --set-exit-if-changed`,
       `dart analyze --fatal-infos`, and the tests of every package.
-- [ ] CI installs Dart and Chrome so `-p chrome` tests run.
+- [x] CI installs Dart and Chrome so `-p chrome` tests run.
 
 ### M1. `atode_core`
 - [ ] `Link` entity: url, normalized url, title, savedAt, tags, favorite,

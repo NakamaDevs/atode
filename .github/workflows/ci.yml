@@ -35,4 +35,15 @@ jobs:
           version: 2026.7.17
           cache: false
           install_args: actionlint gitleaks python http:dart
+      # dart test -p chrome needs a Chrome binary. The ubuntu-latest image
+      # ships Google Chrome, so we use it and fail early if it is missing.
+      - name: Use the runner's Google Chrome for browser tests
+        run: |
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
+          if [ -z "$chrome" ]; then
+            echo "::error::Google Chrome is not on this runner; dart test -p chrome cannot run."
+            exit 1
+          fi
+          "$chrome" --version
+          echo "CHROME_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
       - run: mise run verify
