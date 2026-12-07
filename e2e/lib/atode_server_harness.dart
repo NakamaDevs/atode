@@ -85,12 +85,17 @@ final class AtodeServerHarness {
     Map<String, String>? environment,
     CommandRunner? runCommand,
     this.startTimeout = const Duration(minutes: 2),
+    this.serverEnvironment = const {},
   }) : deployed = DeployedServer.fromEnvironment(
          environment ?? Platform.environment,
        ),
        _run = runCommand ?? Process.run;
 
   final CommandRunner _run;
+
+  /// More environment for a local server, such as the stub GitHub of the
+  /// M8 sign-in E2E. A deployed server ignores it.
+  final Map<String, String> serverEnvironment;
 
   /// How long [start] waits until `list` answers.
   final Duration startTimeout;
@@ -157,6 +162,7 @@ final class AtodeServerHarness {
         // M8: the token becomes the "Migrated client" of this owner.
         'ATODE_OWNER_GITHUB_ID': '1',
         'ATODE_OWNER_GITHUB_LOGIN': 'atode-e2e-owner',
+        ...serverEnvironment,
       },
     );
     _process = process;

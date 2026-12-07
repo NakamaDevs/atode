@@ -14,6 +14,12 @@ real Serverpod server (`packages/atode_server`, development run mode) on a
 free port, against a fresh `atode_e2e` database and with a random token. It
 drops the database at the end.
 
+The M8 sign-in check (`scenarios/m8_sign_in_test.dart`) starts its own local
+server with `lib/stub_github.dart` in place of GitHub. Real GitHub sign-in
+cannot be automated, so a browser signs in through the stub: the owner gets
+the session cookie, and a user who is not on the allowlist gets "not
+invited". A deployed run skips it; the owner signs in by hand there.
+
 `mise run e2e:deployed` runs the same checks against the deployed server
 (`https://atode-hdd.exe.xyz`, M7). It reads the token over ssh and sets
 `ATODE_E2E_SERVER_URL`, `ATODE_E2E_TOKEN`, and `ATODE_E2E_SSH_HOST`. The
