@@ -1,3 +1,4 @@
+import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'link_saver.dart';
@@ -19,6 +20,51 @@ final class WorkerCommands {
   final LinkSaver saver;
   final DateTime Function() _clock;
 
-  Future<Map<String, Object?>> handle(Object? message) =>
-      throw UnimplementedError();
+  Future<Map<String, Object?>> handle(Object? message) async {
+    if (message is! Map) return _error('The message is not an object.');
+    try {
+      switch (message['type']) {
+        case 'save':
+          final tab = message['tab'];
+          if (tab is! Map) return _error('A save needs a tab object.');
+          final id = tab['id'];
+          final outcome = await saver.saveTab(
+            tabId: id is num ? id.toInt() : null,
+            url: tab['url'] is String ? tab['url'] as String : null,
+            title: tab['title'] is String ? tab['title'] as String : null,
+          );
+          return {'outcome': outcome.name};
+        case 'markRead':
+          return await _change(message, (link) => link.markRead(_clock()));
+        case 'markUnread':
+          return await _change(message, (link) => link.markUnread());
+        case 'archive':
+          return await _change(message, (link) => link.archive(_clock()));
+        case 'delete':
+          final key = message['normalizedUrl'];
+          if (key is! String) return _error('A delete needs normalizedUrl.');
+          return await store.delete(key)
+              ? {'ok': true}
+              : _error('No link for $key.');
+        default:
+          return _error('Unknown message type ${message['type']}.');
+      }
+    } on Object catch (error) {
+      return _error('$error');
+    }
+  }
+
+  Future<Map<String, Object?>> _change(
+    Map<dynamic, dynamic> message,
+    Link Function(Link) change,
+  ) async {
+    final key = message['normalizedUrl'];
+    if (key is! String) return _error('A change needs normalizedUrl.');
+    final link = await store.find(key);
+    if (link == null) return _error('No link for $key.');
+    await store.update(change(link));
+    return {'ok': true};
+  }
+
+  static Map<String, Object?> _error(String text) => {'error': text};
 }
