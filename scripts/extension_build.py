@@ -9,7 +9,13 @@ The script uses only the standard library. `build` needs `dart` on PATH.
 
 from __future__ import annotations
 
+import json
+import re
+import shutil
+import subprocess
 import sys
+import zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,23 +24,150 @@ PERMISSIONS = {"storage", "contextMenus", "activeTab"}
 
 
 def pubspec_version(pubspec: str) -> str:
-    raise NotImplementedError
+    match = re.search(r"^version:\s*(\S+)\s*$", pubspec, re.MULTILINE)
+    if not match:
+        raise SystemExit("apps/chrome_extension/pubspec.yaml has no version.")
+    return match.group(1)
+
+
+class _PageScan(HTMLParser):
+    """Collects inline scripts and the script files a page loads."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.inline: list[str] = []
+        self.sources: list[str] = []
+        self._in_script = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for name, value in attrs:
+            if name.startswith("on"):
+                self.inline.append(f"<{tag} {name}=...>")
+            if value and value.strip().lower().startswith("javascript:"):
+                self.inline.append(f"<{tag} {name}=javascript:...>")
+        if tag == "script":
+            source = dict(attrs).get("src")
+            if source:
+                self.sources.append(source)
+            else:
+                self._in_script = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script":
+            self._in_script = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_script and data.strip():
+            self.inline.append("<script> with a body")
+
+
+def _scan(html: str) -> _PageScan:
+    scan = _PageScan()
+    scan.feed(html)
+    scan.close()
+    return scan
 
 
 def inline_scripts(html: str) -> list[str]:
-    raise NotImplementedError
+    """Return a description of each inline script. The MV3 policy blocks them."""
+    return _scan(html).inline
 
 
 def check_build(build: Path, version: str) -> list[str]:
-    raise NotImplementedError
+    """Return the M3-AC11 problems of the build in [build]; empty means good."""
+    manifest_file = build / "manifest.json"
+    if not manifest_file.is_file():
+        return [f"{manifest_file} does not exist. Run the build first."]
+    errors: list[str] = []
+    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    if manifest.get("manifest_version") != 3:
+        errors.append(f"manifest_version is {manifest.get('manifest_version')!r}, not 3.")
+    if manifest.get("version") != version:
+        errors.append(f"version is {manifest.get('version')!r}, the pubspec says {version!r}.")
+    permissions = manifest.get("permissions", [])
+    if sorted(permissions) != sorted(PERMISSIONS):
+        errors.append(f"permissions are {permissions}, not exactly {sorted(PERMISSIONS)}.")
+    for key in ("host_permissions", "optional_permissions", "optional_host_permissions"):
+        if key in manifest:
+            errors.append(f"{key} must not be set.")
+    named = [
+        manifest.get("background", {}).get("service_worker"),
+        manifest.get("action", {}).get("default_popup"),
+    ]
+    for name in filter(None, named):
+        if not (build / name).is_file():
+            errors.append(f"The manifest names {name}, which is not in the build.")
+    for page in sorted(build.rglob("*.html")):
+        scan = _scan(page.read_text(encoding="utf-8"))
+        relative = page.relative_to(build)
+        for found in scan.inline:
+            errors.append(f"{relative} has an inline script: {found}")
+        for source in scan.sources:
+            if not (page.parent / source).is_file():
+                errors.append(f"{relative} loads {source}, which is not in the build.")
+    for leftover in sorted([*build.rglob("*.map"), *build.rglob("*.deps")]):
+        errors.append(f"Compiler leftover in the build: {leftover.relative_to(build)}")
+    return errors
 
 
 def write_zip(build: Path, archive: Path) -> None:
-    raise NotImplementedError
+    """Zip [build] with its files at the root. Same input, same bytes."""
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    files = sorted(p for p in build.rglob("*") if p.is_file())
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
+        for path in files:
+            info = zipfile.ZipInfo(path.relative_to(build).as_posix(), _ZIP_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            out.writestr(info, path.read_bytes())
+
+
+_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+_ENTRY_POINTS = ("background.dart", "popup.dart")
+
+
+def build_extension(app: Path = APP) -> Path:
+    """Compile the Dart entry points and copy the static web files."""
+    web, build = app / "web", app / "build"
+    shutil.rmtree(build, ignore_errors=True)
+    build.mkdir(parents=True)
+    for path in sorted(web.iterdir()):
+        if path.is_file() and path.suffix != ".dart":
+            shutil.copy2(path, build / path.name)
+        elif path.is_dir():
+            shutil.copytree(path, build / path.name)
+    for entry in _ENTRY_POINTS:
+        output = build / f"{entry}.js"
+        subprocess.run(
+            ["dart", "compile", "js", "-O2", "-o", str(output), str(web / entry)],
+            cwd=app,
+            check=True,
+        )
+    for leftover in [*build.rglob("*.map"), *build.rglob("*.deps")]:
+        leftover.unlink()
+    return build
 
 
 def main(argv: list[str]) -> int:
-    raise NotImplementedError
+    if argv not in (["build"], ["check"], ["zip"]):
+        print("Usage: extension_build.py build|check|zip", file=sys.stderr)
+        return 2
+    version = pubspec_version((APP / "pubspec.yaml").read_text(encoding="utf-8"))
+    build = APP / "build"
+    if argv == ["build"]:
+        build = build_extension()
+    errors = check_build(build, version)
+    for error in errors:
+        print(error, file=sys.stderr)
+    if errors:
+        return 1
+    if argv == ["zip"]:
+        archive = ROOT / "build" / f"atode-chrome-extension-{version}.zip"
+        write_zip(build, archive)
+        print(archive.relative_to(ROOT))
+    else:
+        print(f"{build.relative_to(ROOT)}: version {version}, checks passed.")
+    return 0
 
 
 if __name__ == "__main__":

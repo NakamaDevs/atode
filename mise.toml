@@ -46,6 +46,15 @@ run = "dart analyze --fatal-infos"
 description = "Run the tests of the repository's Python scripts"
 run = "scripts/test-scripts.sh"
 
+[tasks."extension:build"]
+description = "Compile the extension into apps/chrome_extension/build/ and check it"
+run = "python scripts/extension_build.py build"
+
+[tasks."extension:zip"]
+description = "Build the extension and zip it to build/atode-chrome-extension-<version>.zip"
+depends = ["extension:build"]
+run = "python scripts/extension_build.py zip"
+
 [tasks.e2e]
 description = "Build the extension and run the local E2E checks (not in verify or CI)"
 run = "scripts/e2e.sh"

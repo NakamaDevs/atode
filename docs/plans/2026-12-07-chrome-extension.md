@@ -157,7 +157,7 @@ review and post the milestone comment with its evidence table.
       `LinkStore`. Show a badge on success.
 - [x] Jaspr popup in client mode: recent links, open, mark read, archive,
       delete.
-- [ ] `mise run extension:build` writes `apps/chrome_extension/build/` and
+- [x] `mise run extension:build` writes `apps/chrome_extension/build/` and
       `mise run extension:zip` writes `atode-chrome-extension-<version>.zip`.
 - [ ] `mise run e2e` passes. Save its output as evidence.
 - [ ] agent-desktop v1.3.1 acceptance script on macOS: toolbar button, context
