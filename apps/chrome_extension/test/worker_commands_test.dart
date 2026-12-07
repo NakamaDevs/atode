@@ -3,6 +3,8 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
 
+import 'fake_storage_area.dart';
+
 final class SilentBadge implements Badge {
   @override
   Future<void> show(int tabId, String text) async {}
@@ -27,6 +29,28 @@ void main() {
   Future<Link> stored() async => (await store.find(url))!;
 
   group('WorkerCommands', () {
+    test('M3-AC10: overlapping changes to one link keep every write', () async {
+      final chromeStore = ChromeStorageLinkStore(FakeStorageArea());
+      final worker = WorkerCommands(
+        chromeStore,
+        LinkSaver(chromeStore, SilentBadge(), clock: () => saved),
+        clock: () => later,
+      );
+      await worker.handle({
+        'type': 'save',
+        'tab': {'id': 1, 'url': url, 'title': 'A'},
+      });
+      // Two popup clicks before the first reply comes back.
+      final replies = await Future.wait([
+        worker.handle({'type': 'markRead', 'normalizedUrl': url}),
+        worker.handle({'type': 'archive', 'normalizedUrl': url}),
+      ]);
+      expect(replies, everyElement({'ok': true}));
+      final link = (await chromeStore.find(url))!;
+      expect(link.readAt, later, reason: 'markRead was lost');
+      expect(link.archivedAt, later);
+    });
+
     test('M3-AC4: save replies with the outcome', () async {
       final message = {
         'type': 'save',

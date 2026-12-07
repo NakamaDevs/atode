@@ -10,6 +10,13 @@ final class RecordingBadge implements Badge {
   Future<void> show(int tabId, String text) async => shown.add((tabId, text));
 }
 
+/// A badge that fails, as `setBadgeText` does for a closed tab.
+final class ThrowingBadge implements Badge {
+  @override
+  Future<void> show(int tabId, String text) async =>
+      throw StateError('No tab with id: $tabId.');
+}
+
 /// A store whose every call fails, as a broken storage area would.
 final class FailingStore implements LinkStore {
   @override
@@ -134,6 +141,16 @@ void main() {
       );
       expect(outcome, SaveOutcome.created);
       expect(badge.shown, isEmpty);
+    });
+
+    test('M3-AC4: a badge error does not change the outcome', () async {
+      final store = InMemoryLinkStore();
+      final saver = LinkSaver(store, ThrowingBadge());
+      expect(
+        await saver.saveTab(tabId: 3, url: 'https://example.com/b', title: 'B'),
+        SaveOutcome.created,
+      );
+      expect(await store.find('https://example.com/b'), isNotNull);
     });
   });
 }

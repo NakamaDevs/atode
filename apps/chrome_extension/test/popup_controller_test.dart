@@ -12,16 +12,22 @@ final class FakeBackend implements PopupBackend {
   final sent = <Map<String, Object?>>[];
   final opened = <String>[];
   Map<String, Object?> Function(Map<String, Object?>)? reply;
+  Object? sendError;
+  Object? listError;
 
   @override
   Future<ToolbarTab?> toolbarTab() async => tab;
 
   @override
-  Future<List<Link>> recentLinks() async => links;
+  Future<List<Link>> recentLinks() async {
+    if (listError != null) throw listError!;
+    return links;
+  }
 
   @override
   Future<Map<String, Object?>> send(Map<String, Object?> message) async {
     sent.add(message);
+    if (sendError != null) throw sendError!;
     if (reply != null) return reply!(message);
     return message['type'] == 'save' ? {'outcome': saveOutcome} : {'ok': true};
   }
@@ -133,5 +139,41 @@ void main() {
       await controller.archive(controller.state.rows.single);
       expect(controller.state.notice, 'No link for x.');
     });
+
+    test('M3-AC9: unreadable storage ends loading with a notice', () async {
+      final backend = FakeBackend()
+        ..listError = const FormatException('atode.links.v1 is not an object');
+      final controller = PopupController(backend);
+      await controller.start();
+      expect(controller.state.loading, isFalse);
+      expect(controller.state.notice, 'Could not read the saved links.');
+      expect(controller.state.rows, isEmpty);
+    });
+
+    test(
+      'M3-AC4: a worker that does not answer ends loading with a notice',
+      () async {
+        final backend = FakeBackend(
+          tab: (id: 2, url: 'https://example.com/a', title: 'A'),
+        )..sendError = StateError('Receiving end does not exist.');
+        final controller = PopupController(backend);
+        await controller.start();
+        expect(controller.state.loading, isFalse);
+        expect(controller.state.notice, 'The extension did not answer.');
+      },
+    );
+
+    test(
+      'M3-AC10: an action the worker does not answer shows a notice',
+      () async {
+        final backend = FakeBackend()..links = [link('a')];
+        final controller = PopupController(backend);
+        await controller.start();
+        backend.sendError = StateError('Receiving end does not exist.');
+        await controller.archive(controller.state.rows.single);
+        expect(controller.state.notice, 'The extension did not answer.');
+        expect(controller.state.rows, hasLength(1));
+      },
+    );
   });
 }
