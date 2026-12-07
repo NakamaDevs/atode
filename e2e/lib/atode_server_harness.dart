@@ -1,9 +1,13 @@
 /// Runs the real Atode Serverpod server for the M5 E2E.
 ///
-/// The server runs as its own process (`dart run bin/main.dart`), in the
-/// development run mode, on a free port, against a fresh `atode_e2e`
+/// By default the server runs as its own process (`dart run bin/main.dart`),
+/// in the development run mode, on a free port, against a fresh `atode_e2e`
 /// database in the local `atode-postgres` container. Each run gets a random
 /// token. `mise run server:db:up` must run first; `scripts/e2e.sh` does it.
+///
+/// With `ATODE_E2E_SERVER_URL` set, the harness uses that deployed server
+/// instead (M7-AC11, `mise run e2e:deployed`). It stops and starts the
+/// `server` Compose service over ssh, and deletes the links the run saved.
 library;
 
 import 'dart:async';
@@ -14,33 +18,100 @@ import 'dart:math';
 import 'package:atode_client/atode_client.dart';
 import 'package:path/path.dart' as p;
 
+/// A deployed Atode server that the M5 E2E runs against (M7-AC11).
+final class DeployedServer {
+  DeployedServer._(this.url, this.token, this.sshHost);
+
+  /// The server URL with a trailing slash, as the options page stores it.
+  final String url;
+
+  /// The API token. Never print it.
+  final String token;
+
+  /// The ssh host of the VM, for stopping and starting the server.
+  final String sshHost;
+
+  /// Reads `ATODE_E2E_SERVER_URL`, `ATODE_E2E_TOKEN`, and the optional
+  /// `ATODE_E2E_SSH_HOST` (default: the URL's host). Returns null when no
+  /// server URL is set. Throws [ArgumentError] for a URL that is not https
+  /// or a token shorter than 32 characters; the message never holds the
+  /// token.
+  static DeployedServer? fromEnvironment(Map<String, String> environment) {
+    final raw = environment['ATODE_E2E_SERVER_URL'];
+    if (raw == null || raw.isEmpty) return null;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      throw ArgumentError(
+        'ATODE_E2E_SERVER_URL must be an https URL, not $raw.',
+      );
+    }
+    final token = environment['ATODE_E2E_TOKEN'] ?? '';
+    if (token.length < 32) {
+      throw ArgumentError(
+        'ATODE_E2E_TOKEN must hold the API token of $raw '
+        '(at least 32 characters, got ${token.length}).',
+      );
+    }
+    final url = raw.endsWith('/') ? raw : '$raw/';
+    final sshHost = environment['ATODE_E2E_SSH_HOST'] ?? uri.host;
+    return DeployedServer._(url, token, sshHost);
+  }
+}
+
+/// The SQL that deletes the links one E2E run saved under [prefix], the
+/// root URL of its local page server, such as `http://127.0.0.1:53123/`.
+/// Throws [ArgumentError] for any other prefix, so a cleanup can never
+/// delete other links.
+String deleteLinksUnder(String prefix) {
+  if (!RegExp(r'^http://127\.0\.0\.1:[0-9]{1,5}/$').hasMatch(prefix)) {
+    throw ArgumentError.value(
+      prefix,
+      'prefix',
+      'is not an E2E page server root',
+    );
+  }
+  return "DELETE FROM link WHERE url LIKE '$prefix%'";
+}
+
 final class AtodeServerHarness {
-  AtodeServerHarness(this.root);
+  AtodeServerHarness(this.root, {Map<String, String>? environment})
+    : deployed = DeployedServer.fromEnvironment(
+        environment ?? Platform.environment,
+      );
 
   /// The repository root.
   final String root;
 
+  /// The deployed server, or null for a local one.
+  final DeployedServer? deployed;
+
   static const container = 'atode-postgres';
   static const database = 'atode_e2e';
 
-  /// A random token of 64 hex characters, new for each harness.
-  final String token = [
+  final String _localToken = [
     for (var i = 0; i < 32; i++)
       Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
   ].join();
 
+  /// The API token: the deployed one, or a random local one of 64 hex
+  /// characters, new for each harness.
+  String get token => deployed?.token ?? _localToken;
+
   late final int port;
   Process? _process;
+  bool _deployedStopped = false;
   final _log = StringBuffer();
 
   /// The server URL as the options page takes it.
-  String get url => 'http://localhost:$port/';
+  String get url => deployed?.url ?? 'http://localhost:$port/';
 
   /// The server output so far, for a failure message.
   String get log => '$_log';
 
-  /// Drops and creates [database], and picks a free port.
+  /// Drops and creates [database], and picks a free port. Does nothing for
+  /// a deployed server.
   Future<void> setUp() async {
+    if (deployed != null) return;
     await _docker(['dropdb', '--if-exists', '--force', database]);
     await _docker(['createdb', database]);
     final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
@@ -50,6 +121,13 @@ final class AtodeServerHarness {
 
   /// Starts the server and returns when `list` answers with the token.
   Future<void> start() async {
+    if (deployed != null) {
+      if (_deployedStopped) {
+        await _ssh('docker compose start server');
+        _deployedStopped = false;
+      }
+      return _waitForList();
+    }
     if (_process != null) throw StateError('The server is already running.');
     final process = await Process.start(
       Platform.resolvedExecutable,
@@ -66,6 +144,10 @@ final class AtodeServerHarness {
     for (final stream in [process.stdout, process.stderr]) {
       stream.transform(utf8.decoder).listen(_log.write);
     }
+    return _waitForList();
+  }
+
+  Future<void> _waitForList() async {
     final deadline = DateTime.now().add(const Duration(minutes: 2));
     while (true) {
       final client = this.client();
@@ -74,8 +156,9 @@ final class AtodeServerHarness {
         return;
       } on Object {
         if (DateTime.now().isAfter(deadline)) {
-          await stop();
-          throw StateError('The server did not start in 2 minutes:\n$log');
+          // Never stop a deployed server here: it serves real clients.
+          if (deployed == null) await stop();
+          throw StateError('The server did not answer in 2 minutes:\n$log');
         }
         await Future<void>.delayed(const Duration(milliseconds: 500));
       } finally {
@@ -86,6 +169,11 @@ final class AtodeServerHarness {
 
   /// Stops the server process and waits for it to exit.
   Future<void> stop() async {
+    if (deployed != null) {
+      await _ssh('docker compose stop server');
+      _deployedStopped = true;
+      return;
+    }
     final process = _process;
     if (process == null) return;
     _process = null;
@@ -99,10 +187,35 @@ final class AtodeServerHarness {
     );
   }
 
-  /// Stops the server and drops [database].
-  Future<void> tearDown() async {
+  /// Stops the server and drops [database]. For a deployed server, starts
+  /// it again if a test stopped it, and deletes the links saved under
+  /// [savedUnder], the root URL of the run's page server.
+  Future<void> tearDown({String? savedUnder}) async {
+    if (deployed != null) {
+      if (_deployedStopped) await start();
+      if (savedUnder != null) {
+        final sql = deleteLinksUnder(savedUnder);
+        await _ssh(
+          'docker compose exec -T postgres psql --username atode '
+          '--dbname atode --quiet --command "$sql"',
+        );
+      }
+      return;
+    }
     await stop();
     await _docker(['dropdb', '--if-exists', '--force', database]);
+  }
+
+  /// Runs [command] in the active release directory on the deployed VM.
+  Future<void> _ssh(String command) async {
+    final host = deployed!.sshHost;
+    final result = await Process.run('ssh', [
+      host,
+      'cd atode/current && $command',
+    ]);
+    if (result.exitCode != 0) {
+      throw StateError('ssh $host "$command" failed:\n${result.stderr}');
+    }
   }
 
   /// A client with the right token. Close it after use.

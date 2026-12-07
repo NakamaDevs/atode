@@ -66,8 +66,11 @@ void main() {
   });
 
   tearDownAll(() async {
+    // The root of the page server, read before it closes: a deployed
+    // server deletes the links this run saved under it (M7-AC11).
+    final savedUnder = chrome.pageUrl('');
     await chrome.tearDown();
-    await server.tearDown();
+    await server.tearDown(savedUnder: savedUnder);
   });
 
   test('M5-AC8: the manifest has the options page and no host permissions', () {

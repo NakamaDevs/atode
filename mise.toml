@@ -125,3 +125,7 @@ run = "scripts/deploy.sh"
 [tasks.smoke]
 description = "Smoke-check the deployed server at https://atode-hdd.exe.xyz; writes build/evidence/smoke-output.txt (M7)"
 run = "scripts/smoke.sh"
+
+[tasks."e2e:deployed"]
+description = "Run the M5 E2E against https://atode-hdd.exe.xyz; writes build/evidence/e2e-deployed-output.txt (M7)"
+run = "scripts/e2e-deployed.sh"
