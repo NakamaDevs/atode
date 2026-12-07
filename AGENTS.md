@@ -29,6 +29,14 @@ validation and repair missing links without rewriting published history.
   check once per release. Don't watch CI after a push.
 - Code review is local at the end of each milestone. Fix the findings in
   commits. Never post review findings to GitHub.
+- Every mise task is thin. A command with more than one step goes in a shell
+  script under `scripts/`, and the task's `run` points at it (the
+  NakamaDevs/runner-fleet pattern). `mise run lint:shell` runs ShellCheck on
+  every shell script, and `verify` runs it.
+- The Entire hooks in `.claude/settings.json` stay as `entire enable` wrote
+  them. Entire finds the agent by those inline strings: when they called a
+  mise task, `entire status` stopped listing Claude Code (owner decision,
+  2026-12-07).
 - Work is spec-driven, test-driven, and evidence-driven. See "How we work" in
   `docs/plans/2026-12-07-chrome-extension.md`.
 

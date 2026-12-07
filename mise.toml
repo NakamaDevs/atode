@@ -17,6 +17,7 @@ actionlint = "1.7.12"
 gitleaks = "8.30.0"
 prek = "0.4.11"
 python = "3.14.6"
+shellcheck = "0.11.0"
 
 [tasks."security:secrets"]
 run = "python scripts/nakama_governance.py secrets history"
@@ -47,13 +48,17 @@ run = "python scripts/dart_test_all.py"
 description = "Run every Dart gate"
 run = ["mise run dart:get", "mise run dart:format", "mise run dart:analyze", "mise run dart:test"]
 
+[tasks."lint:shell"]
+description = "Run ShellCheck on every shell script in the repository"
+run = "scripts/lint-shell.sh"
+
 [tasks."verify:quick"]
 description = "Run the fast organization gates"
 run = ["mise run governance:test", "mise run security:secrets:staged"]
 
 [tasks.verify]
 description = "Run organization gates; append repository-specific tests"
-run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run dart"]
+run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run dart"]
 
 [tasks."git-hooks:install"]
 run = "python scripts/nakama_governance.py install-hooks"
