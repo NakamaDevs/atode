@@ -1,0 +1,210 @@
+# Server deployment on exe.dev
+
+The Atode server runs on the exe.dev VM `atode-hdd`. Its URL is
+`https://atode-hdd.exe.xyz`. Spec: [M7](specs/m7-exe-dev-deploy.md). Issue:
+[#9](https://github.com/NakamaDevs/atode/issues/9).
+
+The owner decided the frame on 2026-12-07:
+
+- Only the Serverpod API port (8080) is public. Every call needs the Atode API
+  token.
+- The owner deploys from the Mac with `mise run deploy` over ssh. There is no
+  CI deploy and there are no GitHub secrets.
+
+## What runs where
+
+The VM uses the default exe.dev image: Ubuntu 24.04 on x86_64, Docker 29 with
+Compose v2, and systemd. Its only address is private (`10.42.0.42/16`), so
+traffic reaches it only through the exe.dev HTTPS proxy and the exe.dev ssh
+gateway.
+
+Docker Compose (`deploy/compose.yaml`, project `atode`) runs two services:
+
+| Service | Image | Port |
+|---|---|---|
+| `server` | `atode-server:<release>`: the Dart AOT binary on `cgr.dev/chainguard/glibc-dynamic`, pinned by digest | `127.0.0.1:8080` on the VM |
+| `postgres` | `cgr.dev/chainguard/postgres`, pinned by digest (PostgreSQL 19.0) | none, Compose network only |
+
+The server publishes its port on loopback only. The exe.dev proxy connects to
+the VM over loopback, so it still reaches the API, but nothing on the private
+network does. No Insights server and no web server are configured.
+
+Development and the server tests use PostgreSQL 17.12
+(`scripts/server-db-up.sh`). The Chainguard free tier has only the newest major
+version, so production runs 19.0. The smoke check and the deployed E2E cover
+19.0. The server tests do not.
+
+## Files on the VM
+
+Everything is under `/home/exedev/atode`:
+
+- `releases/<version>-<commit>/` holds one release: `compose.yaml`, the image
+  archive, `install-exe.sh`, `backup.sh`, `release.env`, `.env`, and
+  `release.json`. A release is never changed.
+- `current` links to the active release.
+- `shared/` (mode 700) holds what outlives a release. Each file has mode 600:
+  - `api-token`: the Atode API token.
+  - `db-password`: the Postgres password.
+  - `postgres.env`: the Postgres container environment (the password only).
+  - `server.env`: the server container environment (the database password and
+    the token).
+  - `smoke-header`: the `Authorization` header that the install check reads.
+  - `backups/`: the database backups.
+- The Postgres data is in the Docker volume `atode_pgdata`.
+
+The first install generates the token and the database password with
+`openssl rand -hex 32`. Later installs keep them.
+
+## Read the API token
+
+Paste the token into the extension's Options page. This command copies it to
+the clipboard and does not show it:
+
+```sh
+ssh atode-hdd.exe.xyz cat atode/shared/api-token | pbcopy
+```
+
+Never paste the token into a log, a commit, an issue, or a chat.
+
+## Deploy
+
+From a clean worktree on the Mac:
+
+```sh
+mise run deploy
+```
+
+`scripts/deploy.sh` does these steps:
+
+1. It compiles the server for linux/amd64 and builds the image
+   (`mise run server:image`). The Dockerfile has no `RUN` step, so the build
+   needs no emulation. The build fails when the non-root server user cannot
+   read a file in the image.
+2. It saves the image and reads its OCI manifest digest
+   (`scripts/image-digest.sh`). Docker on the VM uses the containerd image
+   store, so this digest is the image ID after `docker load`.
+3. It uploads the release over `ssh atode-hdd.exe.xyz` and runs
+   `deploy/install-exe.sh` on the VM.
+
+`install-exe.sh` loads the image and refuses an image with another digest. It
+backs up the running database to `shared/backups/before-<release>.dump`,
+points `current` at the new release, runs `docker compose up`, and waits up to
+120 seconds until `list` answers on `127.0.0.1:8080`. When that fails, it
+points `current` back at the previous release and starts that again. The
+server applies new migrations at start (`--apply-migrations`).
+
+A release name holds the commit, so the script refuses uncommitted changes. A
+second deploy of the same commit is refused too.
+
+## Check a deploy
+
+```sh
+mise run smoke          # build/evidence/smoke-output.txt
+mise run e2e:deployed   # build/evidence/e2e-deployed-output.txt
+ssh exe.dev share show atode-hdd
+```
+
+- `mise run smoke` checks that `list` with no token and with a wrong token gets
+  401, and that `save` and then `list` work with the token. It deletes its
+  smoke link (`https://atode-smoke.example/<time>`) from the database after.
+- `mise run e2e:deployed` runs the M5 E2E against the deployed server. For the
+  offline check, it stops and starts the `server` service, so the API is down
+  for a few seconds. It deletes the links it saved
+  (`http://127.0.0.1:<port>/...`) after.
+- Both fail when a file in `build/evidence/` holds the token.
+- `share show` must show port 8080, `PUBLIC`, and no users, links, or teams.
+
+Smoke and E2E links can reach a client that syncs while the check runs. The
+cleanup removes them only from the server.
+
+Logs and state:
+
+```sh
+ssh atode-hdd.exe.xyz 'cd atode/current && docker compose ps'
+ssh atode-hdd.exe.xyz 'cd atode/current && docker compose logs --tail 50 server'
+```
+
+The server logs no token. Still, check a log before you paste it anywhere.
+
+## Backups and restore
+
+The systemd timer `atode-backup.timer` runs `backup.sh nightly` at 03:30 UTC,
+plus a random delay of up to 10 minutes. The script writes a compressed
+custom-format `pg_dump` to `shared/backups/nightly-<UTC date>.dump` and keeps
+the 7 newest nightly files. The `before-<release>.dump` files stay until you
+delete them.
+
+The backups stay on the VM. exe.dev disk replication does not protect against
+a bad migration or a delete, and nothing copies the backups off the VM yet.
+Off-VM backups are a follow-up.
+
+To restore a dump, stop the server first. Do not restore over live data
+without a fresh backup of it:
+
+```sh
+ssh atode-hdd.exe.xyz
+cd atode/current
+sh ./backup.sh before-0.0.0-restore   # keep the current data first
+docker compose stop server
+docker compose exec -T postgres pg_restore --username atode --dbname atode \
+  --clean --if-exists < /home/exedev/atode/shared/backups/nightly-YYYY-MM-DD.dump
+docker compose start server
+```
+
+## Roll back
+
+A failed install rolls back by itself. To go back to an older release by hand:
+
+```sh
+ssh atode-hdd.exe.xyz
+ln -sfn /home/exedev/atode/releases/<older release> atode/current
+cd atode/current && docker compose up --detach
+```
+
+A rollback does not undo a migration that the newer release applied. When an
+old release cannot run on the migrated schema, restore its
+`before-<release>.dump`.
+
+## Proxy facts for issue #10
+
+[#10](https://github.com/NakamaDevs/atode/issues/10) (rate limiting, client IP
+detection, bot detection) needs to know what the exe.dev proxy tells the
+server. A probe on 2026-12-07 used a small Python server on the VM, before the
+Atode server ran. It answered with its TCP peer address and the request
+headers. Evidence: `proxy-headers.txt` in the `server-v0.1.0` release.
+
+What the proxy sends:
+
+| Header | Value |
+|---|---|
+| `Host` | `atode-hdd.exe.xyz` |
+| `X-Forwarded-For` | `<client-ip>, <client-ip>` (the proxy appends the client IP twice, one entry for each proxy hop) |
+| `X-Forwarded-Host` | `atode-hdd.exe.xyz` |
+| `X-Forwarded-Proto` | `https` |
+
+What it means:
+
+- **The real client IP is the last entry of `X-Forwarded-For`.** A value that
+  the client sends stays at the front. With
+  `X-Forwarded-For: 203.0.113.7`, the server got
+  `203.0.113.7, <client-ip>, <client-ip>`. Only the rightmost entry is trusted.
+  The entries before it can be forged.
+- **The proxy does not set `X-Real-IP`.** A client value passes through
+  unchanged, so the server must ignore it.
+- **No header proves that a request came through the proxy.** There is no
+  signature and no shared secret, and the public proxy sent no identity
+  header in the probe. (A private proxy adds `X-ExeDev-Email` for the
+  logged-in user, which the Gakushu deployment checks. That does not apply to
+  a public port.)
+- **The network path does tell.** The proxy connects to the VM over loopback:
+  the peer address was `127.0.0.1`. The VM has no public address, and the
+  server port is published on `127.0.0.1` only. So a request that reaches the
+  server came through the proxy, or from a process on the VM.
+- **Inside Docker the peer is the bridge gateway, not the client.**
+  `docker-proxy` forwards `127.0.0.1:8080` to the container, so the server
+  sees `172.18.0.1` (the gateway of `atode_default`) as the peer of every
+  request. The server can take the client IP only from `X-Forwarded-For`.
+
+Not checked: whether other VMs on the `10.42.0.0/16` network could reach a
+port published on all addresses. The loopback binding makes that moot for
+port 8080.
