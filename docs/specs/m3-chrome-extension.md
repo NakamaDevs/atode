@@ -52,14 +52,18 @@ agent-desktop for the real menu.
 `chrome://extensions`), when the user saves it, then nothing is stored and the
 badge shows `!`. Proof: unit test of the save logic, and E2E.
 
-**M3-AC7.** Given the worker stopped while idle, when an action or menu event
-comes, then Chrome restarts it and the save works. The worker registers every
-listener synchronously at the start of `main()`. Proof: E2E stops the worker
-through the Chrome DevTools Protocol, then saves again.
+**M3-AC7.** Given the worker stopped while idle, when Chrome starts it again,
+then the toolbar and menu listeners are registered and a save works. The
+worker registers every listener synchronously at the start of `main()`.
+Proof: E2E stops and starts the worker through the Chrome DevTools Protocol,
+checks `hasListener` on both events, and saves again. A restart caused by a
+real toolbar event after idle is checked only by hand (not automated).
 
-**M3-AC8.** The worker sets `globalThis.atodeSaveTab(tabId)` to the same
-handler the toolbar button uses. Only code inside the worker can call it. The
-E2E uses it, because puppeteer cannot click the native toolbar. Proof: E2E.
+**M3-AC8.** The worker sets `globalThis.atodeSaveTab(tab)` to the same
+handler the toolbar button uses. `tab` has the `id`, `url`, and `title` that
+the toolbar event gives. Only code inside the worker can call it. The E2E uses
+it, because puppeteer cannot click the native toolbar, and without a user
+gesture the worker cannot read a tab's url. Proof: E2E.
 
 ## Popup
 
@@ -88,7 +92,9 @@ the build check script.
 
 ## End to end
 
-**M3-AC13.** Given a fresh Chrome profile with the built extension loaded,
+**M3-AC13.** Given a fresh Chrome profile with the built extension installed through
+the DevTools `Extensions.loadUnpacked` command (branded Chrome ignores
+`--load-extension`),
 when the E2E saves a real local page twice through the worker and opens the
 popup, then the popup shows exactly one entry for that page. Proof: E2E.
 

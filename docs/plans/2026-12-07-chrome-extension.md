@@ -146,7 +146,7 @@ review and post the milestone comment with its evidence table.
 
 ### M3. Extension that saves locally (release v0.1.0)
 - [x] Spec `docs/specs/m3-chrome-extension.md`.
-- [ ] Failing puppeteer E2E test and `mise run e2e`, written before the
+- [x] Failing puppeteer E2E test and `mise run e2e`, written before the
       extension code. It builds the extension, loads it in the local Chrome,
       saves a real page through the service worker, opens the popup, and checks
       one entry after two saves.
