@@ -186,7 +186,7 @@ review and post the milestone comment with its evidence table.
 - [x] Options page: server URL and token, stored in `chrome.storage.local`.
 - [x] `ServerpodSyncBackend` pushes local links and pulls new ones. Local save
       still works with no server or no network.
-- [ ] `mise run e2e` passes, including sync. Save its output as evidence.
+- [x] `mise run e2e` passes, including sync. Save its output as evidence.
 - [ ] agent-desktop acceptance on macOS for the options page and sync.
 - [ ] Local code review of M5, fixes committed, `verify` and `e2e` pass.
 - [ ] CI on the release tag passes. Release `chrome-extension-v0.2.0` with the
