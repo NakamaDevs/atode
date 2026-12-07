@@ -14,7 +14,8 @@ server on a fresh database and a headed Chrome with a fresh profile, then:
    click): the popup says "Saved.", and the server's list holds the page.
 
 Snapshots, screenshots, and a step log go to build/evidence/m5-desktop/. The
-session dir, which holds the random token, is not evidence.
+session dir, which holds the random token, is a temporary dir outside the
+evidence, and the script deletes it at the end.
 """
 
 from __future__ import annotations
@@ -22,8 +23,10 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -88,7 +91,7 @@ def steps(run: Run, state: Path, article: str) -> None:
     url_field, token_field = find_field(tree, "Server URL"), find_field(tree, "API token")
     run.check("the options page has the API token field", token_field is not None)
     run.ad("type", "--headed", url_field, server["url"])
-    run.ad("type", "--headed", token_field, server["token"])
+    run.ad("type", "--headed", token_field, server["token"], secret=server["token"])
     save = find_ref(tree, "button", "Save")
     run.check("the options page has Save", save is not None)
     run.ad("click", save)
@@ -141,7 +144,7 @@ def main() -> int:
         return 2
     shutil.rmtree(EVIDENCE, ignore_errors=True)
     EVIDENCE.mkdir(parents=True)
-    state = EVIDENCE / "session"
+    state = Path(tempfile.mkdtemp(prefix="atode-m5-desktop-"))
     run = Run(binary, EVIDENCE / "acceptance.txt", EVIDENCE)
     permissions = run.ad("permissions")["data"]
     run.note(f"agent-desktop {VERSION}, permissions {json.dumps(permissions)}")
@@ -151,6 +154,8 @@ def main() -> int:
         stdout=subprocess.PIPE,
         stderr=(EVIDENCE / "session.log").open("w"),
         text=True,
+        # Its own process group, so a kill also stops the server it starts.
+        start_new_session=True,
     )
     try:
         line = session.stdout.readline().split()
@@ -169,7 +174,7 @@ def main() -> int:
         try:
             session.wait(timeout=30)
         except subprocess.TimeoutExpired:
-            session.kill()
+            os.killpg(session.pid, signal.SIGKILL)
         shutil.rmtree(state, ignore_errors=True)
 
 

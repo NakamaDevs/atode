@@ -95,14 +95,14 @@ E2E.
 
 **M3-AC11.** Given the sources, when `mise run extension:build` runs, then
 `apps/chrome_extension/build/` holds `manifest.json`, the compiled worker, and
-the popup files. The manifest is MV3 with version `0.1.0`, permissions exactly
+the popup files. The manifest is MV3 with the version from `pubspec.yaml` (`0.1.0` at M3), permissions exactly
 `storage`, `contextMenus`, and `activeTab`, and no host permissions. No HTML
 file has an inline script, because the MV3 policy blocks it. Proof:
 `scripts/extension_build.py check`, which `build` runs too, its tests in
 `scripts/test_extension_build.py`, and E2E (Chrome loads it).
 
 **M3-AC12.** Given a build, when `mise run extension:zip` runs, then
-`build/atode-chrome-extension-0.1.0.zip` holds the build files at its root,
+`build/atode-chrome-extension-<version>.zip` (`0.1.0` at M3) holds the build files at its root,
 and the same build gives the same bytes. Proof: `scripts/test_extension_build.py`
 and the archive listing.
 

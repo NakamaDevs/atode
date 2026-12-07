@@ -31,14 +31,14 @@ The extension uses `ServerpodSyncBackend` and `ApiTokenAuth` from
 **M5-AC1.** Given a server URL and a token, when the extension stores them,
 then `chrome.storage.local` holds them under one key, `atode.settings.v1`,
 never in `chrome.storage.sync`. The URL must be absolute `http` or `https`
-with a host and no query or fragment. The stored URL ends with `/`, which the
+with a host and no user info, query, or fragment. The stored URL ends with `/`, which the
 Serverpod client needs. The token must have at least 32 characters, like the
 server's own rule (M4-AC13). Invalid input throws `FormatException` and stores
 nothing. Unreadable stored settings count as no settings. Proof: unit test.
 
 **M5-AC2.** Given the options page, when the user enters a URL and a token
-and clicks Save, then the page stores them (M5-AC1) and asks the worker to
-check the server with one `list` call. It shows "Connected." on success, "The
+and clicks Save, then the page sends them to the worker. The worker stores
+them (M5-AC1) and checks the server with one `list` call. It shows "Connected." on success, "The
 server refused the token." on an unauthenticated error, and "Could not reach
 the server." on any other error. The token field is a password field. Invalid
 input shows the reason and stores nothing. "Turn off sync" removes the
@@ -62,24 +62,30 @@ links to push. A successful push removes the keys it sent. A key whose link
 was deleted before the push is dropped and not sent. When the settings get a
 server URL that differs from the one in the sync state (including the first
 setup), then every local link becomes a link to push, and the cursor resets.
+A run that started for the old server writes nothing to the new server's
+state, and the links it pulls after the change join the links to push.
 Proof: unit test.
 
-**M5-AC5.** Given no settings, when a sync would run, then it does nothing and
-records "Sync is off.". Given a server that is down, or a wrong token, when a
+**M5-AC5.** Given no settings, when a sync would run, then it opens no backend
+and stores no result; the popup shows "Sync is off." (M5-AC7). "Turn off
+sync" also removes the sync state, so saving the same URL again starts over. Given a server that is down, or a wrong token, when a
 sync runs, then the local save that started it still returns its own result,
 the links to push stay, the cursor does not change, and the last result
-records the error. The next sync tries again. Proof: unit test, and E2E with
-the server stopped and started again.
+records the error. The next sync tries again. When the server refuses the
+stored cursor, as after a database reset (M4-AC11), the run pulls everything
+again. Proof: unit test, and E2E with the server stopped and started again.
 
 **M5-AC6.** The worker starts a sync after a save that creates a link, when
 the popup opens (a `sync` message), after the options page stores settings,
 and when the worker starts. Only one sync runs at a time. A request during a
 run starts exactly one more run after it, so no request is lost. Proof: unit
-test of the single run, and E2E for the triggers.
+test of the single run, and E2E for the save, popup, and settings triggers.
+No test covers the sync at worker start.
 
 **M5-AC7.** Given the popup, when it opens, then a status line shows "Sync is
-off." with a link to the options page, "Synced at HH:MM." after a good run,
-or "Sync failed: <reason>." after a failed run. When the sync that the popup
+off." with a "Set up sync" link to the options page, "Not synced yet." before
+the first run ends, "Synced at HH:MM." after a good run, or "Sync failed:
+<reason>." after a failed run. When the sync that the popup
 started pulls links, the list shows them. Proof: unit test of the popup
 controller, and E2E.
 
@@ -91,7 +97,8 @@ controller, and E2E.
 server allows cross-origin calls (Serverpod sends
 `Access-Control-Allow-Origin: *` and allows the `Authorization` header), so
 the worker needs no host permission. The M3-AC11 build checks still hold for
-the new page. The zip is `build/atode-chrome-extension-0.2.0.zip`. Proof:
+the new page. M5 replaces the M3-AC11 and M3-AC12 version and zip name with
+0.2.0. The zip is `build/atode-chrome-extension-0.2.0.zip`. Proof:
 `extension_build.py` tests, and E2E.
 
 ## End to end
@@ -114,8 +121,8 @@ token, clicks Save, and then saves a page with the toolbar button, then the
 page shows "Connected.", the popup shows "Saved." and "Synced at …", and the
 link reaches the server. Proof: `mise run acceptance:desktop:sync`
 (`scripts/acceptance_desktop_sync.py`), its step log, snapshots, and
-screenshots. The toolbar clicks are physical; Options, Save, and the menu
-item use the accessibility press, as in M3-AC14.
+screenshots. The toolbar clicks and the right-click are physical; the Options
+menu item and Save use the accessibility press, as in M3-AC14.
 
 **M5-AC11.** Given the extension Dart tests, when `mise run verify` runs, then
 they pass. Proof: the verify output.

@@ -78,8 +78,8 @@ with the last cursor. A link that comes in more than one page is kept as the
 later page has it. A pull with nothing new may return the cursor it got; that
 is the normal end of an incremental sync. When a page with `hasMore` true
 returns a cursor that the loop already saw, `pullAll` throws `StateError`, so
-a faulty backend cannot loop forever. Deletes and conflicts are out of scope
-until M5.
+a faulty backend cannot loop forever. Deletes and conflicts are out of scope; see
+[#7](https://github.com/NakamaDevs/atode/issues/7).
 
 ## Platforms
 

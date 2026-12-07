@@ -148,5 +148,6 @@ server backend on its own. A shared suite is a change to
 
 ## Out of scope
 
-Updates, deletes, and conflicts (M5). Multi-tenant auth, deploys, the
+Updates, deletes, and conflicts
+([#7](https://github.com/NakamaDevs/atode/issues/7)). Multi-tenant auth, deploys, the
 Chainguard image, and Redis. The server runs without Redis.

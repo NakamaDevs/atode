@@ -42,15 +42,28 @@ Future<void> main(List<String> args) async {
   }
   final state = Directory(rest.single)..createSync(recursive: true);
   final root = p.normalize(p.join(Directory.current.path, '..'));
-  AtodeServerHarness? atode;
-  if (withServer) {
-    atode = AtodeServerHarness(root);
-    await atode.setUp();
-    await atode.start();
-    File(
-      p.join(state.path, 'server.json'),
-    ).writeAsStringSync(jsonEncode({'url': atode.url, 'token': atode.token}));
+  final atode = withServer ? AtodeServerHarness(root) : null;
+  try {
+    if (atode != null) {
+      await atode.setUp();
+      await atode.start();
+      File(
+        p.join(state.path, 'server.json'),
+      ).writeAsStringSync(jsonEncode({'url': atode.url, 'token': atode.token}));
+    }
+    await _session(state, root, atode);
+  } finally {
+    // Stops the server and drops its database on every path, also when
+    // Chrome fails to start.
+    await atode?.tearDown();
   }
+}
+
+Future<void> _session(
+  Directory state,
+  String root,
+  AtodeServerHarness? atode,
+) async {
   final build = p.join(root, 'apps', 'chrome_extension', 'build');
   final profile = Directory.systemTemp.createTempSync('atode-desktop-');
 
@@ -120,7 +133,6 @@ Future<void> main(List<String> args) async {
   } finally {
     await browser.close();
     await server.close(force: true);
-    await atode?.tearDown();
     profile.deleteSync(recursive: true);
   }
 }

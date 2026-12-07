@@ -84,7 +84,8 @@ class Run:
         self.log.write(f"{stamp} {text}\n")
         self.log.flush()
 
-    def ad(self, *args: str, save: str | None = None, ok: bool = True) -> dict[str, Any]:
+    def ad(self, *args: str, save: str | None = None, ok: bool = True, secret: str | None = None) -> dict[str, Any]:
+        """Run agent-desktop with [args]. [secret] never shows in an error."""
         result = subprocess.run(
             [self.binary, *args], capture_output=True, text=True, check=False, timeout=60
         )
@@ -92,7 +93,8 @@ class Run:
         if save:
             (self.evidence / save).write_text(json.dumps(reply, indent=2), encoding="utf-8")
         if ok and not reply.get("ok"):
-            raise AssertionError(f"agent-desktop {' '.join(args)} failed: {reply.get('error')}")
+            shown = " ".join("***" if secret and arg == secret else arg for arg in args)
+            raise AssertionError(f"agent-desktop {shown} failed: {reply.get('error')}")
         return reply
 
     def check(self, label: str, condition: bool) -> None:
