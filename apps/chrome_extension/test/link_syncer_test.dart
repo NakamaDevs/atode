@@ -312,7 +312,7 @@ void main() {
       await syncer.requestSync();
       final s = await state();
       expect(s.error, isNull);
-      expect(s.cursor, isNull, reason: 'the fake refuses any cursor');
+      expect(s.cursor, '1', reason: 'the pull started over from no cursor');
       expect(await store.find(link('after-reset').normalizedUrl), isNotNull);
     });
 
