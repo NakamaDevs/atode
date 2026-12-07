@@ -1,8 +1,10 @@
+import 'dart:convert';
+
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'link_mapping.dart';
-import 'protocol/client.dart';
+import 'protocol/protocol.dart';
 
 /// A [SyncBackend] on the Atode server's `link` endpoint.
 final class ServerpodSyncBackend implements SyncBackend {
@@ -28,15 +30,26 @@ final class ServerpodSyncBackend implements SyncBackend {
   /// How many links one [pull] asks for.
   final int pageSize;
 
+  /// Sends [links] in `save` calls of at most [maxSaveBatch] links and at
+  /// most [maxSaveBytes] of encoded links. A single link over
+  /// [maxSaveBytes] goes alone in its call.
   @override
   Future<void> push(Iterable<Link> links) async {
-    final all = links.toList();
-    for (var start = 0; start < all.length; start += maxSaveBatch) {
-      final end = start + maxSaveBatch < all.length
-          ? start + maxSaveBatch
-          : all.length;
-      await _link.save([for (final l in all.sublist(start, end)) l.toData()]);
+    var batch = <LinkData>[];
+    var bytes = 0;
+    for (final link in links) {
+      final data = link.toData();
+      final size = utf8.encode(jsonEncode(data)).length + 1;
+      if (batch.isNotEmpty &&
+          (batch.length == maxSaveBatch || bytes + size > maxSaveBytes)) {
+        await _link.save(batch);
+        batch = <LinkData>[];
+        bytes = 0;
+      }
+      batch.add(data);
+      bytes += size;
     }
+    if (batch.isNotEmpty) await _link.save(batch);
   }
 
   /// Throws [FormatException] when the server sends a link that atode_core
