@@ -86,41 +86,45 @@ void main() {
     expect(manifest.containsKey('optional_host_permissions'), isFalse);
   });
 
-  test(
-    'M5-AC2: the options page checks the token and stores the settings',
-    () async {
-      final options = await chrome.browser.newPage();
-      await options.goto(chrome.extensionUrl('options.html'));
-      await options.waitForSelector('[data-test="server-url"]');
-      expect(
-        await options.evaluate<String>(
-          '() => document.querySelector(\'[data-test="token"]\').type',
-        ),
-        'password',
-      );
+  test('M5-AC2 and M5-AC6: the options page checks the token, stores the settings, and starts a sync', () async {
+    // A link saved before sync is set up reaches the server through the
+    // sync that saving the settings starts, with no later save.
+    final early = await chrome.openPage('before-setup');
+    expect(await chrome.saveThroughWorker(early), '✓');
+    await early.close();
 
-      await saveSettings(
-        options,
-        server.url,
-        'not-the-token-but-long-enough-0123456',
-      );
-      await waitForText(
-        options,
-        '[data-test="notice"]',
-        'The server refused the token.',
-      );
+    final options = await chrome.browser.newPage();
+    await options.goto(chrome.extensionUrl('options.html'));
+    await options.waitForSelector('[data-test="server-url"]');
+    expect(
+      await options.evaluate<String>(
+        '() => document.querySelector(\'[data-test="token"]\').type',
+      ),
+      'password',
+    );
 
-      await saveSettings(
-        options,
-        server.url.replaceAll(RegExp(r'/$'), ''),
-        server.token,
-      );
-      await waitForText(options, '[data-test="notice"]', 'Connected.');
-      final settings = (await chrome.stored(settingsKey))! as Map;
-      expect(settings['serverUrl'], server.url);
-      await options.close();
-    },
-  );
+    await saveSettings(
+      options,
+      server.url,
+      'not-the-token-but-long-enough-0123456',
+    );
+    await waitForText(
+      options,
+      '[data-test="notice"]',
+      'The server refused the token.',
+    );
+
+    await saveSettings(
+      options,
+      server.url.replaceAll(RegExp(r'/$'), ''),
+      server.token,
+    );
+    await waitForText(options, '[data-test="notice"]', 'Connected.');
+    final settings = (await chrome.stored(settingsKey))! as Map;
+    expect(settings['serverUrl'], server.url);
+    await serverHas(chrome.pageUrl('before-setup'));
+    await options.close();
+  });
 
   test(
     'M5-AC9 (1) and M5-AC6: a link saved in the extension reaches the server',

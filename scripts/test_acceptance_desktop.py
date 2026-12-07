@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import stat
+import tempfile
 import unittest
+from pathlib import Path
 
 import acceptance_desktop as ad
 
@@ -57,6 +60,20 @@ class PopupWindowTest(unittest.TestCase):
 
     def test_no_popup_window(self) -> None:
         self.assertIsNone(ad.popup_window(self.WINDOWS[:2], 7))
+
+
+class RunTest(unittest.TestCase):
+    def test_a_failed_call_keeps_the_secret_out_of_the_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp, "agent-desktop")
+            fake.write_text('#!/bin/sh\necho \'{"ok": false, "error": "stale ref"}\'\n')
+            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+            run = ad.Run(str(fake), Path(tmp, "log.txt"), Path(tmp))
+            with self.assertRaises(AssertionError) as caught:
+                run.ad("type", "@s:e5", "the-secret-token", secret="the-secret-token")
+            self.assertNotIn("the-secret-token", str(caught.exception))
+            self.assertIn("stale ref", str(caught.exception))
+            self.assertIn("***", str(caught.exception))
 
 
 if __name__ == "__main__":
