@@ -32,7 +32,11 @@ final class LinkSaver {
     required int? tabId,
     required String? url,
     required String? title,
-  }) => throw UnimplementedError();
+  }) async {
+    final outcome = await _save(url, title ?? '');
+    if (tabId != null) await badge.show(tabId, outcome.badgeText);
+    return outcome;
+  }
 
   /// Saves what a "Save to Atode" menu click points at: the link when
   /// [linkUrl] is set, with an empty title, otherwise the page.
@@ -41,5 +45,29 @@ final class LinkSaver {
     required String? pageUrl,
     required String? pageTitle,
     required String? linkUrl,
-  }) => throw UnimplementedError();
+  }) => linkUrl != null
+      ? saveTab(tabId: tabId, url: linkUrl, title: '')
+      : saveTab(tabId: tabId, url: pageUrl, title: pageTitle);
+
+  Future<SaveOutcome> _save(String? url, String title) async {
+    final Link link;
+    try {
+      link = Link.capture(
+        url: url ?? '',
+        title: title,
+        savedAt: _clock(),
+        source: LinkSource.chromeExtension,
+      );
+    } on FormatException {
+      return SaveOutcome.refused;
+    } on ArgumentError {
+      return SaveOutcome.refused;
+    }
+    try {
+      final result = await store.save(link);
+      return result.created ? SaveOutcome.created : SaveOutcome.duplicate;
+    } on Object {
+      return SaveOutcome.failed;
+    }
+  }
 }
