@@ -1,0 +1,160 @@
+/// Chrome with the built Atode extension, for the E2E scenarios.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:puppeteer/protocol/target.dart' show TargetInfo;
+import 'package:puppeteer/puppeteer.dart';
+
+final class ExtensionHarness {
+  ExtensionHarness(this.root);
+
+  /// The repository root.
+  final String root;
+
+  String get buildDir => p.join(root, 'apps', 'chrome_extension', 'build');
+
+  late final Browser browser;
+  late final String extensionId;
+  late final HttpServer pages;
+
+  /// Sessions by target id. puppeteer does not export its `Session` type.
+  final _sessions = <String, dynamic>{};
+
+  static String chromePath() =>
+      Platform.environment['CHROME_EXECUTABLE'] ??
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+  Map<String, Object?> get manifest =>
+      jsonDecode(File(p.join(buildDir, 'manifest.json')).readAsStringSync())
+          as Map<String, Object?>;
+
+  /// Starts a page server and a fresh headless Chrome with the build.
+  Future<void> setUp() async {
+    if (!File(p.join(buildDir, 'manifest.json')).existsSync()) {
+      throw StateError('Run mise run extension:build first ($buildDir).');
+    }
+    pages = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    pages.listen((request) {
+      final name = request.uri.path.replaceAll('/', '');
+      request.response
+        ..headers.contentType = ContentType.html
+        ..write('<!doctype html><title>Atode E2E $name</title><p>$name</p>');
+      request.response.close();
+    });
+    browser = await puppeteer.launch(
+      executablePath: chromePath(),
+      headless: true,
+      enableExtensions: true,
+    );
+    extensionId = await browser.installExtension(buildDir);
+  }
+
+  Future<void> tearDown() async {
+    await browser.close();
+    await pages.close(force: true);
+  }
+
+  /// A page titled `Atode E2E name`.
+  String pageUrl(String name) => 'http://127.0.0.1:${pages.port}/$name';
+
+  String extensionUrl(String path) => 'chrome-extension://$extensionId/$path';
+
+  /// The extension's live worker targets, asked from Chrome.
+  ///
+  /// `browser.targets` can still list a worker that Chrome has stopped.
+  Future<List<Map<String, dynamic>>> liveWorkers() async {
+    final reply = await browser.connection.send('Target.getTargets', {});
+    return [
+      for (final info in reply['targetInfos'] as List)
+        if (info['type'] == 'service_worker' &&
+            (info['url'] as String).startsWith(extensionUrl('')))
+          (info as Map).cast<String, dynamic>(),
+    ];
+  }
+
+  /// Runs the JS [function] with [args] in the extension worker and returns
+  /// its value.
+  ///
+  /// It uses a raw DevTools session instead of puppeteer's `Worker`, which
+  /// throws "Future already completed" when the worker restarts (3.29.0).
+  Future<T?> inWorker<T>(
+    String function, [
+    List<Object?> args = const [],
+  ]) async {
+    var workers = <Map<String, dynamic>>[];
+    for (var i = 0; i < 100 && workers.isEmpty; i++) {
+      workers = await liveWorkers();
+      if (workers.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
+    if (workers.isEmpty) {
+      throw StateError('The extension worker is not running.');
+    }
+    final id = workers.first['targetId'] as String;
+    final session = _sessions[id] ??= await browser.connection.createSession(
+      TargetInfo.fromJson(workers.first),
+      isAutoAttachEmulated: false,
+    );
+    final reply = await (session.send('Runtime.evaluate', {
+      'expression': '($function)(...${jsonEncode(args)})',
+      'awaitPromise': true,
+      'returnByValue': true,
+    }) as Future<Map<String, dynamic>>);
+    if (reply['exceptionDetails'] != null) {
+      throw StateError(
+        'Worker evaluation failed: ${reply['exceptionDetails']}',
+      );
+    }
+    return (reply['result'] as Map)['value'] as T?;
+  }
+
+  /// The JSON value under [key] in `chrome.storage.local`, or null.
+  Future<Object?> stored(String key) => inWorker<Object?>(
+    'async (key) => (await chrome.storage.local.get(key))[key] ?? null',
+    [key],
+  );
+
+  /// Saves [page] through the worker hook, as the toolbar button would, and
+  /// returns the badge text.
+  Future<String?> saveThroughWorker(Page page) async {
+    await page.bringToFront();
+    return inWorker<String>(
+      '''async (url, title) => {
+        const [tab] = await chrome.tabs.query({active: true, lastFocusedWindow: true});
+        await globalThis.atodeSaveTab({id: tab.id, url, title});
+        return await chrome.action.getBadgeText({tabId: tab.id});
+      }''',
+      [page.url, await page.title],
+    );
+  }
+
+  Future<Page> openPage(String name) async {
+    final page = await browser.newPage();
+    await page.goto(pageUrl(name));
+    return page;
+  }
+
+  Future<Page> openPopup() async {
+    final popup = await browser.newPage();
+    await popup.goto(extensionUrl('index.html'));
+    await popup.waitForSelector('[data-test="link-row"], [data-test="empty"]');
+    return popup;
+  }
+
+  /// Waits until [check] returns true, or fails with [reason].
+  static Future<void> eventually(
+    Future<bool> Function() check, {
+    required String reason,
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    while (!await check()) {
+      if (DateTime.now().isAfter(deadline)) throw StateError(reason);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+  }
+}
