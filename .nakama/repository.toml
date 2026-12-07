@@ -1,0 +1,35 @@
+schema_version = 1
+repository = "NakamaDevs/atode"
+kind = "monorepo"
+governance_version = "2.2.0"
+
+[skills]
+bundle = "NakamaDevs/skills"
+version = "1.0.0"
+source = "https://github.com/NakamaDevs/skills.git"
+revision = "01d814121a594a64639131e864afd24f2cf2b9c7"
+
+[linear]
+team = "APP"
+project = "Atode"
+
+[quality]
+quick = "mise run verify:quick"
+full = "mise run verify"
+hooks_install = "mise run git-hooks:install"
+
+[review]
+router = "nakama-review-change"
+additional = []
+
+[harness]
+agent_ready = false
+
+# No Discord integration or destination exists for this new repository.
+# These explicit disabled markers are not usable channel identifiers.
+[discord]
+enabled = false
+guild_id = "not-configured"
+project_thread_id = "not-configured"
+operations_channel_id = "not-configured"
+operator_role_id = "not-configured"

@@ -1,0 +1,23 @@
+# Repository agent guide
+
+Start with the local mirror of Kaicho engineering governance. Inspect the linked Linear issue, affected implementation, tests, CI, release path, and risk before editing. Follow research → plan → implement and work through a PR into protected `main`.
+
+Run the narrow changed-stack check, then `mise run verify`. Organization gates use the dependency-free `python scripts/nakama_governance.py` CLI so the same commands run on Windows, macOS, and Linux. Never place credentials in prompts, fixtures, logs, commits, or PR text. Run the staged and history secret scans, keep findings redacted, and revoke suspected leaks before history cleanup. Use the repository review skill on the final diff. Before merge, use `$resolve-pr-review-threads` to classify every unresolved finding, fix valid issues, reply with evidence, resolve addressed threads, verify none remain, and post a PR summary. Route approval through `.github/CODEOWNERS`; only the named lead administrator may bypass the review-only ruleset, and only in `pull_request` mode after all other gates pass.
+
+Use the team and project in `.nakama/repository.toml`, following Kaicho
+`governance/organization.md`. New branches use
+`<type>/<TEAM>-123-short-description` for people and agents. Documentation
+belongs to its owning team; DOC is reserved for future repurposing.
+
+For v2.1, use Kaicho delivery profiles: solo work does not require a PR.
+Every delivered commit includes a Linear reference in its body. Record actual
+validation and repair missing links without rewriting published history.
+
+## Atode
+
+- Write everything in English: code, comments, folder names, commit messages,
+  PRs, Linear issues, and status text.
+- Write human-facing updates with the `write-colleague-notes` skill.
+- This is a Dart pub workspace monorepo. Shared packages under `packages/` stay
+  pure Dart: no `dart:io`, `dart:html`, or Flutter imports. Apps under `apps/`
+  depend on packages, never the reverse.
