@@ -46,6 +46,13 @@ final class ChromeStorageLinkStore implements LinkStore {
     final snapshot = await _read();
     final existing = snapshot.link(link.normalizedUrl);
     if (existing != null) return SaveResult(link: existing, created: false);
+    if (snapshot.raw.containsKey(link.normalizedUrl)) {
+      // An entry is there but unreadable. Keep it (M3-AC3), so a fix to the
+      // reader can still recover it. The caller reports the save as failed.
+      throw FormatException(
+        'The stored entry for ${link.normalizedUrl} is unreadable.',
+      );
+    }
     snapshot.raw[link.normalizedUrl] = link.toJson();
     await _write(snapshot);
     return SaveResult(link: link, created: true);
