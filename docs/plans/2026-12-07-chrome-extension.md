@@ -180,7 +180,7 @@ review and post the milestone comment with its evidence table.
 - [x] Local code review of M4, fixes committed, `verify` passes.
 
 ### M5. Extension sync (release v0.2.0)
-- [ ] Spec `docs/specs/m5-extension-sync.md`.
+- [x] Spec `docs/specs/m5-extension-sync.md`.
 - [ ] Failing puppeteer E2E for sync, written before the code, against a real
       Serverpod server and Postgres in Docker. Part of `mise run e2e`.
 - [ ] Options page: server URL and token, stored in `chrome.storage.local`.
