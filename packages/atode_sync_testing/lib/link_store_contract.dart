@@ -7,7 +7,7 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
 
-/// The behavior every [LinkStore] must have (M2-AC1 to M2-AC10).
+/// The behavior every [LinkStore] must have (M2-AC1 to M2-AC10, M2-AC13).
 ///
 /// [create] returns a new, empty store for each test.
 void linkStoreContract(Future<LinkStore> Function() create) {
@@ -148,5 +148,29 @@ void linkStoreContract(Future<LinkStore> Function() create) {
     expect(() => listed.add(link('b')), throwsUnsupportedError);
     expect(() => listed.clear(), throwsUnsupportedError);
     expect(await store.list(), [a]);
+  });
+
+  test('M2-AC13: overlapping saves of one key create it once', () async {
+    final first = link('a', title: 'First');
+    final again = Link.capture(
+      url: 'https://example.com/a?utm_source=x',
+      title: 'Second',
+      savedAt: DateTime.utc(2026, 12, 8),
+      source: LinkSource.manual,
+    );
+    final results = await Future.wait([store.save(first), store.save(again)]);
+    expect(results.where((r) => r.created), hasLength(1));
+    final stored = (await store.list()).single;
+    expect(results.map((r) => r.link), everyElement(stored));
+  });
+
+  test('M2-AC13: overlapping saves of different links keep all', () async {
+    final links = [
+      for (var day = 1; day <= 5; day++)
+        link('d$day', savedAt: DateTime.utc(2026, 12, day)),
+    ];
+    final results = await Future.wait(links.map(store.save));
+    expect(results.every((r) => r.created), isTrue);
+    expect(await store.list(), links.reversed.toList());
   });
 }

@@ -17,6 +17,9 @@ final class FakeSyncBackend implements SyncBackend {
   @override
   Future<SyncPage> pull(String? cursor) async {
     requested.add(cursor);
+    if (requested.length > 20) {
+      throw StateError('The test backend got more than 20 pulls.');
+    }
     return pages[cursor]!;
   }
 }
@@ -73,6 +76,31 @@ void main() {
       });
       await expectLater(pullAll(backend), throwsStateError);
       expect(backend.requested, [null, 'c1']);
+    });
+
+    test('M2-AC11: a no-op pull may return the cursor it got', () async {
+      final backend = FakeSyncBackend({
+        'c3': SyncPage(links: const [], cursor: 'c3', hasMore: false),
+      });
+      final result = await pullAll(backend, since: 'c3');
+      expect(result.links, isEmpty);
+      expect(result.cursor, 'c3');
+      expect(backend.requested, ['c3']);
+    });
+
+    test('M2-AC11: a pull loop stops on a cursor cycle', () async {
+      final backend = FakeSyncBackend({
+        null: SyncPage(links: [link('a')], cursor: 'A', hasMore: true),
+        'A': SyncPage(links: [link('b')], cursor: 'B', hasMore: true),
+        'B': SyncPage(links: [link('c')], cursor: 'A', hasMore: true),
+      });
+      await expectLater(
+        pullAll(backend),
+        throwsA(
+          isA<StateError>().having((e) => e.message, 'message', contains('A')),
+        ),
+      );
+      expect(backend.requested, [null, 'A', 'B']);
     });
   });
 }
