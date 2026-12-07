@@ -38,9 +38,13 @@ version, so production runs 19.0. The smoke check and the deployed E2E cover
 
 Everything is under `/home/exedev/atode`:
 
-- `releases/<version>-<commit>/` holds one release: `compose.yaml`, the image
-  archive, `install-exe.sh`, `backup.sh`, `release.env`, `.env`, and
-  `release.json`. A release is never changed.
+- `incoming/<release>/` holds an upload until `install-exe.sh` copies it. A
+  good install deletes it. After a failed install it stays, and the next
+  `mise run deploy` of that release replaces it.
+- `releases/<version>-<commit>/` holds one release: `compose.yaml`,
+  `install-exe.sh`, `backup.sh`, `release.env`, `.env`, and `release.json`.
+  A good install deletes the image archive, because the image is loaded. A
+  release is never changed.
 - `current` links to the active release.
 - `shared/` (mode 700) holds what outlives a release. Each file has mode 600:
   - `api-token`: the Atode API token.
@@ -87,14 +91,18 @@ mise run deploy
    `deploy/install-exe.sh` on the VM.
 
 `install-exe.sh` loads the image and refuses an image with another digest. It
-backs up the running database to `shared/backups/before-<release>.dump`,
-points `current` at the new release, runs `docker compose up`, and waits up to
-120 seconds until `list` answers on `127.0.0.1:8080`. When that fails, it
-points `current` back at the previous release and starts that again. The
-server applies new migrations at start (`--apply-migrations`).
+backs up the running database to `shared/backups/before-<release>.dump`. A
+failed backup stops the install. It installs the backup timer, points
+`current` at the new release, runs `docker compose up`, and waits up to 120
+seconds until `list` answers on `127.0.0.1:8080` (5 seconds for each probe).
+When that fails, it points `current` back at the previous release and starts
+that again. With no previous release, it stops the failed one and leaves no
+`current` link. The server applies new migrations at start
+(`--apply-migrations`).
 
-A release name holds the commit, so the script refuses uncommitted changes. A
-second deploy of the same commit is refused too.
+A release name holds the commit, so `deploy.sh` refuses uncommitted changes.
+A failed install removes its release directory, so you can deploy the same
+commit again. The current release cannot be installed a second time.
 
 ## Check a deploy
 
@@ -110,8 +118,11 @@ ssh exe.dev share show atode-hdd
 - `mise run e2e:deployed` runs the M5 E2E against the deployed server. For the
   offline check, it stops and starts the `server` service, so the API is down
   for a few seconds. It deletes the links it saved
-  (`http://127.0.0.1:<port>/...`) after.
-- Both fail when a file in `build/evidence/` holds the token.
+  (`http://127.0.0.1:<port>/...`) after. It still needs the local Chrome and
+  Docker, like `mise run e2e`, because it builds the extension and starts the
+  local Postgres container.
+- Both fail when a file in `build/evidence/` holds the token. The E2E output
+  passes through `scripts/redact.sh` before it is written or shown.
 - `share show` must show port 8080, `PUBLIC`, and no users, links, or teams.
 
 Smoke and E2E links can reach a client that syncs while the check runs. The
@@ -125,6 +136,27 @@ ssh atode-hdd.exe.xyz 'cd atode/current && docker compose logs --tail 50 server'
 ```
 
 The server logs no token. Still, check a log before you paste it anywhere.
+
+Check that the nightly backup ran. Nothing reports a failed backup by itself:
+
+```sh
+ssh atode-hdd.exe.xyz 'systemctl status atode-backup.service --no-pager; ls -lt atode/shared/backups | head -3'
+```
+
+## Disk space
+
+The VM disk is 25 GB. Each release keeps its directory, its loaded image, and
+a `before-<release>.dump`. Nothing deletes them yet. To free space, delete old
+releases that `current` does not point to, their images, and their dumps:
+
+```sh
+ssh atode-hdd.exe.xyz
+ls -l atode/current atode/releases
+rm -rf atode/releases/<old release>
+docker image rm atode-server:<old release>
+rm atode/shared/backups/before-<old release>.dump
+df -h /
+```
 
 ## Backups and restore
 
@@ -144,7 +176,7 @@ without a fresh backup of it:
 ```sh
 ssh atode-hdd.exe.xyz
 cd atode/current
-sh ./backup.sh before-0.0.0-restore   # keep the current data first
+sh ./backup.sh "before-0.0.0-restore-$(date -u +%Y%m%dt%H%M%S)"   # keep the current data first
 docker compose stop server
 docker compose exec -T postgres pg_restore --username atode --dbname atode \
   --clean --if-exists < /home/exedev/atode/shared/backups/nightly-YYYY-MM-DD.dump

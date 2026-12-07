@@ -28,8 +28,11 @@ through the exe.dev HTTPS proxy and the exe.dev ssh gateway.
 
 Files live under `/home/exedev/atode`, like the Gakushu exe.dev layout:
 
+- `incoming/<release>/` holds an upload until `install-exe.sh` copies it.
+  A good install deletes it.
 - `releases/<version>-<commit>/` holds one release: the Compose file, the
-  image archive, the scripts, and `release.json`. A release is never changed.
+  scripts, and `release.json`. A good install deletes the image archive. A
+  release is never changed.
 - `current` links to the active release.
 - `shared/` (mode 700) holds what outlives a release: the secrets and the
   env files made from them (mode 600), and the backups.

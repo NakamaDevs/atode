@@ -6,7 +6,8 @@
 # Docker on the VM uses the containerd image store, where the image ID after
 # `docker load` is this manifest digest, not the config digest that the
 # classic store (OrbStack on the Mac) reports. deploy/install-exe.sh compares
-# the loaded image ID with it, and the release names the image by it.
+# the loaded image ID with it. release.env records it as ATODE_IMAGE_ID, and
+# the server-v* release notes name the image by it.
 set -eu
 archive=${1:?Usage: image-digest.sh <image.tar.gz>}
 digests=$(tar -xzOf "$archive" index.json | grep -o '"digest":"sha256:[0-9a-f]\{64\}"' | sed 's/"digest":"\(.*\)"/\1/')

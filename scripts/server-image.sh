@@ -6,9 +6,11 @@
 # deploy/Dockerfile there. The Dockerfile has no RUN step, so the build needs
 # no emulation on an Apple Silicon Mac.
 #
-# Writes the image tag to build/server/image-tag and the image ID (the
-# SHA-256 of its config, which `docker save` and `docker load` keep) to
-# build/server/image-id. Prints both.
+# Writes the image tag to build/server/image-tag and the local image ID to
+# build/server/image-id, and prints both. The local ID is the config digest
+# of the classic image store (OrbStack), for information only. The deploy
+# checks the OCI manifest digest instead (scripts/image-digest.sh), because
+# that is the image ID on the VM.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 

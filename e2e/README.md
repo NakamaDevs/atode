@@ -13,3 +13,13 @@ The M5 sync checks also need Docker (OrbStack on macOS). `mise run e2e` runs
 real Serverpod server (`packages/atode_server`, development run mode) on a
 free port, against a fresh `atode_e2e` database and with a random token. It
 drops the database at the end.
+
+`mise run e2e:deployed` runs the same checks against the deployed server
+(`https://atode-hdd.exe.xyz`, M7). It reads the token over ssh and sets
+`ATODE_E2E_SERVER_URL`, `ATODE_E2E_TOKEN`, and `ATODE_E2E_SSH_HOST`. The
+harness then stops and starts the deployed `server` service for the offline
+check, so the API is down for a few seconds. At the end it deletes the links
+the run saved, under `http://127.0.0.1:<page port>/`. The output goes to
+`build/evidence/e2e-deployed-output.txt`, with the token redacted. The run
+still needs the local Chrome and Docker, like `mise run e2e`. See
+[the deployment guide](../docs/deployment.md).
