@@ -124,6 +124,11 @@ and the server refuses that token in every other run mode. The development
 run mode has no committed token: set `SERVERPOD_PASSWORD_atodeApiToken`, for
 example to the output of `openssl rand -hex 32`. Proof: test.
 
+> Since M8 ([#11](https://github.com/NakamaDevs/atode/issues/11)), this token
+> is optional. When it is set, it becomes the token of the owner's "Migrated
+> client", and the length and test-token checks above still apply. M8-AC18
+> replaces the "no token" part. See [M8](m8-accounts-tokens.md).
+
 The API server listens on every network interface (Serverpod 3.4.13 has no
 bind address setting). This is why no committed token may work outside tests.
 

@@ -6,8 +6,9 @@ The Atode server runs on the exe.dev VM `atode-hdd`. Its URL is
 
 The owner decided the frame on 2026-12-07:
 
-- Only the Serverpod API port (8080) is public. Every call needs the Atode API
-  token.
+- Only the Serverpod API port (8080) is public. Every API call needs an Atode
+  token. Since M8 ([#11](https://github.com/NakamaDevs/atode/issues/11)), each
+  token belongs to one client of one account.
 - The owner deploys from the Mac with `mise run deploy` over ssh. There is no
   CI deploy and there are no GitHub secrets.
 
@@ -47,21 +48,29 @@ Everything is under `/home/exedev/atode`:
   release is never changed.
 - `current` links to the active release.
 - `shared/` (mode 700) holds what outlives a release. Each file has mode 600:
-  - `api-token`: the Atode API token.
+  - `api-token`: the M7 API token. Since M8 it is the token of the owner's
+    "Migrated client".
   - `db-password`: the Postgres password.
   - `postgres.env`: the Postgres container environment (the password only).
   - `server.env`: the server container environment (the database password and
     the token).
   - `smoke-header`: the `Authorization` header that the install check reads.
+  - `access.env`: the owner's GitHub id and login, and the allowlist (M8).
+  - `github-oauth.env`: the OAuth App's client id and secret (M8). The owner
+    writes it. Until it exists, sign-in answers 503.
   - `backups/`: the database backups.
 - The Postgres data is in the Docker volume `atode_pgdata`.
 
 The first install generates the token and the database password with
-`openssl rand -hex 32`. Later installs keep them.
+`openssl rand -hex 32`, and copies `deploy/owner.env` to `access.env`. Later
+installs keep these files, and set `access.env` and `github-oauth.env` to mode
+600.
 
 ## Read the API token
 
-Paste the token into the extension's Options page. This command copies it to
+This is the token of the owner's "Migrated client". Clients get new tokens
+from the web app ([#12](https://github.com/NakamaDevs/atode/issues/12)). Paste
+the token into the extension's Options page. This command copies it to
 the clipboard and does not show it:
 
 ```sh
@@ -112,8 +121,10 @@ mise run e2e:deployed   # build/evidence/e2e-deployed-output.txt
 ssh exe.dev share show atode-hdd
 ```
 
-- `mise run smoke` checks that `list` with no token and with a wrong token gets
-  401, and that `save` and then `list` work with the token. It deletes its
+- `mise run smoke` checks that `list` with no token, a wrong token, and an
+  unknown `atode_` token gets 401, and that `save` and then `list` work with
+  the token. It checks that `/auth/github/start` redirects to GitHub, or
+  answers 503 before `github-oauth.env` exists. It deletes its
   smoke link (`https://atode-smoke.example/<time>`) from the database after.
 - `mise run e2e:deployed` runs the M5 E2E against the deployed server. For the
   offline check, it stops and starts the `server` service, so the API is down
@@ -142,6 +153,57 @@ Check that the nightly backup ran. Nothing reports a failed backup by itself:
 ```sh
 ssh atode-hdd.exe.xyz 'systemctl status atode-backup.service --no-pager; ls -lt atode/shared/backups | head -3'
 ```
+
+## Accounts and sign-in
+
+Spec: [M8](specs/m8-accounts-tokens.md). An account is a GitHub user. Sign-in
+uses GitHub OAuth only, through `/auth/github/start`. Only a GitHub user id on
+the allowlist can create an account. The server matches numeric ids, not
+logins, because someone else can take a login after a rename.
+
+`shared/access.env` holds three values:
+
+- `ATODE_OWNER_GITHUB_ID` and `ATODE_OWNER_GITHUB_LOGIN`: the owner. At start,
+  the server gives the owner the M7 links and makes the M7 token the
+  "Migrated client" of the owner's account.
+- `ATODE_ALLOWED_GITHUB_IDS`: the allowlist, ids separated by commas.
+
+To find an id, run `gh api users/<login> --jq .id`. To change the allowlist,
+edit the file on the VM, then recreate the server container:
+
+```sh
+ssh atode-hdd.exe.xyz 'cd atode/current && docker compose up --detach --force-recreate server'
+```
+
+A user who is not on the allowlist and has no account gets "not invited".
+Removing an id from the list does not delete that account or its tokens.
+
+### Owner step: the GitHub OAuth App
+
+Creating the OAuth App is a GitHub settings change, so the owner does it:
+
+- Application name: `Atode`
+- Homepage URL: `https://atode-hdd.exe.xyz`
+- Authorization callback URL: `https://atode-hdd.exe.xyz/auth/github/callback`
+- Device flow: off
+
+Then the owner writes the client id and a new client secret to
+`/home/exedev/atode/shared/github-oauth.env` on the VM:
+
+```sh
+SERVERPOD_PASSWORD_githubClientId=<client id>
+SERVERPOD_PASSWORD_githubClientSecret=<client secret>
+```
+
+This command creates the file with mode 600 and does not show what you type.
+Paste the two lines, then press Control-D:
+
+```sh
+ssh atode-hdd.exe.xyz 'umask 077 && cat >atode/shared/github-oauth.env'
+```
+
+Then recreate the server container with the command above. The secret never
+goes into the repository, a chat, a log, or an issue.
 
 ## Disk space
 
