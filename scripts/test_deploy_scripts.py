@@ -31,7 +31,9 @@ FAKES = {
 echo "docker $* [cwd=$(pwd)]" >>"$FAKE_LOG"
 case "$1 $2" in
   "image inspect") echo "$FAKE_LOADED_ID" ;;
-  "load --input") cat "$3" >/dev/null ;;
+  "load --input")
+    [ "${FAKE_LOAD_FAILS:-0}" = 1 ] && { echo "load failed" >&2; exit 1; }
+    cat "$3" >/dev/null ;;
   "compose ps") [ "${FAKE_PG_RUNNING:-0}" = 1 ] && echo c0ffee ;;
   "compose exec")
     [ "${FAKE_DUMP_FAILS:-0}" = 1 ] && { echo "pg_dump: error" >&2; exit 1; }
@@ -51,6 +53,8 @@ exec "$@"
 """,
     "systemctl": """#!/bin/sh
 echo "systemctl $*" >>"$FAKE_LOG"
+[ "${FAKE_SYSTEMCTL_FAILS:-0}" = 1 ] && exit 1
+exit 0
 """,
     # Logs the arguments, never the header file content.
     "curl": """#!/bin/sh
@@ -93,6 +97,7 @@ class Box:
 
     def upload(self, release: str = RELEASE, image_id: str = IMAGE_ID) -> Path:
         incoming = self.root / "incoming" / release
+        shutil.rmtree(incoming, ignore_errors=True)
         incoming.mkdir(parents=True)
         for name in ("install-exe.sh", "backup.sh", "compose.yaml"):
             shutil.copy(DEPLOY / name, incoming / name)
@@ -194,14 +199,15 @@ class InstallReleaseTest(unittest.TestCase):
         self.assertFalse((self.box.root / "current").exists())
         self.assertNotIn("compose up", self.box.calls())
 
-    def test_M7_AC5_refuses_a_release_that_exists(self) -> None:
+    def test_M7_AC5_refuses_to_reinstall_the_current_release(self) -> None:
         self.box.upload()
         self.box.install()
         self.assertFalse((self.box.root / "incoming" / RELEASE).exists())
         self.box.upload()
         result = self.box.install()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("already exists", result.stderr)
+        self.assertIn("is the current release", result.stderr)
+        self.assertTrue((self.box.root / "releases" / RELEASE / "compose.yaml").exists())
 
     def test_M7_AC5_backs_up_a_running_database_first(self) -> None:
         self.box.upload()
@@ -221,16 +227,79 @@ class InstallReleaseTest(unittest.TestCase):
         self.box.install()
         self.assertNotIn("compose exec", self.box.calls())
 
-    def test_M7_AC5_rolls_back_when_the_new_release_fails(self) -> None:
+    def install_two(self, **env: str) -> tuple[Path, str, subprocess.CompletedProcess[str]]:
+        """Installs RELEASE, then a second release with [env]; returns the
+        first release directory, the second name, and its result."""
         self.box.upload()
         self.assertEqual(self.box.install().returncode, 0)
-        old = self.box.root / "releases" / RELEASE
         new_release = "0.1.1-0123456789ab"
         self.box.upload(release=new_release)
-        result = self.box.install(release=new_release, FAKE_UP_FAILS=new_release)
+        self.box.log.write_text("")
+        result = self.box.install(release=new_release, **env)
+        return self.box.root / "releases" / RELEASE, new_release, result
+
+    def test_M7_AC5_rolls_back_when_the_new_release_fails(self) -> None:
+        old, new_release, result = self.install_two(FAKE_UP_FAILS="0.1.1-")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(os.readlink(self.box.root / "current"), str(old))
         self.assertIn("rolled back", result.stderr)
+        self.assertEqual(self.box.calls().count("compose up"), 2)
+        self.assertIn(f"[cwd={old}]", self.box.calls())
+        self.assertFalse((self.box.root / "releases" / new_release).exists())
+
+    def test_M7_AC5_says_when_the_rollback_fails_too(self) -> None:
+        _, _, result = self.install_two(FAKE_UP_FAILS="releases/0.1.")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("failed too", result.stderr)
+
+    def test_M7_AC5_a_failed_backup_stops_the_install(self) -> None:
+        old, new_release, result = self.install_two(FAKE_PG_RUNNING="1", FAKE_DUMP_FAILS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(os.readlink(self.box.root / "current"), str(old))
+        self.assertNotIn("compose up", self.box.calls())
+        self.assertFalse((self.box.root / "releases" / new_release).exists())
+
+    def test_M7_AC5_a_failed_timer_install_keeps_the_old_release(self) -> None:
+        old, new_release, result = self.install_two(FAKE_SYSTEMCTL_FAILS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(os.readlink(self.box.root / "current"), str(old))
+        self.assertNotIn("compose up", self.box.calls())
+        self.assertFalse((self.box.root / "releases" / new_release).exists())
+
+    def test_M7_AC5_a_failed_install_can_be_retried(self) -> None:
+        self.box.upload()
+        result = self.box.install(FAKE_LOAD_FAILS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.box.root / "releases" / RELEASE).exists())
+        self.box.upload()
+        result = self.box.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_M7_AC5_replaces_a_stale_release_that_is_not_current(self) -> None:
+        stale = self.box.root / "releases" / RELEASE
+        stale.mkdir(parents=True)
+        (stale / "left-over").write_text("x")
+        self.box.upload()
+        result = self.box.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((stale / "left-over").exists())
+
+    def test_M7_AC5_a_first_release_that_fails_leaves_nothing_current(self) -> None:
+        self.box.upload()
+        result = self.box.install(FAKE_UP_FAILS=RELEASE)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(os.path.lexists(self.box.root / "current"))
+        self.assertFalse((self.box.root / "releases" / RELEASE).exists())
+
+    def test_M7_AC5_each_probe_has_a_time_limit(self) -> None:
+        self.box.upload()
+        self.box.install()
+        self.assertIn("--max-time 5", self.box.calls())
+
+    def test_M7_AC5_drops_the_image_archive_after_a_good_install(self) -> None:
+        self.box.upload()
+        self.assertEqual(self.box.install().returncode, 0)
+        self.assertFalse((self.box.root / "releases" / RELEASE / "image.tar.gz").exists())
 
     def test_M7_AC5_fails_when_the_api_never_answers(self) -> None:
         self.box.upload()
