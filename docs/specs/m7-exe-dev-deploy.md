@@ -81,21 +81,23 @@ password with `openssl rand -hex 32` into `shared/api-token` and
 `shared/db-password`, each with mode 600. It never writes either value to its
 output. A later install keeps both files. It writes `shared/postgres.env` and
 `shared/server.env` (mode 600) from them. Proof: script test that runs the script with fake `docker`,
-`openssl`, `sudo`, and `systemctl` commands, and the deploy output.
+`openssl`, `sudo`, `systemctl`, and `curl` commands, and the deploy output.
 
 **M7-AC5.** Given an upload, when `install-exe.sh` runs, then it loads the
 image archive and refuses to go on when the loaded image ID is not the ID in
-`release.json`. When Postgres already runs, it writes a `pg_dump` of the
-`atode` database to `shared/backups/before-<release>.sql.gz` first. Then it
+`release.json`. When Postgres already runs, it writes a backup of the `atode` database to
+`shared/backups/before-<release>.dump` first (M7-AC6). Then it
 points `current` at the release, runs `docker compose up`, and waits until
 the API answers on `127.0.0.1:8080`. When a step fails after the switch, it
 points `current` back at the previous release and starts it again. Proof:
 script test with fakes, and the deploy output.
 
 **M7-AC6.** Given an install, then a systemd timer `atode-backup.timer` runs
-`deploy/backup.sh` once a night. The script writes a gzipped `pg_dump` of the
-`atode` database to `shared/backups/nightly-<UTC date>.sql.gz` with mode 600,
-and keeps the 7 newest nightly files. Backups stay on the VM. Off-VM backups
+`deploy/backup.sh` once a night. The script writes a compressed
+custom-format `pg_dump` of the `atode` database (restore it with
+`pg_restore`) to `shared/backups/nightly-<UTC date>.dump` with mode 600, and
+keeps the 7 newest nightly files. It runs `pg_dump` with no pipe, so a failed
+dump fails the script and leaves no backup file. Backups stay on the VM. Off-VM backups
 are a follow-up. Proof: script test with fakes, and `systemctl list-timers`
 plus one manual run in the evidence.
 
