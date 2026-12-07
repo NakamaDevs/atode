@@ -1,5 +1,6 @@
-/// Starts a headed Chrome with the built extension for the M3-AC14
-/// agent-desktop acceptance (`scripts/acceptance_desktop.py` runs it).
+/// Starts a headed Chrome with the built extension for the agent-desktop
+/// acceptance: M3-AC14 (`scripts/acceptance_desktop.py`) and, with
+/// `--server`, M5-AC10 (`scripts/acceptance_desktop_sync.py`).
 ///
 /// It uses a fresh temporary profile, so no real profile changes. It serves
 /// `/article` (with a link to `/linked`), opens it, and writes the extension
@@ -7,13 +8,20 @@
 /// `READY <extension id> <article url>` once the page is open, and quits when
 /// `<state dir>/stop` exists.
 ///
-///     dart run acceptance/desktop_session.dart <state dir>
+/// With `--server`, it also starts the real Atode server on a fresh database
+/// (see `lib/atode_server_harness.dart`), writes its URL and token to
+/// `<state dir>/server.json`, and writes the urls the server holds to
+/// `<state dir>/server-links.json` every second. The token is random for
+/// each run; the state dir is not part of the released evidence.
+///
+///     dart run acceptance/desktop_session.dart [--server] <state dir>
 library;
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:atode_e2e/atode_server_harness.dart';
 import 'package:path/path.dart' as p;
 import 'package:puppeteer/protocol/target.dart' show TargetInfo;
 import 'package:puppeteer/puppeteer.dart';
@@ -21,14 +29,28 @@ import 'package:puppeteer/puppeteer.dart';
 const storageKey = 'atode.links.v1';
 
 Future<void> main(List<String> args) async {
-  if (args.length != 1) {
+  final withServer = args.contains('--server');
+  final rest = [
+    for (final a in args)
+      if (a != '--server') a,
+  ];
+  if (rest.length != 1) {
     stderr.writeln(
-      'Usage: dart run acceptance/desktop_session.dart <state dir>',
+      'Usage: dart run acceptance/desktop_session.dart [--server] <state dir>',
     );
     exit(2);
   }
-  final state = Directory(args.single)..createSync(recursive: true);
+  final state = Directory(rest.single)..createSync(recursive: true);
   final root = p.normalize(p.join(Directory.current.path, '..'));
+  AtodeServerHarness? atode;
+  if (withServer) {
+    atode = AtodeServerHarness(root);
+    await atode.setUp();
+    await atode.start();
+    File(
+      p.join(state.path, 'server.json'),
+    ).writeAsStringSync(jsonEncode({'url': atode.url, 'token': atode.token}));
+  }
   final build = p.join(root, 'apps', 'chrome_extension', 'build');
   final profile = Directory.systemTemp.createTempSync('atode-desktop-');
 
@@ -85,11 +107,20 @@ Future<void> main(List<String> args) async {
         // The worker may be stopped or restarting. Try again next round.
         stderr.writeln('storage read skipped: $error');
       }
+      if (atode != null) {
+        try {
+          File(p.join(state.path, 'server-links.json'))
+              .writeAsStringSync(jsonEncode(await atode.serverUrls()));
+        } on Object catch (error) {
+          stderr.writeln('server read skipped: $error');
+        }
+      }
       await Future<void>.delayed(const Duration(seconds: 1));
     }
   } finally {
     await browser.close();
     await server.close(force: true);
+    await atode?.tearDown();
     profile.deleteSync(recursive: true);
   }
 }
