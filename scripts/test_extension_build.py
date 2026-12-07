@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -38,6 +40,15 @@ class PubspecVersionTest(unittest.TestCase):
     def test_missing_version_fails(self) -> None:
         with self.assertRaises(SystemExit):
             eb.pubspec_version("name: x\n")
+
+
+class VersionCommandTest(unittest.TestCase):
+    def test_prints_the_pubspec_version_for_the_tag_check(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = eb.main(["version"])
+        self.assertEqual(status, 0)
+        self.assertEqual(out.getvalue().strip(), eb.pubspec_version((eb.APP / "pubspec.yaml").read_text()))
 
 
 class InlineScriptsTest(unittest.TestCase):
