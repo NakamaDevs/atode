@@ -1,0 +1,100 @@
+# M3 spec: Chrome extension that saves locally
+
+Issue: [#1](https://github.com/NakamaDevs/atode/issues/1). Plan:
+[M3](../plans/2026-12-07-chrome-extension.md#m3-extension-that-saves-locally-release-v010).
+Release: `chrome-extension-v0.1.0`.
+
+The extension lives in `apps/chrome_extension`. It is Dart only: the service
+worker compiles with dart2js, and the popup is Jaspr in client mode. Links stay
+in `chrome.storage.local`. There is no server and no sync in M3.
+
+Each criterion names its proof. A test proves a criterion when its name starts
+with the criterion ID. The local E2E (`mise run e2e`, puppeteer 3.29.0 with the
+local Chrome) and the agent-desktop v1.3.1 acceptance on macOS prove the
+criteria that need a real browser. They run locally only, not in `verify` or
+CI.
+
+## Storage
+
+The store logic sits on a small `StorageArea` interface (`get` and `set` of
+JSON values for one key). The extension adapts `chrome.storage.local` to it.
+Unit tests use an in-memory area that waits before each read and write, the
+way `chrome.storage.local` does.
+
+**M3-AC1.** Given `ChromeStorageLinkStore` over the waiting in-memory area,
+when the M2 `linkStoreContract` suite runs, then every test passes (M2-AC1 to
+M2-AC10 and M2-AC13). Proof: unit test.
+
+**M3-AC2.** Given a store that saved links, when a new store opens the same
+area (as after a service worker restart), then it lists the same links. All
+links live under one key, `atode.links.v1`, as a map from normalized url to
+`Link.toJson`. Proof: unit test.
+
+**M3-AC3.** Given stored data with an entry that `Link.fromJson` rejects, when
+the store lists links, then it leaves that entry out, and a later write keeps
+the entry unchanged. Given a stored value that is not a JSON object, then every
+method throws `FormatException` and the store writes nothing. Proof: unit test.
+
+## Service worker
+
+**M3-AC4.** Given an `http` or `https` tab, when the user clicks the toolbar
+button, then the worker saves the tab url and title with source
+`chromeExtension`, and the badge on that tab shows `✓` for a new link or `=`
+for a link that was already saved. Proof: E2E through the save hook (M3-AC8),
+and agent-desktop for the real click.
+
+**M3-AC5.** Given any page, when the user picks "Save to Atode" from the
+context menu, then the worker saves the page, as in M3-AC4. On a link, it saves
+the link url with an empty title. Proof: unit test of the save logic, and
+agent-desktop for the real menu.
+
+**M3-AC6.** Given a tab whose url is not `http` or `https` (for example
+`chrome://extensions`), when the user saves it, then nothing is stored and the
+badge shows `!`. Proof: unit test of the save logic, and E2E.
+
+**M3-AC7.** Given the worker stopped while idle, when an action or menu event
+comes, then Chrome restarts it and the save works. The worker registers every
+listener synchronously at the start of `main()`. Proof: E2E stops the worker
+through the Chrome DevTools Protocol, then saves again.
+
+**M3-AC8.** The worker sets `globalThis.atodeSaveTab(tabId)` to the same
+handler the toolbar button uses. Only code inside the worker can call it. The
+E2E uses it, because puppeteer cannot click the native toolbar. Proof: E2E.
+
+## Popup
+
+**M3-AC9.** Given saved links, when the user opens the popup, then it lists
+unarchived links newest first. Each row shows the title (or the url when the
+title is empty) and the host. With no links, it says "No links saved yet."
+Proof: E2E.
+
+**M3-AC10.** Given a row in the popup, when the user picks open, mark read (or
+mark unread), archive, or delete, then the extension opens the url in a new
+tab, toggles `readAt`, hides the link from the list, or removes it from
+storage. Nothing asks for confirmation. Proof: E2E.
+
+## Build and package
+
+**M3-AC11.** Given the sources, when `mise run extension:build` runs, then
+`apps/chrome_extension/build/` holds `manifest.json`, the compiled worker, and
+the popup files. The manifest is MV3 with version `0.1.0`, permissions exactly
+`storage`, `contextMenus`, and `activeTab`, and no host permissions. No HTML
+file has an inline script, because the MV3 policy blocks it. Proof: a build
+check script and E2E (Chrome loads it).
+
+**M3-AC12.** Given a build, when `mise run extension:zip` runs, then
+`atode-chrome-extension-0.1.0.zip` holds the build files at its root. Proof:
+the build check script.
+
+## End to end
+
+**M3-AC13.** Given a fresh Chrome profile with the built extension loaded,
+when the E2E saves a real local page twice through the worker and opens the
+popup, then the popup shows exactly one entry for that page. Proof: E2E.
+
+**M3-AC14.** Given macOS and agent-desktop v1.3.1, when the acceptance script
+clicks the toolbar button, uses the context menu, and opens the popup, then
+each step shows the expected result. Proof: saved snapshots and screenshots.
+
+**M3-AC15.** Given the extension Dart tests, when `mise run verify` runs, then
+they pass. Proof: the verify output.
