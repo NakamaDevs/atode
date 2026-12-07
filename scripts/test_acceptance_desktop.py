@@ -1,0 +1,63 @@
+"""Tests for scripts/acceptance_desktop.py. Run with `mise run scripts:test`."""
+
+from __future__ import annotations
+
+import unittest
+
+import acceptance_desktop as ad
+
+# The shape of an agent-desktop 1.3.1 snapshot tree, cut down.
+POPUP = {
+    "role": "window",
+    "children": [
+        {"role": "statictext", "name": "Already saved.", "value": "Already saved."},
+        {
+            "role": "list",
+            "ref_id": "@s:e1",
+            "children": [
+                {"role": "statictext", "name": "http://x/linked", "value": "http://x/linked"},
+                {"role": "button", "name": "Mark read", "ref_id": "@s:e3"},
+                {"role": "statictext", "name": "Article", "value": "Article"},
+                {"role": "button", "name": "Mark read", "ref_id": "@s:e7"},
+            ],
+        },
+    ],
+}
+
+
+class TreeTest(unittest.TestCase):
+    def test_find_ref_returns_the_first_match_in_document_order(self) -> None:
+        self.assertEqual(ad.find_ref(POPUP, "button", "Mark read"), "@s:e3")
+
+    def test_find_ref_needs_role_and_name(self) -> None:
+        self.assertIsNone(ad.find_ref(POPUP, "link", "Mark read"))
+        self.assertIsNone(ad.find_ref(POPUP, "button", "Archive"))
+
+    def test_find_ref_matches_a_name_that_starts_with_the_text(self) -> None:
+        # Chrome names the toolbar button "Save to Atode\nWants access to this site".
+        tree = {"role": "combobox", "name": "Save to Atode\nWants access", "ref_id": "@s:e7"}
+        self.assertEqual(ad.find_ref(tree, "combobox", "Save to Atode"), "@s:e7")
+
+    def test_find_refs_returns_all_matches(self) -> None:
+        self.assertEqual(ad.find_refs(POPUP, "button", "Mark read"), ["@s:e3", "@s:e7"])
+
+    def test_texts_lists_the_static_text_in_order(self) -> None:
+        self.assertEqual(ad.texts(POPUP), ["Already saved.", "http://x/linked", "Article"])
+
+
+class PopupWindowTest(unittest.TestCase):
+    WINDOWS = [
+        {"id": "w-1", "pid": 7, "title": "Atode desktop article", "bounds": {"width": 1100.0}},
+        {"id": "w-2", "pid": 9, "title": "Google Chrome", "bounds": {"width": 374.0}},
+        {"id": "w-3", "pid": 7, "title": "Google Chrome", "bounds": {"width": 374.0}},
+    ]
+
+    def test_picks_the_small_untitled_window_of_the_test_chrome(self) -> None:
+        self.assertEqual(ad.popup_window(self.WINDOWS, 7), "w-3")
+
+    def test_no_popup_window(self) -> None:
+        self.assertIsNone(ad.popup_window(self.WINDOWS[:2], 7))
+
+
+if __name__ == "__main__":
+    unittest.main()
