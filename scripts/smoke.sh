@@ -1,0 +1,105 @@
+#!/bin/sh
+# Smoke-check the deployed Atode server (M7-AC9, M7-AC10).
+#
+# Calls the public API: `list` with no token and with a wrong token must be
+# refused (401); `save` with the token must work, and `list` must then hold
+# the saved link. The token comes over ssh into a variable and a mode-600
+# header file, and is never printed. The smoke link
+# (https://atode-smoke.example/<time>) is deleted from the database
+# afterwards, so it does not reach the owner's extension. A client that
+# syncs during the run can still get it.
+#
+# Last, it checks that no file in the evidence directory holds the token.
+# The output goes to stdout and to <evidence>/smoke-output.txt.
+#
+# ATODE_SMOKE_URL (default https://atode-hdd.exe.xyz), ATODE_DEPLOY_HOST
+# (default atode-hdd.exe.xyz), and ATODE_EVIDENCE_DIR (default
+# build/evidence) exist for the tests.
+set -eu
+umask 077
+cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+url=${ATODE_SMOKE_URL:-https://atode-hdd.exe.xyz}
+host=${ATODE_DEPLOY_HOST:-atode-hdd.exe.xyz}
+evidence=${ATODE_EVIDENCE_DIR:-build/evidence}
+mkdir -p "$evidence"
+out=$evidence/smoke-output.txt
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+: >"$out"
+failed=0
+
+say() {
+  printf '%s\n' "$*" | tee -a "$out"
+}
+check() { # check <ok?> <text>
+  if [ "$1" = yes ]; then say "PASS $2"; else say "FAIL $2"; failed=1; fi
+}
+
+token=$(ssh "$host" cat atode/shared/api-token)
+case $token in
+  ????????????????????????????????*) ;;
+  *) echo "smoke.sh: could not read the API token from $host." >&2; exit 1 ;;
+esac
+printf 'Authorization: Bearer %s\n' "$token" >"$work/good"
+printf 'Authorization: Bearer %s\n' "not-the-token-but-long-enough-0123456789" >"$work/wrong"
+printf 'X-Atode-Smoke: 1\n' >"$work/none"
+
+call() { # call <header file> <json body>; prints the HTTP code, body in $work/body
+  curl --silent --show-error --output "$work/body" --write-out '%{http_code}' \
+    --header "@$work/$1" --header 'Content-Type: application/json' \
+    --data "$2" "$url/link" || true
+}
+
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+smoke_url="https://atode-smoke.example/$stamp"
+now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+
+say "Atode smoke check of $url, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+list='{"cursor":null,"limit":500,"method":"list"}'
+
+code=$(call none "$list")
+[ "$code" = 401 ] && ok=yes || ok=no
+check "$ok" "list with no token is refused ($code)"
+
+code=$(call wrong "$list")
+[ "$code" = 401 ] && ok=yes || ok=no
+check "$ok" "list with a wrong token is refused ($code)"
+
+save='{"links":[{"url":"'$smoke_url'","normalizedUrl":"'$smoke_url'","title":"Atode smoke check","savedAt":"'$now'","tags":[],"favorite":false,"source":"manual"}],"method":"save"}'
+code=$(call good "$save")
+[ "$code" = 200 ] && grep -q "\"url\":\"$smoke_url\"" "$work/body" && ok=yes || ok=no
+check "$ok" "save with the token works ($code)"
+
+# Page through list until the smoke link shows or no page follows.
+found=no
+cursor=null
+pages=0
+while [ "$pages" -lt 50 ]; do
+  pages=$((pages + 1))
+  code=$(call good '{"cursor":'"$cursor"',"limit":500,"method":"list"}')
+  [ "$code" = 200 ] || break
+  if grep -q "\"url\":\"$smoke_url\"" "$work/body"; then found=yes; break; fi
+  grep -q '"hasMore":true' "$work/body" || break
+  cursor='"'$(sed -n 's/.*"cursor":"\([^"]*\)".*/\1/p' "$work/body")'"'
+done
+check "$found" "list with the token holds the saved link"
+
+# Remove the smoke link. The pattern holds only the fixed smoke prefix.
+# shellcheck disable=SC2029 # expanded here on purpose; no secret in it.
+if ssh "$host" "cd atode/current && docker compose exec -T postgres psql --username atode --dbname atode --quiet --command \"DELETE FROM link WHERE url LIKE 'https://atode-smoke.example/%'\"" >/dev/null; then
+  say "INFO the smoke link is deleted from the database"
+else
+  say "WARN could not delete the smoke link; delete https://atode-smoke.example/ rows by hand"
+fi
+
+leaks=$(grep -rlF -- "$token" "$evidence" 2>/dev/null || true)
+unset token
+if [ -z "$leaks" ]; then
+  check yes "no evidence file holds the token"
+else
+  check no "an evidence file holds the token: $(printf '%s\n' "$leaks" | sed 's|.*/||' | tr '\n' ' ' | sed 's/ $//')"
+fi
+
+if [ "$failed" -eq 0 ]; then say "Smoke check passed."; else say "Smoke check failed."; fi
+exit "$failed"
