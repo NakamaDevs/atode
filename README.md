@@ -14,8 +14,9 @@ You capture a link, and you read it later on any device.
 Everything is Dart. Shared code lives in pure-Dart packages under `packages/`.
 The apps under `apps/` use them.
 
-## Work
+## Contributing
 
-- Linear: project Atode (P-APP-63) in team APP.
-- Delivery route: `solo`. See `AGENTS.md`.
-- Run `mise run git-hooks:install` once, then `mise run verify` before you push.
+Atode is open source under the MIT license. Work is tracked in
+[GitHub issues](https://github.com/NakamaDevs/atode/issues).
+
+Run `mise run git-hooks:install` once, then `mise run verify` before you push.
