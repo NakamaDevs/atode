@@ -38,6 +38,15 @@ VERSION = "1.3.1"
 TITLE = "Atode desktop article"
 
 
+# M6-AC7: screenshots of the icon in the toolbar and in the context menu.
+ICON_SHOTS = ("00-toolbar-icon.png", "02-context-menu.png")
+
+
+def missing_shots(evidence: Path) -> list[str]:
+    """The icon screenshots that are not in [evidence]."""
+    return [name for name in ICON_SHOTS if not (evidence / name).is_file()]
+
+
 def _walk(tree: dict[str, Any]):
     yield tree
     for child in tree.get("children", []):
@@ -147,6 +156,8 @@ def steps(run: Run, state: Path, article: str) -> None:
         run.ad("screenshot", "--window-id", window, str(EVIDENCE / f"{shot}.png"))
         return {"popup": popup, "tree": snapshot["data"]["tree"]}
 
+    # M6-AC7: the Atode icon in the toolbar before the first save.
+    run.ad("screenshot", "--window-id", window, str(EVIDENCE / ICON_SHOTS[0]))
     first = toolbar_click("01-save")
     run.check('the popup says "Saved."', "Saved." in texts(first["tree"]))
     saved = wait_for(lambda: article in storage(state))
@@ -192,6 +203,7 @@ def steps(run: Run, state: Path, article: str) -> None:
     run.check('the row now offers "Mark unread"', find_ref(after["data"]["tree"], "button", "Mark unread") is not None)
     run.ad("screenshot", "--window-id", window, str(EVIDENCE / "04-marked-read.png"))
     (EVIDENCE / "storage.json").write_text(json.dumps(storage(state), indent=2), encoding="utf-8")
+    run.check("the evidence has the icon screenshots", not missing_shots(EVIDENCE))
 
 
 def main() -> int:

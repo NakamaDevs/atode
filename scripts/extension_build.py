@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import zipfile
@@ -74,8 +75,53 @@ def inline_scripts(html: str) -> list[str]:
     return _scan(html).inline
 
 
+ICON_SIZES = (16, 32, 48, 128)
+
+
+def png_info(data: bytes) -> tuple[int, int, int] | None:
+    """Width, height, and color type of a PNG, or None when [data] is not one."""
+    if len(data) < 33 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        return None
+    width, height = struct.unpack(">II", data[16:24])
+    return width, height, data[25]
+
+
+def contrast(first: str, second: str) -> float:
+    """The WCAG 2 contrast ratio of two #RRGGBB colors (M6-AC5)."""
+
+    def luminance(color: str) -> float:
+        channels = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    light, dark = sorted((luminance(first), luminance(second)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def check_icons(build: Path, manifest: dict) -> list[str]:
+    """Return the M6-AC4 problems of the icons that [manifest] names."""
+    errors: list[str] = []
+    wanted = sorted(str(size) for size in ICON_SIZES)
+    places = {"icons": manifest.get("icons"), "action.default_icon": manifest.get("action", {}).get("default_icon")}
+    for key, icons in places.items():
+        if not isinstance(icons, dict) or sorted(icons) != wanted:
+            errors.append(f"{key} must name exactly the sizes {', '.join(wanted)}.")
+    named = {size: path for icons in places.values() if isinstance(icons, dict) for size, path in icons.items()}
+    for size, name in sorted(named.items()):
+        path = build / name
+        if not path.is_file():
+            errors.append(f"The manifest names {name}, which is not in the build.")
+            continue
+        info = png_info(path.read_bytes())
+        if info is None:
+            errors.append(f"{name} is not a PNG.")
+        elif size.isdigit() and info[:2] != (int(size), int(size)):
+            errors.append(f"{name} is {info[0]}x{info[1]}, not {size}x{size}.")
+    return errors
+
+
 def check_build(build: Path, version: str) -> list[str]:
-    """Return the M3-AC11 and M5-AC8 problems of the build in [build]; empty means good."""
+    """Return the M3-AC11, M5-AC8, and M6-AC4 problems of the build in [build]; empty means good."""
     manifest_file = build / "manifest.json"
     if not manifest_file.is_file():
         return [f"{manifest_file} does not exist. Run the build first."]
@@ -102,6 +148,7 @@ def check_build(build: Path, version: str) -> list[str]:
     for name in filter(None, named):
         if not (build / name).is_file():
             errors.append(f"The manifest names {name}, which is not in the build.")
+    errors.extend(check_icons(build, manifest))
     for page in sorted(build.rglob("*.html")):
         scan = _scan(page.read_text(encoding="utf-8"))
         relative = page.relative_to(build)
