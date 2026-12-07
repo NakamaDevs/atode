@@ -23,4 +23,11 @@ final class FakeStorageArea implements StorageArea {
     values[key] = jsonEncode(value);
     writes++;
   }
+
+  @override
+  Future<void> remove(String key) async {
+    await Future<void>.delayed(Duration.zero);
+    values.remove(key);
+    writes++;
+  }
 }

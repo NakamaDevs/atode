@@ -110,6 +110,17 @@ class CheckBuildTest(unittest.TestCase):
             errors = eb.check_build(build, "0.1.0")
         self.assertEqual(len([e for e in errors if "leftover" in e]), 2, errors)
 
+    def test_m5_ac8_the_options_page_must_exist(self) -> None:
+        manifest = {**MANIFEST, "options_ui": {"page": "options.html", "open_in_tab": True}}
+        errors = self.check(manifest=manifest)
+        self.assertTrue(any("options.html" in e for e in errors), errors)
+
+    def test_m5_ac8_the_options_page_must_open_in_a_tab(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = {**MANIFEST, "options_ui": {"page": "index.html"}}
+            errors = eb.check_build(make_build(Path(tmp), manifest=manifest), "0.1.0")
+        self.assertTrue(any("open_in_tab" in e for e in errors), errors)
+
     def test_missing_build_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             errors = eb.check_build(Path(tmp) / "nothing", "0.1.0")

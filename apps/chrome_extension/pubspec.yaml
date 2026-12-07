@@ -8,6 +8,7 @@ environment:
   sdk: ^3.14.1
 
 dependencies:
+  atode_client: any
   atode_core: any
   atode_sync: any
   jaspr: 0.23.5

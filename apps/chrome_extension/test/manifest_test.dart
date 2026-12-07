@@ -23,7 +23,6 @@ void main() {
     test('M3-AC11: is Manifest V3 with the pubspec version', () {
       expect(manifest['manifest_version'], 3);
       expect(manifest['version'], pubspecVersion());
-      expect(pubspecVersion(), '0.1.0');
       expect(manifest['name'], 'Atode');
     });
 
@@ -44,6 +43,15 @@ void main() {
       ]) {
         expect(manifest.containsKey(key), isFalse, reason: key);
       }
+    });
+
+    test('M5-AC8: has version 0.2.0 and an options page in a tab', () {
+      expect(pubspecVersion(), '0.2.0');
+      expect(manifest['options_ui'], {
+        'page': 'options.html',
+        'open_in_tab': true,
+      });
+      expect(File('web/options.html').existsSync(), isTrue);
     });
 
     test('M3-AC11: points at the compiled worker and the popup', () {
