@@ -1,6 +1,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
+
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_server/src/generated/protocol.dart';
 import 'package:atode_server/src/links/link_mapping.dart';
@@ -199,6 +201,21 @@ void main() {
       expect((await list(null, 1)).links, isEmpty);
       expect((await list(null, 500)).links, isEmpty);
     });
+
+    test(
+      'M4-AC11: list refuses a well-formed cursor it never issued',
+      () async {
+        await save([link('a')]);
+        final issued = await list(null, 10);
+        String cursorFor(int id) =>
+            base64Url.encode(utf8.encode('link:$id')).replaceAll('=', '');
+        await expectLater(
+          list(cursorFor(1000000000000000), 10),
+          throwsA(isA<InvalidListRequest>()),
+        );
+        expect((await list(issued.cursor, 10)).links, isEmpty);
+      },
+    );
   });
 
   withServerpod(

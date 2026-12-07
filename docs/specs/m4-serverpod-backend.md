@@ -100,8 +100,10 @@ it, then we get only the links stored after that page. With nothing new, we
 get no links, the same cursor, and `hasMore` false. Proof: test.
 
 **M4-AC11.** Given a limit below 1 or above 500, or a cursor that `list` did
-not make, when we call `list`, then it throws `InvalidListRequest`. Proof:
-test.
+not make, when we call `list`, then it throws `InvalidListRequest`. A cursor
+that is well formed but points past the last id the table has given out (a
+forged cursor, or one from a database that was reset) is also refused, so a
+client does not take it for "nothing new". Proof: test.
 
 ## API token
 
