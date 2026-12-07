@@ -42,7 +42,7 @@ Each milestone ends with `mise run verify` passing locally, a push to `main`,
 and green CI. Tick the box in this file in the same commit.
 
 ### M0. Toolchain
-- [ ] Pin Dart in `mise.toml` (latest stable that Serverpod 3.4.x and Jaspr
+- [x] Pin Dart in `mise.toml` (latest stable that Serverpod 3.4.x and Jaspr
       0.23.x accept) and update `mise.lock` for linux-x64 and macos-arm64.
 - [ ] Root `pubspec.yaml` as a pub workspace.
 - [ ] `mise run verify` runs `dart format --set-exit-if-changed`,

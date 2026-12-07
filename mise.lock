@@ -44,6 +44,19 @@ checksum = "sha256:54fe94f644b832dd08e8c3a5915efb3bfa862386d59fb27ca0792cb687a83
 url = "https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_windows_x64.zip"
 url_api = "https://api.github.com/repos/gitleaks/gitleaks/releases/assets/321137330"
 
+[[tools."http:dart"]]
+version = "3.14.1"
+backend = "http:dart"
+specifiers = ["3.14.1"]
+
+[tools."http:dart"."platforms.linux-x64"]
+checksum = "sha256:759bed01e0aeb50e1a0b0a19474ba5c80c6087ce1d37b3214e475c81a44430e8"
+url = "https://storage.googleapis.com/dart-archive/channels/stable/release/3.14.1/sdk/dartsdk-linux-x64-release.zip"
+
+[tools."http:dart"."platforms.macos-arm64"]
+checksum = "sha256:b670699f921bf307c3f2754b56349863ee9b2878661bcd446b50b90296e11311"
+url = "https://storage.googleapis.com/dart-archive/channels/stable/release/3.14.1/sdk/dartsdk-macos-arm64-release.zip"
+
 [[tools.prek]]
 version = "0.4.11"
 backend = "aqua:j178/prek"

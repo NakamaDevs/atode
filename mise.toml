@@ -9,6 +9,11 @@ run_auto_install = false
 
 [tools]
 actionlint = "1.7.12"
+# Dart SDK from Google's official archive. mise.lock holds the SHA-256 from
+# the .sha256sum file next to each zip, and mise verifies it on install.
+# Dart 3.14.2 (2026-12-01) is still inside the 7-day supply-chain quarantine,
+# so we pin 3.14.1. Serverpod 3.4.x and Jaspr 0.23.x both accept it.
+"http:dart[url=https://storage.googleapis.com/dart-archive/channels/stable/release/{{version}}/sdk/dartsdk-{{os()}}-{{arch()}}-release.zip,bin_path=dart-sdk/bin]" = "3.14.1"
 gitleaks = "8.30.0"
 prek = "0.4.11"
 python = "3.14.6"
