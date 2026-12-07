@@ -134,7 +134,7 @@ review and post the milestone comment with its evidence table.
       `gclid`, and similar), keep the rest of the query in a stable order.
 - [x] JSON round-trip.
 - [x] Tests first. They pass on the VM and in Chrome.
-- [ ] Local code review of M0 and M1, fixes committed, `verify` passes.
+- [x] Local code review of M0 and M1, fixes committed, `verify` passes.
 
 ### M2. `atode_sync`
 - [ ] Spec `docs/specs/m2-atode-sync.md`.

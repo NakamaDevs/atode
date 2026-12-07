@@ -15,6 +15,9 @@ validation and repair missing links without rewriting published history.
 
 ## Atode
 
+The rules in this section override the generic text above. Atode has no pull
+requests, no PR review threads, and no CODEOWNERS approval step.
+
 - The repository is public. CI runs on GitHub-hosted runners, not on the
   NakamaDevs self-hosted fleet. The owner decided this on 2026-12-07.
 - Atode is open source (MIT). Track work in public GitHub issues, not Linear.
@@ -29,9 +32,10 @@ validation and repair missing links without rewriting published history.
   check once per release. Don't watch CI after a push.
 - Code review is local at the end of each milestone. Fix the findings in
   commits. Never post review findings to GitHub.
-- Every mise task is thin. A command with more than one step goes in a shell
-  script under `scripts/`, and the task's `run` points at it (the
-  NakamaDevs/runner-fleet pattern). `mise run lint:shell` runs ShellCheck on
+- Every mise task is thin. A task that needs more than one shell command
+  points its `run` at a script under `scripts/` (the NakamaDevs/runner-fleet
+  pattern). A task may still list other mise tasks, as `verify` and `dart`
+  do. `mise run lint:shell` runs ShellCheck on
   every shell script, and `verify` runs it.
 - The Entire hooks in `.claude/settings.json` stay as `entire enable` wrote
   them. Entire finds the agent by those inline strings: when they called a
