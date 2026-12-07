@@ -43,9 +43,11 @@ final class WorkerCommands {
         case 'delete':
           final key = message['normalizedUrl'];
           if (key is! String) return _error('A delete needs normalizedUrl.');
-          return await store.delete(key)
-              ? {'ok': true}
-              : _error('No link for $key.');
+          return await _oneAtATime(
+            () async => await store.delete(key)
+                ? {'ok': true}
+                : _error('No link for $key.'),
+          );
         default:
           return _error('Unknown message type ${message['type']}.');
       }
@@ -54,16 +56,35 @@ final class WorkerCommands {
     }
   }
 
+  /// The end of the chain that runs changes and deletes one at a time.
+  Future<void> _tail = Future.value();
+
+  /// Runs [step] after every earlier change or delete has finished.
+  ///
+  /// The store queues each call, but not a find and its update together.
+  /// Without this chain an overlapping change could read a link before an
+  /// earlier one writes it, and its update would undo that write.
+  Future<Map<String, Object?>> _oneAtATime(
+    Future<Map<String, Object?>> Function() step,
+  ) {
+    final result = _tail.then((_) => step());
+    _tail = result.then((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  /// Finds, changes, and updates one link as one step.
   Future<Map<String, Object?>> _change(
     Map<dynamic, dynamic> message,
     Link Function(Link) change,
   ) async {
     final key = message['normalizedUrl'];
     if (key is! String) return _error('A change needs normalizedUrl.');
-    final link = await store.find(key);
-    if (link == null) return _error('No link for $key.');
-    await store.update(change(link));
-    return {'ok': true};
+    return _oneAtATime(() async {
+      final link = await store.find(key);
+      if (link == null) return _error('No link for $key.');
+      await store.update(change(link));
+      return {'ok': true};
+    });
   }
 
   static Map<String, Object?> _error(String text) => {'error': text};

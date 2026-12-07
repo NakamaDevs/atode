@@ -67,13 +67,17 @@ final class PopupController {
   /// Saves the toolbar tab when there is one, then loads the list.
   Future<void> start() async {
     String? notice;
-    final tab = await backend.toolbarTab();
-    if (tab != null) {
-      final reply = await backend.send({
-        'type': 'save',
-        'tab': {'id': tab.id, 'url': tab.url, 'title': tab.title},
-      });
-      notice = _notices[reply['outcome']] ?? _errorText(reply);
+    try {
+      final tab = await backend.toolbarTab();
+      if (tab != null) {
+        final reply = await backend.send({
+          'type': 'save',
+          'tab': {'id': tab.id, 'url': tab.url, 'title': tab.title},
+        });
+        notice = _notices[reply['outcome']] ?? _errorText(reply);
+      }
+    } on Object {
+      notice = _noAnswer;
     }
     await _reload(notice);
   }
@@ -88,23 +92,38 @@ final class PopupController {
   Future<void> delete(LinkRow row) => _change('delete', row);
 
   Future<void> _change(String type, LinkRow row) async {
-    final reply = await backend.send({
-      'type': type,
-      'normalizedUrl': row.normalizedUrl,
-    });
-    await _reload(reply.containsKey('error') ? _errorText(reply) : null);
+    String? notice;
+    try {
+      final reply = await backend.send({
+        'type': type,
+        'normalizedUrl': row.normalizedUrl,
+      });
+      if (reply.containsKey('error')) notice = _errorText(reply);
+    } on Object {
+      notice = _noAnswer;
+    }
+    await _reload(notice);
   }
 
+  /// Loads the list and shows [notice]. Never throws: an error shows as the
+  /// notice, so the popup always leaves "Loading…".
   Future<void> _reload(String? notice) async {
-    final links = await backend.recentLinks();
-    state = PopupState(
-      rows: List.unmodifiable(links.map(LinkRow.new)),
-      notice: notice,
-      loading: false,
-    );
+    try {
+      final links = await backend.recentLinks();
+      state = PopupState(
+        rows: List.unmodifiable(links.map(LinkRow.new)),
+        notice: notice,
+        loading: false,
+      );
+    } on Object {
+      state = PopupState(notice: _unreadable, loading: false);
+    }
     onChange?.call();
   }
 
+  static const _noAnswer = 'The extension did not answer.';
+  static const _unreadable = 'Could not read the saved links.';
+
   static String _errorText(Map<String, Object?> reply) =>
-      '${reply['error'] ?? 'The extension did not answer.'}';
+      '${reply['error'] ?? _noAnswer}';
 }

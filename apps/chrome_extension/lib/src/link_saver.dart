@@ -34,7 +34,14 @@ final class LinkSaver {
     required String? title,
   }) async {
     final outcome = await _save(url, title ?? '');
-    if (tabId != null) await badge.show(tabId, outcome.badgeText);
+    if (tabId != null) {
+      try {
+        await badge.show(tabId, outcome.badgeText);
+      } on Object {
+        // The badge is only a hint, and the tab may be gone. The save
+        // already has its outcome, so a badge error must not change it.
+      }
+    }
     return outcome;
   }
 
