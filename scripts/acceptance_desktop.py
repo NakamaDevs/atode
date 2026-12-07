@@ -2,6 +2,8 @@
 
     AGENT_DESKTOP=/path/to/agent-desktop python scripts/acceptance_desktop.py
 
+Without AGENT_DESKTOP, it uses agent-desktop from PATH.
+
 It needs a build (`mise run extension:build`), agent-desktop 1.3.1, and the
 macOS Accessibility and Screen Recording permissions for the terminal. It runs
 e2e/acceptance/desktop_session.dart, which starts a headed Chrome with a fresh

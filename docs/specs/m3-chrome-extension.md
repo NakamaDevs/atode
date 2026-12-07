@@ -82,7 +82,8 @@ gesture the worker cannot read a tab's url. Proof: E2E.
 **M3-AC9.** Given saved links, when the user opens the popup, then it lists
 unarchived links newest first. Each row shows the title (or the url when the
 title is empty) and the host. With no links, it says "No links saved yet."
-Proof: E2E.
+Proof: unit tests in `popup_controller_test.dart` (rows, labels, hosts), E2E
+(empty state, one row), and M3-AC14 (newest first in the real popup).
 
 **M3-AC10.** Given a row in the popup, when the user picks open, mark read (or
 mark unread), archive, or delete, then the extension opens the url in a new

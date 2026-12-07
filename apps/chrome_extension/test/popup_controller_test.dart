@@ -81,7 +81,7 @@ void main() {
       }
     });
 
-    test('M3-AC9: a popup opened as a page saves nothing', () async {
+    test('M3-AC4: a popup opened as a page saves nothing', () async {
       final backend = FakeBackend();
       final controller = PopupController(backend);
       await controller.start();

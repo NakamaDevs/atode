@@ -152,9 +152,10 @@ review and post the milestone comment with its evidence table.
       one entry after two saves.
 - [x] `apps/chrome_extension` with `manifest.json` (MV3, `action`,
       `contextMenus`, `storage`, `tabs`/`activeTab`).
-- [x] `web/background.dart`: action click and a "Save to Atode" context menu
-      save the tab through a `chrome.storage.local` implementation of
-      `LinkStore`. Show a badge on success.
+- [x] `web/background.dart`: the toolbar click opens the popup, which asks the
+      worker to save the tab, and a "Save to Atode" context menu saves through
+      the worker. The worker writes through a `chrome.storage.local`
+      implementation of `LinkStore` and shows a badge.
 - [x] Jaspr popup in client mode: recent links, open, mark read, archive,
       delete.
 - [x] `mise run extension:build` writes `apps/chrome_extension/build/` and

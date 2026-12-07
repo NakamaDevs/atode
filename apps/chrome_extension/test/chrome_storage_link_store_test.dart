@@ -17,7 +17,7 @@ Link link(String path) => Link.capture(
 );
 
 void main() {
-  group('ChromeStorageLinkStore M3-AC1:', () {
+  group('M3-AC1: ChromeStorageLinkStore', () {
     linkStoreContract(() async => ChromeStorageLinkStore(FakeStorageArea()));
   });
 

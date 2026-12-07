@@ -1,5 +1,5 @@
 /// Starts a headed Chrome with the built extension for the M3-AC14
-/// agent-desktop acceptance (`scripts/acceptance-desktop.py` runs it).
+/// agent-desktop acceptance (`scripts/acceptance_desktop.py` runs it).
 ///
 /// It uses a fresh temporary profile, so no real profile changes. It serves
 /// `/article` (with a link to `/linked`), opens it, and writes the extension
