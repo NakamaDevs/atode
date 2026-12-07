@@ -47,19 +47,22 @@ final class PullResult {
 /// Pulls pages from [backend] from [since] until no more pages follow.
 ///
 /// A link that comes in more than one page is kept once, as the later page
-/// has it. Throws [StateError] when a page says more follow but does not
-/// move the cursor, so a faulty backend cannot loop forever.
+/// has it. A last page may return the cursor it got: that is a pull with
+/// nothing new. Throws [StateError] when a page says more follow but returns
+/// a cursor the loop already saw, so a faulty backend cannot loop forever.
 Future<PullResult> pullAll(SyncBackend backend, {String? since}) async {
   final links = <String, Link>{};
+  final seen = <String?>{since};
   String? cursor = since;
   while (true) {
     final page = await backend.pull(cursor);
     for (final link in page.links) {
       links[link.normalizedUrl] = link;
     }
-    if (page.hasMore && page.cursor == cursor) {
+    if (page.hasMore && !seen.add(page.cursor)) {
       throw StateError(
-        'The backend says more pages follow, but the cursor stays $cursor.',
+        'The backend says more pages follow, but it returned cursor '
+        '${page.cursor} again.',
       );
     }
     cursor = page.cursor;
