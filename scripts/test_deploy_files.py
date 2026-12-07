@@ -58,10 +58,14 @@ class DockerfileTest(unittest.TestCase):
     def test_M7_AC1_the_only_base_is_glibc_dynamic_pinned_by_digest(self) -> None:
         bases = [args for instruction, args in dockerfile_instructions() if instruction == "FROM"]
         self.assertEqual(len(bases), 1, bases)
-        image = bases[0].split()[-1] if "--platform" in bases[0] else bases[0]
+        image = bases[0]
         self.assertTrue(image.startswith("cgr.dev/chainguard/glibc-dynamic@sha256:"), image)
         self.assertRegex(image, DIGEST)
-        self.assertIn("--platform=linux/amd64", bases[0])
+
+    def test_M7_AC1_the_image_build_targets_linux_amd64(self) -> None:
+        script = (ROOT / "scripts" / "server-image.sh").read_text(encoding="utf-8")
+        self.assertIn("--target-os linux --target-arch x64", script)
+        self.assertIn("docker build --platform linux/amd64 --file deploy/Dockerfile", script)
 
     def test_M7_AC1_copies_the_binary_config_migrations_and_protocol(self) -> None:
         copies = [args for instruction, args in dockerfile_instructions() if instruction == "COPY"]

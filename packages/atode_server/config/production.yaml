@@ -1,0 +1,30 @@
+# Production on the exe.dev VM atode-hdd (M7, issue #9). The server runs in
+# Docker Compose next to Postgres, whose service name is the database host.
+# The exe.dev proxy ends TLS for https://atode-hdd.exe.xyz and forwards to
+# port 8080 on the VM. Passwords come from the environment only:
+# SERVERPOD_DATABASE_PASSWORD and SERVERPOD_PASSWORD_atodeApiToken, written
+# by deploy/install-exe.sh into /home/exedev/atode/shared/server.env. Never
+# put a password or a token in this file: the repository is public.
+apiServer:
+  port: 8080
+  publicHost: atode-hdd.exe.xyz
+  publicPort: 443
+  publicScheme: https
+
+database:
+  host: postgres
+  port: 5432
+  name: atode
+  user: atode
+
+redis:
+  enabled: false
+  host: localhost
+  port: 6379
+
+maxRequestSize: 524288
+
+sessionLogs:
+  persistentEnabled: false
+  consoleEnabled: true
+  consoleLogFormat: json
