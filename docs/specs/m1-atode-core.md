@@ -7,7 +7,8 @@ Issue: [#1](https://github.com/NakamaDevs/atode/issues/1). Plan:
 share. It has no `dart:io`, `dart:html`, or Flutter imports. Its tests run on
 the VM and in Chrome.
 
-Each criterion has a test whose name starts with the criterion ID.
+Each criterion has a test whose name starts with the criterion ID. M1-AC23 is
+the exception: the `mise run verify` output proves it.
 
 The `Link` entity (M1-AC1 to M1-AC10) was built before the spec rule existed.
 Its tests were written first, but they were not committed red before the code.
@@ -53,7 +54,8 @@ are the same saved item.
 
 **M1-AC11.** Given a URL with upper-case letters in the scheme or host, when we
 normalize it, then the scheme and host are lower case and the path keeps its
-case.
+case. A Unicode host is lower-cased too: `BÜCHER.de` and `bücher.de` give one
+key.
 
 **M1-AC12.** Given `http://` with port 80 or `https://` with port 443, when we
 normalize it, then the port is gone. Any other port stays.
@@ -64,7 +66,8 @@ fragment is gone.
 **M1-AC14.** Given a URL with tracking parameters (any `utm_*`, `fbclid`,
 `gclid`, `dclid`, `gbraid`, `wbraid`, `msclkid`, `mc_cid`, `mc_eid`, `igshid`,
 `yclid`, `_hsenc`, `_hsmi`), when we normalize it, then those parameters are
-gone and the other parameters stay.
+gone and the other parameters stay. A parameter name that is not valid UTF-8
+(such as `a%FF`) stays as it is.
 
 **M1-AC15.** Given the same query parameters in a different order, when we
 normalize both URLs, then they give the same key. Parameters are sorted by
@@ -83,11 +86,19 @@ we normalize it, then it throws `FormatException`.
 `Link.capture`, then the link's `url` is the trimmed input and its
 `normalizedUrl` is `normalizeUrl(url)`.
 
+**M1-AC24.** Given a url or normalized url that is not an absolute `http` or
+`https` URL (for example `javascript:alert(1)`), when we build a link, call
+`copyWith`, or decode one from JSON, then it fails: `ArgumentError` from the
+constructor and `copyWith`, and `FormatException` from `Link.fromJson`. The
+link does not check that the normalized url equals `normalizeUrl(url)`, so a
+later change to the normalization rules does not break stored links.
+
 ## JSON
 
 **M1-AC20.** Given any link, when we encode it with `toJson` and decode the
 result with `Link.fromJson`, then we get an equal link. This holds after a
-round trip through a JSON string too.
+round trip through a JSON string too. Years outside 0000 to 9999 round-trip as
+well (Dart writes them with a sign and six digits, for example `+010000`).
 
 **M1-AC21.** Given a link, when we encode it, then times are ISO 8601 strings
 in UTC, the source is its name (for example `chromeExtension`), and unset
@@ -95,6 +106,8 @@ in UTC, the source is its name (for example `chromeExtension`), and unset
 
 **M1-AC22.** Given JSON with a missing or wrongly typed field, an unknown
 source, or a bad time, when we decode it, then it throws `FormatException`.
+Every field is required, including `readAt` and `archivedAt`, which may be
+null.
 
 ## Platforms
 
