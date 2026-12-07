@@ -16,6 +16,10 @@ final class ServerpodSyncBackend implements SyncBackend {
   /// The most links one `save` call takes on the server.
   static const maxSaveBatch = 100;
 
+  /// The most bytes of links one `save` call sends. The server refuses a
+  /// request over 512 KiB, and this leaves room for the rest of the request.
+  static const maxSaveBytes = 256 * 1024;
+
   /// The highest `limit` of the server's `list`.
   static const maxPageSize = 500;
 

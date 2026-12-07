@@ -137,7 +137,8 @@ store. Proof: test.
 **M4-AC15.** Given `ServerpodSyncBackend` in `atode_client` and a running
 server, when we `push` links and then `pullAll`, then we get every pushed link
 once, and the last cursor. A second `pullAll` from that cursor returns no
-links. `push` sends at most 100 links in each `save` call. Proof: test over
+links. `push` sends at most 100 links, and at most 256 KiB of encoded links,
+in each `save` call (the server refuses a request over 512 KiB). Proof: test over
 HTTP against the real server, and a unit test of the batching that runs on the
 VM and in Chrome.
 

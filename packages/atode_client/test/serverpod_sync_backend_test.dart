@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
@@ -54,6 +56,26 @@ void main() {
     fake.saves.clear();
     await ServerpodSyncBackend(fake).push(const []);
     expect(fake.saves, isEmpty);
+  });
+
+  test('M4-AC15: push also keeps each save call under 256 KiB', () async {
+    final long = 'x' * 3000;
+    final links = [
+      for (var i = 0; i < 100; i++)
+        Link.capture(
+          url: 'https://example.com/$i?q=$long',
+          title: long,
+          savedAt: DateTime.utc(2026, 12, 7),
+          source: LinkSource.chromeExtension,
+        ),
+    ];
+    await ServerpodSyncBackend(fake).push(links);
+    expect(fake.saves.length, greaterThan(1));
+    for (final batch in fake.saves) {
+      final bytes = utf8.encode(jsonEncode(batch)).length;
+      expect(bytes, lessThanOrEqualTo(ServerpodSyncBackend.maxSaveBytes));
+    }
+    expect([for (final s in fake.saves) ...s].length, 100);
   });
 
   test(
