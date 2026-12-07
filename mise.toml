@@ -60,6 +60,11 @@ description = "M3-AC14 on macOS: drive real Chrome UI with agent-desktop 1.3.1 (
 depends = ["extension:build"]
 run = "python scripts/acceptance_desktop.py"
 
+[tasks."acceptance:desktop:sync"]
+description = "M5-AC10 on macOS: options page and sync in real Chrome UI with agent-desktop 1.3.1 and the real server (local only)"
+depends = ["extension:build", "server:db:up"]
+run = "python scripts/acceptance_desktop_sync.py"
+
 [tasks.e2e]
 description = "Build the extension and run the local E2E checks (not in verify or CI)"
 run = "scripts/e2e.sh"

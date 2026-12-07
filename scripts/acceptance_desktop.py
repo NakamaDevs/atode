@@ -73,8 +73,9 @@ def popup_window(windows: list[dict[str, Any]], pid: int) -> str | None:
 
 
 class Run:
-    def __init__(self, binary: str, log: Path) -> None:
+    def __init__(self, binary: str, log: Path, evidence: Path = EVIDENCE) -> None:
         self.binary = binary
+        self.evidence = evidence
         self.log = log.open("w", encoding="utf-8")
 
     def note(self, text: str) -> None:
@@ -89,7 +90,7 @@ class Run:
         )
         reply = json.loads(result.stdout)
         if save:
-            (EVIDENCE / save).write_text(json.dumps(reply, indent=2), encoding="utf-8")
+            (self.evidence / save).write_text(json.dumps(reply, indent=2), encoding="utf-8")
         if ok and not reply.get("ok"):
             raise AssertionError(f"agent-desktop {' '.join(args)} failed: {reply.get('error')}")
         return reply

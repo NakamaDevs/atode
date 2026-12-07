@@ -111,8 +111,11 @@ The E2E uses its own database and a random token for each run. Proof: E2E.
 **M5-AC10.** Given macOS and agent-desktop v1.3.1, when the acceptance script
 opens the options page from the toolbar button's menu, enters the URL and
 token, clicks Save, and then saves a page with the toolbar button, then the
-page shows "Connected.", and the link reaches the server. Proof: the
-acceptance output, snapshots, and screenshots.
+page shows "Connected.", the popup shows "Saved." and "Synced at …", and the
+link reaches the server. Proof: `mise run acceptance:desktop:sync`
+(`scripts/acceptance_desktop_sync.py`), its step log, snapshots, and
+screenshots. The toolbar clicks are physical; Options, Save, and the menu
+item use the accessibility press, as in M3-AC14.
 
 **M5-AC11.** Given the extension Dart tests, when `mise run verify` runs, then
 they pass. Proof: the verify output.
