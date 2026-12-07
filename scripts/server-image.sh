@@ -36,6 +36,22 @@ cp "$server/lib/src/generated/protocol.yaml" "$context/lib/src/generated/protoco
 docker build --platform linux/amd64 --file deploy/Dockerfile --tag "$tag" "$context"
 image_id=$(docker image inspect --format '{{.Id}}' "$tag")
 
+# The server runs as a non-root user, so every directory under /app must be
+# open to others (x), and every file readable (r). Check the built image.
+container=$(docker create --platform linux/amd64 "$tag")
+listing=$(docker export "$container" | tar -tvf -)
+docker rm "$container" >/dev/null
+closed=$(printf '%s\n' "$listing" | awk '$NF ~ /^app\// && (($1 ~ /^d/ && substr($1, 10, 1) != "x") || substr($1, 8, 1) != "r") { print $1, $NF }')
+if [ -n "$closed" ]; then
+  echo "server-image.sh: these image paths cannot be entered or read by the non-root user:" >&2
+  printf '%s\n' "$closed" >&2
+  exit 1
+fi
+case $listing in
+  *app/config/production.yaml*) ;;
+  *) echo "server-image.sh: the image has no app/config/production.yaml." >&2; exit 1 ;;
+esac
+
 printf '%s\n' "$tag" >"$out/image-tag"
 printf '%s\n' "$image_id" >"$out/image-id"
 printf '%s\n' "$release" >"$out/release"

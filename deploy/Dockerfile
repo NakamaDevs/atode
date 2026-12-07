@@ -11,10 +11,15 @@ WORKDIR /app
 # Serverpod reads config/, migrations/, and lib/src/generated/protocol.yaml
 # relative to its working directory. config/passwords.yaml is left out on
 # purpose: production passwords come from the environment.
+#
+# Only the binary sets a mode. COPY --chmod also applies to the parent
+# directories it creates, and a 0644 config/ cannot be entered by the
+# non-root user. The other files keep the modes of the build context, and
+# scripts/server-image.sh checks the result.
 COPY --chown=0:0 --chmod=0755 atode_server /app/atode_server
-COPY --chown=0:0 --chmod=0644 config/production.yaml /app/config/production.yaml
+COPY --chown=0:0 config/production.yaml /app/config/production.yaml
 COPY --chown=0:0 migrations /app/migrations
-COPY --chown=0:0 --chmod=0644 lib/src/generated/protocol.yaml /app/lib/src/generated/protocol.yaml
+COPY --chown=0:0 lib/src/generated/protocol.yaml /app/lib/src/generated/protocol.yaml
 
 USER 65532:65532
 EXPOSE 8080
