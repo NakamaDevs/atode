@@ -10,3 +10,4 @@ export 'package:serverpod_client/serverpod_client.dart'
 export 'src/api_token_auth.dart';
 export 'src/protocol/client.dart';
 export 'src/protocol/protocol.dart';
+export 'src/serverpod_sync_backend.dart';
