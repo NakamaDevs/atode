@@ -1,0 +1,58 @@
+/// The Atode service worker, compiled with dart2js to background.dart.js.
+///
+/// Every listener is registered synchronously at the start of [main], so
+/// Chrome can restart the worker for any event. There is no await before the
+/// last listener.
+library;
+
+import 'package:atode_chrome_extension/atode_chrome_extension.dart';
+import 'package:atode_chrome_extension/src/chrome_api.dart';
+
+const _menuId = 'atode-save';
+
+void main() {
+  final local = ChromeLocalStorage();
+  final store = ChromeStorageLinkStore(local);
+  final syncer = LinkSyncer(
+    store: store,
+    settings: SyncSettingsStore(local),
+    state: SyncStateStore(local),
+    open: openServerpodBackend,
+  );
+  final saver = LinkSaver(
+    store,
+    ChromeBadge(),
+    onCreated: (link) => syncer.linkCreated(link.normalizedUrl),
+  );
+  final commands = WorkerCommands(
+    store,
+    saver,
+    settings: SettingsCommands(
+      SyncSettingsStore(local),
+      checkServerpod,
+      onChanged: syncer.settingsChanged,
+    ),
+    sync: syncer.requestSync,
+  );
+
+  createMenuOnInstall(_menuId, 'Save to Atode');
+  addMenuClickListener(_menuId, (click) {
+    saver.saveFromMenu(
+      tabId: click.tabId,
+      pageUrl: click.pageUrl,
+      pageTitle: click.tabTitle,
+      linkUrl: click.linkUrl,
+    );
+  });
+  addMessageListener(commands.handle);
+
+  // The same handler the popup's save message uses (M3-AC8).
+  exposeOnGlobal(
+    'atodeSaveTab',
+    (tab) => commands.handle({'type': 'save', 'tab': tab}),
+  );
+
+  // Every listener is in place. Sync once each time the worker starts
+  // (M5-AC6); a run without settings does nothing.
+  syncer.requestSync();
+}

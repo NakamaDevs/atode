@@ -1,0 +1,9 @@
+# Dart and pub
+.dart_tool/
+build/
+
+# Extension release archives
+*.zip
+
+# Python
+__pycache__/

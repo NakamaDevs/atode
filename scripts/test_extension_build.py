@@ -1,0 +1,284 @@
+"""Tests for scripts/extension_build.py. Run with `mise run scripts:test`."""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+import json
+import struct
+import tempfile
+import xml.etree.ElementTree as ET
+import zlib
+import unittest
+import zipfile
+from pathlib import Path
+
+import extension_build as eb
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = ROOT / "apps" / "chrome_extension"
+SIZES = (16, 32, 48, 128)
+ICONS = {str(size): f"icons/atode-{size}.png" for size in SIZES}
+MANIFEST = {
+    "manifest_version": 3,
+    "name": "Atode",
+    "version": "0.1.0",
+    "permissions": ["storage", "contextMenus", "activeTab"],
+    "background": {"service_worker": "background.dart.js"},
+    "icons": ICONS,
+    "action": {"default_popup": "index.html", "default_icon": ICONS},
+}
+
+
+def png(width: int, height: int, color_type: int = 6) -> bytes:
+    """A small valid PNG of [width] x [height] pixels."""
+    channels = {2: 3, 6: 4}[color_type]
+    rows = b"".join(b"\x00" + bytes(width * channels) for _ in range(height))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+PAGE = '<html><head><script src="popup.dart.js" defer></script></head><body></body></html>'
+
+
+def make_build(root: Path, manifest: dict | None = None, page: str = PAGE) -> Path:
+    build = root / "build"
+    build.mkdir()
+    (build / "manifest.json").write_text(json.dumps(manifest or MANIFEST))
+    (build / "index.html").write_text(page)
+    (build / "background.dart.js").write_text("//")
+    (build / "popup.dart.js").write_text("//")
+    (build / "icons").mkdir()
+    for size in SIZES:
+        (build / "icons" / f"atode-{size}.png").write_bytes(png(size, size))
+    return build
+
+
+class PubspecVersionTest(unittest.TestCase):
+    def test_reads_the_version_line(self) -> None:
+        self.assertEqual(eb.pubspec_version("name: x\nversion: 0.1.0\n"), "0.1.0")
+
+    def test_missing_version_fails(self) -> None:
+        with self.assertRaises(SystemExit):
+            eb.pubspec_version("name: x\n")
+
+
+class VersionCommandTest(unittest.TestCase):
+    def test_prints_the_pubspec_version_for_the_tag_check(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = eb.main(["version"])
+        self.assertEqual(status, 0)
+        self.assertEqual(out.getvalue().strip(), eb.pubspec_version((eb.APP / "pubspec.yaml").read_text()))
+
+
+class InlineScriptsTest(unittest.TestCase):
+    def test_external_script_is_fine(self) -> None:
+        self.assertEqual(eb.inline_scripts(PAGE), [])
+
+    def test_script_body_is_inline(self) -> None:
+        self.assertEqual(len(eb.inline_scripts("<script>go()</script>")), 1)
+
+    def test_event_handler_attribute_is_inline(self) -> None:
+        self.assertEqual(len(eb.inline_scripts('<body onload="go()"></body>')), 1)
+
+    def test_javascript_url_is_inline(self) -> None:
+        self.assertEqual(len(eb.inline_scripts('<a href="javascript:go()">x</a>')), 1)
+
+
+class CheckBuildTest(unittest.TestCase):
+    def check(self, **kwargs) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            return eb.check_build(make_build(Path(tmp), **kwargs), "0.1.0")
+
+    def test_m3_ac11_a_good_build_passes(self) -> None:
+        self.assertEqual(self.check(), [])
+
+    def test_m3_ac11_version_must_match_the_pubspec(self) -> None:
+        errors = self.check(manifest={**MANIFEST, "version": "0.2.0"})
+        self.assertTrue(any("version" in e for e in errors), errors)
+
+    def test_m3_ac11_manifest_must_be_v3(self) -> None:
+        errors = self.check(manifest={**MANIFEST, "manifest_version": 2})
+        self.assertTrue(any("manifest_version" in e for e in errors), errors)
+
+    def test_m3_ac11_permissions_must_be_exact(self) -> None:
+        errors = self.check(manifest={**MANIFEST, "permissions": [*MANIFEST["permissions"], "tabs"]})
+        self.assertTrue(any("permissions" in e for e in errors), errors)
+
+    def test_m3_ac11_no_host_permissions(self) -> None:
+        errors = self.check(manifest={**MANIFEST, "host_permissions": ["<all_urls>"]})
+        self.assertTrue(any("host_permissions" in e for e in errors), errors)
+
+    def test_m3_ac11_files_the_manifest_names_must_exist(self) -> None:
+        manifest = {**MANIFEST, "background": {"service_worker": "missing.js"}}
+        errors = self.check(manifest=manifest)
+        self.assertTrue(any("missing.js" in e for e in errors), errors)
+
+    def test_m3_ac11_scripts_a_page_loads_must_exist(self) -> None:
+        errors = self.check(page='<script src="gone.js"></script>')
+        self.assertTrue(any("gone.js" in e for e in errors), errors)
+
+    def test_m3_ac11_no_inline_script(self) -> None:
+        errors = self.check(page="<script>go()</script>")
+        self.assertTrue(any("inline" in e for e in errors), errors)
+
+    def test_m3_ac11_no_compiler_leftovers(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            build = make_build(Path(tmp))
+            (build / "popup.dart.js.map").write_text("{}")
+            (build / "popup.dart.js.deps").write_text("")
+            errors = eb.check_build(build, "0.1.0")
+        self.assertEqual(len([e for e in errors if "leftover" in e]), 2, errors)
+
+    def test_m5_ac8_the_options_page_must_exist(self) -> None:
+        manifest = {**MANIFEST, "options_ui": {"page": "options.html", "open_in_tab": True}}
+        errors = self.check(manifest=manifest)
+        self.assertTrue(any("options.html" in e for e in errors), errors)
+
+    def test_m5_ac8_the_options_page_must_open_in_a_tab(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = {**MANIFEST, "options_ui": {"page": "index.html"}}
+            errors = eb.check_build(make_build(Path(tmp), manifest=manifest), "0.1.0")
+        self.assertTrue(any("open_in_tab" in e for e in errors), errors)
+
+    def test_missing_build_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            errors = eb.check_build(Path(tmp) / "nothing", "0.1.0")
+        self.assertTrue(errors)
+
+
+class WriteZipTest(unittest.TestCase):
+    def test_m3_ac12_files_are_at_the_root_and_the_zip_is_repeatable(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            build = make_build(Path(tmp))
+            (build / "icons" / "a.png").write_bytes(b"png")
+            first, second = Path(tmp) / "a.zip", Path(tmp) / "b.zip"
+            eb.write_zip(build, first)
+            (build / "manifest.json").touch()
+            eb.write_zip(build, second)
+            with zipfile.ZipFile(first) as archive:
+                names = archive.namelist()
+            self.assertEqual(
+                names,
+                [
+                    "background.dart.js",
+                    "icons/a.png",
+                    "icons/atode-128.png",
+                    "icons/atode-16.png",
+                    "icons/atode-32.png",
+                    "icons/atode-48.png",
+                    "index.html",
+                    "manifest.json",
+                    "popup.dart.js",
+                ],
+            )
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+
+
+class IconBuildTest(unittest.TestCase):
+    def check(self, manifest: dict | None = None, change=None) -> list[str]:
+        with tempfile.TemporaryDirectory() as tmp:
+            build = make_build(Path(tmp), manifest)
+            if change:
+                change(build)
+            return eb.check_build(build, "0.1.0")
+
+    def test_m6_ac4_a_build_with_every_icon_passes(self) -> None:
+        self.assertEqual(self.check(), [])
+
+    def test_m6_ac4_icons_must_name_every_size(self) -> None:
+        manifest = {**MANIFEST, "icons": {k: v for k, v in ICONS.items() if k != "48"}}
+        self.assertTrue(any("icons" in e for e in self.check(manifest)))
+
+    def test_m6_ac4_action_default_icon_must_name_every_size(self) -> None:
+        manifest = {**MANIFEST, "action": {"default_popup": "index.html"}}
+        self.assertTrue(any("default_icon" in e for e in self.check(manifest)))
+
+    def test_m6_ac4_a_named_icon_must_exist(self) -> None:
+        errors = self.check(change=lambda b: (b / "icons" / "atode-32.png").unlink())
+        self.assertTrue(any("atode-32.png" in e for e in errors), errors)
+
+    def test_m6_ac4_a_named_icon_must_have_its_size(self) -> None:
+        errors = self.check(change=lambda b: (b / "icons" / "atode-16.png").write_bytes(png(32, 32)))
+        self.assertTrue(any("atode-16.png" in e and "32x32" in e for e in errors), errors)
+
+    def test_m6_ac4_a_named_icon_must_be_a_png(self) -> None:
+        errors = self.check(change=lambda b: (b / "icons" / "atode-48.png").write_text("not a png"))
+        self.assertTrue(any("atode-48.png" in e for e in errors), errors)
+
+    def test_m6_ac4_a_bad_icons_entry_is_not_hidden_by_default_icon(self) -> None:
+        manifest = {**MANIFEST, "icons": {**ICONS, "16": "icons/old-16.png"}}
+        errors = self.check(manifest)
+        self.assertTrue(any("old-16.png" in e for e in errors), errors)
+
+    def test_m6_ac4_each_size_maps_to_its_atode_png(self) -> None:
+        swapped = {**ICONS, "16": ICONS["32"], "32": ICONS["16"]}
+        manifest = {**MANIFEST, "action": {"default_popup": "index.html", "default_icon": swapped}}
+        errors = self.check(manifest)
+        self.assertTrue(any("action.default_icon" in e and "icons/atode-16.png" in e for e in errors), errors)
+
+    def test_m6_ac4_the_zip_holds_the_icons(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            build = make_build(Path(tmp))
+            archive = Path(tmp) / "a.zip"
+            eb.write_zip(build, archive)
+            names = zipfile.ZipFile(archive).namelist()
+        self.assertLessEqual(set(ICONS.values()), set(names))
+
+    def test_m6_ac4_the_manifest_names_every_size(self) -> None:
+        manifest = json.loads((APP / "web" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest.get("icons"), ICONS)
+        self.assertEqual(manifest["action"].get("default_icon"), ICONS)
+        self.assertEqual(manifest["version"], "0.3.0")
+
+
+class IconSourceTest(unittest.TestCase):
+    svg = APP / "icon" / "atode.svg"
+
+    def shapes(self) -> list[ET.Element]:
+        root = ET.parse(self.svg).getroot()
+        return [e for e in root.iter() if e is not root]
+
+    def test_m6_ac1_the_svg_is_the_only_source_and_has_only_solid_shapes(self) -> None:
+        sources = [p for p in APP.rglob("*.svg") if "build" not in p.relative_to(APP).parts]
+        self.assertEqual(sources, [self.svg])
+        root = ET.parse(self.svg).getroot()
+        self.assertEqual(root.get("viewBox"), "0 0 128 128")
+        for shape in self.shapes():
+            self.assertIn(shape.tag.split("}")[-1], {"rect", "path"})
+            self.assertRegex(shape.get("fill", ""), r"^#[0-9A-Fa-f]{6}$")
+
+    def test_m6_ac3_each_png_has_its_size_and_is_rgba(self) -> None:
+        for size in SIZES:
+            path = APP / "web" / "icons" / f"atode-{size}.png"
+            self.assertEqual(eb.png_info(path.read_bytes()), (size, size, 6), path.name)
+
+    def test_m6_ac3_the_recorded_hash_matches_the_svg(self) -> None:
+        recorded = (APP / "icon" / "atode.svg.sha256").read_text(encoding="utf-8").split()[0]
+        self.assertEqual(recorded, hashlib.sha256(self.svg.read_bytes()).hexdigest(), "Run mise run icons:build.")
+
+    def test_m6_ac5_the_icon_contrasts_on_light_and_dark_toolbars(self) -> None:
+        shapes = self.shapes()
+        self.assertEqual(sorted(shape.tag.split("}")[-1] for shape in shapes), ["path", "rect"])
+        fills = {shape.tag.split("}")[-1]: shape.get("fill") for shape in shapes}
+        tile, ribbon = fills["rect"], fills["path"]
+        self.assertGreaterEqual(eb.contrast(ribbon, tile), 4.5)
+        self.assertGreaterEqual(eb.contrast(tile, "#FFFFFF"), 4.5)
+        self.assertGreaterEqual(eb.contrast(tile, "#35363A"), 2.0)
+        self.assertGreaterEqual(eb.contrast(ribbon, "#35363A"), 10.0)
+
+    def test_contrast_matches_the_wcag_formula(self) -> None:
+        self.assertAlmostEqual(eb.contrast("#000000", "#FFFFFF"), 21.0)
+        self.assertAlmostEqual(eb.contrast("#777777", "#777777"), 1.0)
+
+    def test_png_info_refuses_other_data(self) -> None:
+        self.assertIsNone(eb.png_info(b"GIF89a"))
+        self.assertEqual(eb.png_info(png(3, 2, 2)), (3, 2, 2))
+
+
+if __name__ == "__main__":
+    unittest.main()

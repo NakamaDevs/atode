@@ -1,0 +1,9 @@
+body { margin: 0; font: 14px/1.5 system-ui, sans-serif; }
+.options { max-width: 480px; margin: 32px auto; padding: 0 16px; }
+h1 { font-size: 20px; margin: 0 0 8px; }
+label { display: block; margin: 16px 0 4px; font-weight: 600; }
+input { box-sizing: border-box; width: 100%; font: inherit; padding: 6px 8px; }
+.actions { display: flex; gap: 8px; margin-top: 16px; }
+button { font: inherit; padding: 4px 12px; cursor: pointer; }
+.notice { margin: 16px 0 0; padding: 8px; background: #eef4ff; border-radius: 4px; }
+.hint { color: #666; font-size: 12px; margin-top: 24px; }

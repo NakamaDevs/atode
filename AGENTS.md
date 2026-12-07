@@ -1,0 +1,52 @@
+# Repository agent guide
+
+Start with the local mirror of Kaicho engineering governance. Inspect the linked Linear issue, affected implementation, tests, CI, release path, and risk before editing. Follow research → plan → implement and work through a PR into protected `main`.
+
+Run the narrow changed-stack check, then `mise run verify`. Organization gates use the dependency-free `python scripts/nakama_governance.py` CLI so the same commands run on Windows, macOS, and Linux. Never place credentials in prompts, fixtures, logs, commits, or PR text. Run the staged and history secret scans, keep findings redacted, and revoke suspected leaks before history cleanup. Use the repository review skill on the final diff. Before merge, use `$resolve-pr-review-threads` to classify every unresolved finding, fix valid issues, reply with evidence, resolve addressed threads, verify none remain, and post a PR summary. Route approval through `.github/CODEOWNERS`; only the named lead administrator may bypass the review-only ruleset, and only in `pull_request` mode after all other gates pass.
+
+Use the team and project in `.nakama/repository.toml`, following Kaicho
+`governance/organization.md`. New branches use
+`<type>/<TEAM>-123-short-description` for people and agents. Documentation
+belongs to its owning team; DOC is reserved for future repurposing.
+
+For v2.1, use Kaicho delivery profiles: solo work does not require a PR.
+Every delivered commit includes a Linear reference in its body. Record actual
+validation and repair missing links without rewriting published history.
+
+## Atode
+
+The rules in this section override the generic text above. Atode has no pull
+requests, no PR review threads, and no CODEOWNERS approval step.
+
+- The repository is public. CI runs on GitHub-hosted runners, not on the
+  NakamaDevs self-hosted fleet. The owner decided this on 2026-12-07.
+- Atode is open source (MIT). Track work in public GitHub issues, not Linear.
+  Put `Refs #123` or `Fixes #123` in the commit body. The Linear team and
+  project in `.nakama/` stay only because the governance scripts require them.
+- Delivery is `solo`: commit and push to `main`. No pull requests. Ship a
+  release of each component as soon as it works.
+- Verification is local (owner decision, 2026-12-07): no CI on each push and
+  no pull requests. `mise run verify` gates every push through the prek
+  `pre-push` hook. `mise run e2e` runs locally before each release. CI runs
+  only on `workflow_dispatch` and on `chrome-extension-v*` tags, as a final
+  check once per release. Don't watch CI after a push.
+- Code review is local at the end of each milestone. Fix the findings in
+  commits. Never post review findings to GitHub.
+- Every mise task is thin. A task that needs more than one shell command
+  points its `run` at a script under `scripts/` (the NakamaDevs/runner-fleet
+  pattern). A task may still list other mise tasks, as `verify` and `dart`
+  do. `mise run lint:shell` runs ShellCheck on
+  every shell script, and `verify` runs it.
+- The Entire hooks in `.claude/settings.json` stay as `entire enable` wrote
+  them. Entire finds the agent by those inline strings: when they called a
+  mise task, `entire status` stopped listing Claude Code (owner decision,
+  2026-12-07).
+- Work is spec-driven, test-driven, and evidence-driven. See "How we work" in
+  `docs/plans/2026-12-07-chrome-extension.md`.
+
+- Write everything in English: code, comments, folder names, commit messages,
+  PRs, Linear issues, and status text.
+- Write human-facing updates with the `write-colleague-notes` skill.
+- This is a Dart pub workspace monorepo. Shared packages under `packages/` stay
+  pure Dart: no `dart:io`, `dart:html`, or Flutter imports. Apps under `apps/`
+  depend on packages, never the reverse.

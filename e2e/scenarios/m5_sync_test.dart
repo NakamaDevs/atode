@@ -1,0 +1,209 @@
+/// M5 end-to-end checks: the extension syncs with a real Atode server.
+///
+/// `mise run e2e` builds the extension and starts Postgres first. The tests
+/// run in order and share one browser, one server, and one database.
+@Timeout(Duration(minutes: 4))
+library;
+
+import 'dart:io';
+
+import 'package:atode_client/atode_client.dart';
+import 'package:atode_core/atode_core.dart';
+import 'package:atode_e2e/atode_server_harness.dart';
+import 'package:atode_e2e/extension_harness.dart';
+import 'package:path/path.dart' as p;
+import 'package:puppeteer/puppeteer.dart';
+import 'package:test/test.dart';
+
+final root = p.normalize(p.join(Directory.current.path, '..'));
+const settingsKey = 'atode.settings.v1';
+const linksKey = 'atode.links.v1';
+
+final server = AtodeServerHarness(root);
+final chrome = ExtensionHarness(root);
+
+/// The text of [selector] on [page], or null when it is not there.
+Future<String?> textOf(Page page, String selector) => page.evaluate<String?>(
+  '(s) => document.querySelector(s)?.textContent ?? null',
+  args: [selector],
+);
+
+/// Waits until the text of [selector] on [page] contains [text].
+Future<void> waitForText(Page page, String selector, String text) async {
+  await page.bringToFront();
+  await ExtensionHarness.eventually(
+    () async => (await textOf(page, selector))?.contains(text) ?? false,
+    reason:
+        'Expected "$text" in $selector, got '
+        '"${await textOf(page, selector)}".',
+  );
+}
+
+/// Fills the options page and clicks Save.
+Future<void> saveSettings(Page options, String url, String token) async {
+  await options.bringToFront();
+  for (final (selector, value) in [
+    ('[data-test="server-url"]', url),
+    ('[data-test="token"]', token),
+  ]) {
+    await options.click(selector, clickCount: 3);
+    await options.keyboard.press(Key.backspace);
+    await options.type(selector, value);
+  }
+  await options.click('[data-action="save"]');
+}
+
+Future<void> serverHas(String url) => ExtensionHarness.eventually(
+  () async => (await server.serverUrls()).contains(url),
+  reason: 'The server never got $url.',
+);
+
+void main() {
+  setUpAll(() async {
+    await server.setUp();
+    await server.start();
+    await chrome.setUp();
+  });
+
+  tearDownAll(() async {
+    await chrome.tearDown();
+    await server.tearDown();
+  });
+
+  test('M5-AC8: the manifest has the options page and no host permissions', () {
+    final manifest = chrome.manifest;
+    final pubspec = File(
+      p.join(root, 'apps', 'chrome_extension', 'pubspec.yaml'),
+    ).readAsStringSync();
+    expect(
+      manifest['version'],
+      RegExp(r'^version:\s*(\S+)', multiLine: true).firstMatch(pubspec)![1],
+    );
+    expect(manifest['options_ui'], {
+      'page': 'options.html',
+      'open_in_tab': true,
+    });
+    expect((manifest['permissions']! as List).toSet(), {
+      'storage',
+      'contextMenus',
+      'activeTab',
+    });
+    expect(manifest.containsKey('host_permissions'), isFalse);
+    expect(manifest.containsKey('optional_host_permissions'), isFalse);
+  });
+
+  test('M5-AC2 and M5-AC6: the options page checks the token, stores the settings, and starts a sync', () async {
+    // A link saved before sync is set up reaches the server through the
+    // sync that saving the settings starts, with no later save.
+    final early = await chrome.openPage('before-setup');
+    expect(await chrome.saveThroughWorker(early), '✓');
+    await early.close();
+
+    final options = await chrome.browser.newPage();
+    await options.goto(chrome.extensionUrl('options.html'));
+    await options.waitForSelector('[data-test="server-url"]');
+    expect(
+      await options.evaluate<String>(
+        '() => document.querySelector(\'[data-test="token"]\').type',
+      ),
+      'password',
+    );
+
+    await saveSettings(
+      options,
+      server.url,
+      'not-the-token-but-long-enough-0123456',
+    );
+    await waitForText(
+      options,
+      '[data-test="notice"]',
+      'The server refused the token.',
+    );
+
+    await saveSettings(
+      options,
+      server.url.replaceAll(RegExp(r'/$'), ''),
+      server.token,
+    );
+    await waitForText(options, '[data-test="notice"]', 'Connected.');
+    final settings = (await chrome.stored(settingsKey))! as Map;
+    expect(settings['serverUrl'], server.url);
+    await serverHas(chrome.pageUrl('before-setup'));
+    await options.close();
+  });
+
+  test(
+    'M5-AC9 (1) and M5-AC6: a link saved in the extension reaches the server',
+    () async {
+      final page = await chrome.openPage('pushed');
+      expect(await chrome.saveThroughWorker(page), '✓');
+      await serverHas(chrome.pageUrl('pushed'));
+      await page.close();
+    },
+  );
+
+  test(
+    'M5-AC9 (2) and M5-AC7: a link saved by another client shows in the popup',
+    () async {
+      final remote = chrome.pageUrl('remote');
+      final client = server.client();
+      try {
+        await client.link.save([
+          LinkData(
+            url: remote,
+            normalizedUrl: normalizeUrl(remote),
+            title: 'Atode E2E remote',
+            savedAt: DateTime.now().toUtc(),
+            tags: [],
+            favorite: false,
+            source: LinkSource.manual.name,
+          ),
+        ]);
+      } finally {
+        client.close();
+      }
+
+      final popup = await chrome.openPopup();
+      await popup.bringToFront();
+      await popup.waitForSelector('[data-test="link-row"][data-url="$remote"]');
+      await waitForText(popup, '[data-test="sync-status"]', 'Synced at');
+      await popup.close();
+    },
+  );
+
+  test(
+    'M5-AC9 (3) and M5-AC5: with the server down a save works and syncs later',
+    () async {
+      await server.stop();
+      final page = await chrome.openPage('offline');
+      expect(await chrome.saveThroughWorker(page), '✓');
+      final links = (await chrome.stored(linksKey))! as Map;
+      expect(links.keys, contains(normalizeUrl(chrome.pageUrl('offline'))));
+
+      final failed = await chrome.openPopup();
+      await waitForText(failed, '[data-test="sync-status"]', 'Sync failed:');
+      await failed.close();
+
+      await server.start();
+      final popup = await chrome.openPopup();
+      await serverHas(chrome.pageUrl('offline'));
+      await waitForText(popup, '[data-test="sync-status"]', 'Synced at');
+      await popup.close();
+      await page.close();
+    },
+  );
+
+  test('M5-AC2: turning sync off removes the settings', () async {
+    final options = await chrome.browser.newPage();
+    await options.goto(chrome.extensionUrl('options.html'));
+    await options.waitForSelector('[data-action="turn-off"]');
+    await options.click('[data-action="turn-off"]');
+    await waitForText(options, '[data-test="notice"]', 'Sync is off.');
+    expect(await chrome.stored(settingsKey), isNull);
+    await options.close();
+
+    final popup = await chrome.openPopup();
+    await waitForText(popup, '[data-test="sync-status"]', 'Sync is off.');
+    await popup.close();
+  });
+}

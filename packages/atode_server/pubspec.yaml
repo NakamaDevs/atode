@@ -1,0 +1,22 @@
+name: atode_server
+description: The Atode Serverpod server. It stores links in Postgres.
+# The server release is server-v<version> (M7). scripts/deploy.sh reads it.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.1
+
+dependencies:
+  atode_core: any
+  atode_sync: any
+  # 3.4.14 (2026-12-05) is inside the 7-day supply-chain quarantine.
+  serverpod: 3.4.13
+
+dev_dependencies:
+  atode_client: any
+  atode_sync_testing: any
+  lints: 6.1.0
+  serverpod_test: 3.4.13
+  test: 1.33.0

@@ -1,0 +1,13 @@
+### A link on the wire: the fields of `Link` from atode_core.
+class: LinkData
+fields:
+  url: String
+  normalizedUrl: String
+  title: String
+  savedAt: DateTime
+  tags: List<String>
+  favorite: bool
+  readAt: DateTime?
+  archivedAt: DateTime?
+  ### The name of a `LinkSource` value, for example chromeExtension.
+  source: String

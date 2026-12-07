@@ -1,0 +1,151 @@
+#!/bin/sh
+# Install one Atode server release on the exe.dev VM (M7-AC4, AC5, AC6).
+#
+# scripts/deploy.sh uploads a release to $ATODE_ROOT/incoming/<release>/ and
+# runs this script there. The script:
+#
+# 1. creates shared/ (mode 700), and on the first install generates the API
+#    token and the database password (mode 600). It never prints them;
+# 2. copies the release to releases/<release>/ and loads its image, and
+#    refuses an image whose ID is not the one in release.env;
+# 3. backs up the running database to shared/backups/before-<release>.dump;
+# 4. points current at the release, starts it with Docker Compose, and waits
+#    until the API answers. When that fails, it points current back at the
+#    previous release and starts that again;
+# 5. installs the nightly backup timer.
+#
+# ATODE_ROOT, ATODE_SYSTEMD_DIR, and ATODE_WAIT_SECONDS exist for the tests.
+set -eu
+umask 077
+
+root=${ATODE_ROOT:-/home/exedev/atode}
+units=${ATODE_SYSTEMD_DIR:-/etc/systemd/system}
+wait_seconds=${ATODE_WAIT_SECONDS:-120}
+incoming=$(pwd -P)
+shared=$root/shared
+
+fail() {
+  echo "install-exe.sh: $*" >&2
+  exit 1
+}
+
+# release.env holds three plain assignments. Read them without running it.
+value() {
+  sed -n "s/^$1=\\(.*\\)\$/\\1/p" "$incoming/release.env" | head -n 1
+}
+release=$(value ATODE_RELEASE)
+image=$(value ATODE_IMAGE)
+image_id=$(value ATODE_IMAGE_ID)
+case $release in
+  [0-9]*.[0-9]*.[0-9]*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+  *) fail "release.env has no valid ATODE_RELEASE." ;;
+esac
+case $release in *[!0-9a-f.-]*) fail "release.env has no valid ATODE_RELEASE." ;; esac
+[ "$image" = "atode-server:$release" ] || fail "release.env has no valid ATODE_IMAGE."
+case $image_id in
+  sha256:*) [ "${#image_id}" -eq 71 ] || fail "release.env has no valid ATODE_IMAGE_ID." ;;
+  *) fail "release.env has no valid ATODE_IMAGE_ID." ;;
+esac
+
+target=$root/releases/$release
+[ ! -e "$target" ] || fail "release $release already exists. Deploy a new commit or version."
+
+# 1. Secrets. Each one is made once and kept across releases.
+mkdir -p "$root/releases" "$shared/backups"
+chmod 700 "$shared" "$shared/backups"
+for name in api-token db-password; do
+  if [ ! -s "$shared/$name" ]; then
+    openssl rand -hex 32 >"$shared/$name.new"
+    mv "$shared/$name.new" "$shared/$name"
+  fi
+  chmod 600 "$shared/$name"
+done
+token=$(cat "$shared/api-token")
+db_password=$(cat "$shared/db-password")
+printf 'POSTGRES_PASSWORD=%s\n' "$db_password" >"$shared/postgres.env.new"
+printf 'SERVERPOD_DATABASE_PASSWORD=%s\nSERVERPOD_PASSWORD_atodeApiToken=%s\n' \
+  "$db_password" "$token" >"$shared/server.env.new"
+# curl reads the header from this file, so the token is not in its arguments.
+printf 'Authorization: Bearer %s\n' "$token" >"$shared/smoke-header"
+unset token db_password
+for name in postgres.env server.env; do
+  chmod 600 "$shared/$name.new"
+  mv "$shared/$name.new" "$shared/$name"
+done
+chmod 600 "$shared/smoke-header"
+
+# 2. The release and its image.
+mkdir "$target"
+cp -R "$incoming/." "$target/"
+docker load --input "$target/image.tar.gz" >/dev/null
+loaded=$(docker image inspect --format '{{.Id}}' "$image")
+if [ "$loaded" != "$image_id" ]; then
+  rm -rf "$target"
+  fail "the loaded image ID $loaded is not $image_id from release.env."
+fi
+
+# 3. Back up the running database before a new release migrates it.
+previous=$(readlink "$root/current" 2>/dev/null || true)
+if [ -n "$previous" ] && [ -n "$(cd "$previous" && docker compose ps --status running --quiet postgres)" ]; then
+  (cd "$previous" && sh ./backup.sh "before-$release")
+fi
+
+# 4. Switch, start, and check.
+api_answers() {
+  tries=0
+  while [ "$tries" -lt "$wait_seconds" ]; do
+    code=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+      --header "@$shared/smoke-header" --header 'Content-Type: application/json' \
+      --data '{"cursor":null,"limit":1,"method":"list"}' \
+      http://127.0.0.1:8080/link || true)
+    [ "$code" = 200 ] && return 0
+    tries=$((tries + 1))
+    sleep 1
+  done
+  return 1
+}
+
+start_release() {
+  ln -sfn "$1" "$root/current"
+  (cd "$root/current" && docker compose up --detach --remove-orphans) && api_answers
+}
+
+if ! start_release "$target"; then
+  if [ -n "$previous" ]; then
+    if start_release "$previous"; then
+      fail "release $release did not start or its API did not answer. Current is rolled back to $previous."
+    fi
+    fail "release $release failed, and the rollback to $previous failed too. Check docker compose logs."
+  fi
+  fail "release $release did not start or its API did not answer on 127.0.0.1:8080."
+fi
+
+# 5. The nightly backup timer.
+sudo tee "$units/atode-backup.service" >/dev/null <<EOF
+[Unit]
+Description=Atode nightly Postgres backup
+After=docker.service
+
+[Service]
+Type=oneshot
+User=exedev
+WorkingDirectory=$root/current
+ExecStart=/bin/sh $root/current/backup.sh nightly
+EOF
+sudo tee "$units/atode-backup.timer" >/dev/null <<EOF
+[Unit]
+Description=Atode nightly Postgres backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now atode-backup.timer
+
+rm -rf "$incoming"
+echo "Installed $release ($image_id)."

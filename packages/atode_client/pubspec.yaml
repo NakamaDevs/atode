@@ -1,0 +1,17 @@
+name: atode_client
+description: The generated Serverpod client for the Atode server.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.1
+
+dependencies:
+  atode_core: any
+  atode_sync: any
+  # 3.4.14 (2026-12-05) is inside the 7-day supply-chain quarantine.
+  serverpod_client: 3.4.13
+
+dev_dependencies:
+  lints: 6.1.0
+  test: 1.33.0

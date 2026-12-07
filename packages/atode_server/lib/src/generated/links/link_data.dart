@@ -1,0 +1,185 @@
+/* AUTOMATICALLY GENERATED CODE DO NOT MODIFY */
+/*   To generate run: "serverpod generate"    */
+
+// ignore_for_file: implementation_imports
+// ignore_for_file: library_private_types_in_public_api
+// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: public_member_api_docs
+// ignore_for_file: type_literal_in_constant_pattern
+// ignore_for_file: use_super_parameters
+// ignore_for_file: invalid_use_of_internal_member
+
+// ignore_for_file: no_leading_underscores_for_library_prefixes
+
+import 'package:serverpod/serverpod.dart' as _i1;
+import 'package:atode_server/src/generated/protocol.dart' as _i2;
+
+/// A link on the wire: the fields of `Link` from atode_core.
+abstract class LinkData
+    implements _i1.SerializableModel, _i1.ProtocolSerialization {
+  LinkData._({
+    required this.url,
+    required this.normalizedUrl,
+    required this.title,
+    required this.savedAt,
+    required this.tags,
+    required this.favorite,
+    this.readAt,
+    this.archivedAt,
+    required this.source,
+  });
+
+  factory LinkData({
+    required String url,
+    required String normalizedUrl,
+    required String title,
+    required DateTime savedAt,
+    required List<String> tags,
+    required bool favorite,
+    DateTime? readAt,
+    DateTime? archivedAt,
+    required String source,
+  }) = _LinkDataImpl;
+
+  factory LinkData.fromJson(Map<String, dynamic> jsonSerialization) {
+    return LinkData(
+      url: jsonSerialization['url'] as String,
+      normalizedUrl: jsonSerialization['normalizedUrl'] as String,
+      title: jsonSerialization['title'] as String,
+      savedAt: _i1.DateTimeJsonExtension.fromJson(jsonSerialization['savedAt']),
+      tags: _i2.Protocol().deserialize<List<String>>(jsonSerialization['tags']),
+      favorite: _i1.BoolJsonExtension.fromJson(jsonSerialization['favorite']),
+      readAt: jsonSerialization['readAt'] == null
+          ? null
+          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['readAt']),
+      archivedAt: jsonSerialization['archivedAt'] == null
+          ? null
+          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['archivedAt']),
+      source: jsonSerialization['source'] as String,
+    );
+  }
+
+  String url;
+
+  String normalizedUrl;
+
+  String title;
+
+  DateTime savedAt;
+
+  List<String> tags;
+
+  bool favorite;
+
+  DateTime? readAt;
+
+  DateTime? archivedAt;
+
+  /// The name of a `LinkSource` value, for example chromeExtension.
+  String source;
+
+  /// Returns a shallow copy of this [LinkData]
+  /// with some or all fields replaced by the given arguments.
+  @_i1.useResult
+  LinkData copyWith({
+    String? url,
+    String? normalizedUrl,
+    String? title,
+    DateTime? savedAt,
+    List<String>? tags,
+    bool? favorite,
+    DateTime? readAt,
+    DateTime? archivedAt,
+    String? source,
+  });
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__className__': 'LinkData',
+      'url': url,
+      'normalizedUrl': normalizedUrl,
+      'title': title,
+      'savedAt': savedAt.toJson(),
+      'tags': tags.toJson(),
+      'favorite': favorite,
+      if (readAt != null) 'readAt': readAt?.toJson(),
+      if (archivedAt != null) 'archivedAt': archivedAt?.toJson(),
+      'source': source,
+    };
+  }
+
+  @override
+  Map<String, dynamic> toJsonForProtocol() {
+    return {
+      '__className__': 'LinkData',
+      'url': url,
+      'normalizedUrl': normalizedUrl,
+      'title': title,
+      'savedAt': savedAt.toJson(),
+      'tags': tags.toJson(),
+      'favorite': favorite,
+      if (readAt != null) 'readAt': readAt?.toJson(),
+      if (archivedAt != null) 'archivedAt': archivedAt?.toJson(),
+      'source': source,
+    };
+  }
+
+  @override
+  String toString() {
+    return _i1.SerializationManager.encode(this);
+  }
+}
+
+class _Undefined {}
+
+class _LinkDataImpl extends LinkData {
+  _LinkDataImpl({
+    required String url,
+    required String normalizedUrl,
+    required String title,
+    required DateTime savedAt,
+    required List<String> tags,
+    required bool favorite,
+    DateTime? readAt,
+    DateTime? archivedAt,
+    required String source,
+  }) : super._(
+         url: url,
+         normalizedUrl: normalizedUrl,
+         title: title,
+         savedAt: savedAt,
+         tags: tags,
+         favorite: favorite,
+         readAt: readAt,
+         archivedAt: archivedAt,
+         source: source,
+       );
+
+  /// Returns a shallow copy of this [LinkData]
+  /// with some or all fields replaced by the given arguments.
+  @_i1.useResult
+  @override
+  LinkData copyWith({
+    String? url,
+    String? normalizedUrl,
+    String? title,
+    DateTime? savedAt,
+    List<String>? tags,
+    bool? favorite,
+    Object? readAt = _Undefined,
+    Object? archivedAt = _Undefined,
+    String? source,
+  }) {
+    return LinkData(
+      url: url ?? this.url,
+      normalizedUrl: normalizedUrl ?? this.normalizedUrl,
+      title: title ?? this.title,
+      savedAt: savedAt ?? this.savedAt,
+      tags: tags ?? this.tags.map((e0) => e0).toList(),
+      favorite: favorite ?? this.favorite,
+      readAt: readAt is DateTime? ? readAt : this.readAt,
+      archivedAt: archivedAt is DateTime? ? archivedAt : this.archivedAt,
+      source: source ?? this.source,
+    );
+  }
+}

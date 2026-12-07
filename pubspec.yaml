@@ -1,0 +1,17 @@
+# Root of the Atode pub workspace. Each package under packages/ and each app
+# under apps/ is a workspace member, so the repository resolves to one
+# pubspec.lock. See https://dart.dev/tools/pub/workspaces.
+name: atode_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.1
+
+workspace:
+  - packages/atode_core
+  - packages/atode_sync
+  - packages/atode_sync_testing
+  - packages/atode_server
+  - packages/atode_client
+  - e2e
+  - apps/chrome_extension

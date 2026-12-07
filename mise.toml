@@ -1,0 +1,123 @@
+min_version = "2026.7.17"
+
+[settings]
+lockfile = true
+# Atode supports Linux x64 (CI) and Apple Silicon (development). The Dart and
+# ShellCheck downloads are locked with checksums for these two only.
+lockfile_platforms = ["linux-x64", "macos-arm64"]
+
+[settings.task]
+run_auto_install = false
+
+[tools]
+actionlint = "1.7.12"
+# Dart SDK from Google's official archive. mise.lock holds the SHA-256 from
+# the .sha256sum file next to each zip, and mise verifies it on install.
+# Dart 3.14.2 (2026-12-01) is still inside the 7-day supply-chain quarantine,
+# so we pin 3.14.1. Serverpod 3.4.x and Jaspr 0.23.x both accept it.
+"http:dart[url=https://storage.googleapis.com/dart-archive/channels/stable/release/{{version}}/sdk/dartsdk-{{os()}}-{{arch()}}-release.zip,bin_path=dart-sdk/bin]" = "3.14.1"
+gitleaks = "8.30.0"
+prek = "0.4.11"
+python = "3.14.6"
+# resvg renders the extension icon PNGs from the SVG source (M6). 0.50.0
+# was released on 2026-11-11, outside the 7-day quarantine.
+resvg = "0.50.0"
+shellcheck = "0.11.0"
+
+[tasks."security:secrets"]
+run = "python scripts/nakama_governance.py secrets history"
+
+[tasks."security:secrets:staged"]
+run = "python scripts/nakama_governance.py secrets staged"
+
+[tasks."governance:test"]
+run = ["python scripts/nakama_governance.py self-test", "python scripts/nakama_governance.py runner-policy", "python scripts/nakama_governance.py pr-branch", "python scripts/nakama_governance.py pr-title"]
+
+[tasks."dart:get"]
+description = "Resolve the pub workspace from the committed lockfile"
+run = "dart pub get --enforce-lockfile"
+
+[tasks."dart:format"]
+description = "Fail when any Dart file is not formatted"
+run = "dart format --output=none --set-exit-if-changed ."
+
+[tasks."dart:analyze"]
+description = "Analyze the whole workspace; infos fail too"
+run = "dart analyze --fatal-infos"
+
+[tasks."scripts:test"]
+description = "Run the tests of the repository's Python scripts"
+run = "scripts/test-scripts.sh"
+
+[tasks."icons:build"]
+description = "Render the extension icon PNGs from apps/chrome_extension/icon/atode.svg with resvg"
+run = "scripts/icons.sh"
+
+[tasks."extension:build"]
+description = "Compile the extension into apps/chrome_extension/build/ and check it"
+run = "python scripts/extension_build.py build"
+
+[tasks."extension:zip"]
+description = "Build the extension and zip it to build/atode-chrome-extension-<version>.zip"
+depends = ["extension:build"]
+run = "python scripts/extension_build.py zip"
+
+[tasks."acceptance:desktop"]
+description = "M3-AC14 on macOS: drive real Chrome UI with agent-desktop 1.3.1 (AGENT_DESKTOP or agent-desktop on PATH; local only)"
+depends = ["extension:build"]
+run = "python scripts/acceptance_desktop.py"
+
+[tasks."acceptance:desktop:sync"]
+description = "M5-AC10 on macOS: options page and sync in real Chrome UI with agent-desktop 1.3.1 and the real server (local only)"
+depends = ["extension:build", "server:db:up"]
+run = "python scripts/acceptance_desktop_sync.py"
+
+[tasks.e2e]
+description = "Build the extension and run the local E2E checks (not in verify or CI)"
+run = "scripts/e2e.sh"
+
+[tasks."dart:test"]
+description = "Run the tests of every workspace member (packages on vm and chrome)"
+run = "python scripts/dart_test_all.py"
+
+[tasks.dart]
+description = "Run every Dart gate"
+run = ["mise run dart:get", "mise run dart:format", "mise run dart:analyze", "mise run dart:test"]
+
+[tasks."lint:shell"]
+description = "Run ShellCheck on every shell script in the repository"
+run = "scripts/lint-shell.sh"
+
+[tasks."verify:quick"]
+description = "Run the fast organization gates"
+run = ["mise run governance:test", "mise run security:secrets:staged"]
+
+[tasks.verify]
+description = "Run organization gates; append repository-specific tests"
+run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run scripts:test", "mise run server:db:up", "mise run dart"]
+
+[tasks."git-hooks:install"]
+run = "python scripts/nakama_governance.py install-hooks"
+
+[tasks."tools:lock"]
+run = "mise lock --platform linux-x64,macos-arm64"
+
+[tasks."server:generate"]
+description = "Generate the Serverpod server and client code (pass create-migration for a migration)"
+run = "scripts/server-generate.sh"
+
+[tasks."server:db:up"]
+description = "Start the local Postgres for the server on 127.0.0.1:54390 (Docker)"
+run = "scripts/server-db-up.sh"
+
+[tasks."server:db:down"]
+description = "Stop and remove the local Postgres container (the data volume stays)"
+run = "scripts/server-db-down.sh"
+
+[tasks."server:image"]
+description = "Build the server image for linux/amd64 from deploy/Dockerfile (M7)"
+run = "scripts/server-image.sh"
+
+[tasks.deploy]
+description = "Build the server image and deploy it to the exe.dev VM atode-hdd over ssh (M7; owner's Mac only)"
+run = "scripts/deploy.sh"
