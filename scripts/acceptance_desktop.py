@@ -1,4 +1,4 @@
-"""M3-AC14: drive the real Chrome UI with agent-desktop 1.3.1 on macOS.
+"""M3-AC14 and M6-AC7: drive the real Chrome UI with agent-desktop 1.3.1 on macOS.
 
     AGENT_DESKTOP=/path/to/agent-desktop python scripts/acceptance_desktop.py
 
@@ -9,6 +9,7 @@ macOS Accessibility and Screen Recording permissions for the terminal. It runs
 e2e/acceptance/desktop_session.dart, which starts a headed Chrome with a fresh
 temporary profile and the extension, then:
 
+0. takes a screenshot of the Atode icon in the toolbar (00-toolbar-icon.png);
 1. clicks the toolbar button (a physical click): the popup says "Saved." and
    storage holds the page;
 2. right-clicks a link and picks "Save to Atode" from the context menu:
@@ -16,6 +17,9 @@ temporary profile and the extension, then:
 3. clicks the toolbar button again: the popup says "Already saved." and lists
    two links;
 4. presses "Mark read" in the popup: storage sets readAt for that link.
+
+At the end it checks that the evidence has 00-toolbar-icon.png and
+02-context-menu.png, the icon screenshots of M6-AC7.
 
 Snapshots, screenshots, and a step log go to build/evidence/m3-desktop/.
 The script uses only the standard library.

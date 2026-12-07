@@ -16,8 +16,9 @@ v1.3.1 acceptance (`mise run acceptance:desktop`) run locally only, not in
 
 A white bookmark ribbon with a V notch at the bottom, on a teal (`#0E7F76`)
 rounded square. There are no letters, no gradients, and no shadows, so it
-reads at 16 px. Every edge sits on the 16 px grid (8 units of the 128-unit
-canvas), so the 16 px render has sharp edges. The design is original. It does
+reads at 16 px. The straight edges of the ribbon and the tile sit on the
+16 px grid (8 units of the 128-unit canvas), so they render sharp at 16 px.
+The notch tip (y=84), its two diagonals, and the round corners are smoothed. The design is original. It does
 not copy the icon or style of any other product.
 
 ## Source and generation
@@ -47,7 +48,9 @@ detected. Proof: script test.
 `action.default_icon`, and each names exactly the sizes 16, 32, 48, and 128,
 mapped to `icons/atode-<size>.png`. The build check fails when a named icon
 is missing, is not a PNG, or has other dimensions. The zip holds the icons.
-The version is `0.3.0`. Proof: `extension_build.py` tests, the extension's
+The version is `0.3.0`, and the zip is
+`build/atode-chrome-extension-0.3.0.zip`. M6 replaces the M5-AC8 version and
+zip name. Proof: `extension_build.py` tests, the extension's
 manifest unit test, and E2E.
 
 **M6-AC5.** Given the SVG colors, then the ribbon against the tile and the

@@ -106,8 +106,16 @@ def check_icons(build: Path, manifest: dict) -> list[str]:
     for key, icons in places.items():
         if not isinstance(icons, dict) or sorted(icons) != wanted:
             errors.append(f"{key} must name exactly the sizes {', '.join(wanted)}.")
-    named = {size: path for icons in places.values() if isinstance(icons, dict) for size, path in icons.items()}
-    for size, name in sorted(named.items()):
+    files: set[tuple[str, str]] = set()
+    for key, icons in places.items():
+        if not isinstance(icons, dict):
+            continue
+        for size, name in icons.items():
+            expected = f"icons/atode-{size}.png"
+            if name != expected:
+                errors.append(f"{key} names {name} for size {size}, not {expected}.")
+            files.add((size, name))
+    for size, name in sorted(files):
         path = build / name
         if not path.is_file():
             errors.append(f"The manifest names {name}, which is not in the build.")

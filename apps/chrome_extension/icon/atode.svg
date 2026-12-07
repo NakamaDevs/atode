@@ -1,7 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <!-- The Atode icon (M6): a white bookmark ribbon on a teal rounded square.
-       Edges sit on multiples of 8 units, the 16 px grid. After a change, run
-       mise run icons:build. The tile comes first and the ribbon second. -->
+       The straight edges of the ribbon and the tile sit on multiples of 8
+       units, the 16 px grid. The notch, its diagonals, and the round corners
+       are smoothed at 16 px. After a change, run mise run icons:build. -->
   <rect x="8" y="8" width="112" height="112" rx="28" fill="#0E7F76"/>
   <path d="M40 24h48v80L64 84l-24 20z" fill="#FFFFFF"/>
 </svg>

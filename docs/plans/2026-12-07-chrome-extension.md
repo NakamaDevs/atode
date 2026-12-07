@@ -192,6 +192,19 @@ review and post the milestone comment with its evidence table.
 - [x] CI on the release tag passes. Release `chrome-extension-v0.2.0` with the
       zip and the same evidence as v0.1.0.
 
+### M6. Extension icon (release v0.3.0)
+Issue [#8](https://github.com/NakamaDevs/atode/issues/8).
+- [x] Spec `docs/specs/m6-extension-icon.md`.
+- [x] Failing tests for the manifest icons, the PNGs, and the build check,
+      written before the icon.
+- [x] One SVG source, PNGs at 16, 32, 48, and 128 px from
+      `mise run icons:build`, and `icons` and `action.default_icon` in the
+      manifest.
+- [x] `mise run e2e` and `mise run acceptance:desktop` pass. The evidence has
+      the icon in the toolbar and in the context menu.
+- [x] Local code review of M6, fixes committed, `verify` and `e2e` pass.
+- [ ] Release `chrome-extension-v0.3.0` with the zip and the evidence.
+
 ## Out of scope here
 
 GoodLinks importer, Flutter app, Jaspr web app, CloudKit, deploying the server

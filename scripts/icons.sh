@@ -2,7 +2,7 @@
 # Render the extension icon PNGs from the SVG source (M6-AC2).
 #
 # Writes apps/chrome_extension/web/icons/atode-<size>.png for each size, and
-# the SHA-256 of the SVG next to it, so a test can see a stale render.
+# the SHA-256 of the SVG next to the SVG, so a test can see a stale render.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
