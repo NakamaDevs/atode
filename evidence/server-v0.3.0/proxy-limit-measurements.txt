@@ -1,0 +1,48 @@
+exe.dev proxy measurements, 2026-12-08, from the VM atode-hdd through
+https://atode-hdd.exe.xyz (curl --resolve to the public address <proxy-ip>).
+The server answered 403 to most of these because an earlier check had the VM
+address blocked by the bot score. A 403 or 401 means the proxy passed the
+request; a 429 with no Retry-After and the body "Too Many Requests" is the
+proxy's own answer. See #38.
+
+GET /livez, 1500 requests, 32 in parallel:
+   1500 403
+During that flood, 6 GET /livez from the owner's Mac, one each second:
+   6 x 200
+
+POST /link with no X-Forwarded-For, 300 requests, 16 in parallel:
+     31 403
+    269 429
+GET /livez with X-Forwarded-For, 300 requests, 16 in parallel:
+    300 403
+POST /livez (no such POST route), 300 requests, 16 in parallel:
+    296 405
+      4 429
+
+POST /link at a steady rate, 20 s each, 20 s apart:
+rate 2/s:   22 403, 18 429
+rate 5/s:   13 403, 87 429
+rate 10/s:  14 403, 186 429
+
+Headers of a proxy 429:
+HTTP/2 429
+content-type: text/plain; charset=utf-8
+strict-transport-security: max-age=63072000; includeSubDomains; preload
+x-content-type-options: nosniff
+x-trace-id: <redacted>
+content-length: 18
+body: Too Many Requests
+
+Headers of a server 403 (bot block), for comparison:
+HTTP/2 403
+cache-control: no-store
+content-type: text/plain; charset=utf-8
+retry-after: 566
+body: Blocked. Try again later.
+
+M9 log lines from an earlier check run (08:50 UTC) that hit the proxy limit
+and then the bot block. That run failed for a script reason (no "ip" scope
+line), and the check now bursts with GET instead:
+{"event":"bot_score","ip":"<client-ip>","score":10,"signals":{"auth_failure":10}}
+{"event":"rate_limited","ip":"<client-ip>","scope":"auth","retryAfter":600}
+{"event":"bot_blocked","ip":"<client-ip>","scope":"bot","retryAfter":600,"score":50}

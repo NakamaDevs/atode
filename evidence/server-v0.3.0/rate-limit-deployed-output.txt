@@ -1,0 +1,26 @@
+Atode rate limit check of https://atode-hdd.exe.xyz from the VM atode-hdd.exe.xyz, 2026-12-08T09:01:43Z
+INFO atode-hdd.exe.xyz resolves to <proxy-ip>; curl on the VM connects there
+PROBE 200 
+BURST 599 200 -
+BURST 11 429 retry
+WAIT 55
+BAD 1 401 
+BAD 2 401 
+BAD 3 401 
+BAD 4 401 
+BAD 5 401 
+BAD 6 401 
+BAD 7 401 
+BAD 8 401 
+BAD 9 401 
+BAD 10 401 
+BAD 11 429 585
+BAD 12 429 584
+LOG {"event":"rate_limited","ip":"<client-ip>","scope":"ip","retryAfter":54}
+LOG {"event":"bot_score","ip":"<client-ip>","score":10,"signals":{"rate_limited":5}}
+LOG {"event":"rate_limited","ip":"<client-ip>","scope":"auth","retryAfter":585}
+PASS the first 10 wrong tokens get 401
+PASS later wrong tokens get 429 with Retry-After (2 of 2)
+PASS the burst gets 429 with Retry-After (11 of 610)
+PASS the M9 log lines show the client IP <client-ip> (not 203.0.113.66, not the Docker gateway)
+Rate limit check passed.

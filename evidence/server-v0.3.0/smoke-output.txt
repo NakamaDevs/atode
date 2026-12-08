@@ -1,0 +1,10 @@
+Atode smoke check of https://atode-hdd.exe.xyz, 2026-12-08T08:47:53Z
+PASS list with no token is refused (401)
+PASS list with a wrong token is refused (401)
+PASS list with an unknown atode_ token is refused (401)
+PASS sign-in redirects to GitHub (302)
+PASS save with the token works (200)
+PASS list with the token holds the saved link
+INFO the smoke link is deleted from the database
+PASS no evidence file holds the token
+Smoke check passed.
