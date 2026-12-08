@@ -12,6 +12,11 @@
 #    answers the bot score blocks the VM's address with 403 for 10 minutes;
 # 3. reads the M9 log lines of the server since the start.
 #
+# On the VM, the public name resolves to the VM's private address, where
+# nothing listens on 443. So the Mac resolves the public address, and curl
+# on the VM connects to it with --resolve. The request still goes through
+# the exe.dev proxy.
+#
 # Every request sends a forged `X-Forwarded-For`. The log lines must show
 # one client IP that is not the forged value, not the Docker gateway, and
 # not loopback. The wrong tokens are random and are never printed.
@@ -47,6 +52,16 @@ check() { # check <ok?> <text>
 
 say "Atode rate limit check of $url from the VM $host, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+name=${url#*://}
+name=${name%%/*}
+public=$(dig +short "$name" A 2>/dev/null | grep -E '^[0-9]+([.][0-9]+){3}$' | tail -n 1 || true)
+if [ -z "$public" ]; then
+  check no "no public address for $name; check the DNS"
+  say "Rate limit check failed."
+  exit 1
+fi
+say "INFO $name resolves to $public; curl on the VM connects there"
+
 # The remote part. Its lines: PROBE <code> <retry-after>,
 # BAD <n> <code> <retry-after>, BURST <count> <code> <retry-after>, and
 # LOG <M9 log line>. A probe that gets 403 means that an earlier run still
@@ -57,7 +72,7 @@ w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 list='{"cursor":null,"limit":1,"method":"list"}'
-probe=$(curl --silent --max-time 10 --output /dev/null \
+probe=$(curl --silent --max-time 10 --resolve "$RESOLVE" --output /dev/null \
   --write-out '%{http_code} %header{retry-after}' \
   --header "X-Forwarded-For: $FORGED" --header 'Content-Type: application/json' \
   --data "$list" "$URL/link" || echo 000)
@@ -68,7 +83,7 @@ i=0
 while [ "$i" -lt "$BAD" ]; do
   i=$((i + 1))
   bad="atode_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' | cut -c1-43)"
-  line=$(curl --silent --max-time 10 --output /dev/null \
+  line=$(curl --silent --max-time 10 --resolve "$RESOLVE" --output /dev/null \
     --write-out '%{http_code} %header{retry-after}' \
     --header "Authorization: Bearer $bad" --header "X-Forwarded-For: $FORGED" \
     --header 'Content-Type: application/json' --data "$list" "$URL/link" || echo 000)
@@ -77,7 +92,7 @@ done
 unset bad
 i=0
 while [ "$i" -lt "$BURST" ]; do i=$((i + 1)); echo "$i"; done |
-  xargs -P "$PARALLEL" -I{} curl --silent --max-time 10 --output /dev/null \
+  xargs -P "$PARALLEL" -I{} curl --silent --max-time 10 --resolve "$RESOLVE" --output /dev/null \
     --write-out '%{http_code} %header{retry-after}\n' \
     --header "X-Forwarded-For: $FORGED" --header 'Content-Type: application/json' \
     --data "$list" "$URL/link" >"$w/burst" || true
@@ -91,7 +106,7 @@ REMOTE
 )
 
 # shellcheck disable=SC2029 # expanded here on purpose; no secret in it.
-if ! ssh "$host" "URL='$url' FORGED='$forged' BAD='$bad_tokens' BURST='$burst' PARALLEL='$parallel'; export URL FORGED BAD BURST PARALLEL; $remote" >"$work/remote"; then
+if ! ssh "$host" "URL='$url' RESOLVE='$name:443:$public' FORGED='$forged' BAD='$bad_tokens' BURST='$burst' PARALLEL='$parallel'; export URL RESOLVE FORGED BAD BURST PARALLEL; $remote" >"$work/remote"; then
   say "FAIL the remote part did not finish"
   failed=1
 fi

@@ -28,16 +28,29 @@ exec sh -c "$2"
 
 # Answers like the guard with an IP limit of FAKE_IP_LIMIT, a failure limit
 # of 10, and a bot block after 10 rate limited answers. FAKE_MODE changes it.
+FAKE_DIG = r"""#!/bin/sh
+echo "dig $*" >>"$FAKE_LOG"
+[ -n "${FAKE_DIG_EMPTY:-}" ] || echo 192.0.2.80
+"""
+
+# On the VM the public name resolves to the VM's private address, where
+# nothing listens on 443 (2026-12-08). The fake refuses to connect unless
+# --resolve sends the request to the public address from the fake dig.
 FAKE_CURL = r"""#!/bin/sh
-auth=no write=
+auth=no write= resolve=
 while [ $# -gt 0 ]; do
   case $1 in
+    --resolve) resolve=$2; shift ;;
     --header|-H) case $2 in [Aa]uthorization:*) auth=yes ;; esac; shift ;;
     --write-out|-w) write=$2; shift ;;
     --output|-o|--max-time|--data|-D|--dump-header) shift ;;
   esac
   shift
 done
+if [ "$resolve" != "atode-hdd.exe.xyz:443:192.0.2.80" ]; then
+  case $write in *header*) printf '000 \n' ;; *) printf '000 ' ;; esac
+  exit 7
+fi
 echo x >>"$FAKE_STATE/all"
 n=$(wc -l <"$FAKE_STATE/all" | tr -d ' ')
 code=401 retry=
@@ -79,7 +92,9 @@ class RateLimitDeployedTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
-        for name, body in (("ssh", FAKE_SSH), ("curl", FAKE_CURL), ("docker", FAKE_DOCKER)):
+        for name, body in (
+            ("ssh", FAKE_SSH), ("curl", FAKE_CURL), ("docker", FAKE_DOCKER), ("dig", FAKE_DIG),
+        ):
             path = self.bin / name
             path.write_text(body, encoding="utf-8")
             path.chmod(0o755)
@@ -129,6 +144,13 @@ class RateLimitDeployedTest(unittest.TestCase):
         self.run_script()
         ssh = [line for line in self.log.read_text(encoding="utf-8").splitlines() if line.startswith("ssh ")]
         self.assertEqual(ssh, ["ssh atode-hdd.exe.xyz"])
+
+    def test_M9_AC21_no_public_address_fails_before_any_request(self) -> None:
+        result = self.run_script(FAKE_DIG_EMPTY="1")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL no public address for atode-hdd.exe.xyz", self.output())
+        self.assertFalse((self.state / "all").exists())
+        self.assertNotIn("ssh ", self.log.read_text(encoding="utf-8"))
 
     def test_M9_AC21_a_burst_with_no_429_fails(self) -> None:
         result = self.run_script(FAKE_MODE="never")
