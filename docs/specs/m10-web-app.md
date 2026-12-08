@@ -21,8 +21,8 @@ The owner decisions of M8 stay in force. The issue adds these:
 The number M9 went to rate limiting
 ([#10](https://github.com/NakamaDevs/atode/issues/10)) and M11 to link
 updates ([#7](https://github.com/NakamaDevs/atode/issues/7)), so the web app
-is M10 and the admin site ([#13](https://github.com/NakamaDevs/atode/issues/13))
-takes the next free number. The static files and the sign-out route sit behind the M9 rate limits,
+is M10. The admin site ([#13](https://github.com/NakamaDevs/atode/issues/13))
+has its own spec, [gh-13-admin-site.md](gh-13-admin-site.md). The static files and the sign-out route sit behind the M9 rate limits,
 like every other request.
 
 Each criterion names its proof. A test proves a criterion when its name starts
