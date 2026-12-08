@@ -66,7 +66,7 @@ each component include the directory of each workspace package in its
 Keep a Changelog 1.1.0 format: a `## [Unreleased]` section, then one
 `## [<version>] - <YYYY-MM-DD>` section for each release, newest first. Each
 past release has its section: chrome-extension 0.1.0, 0.2.0, and 0.3.0, and
-server 0.1.0. Each section date is the date of its GitHub release. Proof:
+server 0.1.0 and 0.2.0. Each section date is the date of its GitHub release. Proof:
 script test.
 
 **REL-AC3.** Given a component whose watched paths changed since its last

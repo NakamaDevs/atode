@@ -174,12 +174,13 @@ class ComponentsTest(unittest.TestCase):
 
 class ChangelogTest(unittest.TestCase):
     def test_rel_ac2_every_component_has_a_changelog_with_its_past_releases(self) -> None:
-        past = {"chrome-extension": ["0.3.0", "0.2.0", "0.1.0"], "server": ["0.1.0"]}
+        past = {"chrome-extension": ["0.3.0", "0.2.0", "0.1.0"], "server": ["0.2.0", "0.1.0"]}
         dates = {
             ("chrome-extension", "0.1.0"): "2026-12-07",
             ("chrome-extension", "0.2.0"): "2026-12-07",
             ("chrome-extension", "0.3.0"): "2026-12-07",
             ("server", "0.1.0"): "2026-12-07",
+            ("server", "0.2.0"): "2026-12-08",
         }
         for name, component in release.load_components(ROOT).items():
             with self.subTest(component=name):

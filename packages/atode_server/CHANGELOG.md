@@ -12,16 +12,6 @@ under the new version. See `docs/releasing.md`.
 
 ### Added
 
-- Accounts and clients (M8, #11). Each API token belongs to one client of one
-  account. The server makes `atode_` tokens and stores only their hashes.
-- Sign-in with GitHub through the server's own OAuth code flow at
-  `/auth/github/start`. Only a GitHub user id on the allowlist can create an
-  account (M8, #11).
-- The account endpoint for the web app (M8, #11).
-- At start, the server gives the owner the M7 links and makes the M7 token the
-  owner's "Migrated client" (M8, #11).
-- The deploy gives the server the owner and the allowlist (`access.env`) and
-  the OAuth App file (`github-oauth.env`) (M8, #11).
 - Rate limits for each client IP (600 in 60 s) and each token (300 in 60 s),
   and a stricter limit for failed authentication (10 in 600 s for each client
   IP). The server answers `429` with `Retry-After` (M9, #10).
@@ -34,6 +24,21 @@ under the new version. See `docs/releasing.md`.
 - `mise run deploy` records a GitHub deployment for `production`. Add
   `mise run rollback -- <release>` and `deploy/rollback-exe.sh`, which record
   a rollback deployment too (#15).
+
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- Accounts and clients (M8, #11). Each API token belongs to one client of one
+  account. The server makes `atode_` tokens and stores only their hashes.
+- Sign-in with GitHub through the server's own OAuth code flow at
+  `/auth/github/start`. Only a GitHub user id on the allowlist can create an
+  account (M8, #11).
+- The account endpoint for the web app (M8, #11).
+- At start, the server gives the owner the M7 links and makes the M7 token the
+  owner's "Migrated client" (M8, #11).
+- The deploy gives the server the owner and the allowlist (`access.env`) and
+  the OAuth App file (`github-oauth.env`) (M8, #11).
 
 ## [0.1.0] - 2026-12-07
 
