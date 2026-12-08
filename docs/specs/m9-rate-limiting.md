@@ -182,6 +182,15 @@ we test production.
   each new link.
 - The deployed burst check runs from the VM through the public URL. Its client
   IP is the VM's outgoing address, not the owner's address.
+- The exe.dev proxy has its own limit (measured 2026-12-08). It allows about
+  one POST each second for each source address, after a first burst of 10 to
+  30, and answers its own `429` with no `Retry-After` and the body
+  `Too Many Requests`. It did not limit GET: 1,500 GET requests at 32 in
+  parallel all passed. A second source was not slowed during a flood. So a
+  POST burst stops at the proxy before the server's IP limit, and the
+  deployed burst check uses GET `/livez`. The measured POSTs got `401`,
+  `403`, or `429` from the server; whether the proxy treats a `200` POST the
+  same is not known (#38).
 
 ## Criteria
 
@@ -299,15 +308,18 @@ Proof: `scripts/test_deploy_files.py` reads `docker compose config`.
 ### Deployed check
 
 **M9-AC21.** Given the deployed server, when a script on the VM sends more
-requests than the IP limit through `https://atode-hdd.exe.xyz` within one
-window, then some get `429` with `Retry-After`. When a first probe gets
-`403`, an earlier run still blocks the VM's address: the script says how
-long to wait and sends nothing more.
+GET `/livez` requests than the IP limit through `https://atode-hdd.exe.xyz`
+within one window, then some get `429` with `Retry-After`. The burst is the
+IP limit plus 10, so the bot score stays under the block score. When a first
+probe does not get `200`, an earlier run still limits the VM's address: the
+script says how long to wait and sends nothing more.
 Proof: `mise run e2e:rate-limit:deployed` output in the release notes.
 
-**M9-AC22.** Given the deployed server, when a script on the VM sends more
-wrong tokens than the failure limit, then the later requests get `429` with
-`Retry-After`.
+**M9-AC22.** Given the deployed server and the end of the burst's IP window,
+when a script on the VM sends more wrong tokens than the failure limit, then
+the first ones get `401` and the later ones `429` with `Retry-After`. A proxy
+`429` (no `Retry-After`) never reaches the server, so the script sends that
+token again.
 Proof: the same output.
 
 **M9-AC23.** Given the deployed checks above, when we read the server log,

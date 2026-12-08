@@ -37,13 +37,14 @@ echo "dig $*" >>"$FAKE_LOG"
 # nothing listens on 443 (2026-12-08). The fake refuses to connect unless
 # --resolve sends the request to the public address from the fake dig.
 FAKE_CURL = r"""#!/bin/sh
-auth=no write= resolve=
+auth=no write= resolve= post=no
 while [ $# -gt 0 ]; do
   case $1 in
     --resolve) resolve=$2; shift ;;
     --header|-H) case $2 in [Aa]uthorization:*) auth=yes ;; esac; shift ;;
     --write-out|-w) write=$2; shift ;;
-    --output|-o|--max-time|--data|-D|--dump-header) shift ;;
+    --data) post=yes; shift ;;
+    --output|-o|--max-time|-D|--dump-header) shift ;;
   esac
   shift
 done
@@ -53,9 +54,17 @@ if [ "$resolve" != "atode-hdd.exe.xyz:443:192.0.2.80" ]; then
 fi
 echo x >>"$FAKE_STATE/all"
 n=$(wc -l <"$FAKE_STATE/all" | tr -d ' ')
-code=401 retry=
+# GET /livez answers 200, POST /link with no valid token 401.
+if [ "$post" = yes ]; then code=401; else code=200; fi
+retry=
 if [ "${FAKE_MODE:-}" = blocked ]; then
   code=403 retry=420
+elif [ "${FAKE_MODE:-}" = locked ] && [ "$post" = no ]; then
+  code=429 retry=300
+elif [ "${FAKE_MODE:-}" = proxy ] && [ "$auth" = yes ] && [ ! -e "$FAKE_STATE/proxy" ]; then
+  # The exe.dev proxy refuses a POST with its own 429, which has no
+  # Retry-After and never reaches the server.
+  touch "$FAKE_STATE/proxy"; code=429
 elif [ "${FAKE_MODE:-}" = never ]; then
   :
 elif [ "${FAKE_MODE:-}" = early ] && [ "$auth" = yes ] && [ ! -e "$FAKE_STATE/early" ]; then
@@ -73,6 +82,10 @@ case $write in
   *header*) printf '%s %s\n' "$code" "$retry" ;;
   *) printf '%s' "$code" ;;
 esac
+"""
+
+FAKE_SLEEP = r"""#!/bin/sh
+echo "sleep $*" >>"$FAKE_LOG"
 """
 
 FAKE_DOCKER = r"""#!/bin/sh
@@ -93,7 +106,7 @@ class RateLimitDeployedTest(unittest.TestCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
         for name, body in (
-            ("ssh", FAKE_SSH), ("curl", FAKE_CURL), ("docker", FAKE_DOCKER), ("dig", FAKE_DIG),
+            ("ssh", FAKE_SSH), ("curl", FAKE_CURL), ("docker", FAKE_DOCKER), ("dig", FAKE_DIG), ("sleep", FAKE_SLEEP),
         ):
             path = self.bin / name
             path.write_text(body, encoding="utf-8")
@@ -116,7 +129,7 @@ class RateLimitDeployedTest(unittest.TestCase):
             "FAKE_STATE": str(self.state),
             "FAKE_IP_LIMIT": "25",
             "ATODE_EVIDENCE_DIR": str(self.evidence),
-            "ATODE_RATE_BURST": "40",
+            "ATODE_RATE_BURST": "34",
             "ATODE_RATE_PARALLEL": "4",
         }
         return subprocess.run(
@@ -139,6 +152,27 @@ class RateLimitDeployedTest(unittest.TestCase):
         self.assertIn('"scope":"ip"', out)
         self.assertNotIn(FORGED + '"', out.split("LOG", 1)[1] if "LOG" in out else "")
         self.assertIn("Rate limit check passed.", out)
+
+    def test_M9_AC21_the_burst_is_GET_and_stays_under_the_bot_block(self) -> None:
+        self.run_script()
+        out = self.output()
+        # One probe and 34 burst requests with a fake IP limit of 25: 10 answers
+        # over the limit, and the fake blocks only after 10.
+        self.assertIn("BURST 10 429 retry", out)
+        self.assertNotIn(" 403 ", out.split("BURST", 1)[1])
+        self.assertIn("sleep 31", self.log.read_text(encoding="utf-8"))
+
+    def test_M9_AC22_a_proxy_429_sends_the_wrong_token_again(self) -> None:
+        result = self.run_script(FAKE_MODE="proxy")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS the first 10 wrong tokens get 401", self.output())
+
+    def test_M9_AC21_a_probe_with_429_says_wait_and_sends_nothing_more(self) -> None:
+        result = self.run_script(FAKE_MODE="locked")
+        self.assertEqual(result.returncode, 1)
+        out = self.output()
+        self.assertIn("FAIL the VM address is still limited from an earlier run; wait 300 s", out)
+        self.assertEqual((self.state / "all").read_text(encoding="utf-8").count("x"), 1)
 
     def test_M9_AC21_to_AC23_use_one_ssh_session(self) -> None:
         self.run_script()
@@ -167,7 +201,7 @@ class RateLimitDeployedTest(unittest.TestCase):
         result = self.run_script(FAKE_MODE="blocked")
         self.assertEqual(result.returncode, 1)
         out = self.output()
-        self.assertIn("FAIL the VM address is still blocked from an earlier run; wait 420 s", out)
+        self.assertIn("FAIL the VM address is still limited from an earlier run; wait 420 s", out)
         self.assertNotIn("wrong tokens get 401", out)
         calls = (self.state / "all").read_text(encoding="utf-8").count("x")
         self.assertEqual(calls, 1)

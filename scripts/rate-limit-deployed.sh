@@ -5,11 +5,12 @@
 # the client IP that the server sees is the VM's outgoing address, never the
 # owner's address, and the owner is not locked out. On the VM it:
 #
-# 1. sends wrong atode_ tokens: the first 10 must get 401, and later ones
-#    429 with Retry-After (the failed authentication limit);
-# 2. sends a burst of requests with no token, in parallel: some must get
-#    429 with Retry-After (the IP limit). After about 20 rate limited
-#    answers the bot score blocks the VM's address with 403 for 10 minutes;
+# 1. sends a burst of GET /livez with no token, in parallel: some must get
+#    429 with Retry-After (the IP limit). The burst stays under the bot
+#    block score, so the VM address is not blocked;
+# 2. waits for the IP window to end, then sends wrong atode_ tokens: the
+#    first 10 must get 401, and later ones 429 with Retry-After (the failed
+#    authentication limit, which then holds for 10 minutes);
 # 3. reads the M9 log lines of the server since the start.
 #
 # On the VM, the public name resolves to the VM's private address, where
@@ -23,7 +24,7 @@
 #
 # The output goes to stdout and to <evidence>/rate-limit-deployed-output.txt.
 # ATODE_SMOKE_URL, ATODE_DEPLOY_HOST, ATODE_EVIDENCE_DIR, ATODE_RATE_BURST
-# (default 700), and ATODE_RATE_PARALLEL (default 16) exist for the tests.
+# (default 610), and ATODE_RATE_PARALLEL (default 16) exist for the tests.
 set -eu
 umask 077
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -31,7 +32,7 @@ cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 url=${ATODE_SMOKE_URL:-https://atode-hdd.exe.xyz}
 host=${ATODE_DEPLOY_HOST:-atode-hdd.exe.xyz}
 evidence=${ATODE_EVIDENCE_DIR:-build/evidence}
-burst=${ATODE_RATE_BURST:-700}
+burst=${ATODE_RATE_BURST:-610}
 parallel=${ATODE_RATE_PARALLEL:-16}
 forged=203.0.113.66
 bad_tokens=12
@@ -63,9 +64,20 @@ fi
 say "INFO $name resolves to $public; curl on the VM connects there"
 
 # The remote part. Its lines: PROBE <code> <retry-after>,
-# BAD <n> <code> <retry-after>, BURST <count> <code> <retry-after>, and
-# LOG <M9 log line>. A probe that gets 403 means that an earlier run still
-# has the VM's address blocked; then nothing more is sent.
+# BURST <count> <code> <retry|->, WAIT <seconds>,
+# BAD <n> <code> <retry-after>, and LOG <M9 log line>.
+#
+# The exe.dev proxy allows about one POST each second for each source,
+# after a first burst of 10 to 30, and answers its own 429 with no
+# Retry-After. It does not limit GET. So the burst is GET /livez, which
+# the IP limit counts too, and the wrong tokens go one at a time, sent
+# again after a proxy 429.
+#
+# The burst is the IP limit plus 10 requests, so about 10 answers get 429:
+# 20 bot points, under the block score. Then the script waits for the IP
+# window to end before it sends the wrong tokens. A probe that does not get
+# 200 means an earlier run still limits the VM address; then nothing more
+# is sent.
 remote=$(cat <<'REMOTE'
 set -eu
 w=$(mktemp -d)
@@ -74,31 +86,39 @@ since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 list='{"cursor":null,"limit":1,"method":"list"}'
 probe=$(curl --silent --max-time 10 --resolve "$RESOLVE" --output /dev/null \
   --write-out '%{http_code} %header{retry-after}' \
-  --header "X-Forwarded-For: $FORGED" --header 'Content-Type: application/json' \
-  --data "$list" "$URL/link" || echo 000)
+  --header "X-Forwarded-For: $FORGED" "$URL/livez" || echo 000)
 echo "PROBE $probe"
-# No case statement here: a case pattern ")" ends $(...) in some shells.
-if [ "${probe%% *}" = 403 ]; then exit 0; fi
-i=0
-while [ "$i" -lt "$BAD" ]; do
-  i=$((i + 1))
-  bad="atode_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' | cut -c1-43)"
-  line=$(curl --silent --max-time 10 --resolve "$RESOLVE" --output /dev/null \
-    --write-out '%{http_code} %header{retry-after}' \
-    --header "Authorization: Bearer $bad" --header "X-Forwarded-For: $FORGED" \
-    --header 'Content-Type: application/json' --data "$list" "$URL/link" || echo 000)
-  echo "BAD $i $line"
-done
-unset bad
+if [ "${probe%% *}" != 200 ]; then exit 0; fi
 i=0
 while [ "$i" -lt "$BURST" ]; do i=$((i + 1)); echo "$i"; done |
   xargs -P "$PARALLEL" -I{} curl --silent --max-time 10 --resolve "$RESOLVE" --output /dev/null \
     --write-out '%{http_code} %header{retry-after}\n' \
-    --header "X-Forwarded-For: $FORGED" --header 'Content-Type: application/json' \
-    --data "$list" "$URL/link" >"$w/burst" || true
+    --header "X-Forwarded-For: $FORGED" "$URL/livez" >"$w/burst" || true
 # One line for each answer: the code, and "retry" when Retry-After is a number.
 awk '{ print $1, ($2 ~ /^[0-9]+$/ ? "retry" : "-") }' "$w/burst" | sort | uniq -c |
   awk '{ print "BURST", $1, $2, $3 }'
+wait=$(awk '$1 == 429 && $2 ~ /^[0-9]+$/ && $2 > m { m = $2 } END { print m + 1 }' "$w/burst")
+echo "WAIT $wait"
+sleep "$wait"
+i=0
+while [ "$i" -lt "$BAD" ]; do
+  i=$((i + 1))
+  bad="atode_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' | cut -c1-43)"
+  try=0
+  while :; do
+    try=$((try + 1))
+    sleep 1.5
+    line=$(curl --silent --max-time 10 --resolve "$RESOLVE" --output /dev/null \
+      --write-out '%{http_code} %header{retry-after}' \
+      --header "Authorization: Bearer $bad" --header "X-Forwarded-For: $FORGED" \
+      --header 'Content-Type: application/json' --data "$list" "$URL/link" || echo 000)
+    # A 429 with no Retry-After is the proxy's. The server never saw it.
+    if [ "$line" != "429 " ] || [ "$try" -ge 5 ]; then break; fi
+    sleep 2
+  done
+  echo "BAD $i $line"
+done
+unset bad
 cd atode/current
 docker compose logs --no-log-prefix --since "$since" server 2>/dev/null |
   grep -E '"event":"(rate_limited|bot_score|bot_blocked)"' | sed 's/^/LOG /' || true
@@ -113,14 +133,12 @@ fi
 tee -a "$out" <"$work/remote"
 
 probe=$(sed -n 's/^PROBE //p' "$work/remote")
-case $probe in
-  403*)
-    wait=${probe#403 }
-    check no "the VM address is still blocked from an earlier run; wait ${wait:-600} s, or restart the server"
-    say "Rate limit check failed."
-    exit 1
-    ;;
-esac
+if [ "${probe%% *}" != 200 ]; then
+  wait=${probe#* }
+  check no "the VM address is still limited from an earlier run; wait ${wait:-600} s, or restart the server"
+  say "Rate limit check failed."
+  exit 1
+fi
 
 # M9-AC22: the first wrong tokens get 401, later ones 429 with Retry-After.
 early=$(awk -v n="$auth_limit" '$1 == "BAD" && $2 <= n && $3 != 401' "$work/remote" | wc -l | tr -d ' ')

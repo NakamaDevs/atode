@@ -156,12 +156,14 @@ ssh exe.dev share show atode-hdd
   Docker, like `mise run e2e`, because it builds the extension and starts the
   local Postgres container.
 - `mise run e2e:rate-limit:deployed` checks the M9 limits from the VM
-  through the public URL, so the owner's address is never limited. Wrong
-  tokens must slow down to 429, a burst must get 429, and the M9 log lines
-  must show the client IP that the proxy saw, not a forged value. After the
-  check, the bot score blocks the VM's outgoing address for 10 minutes. That
-  does not touch the owner, the install check, or the backups. A second run
-  in that time stops after one probe and says how long to wait.
+  through the public URL, so the owner's address is never limited. A burst
+  of GET `/livez` must get 429, wrong tokens must slow down to 429, and the
+  M9 log lines must show the client IP that the proxy saw, not a forged
+  value. After the check, the failed authentication limit holds the VM's
+  outgoing address for 10 minutes. That does not touch the owner, the
+  install check, or the backups. A second run in that time stops after one
+  probe and says how long to wait. The run takes about 1 minute, because it
+  waits for the burst's IP window to end.
 - Smoke and the deployed E2E fail when a file in `build/evidence/` holds the token. The E2E output
   passes through `scripts/redact.sh` before it is written or shown.
 - `share show` must show port 8080, `PUBLIC`, and no users, links, or teams.
@@ -381,6 +383,12 @@ What it means:
   The entries before it can be forged.
 - **The proxy does not set `X-Real-IP`.** A client value passes through
   unchanged, so the server must ignore it.
+- **The proxy limits POST for each source address** (measured 2026-12-08).
+  After a first burst of 10 to 30, it allows about one POST each second, and
+  answers its own `429` with no `Retry-After` and the body
+  `Too Many Requests`. Such a request never reaches the server. It did not
+  limit GET, and a flood from the VM did not slow requests from another
+  address. The effect on a sync with many saves is open in #38.
 - **No header proves that a request came through the proxy.** There is no
   signature and no shared secret, and the public proxy sent no identity
   header in the probe. (A private proxy adds `X-ExeDev-Email` for the
