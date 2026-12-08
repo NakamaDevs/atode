@@ -27,10 +27,12 @@ final class WorkerCommands {
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
-  /// Called after a change of a link, for the sync (M11). Not built yet.
+  /// Called after a change of a link with the time of the change, for the
+  /// sync (M11-AC15). An error in it does not change the reply.
   final void Function(Link before, Link after, DateTime at)? onChanged;
 
-  /// Called after a delete of a link, for the sync (M11). Not built yet.
+  /// Called after a delete of a link with the time of the delete, for the
+  /// sync (M11-AC15). An error in it does not change the reply.
   final void Function(Link link, DateTime at)? onDeleted;
 
   final LinkStore store;
@@ -58,19 +60,22 @@ final class WorkerCommands {
           );
           return {'outcome': outcome.name};
         case 'markRead':
-          return await _change(message, (link) => link.markRead(_clock()));
+          return await _change(message, (link, at) => link.markRead(at));
         case 'markUnread':
-          return await _change(message, (link) => link.markUnread());
+          return await _change(message, (link, _) => link.markUnread());
         case 'archive':
-          return await _change(message, (link) => link.archive(_clock()));
+          return await _change(message, (link, at) => link.archive(at));
         case 'delete':
           final key = message['normalizedUrl'];
           if (key is! String) return _error('A delete needs normalizedUrl.');
-          return await _oneAtATime(
-            () async => await store.delete(key)
-                ? {'ok': true}
-                : _error('No link for $key.'),
-          );
+          return await _oneAtATime(() async {
+            final link = await store.find(key);
+            if (link == null || !await store.delete(key)) {
+              return _error('No link for $key.');
+            }
+            _tell(() => onDeleted?.call(link, _clock()));
+            return {'ok': true};
+          });
         case 'saveSettings':
           return await settings?.save(message) ?? _noSettings;
         case 'sync':
@@ -107,16 +112,29 @@ final class WorkerCommands {
   /// Finds, changes, and updates one link as one step.
   Future<Map<String, Object?>> _change(
     Map<dynamic, dynamic> message,
-    Link Function(Link) change,
+    Link Function(Link link, DateTime at) change,
   ) async {
     final key = message['normalizedUrl'];
     if (key is! String) return _error('A change needs normalizedUrl.');
     return _oneAtATime(() async {
       final link = await store.find(key);
       if (link == null) return _error('No link for $key.');
-      await store.update(change(link));
+      final at = _clock();
+      final changed = change(link, at);
+      await store.update(changed);
+      _tell(() => onChanged?.call(link, changed, at));
       return {'ok': true};
     });
+  }
+
+  /// Runs a sync callback. Sync is best effort: an error in it must not
+  /// change the reply, because the store already has the change.
+  static void _tell(void Function() callback) {
+    try {
+      callback();
+    } on Object {
+      // The next reset sends the link as it is stored.
+    }
   }
 
   static final _noSettings = _error('This worker has no sync settings.');

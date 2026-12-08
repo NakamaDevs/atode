@@ -33,6 +33,8 @@ void main() {
       onChanged: syncer.settingsChanged,
     ),
     sync: syncer.requestSync,
+    onChanged: syncer.linkChanged,
+    onDeleted: syncer.linkDeleted,
   );
 
   createMenuOnInstall(_menuId, 'Save to Atode');

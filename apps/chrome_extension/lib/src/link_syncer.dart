@@ -14,14 +14,134 @@ typedef OpenBackend = ({SyncBackend backend, void Function() close}) Function(
   SyncSettings settings,
 );
 
-/// An unsent local change of one link (M11). Not built yet.
+/// An unsent local change of one link (M11-AC15): the time of each field
+/// that changed, or a delete with the deleted link.
 final class PendingChange {
-  const PendingChange();
+  const PendingChange({
+    this.readChangedAt,
+    this.archivedChangedAt,
+    this.tagsChangedAt,
+    this.favoriteChangedAt,
+  }) : deletedAt = null,
+       link = null;
 
-  DateTime? get readChangedAt => throw UnimplementedError();
-  DateTime? get archivedChangedAt => throw UnimplementedError();
-  DateTime? get deletedAt => throw UnimplementedError();
-  Link? get link => throw UnimplementedError();
+  /// A delete of [link] at [deletedAt]. It replaces every earlier change.
+  const PendingChange.deleted(Link this.link, DateTime this.deletedAt)
+    : readChangedAt = null,
+      archivedChangedAt = null,
+      tagsChangedAt = null,
+      favoriteChangedAt = null;
+
+  final DateTime? readChangedAt;
+  final DateTime? archivedChangedAt;
+  final DateTime? tagsChangedAt;
+  final DateTime? favoriteChangedAt;
+
+  /// When the user deleted the link, or null for a field change.
+  final DateTime? deletedAt;
+
+  /// The deleted link, for its tombstone. Null for a field change.
+  final Link? link;
+
+  bool get isDelete => deletedAt != null;
+
+  /// This change and a [later] one of the same link: the later time of each
+  /// field. A delete in either replaces the field changes.
+  PendingChange then(PendingChange later) {
+    if (later.isDelete) return later;
+    if (isDelete) return this;
+    DateTime? last(DateTime? a, DateTime? b) =>
+        a == null || (b != null && b.isAfter(a)) ? b : a;
+    return PendingChange(
+      readChangedAt: last(readChangedAt, later.readChangedAt),
+      archivedChangedAt: last(archivedChangedAt, later.archivedChangedAt),
+      tagsChangedAt: last(tagsChangedAt, later.tagsChangedAt),
+      favoriteChangedAt: last(favoriteChangedAt, later.favoriteChangedAt),
+    );
+  }
+
+  /// The state of [local] with these change times, and `savedAt` for each
+  /// field that did not change.
+  LinkState stateOf(Link local) {
+    DateTime clock(DateTime? at) =>
+        at == null || at.isBefore(local.savedAt) ? local.savedAt : at;
+    return LinkState(
+      link: local,
+      readChangedAt: clock(readChangedAt),
+      archivedChangedAt: clock(archivedChangedAt),
+      tagsChangedAt: clock(tagsChangedAt),
+      favoriteChangedAt: clock(favoriteChangedAt),
+    );
+  }
+
+  /// The tombstone of a delete.
+  LinkState tombstone() {
+    final deleted = link!;
+    final at = deletedAt!;
+    return LinkState.created(
+      deleted,
+    ).copyWith(deletedAt: at.isBefore(deleted.savedAt) ? deleted.savedAt : at);
+  }
+
+  Map<String, Object?> toJson() => {
+    'readChangedAt': readChangedAt?.toIso8601String(),
+    'archivedChangedAt': archivedChangedAt?.toIso8601String(),
+    'tagsChangedAt': tagsChangedAt?.toIso8601String(),
+    'favoriteChangedAt': favoriteChangedAt?.toIso8601String(),
+    'deletedAt': deletedAt?.toIso8601String(),
+    'link': link?.toJson(),
+  };
+
+  /// Reads [json], or returns null when it is not valid.
+  static PendingChange? fromJson(Object? json) {
+    if (json is! Map) return null;
+    DateTime? time(String key) {
+      final value = json[key];
+      return value is String ? DateTime.tryParse(value)?.toUtc() : null;
+    }
+
+    final deletedAt = time('deletedAt');
+    if (deletedAt != null) {
+      final link = json['link'];
+      if (link is! Map) return null;
+      try {
+        return PendingChange.deleted(
+          Link.fromJson({
+            for (final entry in link.entries) '${entry.key}': entry.value,
+          }),
+          deletedAt,
+        );
+      } on FormatException {
+        return null;
+      }
+    }
+    return PendingChange(
+      readChangedAt: time('readChangedAt'),
+      archivedChangedAt: time('archivedChangedAt'),
+      tagsChangedAt: time('tagsChangedAt'),
+      favoriteChangedAt: time('favoriteChangedAt'),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is PendingChange &&
+      other.readChangedAt == readChangedAt &&
+      other.archivedChangedAt == archivedChangedAt &&
+      other.tagsChangedAt == tagsChangedAt &&
+      other.favoriteChangedAt == favoriteChangedAt &&
+      other.deletedAt == deletedAt &&
+      other.link == link;
+
+  @override
+  int get hashCode => Object.hash(
+    readChangedAt,
+    archivedChangedAt,
+    tagsChangedAt,
+    favoriteChangedAt,
+    deletedAt,
+    link,
+  );
 }
 
 /// The worker's sync state, stored under [SyncStateStore.key].
@@ -30,6 +150,7 @@ final class SyncState {
     this.serverUrl,
     this.cursor,
     this.pending = const [],
+    this.changes = const {},
     this.syncedAt,
     this.error,
   });
@@ -40,11 +161,11 @@ final class SyncState {
   /// The pull cursor, or null to pull everything.
   final String? cursor;
 
-  /// Unsent local changes by normalized url (M11). Not built yet.
-  Map<String, PendingChange> get changes => throw UnimplementedError();
-
   /// Normalized urls of local links still to push, oldest first.
   final List<String> pending;
+
+  /// Unsent local changes and deletes, by normalized url (M11-AC15).
+  final Map<String, PendingChange> changes;
 
   /// When the last good run ended, in UTC.
   final DateTime? syncedAt;
@@ -58,6 +179,7 @@ final class SyncState {
     String? cursor,
     bool clearCursor = false,
     List<String>? pending,
+    Map<String, PendingChange>? changes,
     DateTime? syncedAt,
     String? error,
     bool clearError = false,
@@ -65,6 +187,7 @@ final class SyncState {
     serverUrl: serverUrl ?? this.serverUrl,
     cursor: clearCursor ? null : cursor ?? this.cursor,
     pending: pending ?? this.pending,
+    changes: changes ?? this.changes,
     syncedAt: syncedAt ?? this.syncedAt,
     error: clearError ? null : error ?? this.error,
   );
@@ -73,16 +196,21 @@ final class SyncState {
     'serverUrl': serverUrl,
     'cursor': cursor,
     'pending': pending,
+    'changes': {
+      for (final entry in changes.entries) entry.key: entry.value.toJson(),
+    },
     'syncedAt': syncedAt?.toIso8601String(),
     'error': error,
   };
 
-  /// Reads [json], or returns an empty state when it is not valid.
+  /// Reads [json], or returns an empty state when it is not valid. A change
+  /// that is not valid is left out.
   factory SyncState.fromJson(Object? json) {
     if (json is! Map) return const SyncState();
     String? text(String key) =>
         json[key] is String ? json[key] as String : null;
     final pending = json['pending'];
+    final changes = json['changes'];
     final syncedAt = text('syncedAt');
     return SyncState(
       serverUrl: text('serverUrl'),
@@ -90,6 +218,14 @@ final class SyncState {
       pending: pending is List
           ? List.unmodifiable(pending.whereType<String>())
           : const [],
+      changes: changes is Map
+          ? Map.unmodifiable({
+              for (final entry in changes.entries)
+                if (entry.key is String &&
+                    PendingChange.fromJson(entry.value) != null)
+                  entry.key as String: PendingChange.fromJson(entry.value)!,
+            })
+          : const {},
       syncedAt: syncedAt == null ? null : DateTime.tryParse(syncedAt)?.toUtc(),
       error: text('error'),
     );
@@ -134,8 +270,9 @@ String describeSyncError(Object error) => switch (error) {
   _ => 'could not reach the server',
 };
 
-/// Pushes the links saved here and pulls the links saved elsewhere
-/// (M5-AC3 to M5-AC6). The worker owns it.
+/// Pushes the links saved, changed, and deleted here, and pulls the changes
+/// made elsewhere (M5-AC3 to M5-AC6, M11-AC15 to M11-AC18). The worker owns
+/// it.
 final class LinkSyncer {
   LinkSyncer({
     required this.store,
@@ -165,13 +302,48 @@ final class LinkSyncer {
     await requestSync();
   }
 
-  /// Records a local change of a link (M11). Not built yet.
-  Future<void> linkChanged(Link before, Link after, DateTime at) =>
-      throw UnimplementedError();
+  /// Records that the user changed [before] to [after] at [at], then syncs
+  /// (M11-AC15). Each field that differs gets the time [at]. Never throws.
+  Future<void> linkChanged(Link before, Link after, DateTime at) async {
+    final utc = at.toUtc();
+    final change = PendingChange(
+      readChangedAt: before.readAt == after.readAt ? null : utc,
+      archivedChangedAt: before.archivedAt == after.archivedAt ? null : utc,
+      tagsChangedAt: _sameTags(before.tags, after.tags) ? null : utc,
+      favoriteChangedAt: before.favorite == after.favorite ? null : utc,
+    );
+    if (change == const PendingChange()) return;
+    await _record(after.normalizedUrl, change);
+  }
 
-  /// Records a local delete of a link (M11). Not built yet.
+  /// Records that the user deleted [link] at [at], then syncs (M11-AC15).
+  /// The delete replaces the earlier changes of the link, and the link is
+  /// no longer a link to push. Never throws.
   Future<void> linkDeleted(Link link, DateTime at) =>
-      throw UnimplementedError();
+      _record(link.normalizedUrl, PendingChange.deleted(link, at.toUtc()));
+
+  Future<void> _record(String key, PendingChange change) async {
+    try {
+      await _mutate((s) async {
+        final earlier = s.changes[key];
+        return s.copyWith(
+          pending: change.isDelete
+              ? [
+                  for (final k in s.pending)
+                    if (k != key) k,
+                ]
+              : null,
+          changes: {
+            ...s.changes,
+            key: earlier == null ? change : earlier.then(change),
+          },
+        );
+      });
+    } on Object {
+      // The next reset sends the link as it is stored.
+    }
+    await requestSync();
+  }
 
   /// Resets the state for a new server URL, or clears it when sync is
   /// turned off ([next] is null), then syncs. Never throws.
@@ -228,28 +400,47 @@ final class LinkSyncer {
     final snapshot = await state.read();
     if (!ours(snapshot)) return;
     ({SyncBackend backend, void Function() close})? opened;
+    final created = <String>[];
     try {
       opened = open(current);
-      final links = [
-        for (final key in snapshot.pending) ?await store.find(key),
-      ];
-      if (links.isNotEmpty) await opened.backend.push(links);
-      final sent = snapshot.pending.toSet();
+      final keys = <String>{...snapshot.pending, ...snapshot.changes.keys};
+      final outgoing = <LinkState>[];
+      for (final key in keys) {
+        final change = snapshot.changes[key];
+        if (change != null && change.isDelete) {
+          outgoing.add(change.tombstone());
+          continue;
+        }
+        final local = await store.find(key);
+        if (local == null) continue;
+        outgoing.add((change ?? const PendingChange()).stateOf(local));
+      }
+      final merged = outgoing.isEmpty
+          ? const <LinkState>[]
+          : await opened.backend.pushStates(outgoing);
+      // Sent work is done, unless the user changed the link again meanwhile.
       await _mutate(
         (s) async => !ours(s)
             ? s
             : s.copyWith(
                 pending: [
                   for (final key in s.pending)
-                    if (!sent.contains(key)) key,
+                    if (!snapshot.pending.contains(key)) key,
                 ],
+                changes: {
+                  for (final entry in s.changes.entries)
+                    if (snapshot.changes[entry.key] != entry.value)
+                      entry.key: entry.value,
+                },
               ),
       );
+      for (final result in merged) {
+        if (await _apply(result)) created.add(result.key);
+      }
       if (!ours(await state.read())) return;
       final pulled = await _pull(opened.backend, snapshot.cursor);
-      final created = <String>[];
-      for (final link in pulled.links) {
-        if ((await store.save(link)).created) created.add(link.normalizedUrl);
+      for (final result in pulled.states) {
+        if (await _apply(result)) created.add(result.key);
       }
       await _mutate(
         (s) async => ours(s)
@@ -278,26 +469,63 @@ final class LinkSyncer {
     }
   }
 
-  /// Pulls from [cursor]. When the server refuses the cursor, as after a
-  /// database reset (M4-AC11), it pulls everything again. Saving a pulled
-  /// link that is already stored changes nothing, so this is safe.
-  Future<PullResult> _pull(SyncBackend backend, String? cursor) async {
-    if (cursor == null) return pullAll(backend);
+  /// Applies a merged or pulled [incoming] state to the local store
+  /// (M11-AC17). Returns whether it created a local link.
+  ///
+  /// A key with no unsent local work takes the server's state. A key with
+  /// unsent work merges it with the local state, so a later local change
+  /// and a save after a delete are kept.
+  Future<bool> _apply(LinkState incoming) async {
+    final key = incoming.key;
+    final current = await state.read();
+    final change = current.changes[key];
+    final local = await store.find(key);
+    final LinkState result;
+    if (change != null && change.isDelete) {
+      result = mergeLinkStates(change.tombstone(), incoming);
+    } else if (local == null) {
+      result = incoming;
+    } else if (change == null && !current.pending.contains(key)) {
+      result = incoming;
+    } else {
+      result = mergeLinkStates(
+        (change ?? const PendingChange()).stateOf(local),
+        incoming,
+      );
+    }
+    if (result.isDeleted) {
+      if (local != null) await store.delete(key);
+      return false;
+    }
+    if (local == null) {
+      return (await store.save(result.link)).created;
+    }
+    if (local != result.link) await store.update(result.link);
+    return false;
+  }
+
+  /// Pulls changes from [cursor]. When the server refuses the cursor, as
+  /// after a database reset (M4-AC11), it pulls everything again. Applying
+  /// a state twice changes nothing, so this is safe.
+  Future<StatePullResult> _pull(SyncBackend backend, String? cursor) async {
+    if (cursor == null) return pullAllChanges(backend);
     try {
-      return await pullAll(backend, since: cursor);
+      return await pullAllChanges(backend, since: cursor);
     } on InvalidListRequest {
-      return pullAll(backend);
+      return pullAllChanges(backend);
     }
   }
 
   /// When the state belongs to another server, starts over: every local
-  /// link is to push, and the cursor is gone (M5-AC4).
+  /// link is to push, and the cursor is gone (M5-AC4). Unsent changes and
+  /// deletes stay, so the new server gets them too (M11-AC18).
   Future<void> _resetFor(SyncSettings next) => _mutate((s) async {
     if (s.serverUrl == next.serverUrl) return s;
     final links = await store.list(includeArchived: true);
     return SyncState(
       serverUrl: next.serverUrl,
       pending: [for (final link in links.reversed) link.normalizedUrl],
+      changes: s.changes,
     );
   });
 
@@ -319,4 +547,12 @@ final class LinkSyncer {
     _tail = result.then((_) {}, onError: (Object _) {});
     return result;
   }
+}
+
+bool _sameTags(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

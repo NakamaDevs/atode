@@ -8,6 +8,14 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- Sync read, archive, tags, favorite, and deletes with your Atode server, not
+  only new links. When two clients change the same field before they sync,
+  the later change wins (M11, #7).
+- A link you delete stays deleted, also after the server URL changes or the
+  sync starts over (M11, #7).
+- The extension needs a server with `link.update` and `link.changes` (server
+  0.3.0 or later). With an older server the sync fails; local saves still
+  work (M11, #7).
 - The generated Atode client (`packages/atode_client`) has the M8 account and
   client endpoints. The extension does not call them yet.
 
