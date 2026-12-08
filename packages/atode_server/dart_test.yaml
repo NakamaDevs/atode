@@ -1,5 +1,6 @@
-# The server uses dart:io. Each test file also has @TestOn('vm'), so the
-# `-p vm,chrome` run in `mise run dart:test` skips it in Chrome.
+# The server uses dart:io, so its tests run on the VM only. It is the one
+# member of packages/ without chrome (AGENTS.md, #6). Each test file also has
+# @TestOn('vm').
 platforms: [vm]
 tags:
   integration: {}

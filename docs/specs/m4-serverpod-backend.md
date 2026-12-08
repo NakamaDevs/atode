@@ -14,8 +14,9 @@ a mock.
 ## Packages and versions
 
 - `packages/atode_server` is the Serverpod server. It uses `dart:io`, so it is
-  not a shared package. Each of its test files has `@TestOn('vm')`, so the
-  `-p vm,chrome` run of `mise run dart:test` skips it in Chrome.
+  not a shared package. Its `dart_test.yaml` sets `platforms: [vm]`, and
+  each of its test files has `@TestOn('vm')`, so its tests do not run in
+  Chrome (#6).
 - `packages/atode_client` is the generated Serverpod client plus
   `ServerpodSyncBackend`. It is pure Dart, and its tests run on the VM and in
   Chrome like the other shared packages.

@@ -1,8 +1,14 @@
 """Run the tests of every pub workspace member.
 
-Members come from the `workspace:` list in the root pubspec.yaml. Shared
-packages under packages/ must stay pure Dart, so their tests run on the VM
-and in Chrome. Other members run `dart test` with their own defaults.
+Members come from the `workspace:` list in the root pubspec.yaml. Each member
+runs `dart test`, and its dart_test.yaml picks the platforms. Shared packages
+under packages/ must stay pure Dart, so their dart_test.yaml must list `vm`
+and `chrome`. packages/atode_server is the one exception: it uses dart:io, so
+it must list `vm` and need not list `chrome`.
+
+Each run has a time limit (ATODE_DART_TEST_TIMEOUT_SECONDS, default 600). A
+run that goes over it stops with every process it started, and counts as a
+failure, so a hang fails `mise run verify` instead of blocking it.
 
 The script uses only the standard library, so it runs before `dart pub get`
 and on any platform that mise supports.
@@ -10,13 +16,20 @@ and on any platform that mise supports.
 
 from __future__ import annotations
 
+import os
 import re
+import signal
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PURE_PACKAGE_PLATFORMS = "vm,chrome"
+SERVER_PACKAGE = "packages/atode_server"
+SHARED_PLATFORMS = ("vm", "chrome")
+SERVER_PLATFORMS = ("vm",)
+TIMEOUT_VARIABLE = "ATODE_DART_TEST_TIMEOUT_SECONDS"
+DEFAULT_TIMEOUT_SECONDS = 600
 
 
 def workspace_members(pubspec: str) -> list[str]:
@@ -60,11 +73,95 @@ def unlisted_members(root: Path, members: list[str]) -> list[str]:
     return found
 
 
+def yaml_platforms(text: str) -> list[str] | None:
+    """Return the top-level `platforms:` list of a dart_test.yaml, or None.
+
+    Reads the inline form `platforms: [vm, chrome]` and the block list form.
+    """
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        match = re.fullmatch(r"platforms:\s*(?:\[([^\]]*)\])?\s*(#.*)?", line)
+        if not match:
+            continue
+        if match.group(1) is not None:
+            return [item.strip().strip("'\"") for item in match.group(1).split(",") if item.strip()]
+        platforms: list[str] = []
+        for item in lines[index + 1 :]:
+            if not item.strip() or item.lstrip().startswith("#"):
+                continue
+            entry = re.fullmatch(r"\s*-\s+(\S+)\s*(#.*)?", item)
+            if not entry:
+                break
+            platforms.append(entry.group(1).strip("'\""))
+        return platforms
+    return None
+
+
+def platform_problems(root: Path, members: list[str]) -> list[str]:
+    """Return one line for each member under packages/ with wrong platforms."""
+    problems = []
+    for member in members:
+        if Path(member).parts[0] != "packages":
+            continue
+        required = SERVER_PLATFORMS if member == SERVER_PACKAGE else SHARED_PLATFORMS
+        config = root / member / "dart_test.yaml"
+        if not config.is_file():
+            problems.append(f"{member}: needs a dart_test.yaml with platforms: [{', '.join(required)}].")
+            continue
+        platforms = yaml_platforms(config.read_text(encoding="utf-8")) or []
+        missing = [platform for platform in required if platform not in platforms]
+        if missing:
+            problems.append(f"{member}: dart_test.yaml platforms must include {', '.join(missing)}.")
+    return problems
+
+
+def time_limit(environment: Mapping[str, str]) -> int:
+    """Return the time limit in seconds for one `dart test` run."""
+    value = environment.get(TIMEOUT_VARIABLE)
+    if value is None:
+        return DEFAULT_TIMEOUT_SECONDS
+    if not re.fullmatch(r"[0-9]+", value) or int(value) <= 0:
+        raise SystemExit(f"{TIMEOUT_VARIABLE} must be a positive whole number of seconds, not {value!r}.")
+    return int(value)
+
+
 def test_command(member: str) -> list[str]:
-    command = ["dart", "test"]
-    if Path(member).parts[0] == "packages":
-        command += ["-p", PURE_PACKAGE_PLATFORMS]
-    return command
+    """Return the test command. The member's dart_test.yaml picks the platforms."""
+    return ["dart", "test"]
+
+
+def run_member(member: str, command: list[str], directory: Path, limit: int) -> bool:
+    """Run `command` in `directory` and return True when it passes in time.
+
+    The command gets its own process group, so a run over the limit stops
+    with every process it started, such as Chrome or the frontend server.
+    """
+    process = subprocess.Popen(command, cwd=directory, start_new_session=True)
+    try:
+        return process.wait(timeout=limit) == 0
+    except subprocess.TimeoutExpired:
+        print(f"{member}: `{' '.join(command)}` ran longer than {limit} seconds; stopped.", file=sys.stderr)
+        stop_group(process, signal.SIGTERM)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        # Children that outlive the parent or ignore SIGTERM stop here.
+        stop_group(process, signal.SIGKILL)
+        process.wait()
+        return False
+    except BaseException:
+        stop_group(process, signal.SIGKILL)
+        process.wait()
+        raise
+
+
+def stop_group(process: subprocess.Popen[bytes], sig: signal.Signals) -> None:
+    """Send `sig` to the process group of `process`, if it still has members."""
+    try:
+        os.killpg(process.pid, sig)
+    except ProcessLookupError:
+        pass
 
 
 def main() -> int:
@@ -76,6 +173,12 @@ def main() -> int:
     if not members:
         print("No workspace members yet; no Dart tests to run.")
         return 0
+    problems = platform_problems(ROOT, members)
+    if problems:
+        for problem in problems:
+            print(problem, file=sys.stderr)
+        return 1
+    limit = time_limit(os.environ)
     failed: list[str] = []
     for member in members:
         directory = ROOT / member
@@ -87,8 +190,8 @@ def main() -> int:
                 print(f"{member}: no test/ directory, skipped.")
             continue
         command = test_command(member)
-        print(f"{member}: {' '.join(command)}", flush=True)
-        if subprocess.run(command, cwd=directory, check=False).returncode != 0:
+        print(f"{member}: {' '.join(command)} (limit {limit} seconds)", flush=True)
+        if not run_member(member, command, directory, limit):
             failed.append(member)
     if failed:
         print(f"Dart tests failed in: {', '.join(failed)}", file=sys.stderr)

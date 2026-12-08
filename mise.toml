@@ -81,7 +81,7 @@ description = "Build the extension and run the local E2E checks (not in verify o
 run = "scripts/e2e.sh"
 
 [tasks."dart:test"]
-description = "Run the tests of every workspace member (packages on vm and chrome)"
+description = "Run the tests of every workspace member on the platforms of its dart_test.yaml, with a time limit"
 run = "python scripts/dart_test_all.py"
 
 [tasks.dart]

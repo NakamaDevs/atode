@@ -53,5 +53,10 @@ requests, no PR review threads, and no CODEOWNERS approval step.
   PRs, Linear issues, and status text.
 - Write human-facing updates with the `write-colleague-notes` skill.
 - This is a Dart pub workspace monorepo. Shared packages under `packages/` stay
-  pure Dart: no `dart:io`, `dart:html`, or Flutter imports. Apps under `apps/`
+  pure Dart: no `dart:io`, `dart:html`, or Flutter imports. Their
+  `dart_test.yaml` lists `platforms: [vm, chrome]`. Apps under `apps/`
   depend on packages, never the reverse.
+- `packages/atode_server` is the only member of `packages/` that may use
+  `dart:io`. It is the Serverpod server, so its tests run on the VM only.
+  `mise run dart:test` fails when another member of `packages/` has no
+  `chrome` in its `dart_test.yaml` (#6).
