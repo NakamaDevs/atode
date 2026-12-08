@@ -11,6 +11,9 @@ The owner decided the frame on 2026-12-07:
   token belongs to one client of one account.
 - The owner deploys from the Mac with `mise run deploy` over ssh. There is no
   CI deploy and there are no GitHub secrets.
+- Since [#15](https://github.com/NakamaDevs/atode/issues/15), each deploy and
+  each rollback records a GitHub deployment for the `production` environment.
+  See the repository's Deployments page.
 
 ## What runs where
 
@@ -89,15 +92,32 @@ mise run deploy
 
 `scripts/deploy.sh` does these steps:
 
-1. It compiles the server for linux/amd64 and builds the image
+1. It checks that GitHub has the commit. It stops with "push the commit
+   first" when GitHub does not, so integrate first.
+2. It compiles the server for linux/amd64 and builds the image
    (`mise run server:image`). The Dockerfile has no `RUN` step, so the build
    needs no emulation. The build fails when the non-root server user cannot
    read a file in the image.
-2. It saves the image and reads its OCI manifest digest
+3. It saves the image and reads its OCI manifest digest
    (`scripts/image-digest.sh`). Docker on the VM uses the containerd image
    store, so this digest is the image ID after `docker load`.
-3. It uploads the release over `ssh atode-hdd.exe.xyz` and runs
+4. It creates a GitHub deployment (environment `production`, task `deploy`,
+   `ref` the commit) with the release, the image, and the image ID, and sets
+   it to `in_progress`.
+5. It uploads the release over `ssh atode-hdd.exe.xyz` and runs
    `deploy/install-exe.sh` on the VM.
+6. It sets the deployment to `success` with the URL
+   `https://atode-hdd.exe.xyz`, or to `failure` when any step failed or you
+   stopped it.
+
+`gh` records the deployment with its own login (`gh auth status`). No token
+goes into the record. When a status call fails, the deploy says so and exits
+with an error. Set the status by hand then:
+
+```sh
+gh api --method POST repos/NakamaDevs/atode/deployments/<id>/statuses \
+  -f state=failure -f environment=production
+```
 
 `install-exe.sh` loads the image and refuses an image with another digest. It
 backs up the running database to `shared/backups/before-<release>.dump`. A
@@ -259,13 +279,21 @@ docker compose start server
 
 ## Roll back
 
-A failed install rolls back by itself. To go back to an older release by hand:
+A failed install rolls back by itself. Its deployment then shows `failure`.
+To go back to an older release, run from the Mac:
 
 ```sh
-ssh atode-hdd.exe.xyz
-ln -sfn /home/exedev/atode/releases/<older release> atode/current
-cd atode/current && docker compose up --detach
+ssh atode-hdd.exe.xyz ls atode/releases
+mise run rollback -- <older release>
 ```
+
+`scripts/rollback.sh` reads `release.json` of that release on the VM, and
+records a GitHub deployment with task `deploy:rollback` for its commit. Then it
+sends `deploy/rollback-exe.sh` over ssh. That script points `current` at the
+release, runs `docker compose up`, and waits up to 120 seconds until `list`
+answers. When the release does not answer, it points `current` back and starts
+the release that ran before. The deployment gets `success` or `failure`. The
+rollback refuses a release that is not on the VM, and the current release.
 
 When an install fails after it made `before-<release>.dump`, it restores that
 dump into a new `atode` database before it starts the previous release. The

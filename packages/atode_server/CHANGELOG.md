@@ -31,6 +31,9 @@ under the new version. See `docs/releasing.md`.
   at 50 points. A token that authenticated in the last 10 minutes passes the
   block and the failed authentication limit (M9, #10).
 - Docker rotates the server log at 10 MB and keeps 3 files (M9, #10).
+- `mise run deploy` records a GitHub deployment for `production`. Add
+  `mise run rollback -- <release>` and `deploy/rollback-exe.sh`, which record
+  a rollback deployment too (#15).
 
 ## [0.1.0] - 2026-12-07
 

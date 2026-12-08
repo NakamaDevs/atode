@@ -8,6 +8,10 @@
 # <server version>-<12-character commit>, so it refuses a worktree with
 # uncommitted changes: a release must name the code it holds.
 #
+# Each deploy records a GitHub deployment for the production environment
+# (#15, REL-AC13, REL-AC14): in_progress before the upload, then success or
+# failure. GitHub must have the commit, so push it first.
+#
 # ATODE_DEPLOY_HOST overrides the ssh host (default atode-hdd.exe.xyz).
 set -eu
 cd "$(git rev-parse --show-toplevel)"
@@ -19,6 +23,13 @@ fi
 
 host=${ATODE_DEPLOY_HOST:-atode-hdd.exe.xyz}
 commit=$(git rev-parse HEAD)
+ATODE_ENVIRONMENT_URL="https://${host%%.*}.exe.xyz"
+export ATODE_ENVIRONMENT_URL
+
+if ! scripts/github-deployment.sh check "$commit"; then
+  echo "deploy.sh: GitHub does not have commit $commit. push the commit first, so the deployment record names it." >&2
+  exit 1
+fi
 
 scripts/server-image.sh
 release=$(cat build/server/release)
@@ -44,6 +55,29 @@ cat >"$bundle/release.json" <<EOF
 }
 EOF
 
+# The deployment record. From here on, any exit sets its final status.
+deployment=$(scripts/github-deployment.sh create "$commit" deploy "Deploy $release" "$release" "$tag" "$image_id")
+finish() {
+  code=$?
+  trap - EXIT
+  if [ "$code" -eq 0 ]; then
+    state=success description="Deployed $release"
+  else
+    state=failure description="Deploy of $release failed. See the deploy output."
+  fi
+  if ! scripts/github-deployment.sh status "$deployment" "$state" "$description"; then
+    echo "deploy.sh: could not set GitHub deployment $deployment to $state. Set it by hand (docs/deployment.md)." >&2
+    [ "$code" -eq 0 ] && code=1
+  fi
+  exit "$code"
+}
+trap finish EXIT
+trap 'exit 130' INT TERM HUP
+if ! scripts/github-deployment.sh status "$deployment" in_progress "Deploying $release"; then
+  echo "deploy.sh: could not set GitHub deployment $deployment to in_progress. Nothing was uploaded." >&2
+  exit 1
+fi
+
 echo "Uploading $release to $host"
 # shellcheck disable=SC2029 # $release is expanded here on purpose.
 ssh "$host" "rm -rf atode/incoming/$release && mkdir -p atode/incoming/$release"
@@ -51,4 +85,4 @@ ssh "$host" "rm -rf atode/incoming/$release && mkdir -p atode/incoming/$release"
 COPYFILE_DISABLE=1 tar --no-xattrs -C "$bundle" -cf - . | ssh "$host" "tar -xf - -C atode/incoming/$release"
 # shellcheck disable=SC2029
 ssh "$host" "cd atode/incoming/$release && sh ./install-exe.sh"
-echo "Deployed $release to https://${host%%.*}.exe.xyz (image $image_id)."
+echo "Deployed $release to $ATODE_ENVIRONMENT_URL (image $image_id, GitHub deployment $deployment)."
