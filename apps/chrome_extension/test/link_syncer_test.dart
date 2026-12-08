@@ -19,9 +19,12 @@ Link link(String path, {DateTime? savedAt}) => Link.capture(
   source: LinkSource.chromeExtension,
 );
 
-/// A server in memory. Its cursor is the number of links it has sent.
+/// A server in memory with a change feed, like the M11 server. Its cursor
+/// is the count of changes it has recorded.
 final class FakeServer implements SyncBackend {
-  final links = <Link>[];
+  /// One state for each key, in change order, with its feed position.
+  final _feed = <String, (int, LinkState)>{};
+  var _seq = 0;
   final pushes = <List<String>>[];
   var pulls = 0;
   Object? error;
@@ -30,38 +33,74 @@ final class FakeServer implements SyncBackend {
   /// Refuses any cursor, like a server whose database was reset (M4-AC11).
   var refuseCursors = false;
 
-  @override
-  Future<void> push(Iterable<Link> batch) async {
-    await gate?.future;
-    if (error != null) throw error!;
-    pushes.add([for (final l in batch) l.normalizedUrl]);
-    for (final l in batch) {
-      if (!links.any((s) => s.normalizedUrl == l.normalizedUrl)) links.add(l);
-    }
+  /// The live links, in change order.
+  List<Link> get links => [
+    for (final (_, state) in _ordered())
+      if (!state.isDeleted) state.link,
+  ];
+
+  /// The state the server holds for [key], or null.
+  LinkState? stateOf(String key) => _feed[key]?.$2;
+
+  /// Another client saves [link].
+  void add(Link link) => _put(LinkState.created(link));
+
+  /// Another client sends [state] with update.
+  void put(LinkState state) => _merge(state);
+
+  /// The database is reset: every link and position is gone.
+  void clear() {
+    _feed.clear();
+    _seq = 0;
+  }
+
+  List<(int, LinkState)> _ordered() =>
+      _feed.values.toList()..sort((a, b) => a.$1.compareTo(b.$1));
+
+  void _put(LinkState state) => _feed[state.key] = (++_seq, state);
+
+  LinkState _merge(LinkState incoming) {
+    final stored = _feed[incoming.key]?.$2;
+    final merged = stored == null
+        ? incoming
+        : mergeLinkStates(stored, incoming);
+    if (merged != stored) _put(merged);
+    return merged;
   }
 
   @override
-  Future<SyncPage> pull(String? cursor) async {
+  Future<void> push(Iterable<Link> batch) =>
+      throw StateError('The M11 extension pushes states.');
+
+  @override
+  Future<SyncPage> pull(String? cursor) =>
+      throw StateError('The M11 extension pulls changes.');
+
+  @override
+  Future<List<LinkState>> pushStates(Iterable<LinkState> states) async {
+    await gate?.future;
+    if (error != null) throw error!;
+    pushes.add([for (final s in states) s.key]);
+    return [for (final s in states) _merge(s)];
+  }
+
+  @override
+  Future<StatePage> pullChanges(String? cursor) async {
     if (error != null) throw error!;
     if (refuseCursors && cursor != null) {
       throw InvalidListRequest(message: 'Unknown cursor.');
     }
     pulls++;
     final from = cursor == null ? 0 : int.parse(cursor);
-    return SyncPage(
-      links: links.skip(from),
-      cursor: '${links.length}',
+    return StatePage(
+      states: [
+        for (final (seq, state) in _ordered())
+          if (seq > from) state,
+      ],
+      cursor: '$_seq',
       hasMore: false,
     );
   }
-
-  // The M11 methods. The extension does not call them yet.
-  @override
-  Future<List<LinkState>> pushStates(Iterable<LinkState> states) =>
-      throw UnimplementedError();
-
-  @override
-  Future<StatePage> pullChanges(String? cursor) => throw UnimplementedError();
 }
 
 void main() {
@@ -101,7 +140,7 @@ void main() {
       await configure();
       await store.save(link('local'));
       final remote = link('remote');
-      server.links.add(remote);
+      server.add(remote);
 
       await syncer.requestSync();
 
@@ -113,22 +152,6 @@ void main() {
       expect(s.syncedAt, noon);
       expect(s.error, isNull);
       expect(opened, closed);
-    });
-
-    test('a pulled link with a stored key leaves the local link', () async {
-      await configure();
-      final local = link('a').markRead(noon);
-      await store.save(local);
-      await syncer.requestSync();
-      server.links
-        ..clear()
-        ..add(link('a', savedAt: DateTime.utc(2020)));
-      await SyncStateStore(area)
-          .write((await state()).copyWith(cursor: null, clearCursor: true));
-      await syncer.requestSync();
-      final stored = await store.find(local.normalizedUrl);
-      expect(stored!.isRead, isTrue);
-      expect(stored.savedAt, noon);
     });
   });
 
@@ -291,7 +314,7 @@ void main() {
         await SyncSettingsStore(area).read(),
       );
       servers['http://a.example/']!
-        ..links.add(link('only-on-a'))
+        ..add(link('only-on-a'))
         ..gate!.complete();
       await Future.wait([run, changed]);
 
@@ -309,13 +332,13 @@ void main() {
   group('M5-AC5: recovery', () {
     test('a cursor the server refuses starts the pull over', () async {
       await configure();
-      server.links.add(link('remote'));
+      server.add(link('remote'));
       await syncer.requestSync();
       expect((await state()).cursor, '1');
 
       server
-        ..links.clear()
-        ..links.add(link('after-reset'))
+        ..clear()
+        ..add(link('after-reset'))
         ..refuseCursors = true;
       await syncer.requestSync();
       final s = await state();
@@ -328,7 +351,7 @@ void main() {
       await configure();
       await store.save(link('a'));
       await syncer.requestSync();
-      server.links.clear();
+      server.clear();
 
       await SyncSettingsStore(area).clear();
       await syncer.settingsChanged(null);
@@ -337,6 +360,198 @@ void main() {
       await configure();
       await syncer.settingsChanged(await SyncSettingsStore(area).read());
       expect(server.links.map((l) => l.url), [link('a').url]);
+    });
+  });
+
+  DateTime at(int hours) => noon.add(Duration(hours: hours));
+
+  group('M11-AC15: local changes', () {
+    test('join the changes with their time, and a sync sends them', () async {
+      await configure();
+      final a = link('a');
+      await store.save(a);
+      await syncer.linkCreated(a.normalizedUrl);
+      final read = a.markRead(at(1));
+      await store.update(read);
+      await syncer.linkChanged(a, read, at(1));
+      final stored = server.stateOf(a.normalizedUrl)!;
+      expect(stored.link.readAt, at(1));
+      expect(stored.readChangedAt, at(1));
+      expect(stored.archivedChangedAt, noon);
+      expect((await state()).changes, isEmpty);
+    });
+
+    test(
+      'keep the later change of a field, and a delete replaces them',
+      () async {
+        await configure();
+        final a = link('a');
+        await store.save(a);
+        await syncer.requestSync();
+        server.error = StateError('offline');
+        await syncer.linkChanged(a, a.markRead(at(1)), at(1));
+        await syncer.linkChanged(a.markRead(at(1)), a, at(2));
+        await syncer.linkChanged(a, a.archive(at(3)), at(3));
+        var change = (await state()).changes[a.normalizedUrl]!;
+        expect(change.readChangedAt, at(2));
+        expect(change.archivedChangedAt, at(3));
+        expect(change.deletedAt, isNull);
+
+        await store.delete(a.normalizedUrl);
+        await syncer.linkDeleted(a, at(4));
+        change = (await state()).changes[a.normalizedUrl]!;
+        expect(change.deletedAt, at(4));
+        expect(change.readChangedAt, isNull);
+        expect(change.link, a);
+        expect((await state()).pending, isNot(contains(a.normalizedUrl)));
+
+        server.error = null;
+        await syncer.requestSync();
+        expect(server.stateOf(a.normalizedUrl)!.deletedAt, at(4));
+        expect((await state()).changes, isEmpty);
+      },
+    );
+  });
+
+  group('M11-AC16: a sync run with changes', () {
+    test('sends one state for each key and applies the merged state', () async {
+      await configure();
+      final a = link('a');
+      final b = link('b');
+      await store.save(a);
+      await store.save(b);
+      await syncer.requestSync();
+      server.pushes.clear();
+      // Another client made a a favorite after our read.
+      server.put(
+        LinkState.created(
+          a,
+        ).copyWith(link: a.copyWith(favorite: true), favoriteChangedAt: at(2)),
+      );
+      server.error = StateError('offline');
+      await store.update(a.markRead(at(1)));
+      await syncer.linkChanged(a, a.markRead(at(1)), at(1));
+      await store.delete(b.normalizedUrl);
+      await syncer.linkDeleted(b, at(1));
+      server.error = null;
+
+      await syncer.requestSync();
+      expect(server.pushes, [
+        [a.normalizedUrl, b.normalizedUrl],
+      ]);
+      final local = (await store.find(a.normalizedUrl))!;
+      expect(local.readAt, at(1));
+      expect(local.favorite, isTrue);
+      expect(server.stateOf(b.normalizedUrl)!.isDeleted, isTrue);
+      final s = await state();
+      expect(s.changes, isEmpty);
+      expect(s.pending, isEmpty);
+    });
+  });
+
+  group('M11-AC17: a pulled state', () {
+    setUp(() async {
+      await configure();
+      await syncer.requestSync();
+    });
+
+    test('a tombstone deletes the local link', () async {
+      final a = link('a');
+      await store.save(a);
+      await syncer.linkCreated(a.normalizedUrl);
+      server.put(LinkState.created(a).copyWith(deletedAt: at(1)));
+      await syncer.requestSync();
+      expect(await store.find(a.normalizedUrl), isNull);
+    });
+
+    test('a tombstone keeps a link saved again after the delete', () async {
+      final old = link('a');
+      server
+        ..add(old)
+        ..put(LinkState.created(old).copyWith(deletedAt: at(1)));
+      final again = link('a', savedAt: at(2));
+      await store.save(again);
+      await syncer.linkCreated(again.normalizedUrl);
+      expect(await store.find(again.normalizedUrl), again);
+      expect(server.stateOf(again.normalizedUrl)!.isDeleted, isFalse);
+    });
+
+    test(
+      'a live state updates the fields, and creates a missing link',
+      () async {
+        final a = link('a');
+        server.put(
+          LinkState.created(a).copyWith(
+            link: a.markRead(at(1)).copyWith(tags: ['x'], favorite: true),
+            readChangedAt: at(1),
+            tagsChangedAt: at(1),
+            favoriteChangedAt: at(1),
+          ),
+        );
+        await syncer.requestSync();
+        final local = (await store.find(a.normalizedUrl))!;
+        expect(local.readAt, at(1));
+        expect(local.tags, ['x']);
+        expect(local.favorite, isTrue);
+      },
+    );
+
+    test(
+      'a field with a later unsent local change keeps the local value',
+      () async {
+        final a = link('a');
+        await store.save(a);
+        await syncer.linkCreated(a.normalizedUrl);
+        server.error = StateError('offline');
+        await store.update(a.archive(at(3)));
+        await syncer.linkChanged(a, a.archive(at(3)), at(3));
+        server
+          ..error = null
+          ..put(
+            LinkState.created(a).copyWith(
+              link: a.markRead(at(2)),
+              readChangedAt: at(2),
+              archivedChangedAt: at(2),
+            ),
+          );
+        await syncer.requestSync();
+        final local = (await store.find(a.normalizedUrl))!;
+        expect(local.readAt, at(2));
+        expect(local.archivedAt, at(3));
+        expect(server.stateOf(a.normalizedUrl)!.link.archivedAt, at(3));
+      },
+    );
+
+    test('replaces a local link with no unsent change (replaces M5-AC3 '
+        '"unchanged")', () async {
+      final local = link('a');
+      await store.save(local);
+      await syncer.linkCreated(local.normalizedUrl);
+      final first = link('a', savedAt: DateTime.utc(2020));
+      server
+        ..clear()
+        ..add(first);
+      await SyncStateStore(area)
+          .write((await state()).copyWith(clearCursor: true));
+      await syncer.requestSync();
+      expect(await store.find(local.normalizedUrl), first);
+    });
+  });
+
+  group('M11-AC18: a reset', () {
+    test('pushes every local link as a state, so a delete stays', () async {
+      final a = link('a');
+      await store.save(a);
+      await store.save(link('b'));
+      server
+        ..add(a)
+        ..put(LinkState.created(a).copyWith(deletedAt: at(1)));
+      await configure();
+      await syncer.settingsChanged(await SyncSettingsStore(area).read());
+      expect(server.stateOf(a.normalizedUrl)!.isDeleted, isTrue);
+      expect(await store.find(a.normalizedUrl), isNull);
+      expect(await store.find(link('b').normalizedUrl), isNotNull);
+      expect(server.links, [link('b')]);
     });
   });
 }

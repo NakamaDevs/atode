@@ -118,5 +118,32 @@ void main() {
       }
       expect(await store.list(includeArchived: true), isEmpty);
     });
+
+    test(
+      'M11-AC15: changes and deletes report to the sync with their time',
+      () async {
+        final changed = <(Link, Link, DateTime)>[];
+        final deleted = <(Link, DateTime)>[];
+        final worker = WorkerCommands(
+          store,
+          LinkSaver(store, SilentBadge(), clock: () => saved),
+          clock: () => later,
+          onChanged: (before, after, at) => changed.add((before, after, at)),
+          onDeleted: (link, at) => deleted.add((link, at)),
+        );
+        await worker.handle({
+          'type': 'save',
+          'tab': {'id': 1, 'url': url, 'title': 'A'},
+        });
+        final first = await stored();
+        await worker.handle({'type': 'markRead', 'normalizedUrl': url});
+        expect(changed.single, (first, first.markRead(later), later));
+        await worker.handle({'type': 'delete', 'normalizedUrl': url});
+        expect(deleted.single, (first.markRead(later), later));
+        // A failed delete reports nothing.
+        await worker.handle({'type': 'delete', 'normalizedUrl': url});
+        expect(deleted, hasLength(1));
+      },
+    );
   });
 }

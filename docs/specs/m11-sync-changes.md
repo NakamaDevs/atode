@@ -176,11 +176,16 @@ tombstone for a delete. It applies each merged state to the local store,
 removes the sent keys and changes, and then pulls with `pullChanges` from the
 stored cursor. Proof: unit test with a fake backend.
 
-**M11-AC17.** Given a pulled state, when the worker applies it, then a
-tombstone deletes the local link, unless the local link was saved after the
-delete. A live state updates the local fields, except a field with a local
-change still to send whose clock is later; that field keeps the local value.
-A live state for a key with no local link creates it. Proof: unit test.
+**M11-AC17.** Given a pulled or merged state, when the worker applies it,
+then for a key with no unsent local work (no new link to push, no change, no
+delete), the server's state replaces the local link, or a tombstone deletes
+it. The server has merged it already. For a key with unsent local work, the
+worker merges the local state with `mergeLinkStates`: the local clocks are the
+recorded change times, and `savedAt` for a field that did not change. So a
+field with a later local change keeps the local value, and a tombstone keeps a
+link that was saved again after the delete. A live state for a key with no
+local link creates it. This replaces the M5-AC3 rule that a pulled link with a
+stored key leaves the local link unchanged. Proof: unit test.
 
 **M11-AC18.** Given a server URL change (M5-AC4), when the state resets, then
 every local link is pushed as a state with `pushStates`, so a link that was

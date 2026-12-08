@@ -1,5 +1,6 @@
 import 'package:atode_client/atode_client.dart'
     show InvalidListRequest, ServerpodClientException;
+import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'storage_area.dart';
@@ -12,6 +13,16 @@ typedef SyncView = ({bool on, DateTime? syncedAt, String? error});
 typedef OpenBackend = ({SyncBackend backend, void Function() close}) Function(
   SyncSettings settings,
 );
+
+/// An unsent local change of one link (M11). Not built yet.
+final class PendingChange {
+  const PendingChange();
+
+  DateTime? get readChangedAt => throw UnimplementedError();
+  DateTime? get archivedChangedAt => throw UnimplementedError();
+  DateTime? get deletedAt => throw UnimplementedError();
+  Link? get link => throw UnimplementedError();
+}
 
 /// The worker's sync state, stored under [SyncStateStore.key].
 final class SyncState {
@@ -28,6 +39,9 @@ final class SyncState {
 
   /// The pull cursor, or null to pull everything.
   final String? cursor;
+
+  /// Unsent local changes by normalized url (M11). Not built yet.
+  Map<String, PendingChange> get changes => throw UnimplementedError();
 
   /// Normalized urls of local links still to push, oldest first.
   final List<String> pending;
@@ -150,6 +164,14 @@ final class LinkSyncer {
     }
     await requestSync();
   }
+
+  /// Records a local change of a link (M11). Not built yet.
+  Future<void> linkChanged(Link before, Link after, DateTime at) =>
+      throw UnimplementedError();
+
+  /// Records a local delete of a link (M11). Not built yet.
+  Future<void> linkDeleted(Link link, DateTime at) =>
+      throw UnimplementedError();
 
   /// Resets the state for a new server URL, or clears it when sync is
   /// turned off ([next] is null), then syncs. Never throws.

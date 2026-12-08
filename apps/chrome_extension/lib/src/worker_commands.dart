@@ -22,8 +22,16 @@ final class WorkerCommands {
     this.saver, {
     this.settings,
     this.sync,
+    this.onChanged,
+    this.onDeleted,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
+
+  /// Called after a change of a link, for the sync (M11). Not built yet.
+  final void Function(Link before, Link after, DateTime at)? onChanged;
+
+  /// Called after a delete of a link, for the sync (M11). Not built yet.
+  final void Function(Link link, DateTime at)? onDeleted;
 
   final LinkStore store;
   final LinkSaver saver;
