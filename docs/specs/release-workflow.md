@@ -80,8 +80,11 @@ Proof: script tests on temporary Git repositories.
 **REL-AC4.** Given a changelog, when it has no `## [Unreleased]` section
 first, a `##` heading of another form, a version section with no date, a
 version section that is not newest first, the same version twice, or a line in
-a section that is not an entry (a `- ` line, its indented continuation, or a
-blank line), then `release:check` fails. Proof: script test.
+a section that is not an entry (a `- ` line, its indented continuation, a
+blank line, or a `### Added`, `### Changed`, `### Deprecated`,
+`### Removed`, `### Fixed`, or `### Security` subsection), then
+`release:check` fails. The release keeps each entry in its subsection. Proof:
+script test.
 
 ## Evidence
 

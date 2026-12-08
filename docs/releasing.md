@@ -30,8 +30,11 @@ since its last tag and `Unreleased` is empty. It counts changes since the tag,
 not each commit, so it cannot tell when a second change forgets its line.
 
 Changelog rules: `## [Unreleased]` first, then `## [<version>] - <YYYY-MM-DD>`
-sections, newest first. Sections hold only `- ` lines. Indent a long line's
-continuation by two spaces.
+sections, newest first. Sections hold only `- ` lines, grouped under the
+Keep a Changelog subsections if you like: `### Added`, `### Changed`,
+`### Deprecated`, `### Removed`, `### Fixed`, `### Security`. Indent a long
+line's continuation by two spaces. The release keeps each line in its
+subsection.
 
 ## Cut a release
 
