@@ -40,6 +40,14 @@ while [ $# -gt 0 ]; do
   shift
 done
 case $url in
+  https://atode-hdd.exe.xyz/auth/github/start)
+    echo "curl old sign-in" >>"$FAKE_LOG"
+    printf '' >"$out"
+    printf '%s' "${FAKE_OLD_SIGNIN:-308 https://atode.nakamadevs.com/auth/github/start}"
+    exit 0 ;;
+  https://atode-hdd.exe.xyz/link) echo "curl old link" >>"$FAKE_LOG" ;;
+esac
+case $url in
   */)
     echo "curl web" >>"$FAKE_LOG"
     printf '%s' "${FAKE_WEB_BODY-<title>Atode</title>}" >"$out"
@@ -119,6 +127,25 @@ class SmokeTest(unittest.TestCase):
             },
             capture_output=True, text=True, check=False, timeout=60,
         )
+
+    def test_GH31_AC11_checks_the_old_name_too(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn("PASS the old name answers a token call (200)", output)
+        self.assertIn("PASS the old name sends sign-in to https://atode.nakamadevs.com (308)", output)
+        self.assertIn("curl old link", self.log.read_text())
+
+    def test_GH31_AC11_an_old_name_that_signs_in_itself_fails(self) -> None:
+        result = self.smoke(FAKE_OLD_SIGNIN="302 https://github.com/login/oauth/authorize?client_id=x")
+        self.assertEqual(result.returncode, 1)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn("FAIL the old name answered sign-in with 302", output)
+
+    def test_GH31_AC11_an_empty_old_name_skips_its_checks(self) -> None:
+        result = self.smoke(ATODE_LEGACY_URL="")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("old name", (self.evidence / "smoke-output.txt").read_text())
 
     def test_M7_AC9_passes_against_a_server_that_checks_the_token(self) -> None:
         result = self.smoke()

@@ -122,6 +122,23 @@ while [ "$pages" -lt 50 ]; do
 done
 check "$found" "list with the token holds the saved link"
 
+# GH31-AC11: the old name still answers API calls, and sends browser paths
+# to the public URL.
+if [ -n "$ATODE_LEGACY_URL" ]; then
+  code=$(curl --silent --show-error --output "$work/body" --write-out '%{http_code}' \
+    --header "@$work/good" --header 'Content-Type: application/json' \
+    --data "$list" "$ATODE_LEGACY_URL/link" || true)
+  [ "$code" = 200 ] && ok=yes || ok=no
+  check "$ok" "the old name answers a token call ($code)"
+  old=$(curl --silent --show-error --max-time 10 --output /dev/null \
+    --write-out '%{http_code} %{redirect_url}' "$ATODE_LEGACY_URL/auth/github/start" || true)
+  if [ "$old" = "308 $url/auth/github/start" ]; then
+    check yes "the old name sends sign-in to $url (308)"
+  else
+    check no "the old name answered sign-in with ${old%% *}, not 308 to $url"
+  fi
+fi
+
 # Remove the smoke link. The pattern holds only the fixed smoke prefix.
 # shellcheck disable=SC2029 # expanded here on purpose; no secret in it.
 if ssh "$host" "cd atode/current && docker compose exec -T postgres psql --username atode --dbname atode --quiet --command \"DELETE FROM link WHERE url LIKE 'https://atode-smoke.example/%'\"" >/dev/null; then

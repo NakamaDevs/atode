@@ -16,24 +16,29 @@ HOSTS = ROOT / "scripts" / "atode-hosts.sh"
 SCRIPTS = ("deploy.sh", "rollback.sh", "smoke.sh", "e2e-deployed.sh", "rate-limit-deployed.sh", "github-deployment.sh")
 
 
-def hosts(**env: str) -> tuple[str, str]:
+def hosts(**env: str) -> tuple[str, str, str]:
     with tempfile.TemporaryDirectory() as home:
         # No GIT_* variable and a temporary HOME, as for any test that may run git.
         base = {"PATH": "/usr/bin:/bin", "HOME": home}
         out = subprocess.run(
-            ["sh", "-c", f'. "{HOSTS}"; printf "%s\\n%s\\n" "$ATODE_PUBLIC_URL" "$ATODE_DEPLOY_HOST"'],
+            ["sh", "-c", f'. "{HOSTS}"; printf "%s\\n%s\\n%s\\n" "$ATODE_PUBLIC_URL" "$ATODE_DEPLOY_HOST" "$ATODE_LEGACY_URL"'],
             capture_output=True, text=True, check=True, env={**base, **env},
         ).stdout.splitlines()
-    return out[0], out[1]
+    return out[0], out[1], (out[2] if len(out) > 2 else "")
 
 
 class AtodeHostsTest(unittest.TestCase):
     def test_GH31_AC9_the_defaults_are_the_new_name_and_the_vm(self) -> None:
-        self.assertEqual(hosts(), ("https://atode.nakamadevs.com", "atode-hdd.exe.xyz"))
+        self.assertEqual(
+            hosts(), ("https://atode.nakamadevs.com", "atode-hdd.exe.xyz", "https://atode-hdd.exe.xyz"),
+        )
+
+    def test_GH31_AC11_an_empty_legacy_url_stays_empty(self) -> None:
+        self.assertEqual(hosts(ATODE_LEGACY_URL="")[2], "")
 
     def test_GH31_AC9_each_value_can_be_overridden(self) -> None:
         self.assertEqual(
-            hosts(ATODE_PUBLIC_URL="https://example.test", ATODE_DEPLOY_HOST="vm.example.test"),
+            hosts(ATODE_PUBLIC_URL="https://example.test", ATODE_DEPLOY_HOST="vm.example.test")[:2],
             ("https://example.test", "vm.example.test"),
         )
 
