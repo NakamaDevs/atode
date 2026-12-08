@@ -16,11 +16,11 @@ import 'package:serverpod_client/serverpod_client.dart' as _i1;
 import 'dart:async' as _i2;
 
 import 'package:atode_client/src/protocol/accounts/account_info.dart' as _i3;
-import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i4;
+import 'package:atode_client/src/protocol/links/link_data.dart' as _i4;
+import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i5;
 import 'package:atode_client/src/protocol/accounts/new_client_token.dart'
-    as _i5;
-import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i6;
-import 'package:atode_client/src/protocol/links/link_data.dart' as _i7;
+    as _i6;
+import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i7;
 import 'package:atode_client/src/protocol/links/link_page.dart' as _i8;
 import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i9;
 import 'package:atode_client/src/protocol/links/change_page.dart' as _i10;
@@ -43,20 +43,30 @@ class EndpointAccount extends _i1.EndpointRef {
   _i2.Future<_i3.AccountInfo> me() =>
       caller.callServerEndpoint<_i3.AccountInfo>('account', 'me', {});
 
+  /// The newest links of the account, archived ones included, newest
+  /// `savedAt` first, at most [limit] (M10-AC6).
+  ///
+  /// Throws [InvalidListRequest] when [limit] is not between 1 and
+  /// [LinkEndpoint.maxListLimit].
+  _i2.Future<List<_i4.LinkData>> recentLinks(int limit) =>
+      caller.callServerEndpoint<List<_i4.LinkData>>('account', 'recentLinks', {
+        'limit': limit,
+      });
+
   /// The account's clients, oldest first. Never a token or a hash.
-  _i2.Future<List<_i4.ClientInfo>> listClients() => caller
-      .callServerEndpoint<List<_i4.ClientInfo>>('account', 'listClients', {});
+  _i2.Future<List<_i5.ClientInfo>> listClients() => caller
+      .callServerEndpoint<List<_i5.ClientInfo>>('account', 'listClients', {});
 
   /// Creates a client with [label] and returns its token, once.
-  _i2.Future<_i5.NewClientToken> createClient(String label) =>
-      caller.callServerEndpoint<_i5.NewClientToken>('account', 'createClient', {
+  _i2.Future<_i6.NewClientToken> createClient(String label) =>
+      caller.callServerEndpoint<_i6.NewClientToken>('account', 'createClient', {
         'label': label,
       });
 
   /// Revokes every token of the client [clientId] and returns a new one,
   /// once.
-  _i2.Future<_i5.NewClientToken> rotateToken(_i1.UuidValue clientId) =>
-      caller.callServerEndpoint<_i5.NewClientToken>('account', 'rotateToken', {
+  _i2.Future<_i6.NewClientToken> rotateToken(_i1.UuidValue clientId) =>
+      caller.callServerEndpoint<_i6.NewClientToken>('account', 'rotateToken', {
         'clientId': clientId,
       });
 
@@ -71,8 +81,8 @@ class EndpointAccount extends _i1.EndpointRef {
       caller.callServerEndpoint<void>('account', 'signOut', {});
 }
 
-/// Saves links and reads the list feed of the token's account. Every call
-/// needs an API token (M8).
+/// Saves, changes, and deletes links, and reads the change feed of the
+/// token's account. Every call needs an API token (M8).
 /// {@category Endpoint}
 class EndpointLink extends _i1.EndpointRef {
   EndpointLink(_i1.EndpointCaller caller) : super(caller);
@@ -84,16 +94,18 @@ class EndpointLink extends _i1.EndpointRef {
   ///
   /// Throws [InvalidSaveRequest], and stores nothing, when there are more
   /// than [maxSaveBatch] links or atode_core rejects one of them.
-  _i2.Future<List<_i6.SaveOutcome>> save(List<_i7.LinkData> links) =>
-      caller.callServerEndpoint<List<_i6.SaveOutcome>>('link', 'save', {
+  _i2.Future<List<_i7.SaveOutcome>> save(List<_i4.LinkData> links) =>
+      caller.callServerEndpoint<List<_i7.SaveOutcome>>('link', 'save', {
         'links': links,
       });
 
-  /// Returns the links stored after [cursor], oldest first, at most [limit].
+  /// Returns the live links that changed after [cursor], in change order,
+  /// at most [limit]. A link that changed after the cursor comes again
+  /// with its new values; tombstones never come (M11-AC12).
   ///
   /// A null [cursor] starts at the beginning. Throws [InvalidListRequest]
   /// when [limit] is not between 1 and [maxListLimit], or when [cursor] is
-  /// not one that [list] returned.
+  /// not one that [list] or [changes] returned.
   _i2.Future<_i8.LinkPage> list(String? cursor, int limit) =>
       caller.callServerEndpoint<_i8.LinkPage>('link', 'list', {
         'cursor': cursor,
@@ -101,14 +113,18 @@ class EndpointLink extends _i1.EndpointRef {
       });
 
   /// Merges [states] into the stored links and returns the merged state of
-  /// each, in request order (M11).
+  /// each, in request order (M11-AC5 to M11-AC9).
+  ///
+  /// Throws [InvalidUpdateRequest], and changes nothing, when there are
+  /// more than [maxUpdateBatch] states or one of them is not valid.
   _i2.Future<List<_i9.LinkStateData>> update(List<_i9.LinkStateData> states) =>
       caller.callServerEndpoint<List<_i9.LinkStateData>>('link', 'update', {
         'states': states,
       });
 
   /// Returns the states that changed after [cursor], tombstones included,
-  /// in change order, at most [limit] (M11).
+  /// in change order, at most [limit] (M11-AC10). The cursor and limit
+  /// rules are those of [list].
   _i2.Future<_i10.ChangePage> changes(String? cursor, int limit) =>
       caller.callServerEndpoint<_i10.ChangePage>('link', 'changes', {
         'cursor': cursor,

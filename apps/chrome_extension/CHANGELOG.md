@@ -18,6 +18,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   work (M11, #7).
 - The generated Atode client (`packages/atode_client`) has the M8 account and
   client endpoints. The extension does not call them yet.
+- The generated client has `account.recentLinks` for the web app (#12). The
+  extension does not call it.
 
 ## [0.3.0] - 2026-12-07
 

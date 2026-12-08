@@ -12,6 +12,13 @@ under the new version. See `docs/releasing.md`.
 
 ### Added
 
+- The server serves the web app from `ATODE_WEB_DIR` on the API port, with
+  a strict Content-Security-Policy. It reads the files once at start (M10,
+  #12).
+- `account.recentLinks(limit)`: the newest links of the signed-in account,
+  for the web app (M10, #12).
+- `POST /auth/sign-out` ends the web session and clears its cookie (M10,
+  #12).
 - Rate limits for each client IP (600 in 60 s) and each token (300 in 60 s),
   and a stricter limit for failed authentication (10 in 600 s for each client
   IP). The server answers `429` with `Retry-After` (M9, #10).

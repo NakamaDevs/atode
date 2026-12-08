@@ -3,6 +3,9 @@ import 'package:serverpod/serverpod.dart';
 import '../auth/github_sign_in.dart' show sessionCookie;
 import '../auth/public_origin.dart';
 import '../generated/protocol.dart';
+import '../links/link_endpoint.dart' show LinkEndpoint;
+import '../links/link_mapping.dart';
+import '../links/postgres_link_store.dart';
 import 'accounts.dart';
 import 'web_sessions.dart';
 
@@ -23,6 +26,27 @@ class AccountEndpoint extends Endpoint {
       await _accountId(session),
     );
     return AccountInfo(githubLogin: account?.githubLogin ?? '');
+  }
+
+  /// The newest links of the account, archived ones included, newest
+  /// `savedAt` first, at most [limit] (M10-AC6).
+  ///
+  /// Throws [InvalidListRequest] when [limit] is not between 1 and
+  /// [LinkEndpoint.maxListLimit].
+  Future<List<LinkData>> recentLinks(Session session, int limit) async {
+    final accountId = await _accountId(session);
+    if (limit < 1 || limit > LinkEndpoint.maxListLimit) {
+      throw InvalidListRequest(
+        message:
+            'The limit must be between 1 and ${LinkEndpoint.maxListLimit}, '
+            'not $limit.',
+      );
+    }
+    final links = await PostgresLinkStore.reader(
+      session,
+      accountId: accountId,
+    ).list(includeArchived: true, limit: limit);
+    return [for (final link in links) link.toData()];
   }
 
   /// The account's clients, oldest first. Never a token or a hash.

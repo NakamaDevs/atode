@@ -36,6 +36,21 @@ class Endpoints extends _i1.EndpointDispatch {
           call: (_i1.Session session, Map<String, dynamic> params) async =>
               (endpoints['account'] as _i2.AccountEndpoint).me(session),
         ),
+        'recentLinks': _i1.MethodConnector(
+          name: 'recentLinks',
+          params: {
+            'limit': _i1.ParameterDescription(
+              name: 'limit',
+              type: _i1.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call: (_i1.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _i2.AccountEndpoint).recentLinks(
+                session,
+                params['limit'],
+              ),
+        ),
         'listClients': _i1.MethodConnector(
           name: 'listClients',
           params: {},

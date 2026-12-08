@@ -1,5 +1,6 @@
 account:
   - me:
+  - recentLinks:
   - listClients:
   - createClient:
   - rotateToken:

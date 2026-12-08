@@ -71,6 +71,26 @@ void main() {
         );
         return _HidesOther(await storeOf(2000000 + run), other);
       });
+
+      test('M10-AC6: a reader store reads and refuses every write', () async {
+        final session = sessionBuilder.build();
+        final account = await Accounts(session)
+            .findOrCreate(githubUserId: 3000000, githubLogin: 'reader');
+        final reader = PostgresLinkStore.reader(
+          session,
+          accountId: account.id!,
+        );
+        final link = Link.capture(
+          url: 'https://example.com/reader',
+          title: 'Reader',
+          savedAt: DateTime.utc(2030),
+          source: LinkSource.manual,
+        );
+        expect(await reader.list(includeArchived: true), isEmpty);
+        expect(() => reader.save(link), throwsStateError);
+        expect(() => reader.update(link), throwsStateError);
+        expect(() => reader.delete(link.normalizedUrl), throwsStateError);
+      });
     },
   );
 }

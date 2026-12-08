@@ -9,6 +9,7 @@ import 'package:serverpod/serverpod.dart';
 import '../accounts/accounts.dart';
 import '../accounts/web_sessions.dart';
 import '../generated/protocol.dart';
+import 'public_origin.dart';
 
 /// The sign-in settings of the GitHub OAuth App (M8).
 final class GitHubSignInConfig {
@@ -135,6 +136,7 @@ Middleware gitHubSignIn(
   GitHubSignInConfig? resolved;
   return (next) => (request) async {
     final path = request.url.path;
+    if (path == signOutPath) return _signOut(pod, request);
     if (path != '/auth/github/start' && path != '/auth/github/callback') {
       return next(request);
     }
@@ -352,6 +354,50 @@ String _errorCode(Object? error) =>
     : 'none';
 
 /// 32 random bytes as base64url without padding: 43 characters.
+/// The path of the web app's sign-out form (M10-AC7).
+const signOutPath = '/auth/sign-out';
+
+/// Ends the session of the cookie and clears the cookie (M10-AC7). The
+/// request must come from the web app's own origin. Sign-out works with or
+/// without an OAuth App.
+Future<Response> _signOut(Serverpod pod, Request request) async {
+  if (request.method != Method.post) {
+    return Response(HttpStatus.methodNotAllowed, headers: _noStore(const []));
+  }
+  final origin = request.headers['origin']?.firstOrNull;
+  if (origin != publicOrigin(pod).toString()) {
+    return Response(
+      HttpStatus.forbidden,
+      body: Body.fromString('Sign out from the Atode web app.'),
+      headers: _noStore(const []),
+    );
+  }
+  final value = request.headers.cookie?.cookies
+      .where((c) => c.name == sessionCookie)
+      .firstOrNull
+      ?.value;
+  if (value != null && value.isNotEmpty) {
+    final session = await pod.createSession(enableLogging: false);
+    try {
+      await WebSessions(session).delete(value);
+    } finally {
+      await session.close();
+    }
+  }
+  return Response.seeOther(
+    Uri.parse('/'),
+    headers: _noStore([
+      _cookie(
+        sessionCookie,
+        '',
+        path: '/',
+        sameSite: 'Strict',
+        maxAge: Duration.zero,
+      ),
+    ]),
+  );
+}
+
 String _randomText(Random random) => base64Url
     .encode([for (var i = 0; i < 32; i++) random.nextInt(256)])
     .replaceAll('=', '');

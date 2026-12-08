@@ -9,6 +9,7 @@ import 'src/auth/github_sign_in.dart';
 import 'src/auth/public_origin.dart';
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
+import 'src/web/web_files.dart';
 import 'src/guard/guard_config.dart';
 import 'src/guard/guard_middleware.dart';
 import 'src/guard/request_guard.dart';
@@ -34,6 +35,9 @@ Serverpod buildServer(List<String> args) =>
 /// The M9 rate limits and bot score read their settings from [environment]
 /// too. They write one JSON line for each event to [guardLog], standard
 /// output by default.
+///
+/// The web app comes from the directory in `ATODE_WEB_DIR`, by default `web`
+/// in the working directory (M10-AC16).
 Future<Serverpod> startServer(
   List<String> args, {
   Map<String, String>? environment,
@@ -62,6 +66,8 @@ Future<Serverpod> startServer(
           );
     }, warn: signInWarning),
   );
+  // The built web app, on the same origin as the API (M10-AC1 to AC5).
+  pod.server.addMiddleware(webApp(WebFiles.load(env[webDirVariable] ?? 'web')));
 
   await pod.start();
   final session = await pod.createSession(enableLogging: false);

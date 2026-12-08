@@ -17,11 +17,11 @@ import 'package:serverpod/serverpod.dart' as _i2;
 import 'dart:async' as _i3;
 
 import 'package:atode_server/src/generated/accounts/account_info.dart' as _i4;
-import 'package:atode_server/src/generated/accounts/client_info.dart' as _i5;
+import 'package:atode_server/src/generated/links/link_data.dart' as _i5;
+import 'package:atode_server/src/generated/accounts/client_info.dart' as _i6;
 import 'package:atode_server/src/generated/accounts/new_client_token.dart'
-    as _i6;
-import 'package:atode_server/src/generated/links/save_outcome.dart' as _i7;
-import 'package:atode_server/src/generated/links/link_data.dart' as _i8;
+    as _i7;
+import 'package:atode_server/src/generated/links/save_outcome.dart' as _i8;
 import 'package:atode_server/src/generated/links/link_page.dart' as _i9;
 import 'package:atode_server/src/generated/links/link_state_data.dart' as _i10;
 import 'package:atode_server/src/generated/links/change_page.dart' as _i11;
@@ -189,7 +189,36 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<List<_i5.ClientInfo>> listClients(
+  _i3.Future<List<_i5.LinkData>> recentLinks(
+    _i1.TestSessionBuilder sessionBuilder,
+    int limit,
+  ) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'account',
+            method: 'recentLinks',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'account',
+          methodName: 'recentLinks',
+          parameters: _i1.testObjectToJson({'limit': limit}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _i3.Future<List<_i5.LinkData>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _i3.Future<List<_i6.ClientInfo>> listClients(
     _i1.TestSessionBuilder sessionBuilder,
   ) async {
     return _i1.callAwaitableFunctionAndHandleExceptions(() async {
@@ -209,7 +238,7 @@ class _AccountEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i5.ClientInfo>>);
+        ) as _i3.Future<List<_i6.ClientInfo>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -217,7 +246,7 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<_i6.NewClientToken> createClient(
+  _i3.Future<_i7.NewClientToken> createClient(
     _i1.TestSessionBuilder sessionBuilder,
     String label,
   ) async {
@@ -238,7 +267,7 @@ class _AccountEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i6.NewClientToken>);
+        ) as _i3.Future<_i7.NewClientToken>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -246,7 +275,7 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<_i6.NewClientToken> rotateToken(
+  _i3.Future<_i7.NewClientToken> rotateToken(
     _i1.TestSessionBuilder sessionBuilder,
     _i2.UuidValue clientId,
   ) async {
@@ -267,7 +296,7 @@ class _AccountEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i6.NewClientToken>);
+        ) as _i3.Future<_i7.NewClientToken>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -338,9 +367,9 @@ class _LinkEndpoint {
 
   final _i2.SerializationManager _serializationManager;
 
-  _i3.Future<List<_i7.SaveOutcome>> save(
+  _i3.Future<List<_i8.SaveOutcome>> save(
     _i1.TestSessionBuilder sessionBuilder,
-    List<_i8.LinkData> links,
+    List<_i5.LinkData> links,
   ) async {
     return _i1.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
@@ -359,7 +388,7 @@ class _LinkEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i7.SaveOutcome>>);
+        ) as _i3.Future<List<_i8.SaveOutcome>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

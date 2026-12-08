@@ -245,4 +245,143 @@ void main() {
     final rows = await db((s) => server.WebSessionRow.db.count(s));
     expect(rows, 0);
   });
+
+  group('M10-AC6: recentLinks', () {
+    LinkData saved(String path, DateTime at, {DateTime? archivedAt}) =>
+        LinkData(
+          url: 'https://example.com/$path',
+          normalizedUrl: 'https://example.com/$path',
+          title: path,
+          savedAt: at,
+          tags: [],
+          favorite: false,
+          archivedAt: archivedAt,
+          source: 'chromeExtension',
+        );
+
+    test('the newest links of the account, archived ones included', () async {
+      final ada = await db(
+        (session) async => Accounts(session).createClient(
+          (await Accounts(
+            session,
+          ).findOrCreate(githubUserId: 311, githubLogin: 'user311')).id!,
+          'Laptop',
+        ),
+      );
+      final bob = await db(
+        (session) async => Accounts(session).createClient(
+          (await Accounts(
+            session,
+          ).findOrCreate(githubUserId: 312, githubLogin: 'user312')).id!,
+          'Laptop',
+        ),
+      );
+      final day = DateTime.utc(2026, 12, 1);
+      await tokenClient(ada.token).link.save([
+        saved('old', day),
+        saved('new', day.add(const Duration(days: 2))),
+        saved(
+          'archived',
+          day.add(const Duration(days: 1)),
+          archivedAt: day.add(const Duration(days: 3)),
+        ),
+      ]);
+      await tokenClient(bob.token).link.save([saved('bob', day)]);
+
+      final client = await browser(await signIn(311));
+      final all = await client.account.recentLinks(500);
+      expect([for (final l in all) l.title], ['new', 'archived', 'old']);
+      expect(all[1].archivedAt, isNotNull);
+      final two = await client.account.recentLinks(2);
+      expect([for (final l in two) l.title], ['new', 'archived']);
+    });
+
+    test('a limit outside 1 to 500 is refused', () async {
+      final client = await browser(await signIn(313));
+      for (final limit in [0, 501, -1]) {
+        await expectLater(
+          client.account.recentLinks(limit),
+          throwsA(isA<InvalidListRequest>()),
+          reason: '$limit',
+        );
+      }
+    });
+
+    test('no session or a wrong Origin gets 401', () async {
+      final session = await signIn(314);
+      await expectLater(
+        (await browser(null)).account.recentLinks(10),
+        unauthenticated,
+      );
+      await expectLater(
+        (await browser(
+          session,
+          from: 'https://evil.example',
+        )).account.recentLinks(10),
+        unauthenticated,
+      );
+    });
+  });
+
+  group('M10-AC7: POST /auth/sign-out', () {
+    Future<HttpClientResponse> signOut(String? cookie, String? from) async {
+      final http = HttpClient();
+      addTearDown(() => http.close(force: true));
+      final request = await http.postUrl(
+        Uri.parse('http://localhost:${pod.server.port}/auth/sign-out'),
+      );
+      request.followRedirects = false;
+      if (cookie != null) {
+        request.headers.add('cookie', 'atode_session=$cookie');
+      }
+      if (from != null) request.headers.add('origin', from);
+      final response = await request.close();
+      await response.drain<void>();
+      return response;
+    }
+
+    test('ends the session and clears the cookie', () async {
+      final session = await signIn(321);
+      final response = await signOut(session, origin);
+      expect(response.statusCode, HttpStatus.seeOther);
+      expect(response.headers.value('location'), '/');
+      final cleared = response.cookies.singleWhere(
+        (c) => c.name == 'atode_session',
+      );
+      expect(cleared.value, isEmpty);
+      expect(cleared.maxAge, 0);
+      expect(cleared.httpOnly, isTrue);
+      expect(cleared.secure, isTrue);
+      await expectLater((await browser(session)).account.me(), unauthenticated);
+    });
+
+    test('a wrong or missing Origin gets 403 and keeps the session', () async {
+      final session = await signIn(322);
+      for (final from in ['https://evil.example', null]) {
+        final response = await signOut(session, from);
+        expect(response.statusCode, HttpStatus.forbidden, reason: '$from');
+      }
+      expect(
+        (await (await browser(session)).account.me()).githubLogin,
+        'user322',
+      );
+    });
+
+    test('with no session it still clears the cookie', () async {
+      final response = await signOut(null, origin);
+      expect(response.statusCode, HttpStatus.seeOther);
+      expect(response.cookies.single.maxAge, 0);
+    });
+
+    test('GET is refused', () async {
+      final http = HttpClient();
+      addTearDown(() => http.close(force: true));
+      final request = await http.getUrl(
+        Uri.parse('http://localhost:${pod.server.port}/auth/sign-out'),
+      );
+      final response = await request.close();
+      await response.drain<void>();
+      expect(response.statusCode, HttpStatus.methodNotAllowed);
+    });
+  });
 }

@@ -32,9 +32,9 @@ import 'links/link_row.dart' as _i17;
 import 'links/link_state_data.dart' as _i18;
 import 'links/save_outcome.dart' as _i19;
 
-import 'package:atode_server/src/generated/accounts/client_info.dart' as _i20;
-import 'package:atode_server/src/generated/links/save_outcome.dart' as _i21;
-import 'package:atode_server/src/generated/links/link_data.dart' as _i22;
+import 'package:atode_server/src/generated/links/link_data.dart' as _i20;
+import 'package:atode_server/src/generated/accounts/client_info.dart' as _i21;
+import 'package:atode_server/src/generated/links/save_outcome.dart' as _i22;
 import 'package:atode_server/src/generated/links/link_state_data.dart' as _i23;
 
 export 'accounts/account_info.dart';
@@ -720,18 +720,18 @@ class Protocol extends _i1.SerializationManagerServer {
       return (data as List).map((e) => deserialize<_i15.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i20.ClientInfo>) {
-      return (data as List).map((e) => deserialize<_i20.ClientInfo>(e)).toList()
+    if (t == List<_i20.LinkData>) {
+      return (data as List).map((e) => deserialize<_i20.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i21.SaveOutcome>) {
+    if (t == List<_i21.ClientInfo>) {
+      return (data as List).map((e) => deserialize<_i21.ClientInfo>(e)).toList()
+          as T;
+    }
+    if (t == List<_i22.SaveOutcome>) {
       return (data as List)
-              .map((e) => deserialize<_i21.SaveOutcome>(e))
+              .map((e) => deserialize<_i22.SaveOutcome>(e))
               .toList()
-          as T;
-    }
-    if (t == List<_i22.LinkData>) {
-      return (data as List).map((e) => deserialize<_i22.LinkData>(e)).toList()
           as T;
     }
     if (t == List<_i23.LinkStateData>) {
