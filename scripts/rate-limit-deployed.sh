@@ -1,0 +1,119 @@
+#!/bin/sh
+# Check the M9 limits on the deployed Atode server (M9-AC21 to AC23).
+#
+# One ssh session runs the requests on the VM, through the public URL. So
+# the client IP that the server sees is the VM's outgoing address, never the
+# owner's address, and the owner is not locked out. On the VM it:
+#
+# 1. sends wrong atode_ tokens: the first 10 must get 401, and later ones
+#    429 with Retry-After (the failed authentication limit);
+# 2. sends a burst of requests with no token, in parallel: some must get
+#    429 with Retry-After (the IP limit). After about 20 rate limited
+#    answers the bot score blocks the VM's address with 403 for 10 minutes;
+# 3. reads the M9 log lines of the server since the start.
+#
+# Every request sends a forged `X-Forwarded-For`. The log lines must show
+# one client IP that is not the forged value, not the Docker gateway, and
+# not loopback. The wrong tokens are random and are never printed.
+#
+# The output goes to stdout and to <evidence>/rate-limit-deployed-output.txt.
+# ATODE_SMOKE_URL, ATODE_DEPLOY_HOST, ATODE_EVIDENCE_DIR, ATODE_RATE_BURST
+# (default 700), and ATODE_RATE_PARALLEL (default 16) exist for the tests.
+set -eu
+umask 077
+cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+url=${ATODE_SMOKE_URL:-https://atode-hdd.exe.xyz}
+host=${ATODE_DEPLOY_HOST:-atode-hdd.exe.xyz}
+evidence=${ATODE_EVIDENCE_DIR:-build/evidence}
+burst=${ATODE_RATE_BURST:-700}
+parallel=${ATODE_RATE_PARALLEL:-16}
+forged=203.0.113.66
+bad_tokens=12
+auth_limit=10
+mkdir -p "$evidence"
+out=$evidence/rate-limit-deployed-output.txt
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+: >"$out"
+failed=0
+
+say() {
+  printf '%s\n' "$*" | tee -a "$out"
+}
+check() { # check <ok?> <text>
+  if [ "$1" = yes ]; then say "PASS $2"; else say "FAIL $2"; failed=1; fi
+}
+
+say "Atode rate limit check of $url from the VM $host, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+# The remote part. Its lines: BAD <n> <code> <retry-after>,
+# BURST <count> <code> <retry-after>, and LOG <M9 log line>.
+remote=$(cat <<'REMOTE'
+set -eu
+w=$(mktemp -d)
+trap 'rm -rf "$w"' EXIT
+since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+list='{"cursor":null,"limit":1,"method":"list"}'
+i=0
+while [ "$i" -lt "$BAD" ]; do
+  i=$((i + 1))
+  bad="atode_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' | cut -c1-43)"
+  line=$(curl --silent --max-time 10 --output /dev/null \
+    --write-out '%{http_code} %header{retry-after}' \
+    --header "Authorization: Bearer $bad" --header "X-Forwarded-For: $FORGED" \
+    --header 'Content-Type: application/json' --data "$list" "$URL/link" || echo 000)
+  echo "BAD $i $line"
+done
+unset bad
+i=0
+while [ "$i" -lt "$BURST" ]; do i=$((i + 1)); echo "$i"; done |
+  xargs -P "$PARALLEL" -I{} curl --silent --max-time 10 --output /dev/null \
+    --write-out '%{http_code} %header{retry-after}\n' \
+    --header "X-Forwarded-For: $FORGED" --header 'Content-Type: application/json' \
+    --data "$list" "$URL/link" >"$w/burst" || true
+# One line for each answer: the code, and "retry" when Retry-After is a number.
+awk '{ print $1, ($2 ~ /^[0-9]+$/ ? "retry" : "-") }' "$w/burst" | sort | uniq -c |
+  awk '{ print "BURST", $1, $2, $3 }'
+cd atode/current
+docker compose logs --no-log-prefix --since "$since" server 2>/dev/null |
+  grep -E '"event":"(rate_limited|bot_score|bot_blocked)"' | sed 's/^/LOG /' || true
+REMOTE
+)
+
+# shellcheck disable=SC2029 # expanded here on purpose; no secret in it.
+if ! ssh "$host" "URL='$url' FORGED='$forged' BAD='$bad_tokens' BURST='$burst' PARALLEL='$parallel'; export URL FORGED BAD BURST PARALLEL; $remote" >"$work/remote"; then
+  say "FAIL the remote part did not finish"
+  failed=1
+fi
+tee -a "$out" <"$work/remote"
+
+# M9-AC22: the first wrong tokens get 401, later ones 429 with Retry-After.
+early=$(awk -v n="$auth_limit" '$1 == "BAD" && $2 <= n && $3 != 401' "$work/remote" | wc -l | tr -d ' ')
+total_early=$(awk -v n="$auth_limit" '$1 == "BAD" && $2 <= n' "$work/remote" | wc -l | tr -d ' ')
+[ "$total_early" = "$auth_limit" ] && [ "$early" = 0 ] && ok=yes || ok=no
+check "$ok" "the first $auth_limit wrong tokens get 401"
+late=$(awk -v n="$auth_limit" '$1 == "BAD" && $2 > n && $3 == 429 && $4 ~ /^[0-9]+$/' "$work/remote" | wc -l | tr -d ' ')
+[ "$late" -gt 0 ] && ok=yes || ok=no
+check "$ok" "later wrong tokens get 429 with Retry-After ($late of $((bad_tokens - auth_limit)))"
+
+# M9-AC21: the burst gets 429 with Retry-After.
+limited=$(awk '$1 == "BURST" && $3 == 429 && $4 == "retry" { s += $2 } END { print s + 0 }' "$work/remote")
+[ "$limited" -gt 0 ] && ok=yes || ok=no
+check "$ok" "the burst gets 429 with Retry-After ($limited of $burst)"
+
+# M9-AC23: the log lines show one real client IP.
+ips=$(sed -n 's/^LOG .*"ip":"\([^"]*\)".*/\1/p' "$work/remote" | sort -u)
+count=$(printf '%s\n' "$ips" | grep -c . || true)
+ip=$(printf '%s\n' "$ips" | head -n 1)
+case $ip in
+  "$forged" | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | 127.* | ::1 | "") ok=no ;;
+  *) ok=yes ;;
+esac
+grep -q '^LOG .*"scope":"ip"' "$work/remote" || ok=no
+grep -q '^LOG .*"scope":"auth"' "$work/remote" || ok=no
+[ "$count" = 1 ] || ok=no
+check "$ok" "the M9 log lines show the client IP ${ip:-none} (not $forged, not the Docker gateway)"
+
+if [ "$failed" -eq 0 ]; then say "Rate limit check passed."; else say "Rate limit check failed."; fi
+exit "$failed"

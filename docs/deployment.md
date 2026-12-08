@@ -138,6 +138,7 @@ commit again. The current release cannot be installed a second time.
 ```sh
 mise run smoke          # build/evidence/smoke-output.txt
 mise run e2e:deployed   # build/evidence/e2e-deployed-output.txt
+mise run e2e:rate-limit:deployed  # build/evidence/rate-limit-deployed-output.txt
 ssh exe.dev share show atode-hdd
 ```
 
@@ -152,7 +153,13 @@ ssh exe.dev share show atode-hdd
   (`http://127.0.0.1:<port>/...`) after. It still needs the local Chrome and
   Docker, like `mise run e2e`, because it builds the extension and starts the
   local Postgres container.
-- Both fail when a file in `build/evidence/` holds the token. The E2E output
+- `mise run e2e:rate-limit:deployed` checks the M9 limits from the VM
+  through the public URL, so the owner's address is never limited. Wrong
+  tokens must slow down to 429, a burst must get 429, and the M9 log lines
+  must show the client IP that the proxy saw, not a forged value. After the
+  check, the bot score blocks the VM's outgoing address for 10 minutes. That
+  does not touch the owner, the install check, or the backups.
+- Smoke and the deployed E2E fail when a file in `build/evidence/` holds the token. The E2E output
   passes through `scripts/redact.sh` before it is written or shown.
 - `share show` must show port 8080, `PUBLIC`, and no users, links, or teams.
 

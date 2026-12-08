@@ -288,11 +288,10 @@ wrong tokens than the failure limit, then the later requests get `429` with
 Proof: the same output.
 
 **M9-AC23.** Given the deployed checks above, when we read the server log,
-then the `rate_limited` lines show the VM's public outgoing address as `ip`,
-not `172.18.0.1` and not a forged `X-Forwarded-For` value that the script
-sends.
-Proof: the log lines in the release notes, next to the outgoing address that
-the VM reports.
+then the M9 lines show one client IP: the address that the proxy saw for the
+VM. It is not the Docker gateway (`172.16.0.0/12`), not loopback, and not the
+forged `X-Forwarded-For` value that the script sends.
+Proof: the log lines in the `mise run e2e:rate-limit:deployed` output.
 
 **M9-AC24.** Given the deployed checks ran, when the owner's token calls
 `list` from the Mac, then the call works. `mise run smoke` and

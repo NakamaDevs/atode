@@ -138,6 +138,10 @@ run = "scripts/smoke.sh"
 description = "Run the M5 E2E against https://atode-hdd.exe.xyz; writes build/evidence/e2e-deployed-output.txt (M7)"
 run = "scripts/e2e-deployed.sh"
 
+[tasks."e2e:rate-limit:deployed"]
+description = "Check the M9 rate limits of https://atode-hdd.exe.xyz from the VM; writes build/evidence/rate-limit-deployed-output.txt (M9)"
+run = "scripts/rate-limit-deployed.sh"
+
 [tasks."oauth:app"]
 description = "Print the values for a named OAuth app and open the registration form"
 run = "scripts/oauth-app.sh"
