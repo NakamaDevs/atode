@@ -25,11 +25,6 @@ under the new version. See `docs/releasing.md`.
   parameter, or `/livez`. A client IP at the failure limit gets 429 for every
   request (M9, #10).
 - The M9 settings live in `shared/guard.env`, which an install keeps (M9, #10).
-
-### Removed
-
-- The websocket paths `/websocket` and `/v1/websocket` answer 404. Atode has
-  no streaming endpoints (M9, #10).
 - `mise run deploy` records a GitHub deployment for `production`. Add
   `mise run rollback -- <release>` and `deploy/rollback-exe.sh`, which record
   a rollback deployment too (#15).
@@ -38,6 +33,11 @@ under the new version. See `docs/releasing.md`.
   #7).
 - `link.changes` returns the changed links after a cursor, deleted links
   (tombstones) included (M11, #7).
+
+### Removed
+
+- The websocket paths `/websocket` and `/v1/websocket` answer 404. Atode has
+  no streaming endpoints (M9, #10).
 
 ### Changed
 
