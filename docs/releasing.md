@@ -52,7 +52,9 @@ subsection.
    The folder is flat. A file can be 10 MiB at most, and the folder 25 MiB.
    `release:check` refuses a token, an `Authorization`, bearer, or cookie
    value, a client secret, and a 64-character hex string that is not a
-   SHA-256 sum. It cannot read images, so look at every screenshot first.
+   SHA-256 sum. It reads text, gzip, and zip files, and it refuses any other
+binary file except images. It cannot read images, so look at every
+screenshot first.
 4. Commit the evidence, then integrate:
    `git fetch && git rebase origin/main && mise run verify && git push origin HEAD:main`.
 5. Start the workflow on `main` and watch it:

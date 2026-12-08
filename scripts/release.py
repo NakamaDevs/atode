@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
+import io
 import json
 import os
 import re
@@ -311,29 +313,62 @@ def scan_text(name: str, text: str) -> list[str]:
     return findings
 
 
+IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+MAX_UNPACKED_BYTES = 64 * 1024 * 1024
+
+
 def _as_text(data: bytes) -> str | None:
+    """Text in UTF-8, UTF-16 with a BOM, or any 8-bit encoding (read as
+    Latin-1). None for binary data, which has NUL bytes."""
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return data.decode("utf-16")
+        except UnicodeDecodeError:
+            return None
     if b"\x00" in data:
         return None
     try:
-        return data.decode("utf-8")
+        return data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        return None
+        return data.decode("latin-1")
 
 
-def scan_file(path: Path, label: str) -> list[str]:
-    data = path.read_bytes()
-    if zipfile.is_zipfile(path):
+def scan_bytes(data: bytes, label: str, name: str) -> list[str]:
+    """REL-AC6. Reads text, gzip, and zip. Refuses any other binary file
+    except an image, so the scan fails closed."""
+    if data.startswith(b"\x1f\x8b"):
+        try:
+            unpacked = gzip.GzipFile(fileobj=io.BytesIO(data)).read(MAX_UNPACKED_BYTES + 1)
+        except (OSError, EOFError):
+            return [f"{label}: cannot scan this gzip file. Commit the text, or a zip."]
+        if len(unpacked) > MAX_UNPACKED_BYTES:
+            return [f"{label}: unpacks to more than 64 MiB."]
+        return scan_bytes(unpacked, f"{label}!", name.removesuffix(".gz"))
+    if data.startswith(b"PK"):
+        try:
+            archive = zipfile.ZipFile(io.BytesIO(data))
+        except zipfile.BadZipFile:
+            return [f"{label}: cannot scan this file (a broken zip)."]
         findings: list[str] = []
-        with zipfile.ZipFile(path) as archive:
+        with archive:
             for member in archive.infolist():
                 if member.is_dir():
                     continue
-                text = _as_text(archive.read(member))
-                if text is not None:
-                    findings += scan_text(f"{label}!{member.filename}", text)
+                if member.file_size > MAX_UNPACKED_BYTES:
+                    findings.append(f"{label}!{member.filename}: unpacks to more than 64 MiB.")
+                    continue
+                findings += scan_bytes(archive.read(member), f"{label}!{member.filename}", member.filename)
         return findings
     text = _as_text(data)
-    return scan_text(label, text) if text is not None else []
+    if text is not None:
+        return scan_text(label, text)
+    if Path(name).suffix.lower() in IMAGES:
+        return []
+    return [f"{label}: cannot scan this file (not text, gzip, zip, or an image). Convert it to UTF-8 text or zip it."]
+
+
+def scan_file(path: Path, label: str) -> list[str]:
+    return scan_bytes(path.read_bytes(), label, path.name)
 
 
 def evidence_errors(folder: Path) -> list[str]:

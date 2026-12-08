@@ -398,6 +398,26 @@ class EvidenceTest(unittest.TestCase):
         errors = release.evidence_errors(self.folder)
         self.assertTrue(any("desktop.zip" in e and "steps.txt" in e for e in errors), errors)
 
+    def test_rel_ac6_scans_latin1_utf16_and_gzip_text(self) -> None:
+        line = f"token={FAKE_HEX}\n"
+        (self.folder / "latin1.txt").write_bytes(line.encode() + b"caf\xe9\n")
+        (self.folder / "utf16.txt").write_bytes(line.encode("utf-16"))
+        import gzip
+        (self.folder / "out.log.gz").write_bytes(gzip.compress(line.encode()))
+        errors = release.evidence_errors(self.folder)
+        for name in ("latin1.txt", "utf16.txt", "out.log.gz"):
+            with self.subTest(name):
+                self.assertTrue(any(name in e and "hex" in e for e in errors), errors)
+
+    def test_rel_ac6_refuses_a_file_it_cannot_read(self) -> None:
+        (self.folder / "blob.bin").write_bytes(b"\x00\x01\x02binary\xff")
+        errors = release.evidence_errors(self.folder)
+        self.assertTrue(any("blob.bin" in e and "cannot scan" in e for e in errors), errors)
+
+    def test_rel_ac6_images_are_allowed_unscanned(self) -> None:
+        (self.folder / "shot.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 16)
+        self.assertEqual(release.evidence_errors(self.folder), [])
+
     def test_rel_ac6_findings_do_not_print_the_secret(self) -> None:
         (self.folder / "leak.txt").write_text(f"x {FAKE_ATODE}\n", encoding="utf-8")
         errors = release.evidence_errors(self.folder)

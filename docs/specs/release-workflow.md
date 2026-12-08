@@ -106,8 +106,10 @@ then the check fails when the file holds:
 - a `client_secret` or `githubClientSecret` with a value, unless the value is
   `<redacted>`.
 
-The scan reads text files and the text members of zip files. It cannot read
-images. Proof: script tests with fake secrets made at test time.
+The scan reads text in UTF-8, UTF-16 with a byte order mark, or an 8-bit
+encoding, and it reads inside gzip and zip files. It fails closed: any other
+binary file fails the check, except an image (`.png`, `.jpg`, `.jpeg`, `.webp`,
+`.gif`). It cannot read images. Proof: script tests with fake secrets made at test time.
 
 ## The release workflow
 
