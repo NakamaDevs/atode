@@ -43,7 +43,9 @@ exit 0
     "ssh": r"""#!/bin/sh
 printf 'ssh %s\n' "$*" >>"$FAKE_LOG"
 case "$*" in
-  *install-exe.sh*) [ "${FAKE_INSTALL_FAILS:-0}" = 1 ] && exit 1 ;;
+  *install-exe.sh*)
+    [ "${FAKE_INSTALL_FAILS:-0}" = 1 ] && exit 1
+    [ "${FAKE_INSTALL_INTERRUPTS:-0}" = 1 ] && { kill -INT "$PPID"; sleep 1; exit 130; } ;;
   *"readlink"*)
     printf '%s\n' "${FAKE_CURRENT:-}"
     [ -n "${FAKE_RELEASE_JSON:-}" ] || exit 3
@@ -183,6 +185,14 @@ class DeployRecordTest(unittest.TestCase):
         result = self.box.run("deploy.sh", FAKE_GH_STATUS_FAILS="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("deployment", result.stderr)
+
+    def test_rel_ac14_an_interrupt_sets_error_not_failure(self) -> None:
+        # The fake ssh sends SIGINT to deploy.sh during the install.
+        result = self.box.run("deploy.sh", FAKE_INSTALL_INTERRUPTS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.box.statuses(), ["in_progress", "error"])
+        final = [b for b in self.box.gh_inputs() if b.get("state") == "error"][0]
+        self.assertIn("unknown", final["description"])
 
     def test_rel_ac16_no_token_in_any_gh_call(self) -> None:
         self.assertEqual(self.box.run("deploy.sh").returncode, 0)

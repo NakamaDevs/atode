@@ -317,6 +317,32 @@ class UnreleasedCheckTest(RepoTest):
         self.repo.commit("empty unreleased")
         self.assertTrue(release.unreleased_errors(self.repo.path, env=self.repo.env))
 
+    def test_rel_ac3_a_missing_local_tag_asks_for_a_tag_fetch(self) -> None:
+        released = CHANGELOG.replace("## [Unreleased]\n\n- Add the second thing.\n- Add the third thing.\n",
+                                     "## [Unreleased]\n\n## [0.2.0] - 2026-12-08\n\n- Add the second thing.\n")
+        self.repo.write("app/CHANGELOG.md", released)
+        self.repo.write("app/main.txt", "two\n")
+        self.repo.commit("released elsewhere")
+        errors = release.unreleased_errors(self.repo.path, env=self.repo.env)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("app-v0.2.0", errors[0])
+        self.assertIn("git fetch --tags", errors[0])
+
+    def test_rel_ac5_an_ignored_evidence_file_fails(self) -> None:
+        self.repo.write(".gitignore", "*.zip\n")
+        folder = self.repo.evidence()
+        (folder / "desktop.zip").write_bytes(b"PK\x05\x06" + b"\x00" * 18)
+        self.repo.commit("evidence")
+        errors = release.check(self.repo.path, env=self.repo.env)
+        self.assertTrue(any("desktop.zip" in e and "ignored" in e for e in errors), errors)
+
+    def test_rel_ac5_evidence_zips_are_not_ignored_here(self) -> None:
+        result = subprocess.run(
+            ["git", "check-ignore", "--quiet", "evidence/server-v9.9.9/desktop.zip"],
+            cwd=ROOT, env=clean_env(Path(tempfile.gettempdir())), check=False,
+        )
+        self.assertEqual(result.returncode, 1)
+
     def test_rel_ac3_check_command_fails_and_names_the_component(self) -> None:
         self.repo.write("app/CHANGELOG.md", CHANGELOG.replace("- Add the second thing.\n- Add the third thing.\n", ""))
         self.repo.write("app/main.txt", "two\n")
@@ -565,6 +591,9 @@ class PushTest(RepoTest):
             )
 
         self.other_clone_pushes(edit)
+        # An agent's clone from before the release; it fetches after.
+        clone = self.repo.tmp / "fresh"
+        self.repo.git_at(self.repo.tmp, "clone", "--quiet", str(self.repo.remote), str(clone))
         release.push_release(self.repo.path, "app", "0.2.0", verified, commit, env=self.repo.env)
         main = self.remote_rev("main")
         self.assertNotEqual(main, commit)
@@ -572,8 +601,26 @@ class PushTest(RepoTest):
         self.assertEqual(release.unreleased_entries(changelog), ["- Newer."])
         self.assertIn("## [0.2.0] - 2026-12-08", changelog)
         self.assertEqual(self.repo.git_at(self.repo.remote, "show", "main:lib/core.txt"), "core two")
-        # The tag stays on the verified tree plus its changelog commit.
+        # The tag stays on the verified tree plus its changelog commit, and
+        # main merges that commit, so a plain fetch gets the tag.
         self.assertEqual(self.remote_rev("app-v0.2.0^{commit}"), commit)
+        merged = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", commit, main],
+            cwd=self.repo.remote, env=self.repo.env, check=False,
+        )
+        self.assertEqual(merged.returncode, 0)
+        self.repo.git_at(clone, "fetch", "--quiet")
+        self.repo.git_at(clone, "merge", "--quiet", "--ff-only", "origin/main")
+        self.assertIn("app-v0.2.0", self.repo.git_at(clone, "tag", "--list").split())
+        self.assertEqual(release.unreleased_errors(clone, env=self.repo.env), [])
+
+    def test_rel_ac11_a_rejected_push_for_another_reason_shows_git_error(self) -> None:
+        verified, commit = self.cut_and_commit()
+        self.repo.git("remote", "set-url", "origin", str(self.repo.tmp / "missing.git"))
+        with self.assertRaises(release.ReleaseError) as caught:
+            release.push_release(self.repo.path, "app", "0.2.0", verified, commit, env=self.repo.env, attempts=1)
+        self.assertNotIn("main moved", str(caught.exception))
+        self.assertIn("missing.git", str(caught.exception))
 
     def test_rel_ac11_a_changed_entry_fails_and_publishes_nothing(self) -> None:
         verified, commit = self.cut_and_commit()

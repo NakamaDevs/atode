@@ -34,8 +34,10 @@ These answer the questions in the issue.
 - **The workflow moves `Unreleased`.** The workflow, not the agent, moves the
   `Unreleased` entries under the new version and pushes that change to `main`.
   The tag points at the verified commit plus that changelog change. If `main`
-  moved during the run, the workflow applies the same change to the new
-  `main`. It does not rebase other commits under the tag.
+  moved during the run, the workflow makes the same change on the new `main`
+  in a merge commit whose second parent is the tagged commit. No other commit
+  goes under the tag, and `main` holds the tagged commit, so a plain
+  `git fetch` gets the tag.
 - **Watched paths.** A component's changelog check watches its own directory
   and the workspace packages that it ships at runtime (its `dependencies` in
   `pubspec.yaml`, not `dev_dependencies`). The server also watches `deploy/`.
@@ -75,7 +77,9 @@ runs `release:check`, then the check fails and names the component when its
 `Unreleased` section has no entry. An entry is a line that starts with `- `.
 A component with no release tag yet needs an entry when it has any file. A
 component with no change since its tag passes with an empty `Unreleased`.
-Proof: script tests on temporary Git repositories.
+When the newest version section in the changelog has no local tag, the check
+fails and says to run `git fetch --tags`, so it does not diff against an older
+tag. Proof: script tests on temporary Git repositories.
 
 **REL-AC4.** Given a changelog, when it has no `## [Unreleased]` section
 first, a `##` heading of another form, a version section with no date, a
@@ -90,7 +94,9 @@ script test.
 
 **REL-AC5.** Given `evidence/<tag>/`, then it is a flat directory: no
 subdirectories. It holds `NOTES.md` and at least one other file. No file is
-larger than 10 MiB, and the directory is at most 25 MiB. Proof: script test.
+larger than 10 MiB, and the directory is at most 25 MiB. No file under
+`evidence/` is ignored by `.gitignore`, so what the check reads is what Git
+commits. Evidence zips are not ignored. Proof: script test.
 
 **REL-AC6.** Given any file under `evidence/`, when `release:check` scans it,
 then the check fails when the file holds:
@@ -145,9 +151,11 @@ the release notes: the version section, then `NOTES.md`, then a list of the
 attached files, the commit, and the workflow run URL. Proof: script test.
 
 **REL-AC11.** Given the changelog commit, when the publish job pushes, then it
-pushes the commit to `main`. When `main` moved, it fetches `main`, applies the
-same move to the new `main` (the released entries leave `Unreleased`, and any
-new entry stays), and pushes that. It tries 3 times. If a released entry is no
+pushes the commit to `main`. When `main` moved, it fetches `main`, makes the
+same move on the new `main` (the released entries leave `Unreleased`, and any
+new entry stays) in a merge commit with the new `main` and the changelog
+commit as parents, and pushes that. It tries 3 times. A push that fails for
+another reason stops at once and shows the Git error. If a released entry is no
 longer under `Unreleased` on the new `main`, it fails and publishes nothing.
 Then it pushes the tag on the verified commit plus its changelog commit, and
 creates the release with the notes, the evidence files except `NOTES.md`, and
@@ -170,7 +178,9 @@ Then it sets the status `in_progress`. Proof: script test with a fake `gh`.
 **REL-AC14.** Given a deploy with a deployment record, when the install ends,
 then the deploy sets the status `success` with environment URL
 `https://atode-hdd.exe.xyz` when the install passed, and `failure` when any
-later step failed, including an interrupt. Proof: script tests with fake
+later step failed. After an interrupt (INT, TERM, or HUP) it sets `error` and
+says the VM state is unknown: ssh has no terminal, so the install on the VM
+can go on. Proof: script tests with fake
 `gh`, `ssh`, and build steps.
 
 **REL-AC15.** Given `mise run rollback -- <release>`, then it reads

@@ -265,6 +265,15 @@ def unreleased_errors(root: Path, env: dict[str, str] | None = None) -> list[str
             continue
         if unreleased_entries(path.read_text(encoding="utf-8")):
             continue
+        released = [sec.version for sec in parse_changelog(path.read_text(encoding="utf-8")) if VERSION.match(sec.version)]
+        if released:
+            expected = component.tag(max(released, key=_key))
+            if git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{expected}", env=env, check=False).returncode != 0:
+                errors.append(
+                    f"{component.name}: {component.changelog} names [{released[0]}], but the tag {expected} is not "
+                    "here. Run `git fetch --tags`, then check again."
+                )
+                continue
         tag = last_tag(root, component, env)
         if tag:
             names = git(root, "diff", "--name-only", tag, "--", *component.watch, env=env).stdout.splitlines()
@@ -412,6 +421,9 @@ def check(root: Path, env: dict[str, str] | None = None) -> list[str]:
         errors += [f"{component.changelog}: {e}" for e in changelog_errors(path.read_text(encoding="utf-8"))]
     errors += unreleased_errors(root, env)
     evidence = root / "evidence"
+    ignored = git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "--", "evidence", env=env, check=False)
+    for name in ignored.stdout.splitlines():
+        errors.append(f"{name} is ignored by .gitignore, so it will not be committed or attached.")
     if evidence.is_dir():
         for entry in sorted(evidence.iterdir()):
             if entry.is_dir():
@@ -507,20 +519,30 @@ def push_release(
     message = git(root, "log", "-1", "--format=%B", commit, env=env).stdout
     target = commit
     for attempt in range(1, attempts + 1):
-        if git(root, "push", "--quiet", "origin", f"{target}:refs/heads/main", env=env, check=False).returncode == 0:
+        pushed = git(root, "push", "--quiet", "origin", f"{target}:refs/heads/main", env=env, check=False)
+        if pushed.returncode == 0:
             break
+        moved = any(word in pushed.stderr for word in ("rejected", "non-fast-forward", "fetch first"))
+        if not moved:
+            raise ReleaseError(f"the push to main failed: {pushed.stderr.strip()}")
         if attempt == attempts:
             raise ReleaseError(f"main moved {attempts} times during the push. Start the release again.")
+        # main moved: make the same changelog move on the new main, in a merge
+        # commit whose parents are the new main and `commit`. main then holds
+        # the tagged commit, so a plain fetch gets the tag, and no other
+        # commit goes under the tag.
         git(root, "fetch", "--quiet", "origin", "main", env=env)
-        git(root, "checkout", "--quiet", "--detach", "FETCH_HEAD", env=env)
+        base = git(root, "rev-parse", "FETCH_HEAD", env=env).stdout.strip()
+        git(root, "checkout", "--quiet", "--detach", base, env=env)
         path = root / component.changelog
         path.write_text(
             apply_release(path.read_text(encoding="utf-8"), version, section.date or "", section.entries),
             encoding="utf-8",
         )
         git(root, "add", component.changelog, env=env)
-        git(root, "commit", "--quiet", "--no-verify", "-m", message, env=env)
-        target = git(root, "rev-parse", "HEAD", env=env).stdout.strip()
+        tree = git(root, "write-tree", env=env).stdout.strip()
+        target = git(root, "commit-tree", tree, "-p", base, "-p", commit, "-m", message.strip(), env=env).stdout.strip()
+        git(root, "checkout", "--quiet", "--detach", target, env=env)
     tag = component.tag(version)
     git(root, "push", "--quiet", "origin", f"{commit}:refs/tags/{tag}", env=env)
     return target

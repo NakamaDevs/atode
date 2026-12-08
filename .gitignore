@@ -2,8 +2,9 @@
 .dart_tool/
 build/
 
-# Extension release archives
+# Extension release archives. Release evidence zips are committed (#15).
 *.zip
+!/evidence/**/*.zip
 
 # Python
 __pycache__/

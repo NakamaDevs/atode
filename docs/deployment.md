@@ -107,8 +107,10 @@ mise run deploy
 5. It uploads the release over `ssh atode-hdd.exe.xyz` and runs
    `deploy/install-exe.sh` on the VM.
 6. It sets the deployment to `success` with the URL
-   `https://atode-hdd.exe.xyz`, or to `failure` when any step failed or you
-   stopped it.
+   `https://atode-hdd.exe.xyz`, or to `failure` when any step failed. When
+   you stop it (Control-C), it sets `error`: ssh has no terminal, so the
+   install on the VM can go on. Check `readlink atode/current` on the VM, then
+   run `mise run smoke`.
 
 `gh` records the deployment with its own login (`gh auth status`). No token
 goes into the record. When a status call fails, the deploy says so and exits

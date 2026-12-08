@@ -64,8 +64,10 @@ screenshot first.
    gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
    ```
 
-6. Pull `main`. The workflow pushed a `chore(release): <component> <version>`
-   commit that moved the `Unreleased` lines under the version.
+6. Run `git fetch` (or `git fetch --tags`) and rebase. The workflow pushed a
+   `chore(release): <component> <version>` commit that moved the
+   `Unreleased` lines under the version. `release:check` needs the new tag:
+   when it is missing, the check says to run `git fetch --tags`.
 
 ## What the workflow does
 
@@ -84,7 +86,23 @@ screenshot first.
    `NOTES.md`) and the built files.
 
 A failure in prepare or verify publishes nothing. If the push to `main` fails
-three times, the workflow stops before the tag. Start it again.
+three times, or fails for another reason, the workflow stops before the tag.
+Start it again.
+
+When main moved during the run, `main` gets a merge commit with the same
+changelog move. Its second parent is the tagged commit, so the tag is in the
+history of `main`.
+
+### When publish fails after the push to main
+
+Then `main` has the version section, but the tag or the release is missing. A
+new run fails in prepare ("already has [<version>]"). To recover:
+
+1. Revert the `chore(release)` commit (or the merge commit) on `main` with
+   `git revert`, and integrate it. `Unreleased` gets its lines back.
+2. If the tag exists without a release, ask the owner to delete it. Deleting a
+   tag is not a change an agent makes.
+3. Start the workflow again.
 
 ## Add a component
 

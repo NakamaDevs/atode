@@ -51,10 +51,14 @@ image_id=$(field imageId)
 scripts/github-deployment.sh check "$commit" ||
   fail "GitHub does not have commit $commit of release $release."
 deployment=$(scripts/github-deployment.sh create "$commit" deploy:rollback "Roll back to $release" "$release" "$image" "$image_id")
+interrupted=no
 finish() {
   code=$?
   trap - EXIT
-  if [ "$code" -eq 0 ]; then
+  if [ "$interrupted" = yes ]; then
+    # ssh has no terminal, so the VM can go on after a local interrupt.
+    state=error description="Interrupted. The VM state is unknown: check current on the VM."
+  elif [ "$code" -eq 0 ]; then
     state=success description="Rolled back to $release"
   else
     state=failure description="Rollback to $release failed. See the rollback output."
@@ -66,7 +70,7 @@ finish() {
   exit "$code"
 }
 trap finish EXIT
-trap 'exit 130' INT TERM HUP
+trap 'interrupted=yes; exit 130' INT TERM HUP
 scripts/github-deployment.sh status "$deployment" in_progress "Rolling back to $release" ||
   fail "could not set GitHub deployment $deployment to in_progress. Nothing changed on the VM."
 

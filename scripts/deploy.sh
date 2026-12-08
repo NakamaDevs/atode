@@ -57,10 +57,14 @@ EOF
 
 # The deployment record. From here on, any exit sets its final status.
 deployment=$(scripts/github-deployment.sh create "$commit" deploy "Deploy $release" "$release" "$tag" "$image_id")
+interrupted=no
 finish() {
   code=$?
   trap - EXIT
-  if [ "$code" -eq 0 ]; then
+  if [ "$interrupted" = yes ]; then
+    # ssh has no terminal, so the VM can go on after a local interrupt.
+    state=error description="Interrupted. The VM state is unknown: check current on the VM."
+  elif [ "$code" -eq 0 ]; then
     state=success description="Deployed $release"
   else
     state=failure description="Deploy of $release failed. See the deploy output."
@@ -72,7 +76,7 @@ finish() {
   exit "$code"
 }
 trap finish EXIT
-trap 'exit 130' INT TERM HUP
+trap 'interrupted=yes; exit 130' INT TERM HUP
 if ! scripts/github-deployment.sh status "$deployment" in_progress "Deploying $release"; then
   echo "deploy.sh: could not set GitHub deployment $deployment to in_progress. Nothing was uploaded." >&2
   exit 1
