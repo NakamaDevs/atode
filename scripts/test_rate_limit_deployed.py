@@ -154,7 +154,9 @@ class RateLimitDeployedTest(unittest.TestCase):
         self.assertIn("Rate limit check passed.", out)
 
     def test_M9_AC21_the_burst_is_GET_and_stays_under_the_bot_block(self) -> None:
-        self.run_script()
+        # One at a time: the fake counts requests in a file, and parallel
+        # requests can read the same count, so exact counts need no race.
+        self.run_script(ATODE_RATE_PARALLEL="1")
         out = self.output()
         # One probe and 34 burst requests with a fake IP limit of 25: 10 answers
         # over the limit, and the fake blocks only after 10.
