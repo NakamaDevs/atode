@@ -1,16 +1,38 @@
 import 'package:atode_core/atode_core.dart';
 
-/// The sync state of one link (M11). Not built yet.
+/// The sync state of one link (M11): the link, the time of the last change
+/// of each field that can change (its clock), and when it was deleted.
+///
+/// A state with [deletedAt] is a tombstone. It keeps the last values of the
+/// link, so it still has the url. Every time is in UTC. Instances are
+/// immutable.
 final class LinkState {
+  /// Throws [ArgumentError] when a clock or [deletedAt] is before the
+  /// link's `savedAt`.
   LinkState({
     required this.link,
-    required this.readChangedAt,
-    required this.archivedChangedAt,
-    required this.tagsChangedAt,
-    required this.favoriteChangedAt,
-    this.deletedAt,
-  });
+    required DateTime readChangedAt,
+    required DateTime archivedChangedAt,
+    required DateTime tagsChangedAt,
+    required DateTime favoriteChangedAt,
+    DateTime? deletedAt,
+  }) : readChangedAt = _notBeforeSave(link, readChangedAt, 'readChangedAt'),
+       archivedChangedAt = _notBeforeSave(
+         link,
+         archivedChangedAt,
+         'archivedChangedAt',
+       ),
+       tagsChangedAt = _notBeforeSave(link, tagsChangedAt, 'tagsChangedAt'),
+       favoriteChangedAt = _notBeforeSave(
+         link,
+         favoriteChangedAt,
+         'favoriteChangedAt',
+       ),
+       deletedAt = deletedAt == null
+           ? null
+           : _notBeforeSave(link, deletedAt, 'deletedAt');
 
+  /// The state of a link that was just saved: every clock is its `savedAt`.
   LinkState.created(Link link)
     : this(
         link: link,
@@ -20,15 +42,32 @@ final class LinkState {
         favoriteChangedAt: link.savedAt,
       );
 
+  /// The link, as it was last changed. A tombstone keeps it too.
   final Link link;
+
+  /// When `readAt` last changed.
   final DateTime readChangedAt;
+
+  /// When `archivedAt` last changed.
   final DateTime archivedChangedAt;
+
+  /// When `tags` last changed.
   final DateTime tagsChangedAt;
+
+  /// When `favorite` last changed.
   final DateTime favoriteChangedAt;
+
+  /// When the link was deleted, or null for a live link.
   final DateTime? deletedAt;
 
-  bool get isDeleted => throw UnimplementedError();
+  /// Whether this state is a tombstone.
+  bool get isDeleted => deletedAt != null;
 
+  /// The normalized url, the key of the link.
+  String get key => link.normalizedUrl;
+
+  /// Returns a copy with the given fields replaced. Pass [clearDeletedAt]
+  /// to make the copy live.
   LinkState copyWith({
     Link? link,
     DateTime? readChangedAt,
@@ -37,11 +76,183 @@ final class LinkState {
     DateTime? favoriteChangedAt,
     DateTime? deletedAt,
     bool clearDeletedAt = false,
-  }) => throw UnimplementedError();
+  }) => LinkState(
+    link: link ?? this.link,
+    readChangedAt: readChangedAt ?? this.readChangedAt,
+    archivedChangedAt: archivedChangedAt ?? this.archivedChangedAt,
+    tagsChangedAt: tagsChangedAt ?? this.tagsChangedAt,
+    favoriteChangedAt: favoriteChangedAt ?? this.favoriteChangedAt,
+    deletedAt: clearDeletedAt ? null : deletedAt ?? this.deletedAt,
+  );
 
-  LinkState clampTo(DateTime now, {required Duration slack}) =>
-      throw UnimplementedError();
+  /// Returns a copy where every time later than [now] plus [slack] is
+  /// [now] (M11-AC8), so a client with a fast clock cannot win every later
+  /// merge.
+  LinkState clampTo(DateTime now, {required Duration slack}) {
+    final limit = now.toUtc().add(slack);
+    DateTime clamp(DateTime time) => time.isAfter(limit) ? now.toUtc() : time;
+    final deleted = deletedAt;
+    return LinkState(
+      link: link.copyWith(savedAt: clamp(link.savedAt)),
+      readChangedAt: clamp(readChangedAt),
+      archivedChangedAt: clamp(archivedChangedAt),
+      tagsChangedAt: clamp(tagsChangedAt),
+      favoriteChangedAt: clamp(favoriteChangedAt),
+      deletedAt: deleted == null ? null : clamp(deleted),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is LinkState &&
+      other.link == link &&
+      other.readChangedAt == readChangedAt &&
+      other.archivedChangedAt == archivedChangedAt &&
+      other.tagsChangedAt == tagsChangedAt &&
+      other.favoriteChangedAt == favoriteChangedAt &&
+      other.deletedAt == deletedAt;
+
+  @override
+  int get hashCode => Object.hash(
+    link,
+    readChangedAt,
+    archivedChangedAt,
+    tagsChangedAt,
+    favoriteChangedAt,
+    deletedAt,
+  );
+
+  @override
+  String toString() =>
+      'LinkState($key${isDeleted ? ', deleted at $deletedAt' : ''})';
 }
 
-LinkState mergeLinkStates(LinkState stored, LinkState incoming) =>
-    throw UnimplementedError();
+DateTime _notBeforeSave(Link link, DateTime time, String name) {
+  final utc = time.toUtc();
+  if (utc.isBefore(link.savedAt)) {
+    throw ArgumentError.value(utc, name, 'is before the link was saved');
+  }
+  return utc;
+}
+
+/// Merges two states of one link: the [stored] one and an [incoming] one
+/// (M11-AC1 to M11-AC3). The server and every client use this one rule.
+///
+/// - When one state is a tombstone and the other was saved after the
+///   delete, the user saved the link again: the later save wins whole.
+/// - Otherwise, for each field the value with the later clock wins. Equal
+///   clocks pick a value by a fixed order, so the merge order does not
+///   matter. The url, title, `savedAt`, and source come from the first
+///   save. The later `deletedAt` wins, and a delete beats every change.
+///
+/// Throws [ArgumentError] when the states have different keys.
+LinkState mergeLinkStates(LinkState stored, LinkState incoming) {
+  if (stored.key != incoming.key) {
+    throw ArgumentError.value(incoming.key, 'incoming', 'has another key');
+  }
+  if (_savedAfterDelete(incoming, stored)) return incoming;
+  if (_savedAfterDelete(stored, incoming)) return stored;
+
+  final first = _firstSave(stored.link, incoming.link);
+  final read = _pick(
+    stored.readChangedAt,
+    stored.link.readAt,
+    incoming.readChangedAt,
+    incoming.link.readAt,
+    _compareTimes,
+  );
+  final archived = _pick(
+    stored.archivedChangedAt,
+    stored.link.archivedAt,
+    incoming.archivedChangedAt,
+    incoming.link.archivedAt,
+    _compareTimes,
+  );
+  final tags = _pick(
+    stored.tagsChangedAt,
+    stored.link.tags,
+    incoming.tagsChangedAt,
+    incoming.link.tags,
+    _compareTags,
+  );
+  final favorite = _pick(
+    stored.favoriteChangedAt,
+    stored.link.favorite,
+    incoming.favoriteChangedAt,
+    incoming.link.favorite,
+    (a, b) => (a ? 1 : 0) - (b ? 1 : 0),
+  );
+  final merged = Link(
+    url: first.url,
+    normalizedUrl: first.normalizedUrl,
+    title: first.title,
+    savedAt: first.savedAt,
+    source: first.source,
+    tags: tags.value,
+    favorite: favorite.value,
+    readAt: read.value,
+    archivedAt: archived.value,
+  );
+  return LinkState(
+    link: merged,
+    readChangedAt: read.clock,
+    archivedChangedAt: archived.clock,
+    tagsChangedAt: tags.clock,
+    favoriteChangedAt: favorite.clock,
+    deletedAt: _later(stored.deletedAt, incoming.deletedAt),
+  );
+}
+
+/// Whether [live] was saved after [tombstone] was deleted.
+bool _savedAfterDelete(LinkState live, LinkState tombstone) {
+  final deleted = tombstone.deletedAt;
+  return deleted != null && live.link.savedAt.isAfter(deleted);
+}
+
+/// The link with the earlier `savedAt`; on a tie, a fixed order of url,
+/// title, and source.
+Link _firstSave(Link a, Link b) {
+  var order = a.savedAt.compareTo(b.savedAt);
+  if (order == 0) order = a.url.compareTo(b.url);
+  if (order == 0) order = a.title.compareTo(b.title);
+  if (order == 0) order = a.source.name.compareTo(b.source.name);
+  return order <= 0 ? a : b;
+}
+
+({DateTime clock, T value}) _pick<T>(
+  DateTime storedClock,
+  T storedValue,
+  DateTime incomingClock,
+  T incomingValue,
+  int Function(T a, T b) compare,
+) {
+  final byClock = storedClock.compareTo(incomingClock);
+  final storedWins = byClock != 0
+      ? byClock > 0
+      : compare(storedValue, incomingValue) >= 0;
+  return storedWins
+      ? (clock: storedClock, value: storedValue)
+      : (clock: incomingClock, value: incomingValue);
+}
+
+/// Null first, then by time.
+int _compareTimes(DateTime? a, DateTime? b) {
+  if (a == null || b == null) return (a == null ? 0 : 1) - (b == null ? 0 : 1);
+  return a.compareTo(b);
+}
+
+/// By length, then tag by tag.
+int _compareTags(List<String> a, List<String> b) {
+  if (a.length != b.length) return a.length - b.length;
+  for (var i = 0; i < a.length; i++) {
+    final order = a[i].compareTo(b[i]);
+    if (order != 0) return order;
+  }
+  return 0;
+}
+
+DateTime? _later(DateTime? a, DateTime? b) {
+  if (a == null) return b;
+  if (b == null) return a;
+  return a.isAfter(b) ? a : b;
+}
