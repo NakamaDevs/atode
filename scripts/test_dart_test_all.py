@@ -211,6 +211,16 @@ class TimeLimitTest(unittest.TestCase):
                     os.kill(child, signal.SIGKILL)
                     self.fail(f"child process {child} still runs after {sig.name}")
 
+    def test_gh6_ac6_a_group_of_exited_processes_is_not_an_error(self) -> None:
+        # macOS answers EPERM when every member of the group has exited but
+        # is not reaped yet. That group is gone, so stopping it must not fail.
+        process = mock.Mock(pid=12345)
+        for error in (ProcessLookupError(), PermissionError()):
+            with self.subTest(error=type(error).__name__), mock.patch.object(
+                runner.os, "killpg", side_effect=error
+            ):
+                runner.stop_group(process, signal.SIGKILL)
+
     def test_gh6_ac6_results_follow_the_exit_status(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             self.assertTrue(runner.run_member("apps/x", ["true"], Path(directory), 10))

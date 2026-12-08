@@ -250,10 +250,15 @@ def run_member(
 
 
 def stop_group(process: subprocess.Popen[bytes], sig: signal.Signals) -> None:
-    """Send `sig` to the process group of `process`, if it still has members."""
+    """Send `sig` to the process group of `process`, if it still has members.
+
+    macOS answers EPERM when every member of the group has exited but is not
+    reaped yet. Such a group runs nothing, so EPERM counts as gone too. The
+    group belongs to this user, so EPERM has no other cause here.
+    """
     try:
         os.killpg(process.pid, sig)
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
         pass
 
 
