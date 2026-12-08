@@ -1,0 +1,57 @@
+[deploy] $ scripts/deploy.sh
+Generated: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-7-sync-changes/build/server/context/atode_server
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.42kB done
+#1 DONE 0.1s
+
+#2 [internal] load metadata for cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956f570a5ebe603c65a7d44ed936f25bed1e392456fbeb74a5ab53a
+#2 DONE 1.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [1/6] FROM cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956f570a5ebe603c65a7d44ed936f25bed1e392456fbeb74a5ab53a
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 12.00MB 0.1s done
+#5 DONE 0.1s
+
+#6 [2/6] WORKDIR /app
+#6 CACHED
+
+#7 [3/6] COPY --chown=0:0 --chmod=0755 atode_server /app/atode_server
+#7 DONE 0.1s
+
+#8 [4/6] COPY --chown=0:0 config/production.yaml /app/config/production.yaml
+#8 DONE 0.1s
+
+#9 [5/6] COPY --chown=0:0 migrations /app/migrations
+#9 DONE 0.1s
+
+#10 [6/6] COPY --chown=0:0 lib/src/generated/protocol.yaml /app/lib/src/generated/protocol.yaml
+#10 DONE 0.1s
+
+#11 exporting to image
+#11 exporting layers 0.1s done
+#11 writing image sha256:ba065600a66dc31e394ff9a61f90783e7c659e5a8e582379086564b2bc982d83 done
+#11 naming to docker.io/library/atode-server:0.4.0-98415edb5f63 done
+#11 DONE 0.1s
+
+View build details: docker-desktop://dashboard/build/orbstack/orbstack/u69c8wizmpt7noxbtswt9xmu2
+Built atode-server:0.4.0-98415edb5f63
+Image ID: sha256:ba065600a66dc31e394ff9a61f90783e7c659e5a8e582379086564b2bc982d83
+Uploading 0.4.0-98415edb5f63 to atode-hdd.exe.xyz
+Backup written: /home/exedev/atode/shared/backups/before-0.4.0-98415edb5f63.dump
+ Container atode-postgres-1  Running
+ Container atode-server-1  Recreate
+ Container atode-server-1  Recreated
+ Container atode-postgres-1  Waiting
+ Container atode-postgres-1  Healthy
+ Container atode-server-1  Starting
+ Container atode-server-1  Started
+Installed 0.4.0-98415edb5f63 (sha256:a7a8209f2cb1c7a50c171a17f0e33362cc881b2b993d4b12155662851b2db8cf).
+Deployed 0.4.0-98415edb5f63 to https://atode-hdd.exe.xyz (image sha256:a7a8209f2cb1c7a50c171a17f0e33362cc881b2b993d4b12155662851b2db8cf, GitHub deployment 8375473611).

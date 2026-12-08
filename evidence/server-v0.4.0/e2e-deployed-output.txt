@@ -1,0 +1,45 @@
+Atode E2E run
+date:   2026-12-08T10:27:50Z
+commit: 98415edb5f63cd1c42d4fb6737ed41ae921573d3
+dart:   Dart SDK version: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64"
+chrome: Google Chrome 158.0.8127.108 
+server: https://atode-hdd.exe.xyz/
+
+00:00 +0: loading scenarios/m5_sync_test.dart
+00:00 +0: scenarios/m5_sync_test.dart: (setUpAll)
+00:01 +0: scenarios/m5_sync_test.dart: M5-AC8: the manifest has the options page and no host permissions
+00:01 +1: scenarios/m5_sync_test.dart: M5-AC2 and M5-AC6: the options page checks the token, stores the settings, and starts a sync
+00:02 +2: scenarios/m5_sync_test.dart: M5-AC9 (1) and M5-AC6: a link saved in the extension reaches the server
+00:03 +3: scenarios/m5_sync_test.dart: M5-AC9 (2) and M5-AC7: a link saved by another client shows in the popup
+00:03 +4: scenarios/m5_sync_test.dart: M5-AC9 (3) and M5-AC5: with the server down a save works and syncs later
+00:08 +5: scenarios/m5_sync_test.dart: M5-AC2: turning sync off removes the settings
+00:08 +6: scenarios/m5_sync_test.dart: (tearDownAll)
+00:14 +6: loading scenarios/m6_icon_test.dart
+00:14 +6: scenarios/m6_icon_test.dart: (setUpAll)
+00:15 +6: scenarios/m6_icon_test.dart: M6-AC6: each icon loads in Chrome with its size
+00:15 +7: scenarios/m6_icon_test.dart: (tearDownAll)
+00:15 +7: loading scenarios/m3_extension_test.dart
+00:15 +7: scenarios/m3_extension_test.dart: (setUpAll)
+00:16 +7: scenarios/m3_extension_test.dart: M3-AC11: Chrome installs the build and its manifest is minimal
+00:16 +8: scenarios/m3_extension_test.dart: M3-AC9: the popup shows the empty state
+00:16 +9: scenarios/m3_extension_test.dart: M3-AC4 and M3-AC8: a save through the worker stores the page
+00:16 +10: scenarios/m3_extension_test.dart: M3-AC13: two saves of one page leave one popup entry
+00:17 +11: scenarios/m3_extension_test.dart: M3-AC6: a chrome:// tab is refused
+00:17 +12: scenarios/m3_extension_test.dart: M3-AC7: a message wakes a stopped worker with its listeners
+00:17 +13: scenarios/m3_extension_test.dart: M3-AC10: open, mark read, archive, and delete from the popup
+00:17 +14: scenarios/m3_extension_test.dart: (tearDownAll)
+00:24 +14: loading scenarios/m8_sign_in_test.dart
+00:24 +14: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: a user who is not invited gets "not invited"
+  Skip: needs the local stub GitHub
+00:24 +14 ~1: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: the owner signs in and gets the session cookie
+  Skip: needs the local stub GitHub
+00:24 +14 ~2: loading scenarios/m11_sync_changes_test.dart
+00:25 +14 ~2: scenarios/m11_sync_changes_test.dart: (setUpAll)
+00:27 +14 ~2: scenarios/m11_sync_changes_test.dart: M11-AC20 (1): read and archive in the popup reach the server
+00:29 +15 ~2: scenarios/m11_sync_changes_test.dart: M11-AC20 (2): read, tags, and favorite from another client reach the popup and the local store
+00:30 +16 ~2: scenarios/m11_sync_changes_test.dart: M11-AC20 (3): a delete in the popup is a tombstone on the server
+00:34 +17 ~2: scenarios/m11_sync_changes_test.dart: M11-AC20 (4): a delete from another client leaves the popup
+00:36 +18 ~2: scenarios/m11_sync_changes_test.dart: M11-AC20 (5): after a reset the deleted links stay deleted, also when the extension still had them
+00:37 +19 ~2: scenarios/m11_sync_changes_test.dart: (tearDownAll)
+00:47 +19 ~2: All tests passed!
+PASS no evidence file holds the token
