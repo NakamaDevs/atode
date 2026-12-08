@@ -105,8 +105,10 @@ then the check fails when the file holds:
 - a 64-character hex string, unless the same line says `sha256` or `SHA-256`
   or the line has the `sha256sum` form `<hex>  <file>` (the M7 token is 64 hex
   characters);
-- an `Authorization:` header, or `Bearer` followed by a value, unless the value
-  is `<redacted>`;
+- an `Authorization:` header, or `Bearer` followed by a value of 8 or more
+  characters with at least one digit, unless the value is `<redacted>`. The
+  digit rule lets prose such as "bearer authentication" pass, so a token with
+  no digit after a bare `Bearer` is not caught;
 - a `Cookie:` or `Set-Cookie:` header with a value, unless the value is
   `<redacted>`;
 - a `client_secret` or `githubClientSecret` with a value, unless the value is

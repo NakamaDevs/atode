@@ -50,7 +50,10 @@ case "$*" in
     printf '%s\n' "${FAKE_CURRENT:-}"
     [ -n "${FAKE_RELEASE_JSON:-}" ] || exit 3
     printf '%s\n' "$FAKE_RELEASE_JSON" ;;
-  *"sh -s"*) cat >/dev/null; [ "${FAKE_ROLLBACK_FAILS:-0}" = 1 ] && exit 1 ;;
+  *"sh -s"*)
+    cat >/dev/null
+    [ "${FAKE_ROLLBACK_FAILS:-0}" = 1 ] && exit 1
+    [ "${FAKE_ROLLBACK_INTERRUPTS:-0}" = 1 ] && { kill -INT "$PPID"; sleep 1; exit 130; } ;;
   *) cat >/dev/null 2>&1 || true ;;
 esac
 exit 0
@@ -232,6 +235,11 @@ class RollbackRecordTest(unittest.TestCase):
         self.assertEqual(self.box.statuses(), ["in_progress", "success"])
         self.assertTrue([c for c in self.box.calls() if c.startswith("ssh") and "sh -s -- " + self.release in c])
 
+    def test_rel_ac15_an_interrupt_sets_error(self) -> None:
+        result = self.rollback(self.release, FAKE_ROLLBACK_INTERRUPTS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.box.statuses(), ["in_progress", "error"])
+
     def test_rel_ac15_failed_rollback_sets_failure(self) -> None:
         result = self.rollback(self.release, FAKE_ROLLBACK_FAILS="1")
         self.assertNotEqual(result.returncode, 0)
@@ -291,10 +299,11 @@ class RollbackOnVmTest(unittest.TestCase):
     def run_vm(self, release: str, **extra: str) -> subprocess.CompletedProcess[str]:
         env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(self.tmp), "ATODE_ROOT": str(self.root),
                "ATODE_WAIT_SECONDS": "2", "FAKE_LOG": str(self.log), **extra}
-        return subprocess.run(
-            ["sh", "-s", "--", release], stdin=(ROOT / "deploy" / "rollback-exe.sh").open("rb"),
-            env=env, capture_output=True, check=False, timeout=60,
-        )
+        with (ROOT / "deploy" / "rollback-exe.sh").open("rb") as script:
+            return subprocess.run(
+                ["sh", "-s", "--", release], stdin=script,
+                env=env, capture_output=True, check=False, timeout=60,
+            )
 
     def current(self) -> str:
         return os.readlink(self.root / "current")
@@ -311,6 +320,11 @@ class RollbackOnVmTest(unittest.TestCase):
 
     def test_rel_ac15_failed_start_goes_back_to_the_previous_release(self) -> None:
         result = self.run_vm("0.1.0-6847c117f475", FAKE_UP_FAILS="0.1.0-6847c117f475")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(self.current().endswith("0.2.0-0123456789ab"))
+
+    def test_rel_ac15_an_api_that_never_answers_goes_back(self) -> None:
+        result = self.run_vm("0.1.0-6847c117f475", FAKE_CURL_CODE="503")
         self.assertNotEqual(result.returncode, 0)
         self.assertTrue(self.current().endswith("0.2.0-0123456789ab"))
 

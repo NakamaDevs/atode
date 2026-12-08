@@ -205,6 +205,10 @@ class ChangelogTest(unittest.TestCase):
         self.assertTrue(any("twice" in e for e in release.changelog_errors(twice)))
         bad_heading = CHANGELOG.replace("## [0.1.0] - 2026-12-07", "## 0.1.0")
         self.assertTrue(release.changelog_errors(bad_heading))
+        no_date = CHANGELOG.replace("## [0.1.0] - 2026-12-07", "## [0.1.0]")
+        self.assertTrue(any("YYYY-MM-DD" in e for e in release.changelog_errors(no_date)))
+        prose = CHANGELOG.replace("- Add the second thing.\n", "plain prose\n- Add the second thing.\n")
+        self.assertTrue(any("only `- ` entries" in e for e in release.changelog_errors(prose)))
 
     def test_rel_ac10_apply_release_moves_unreleased_entries(self) -> None:
         entries = release.unreleased_entries(CHANGELOG)
@@ -410,6 +414,8 @@ class EvidenceTest(unittest.TestCase):
             "client_secret=<redacted>",
             "commit 97cf6634a1b2c3d4e5f60718293a4b5c6d7e8f90",
             "The token is not shown.",
+            # A bearer value needs a digit, so prose passes (spec REL-AC6).
+            "The token travels as a bearer authentication header.",
         ]
         for line in good:
             with self.subTest(line):
@@ -481,6 +487,12 @@ class PrepareTest(RepoTest):
         for label, kwargs in cases.items():
             with self.subTest(label):
                 self.assertTrue(self.prepare(**kwargs), label)
+
+    def test_rel_ac8_an_existing_tag_alone_is_refused(self) -> None:
+        self.repo.evidence()
+        self.repo.commit("evidence")
+        self.repo.git("tag", "app-v0.2.0")
+        self.assertEqual(self.prepare(), ["tag app-v0.2.0 exists."])
 
     def test_rel_ac8_manifest_mismatch(self) -> None:
         self.repo.evidence()
@@ -613,6 +625,21 @@ class PushTest(RepoTest):
         self.repo.git_at(clone, "merge", "--quiet", "--ff-only", "origin/main")
         self.assertIn("app-v0.2.0", self.repo.git_at(clone, "tag", "--list").split())
         self.assertEqual(release.unreleased_errors(clone, env=self.repo.env), [])
+
+    def test_rel_ac11_main_that_keeps_moving_fails_and_publishes_nothing(self) -> None:
+        verified, commit = self.cut_and_commit()
+        self.other_clone_pushes(lambda other: (other / "lib" / "core.txt").write_text("x\n", encoding="utf-8"))
+        before = self.remote_rev("main")
+        with self.assertRaises(release.ReleaseError) as caught:
+            release.push_release(self.repo.path, "app", "0.2.0", verified, commit, env=self.repo.env, attempts=1)
+        self.assertIn("main moved 1 times", str(caught.exception))
+        self.assertEqual(self.remote_rev("main"), before)
+        tags = self.repo.git_at(self.repo.remote, "tag", "--list")
+        self.assertNotIn("app-v0.2.0", tags.split())
+
+    def test_rel_ac11_push_tries_three_times_by_default(self) -> None:
+        import inspect
+        self.assertEqual(inspect.signature(release.push_release).parameters["attempts"].default, 3)
 
     def test_rel_ac11_a_rejected_push_for_another_reason_shows_git_error(self) -> None:
         verified, commit = self.cut_and_commit()
