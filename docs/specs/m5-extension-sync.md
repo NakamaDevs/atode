@@ -22,6 +22,9 @@ in this browser. A link deleted here comes back only if the sync cursor is
 reset (see M5-AC4). Syncing changes and deletes needs server endpoints, and
 it is [#7](https://github.com/NakamaDevs/atode/issues/7).
 
+> Since M11 ([#7](https://github.com/NakamaDevs/atode/issues/7)), changes and
+> deletes sync too. See [M11](m11-sync-changes.md).
+
 The extension uses `ServerpodSyncBackend` and `ApiTokenAuth` from
 `atode_client` as they are. The Serverpod web client sends requests with
 `fetch` (`package:http` 1.6.0), which a service worker has.
