@@ -187,6 +187,11 @@ class ComposeTest(unittest.TestCase):
         for name, service in self.config["services"].items():
             self.assertEqual(service.get("restart"), "unless-stopped", name)
 
+    def test_M9_AC20_the_server_log_rotates_at_10_mb_with_3_files(self) -> None:
+        logging = self.config["services"]["server"].get("logging", {})
+        self.assertEqual(logging.get("driver"), "json-file")
+        self.assertEqual(logging.get("options"), {"max-size": "10m", "max-file": "3"})
+
     def test_M7_AC3_the_server_image_is_required(self) -> None:
         result = subprocess.run(
             ["docker", "compose", "--file", str(DEPLOY / "compose.yaml"), "config", "--no-env-resolution"],

@@ -53,6 +53,13 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    # The M9 log lines hold client IPs. Docker keeps at most 3 files of
+    # 10 MB, so old lines roll out (M9-AC20).
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   pgdata:

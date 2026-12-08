@@ -276,6 +276,40 @@ A rollback by hand does not undo a migration. A release older than
 `server-v0.2.0` (M8) cannot save links on the M8 schema. To go back below
 `server-v0.2.0`, restore the `before-<release>.dump` of the M8 install too.
 
+## Rate limits and bot blocks
+
+Spec: [M9](specs/m9-rate-limiting.md). Issue:
+[#10](https://github.com/NakamaDevs/atode/issues/10).
+
+The server limits requests for each client IP and for each token, and it
+limits failed authentication more strictly. It answers `429` with
+`Retry-After`. A bot score for each client IP blocks with `403` above 50
+points. The counters are in memory, so a restart of the `server` service
+clears every limit and block.
+
+The client IP is the rightmost `X-Forwarded-For` entry (see
+[Proxy facts](#proxy-facts-for-issue-10)). The server reads that header only
+from loopback and the Docker range `172.16.0.0/12`.
+
+The defaults are in the spec. To change one, add the variable to
+`shared/server.env` and run `docker compose up -d server` in
+`atode/current`. For example, `ATODE_BOT_MODE=log` stops bot blocks and keeps
+the `bot_score` lines.
+
+Read the M9 lines:
+
+```sh
+ssh atode-hdd.exe.xyz 'cd atode/current && docker compose logs --no-log-prefix server' \
+  | grep -E '"event":"(rate_limited|bot_score|bot_blocked)"'
+```
+
+Each line is JSON with `event`, `ip`, and `scope` or `signals`. It holds no
+token. Docker keeps at most 3 log files of 10 MB.
+
+If the owner's own client is blocked, a token that worked in the last 10
+minutes still passes the failed-authentication limit and a bot block. If
+that does not help, restart the server: `docker compose restart server`.
+
 ## Proxy facts for issue #10
 
 [#10](https://github.com/NakamaDevs/atode/issues/10) (rate limiting, client IP
