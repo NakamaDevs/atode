@@ -25,6 +25,11 @@ under the new version. See `docs/releasing.md`.
   `mise run rollback -- <release>` and `deploy/rollback-exe.sh`, which record
   a rollback deployment too (#15).
 
+### Fixed
+
+- The M8-AC5 `lastUsedAt` test reads its own token row, so it passes in
+  any test order (#11).
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

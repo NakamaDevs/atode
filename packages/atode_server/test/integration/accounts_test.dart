@@ -97,9 +97,10 @@ void main() {
         githubLogin: 'linus',
       );
       final created = await accounts().createClient(account.id!, 'Desk');
-      Future<DateTime?> lastUsed() async =>
-          (await ApiTokenRow.db.findFirstRow(sessionBuilder.build()))!
-              .lastUsedAt;
+      Future<DateTime?> lastUsed() async => (await ApiTokenRow.db.findFirstRow(
+        sessionBuilder.build(),
+        where: (t) => t.tokenHash.equals(hashToken(created.token)),
+      ))!.lastUsedAt;
 
       final t0 = DateTime.utc(2026, 12, 7, 12);
       await accounts().authenticateToken(created.token, now: t0);
