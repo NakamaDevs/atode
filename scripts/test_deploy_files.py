@@ -179,6 +179,8 @@ class ComposeTest(unittest.TestCase):
                 (f"{SHARED}/server.env", True),
                 (f"{SHARED}/access.env", True),
                 (f"{SHARED}/github-oauth.env", False),
+                # The M9 limits; the owner writes it, an install keeps it.
+                (f"{SHARED}/guard.env", False),
             ],
         )
         self.assertEqual(server["depends_on"]["postgres"]["condition"], "service_healthy")

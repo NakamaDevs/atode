@@ -40,12 +40,17 @@ services:
     # SERVERPOD_PASSWORD_atodeApiToken. access.env: the owner and the
     # allowlist (M8). github-oauth.env: the OAuth App's client id and secret,
     # written by the owner (M8); sign-in answers 503 until it exists.
+    # guard.env: the M9 limits, written by the owner.
     env_file:
       - path: /home/exedev/atode/shared/server.env
         required: true
       - path: /home/exedev/atode/shared/access.env
         required: true
       - path: /home/exedev/atode/shared/github-oauth.env
+        required: false
+      # The M9 limits (ATODE_RATE_*, ATODE_BOT_*), written by the owner. The
+      # install never rewrites it; without it the defaults apply.
+      - path: /home/exedev/atode/shared/guard.env
         required: false
     ports:
       - "127.0.0.1:8080:8080"

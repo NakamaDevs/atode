@@ -160,7 +160,8 @@ ssh exe.dev share show atode-hdd
   tokens must slow down to 429, a burst must get 429, and the M9 log lines
   must show the client IP that the proxy saw, not a forged value. After the
   check, the bot score blocks the VM's outgoing address for 10 minutes. That
-  does not touch the owner, the install check, or the backups.
+  does not touch the owner, the install check, or the backups. A second run
+  in that time stops after one probe and says how long to wait.
 - Smoke and the deployed E2E fail when a file in `build/evidence/` holds the token. The E2E output
   passes through `scripts/redact.sh` before it is written or shown.
 - `share show` must show port 8080, `PUBLIC`, and no users, links, or teams.
@@ -328,10 +329,12 @@ The client IP is the rightmost `X-Forwarded-For` entry (see
 [Proxy facts](#proxy-facts-for-issue-10)). The server reads that header only
 from loopback and the Docker range `172.16.0.0/12`.
 
-The defaults are in the spec. To change one, add the variable to
-`shared/server.env` and run `docker compose up -d server` in
-`atode/current`. For example, `ATODE_BOT_MODE=log` stops bot blocks and keeps
-the `bot_score` lines.
+The defaults are in the spec. To change one, write the variable to
+`shared/guard.env` (mode 600) and run `docker compose up -d server` in
+`atode/current`. An install never rewrites that file, so the setting stays.
+For example, `ATODE_BOT_MODE=log` stops bot blocks and keeps the `bot_score`
+lines. Do not put M9 variables in `shared/server.env`: each install writes
+that file again.
 
 Read the M9 lines:
 
@@ -344,8 +347,13 @@ Each line is JSON with `event`, `ip`, and `scope` or `signals`. It holds no
 token. Docker keeps at most 3 log files of 10 MB.
 
 If the owner's own client is blocked, a token that worked in the last 10
-minutes still passes the failed-authentication limit and a bot block. If
-that does not help, restart the server: `docker compose restart server`.
+minutes still passes the failed-authentication limit and a bot block. A
+client IP that reaches the failure limit gets 429 for every other request,
+sign-in included, until its window ends. If that does not help, restart the
+server: `docker compose restart server`.
+
+The websocket paths (`/websocket`, `/v1/websocket`) answer 404. Atode has
+no streaming endpoints.
 
 ## Proxy facts for issue #10
 
