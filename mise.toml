@@ -17,6 +17,10 @@ actionlint = "1.7.12"
 # so we pin 3.14.1. Serverpod 3.4.x and Jaspr 0.23.x both accept it.
 "http:dart[url=https://storage.googleapis.com/dart-archive/channels/stable/release/{{version}}/sdk/dartsdk-{{os()}}-{{arch()}}-release.zip,bin_path=dart-sdk/bin]" = "3.14.1"
 gitleaks = "8.30.0"
+# mise lock can't write prek: its attestation check fails ("signer workflow
+# mismatch") although `gh attestation verify` passes. So mise.lock holds the
+# URLs and the SHA-256 from the release's .sha256 files, added by hand, and
+# `mise lock` keeps them. See docs/specs/gh-4-locked-prek.md (#4).
 prek = "0.4.11"
 python = "3.14.6"
 # resvg renders the extension icon PNGs from the SVG source (M6). 0.50.0
