@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
 ### Added
 
 - The server serves the web app from `ATODE_WEB_DIR` on the API port, with
