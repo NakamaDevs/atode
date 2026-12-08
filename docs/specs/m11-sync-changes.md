@@ -109,7 +109,10 @@ a clock or `deletedAt` before the link's `savedAt`, when `update` runs, then
 it throws `InvalidUpdateRequest` with a message and changes nothing. A clock,
 `deletedAt`, or `savedAt` more than 5 minutes after the server's clock is
 set to the server's clock before the merge, so a client with a fast clock
-cannot win every later merge. Proof: test.
+cannot win every later merge. A clock or `deletedAt` is never set before a
+`savedAt` that stays: then it gets that `savedAt`. `save` sets a `savedAt`
+more than 5 minutes after the server's clock to the server's clock too,
+because `savedAt` is a merge clock since M11. Proof: test.
 
 **M11-AC9.** Given two accounts, when one account's client sends `update` for a
 normalized url that the other account also has, then only the first account's
@@ -152,8 +155,9 @@ row stays a tombstone. Proof: test.
 **M11-AC14.** Given `ServerpodSyncBackend` and a running server, when a client
 calls `pushStates` and then `pullChanges`, then `pushStates` returns the
 merged states and sends at most 100 states and at most 256 KiB in each
-`update` call, and `pullChanges` returns every changed state once, with
-tombstones, and the last cursor. Proof: test over HTTP against the real
+`update` call, and `pullChanges` returns one page of changed states, with
+tombstones. `pullAllChanges(backend, since:)` in `atode_sync` follows the
+pages and returns every changed state once, and the last cursor. Proof: test over HTTP against the real
 server, and a unit test of the batching on the VM and in Chrome.
 
 ## Extension
@@ -166,8 +170,10 @@ link and `deletedAt`. A new link still joins `pending` (M5-AC4).
 **M11-AC15.** Given sync settings, when the user marks a link read or unread,
 archives it, or deletes it in the popup, then the change and its time join
 `changes`, and a sync starts. Two changes of one field before a sync keep
-the later one. A delete replaces the earlier changes of that link. Proof:
-unit test.
+the later one. A delete replaces the earlier changes of that link. A new
+save of a link replaces an unsent delete of it. The popup records the change
+after its store write, inside one lock that it shares with the sync, and
+replies after the record. Proof: unit test.
 
 **M11-AC16.** Given links to push and changes, when a sync runs, then the
 worker sends one state for each key with `pushStates`: the local link with
@@ -183,13 +189,20 @@ it. The server has merged it already. For a key with unsent local work, the
 worker merges the local state with `mergeLinkStates`: the local clocks are the
 recorded change times, and `savedAt` for a field that did not change. So a
 field with a later local change keeps the local value, and a tombstone keeps a
-link that was saved again after the delete. A live state for a key with no
-local link creates it. This replaces the M5-AC3 rule that a pulled link with a
-stored key leaves the local link unchanged. Proof: unit test.
+link that was saved again after the delete. A local link saved after an
+unsent local delete wins over that delete too. A live state for a key with no
+local link creates it. The worker applies each state inside the lock of
+M11-AC15, so a popup change is never lost between the read of the local link
+and the write. This replaces the M5-AC3 rule that a pulled link with a stored
+key leaves the local link unchanged. Proof: unit test.
 
 **M11-AC18.** Given a server URL change (M5-AC4), when the state resets, then
 every local link is pushed as a state with `pushStates`, so a link that was
-deleted on the server stays deleted (M11-AC11). Proof: unit test, and E2E.
+deleted on the server stays deleted (M11-AC11). A sync state stored before
+M11 has no `changes`, because those versions kept read and archive changes
+only in the extension. The first run of 0.4.0 then pushes every local link
+once with the same server URL, so the server merges those fields and does
+not replace them. Proof: unit test, and E2E.
 
 **M11-AC19.** Given the build, then the manifest has version `0.4.0`, and the
 zip is `build/atode-chrome-extension-0.4.0.zip`. The permissions do not
@@ -241,9 +254,16 @@ The link API stays backward compatible. What changes for a client of it:
   states that it returns.
 - The merge function is `mergeLinkStates` in `atode_sync`, on its
   `LinkState` type. Use it rather than writing your own rule.
-- The link endpoint still takes a bearer token. If the web app reads links
-  with its session cookie, call the same `PostgresLinkStore` methods that
-  `update` and `changes` use.
+- Limits: `update` takes at most 100 states, and refuses with
+  `InvalidUpdateRequest` a state that `atode_core` rejects or a clock or
+  `deletedAt` before `savedAt`. A time more than 5 minutes after the server's
+  clock is set to the server's clock (M11-AC8). `changes` takes a limit from
+  1 to 500, and refuses a bad limit or cursor with `InvalidListRequest`
+  (M11-AC10).
+- The link endpoint still takes a bearer token. A web session can only read:
+  `PostgresLinkStore.reader` (M10-AC6) has no client id, and its writes throw.
+  It can read changes with `feed(includeDeleted: true)`. A write from the web
+  app needs a client id, which is a decision for #12.
 
 ## Security and limits
 
@@ -252,6 +272,17 @@ merges it should win. The server limits a fast clock (M11-AC8). Tombstones
 stay forever; purging them is a later issue. A tombstone keeps the url and
 title of the deleted link, so "delete" in Atode removes the link from every
 client but not from the server's database.
+
+The merge does not always give the same result in every order when the
+states come from different saves of one link. A live state from the first
+save that arrives after a save again keeps the first `savedAt`. Then an old
+tombstone that arrives later still can delete the link again. This needs two
+clients that were offline across a delete and a save again. A later issue
+can make a live state saved after a `deletedAt` win as a whole.
+
+Every write to the `link` table takes one advisory lock for all accounts, so
+the change feed positions commit in order. A large `update` after a reset
+holds it for about one database round trip for each state.
 
 ## Out of scope
 

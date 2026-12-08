@@ -7,6 +7,11 @@ M4 gives the extension a server to sync with in M5. The server stores links in
 Postgres, one row for each duplicate key from `atode_core`. It has two
 endpoint methods, `save` and `list`, behind a single-user API token.
 
+> Since M11 ([#7](https://github.com/NakamaDevs/atode/issues/7)), `list`
+> pages in change order (`changeSeq`), returns a link again after it
+> changes, and skips deleted links (tombstones). Old cursors stay valid. See
+> [M11](m11-sync-changes.md).
+
 Each criterion names its proof. A test proves a criterion when its name starts
 with the criterion ID. Server tests run against a real Postgres in Docker, not
 a mock.

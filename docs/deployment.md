@@ -316,6 +316,12 @@ A rollback by hand does not undo a migration. A release older than
 `server-v0.2.0` (M8) cannot save links on the M8 schema. To go back below
 `server-v0.2.0`, restore the `before-<release>.dump` of the M8 install too.
 
+The same applies below `server-v0.3.0` (M11). An older release inserts rows
+without the M11 clock and `changeSeq` columns, so every save fails, and its
+`list` shows deleted links again. Its `list` still answers, so the rollback
+reports `success`. To go back below `server-v0.3.0`, restore the
+`before-<release>.dump` of the M11 install.
+
 ## Rate limits and bot blocks
 
 Spec: [M9](specs/m9-rate-limiting.md). Issue:

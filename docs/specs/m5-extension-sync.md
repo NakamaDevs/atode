@@ -58,7 +58,10 @@ the keys of links still to push, and the result of the last run.
 pushes the links still to push, then calls `pullAll` from the stored cursor,
 saves each pulled link in the local store, and stores the new cursor. A
 pulled link whose normalized url is already stored leaves the local link
-unchanged (M2-AC2). Proof: unit test with a fake backend.
+unchanged (M2-AC2). Proof: unit test with a fake backend. Replaced by
+[M11-AC16 and M11-AC17](m11-sync-changes.md): the worker now sends and
+pulls link states, and a pulled state replaces a local link with no unsent
+change.
 
 **M5-AC4.** Given a local save that creates a link, then its key joins the
 links to push. A successful push removes the keys it sent. A key whose link
@@ -67,7 +70,8 @@ server URL that differs from the one in the sync state (including the first
 setup), then every local link becomes a link to push, and the cursor resets.
 A run that started for the old server writes nothing to the new server's
 state, and the links it pulls after the change join the links to push.
-Proof: unit test.
+Proof: unit test. Since M11, the reset pushes link states and keeps unsent
+changes and deletes ([M11-AC18](m11-sync-changes.md)).
 
 **M5-AC5.** Given no settings, when a sync would run, then it opens no backend
 and stores no result; the popup shows "Sync is off." (M5-AC7). "Turn off

@@ -67,6 +67,10 @@ read and the write.
 
 ## `SyncBackend`
 
+> Since M11 ([#7](https://github.com/NakamaDevs/atode/issues/7)),
+> `SyncBackend` also has `pushStates` and `pullChanges` for link states, and
+> deletes sync as tombstones. See [M11](m11-sync-changes.md).
+
 **M2-AC11.** `SyncBackend` is an interface with no implementation yet. It has
 `push(links)`, which sends local links to a server, and `pull(cursor)`, which
 returns a `SyncPage`. The page has the links changed since the cursor, the
