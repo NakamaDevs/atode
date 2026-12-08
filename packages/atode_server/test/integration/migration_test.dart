@@ -12,7 +12,14 @@ const _m7 = ['20261207100523332', '20261207101553399'];
 /// The migration of M8 (accounts and tokens).
 const _m8 = '20261207180723742';
 
-const _database = 'atode_migration_test';
+/// The database of this run. `mise run dart:test` gives each run its own
+/// database through SERVERPOD_DATABASE_NAME, so parallel runs in other
+/// worktrees do not share data (#23).
+final _runDatabase =
+    Platform.environment['SERVERPOD_DATABASE_NAME'] ?? 'atode_test';
+
+/// The scratch database of this test. It is dropped and created again.
+final _database = '${_runDatabase}_migration';
 
 Endpoint _endpoint(String database) => Endpoint(
   host: 'localhost',
@@ -43,15 +50,15 @@ void main() {
   late Connection db;
 
   setUpAll(() async {
-    admin = await Connection.open(_endpoint('atode_test'), settings: _settings);
-    await admin.execute('DROP DATABASE IF EXISTS $_database');
-    await admin.execute('CREATE DATABASE $_database');
+    admin = await Connection.open(_endpoint('postgres'), settings: _settings);
+    await admin.execute('DROP DATABASE IF EXISTS "$_database"');
+    await admin.execute('CREATE DATABASE "$_database"');
     db = await Connection.open(_endpoint(_database), settings: _settings);
   });
 
   tearDownAll(() async {
     await db.close();
-    await admin.execute('DROP DATABASE IF EXISTS $_database');
+    await admin.execute('DROP DATABASE IF EXISTS "$_database"');
     await admin.close();
   });
 

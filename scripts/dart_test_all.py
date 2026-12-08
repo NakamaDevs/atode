@@ -10,6 +10,10 @@ Each run has a time limit (ATODE_DART_TEST_TIMEOUT_SECONDS, default 600). A
 run that goes over it stops with every process it started, and counts as a
 failure, so a hang fails `mise run verify` instead of blocking it.
 
+The server tests get a new database for each run (`atode_test_<pid>_<hex>`
+in the atode-postgres container, through SERVERPOD_DATABASE_NAME), so
+parallel verify runs in different worktrees do not share data (#23).
+
 The script uses only the standard library, so it runs before `dart pub get`
 and on any platform that mise supports.
 """
@@ -18,10 +22,12 @@ from __future__ import annotations
 
 import os
 import re
+import secrets
 import signal
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,6 +36,9 @@ SHARED_PLATFORMS = ("vm", "chrome")
 SERVER_PLATFORMS = ("vm",)
 TIMEOUT_VARIABLE = "ATODE_DART_TEST_TIMEOUT_SECONDS"
 DEFAULT_TIMEOUT_SECONDS = 600
+POSTGRES_CONTAINER = "atode-postgres"
+DATABASE_VARIABLE = "SERVERPOD_DATABASE_NAME"
+RUN_DATABASE = re.compile(r"atode_test_([0-9]+)_[0-9a-f]{8}(?:_migration)?")
 
 
 def workspace_members(pubspec: str) -> list[str]:
@@ -130,7 +139,81 @@ def test_command(member: str) -> list[str]:
     return ["dart", "test"]
 
 
-def run_member(member: str, command: list[str], directory: Path, limit: int) -> bool:
+def docker_postgres(args: list[str]) -> str:
+    """Run a Postgres client command in the local container; return stdout."""
+    result = subprocess.run(
+        ["docker", "exec", POSTGRES_CONTAINER, *args],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    if result.returncode != 0:
+        raise SystemExit(f"`{' '.join(args)}` in {POSTGRES_CONTAINER} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def run_database_name(pid: int) -> str:
+    """Return a new run database name: atode_test_<pid>_<8 hex characters>."""
+    return f"atode_test_{pid}_{secrets.token_hex(4)}"
+
+
+def pid_alive(pid: int) -> bool:
+    """Return True when a process with this ID exists."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def stale_databases(names: list[str], alive: Callable[[int], bool]) -> list[str]:
+    """Return the run databases whose runner process no longer exists."""
+    stale = []
+    for name in names:
+        match = RUN_DATABASE.fullmatch(name)
+        if match and not alive(int(match.group(1))):
+            stale.append(name)
+    return stale
+
+
+def drop_database(docker: Callable[[list[str]], str], name: str) -> None:
+    docker(["dropdb", "--username", "postgres", "--if-exists", "--force", name])
+
+
+@contextmanager
+def run_database(
+    docker: Callable[[list[str]], str],
+    pid: int | None = None,
+    alive: Callable[[int], bool] = pid_alive,
+) -> Iterator[str]:
+    """Create a new, empty test database and drop it after the run.
+
+    First drops the run databases of runners that no longer exist. After the
+    run, also drops the `<name>_migration` database of migration_test.dart.
+    """
+    listing = docker(["psql", "--username", "postgres", "--tuples-only", "--no-align",
+                      "--command", "SELECT datname FROM pg_database"])
+    for name in stale_databases(listing.split(), alive):
+        drop_database(docker, name)
+    name = run_database_name(os.getpid() if pid is None else pid)
+    docker(["createdb", "--username", "postgres", name])
+    try:
+        yield name
+    finally:
+        drop_database(docker, name)
+        drop_database(docker, f"{name}_migration")
+
+
+def run_member(
+    member: str,
+    command: list[str],
+    directory: Path,
+    limit: int,
+    environment: Mapping[str, str] | None = None,
+) -> bool:
     """Run `command` in `directory` and return True when it passes in time.
 
     The command gets its own process group, so a run over the limit stops
@@ -140,7 +223,7 @@ def run_member(member: str, command: list[str], directory: Path, limit: int) -> 
     # block below holds the process, so the cleanup can always stop it.
     _signals.starting = True
     try:
-        process = subprocess.Popen(command, cwd=directory, start_new_session=True)
+        process = subprocess.Popen(command, cwd=directory, env=environment, start_new_session=True)
     except BaseException:
         _signals.starting = False
         raise
@@ -231,8 +314,15 @@ def main() -> int:
                 print(f"{member}: no test/ directory, skipped.")
             continue
         command = test_command(member)
-        print(f"{member}: {' '.join(command)} (limit {limit} seconds)", flush=True)
-        if not run_member(member, command, directory, limit):
+        if member == SERVER_PACKAGE:
+            with run_database(docker_postgres) as database:
+                print(f"{member}: {' '.join(command)} (limit {limit} seconds, database {database})", flush=True)
+                environment = {**os.environ, DATABASE_VARIABLE: database}
+                passed = run_member(member, command, directory, limit, environment=environment)
+        else:
+            print(f"{member}: {' '.join(command)} (limit {limit} seconds)", flush=True)
+            passed = run_member(member, command, directory, limit, environment=None)
+        if not passed:
             failed.append(member)
     if failed:
         print(f"Dart tests failed in: {', '.join(failed)}", file=sys.stderr)

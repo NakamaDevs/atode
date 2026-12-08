@@ -224,7 +224,9 @@ class TimeLimitTest(unittest.TestCase):
                 (root / member / "test").mkdir(parents=True)
             seen: list[str] = []
 
-            def fake_run(member: str, command: list[str], directory: Path, limit: int) -> bool:
+            def fake_run(
+                member: str, command: list[str], directory: Path, limit: int, **kwargs: object
+            ) -> bool:
                 seen.append(member)
                 return member != "apps/a"
 
@@ -235,6 +237,137 @@ class TimeLimitTest(unittest.TestCase):
             ), redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
                 self.assertEqual(runner.main(), 1)
             self.assertEqual(seen, ["apps/a", "apps/b"])
+
+
+class FakePostgres:
+    """Records the docker exec arguments and serves a database list."""
+
+    def __init__(self, databases: list[str]) -> None:
+        self.databases = list(databases)
+        self.calls: list[list[str]] = []
+
+    def __call__(self, args: list[str]) -> str:
+        self.calls.append(args)
+        if args[0] == "psql":
+            return "".join(f"{name}\n" for name in self.databases)
+        if args[0] == "createdb":
+            self.databases.append(args[-1])
+        if args[0] == "dropdb" and args[-1] in self.databases:
+            self.databases.remove(args[-1])
+        return ""
+
+
+class RunDatabaseTest(unittest.TestCase):
+    def test_gh23_ac1_name_has_the_pid_and_8_hex_characters(self) -> None:
+        name = runner.run_database_name(4242)
+        self.assertRegex(name, r"^atode_test_4242_[0-9a-f]{8}$")
+        self.assertNotEqual(name, runner.run_database_name(4242))
+
+    def test_gh23_ac1_creates_a_new_database_and_yields_its_name(self) -> None:
+        postgres = FakePostgres(["postgres", "atode_test"])
+        with runner.run_database(postgres, pid=7, alive=lambda pid: True) as name:
+            self.assertRegex(name, r"^atode_test_7_[0-9a-f]{8}$")
+            self.assertIn(["createdb", "--username", "postgres", name], postgres.calls)
+            self.assertIn(name, postgres.databases)
+
+    def test_gh23_ac3_drops_both_databases_after_the_run(self) -> None:
+        postgres = FakePostgres([])
+        with runner.run_database(postgres, pid=7, alive=lambda pid: True) as name:
+            pass
+        drops = [call[-1] for call in postgres.calls if call[0] == "dropdb"]
+        self.assertEqual(drops, [name, f"{name}_migration"])
+        self.assertTrue(all("--force" in call for call in postgres.calls if call[0] == "dropdb"))
+        self.assertNotIn(name, postgres.databases)
+
+    def test_gh23_ac3_drops_the_databases_when_the_run_raises(self) -> None:
+        postgres = FakePostgres([])
+        with self.assertRaises(SystemExit):
+            with runner.run_database(postgres, pid=7, alive=lambda pid: True) as name:
+                raise SystemExit(143)
+        self.assertNotIn(name, postgres.databases)
+        self.assertIn(["dropdb", "--username", "postgres", "--if-exists", "--force", f"{name}_migration"], postgres.calls)
+
+    def test_gh23_ac4_drops_only_stale_run_databases_first(self) -> None:
+        names = [
+            "postgres",
+            "atode",
+            "atode_test",
+            "atode_test_migration",
+            "atode_e2e",
+            "atode_test_100_0123abcd",
+            "atode_test_100_0123abcd_migration",
+            "atode_test_200_89abcdef",
+            "atode_test_200_89abcdef_migration",
+            "atode_test_300_xyz",
+        ]
+        self.assertEqual(
+            runner.stale_databases(names, alive=lambda pid: pid == 200),
+            ["atode_test_100_0123abcd", "atode_test_100_0123abcd_migration"],
+        )
+        postgres = FakePostgres(names)
+        with runner.run_database(postgres, pid=7, alive=lambda pid: pid == 200):
+            first_create = next(i for i, call in enumerate(postgres.calls) if call[0] == "createdb")
+            stale_drops = [call[-1] for call in postgres.calls[:first_create] if call[0] == "dropdb"]
+            self.assertEqual(stale_drops, ["atode_test_100_0123abcd", "atode_test_100_0123abcd_migration"])
+
+    def test_gh23_ac4_pid_alive(self) -> None:
+        self.assertTrue(runner.pid_alive(os.getpid()))
+        child = subprocess.Popen(["true"])
+        child.wait()
+        self.assertFalse(runner.pid_alive(child.pid))
+
+    def test_gh23_ac2_only_the_server_gets_the_database_variable(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "pubspec.yaml").write_text(
+                "workspace:\n  - packages/atode_server\n  - apps/b\n", encoding="utf-8"
+            )
+            for member in ["packages/atode_server", "apps/b"]:
+                (root / member / "test").mkdir(parents=True)
+                (root / member / "pubspec.yaml").write_text(
+                    f"name: {Path(member).name}\nresolution: workspace\n", encoding="utf-8"
+                )
+            (root / "packages/atode_server/dart_test.yaml").write_text("platforms: [vm]\n", encoding="utf-8")
+            environments: dict[str, object] = {}
+
+            def fake_run(member: str, command: list[str], directory: Path, limit: int, **kwargs: object) -> bool:
+                environments[member] = kwargs.get("environment")
+                return True
+
+            postgres = FakePostgres([])
+            with mock.patch.object(runner, "ROOT", root), mock.patch.object(
+                runner, "install_signal_handlers"
+            ), mock.patch.object(runner, "run_member", side_effect=fake_run), mock.patch.object(
+                runner, "docker_postgres", postgres
+            ), redirect_stdout(io.StringIO()):
+                self.assertEqual(runner.main(), 0)
+            server = environments["packages/atode_server"]
+            self.assertIsInstance(server, dict)
+            database = server["SERVERPOD_DATABASE_NAME"]  # type: ignore[index]
+            self.assertRegex(database, r"^atode_test_[0-9]+_[0-9a-f]{8}$")
+            self.assertEqual(server["PATH"], os.environ["PATH"])  # type: ignore[index]
+            self.assertIsNone(environments["apps/b"])
+            self.assertNotIn(database, postgres.databases)
+
+    def test_gh23_run_member_passes_the_environment(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            command = ["sh", "-c", 'test "$SERVERPOD_DATABASE_NAME" = atode_test_1_00000000']
+            environment = {**os.environ, "SERVERPOD_DATABASE_NAME": "atode_test_1_00000000"}
+            self.assertTrue(runner.run_member("x", command, Path(directory), 10, environment=environment))
+            self.assertFalse(runner.run_member("x", command, Path(directory), 10))
+
+
+class MigrationTestDatabaseTest(unittest.TestCase):
+    def test_gh23_ac5_migration_test_derives_its_database(self) -> None:
+        text = (ROOT / "packages/atode_server/test/integration/migration_test.dart").read_text(encoding="utf-8")
+        self.assertIn("Platform.environment['SERVERPOD_DATABASE_NAME'] ?? 'atode_test'", text)
+        self.assertIn("'${_runDatabase}_migration'", text)
+        self.assertIn("_endpoint('postgres')", text)
+        self.assertNotIn("atode_migration_test", text)
+
+    def test_gh23_ac6_plain_runs_keep_atode_test(self) -> None:
+        text = (ROOT / "packages/atode_server/config/test.yaml").read_text(encoding="utf-8")
+        self.assertRegex(text, r"(?m)^  name: atode_test$")
 
 
 if __name__ == "__main__":
