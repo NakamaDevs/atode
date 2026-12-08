@@ -235,7 +235,7 @@ mechanisms stay separate and use separate Postgres containers.
 ### Relation to #36
 
 The dashboard covers server logs and traces. See the overlap table in
-[GH-36](gh-36-spotlight-local.md).
+[GH-36](gh-36-sentry-local.md).
 
 ## Dependencies and order
 
