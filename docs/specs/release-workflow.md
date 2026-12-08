@@ -1,7 +1,9 @@
 # Spec: manual release workflow and GitHub deployment records
 
 Issue: [#15](https://github.com/NakamaDevs/atode/issues/15).
-Status: in progress.
+Status: done on 2026-12-08. The first release through the workflow is
+`server-v0.3.0` (run 48031353408). The first deployment record is 8373299486
+(`0.3.0-1c97beeeb674`, final status `success`).
 
 Today an agent cuts a release with `gh release create` from a laptop, and a
 deploy to exe.dev leaves no record on GitHub. This spec moves releases into one
