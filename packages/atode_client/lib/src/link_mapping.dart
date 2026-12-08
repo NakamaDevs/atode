@@ -1,4 +1,5 @@
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_sync/atode_sync.dart' show LinkState;
 
 import 'protocol/protocol.dart';
 
@@ -43,4 +44,14 @@ extension LinkDataToLink on LinkData {
       throw FormatException('Invalid link: ${error.message}');
     }
   }
+}
+
+/// Converts a sync [LinkState] to the wire type (M11). Not built yet.
+extension LinkStateToData on LinkState {
+  LinkStateData toData() => throw UnimplementedError();
+}
+
+/// Builds the sync [LinkState] from the wire type (M11). Not built yet.
+extension LinkStateDataToState on LinkStateData {
+  LinkState toState() => throw UnimplementedError();
 }

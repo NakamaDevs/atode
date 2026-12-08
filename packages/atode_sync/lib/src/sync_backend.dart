@@ -1,5 +1,7 @@
 import 'package:atode_core/atode_core.dart';
 
+import 'link_state.dart';
+
 /// One page of links that a [SyncBackend] returns from [SyncBackend.pull].
 final class SyncPage {
   SyncPage({
@@ -20,16 +22,42 @@ final class SyncPage {
   final bool hasMore;
 }
 
+/// One page of link states that [SyncBackend.pullChanges] returns (M11).
+final class StatePage {
+  StatePage({
+    required Iterable<LinkState> states,
+    required this.cursor,
+    required this.hasMore,
+  }) : states = List.unmodifiable(states);
+
+  /// The states that changed since the cursor of the request, tombstones
+  /// included. It cannot be changed.
+  final List<LinkState> states;
+
+  /// The cursor to pass to the next [SyncBackend.pullChanges]. Keep it to
+  /// resume later, also when [hasMore] is false.
+  final String cursor;
+
+  /// Whether more pages follow at once.
+  final bool hasMore;
+}
+
 /// Sends links to a server and reads the links that changed there.
-///
-/// There is no implementation yet. Deletes and conflicts come in M5.
 abstract interface class SyncBackend {
-  /// Sends [links] to the server.
+  /// Sends new [links] to the server.
   Future<void> push(Iterable<Link> links);
 
-  /// Returns the links that changed since [cursor]. A null cursor starts at
-  /// the beginning.
+  /// Returns the live links that changed since [cursor]. A null cursor
+  /// starts at the beginning.
   Future<SyncPage> pull(String? cursor);
+
+  /// Sends [states] to the server to merge, and returns the merged state of
+  /// each, in order (M11).
+  Future<List<LinkState>> pushStates(Iterable<LinkState> states);
+
+  /// Returns the states that changed since [cursor], tombstones included
+  /// (M11). A null cursor starts at the beginning.
+  Future<StatePage> pullChanges(String? cursor);
 }
 
 /// The result of [pullAll]: the links, and the cursor to resume from.
@@ -69,3 +97,22 @@ Future<PullResult> pullAll(SyncBackend backend, {String? since}) async {
     if (!page.hasMore) return PullResult(links: links.values, cursor: cursor);
   }
 }
+
+/// The result of [pullAllChanges]: the states, and the cursor to resume
+/// from (M11).
+final class StatePullResult {
+  StatePullResult({required Iterable<LinkState> states, required this.cursor})
+    : states = List.unmodifiable(states);
+
+  /// Each changed state once, by key. It cannot be changed.
+  final List<LinkState> states;
+
+  /// The last cursor that [SyncBackend.pullChanges] returned.
+  final String? cursor;
+}
+
+/// Pulls change pages from [backend] from [since] until no more follow.
+Future<StatePullResult> pullAllChanges(
+  SyncBackend backend, {
+  String? since,
+}) => throw UnimplementedError();

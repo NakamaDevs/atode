@@ -11,6 +11,10 @@ final class FakeSyncBackend implements SyncBackend {
   final pushed = <Link>[];
   final requested = <String?>[];
 
+  /// The change page for each request cursor (M11).
+  final Map<String?, StatePage> statePages = {};
+  final pushedStates = <LinkState>[];
+
   @override
   Future<void> push(Iterable<Link> links) async => pushed.addAll(links);
 
@@ -21,6 +25,21 @@ final class FakeSyncBackend implements SyncBackend {
       throw StateError('The test backend got more than 20 pulls.');
     }
     return pages[cursor]!;
+  }
+
+  @override
+  Future<List<LinkState>> pushStates(Iterable<LinkState> states) async {
+    pushedStates.addAll(states);
+    return states.toList();
+  }
+
+  @override
+  Future<StatePage> pullChanges(String? cursor) async {
+    requested.add(cursor);
+    if (requested.length > 20) {
+      throw StateError('The test backend got more than 20 pulls.');
+    }
+    return statePages[cursor]!;
   }
 }
 
@@ -101,6 +120,35 @@ void main() {
         ),
       );
       expect(backend.requested, [null, 'A', 'B']);
+    });
+  
+    test('M11-AC14: pullAllChanges collects each state once, tombstones '
+        'too', () async {
+      final a = LinkState.created(link('a'));
+      final aRead = a.copyWith(
+        link: a.link.markRead(DateTime.utc(2026, 12, 8)),
+        readChangedAt: DateTime.utc(2026, 12, 8),
+      );
+      final b = LinkState.created(
+        link('b'),
+      ).copyWith(deletedAt: DateTime.utc(2026, 12, 9));
+      final backend = FakeSyncBackend({})
+        ..statePages.addAll({
+          null: StatePage(states: [a, b], cursor: 'c1', hasMore: true),
+          'c1': StatePage(states: [aRead], cursor: 'c2', hasMore: false),
+        });
+      final result = await pullAllChanges(backend);
+      expect(result.states, unorderedEquals([aRead, b]));
+      expect(result.cursor, 'c2');
+      expect(backend.requested, [null, 'c1']);
+      expect(() => result.states.clear(), throwsUnsupportedError);
+
+      final stuck = FakeSyncBackend({})
+        ..statePages.addAll({
+          null: StatePage(states: [a], cursor: 'c1', hasMore: true),
+          'c1': StatePage(states: [b], cursor: 'c1', hasMore: true),
+        });
+      await expectLater(pullAllChanges(stuck), throwsStateError);
     });
   });
 }

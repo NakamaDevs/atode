@@ -63,4 +63,13 @@ final class ServerpodSyncBackend implements SyncBackend {
       hasMore: page.hasMore,
     );
   }
+
+  /// Not built yet (M11).
+  @override
+  Future<List<LinkState>> pushStates(Iterable<LinkState> states) =>
+      throw UnimplementedError();
+
+  /// Not built yet (M11).
+  @override
+  Future<StatePage> pullChanges(String? cursor) => throw UnimplementedError();
 }

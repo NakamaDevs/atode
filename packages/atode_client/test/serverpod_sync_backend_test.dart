@@ -12,6 +12,23 @@ class _FakeLink extends EndpointLink {
   final saves = <List<LinkData>>[];
   final lists = <(String?, int)>[];
   final pages = <LinkPage>[];
+  final updates = <List<LinkStateData>>[];
+  final changePages = <ChangePage>[];
+
+  @override
+  Future<List<LinkStateData>> update(List<LinkStateData> states) async {
+    updates.add(states);
+    return [
+      for (final s in states)
+        s.copyWith(link: s.link.copyWith(title: 'merged ${s.link.title}')),
+    ];
+  }
+
+  @override
+  Future<ChangePage> changes(String? cursor, int limit) async {
+    lists.add((cursor, limit));
+    return changePages.removeAt(0);
+  }
 
   @override
   Future<List<SaveOutcome>> save(List<LinkData> links) async {
@@ -150,5 +167,52 @@ void main() {
     final result = await pullAll(ServerpodSyncBackend(fake));
     expect(result.cursor, 'b');
     expect(fake.lists.map((l) => l.$1), [null, 'a']);
+  });
+
+  test('M11-AC14: pushStates sends at most 100 states and 256 KiB a call, '
+      'and returns the merged states', () async {
+    final states = [for (var i = 0; i < 250; i++) LinkState.created(link(i))];
+    final merged = await ServerpodSyncBackend(fake).pushStates(states);
+    expect([for (final u in fake.updates) u.length], [100, 100, 50]);
+    expect(merged, hasLength(250));
+    expect(merged.first.link.title, 'merged Link 0');
+    expect(merged.last.key, states.last.key);
+
+    fake.updates.clear();
+    final big = [
+      for (var i = 0; i < 6; i++)
+        LinkState.created(link(i).copyWith(title: 'x' * 60000)),
+    ];
+    await ServerpodSyncBackend(fake).pushStates(big);
+    expect(fake.updates.length, greaterThan(1));
+    for (final call in fake.updates) {
+      final bytes = utf8.encode(jsonEncode(call)).length;
+      expect(bytes, lessThanOrEqualTo(ServerpodSyncBackend.maxSaveBytes));
+    }
+
+    fake.updates.clear();
+    expect(await ServerpodSyncBackend(fake).pushStates(const []), isEmpty);
+    expect(fake.updates, isEmpty);
+  });
+
+  test('M11-AC14: pullChanges maps a change page, tombstones too', () async {
+    final live = LinkState.created(link(1));
+    final gone = LinkState.created(link(2))
+        .copyWith(deletedAt: DateTime.utc(2026, 12, 9));
+    fake.changePages.add(
+      ChangePage(
+        states: [live.toData(), gone.toData()],
+        cursor: 'c1',
+        hasMore: false,
+      ),
+    );
+    final page = await ServerpodSyncBackend(
+      fake,
+      pageSize: 50,
+    ).pullChanges('c0');
+    expect(page.states, [live, gone]);
+    expect(page.cursor, 'c1');
+    expect(page.hasMore, isFalse);
+    expect(fake.lists, [('c0', 50)]);
   });
 }

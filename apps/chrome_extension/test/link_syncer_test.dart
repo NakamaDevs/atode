@@ -54,6 +54,14 @@ final class FakeServer implements SyncBackend {
       hasMore: false,
     );
   }
+
+  // The M11 methods. The extension does not call them yet.
+  @override
+  Future<List<LinkState>> pushStates(Iterable<LinkState> states) =>
+      throw UnimplementedError();
+
+  @override
+  Future<StatePage> pullChanges(String? cursor) => throw UnimplementedError();
 }
 
 void main() {
