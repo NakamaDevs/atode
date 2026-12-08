@@ -171,7 +171,7 @@ void main() {
     });
 
     test('M4-AC9: list pages oldest first, with archived links', () async {
-      final a = link('a', savedAt: DateTime.utc(2026, 12, 9));
+      final a = link('a', savedAt: DateTime.utc(2026, 12, 7));
       final b = link(
         'b',
         savedAt: DateTime.utc(2026, 12, 1),
