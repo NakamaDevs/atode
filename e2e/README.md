@@ -20,6 +20,12 @@ cannot be automated, so a browser signs in through the stub: the owner gets
 the session cookie, and a user who is not on the allowlist gets "not
 invited". A deployed run skips it; the owner signs in by hand there.
 
+The M10 web app check (`scenarios/m10_web_app_test.dart`) uses the same stub.
+It needs `mise run web:build` first; `mise run e2e` does that. In Chrome it
+signs in, sees a saved link, adds a device, rotates and revokes its token,
+checks that the old tokens get 401, and signs out. It saves three screenshots
+to `build/evidence/`, with the token blurred. A deployed run skips it.
+
 `mise run e2e:deployed` runs the same checks against the deployed server
 (`https://atode.nakamadevs.com`, #31; ssh to the VM `atode-hdd.exe.xyz`).
 It reads the token over ssh and sets

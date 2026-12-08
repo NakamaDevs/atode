@@ -95,7 +95,7 @@ Middleware webApp(WebFiles? files) =>
           h['cache-control'] = [file.cacheControl];
           h['content-security-policy'] = [webContentSecurityPolicy];
           h['x-content-type-options'] = ['nosniff'];
-          h['referrer-policy'] = ['no-referrer'];
+          h['referrer-policy'] = ['same-origin'];
         }),
       );
     };

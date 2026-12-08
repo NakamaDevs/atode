@@ -1,6 +1,7 @@
 #!/bin/sh
-# Build the extension, start the local Postgres (the M5 sync checks run a
-# real Serverpod server against it), and run the local E2E checks in e2e/scenarios.
+# Build the extension and the web app, start the local Postgres (the M5 sync
+# checks run a real Serverpod server against it), and run the local E2E
+# checks in e2e/scenarios.
 # Writes the output, with a header that names the commit, the tools, and the
 # Chrome build, to build/evidence/e2e-output.txt for the release, or to
 # ATODE_E2E_OUTPUT. With ATODE_E2E_SERVER_URL set, the M5 checks run against
@@ -11,6 +12,7 @@ mkdir -p build/evidence
 out=${ATODE_E2E_OUTPUT:-build/evidence/e2e-output.txt}
 chrome=${CHROME_EXECUTABLE:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 mise run extension:build
+mise run web:build
 mise run server:db:up
 {
   echo "Atode E2E run"

@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to the Atode web app are recorded here. The format
+follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and
+the versions follow [Semantic Versioning](https://semver.org/). Each change
+adds a `- ` line under `[Unreleased]`. The release workflow moves those lines
+under the new version. See `docs/releasing.md`.
+
+## [Unreleased]
+
+### Added
+
+- The web app at `https://atode-hdd.exe.xyz/`: sign in with GitHub, see your
+  newest 500 saved links, and see your devices (M10, #12).
+- Add a device and get its token once, with a copy button. Rotate a device's
+  token or revoke the device, each after a confirmation on the page (M10,
+  #12).
+- Sign out ends the session and clears its cookie (M10, #12).

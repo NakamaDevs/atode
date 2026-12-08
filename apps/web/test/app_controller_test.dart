@@ -1,0 +1,284 @@
+import 'package:atode_client/atode_client.dart';
+import 'package:atode_web/src/account_api.dart';
+import 'package:atode_web/src/app_controller.dart';
+import 'package:test/test.dart';
+
+final _id1 = UuidValue.fromString('00000000-0000-4000-8000-000000000001');
+final _id2 = UuidValue.fromString('00000000-0000-4000-8000-000000000002');
+
+ClientInfo _client(
+  UuidValue id,
+  String label, {
+  DateTime? used,
+  DateTime? revoked,
+}) => ClientInfo(
+  id: id,
+  label: label,
+  createdAt: DateTime.utc(2026, 12, 1, 12),
+  lastUsedAt: used,
+  revokedAt: revoked,
+);
+
+LinkData _link(String title, {DateTime? readAt, DateTime? archivedAt}) =>
+    LinkData(
+      url: 'https://example.com/$title',
+      normalizedUrl: 'https://example.com/$title',
+      title: title,
+      savedAt: DateTime.utc(2026, 12, 2, 12),
+      tags: const [],
+      favorite: false,
+      readAt: readAt,
+      archivedAt: archivedAt,
+      source: 'chromeExtension',
+    );
+
+class FakeApi implements AccountApi {
+  Object? meError;
+  Object? nextError;
+  List<LinkData> links = [];
+  List<ClientInfo> clients = [];
+  final calls = <String>[];
+  var tokens = 0;
+
+  Future<T> _answer<T>(String call, T Function() body) async {
+    calls.add(call);
+    final error = nextError;
+    if (error != null) {
+      nextError = null;
+      throw error;
+    }
+    return body();
+  }
+
+  @override
+  Future<String> me() async {
+    calls.add('me');
+    if (meError != null) throw meError!;
+    return 'ada';
+  }
+
+  @override
+  Future<List<LinkData>> recentLinks(int limit) =>
+      _answer('recentLinks($limit)', () => links);
+
+  @override
+  Future<List<ClientInfo>> listClients() =>
+      _answer('listClients', () => clients);
+
+  @override
+  Future<NewClientToken> createClient(String label) =>
+      _answer('createClient($label)', () {
+        final client = _client(_id2, label);
+        clients = [...clients, client];
+        return NewClientToken(client: client, token: 'atode_new${tokens++}');
+      });
+
+  @override
+  Future<NewClientToken> rotateToken(UuidValue clientId) => _answer(
+    'rotateToken($clientId)',
+    () => NewClientToken(
+      client: clients.firstWhere((c) => c.id == clientId),
+      token: 'atode_rotated${tokens++}',
+    ),
+  );
+
+  @override
+  Future<void> revokeClient(UuidValue clientId) =>
+      _answer('revokeClient($clientId)', () {
+        clients = [
+          for (final c in clients)
+            c.id == clientId
+                ? c.copyWith(revokedAt: DateTime.utc(2026, 12, 8))
+                : c,
+        ];
+      });
+}
+
+void main() {
+  late FakeApi api;
+  late AppController controller;
+  late List<String> copied;
+  var changes = 0;
+
+  setUp(() {
+    api = FakeApi();
+    copied = [];
+    changes = 0;
+    controller = AppController(api, copyText: (text) async => copied.add(text))
+      ..onChange = () => changes++;
+  });
+
+  group('M10-AC8: no session', () {
+    test('shows the sign-in view', () async {
+      api.meError = const SessionEnded();
+      await controller.start();
+      expect(controller.phase, Phase.signedOut);
+      expect(controller.notice, isNull);
+      expect(api.calls, ['me']);
+    });
+
+    test('says when the account is not invited, or sign-in failed', () async {
+      api.meError = const SessionEnded();
+      await controller.start(signin: 'not-invited');
+      expect(controller.notice, contains('not invited'));
+      await controller.start(signin: 'failed');
+      expect(controller.notice, contains('failed'));
+      await controller.start(signin: 'something-else');
+      expect(controller.notice, isNull);
+    });
+  });
+
+  group('M10-AC9: a session', () {
+    test('shows the login, the links, and the clients', () async {
+      api.links = [
+        _link('unread'),
+        _link('read', readAt: DateTime.utc(2026, 12, 3)),
+        _link(
+          'archived',
+          readAt: DateTime.utc(2026, 12, 3),
+          archivedAt: DateTime.utc(2026, 12, 4),
+        ),
+        _link(''),
+      ];
+      await controller.start(signin: 'failed');
+      expect(controller.phase, Phase.signedIn);
+      expect(controller.login, 'ada');
+      expect(controller.notice, isNull);
+      expect(api.calls, containsAll(['recentLinks(500)', 'listClients']));
+      expect(
+        [for (final l in controller.links) l.state],
+        ['unread', 'read', 'archived', 'unread'],
+      );
+      final first = controller.links.first;
+      expect(first.site, 'example.com');
+      expect(first.url, 'https://example.com/unread');
+      expect(first.saved, dateText(DateTime.utc(2026, 12, 2, 12)));
+      expect(controller.links.last.title, 'https://example.com/');
+    });
+  });
+
+  test('M10-AC10: each client shows its dates and state', () async {
+    api.clients = [
+      _client(_id1, 'Laptop', used: DateTime.utc(2026, 12, 5, 12)),
+      _client(_id2, 'Phone', revoked: DateTime.utc(2026, 12, 6)),
+    ];
+    await controller.start();
+    final [laptop, phone] = controller.clients;
+    expect(laptop.label, 'Laptop');
+    expect(laptop.created, dateText(DateTime.utc(2026, 12, 1, 12)));
+    expect(laptop.lastUsed, dateText(DateTime.utc(2026, 12, 5, 12)));
+    expect(laptop.revoked, isFalse);
+    expect(phone.lastUsed, 'never');
+    expect(phone.revoked, isTrue);
+  });
+
+  group('M10-AC11: add a client', () {
+    test('shows the token once, copies it, and forgets it', () async {
+      await controller.start();
+      await controller.addClient('  Work laptop ');
+      expect(api.calls, contains('createClient(Work laptop)'));
+      expect(controller.shownToken, 'atode_new0');
+      expect(controller.shownTokenLabel, 'Work laptop');
+      expect([for (final c in controller.clients) c.label], ['Work laptop']);
+      await controller.copyToken();
+      expect(copied, ['atode_new0']);
+      expect(controller.copied, isTrue);
+      controller.closeToken();
+      expect(controller.shownToken, isNull);
+      expect(controller.copied, isFalse);
+    });
+
+    test('an empty label is refused before the call', () async {
+      await controller.start();
+      await controller.addClient('   ');
+      expect(api.calls.where((c) => c.startsWith('createClient')), isEmpty);
+      expect(controller.notice, contains('name'));
+    });
+
+    test('a refusal from the server shows its message', () async {
+      await controller.start();
+      api.nextError = const ApiRefused('A label needs 1 to 60 characters.');
+      await controller.addClient('x' * 100);
+      expect(controller.notice, 'A label needs 1 to 60 characters.');
+      expect(controller.shownToken, isNull);
+      expect(controller.busy, isFalse);
+    });
+
+    test('a failed copy says so', () async {
+      controller = AppController(
+        api,
+        copyText: (_) async => throw StateError('no'),
+      );
+      await controller.start();
+      await controller.addClient('Laptop');
+      await controller.copyToken();
+      expect(controller.copied, isFalse);
+      expect(controller.notice, contains('Select the token'));
+    });
+  });
+
+  group('M10-AC12: rotate and revoke ask first', () {
+    setUp(() => api.clients = [_client(_id1, 'Laptop')]);
+
+    test('rotate shows the new token once', () async {
+      await controller.start();
+      controller.ask(_id1, ClientAction.rotate);
+      expect(controller.confirming, (id: _id1, action: ClientAction.rotate));
+      expect(api.calls.where((c) => c.startsWith('rotate')), isEmpty);
+      await controller.confirm();
+      expect(api.calls, contains('rotateToken($_id1)'));
+      expect(controller.shownToken, 'atode_rotated0');
+      expect(controller.confirming, isNull);
+    });
+
+    test('revoke shows the client as revoked', () async {
+      await controller.start();
+      controller.ask(_id1, ClientAction.revoke);
+      await controller.confirm();
+      expect(api.calls, contains('revokeClient($_id1)'));
+      expect(controller.clients.single.revoked, isTrue);
+      expect(controller.shownToken, isNull);
+    });
+
+    test('cancel calls nothing', () async {
+      await controller.start();
+      controller.ask(_id1, ClientAction.revoke);
+      controller.cancel();
+      await controller.confirm();
+      expect(api.calls.where((c) => c.startsWith('revoke')), isEmpty);
+      expect(controller.clients.single.revoked, isFalse);
+    });
+  });
+
+  group('M10-AC13: failures', () {
+    test('a 401 during a call shows the sign-in view', () async {
+      api.clients = [_client(_id1, 'Laptop')];
+      await controller.start();
+      await controller.addClient('Phone');
+      api.nextError = const SessionEnded();
+      controller.ask(_id1, ClientAction.rotate);
+      await controller.confirm();
+      expect(controller.phase, Phase.signedOut);
+      expect(controller.clients, isEmpty);
+      expect(controller.shownToken, isNull);
+    });
+
+    test('a 401 while the lists load shows the sign-in view', () async {
+      api.nextError = const SessionEnded();
+      await controller.start();
+      expect(controller.phase, Phase.signedOut);
+    });
+
+    test('another failure shows a message and keeps the page', () async {
+      api.clients = [_client(_id1, 'Laptop')];
+      await controller.start();
+      api.nextError = Exception('network');
+      await controller.addClient('Phone');
+      expect(controller.phase, Phase.signedIn);
+      expect(controller.notice, contains('did not answer'));
+      expect(controller.clients.single.label, 'Laptop');
+      expect(controller.busy, isFalse);
+      expect(changes, greaterThan(0));
+    });
+  });
+}

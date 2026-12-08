@@ -83,6 +83,16 @@ check "$ok" "list with an unknown atode_ token is refused ($code)"
 
 # Sign-in redirects to GitHub, or answers 503 until the owner writes
 # shared/github-oauth.env (M8-AC20).
+# The web app on the same origin, with its CSP (M10-AC17).
+web=$(curl --silent --show-error --max-time 10 --output "$work/page" \
+  --dump-header "$work/page-headers" --write-out '%{http_code}' "$url/" || true)
+if [ "$web" = 200 ] && grep -qi "^content-security-policy: default-src 'none'" "$work/page-headers" &&
+  grep -q '<title>Atode</title>' "$work/page"; then
+  check yes "the web app answers with its CSP ($web)"
+else
+  check no "the web app answered $web without its page or its CSP"
+fi
+
 signin=$(curl --silent --show-error --max-time 10 --output /dev/null \
   --write-out '%{http_code} %{redirect_url}' "$url/auth/github/start" || true)
 case $signin in

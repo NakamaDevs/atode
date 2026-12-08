@@ -10,6 +10,16 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- The server image holds the built web app in `/app/web`, and
+  `mise run smoke` checks that `/` serves it with its CSP (M10, #12).
+
+### Changed
+
+- The web app's `Referrer-Policy` is `same-origin`, not `no-referrer`, so
+  the sign-out form sends its real `Origin` (M10, #12).
+
 ## [0.4.0] - 2026-12-08
 
 ### Changed

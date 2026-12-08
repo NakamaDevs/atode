@@ -90,7 +90,7 @@ void main() {
       final (response, _) = await send('GET', path);
       expect(response.headers.value('content-security-policy'), csp);
       expect(response.headers.value('x-content-type-options'), 'nosniff');
-      expect(response.headers.value('referrer-policy'), 'no-referrer');
+      expect(response.headers.value('referrer-policy'), 'same-origin');
     }
   });
 }

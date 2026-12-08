@@ -5,7 +5,7 @@
 library;
 
 export 'package:serverpod_client/serverpod_client.dart'
-    show ServerpodClientException;
+    show ServerpodClientException, UuidValue;
 
 export 'src/api_token_auth.dart';
 export 'src/link_mapping.dart';

@@ -1,9 +1,9 @@
 #!/bin/sh
 # Build the Atode server image for linux/amd64 (M7-AC1).
 #
-# Compiles the server with the pinned Dart SDK for linux/amd64, copies the
-# files the image needs into build/server/context/, and builds
-# deploy/Dockerfile there. The Dockerfile has no RUN step, so the build needs
+# Compiles the server with the pinned Dart SDK for linux/amd64, builds the
+# web app (M10), copies the files the image needs into
+# build/server/context/, and builds deploy/Dockerfile there. The Dockerfile has no RUN step, so the build needs
 # no emulation on an Apple Silicon Mac.
 #
 # Writes the image tag to build/server/image-tag and the local image ID to
@@ -34,6 +34,8 @@ dart compile exe "$server/bin/main.dart" --target-os linux --target-arch x64 \
 cp "$server/config/production.yaml" "$context/config/production.yaml"
 cp -R "$server/migrations" "$context/migrations"
 cp "$server/lib/src/generated/protocol.yaml" "$context/lib/src/generated/protocol.yaml"
+# The web app ships in the image and deploys with the server (M10-AC16).
+ATODE_WEB_OUT="$context/web" scripts/web-build.sh
 
 docker build --platform linux/amd64 --file deploy/Dockerfile --tag "$tag" "$context"
 image_id=$(docker image inspect --format '{{.Id}}' "$tag")
@@ -52,6 +54,10 @@ fi
 case $listing in
   *app/config/production.yaml*) ;;
   *) echo "server-image.sh: the image has no app/config/production.yaml." >&2; exit 1 ;;
+esac
+case $listing in
+  *app/web/index.html*) ;;
+  *) echo "server-image.sh: the image has no app/web/index.html." >&2; exit 1 ;;
 esac
 
 printf '%s\n' "$tag" >"$out/image-tag"

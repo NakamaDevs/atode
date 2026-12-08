@@ -88,6 +88,13 @@ class DockerfileTest(unittest.TestCase):
         self.assertIn("docker export", script)
         self.assertIn("cannot be entered", script)
 
+    def test_M10_AC16_the_image_holds_the_web_app(self) -> None:
+        copies = [args for instruction, args in dockerfile_instructions() if instruction == "COPY"]
+        self.assertIn("--chown=0:0 web /app/web", copies)
+        script = (ROOT / "scripts" / "server-image.sh").read_text(encoding="utf-8")
+        self.assertIn('ATODE_WEB_OUT="$context/web" scripts/web-build.sh', script)
+        self.assertIn("*app/web/index.html*", script)
+
     def test_M7_AC1_has_no_run_step_and_runs_as_non_root(self) -> None:
         instructions = dockerfile_instructions()
         self.assertNotIn("RUN", [instruction for instruction, _ in instructions])

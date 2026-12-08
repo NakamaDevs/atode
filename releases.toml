@@ -23,4 +23,11 @@ title = "Atode server"
 directory = "packages/atode_server"
 version_files = ["packages/atode_server/pubspec.yaml"]
 tag_prefix = "server-v"
-watch = ["packages/atode_server", "packages/atode_core", "packages/atode_sync", "deploy"]
+watch = ["packages/atode_server", "packages/atode_core", "packages/atode_sync", "deploy", "apps/web"]
+
+[components.web]
+title = "Atode web app"
+directory = "apps/web"
+version_files = ["apps/web/pubspec.yaml"]
+tag_prefix = "web-v"
+watch = ["apps/web", "packages/atode_client"]

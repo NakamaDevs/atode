@@ -20,6 +20,9 @@ COPY --chown=0:0 --chmod=0755 atode_server /app/atode_server
 COPY --chown=0:0 config/production.yaml /app/config/production.yaml
 COPY --chown=0:0 migrations /app/migrations
 COPY --chown=0:0 lib/src/generated/protocol.yaml /app/lib/src/generated/protocol.yaml
+# The built web app (M10). The server serves it from ATODE_WEB_DIR, which
+# defaults to web/ in the working directory.
+COPY --chown=0:0 web /app/web
 
 USER 65532:65532
 EXPOSE 8080

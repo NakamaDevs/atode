@@ -40,7 +40,14 @@ Docker Compose (`deploy/compose.yaml`, project `atode`) runs two services:
 
 The server publishes its port on loopback only. The exe.dev proxy connects to
 the VM over loopback, so it still reaches the API, but nothing on the private
-network does. No Insights server and no web server are configured.
+network does. No Insights server and no Serverpod web server are
+configured.
+
+The same port also serves the web app (M10, `apps/web`) at
+`https://atode-hdd.exe.xyz/`. `scripts/server-image.sh` compiles it into
+`/app/web` in the image, and the server reads that directory once at start
+(`ATODE_WEB_DIR`, default `web`). So the web app deploys and rolls back with
+the server, and it shares the API's origin, cookie, and rate limits.
 
 Development and the server tests use PostgreSQL 17.12
 (`scripts/server-db-up.sh`). The Chainguard free tier has only the newest major
@@ -155,7 +162,8 @@ ssh exe.dev share show atode-hdd
 
 - `mise run smoke` checks that `list` with no token, a wrong token, and an
   unknown `atode_` token gets 401, and that `save` and then `list` work with
-  the token. It checks that `/auth/github/start` redirects to GitHub, or
+  the token. It checks that `/` serves the web app with its
+  Content-Security-Policy, and that `/auth/github/start` redirects to GitHub, or
   answers 503 before `github-oauth.env` exists. It deletes its
   smoke link (`https://atode-smoke.example/<time>`) from the database after.
 - `mise run e2e:deployed` runs the M5 E2E against the deployed server. For the

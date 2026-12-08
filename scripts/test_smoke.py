@@ -22,6 +22,7 @@ out=/dev/null data= auth=none url=
 while [ $# -gt 0 ]; do
   case $1 in
     --output) out=$2; shift ;;
+    --dump-header) headers=$2; shift ;;
     --data) data=$2; shift ;;
     --write-out|--max-time) shift ;;
     http*) url=$1 ;;
@@ -39,6 +40,12 @@ while [ $# -gt 0 ]; do
   shift
 done
 case $url in
+  */)
+    echo "curl web" >>"$FAKE_LOG"
+    printf '%s' "${FAKE_WEB_BODY-<title>Atode</title>}" >"$out"
+    printf 'HTTP/1.1 200 OK\r\n%s\r\n' "${FAKE_WEB_CSP-content-security-policy: default-src 'none'; script-src 'self'}" >"$headers"
+    printf '%s' "${FAKE_WEB_CODE:-200}"
+    exit 0 ;;
   */auth/github/start)
     echo "curl sign-in" >>"$FAKE_LOG"
     printf '' >"$out"
@@ -162,6 +169,21 @@ class SmokeTest(unittest.TestCase):
             result = self.smoke(FAKE_SIGNIN=answer)
             self.assertNotEqual(result.returncode, 0, answer)
             self.assertIn("FAIL sign-in", result.stdout, answer)
+
+    def test_M10_AC17_the_web_app_answers_with_its_csp(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS the web app answers with its CSP (200)", result.stdout)
+
+    def test_M10_AC17_fails_without_the_web_app(self) -> None:
+        for extra in (
+            {"FAKE_WEB_CODE": "404"},
+            {"FAKE_WEB_CSP": "x-other: 1"},
+            {"FAKE_WEB_BODY": "<title>Other</title>"},
+        ):
+            result = self.smoke(**extra)
+            self.assertNotEqual(result.returncode, 0, extra)
+            self.assertIn("FAIL the web app", result.stdout, extra)
 
     def test_M7_AC9_fails_when_a_call_without_the_token_works(self) -> None:
         result = self.smoke(FAKE_NOAUTH_CODE="200")

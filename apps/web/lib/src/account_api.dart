@@ -1,0 +1,72 @@
+import 'package:atode_client/atode_client.dart';
+
+/// The session ended: the server answered 401 (M10-AC13).
+class SessionEnded implements Exception {
+  const SessionEnded();
+}
+
+/// The server refused a call and said why, for example an empty label.
+class ApiRefused implements Exception {
+  const ApiRefused(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// The calls of the account endpoint that the web app makes. The browser
+/// sends the session cookie, so no call holds a token.
+abstract interface class AccountApi {
+  Future<String> me();
+  Future<List<LinkData>> recentLinks(int limit);
+  Future<List<ClientInfo>> listClients();
+  Future<NewClientToken> createClient(String label);
+  Future<NewClientToken> rotateToken(UuidValue clientId);
+  Future<void> revokeClient(UuidValue clientId);
+}
+
+/// [AccountApi] over the generated client. It turns a 401 into
+/// [SessionEnded], and a refusal from the server into [ApiRefused].
+class ServerAccountApi implements AccountApi {
+  ServerAccountApi(this._client);
+
+  final Client _client;
+
+  @override
+  Future<String> me() =>
+      _call(() async => (await _client.account.me()).githubLogin);
+
+  @override
+  Future<List<LinkData>> recentLinks(int limit) =>
+      _call(() => _client.account.recentLinks(limit));
+
+  @override
+  Future<List<ClientInfo>> listClients() =>
+      _call(() => _client.account.listClients());
+
+  @override
+  Future<NewClientToken> createClient(String label) =>
+      _call(() => _client.account.createClient(label));
+
+  @override
+  Future<NewClientToken> rotateToken(UuidValue clientId) =>
+      _call(() => _client.account.rotateToken(clientId));
+
+  @override
+  Future<void> revokeClient(UuidValue clientId) =>
+      _call(() => _client.account.revokeClient(clientId));
+
+  Future<T> _call<T>(Future<T> Function() body) async {
+    try {
+      return await body();
+    } on InvalidClientRequest catch (e) {
+      throw ApiRefused(e.message);
+    } on InvalidListRequest catch (e) {
+      throw ApiRefused(e.message);
+    } on ServerpodClientException catch (e) {
+      if (e.statusCode == 401) throw const SessionEnded();
+      rethrow;
+    }
+  }
+}

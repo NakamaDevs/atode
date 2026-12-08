@@ -15,3 +15,4 @@ workspace:
   - packages/atode_client
   - e2e
   - apps/chrome_extension
+  - apps/web

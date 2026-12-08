@@ -61,6 +61,10 @@ run = "python scripts/release.py check"
 description = "Render the extension icon PNGs from apps/chrome_extension/icon/atode.svg with resvg"
 run = "scripts/icons.sh"
 
+[tasks."web:build"]
+description = "Compile the web app into build/web/ (M10)"
+run = "scripts/web-build.sh"
+
 [tasks."extension:build"]
 description = "Compile the extension into apps/chrome_extension/build/ and check it"
 run = "python scripts/extension_build.py build"

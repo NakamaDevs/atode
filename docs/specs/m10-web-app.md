@@ -1,7 +1,7 @@
 # M10 spec: the Atode web app
 
 Issue: [#12](https://github.com/NakamaDevs/atode/issues/12).
-Releases: `web-v0.1.0` for `apps/web`, and `server-v0.3.0` for the server
+Releases: `web-v0.1.0` for `apps/web`, and `server-v0.4.0` for the server
 that serves it.
 
 M8 ([#11](https://github.com/NakamaDevs/atode/issues/11)) added accounts,
@@ -19,9 +19,10 @@ The owner decisions of M8 stay in force. The issue adds these:
   "You will not see this token again."
 
 The number M9 went to rate limiting
-([#10](https://github.com/NakamaDevs/atode/issues/10)), so the web app is M10
-and the admin site ([#13](https://github.com/NakamaDevs/atode/issues/13)) is
-M11. The static files and the sign-out route sit behind the M9 rate limits,
+([#10](https://github.com/NakamaDevs/atode/issues/10)) and M11 to link
+updates ([#7](https://github.com/NakamaDevs/atode/issues/7)), so the web app
+is M10 and the admin site ([#13](https://github.com/NakamaDevs/atode/issues/13))
+takes the next free number. The static files and the sign-out route sit behind the M9 rate limits,
 like every other request.
 
 Each criterion names its proof. A test proves a criterion when its name starts
@@ -55,7 +56,8 @@ VM. The M10 E2E checks the rendered page in Chrome.
 
 **Two releases.** `apps/web` is its own component, with its own version and
 changelog, so it gets `web-v0.1.0`. The server changes too: it serves the
-files, adds `recentLinks`, and adds sign-out. So it gets `server-v0.3.0`.
+files, adds `recentLinks`, and adds sign-out. So it gets `server-v0.4.0`,
+because #7 released `server-v0.3.0`.
 Both tags point at the same commit, because the web files ship inside the
 server image and deploy with it. `releases.toml` gets a `web` component with
 the tag prefix `web-v`, and both releases are cut with the release workflow
@@ -85,7 +87,14 @@ never open a path outside the directory. Proof: server test.
 `Content-Security-Policy: default-src 'none'; script-src 'self';
 style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self';
 base-uri 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`,
-and `Referrer-Policy: no-referrer`. Proof: server test.
+and `Referrer-Policy: same-origin`. Proof: server test.
+
+`no-referrer` would be stricter, but under it the browser sends
+`Origin: null` with a form POST, even to the same origin
+([Fetch, "append a request Origin header"](https://fetch.spec.whatwg.org/#append-a-request-origin-header)).
+The sign-out form of M10-AC7 needs the real origin. `same-origin` still
+sends no referrer to another site, and each link also has
+`rel="noopener noreferrer"`.
 
 **M10-AC5.** Given no web directory, when the server starts, then it starts,
 and `GET /` goes on to Serverpod as before. Proof: server test.
