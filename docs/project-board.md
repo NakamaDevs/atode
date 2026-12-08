@@ -14,8 +14,11 @@ board is set up and what people and agents must do to keep it accurate.
     site.
   - `v2: Mobile app` (milestone 2): the Flutter app for iOS and Android, with
     the share extension.
-  - `v3: Desktop and integrations` (milestone 3): later clients, such as the
-    Alfred workflow, the MCP server, and the desktop app for macOS and Linux.
+  - `v3: Desktop app` (milestone 3): the Flutter desktop app for macOS and
+    Linux, which can host the local MCP server.
+  - `v4: MCP server` (milestone 4): the Dart MCP server, local and remote.
+  - `v5: CLI` (milestone 5): the Dart command-line tool, including import.
+  - `v6: Alfred workflow` (milestone 6): save and search links from Alfred.
 
 ## Views and charts
 
