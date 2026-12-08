@@ -1,0 +1,326 @@
+# GH-29 spec: the Atode MCP server in Dart
+
+Issue: [#29](https://github.com/NakamaDevs/atode/issues/29).
+Milestone: `MCP server v1`. Releases: `mcp-v0.1.0` (local), and a `server`
+release for the remote endpoint.
+
+All facts were read on 2026-12-08.
+
+## Goal
+
+An AI assistant saves, searches, and reads a person's Atode links through
+the Model Context Protocol (MCP). The person adds the local server to an MCP
+client such as Claude Code, signs in with GitHub once, and the assistant's
+saves sync to the extension like any other client. A remote server at
+`https://atode-hdd.exe.xyz/mcp` gives the same tools to clients that cannot
+run a local process.
+
+## Scope and non-goals
+
+In scope:
+
+- A workspace package `packages/atode_mcp` with the tool definitions. It
+  calls `AtodeService` from `atode_cli` (#34) for the local server, and the
+  server's link code for the remote server.
+- Local: `atode mcp serve` in the CLI binary, over stdio. The desktop app
+  (#30) ships the same binary.
+- Remote: a Streamable HTTP route `/mcp` in the Serverpod server, with
+  authorization that follows the MCP authorization spec.
+- Tools: `save_link`, `search_links`, `list_links`, `get_link`,
+  `set_link_state`.
+
+Non-goals:
+
+- MCP resources, prompts, sampling, and elicitation.
+- Dynamic Client Registration (deprecated by the spec, see below).
+- Article text. Atode stores no article text yet.
+
+## Research
+
+### The MCP spec version
+
+The latest revision is **2026-07-28**
+([changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog)).
+Its main changes for us:
+
+- Streamable HTTP is stateless: no `initialize` handshake, no
+  `Mcp-Session-Id`, and no SSE resumability. Each request carries the
+  protocol version in `_meta`. A new `server/discover` call replaces the
+  handshake.
+- HTTP+SSE is deprecated. Streamable HTTP is the remote transport.
+- Dynamic Client Registration is deprecated in favor of Client ID Metadata
+  Documents.
+
+The authorization page
+([2026-07-28 authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization))
+says:
+
+- "MCP servers **MUST** implement OAuth 2.0 Protected Resource Metadata
+  ([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728))." The `401`
+  answer points to it with a `resource_metadata` value in
+  `WWW-Authenticate`.
+- The authorization server "**MUST** provide at least one of" RFC 8414
+  metadata or OpenID Connect Discovery. OIDC is not required.
+- Clients "**MUST** implement Resource Indicators"
+  ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)), and servers
+  "**MUST** validate that access tokens were issued specifically for them".
+- "MCP servers **MUST NOT** accept or transit any other tokens."
+- The [client registration page](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration)
+  gives this order for clients: pre-registered client, then Client ID
+  Metadata Documents (when the server advertises
+  `client_id_metadata_document_supported`), then Dynamic Client Registration,
+  which is "Deprecated".
+- The changelog adds the `iss` check of
+  [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207) on the authorization
+  response.
+
+Not verified: which revision Claude Code speaks for local and remote
+servers, and which registration methods it supports. The
+[Claude announcement](https://claude.com/blog/bringing-mcp-2026-07-28-to-claude)
+says support is "rolling out" and does not name Claude Code. Criterion
+GH29-AC1 is a spike that answers this before other work.
+
+### The Dart MCP SDK
+
+[`dart_mcp`](https://pub.dev/packages/dart_mcp) is the Dart team's SDK
+(repository `dart-lang/ai`, `pkgs/dart_mcp`). Its versions:
+
+| Version | Published | stdio | Streamable HTTP | Newest revision |
+|---|---|---|---|---|
+| 0.5.2 | 2026-06-29 | yes | no | 2025-11-25 |
+| 0.6.0-beta.0 | 2026-11-18 | yes | server and client | 2026-07-28 |
+
+Both are older than 7 days. Facts from the 0.6.0-beta.0 archive:
+
+- `handleStreamableHttpRequest(HttpRequest, MCPServerFactory, ...)` serves
+  one POST with a fresh server for each request. It accepts only the
+  2026-07-28 revision (`_supportedVersions = {ProtocolVersion.v2026_07_28}`).
+- It checks `Origin` against `allowedOrigins` and caps the body at 4 MiB.
+  It leaves authentication "with the embedding HTTP server".
+- It sends a Dart stack trace to the client for any error that is not an
+  `RpcException`, so handlers must throw `RpcException` only.
+- On stdio it still offers the legacy `initialize` handshake for older
+  clients.
+
+So the SDK fits both transports, but only as a beta. Writing our own
+protocol layer is more work and more risk than a pinned beta with a spike.
+
+## Acceptance criteria
+
+### Spike
+
+**GH29-AC1.** Given `dart_mcp` 0.6.0-beta.0 pinned, when a spike connects
+Claude Code to a stdio server and to a Streamable HTTP server on the local
+stack, then a note in `docs/research/` records the revision each side
+negotiates, whether the tool calls work, and which client registration
+Claude Code uses. If Claude Code cannot speak 2026-07-28 over HTTP, the
+remote part stops and the owner decides. Proof: the research note with
+command output.
+
+### Tools
+
+**GH29-AC2.** Given the server, when a client lists tools, then it gets
+exactly `save_link`, `search_links`, `list_links`, `get_link`, and
+`set_link_state`, each with a JSON input schema and an output schema.
+Proof: unit test with the `dart_mcp` client over an in-memory channel.
+
+**GH29-AC3.** Given `save_link` with a URL and an optional title, then the
+link is saved through `AtodeService` (local) or the server link code
+(remote), and the result has the ref, the normalized URL, and whether it
+was new. A URL that is not `http` or `https` returns a tool error, not a
+protocol error. Proof: unit test.
+
+**GH29-AC4.** Given `search_links` with a query and a limit (default 20, at
+most 100), then it returns the matches as GH34-AC14 defines them. Given
+`list_links` with a state filter, then it returns the newest links in that
+state. Proof: unit test.
+
+**GH29-AC5.** Given `set_link_state` with a ref or URL and a state (`read`,
+`unread`, `archived`), then the state changes and syncs as a normal change
+(M11). A ref that is not unique returns a tool error that lists the
+matches. Proof: unit test.
+
+**GH29-AC6.** Given any tool error or bug, then the client gets an
+`RpcException` or a tool error with a short message, and never a stack
+trace, a token, or an SQL message. Proof: unit test that throws inside a
+handler.
+
+### Local server
+
+**GH29-AC7.** Given a signed-in `mcp` profile, when an MCP client starts
+`atode mcp serve`, then the server answers on stdio and writes logs only to
+standard error. Proof: integration test that runs the compiled binary.
+
+**GH29-AC8.** Given no token in the `mcp` profile, when a tool is called,
+then the tool returns an error that says to run `atode login --profile
+mcp`. The server never opens a browser on its own. Proof: unit test.
+
+**GH29-AC9.** Given the desktop app's MCP switch is off (#30), when
+`atode mcp serve` starts, then it exits with code 1 and a message on
+standard error. Proof: unit test with the setting file.
+
+**GH29-AC10.** Given the local stack, when the E2E test signs in the `mcp`
+profile with the stub GitHub, starts `atode mcp serve`, calls `save_link`
+through the `dart_mcp` client, then the extension shows the link. Proof:
+local E2E.
+
+### Remote server
+
+**GH29-AC11.** Given `GET /.well-known/oauth-protected-resource/mcp`, then
+the server answers RFC 9728 metadata with `resource`
+`https://<public origin>/mcp` and `authorization_servers` holding the
+public origin. Proof: integration test.
+
+**GH29-AC12.** Given `GET /.well-known/oauth-authorization-server`, then the
+server answers RFC 8414 metadata with the #27 `authorization_endpoint` and
+`token_endpoint`, `code_challenge_methods_supported: ["S256"]`,
+`response_types_supported: ["code"]`,
+`authorization_response_iss_parameter_supported: true`, and the client
+registration choice of open question 1. Proof: integration test.
+
+**GH29-AC13.** Given a POST to `/mcp` with no token or a bad token, then the
+server answers `401` with
+`WWW-Authenticate: Bearer resource_metadata="<metadata URL>"`, and the
+failure counts toward the M9 failed-authentication limit. Proof:
+integration test.
+
+**GH29-AC14.** Given an authorization request with
+`resource=https://<origin>/mcp`, then the token the server mints is bound
+to that audience. `/mcp` accepts only tokens with that audience, and the
+link and account endpoints refuse them. A normal client token is refused at
+`/mcp`. Proof: integration test with both token kinds.
+
+**GH29-AC15.** Given the authorization response, then it carries `iss`
+(RFC 9207), and the token request without the PKCE verifier, with a used
+code, or after 60 s fails. Proof: integration test.
+
+**GH29-AC16.** Given an account not on the allowlist, then sign-in through
+`/mcp` fails as it does for other clients (M8). Proof: integration test.
+
+**GH29-AC17.** Given a POST with an `Origin` header that is not on the
+allowlist, then the server answers `403`. Given a body over 1 MiB, then
+`413`. Proof: integration test.
+
+**GH29-AC18.** Given tool calls, then each counts as one request on the M9
+token limit, and a `save_link` counts as one item on the #38 item limit.
+Proof: integration test with small limits.
+
+**GH29-AC19.** Given production, when the owner adds
+`https://atode-hdd.exe.xyz/mcp` to Claude Code, signs in with the real
+GitHub, and saves a link, then the extension shows it. Proof: manual, with
+redacted output in `evidence/`.
+
+## End outputs
+
+- `packages/atode_mcp/` with `CHANGELOG.md`, and an `mcp` entry in
+  `releases.toml` (tag prefix `mcp-v`).
+- `mcp-v0.1.0`: the local server ships inside the CLI binaries of the same
+  commit (`atode mcp serve`). The release notes link the `cli-v` release
+  and give the client set-up lines.
+- A `server` minor release with `/mcp` and the metadata routes, deployed to
+  exe.dev with `mise run deploy && mise run smoke && mise run e2e:deployed`.
+- `docs/mcp.md`: add the local server to Claude Code
+  (`claude mcp add atode -- atode mcp serve`), add the remote server, the
+  tools, and the security rules.
+- `docs/research/2026-12-<day>-mcp-client-spike.md` (AC1).
+- Evidence: E2E output, the deployed check, and the redacted manual runs.
+
+## Validation plan
+
+1. The spike (AC1) runs first. It decides whether the remote part goes on.
+2. Unit tests fail first for each tool (AC2 to AC6), over an in-memory
+   channel with a fake `AtodeService`.
+3. Integration tests fail first for the metadata, the `401`, the audience,
+   and the limits (AC11 to AC18), against the local server.
+4. Local E2E: AC10, and the same flow over HTTP with the stub GitHub.
+5. Deployed E2E: `e2e:deployed` checks the metadata routes and the `401`.
+   It cannot sign in, because that needs a person at GitHub.
+
+Not automatic: the real GitHub sign-in and the real Claude Code runs (AC19,
+part of AC1).
+
+## Design notes
+
+### One tool set, two hosts
+
+```text
+packages/atode_mcp/
+  lib/src/tools.dart         tool schemas and handlers over a LinkPort
+  lib/src/local_port.dart    LinkPort over AtodeService (atode_cli)
+  lib/src/stdio_main.dart    used by `atode mcp serve`
+packages/atode_server/
+  lib/src/mcp/               LinkPort over the server's link code, /mcp route
+```
+
+`LinkPort` is the small interface the tools need: save, search, list, get,
+and set state. The local port works on the CLI's local copy and syncs. The
+remote port calls the server's link code for the account of the token. The
+server's search is a simple `ILIKE` over title and URL for the account,
+capped at 100 rows.
+
+### Authorization for the remote server
+
+The Atode server is both the authorization server and the resource server.
+#27 gives `/authorize` and `/token` with PKCE S256 and RFC 8414 metadata.
+#29 adds on top:
+
+- RFC 9728 metadata and the `401` challenge (AC11, AC13).
+- The `resource` parameter and audience-bound tokens (AC14). The client row
+  gets an `audience` column. `null` means a normal client token.
+- `iss` in the authorization response (AC15).
+- The client registration path of open question 1.
+
+Each sign-in creates a named client, such as `MCP: Claude Code`, that the
+person sees and revokes in the web app. Tokens are stored hashed (M8) and
+never logged. The GitHub token never reaches an MCP client.
+
+### Serverpod route
+
+Serverpod endpoints are POST calls with their own protocol, so `/mcp` is a
+raw route that passes the `HttpRequest` to `handleStreamableHttpRequest`
+after the guard middleware (M9) and the bearer check. If Serverpod 3.4 does
+not give a raw `HttpRequest` to a route, the route runs on a separate
+`HttpServer` port in the same container behind the exe.dev proxy, and
+the spike says so.
+
+## Dependencies and order
+
+1. #34 (CLI library and binary) for the local server.
+2. #27 (sign-in flow and RFC 8414 metadata) for both.
+3. #10 (rate limits, done in M9) and #38 (item counting) for the remote
+   server.
+4. #30 bundles the binary and owns the on and off switch.
+
+## Risks
+
+- `dart_mcp` 0.6.0-beta.0 is a beta, and its HTTP server speaks only
+  2026-07-28. A client that speaks only 2025-11-25 cannot use the remote
+  server. AC1 measures this.
+- Claude Code support for 2026-07-28 and for Client ID Metadata Documents is
+  not verified.
+- Client ID Metadata Documents make the server fetch a URL that the client
+  chooses. That is a server-side request risk: allow only `https`, block
+  private and loopback addresses, cap the size at 5 KiB and the time at
+  3 s, and cache the document.
+- An assistant can call `set_link_state` on many links. The M9 limits cap
+  it, and every change syncs and can be undone.
+
+## Open questions for the owner
+
+1. **Client registration for the remote server.**
+   (a) Client ID Metadata Documents, with the fetch limits above.
+   (b) Pre-registered clients only: the owner adds each MCP client ID to a
+   server setting. (c) Both.
+   **Recommendation: (c),** with (a) on by default. The account allowlist
+   still gates who can sign in. We skip Dynamic Client Registration because
+   the spec deprecates it.
+2. **SDK version.**
+   (a) Pin `dart_mcp` 0.6.0-beta.0 for both transports.
+   (b) Pin 0.5.2 (stable) for stdio now, and add the remote server when a
+   stable 0.6.0 is out.
+   **Recommendation: (a)** if the spike passes with Claude Code, else (b).
+3. **Remote server scope for v1.**
+   (a) Local and remote in `MCP server v1`.
+   (b) Local first in `mcp-v0.1.0`, remote in a later issue.
+   **Recommendation: (b).** The local server needs no new authorization
+   code, and the remote server waits on the spike and #27.

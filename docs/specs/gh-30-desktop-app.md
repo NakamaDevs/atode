@@ -1,0 +1,274 @@
+# GH-30 spec: the Atode desktop app for macOS and Linux
+
+Issue: [#30](https://github.com/NakamaDevs/atode/issues/30).
+Milestone: `Desktop app v1`. Release: `desktop-v0.1.0`.
+
+All facts were read on 2026-12-08.
+
+## Goal
+
+A person on macOS or Linux reads and manages saved links in a desktop
+window, offline too, and saves a link from the clipboard or a typed URL.
+Sign-in is GitHub in the browser. The app also offers the local MCP server
+(#29) to assistants on the same machine, with a switch to turn it off.
+
+## Scope and non-goals
+
+In scope:
+
+- A Flutter desktop app in `apps/desktop/`, outside the pub workspace, as
+  the mobile spec does for `apps/mobile` (same reason: CI and `verify` have
+  no Flutter).
+- Screens: sign-in, the link list (unread, read, archived) with search,
+  link details, save (clipboard or typed URL), and settings (account,
+  server URL, MCP switch, sign out).
+- Offline reading and sync through the #17 store and the #38 batch call.
+- The `atode` binary from #34 inside the app, for the MCP server.
+
+Non-goals for `desktop-v0.1.0`:
+
+- Windows (open question 1).
+- A menu bar or tray icon, global shortcuts, and start at login.
+- Article text and a reader view.
+- The GoodLinks import (later, with the #34 library).
+
+## Acceptance criteria
+
+A test proves a criterion when its name starts with the criterion ID.
+
+### Toolchain
+
+**GH30-AC1.** Given `apps/desktop`, when the desktop setup task runs, then
+Flutter 3.50.2 installs from the pinned archive with its SHA-256 checked,
+the same pin as `apps/mobile`. Proof: task output.
+
+**GH30-AC2.** Given a machine without Flutter, when `mise run verify` runs
+at the root, then it passes and does not resolve, analyze, or format
+`apps/desktop`. Proof: `verify` with Flutter removed from `PATH`.
+
+**GH30-AC3.** Given `apps/desktop`, when the desktop check task runs, then
+`flutter analyze --fatal-infos`, the format check, and `flutter test` pass,
+and the committed Pigeon output equals a fresh generation. Proof: task
+output.
+
+### Sign-in and token
+
+**GH30-AC4.** Given a fresh install, when the person clicks "Sign in with
+GitHub", then the app runs the #27 loopback flow with the `atode_cli`
+sign-in code, as client `Desktop on macOS` or `Desktop on Linux`, and
+shows the list. "Use a token instead" is a secondary option. Proof: widget
+test with a fake sign-in; integration test against the local stack.
+
+**GH30-AC5.** Given a token, then the app keeps it with
+`flutter_secure_storage` 11.2.0: the Keychain on macOS, and libsecret on
+Linux. The token is never in the links file, a log, or a crash report.
+Proof: unit test with a fake vault; manual check of Keychain Access and
+`secret-tool search`.
+
+**GH30-AC6.** Given Linux with no Secret Service, then sign-in shows an
+error that names the missing service, and the app keeps no token. Proof:
+widget test.
+
+### Links
+
+**GH30-AC7.** Given the links file in the app support folder, when the
+`linkStoreContract` suite runs against the file `StorageArea`, then it
+passes. Proof: test (the same store as GH34-AC9 and V2-AC6).
+
+**GH30-AC8.** Given no network, when the person saves a URL, then it shows
+in the list at once, marked "not synced", and it syncs when the network
+returns. Proof: widget test with a fake backend.
+
+**GH30-AC9.** Given the clipboard holds a URL, when the person opens the save
+screen, then the URL field is filled in. Text with no `http` or `https`
+URL leaves it empty. Proof: widget test.
+
+**GH30-AC10.** Given synced links, when the person types in the search
+field, then the list shows the matches of GH34-AC14. Read, unread, and
+archive work from the list and the details, and each change syncs (M11).
+Proof: widget tests.
+
+**GH30-AC11.** Given the app is open, then it syncs at start, when the
+window gets focus, after each change (with a 2 s debounce), and every 5
+minutes. Each sync sends all queued changes in batches (#38). Proof: unit
+test with a fake clock and a call count.
+
+### Local MCP server
+
+**GH30-AC12.** Given the macOS app bundle, then it holds the `atode` binary
+at `Contents/Resources/bin/atode`. Given the Linux bundle, then it holds it
+at `bin/atode` beside the app binary. Proof: build script test.
+
+**GH30-AC13.** Given the settings screen, then it shows the MCP switch (on by
+default, see open question 3), the exact client set-up line (for example
+`claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve`)
+with a copy button, and the sign-in state of the `mcp` profile with a
+button that runs its sign-in. Proof: widget test.
+
+**GH30-AC14.** Given the switch is off, then the app writes
+`mcp_enabled: false` to the `mcp` profile settings, and `atode mcp serve`
+refuses to start (GH29-AC9). Proof: integration test that runs the bundled
+binary.
+
+### End to end
+
+**GH30-AC15.** Given the local stack, when the macOS integration test signs
+in with the stub GitHub, saves a URL, and syncs, then the extension shows
+the link, and a `dart_mcp` client that starts the bundled `atode mcp serve`
+finds it with `search_links`. Proof: `flutter test integration_test` on
+macOS, local E2E.
+
+**GH30-AC16.** Given the same test on Linux x64, then it passes in an Ubuntu
+container with `xvfb-run` and a Secret Service from `gnome-keyring`.
+Proof: integration test in OrbStack, output in the evidence.
+
+**GH30-AC17.** Given production, when the owner installs the release on
+macOS, signs in with the real GitHub, saves a link, and adds the MCP server
+to Claude Code, then the link shows in the extension and Claude Code finds
+it. Proof: manual, with screenshots.
+
+### Packaging
+
+**GH30-AC18.** Given `mise run desktop:package` on macOS, then it writes
+`Atode-<version>-macos-arm64.dmg`. With the owner's signing secrets, the
+app and the bundled binary are signed with a Developer ID, with the
+hardened runtime, notarized, and stapled, and `spctl -a -vv` accepts the
+app. Without them, the build is unsigned and the release notes say so.
+Proof: task output and `spctl` output.
+
+**GH30-AC19.** Given `mise run desktop:package` on Linux, then it writes the
+package format that open question 2 picks, for x64 (and arm64 if the
+runner allows), and a fresh Ubuntu LTS container installs and starts it.
+Proof: install test in a container.
+
+## End outputs
+
+- `apps/desktop/` with `CHANGELOG.md`, and a `desktop` entry in
+  `releases.toml` (tag prefix `desktop-v`, watching the folder and the
+  packages it uses).
+- Release `desktop-v0.1.0` from the #15 workflow, with the `.dmg`, the
+  Linux package, and `SHA256SUMS`.
+- `docs/desktop.md`: install on macOS and Linux, the Linux requirements
+  (GTK 3, a Secret Service), sign-in, and the MCP set-up.
+- `evidence/desktop-v0.1.0/`: integration test output for macOS and Linux,
+  screenshots, and `spctl` output if signed.
+
+## Validation plan
+
+1. Widget and unit tests fail first for each screen and for the sync timer
+   (AC4 to AC11, AC13).
+2. The store contract on the file `StorageArea` (AC7).
+3. Build script tests for the bundle layout and the package (AC12, AC18,
+   AC19).
+4. Integration tests on macOS and in a Linux container (AC15, AC16).
+5. Manual production run (AC17).
+
+Not automatic: the real GitHub sign-in, the Keychain prompt on first use,
+Gatekeeper on a downloaded build, and the visual check of each screen
+(screenshots go in the evidence).
+
+## Design notes
+
+### Layout and shared code
+
+```text
+apps/desktop/
+  mise.toml      Flutter 3.50.2 pin (same as apps/mobile)
+  pubspec.yaml   path deps on packages/*, own pubspec.lock
+  pigeons/       only if a platform call is needed (see below)
+  lib/
+  macos/  linux/
+  integration_test/
+```
+
+| Need | Comes from |
+|---|---|
+| Store, sync, settings interface | #17 package |
+| File `StorageArea` | #17 package (GH34-AC9, V2-AC6) |
+| Loopback sign-in, `AtodeService`, search | `atode_cli` (#34) |
+| Token vault | `flutter_secure_storage`, behind `atode_cli`'s `TokenVault` |
+| MCP server | the `atode` binary from #34 and #29 |
+
+### Platform calls and Pigeon
+
+The issue asks for Pigeon "like the mobile app". The v1 screens need no
+platform code of our own: `flutter_secure_storage` covers the vault, the
+`atode_cli` code opens the browser, and Flutter's `Clipboard` reads the
+clipboard. So v1 adds Pigeon only if a criterion needs a platform call
+that no pinned plugin covers. Any such call uses Pigeon 30.0.4 in
+platform-channel mode, as the mobile spec decided. No hand-written
+`MethodChannel`.
+
+### Token storage
+
+- macOS: `flutter_secure_storage` uses the Keychain. The app is not
+  sandboxed in v1. A Developer ID build does not need the App Sandbox,
+  only the hardened runtime for notarization.
+- Linux: `flutter_secure_storage_linux` 3.0.3 (2026-09-11) uses libsecret,
+  so `libsecret-1-0` is a package dependency.
+- The app and the MCP server use different profiles and tokens. The app's
+  token is in the app's Keychain entry. The `atode` binary reads the `mcp`
+  profile entry (GH34-AC6). This avoids a Keychain prompt when one program
+  reads another's item.
+
+### The MCP server
+
+A stdio MCP server is started by the MCP client, not by the app. So "the
+app runs the MCP server" means: the app ships the binary, shows the set-up
+line, signs in the `mcp` profile, and owns the switch. The server sees
+the switch through the `mcp` profile settings file.
+
+### Security
+
+- Tokens are stored hashed on the server (M8), never logged, and never in
+  the links file.
+- The links file and the profile folders have modes `0700` and `0600`
+  (GH34-AC9).
+- The M9 limits apply to each token. Batching (#38) keeps a first sync to a
+  few calls.
+
+## Dependencies and order
+
+1. #17 (store), #38 (batch call), and #34 (`atode_cli`).
+2. #27 for GitHub sign-in. Paste works before it.
+3. #29 for the MCP part (AC12 to AC14). The app can ship without it if #29
+   is late, with the switch hidden.
+4. #15 for the release. Signing needs the owner's secrets.
+5. The mobile app's Flutter pin and Pigeon choice. If the mobile spec
+   changes the pin, this app follows.
+
+## Risks
+
+- Flutter 3.50.2 leaves the 7-day quarantine on 2026-12-11. No desktop
+  issue pins it before that date.
+- Linux desktops differ. A Secret Service is missing on some window
+  managers, and GTK 3 must be installed. AC6 and `docs/desktop.md` cover
+  this. Flatpak and Snap would add sandbox rules for the Secret Service and
+  for running the bundled binary.
+- macOS builds need a macOS runner. The release workflow runs on
+  `ubuntu-latest` today (see GH34 open question 2).
+- Signing needs the owner's Apple Developer Program membership, a Developer
+  ID Application certificate, and notarization credentials as GitHub
+  secrets. Until then, every macOS build (desktop, CLI, Alfred binary) is
+  unsigned, and Gatekeeper blocks a downloaded copy.
+
+## Open questions for the owner
+
+1. **Windows?** (a) macOS and Linux only for v1. (b) Add Windows now.
+   **Recommendation: (a).** Windows needs Credential Manager tests, an
+   installer, and its own signing. Track it as `Desktop app v2`.
+2. **Linux package format.** (a) `.deb` plus a `.tar.gz` bundle. (b)
+   AppImage. (c) Flatpak. (d) More than one.
+   **Recommendation: (a).** A `.deb` declares GTK 3 and libsecret as
+   dependencies, installs with one command on Ubuntu and Debian, and has no
+   sandbox rules. The tarball covers other distributions. AppImage and
+   Flatpak can come later.
+3. **Apple signing and the MCP default.** Signing needs your Apple
+   Developer account: a Developer ID Application certificate and a
+   notarization key (App Store Connect API key) stored as GitHub secrets.
+   (a) Set them up now, and sign the desktop app, the CLI, and the Alfred
+   binary. (b) Ship unsigned builds first, with the `xattr` step in the
+   docs.
+   **Recommendation: (a),** because Gatekeeper blocks every downloaded
+   unsigned build. Also confirm the MCP switch: on by default (recommended,
+   the client must still be set up by hand), or off.
