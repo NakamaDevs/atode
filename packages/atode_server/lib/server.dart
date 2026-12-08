@@ -10,11 +10,12 @@ import 'src/auth/github_sign_in.dart';
 import 'src/auth/public_origin.dart';
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
-import 'src/links/link_quota.dart';
-import 'src/web/web_files.dart';
 import 'src/guard/guard_config.dart';
 import 'src/guard/guard_middleware.dart';
 import 'src/guard/request_guard.dart';
+import 'src/links/link_quota.dart';
+import 'src/web/legacy_host.dart';
+import 'src/web/web_files.dart';
 
 export 'src/auth/github_sign_in.dart' show GitHubSignInConfig;
 export 'src/auth/public_origin.dart';
@@ -155,8 +156,15 @@ Future<void> _logLinkCounts(Serverpod pod, LinkQuota quota) async {
     authenticationHandler: (session, token) =>
         _guardedAuthenticate(guard, session, token),
   );
-  // The guard is the first middleware, so it sees every request, sign-in
-  // included (M9).
+  // An old public name sends browser paths to the public origin before the
+  // guard counts them (GH-31). It does nothing with no ATODE_LEGACY_HOSTS.
+  pod.server.addMiddleware(
+    legacyHostRedirect(
+      parseLegacyHosts(environment[legacyHostsVariable]),
+      () => publicOrigin(pod),
+    ),
+  );
+  // The guard then sees every other request, sign-in included (M9).
   pod.server.addMiddleware(requestGuard(guard));
   final legacyToken = readLegacyToken(pod.getPassword, runMode: pod.runMode);
   final owner = readOwner(

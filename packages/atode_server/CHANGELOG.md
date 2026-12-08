@@ -40,6 +40,13 @@ under the new version. See `docs/releasing.md`.
   and ssh to the VM `atode-hdd.exe.xyz`. `scripts/atode-hosts.sh` holds
   both, and `ATODE_PUBLIC_URL` overrides the URL (#31).
 
+### Added
+
+- `ATODE_LEGACY_HOSTS` lists old public host names. On such a name, browser
+  paths (`GET` and `HEAD`, and a `POST` under `/auth/`) get `308` to the
+  public origin, and endpoint calls and `/livez` are answered as before
+  (#31).
+
 ### Fixed
 
 - `link.update` sets a clock past the 5-minute limit to the link's `savedAt`
