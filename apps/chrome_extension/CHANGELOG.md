@@ -27,6 +27,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 - A long sync sends its first 10 calls at once, then waits 1 s before each
   later call, to stay under the proxy limit of about 1 call each second.
   `package:atode_client` adds `CallPacer` for this (#38).
+- The options page suggests `https://atode.nakamadevs.com/` as the server
+  URL when none is stored. A stored URL, such as the old
+  `https://atode-hdd.exe.xyz/`, stays and keeps working (#31).
 
 ## [0.4.0] - 2026-12-08
 

@@ -30,6 +30,23 @@ void main() {
   });
 
   group('M5-AC2: OptionsController', () {
+    test('GH31-AC7: with no stored settings the server URL is the public '
+        'Atode server', () async {
+      expect(controller.state.serverUrl, 'https://atode.nakamadevs.com/');
+      await controller.start();
+      expect(controller.state.serverUrl, 'https://atode.nakamadevs.com/');
+      expect(controller.state.token, '');
+    });
+
+    test('GH31-AC8: a stored old server URL stays', () async {
+      backend.stored = SyncSettings.parse(
+        serverUrl: 'https://atode-hdd.exe.xyz/',
+        token: token,
+      );
+      await controller.start();
+      expect(controller.state.serverUrl, 'https://atode-hdd.exe.xyz/');
+    });
+
     test('start fills the fields from the stored settings', () async {
       backend.stored = SyncSettings.parse(
         serverUrl: 'http://localhost:8190',

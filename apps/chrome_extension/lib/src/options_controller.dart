@@ -31,7 +31,12 @@ final class OptionsController {
   OptionsController(this.backend);
 
   final OptionsBackend backend;
-  OptionsState state = const OptionsState();
+
+  /// The server URL the page suggests when nothing is stored (GH31-AC7).
+  /// A self-hosted user can type another one.
+  static const defaultServerUrl = 'https://atode.nakamadevs.com/';
+
+  OptionsState state = const OptionsState(serverUrl: defaultServerUrl);
 
   /// Called after [state] changes.
   void Function()? onChange;

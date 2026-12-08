@@ -21,6 +21,7 @@ class _OptionsViewState extends State<OptionsView> {
   void initState() {
     super.initState();
     final controller = component.controller;
+    _serverUrl = controller.state.serverUrl;
     controller.onChange = () => setState(() {
       _serverUrl = controller.state.serverUrl;
       _token = controller.state.token;
@@ -47,7 +48,7 @@ class _OptionsViewState extends State<OptionsView> {
         value: _serverUrl,
         attributes: {
           'data-test': 'server-url',
-          'placeholder': 'https://atode.example.com/',
+          'placeholder': OptionsController.defaultServerUrl,
           'autocomplete': 'off',
         },
         onInput: (value) => _serverUrl = value,
