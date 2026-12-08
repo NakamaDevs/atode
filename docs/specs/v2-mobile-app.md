@@ -408,13 +408,11 @@ repository or the logs. Proof: workflow run and store screenshots.
 
 ## Issues
 
-The issue numbers are filled in when the issues exist.
-
 | Order | Issue | Criteria | Release |
 |---|---|---|---|
-| 1 | Move the local store and sync loop to a shared package | V2-AC1, AC2 | `chrome-extension` patch |
-| 2 | Mobile app skeleton and Android share intent, offline save | V2-AC3 to AC11 | `mobile-v0.1.0` (Android APK) |
-| 3 | iOS Share Extension with an App Group inbox | V2-AC12 to AC14 | `mobile-v0.2.0` (adds the iOS simulator build) |
-| 4 | Paste a token and sync | V2-AC15 to AC17 | `mobile-v0.3.0` |
-| 5 | TestFlight and the Play internal testing track | V2-AC18 | `mobile-v1.0.0` |
-| 6 | GitHub sign-in on the phone | to be specified | server and mobile |
+| 1 | [#17](https://github.com/NakamaDevs/atode/issues/17) Move the local store and sync loop to a shared package | V2-AC1, AC2 | `chrome-extension` patch |
+| 2 | [#18](https://github.com/NakamaDevs/atode/issues/18) Mobile app skeleton and Android share intent, offline save | V2-AC3 to AC11 | `mobile-v0.1.0` (Android APK) |
+| 3 | [#19](https://github.com/NakamaDevs/atode/issues/19) iOS Share Extension with an App Group inbox | V2-AC12 to AC14 | `mobile-v0.2.0` (adds the iOS simulator build) |
+| 4 | [#20](https://github.com/NakamaDevs/atode/issues/20) Paste a token and sync | V2-AC15 to AC17 | `mobile-v0.3.0` |
+| 5 | [#21](https://github.com/NakamaDevs/atode/issues/21) TestFlight and the Play internal testing track | V2-AC18 | `mobile-v1.0.0` |
+| 6 | [#22](https://github.com/NakamaDevs/atode/issues/22) GitHub sign-in on the phone | to be specified | server and mobile |
