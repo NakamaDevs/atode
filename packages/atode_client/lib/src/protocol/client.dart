@@ -22,8 +22,10 @@ import 'package:atode_client/src/protocol/accounts/new_client_token.dart'
 import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i6;
 import 'package:atode_client/src/protocol/links/link_data.dart' as _i7;
 import 'package:atode_client/src/protocol/links/link_page.dart' as _i8;
+import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i9;
+import 'package:atode_client/src/protocol/links/change_page.dart' as _i10;
 
-import 'protocol.dart' as _i9;
+import 'protocol.dart' as _i11;
 
 /// The web app's view of the signed-in account (M8-AC13 to AC16).
 ///
@@ -97,6 +99,21 @@ class EndpointLink extends _i1.EndpointRef {
         'cursor': cursor,
         'limit': limit,
       });
+
+  /// Merges [states] into the stored links and returns the merged state of
+  /// each, in request order (M11).
+  _i2.Future<List<_i9.LinkStateData>> update(List<_i9.LinkStateData> states) =>
+      caller.callServerEndpoint<List<_i9.LinkStateData>>('link', 'update', {
+        'states': states,
+      });
+
+  /// Returns the states that changed after [cursor], tombstones included,
+  /// in change order, at most [limit] (M11).
+  _i2.Future<_i10.ChangePage> changes(String? cursor, int limit) =>
+      caller.callServerEndpoint<_i10.ChangePage>('link', 'changes', {
+        'cursor': cursor,
+        'limit': limit,
+      });
 }
 
 class Client extends _i1.ServerpodClientShared {
@@ -114,7 +131,7 @@ class Client extends _i1.ServerpodClientShared {
     bool? disconnectStreamsOnLostInternetConnection,
   }) : super(
          host,
-         _i9.Protocol(),
+         _i11.Protocol(),
          securityContext: securityContext,
          streamingConnectionTimeout: streamingConnectionTimeout,
          connectionTimeout: connectionTimeout,

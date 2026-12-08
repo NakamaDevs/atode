@@ -20,7 +20,7 @@ import 'package:atode_server/src/generated/protocol.dart' as _i4;
 
 /// A stored link: one row for each account and duplicate key (normalized
 /// url).
-/// The id is the server's change sequence for the list feed.
+/// Every write gives the row a new changeSeq, its place in the feed (M11).
 abstract class LinkRow
     implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
   LinkRow._({
@@ -34,6 +34,12 @@ abstract class LinkRow
     this.readAt,
     this.archivedAt,
     required this.source,
+    required this.readChangedAt,
+    required this.archivedChangedAt,
+    required this.tagsChangedAt,
+    required this.favoriteChangedAt,
+    this.deletedAt,
+    required this.changeSeq,
     required this.accountId,
     this.account,
     required this.clientId,
@@ -51,6 +57,12 @@ abstract class LinkRow
     DateTime? readAt,
     DateTime? archivedAt,
     required String source,
+    required DateTime readChangedAt,
+    required DateTime archivedChangedAt,
+    required DateTime tagsChangedAt,
+    required DateTime favoriteChangedAt,
+    DateTime? deletedAt,
+    required int changeSeq,
     required _i1.UuidValue accountId,
     _i2.AccountRow? account,
     required _i1.UuidValue clientId,
@@ -73,6 +85,22 @@ abstract class LinkRow
           ? null
           : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['archivedAt']),
       source: jsonSerialization['source'] as String,
+      readChangedAt: _i1.DateTimeJsonExtension.fromJson(
+        jsonSerialization['readChangedAt'],
+      ),
+      archivedChangedAt: _i1.DateTimeJsonExtension.fromJson(
+        jsonSerialization['archivedChangedAt'],
+      ),
+      tagsChangedAt: _i1.DateTimeJsonExtension.fromJson(
+        jsonSerialization['tagsChangedAt'],
+      ),
+      favoriteChangedAt: _i1.DateTimeJsonExtension.fromJson(
+        jsonSerialization['favoriteChangedAt'],
+      ),
+      deletedAt: jsonSerialization['deletedAt'] == null
+          ? null
+          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['deletedAt']),
+      changeSeq: jsonSerialization['changeSeq'] as int,
       accountId: _i1.UuidValueJsonExtension.fromJson(
         jsonSerialization['accountId'],
       ),
@@ -117,6 +145,24 @@ abstract class LinkRow
 
   String source;
 
+  /// When readAt last changed (M11).
+  DateTime readChangedAt;
+
+  /// When archivedAt last changed (M11).
+  DateTime archivedChangedAt;
+
+  /// When tags last changed (M11).
+  DateTime tagsChangedAt;
+
+  /// When favorite last changed (M11).
+  DateTime favoriteChangedAt;
+
+  /// When the link was deleted, or null. A deleted row is a tombstone (M11).
+  DateTime? deletedAt;
+
+  /// The row's position in the change feed, from link_id_seq (M11).
+  int changeSeq;
+
   _i1.UuidValue accountId;
 
   /// Whose list the link is in (M8).
@@ -144,6 +190,12 @@ abstract class LinkRow
     DateTime? readAt,
     DateTime? archivedAt,
     String? source,
+    DateTime? readChangedAt,
+    DateTime? archivedChangedAt,
+    DateTime? tagsChangedAt,
+    DateTime? favoriteChangedAt,
+    DateTime? deletedAt,
+    int? changeSeq,
     _i1.UuidValue? accountId,
     _i2.AccountRow? account,
     _i1.UuidValue? clientId,
@@ -163,6 +215,12 @@ abstract class LinkRow
       if (readAt != null) 'readAt': readAt?.toJson(),
       if (archivedAt != null) 'archivedAt': archivedAt?.toJson(),
       'source': source,
+      'readChangedAt': readChangedAt.toJson(),
+      'archivedChangedAt': archivedChangedAt.toJson(),
+      'tagsChangedAt': tagsChangedAt.toJson(),
+      'favoriteChangedAt': favoriteChangedAt.toJson(),
+      if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
+      'changeSeq': changeSeq,
       'accountId': accountId.toJson(),
       if (account != null) 'account': account?.toJson(),
       'clientId': clientId.toJson(),
@@ -222,6 +280,12 @@ class _LinkRowImpl extends LinkRow {
     DateTime? readAt,
     DateTime? archivedAt,
     required String source,
+    required DateTime readChangedAt,
+    required DateTime archivedChangedAt,
+    required DateTime tagsChangedAt,
+    required DateTime favoriteChangedAt,
+    DateTime? deletedAt,
+    required int changeSeq,
     required _i1.UuidValue accountId,
     _i2.AccountRow? account,
     required _i1.UuidValue clientId,
@@ -237,6 +301,12 @@ class _LinkRowImpl extends LinkRow {
          readAt: readAt,
          archivedAt: archivedAt,
          source: source,
+         readChangedAt: readChangedAt,
+         archivedChangedAt: archivedChangedAt,
+         tagsChangedAt: tagsChangedAt,
+         favoriteChangedAt: favoriteChangedAt,
+         deletedAt: deletedAt,
+         changeSeq: changeSeq,
          accountId: accountId,
          account: account,
          clientId: clientId,
@@ -258,6 +328,12 @@ class _LinkRowImpl extends LinkRow {
     Object? readAt = _Undefined,
     Object? archivedAt = _Undefined,
     String? source,
+    DateTime? readChangedAt,
+    DateTime? archivedChangedAt,
+    DateTime? tagsChangedAt,
+    DateTime? favoriteChangedAt,
+    Object? deletedAt = _Undefined,
+    int? changeSeq,
     _i1.UuidValue? accountId,
     Object? account = _Undefined,
     _i1.UuidValue? clientId,
@@ -274,6 +350,12 @@ class _LinkRowImpl extends LinkRow {
       readAt: readAt is DateTime? ? readAt : this.readAt,
       archivedAt: archivedAt is DateTime? ? archivedAt : this.archivedAt,
       source: source ?? this.source,
+      readChangedAt: readChangedAt ?? this.readChangedAt,
+      archivedChangedAt: archivedChangedAt ?? this.archivedChangedAt,
+      tagsChangedAt: tagsChangedAt ?? this.tagsChangedAt,
+      favoriteChangedAt: favoriteChangedAt ?? this.favoriteChangedAt,
+      deletedAt: deletedAt is DateTime? ? deletedAt : this.deletedAt,
+      changeSeq: changeSeq ?? this.changeSeq,
       accountId: accountId ?? this.accountId,
       account: account is _i2.AccountRow? ? account : this.account?.copyWith(),
       clientId: clientId ?? this.clientId,
@@ -312,6 +394,24 @@ class LinkRowUpdateTable extends _i1.UpdateTable<LinkRowTable> {
   _i1.ColumnValue<String, String> source(String value) =>
       _i1.ColumnValue(table.source, value);
 
+  _i1.ColumnValue<DateTime, DateTime> readChangedAt(DateTime value) =>
+      _i1.ColumnValue(table.readChangedAt, value);
+
+  _i1.ColumnValue<DateTime, DateTime> archivedChangedAt(DateTime value) =>
+      _i1.ColumnValue(table.archivedChangedAt, value);
+
+  _i1.ColumnValue<DateTime, DateTime> tagsChangedAt(DateTime value) =>
+      _i1.ColumnValue(table.tagsChangedAt, value);
+
+  _i1.ColumnValue<DateTime, DateTime> favoriteChangedAt(DateTime value) =>
+      _i1.ColumnValue(table.favoriteChangedAt, value);
+
+  _i1.ColumnValue<DateTime, DateTime> deletedAt(DateTime? value) =>
+      _i1.ColumnValue(table.deletedAt, value);
+
+  _i1.ColumnValue<int, int> changeSeq(int value) =>
+      _i1.ColumnValue(table.changeSeq, value);
+
   _i1.ColumnValue<_i1.UuidValue, _i1.UuidValue> accountId(
     _i1.UuidValue value,
   ) => _i1.ColumnValue(table.accountId, value);
@@ -332,6 +432,12 @@ class LinkRowTable extends _i1.Table<int?> {
     readAt = _i1.ColumnDateTime('readAt', this);
     archivedAt = _i1.ColumnDateTime('archivedAt', this);
     source = _i1.ColumnString('source', this);
+    readChangedAt = _i1.ColumnDateTime('readChangedAt', this);
+    archivedChangedAt = _i1.ColumnDateTime('archivedChangedAt', this);
+    tagsChangedAt = _i1.ColumnDateTime('tagsChangedAt', this);
+    favoriteChangedAt = _i1.ColumnDateTime('favoriteChangedAt', this);
+    deletedAt = _i1.ColumnDateTime('deletedAt', this);
+    changeSeq = _i1.ColumnInt('changeSeq', this);
     accountId = _i1.ColumnUuid('accountId', this);
     clientId = _i1.ColumnUuid('clientId', this);
   }
@@ -355,6 +461,24 @@ class LinkRowTable extends _i1.Table<int?> {
   late final _i1.ColumnDateTime archivedAt;
 
   late final _i1.ColumnString source;
+
+  /// When readAt last changed (M11).
+  late final _i1.ColumnDateTime readChangedAt;
+
+  /// When archivedAt last changed (M11).
+  late final _i1.ColumnDateTime archivedChangedAt;
+
+  /// When tags last changed (M11).
+  late final _i1.ColumnDateTime tagsChangedAt;
+
+  /// When favorite last changed (M11).
+  late final _i1.ColumnDateTime favoriteChangedAt;
+
+  /// When the link was deleted, or null. A deleted row is a tombstone (M11).
+  late final _i1.ColumnDateTime deletedAt;
+
+  /// The row's position in the change feed, from link_id_seq (M11).
+  late final _i1.ColumnInt changeSeq;
 
   late final _i1.ColumnUuid accountId;
 
@@ -404,6 +528,12 @@ class LinkRowTable extends _i1.Table<int?> {
     readAt,
     archivedAt,
     source,
+    readChangedAt,
+    archivedChangedAt,
+    tagsChangedAt,
+    favoriteChangedAt,
+    deletedAt,
+    changeSeq,
     accountId,
     clientId,
   ];

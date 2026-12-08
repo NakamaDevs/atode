@@ -1,6 +1,6 @@
 ### A stored link: one row for each account and duplicate key (normalized
 ### url).
-### The id is the server's change sequence for the list feed.
+### Every write gives the row a new changeSeq, its place in the feed (M11).
 class: LinkRow
 serverOnly: true
 table: link
@@ -14,6 +14,18 @@ fields:
   readAt: DateTime?
   archivedAt: DateTime?
   source: String
+  ### When readAt last changed (M11).
+  readChangedAt: DateTime
+  ### When archivedAt last changed (M11).
+  archivedChangedAt: DateTime
+  ### When tags last changed (M11).
+  tagsChangedAt: DateTime
+  ### When favorite last changed (M11).
+  favoriteChangedAt: DateTime
+  ### When the link was deleted, or null. A deleted row is a tombstone (M11).
+  deletedAt: DateTime?
+  ### The row's position in the change feed, from link_id_seq (M11).
+  changeSeq: int
   ### Whose list the link is in (M8).
   account: AccountRow?, relation(onDelete=Restrict)
   ### Which client saved the link (M8).
@@ -22,3 +34,5 @@ indexes:
   link_account_normalized_url_idx:
     fields: accountId, normalizedUrl
     unique: true
+  link_account_change_seq_idx:
+    fields: accountId, changeSeq

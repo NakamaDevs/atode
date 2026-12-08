@@ -9,6 +9,9 @@ import 'package:test/test.dart';
 /// The migrations of M7 (server-v0.1.0), in order.
 const _m7 = ['20261207100523332', '20261207101553399'];
 
+/// The migration of M8 (accounts and tokens).
+const _m8 = '20261207180723742';
+
 const _database = 'atode_migration_test';
 
 Endpoint _endpoint(String database) => Endpoint(
@@ -118,4 +121,72 @@ void main() {
       );
     },
   );
+
+  test('M11-AC4: the M11 migration keeps M8 links and their cursors', () async {
+    await db.execute('DROP SCHEMA public CASCADE');
+    await db.execute('CREATE SCHEMA public');
+    for (final migration in [..._m7, _m8]) {
+      await _run(db, migration);
+    }
+    await db.execute(
+      "INSERT INTO account (id, \"createdAt\") VALUES "
+      "('00000000-0000-4000-8000-0000000000aa', now())",
+    );
+    await db.execute(
+      "INSERT INTO client (id, \"accountId\", label, \"createdAt\") VALUES "
+      "('00000000-0000-4000-8000-0000000000bb', "
+      "'00000000-0000-4000-8000-0000000000aa', 'c', now())",
+    );
+    for (final path in ['a', 'b', 'c']) {
+      await db.execute(
+        Sql.named(
+          'INSERT INTO link (url, "normalizedUrl", title, "savedAt", tags, '
+          'favorite, source, "accountId", "clientId") VALUES (@url, @url, '
+          '@url, @saved, \'[]\', false, \'chromeExtension\', '
+          '\'00000000-0000-4000-8000-0000000000aa\', '
+          '\'00000000-0000-4000-8000-0000000000bb\')',
+        ),
+        parameters: {
+          'url': 'https://example.com/$path',
+          'saved': DateTime.utc(2026, 12, 7, path.codeUnitAt(0) - 96),
+        },
+      );
+    }
+    final ids = [
+      for (final row in await db.execute('SELECT id FROM link ORDER BY id'))
+        row[0]! as int,
+    ];
+
+    final later = _migrationsAfterM7();
+    for (final migration in later.sublist(later.indexOf(_m8) + 1)) {
+      await _run(db, migration);
+    }
+
+    final rows = await db.execute(
+      'SELECT id, "changeSeq", "savedAt", "readChangedAt", '
+      '"archivedChangedAt", "tagsChangedAt", "favoriteChangedAt", '
+      '"deletedAt" FROM link ORDER BY id',
+    );
+    expect(rows, hasLength(3));
+    for (final row in rows) {
+      expect(row[1], row[0], reason: 'changeSeq starts at id');
+      for (final clock in row.sublist(3, 7)) {
+        expect(clock, row[2], reason: 'every clock starts at savedAt');
+      }
+      expect(row[7], isNull);
+    }
+    // An M8 cursor after the first link still lists the other two.
+    final after = await db.execute(
+      Sql.named(
+        'SELECT id FROM link WHERE "changeSeq" > @cursor ORDER BY "changeSeq"',
+      ),
+      parameters: {'cursor': ids.first},
+    );
+    expect([for (final row in after) row[0]], ids.sublist(1));
+    final index = await db.execute(
+      "SELECT indexdef FROM pg_indexes WHERE indexname = "
+      "'link_account_change_seq_idx'",
+    );
+    expect(index.single.single, contains('"accountId", "changeSeq"'));
+  });
 }

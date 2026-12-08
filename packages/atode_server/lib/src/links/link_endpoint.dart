@@ -69,6 +69,18 @@ class LinkEndpoint extends Endpoint {
       hasMore: rows.length > limit,
     );
   }
+
+  /// Merges [states] into the stored links and returns the merged state of
+  /// each, in request order (M11).
+  Future<List<LinkStateData>> update(
+    Session session,
+    List<LinkStateData> states,
+  ) => throw UnimplementedError();
+
+  /// Returns the states that changed after [cursor], tombstones included,
+  /// in change order, at most [limit] (M11).
+  Future<ChangePage> changes(Session session, String? cursor, int limit) =>
+      throw UnimplementedError();
 }
 
 /// The store of the account and client that the authentication handler

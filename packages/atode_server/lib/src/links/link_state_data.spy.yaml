@@ -1,0 +1,11 @@
+### The sync state of a link on the wire (M11): the link, the time of the
+### last change of each field that can change, and the delete time.
+class: LinkStateData
+fields:
+  link: LinkData
+  readChangedAt: DateTime
+  archivedChangedAt: DateTime
+  tagsChangedAt: DateTime
+  favoriteChangedAt: DateTime
+  ### When the link was deleted, or null for a live link.
+  deletedAt: DateTime?

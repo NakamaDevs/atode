@@ -1,4 +1,5 @@
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_sync/atode_sync.dart' show LinkState;
 
 import 'package:serverpod/serverpod.dart' show UuidValue;
 
@@ -32,6 +33,12 @@ extension LinkToData on Link {
         readAt: readAt,
         archivedAt: archivedAt,
         source: source.name,
+        // Not built yet (M11): the store sets the real clocks and position.
+        readChangedAt: savedAt,
+        archivedChangedAt: savedAt,
+        tagsChangedAt: savedAt,
+        favoriteChangedAt: savedAt,
+        changeSeq: 0,
         accountId: accountId,
         clientId: clientId,
       );
@@ -99,5 +106,38 @@ Link _link({
     );
   } on ArgumentError catch (error) {
     throw FormatException('Invalid link: ${error.message}');
+  }
+}
+
+/// Converts a sync [LinkState] to the wire type (M11).
+extension LinkStateToData on LinkState {
+  LinkStateData toData() => LinkStateData(
+    link: link.toData(),
+    readChangedAt: readChangedAt,
+    archivedChangedAt: archivedChangedAt,
+    tagsChangedAt: tagsChangedAt,
+    favoriteChangedAt: favoriteChangedAt,
+    deletedAt: deletedAt,
+  );
+}
+
+/// Builds the sync [LinkState] from the wire type (M11).
+extension LinkStateDataToState on LinkStateData {
+  /// Throws [FormatException] when atode_core rejects the link, or a clock
+  /// or `deletedAt` is before the link's `savedAt`.
+  LinkState toState() {
+    final parsed = link.toLink();
+    try {
+      return LinkState(
+        link: parsed,
+        readChangedAt: readChangedAt,
+        archivedChangedAt: archivedChangedAt,
+        tagsChangedAt: tagsChangedAt,
+        favoriteChangedAt: favoriteChangedAt,
+        deletedAt: deletedAt,
+      );
+    } on ArgumentError catch (error) {
+      throw FormatException('Invalid link state: ${error.message}');
+    }
   }
 }

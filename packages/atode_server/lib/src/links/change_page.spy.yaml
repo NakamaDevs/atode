@@ -1,0 +1,8 @@
+### One page of the change feed (M11), in change order, tombstones included.
+class: ChangePage
+fields:
+  states: List<LinkStateData>
+  ### Pass it to the next changes or list call. It is opaque to clients.
+  cursor: String
+  ### Whether more changes follow at once.
+  hasMore: bool

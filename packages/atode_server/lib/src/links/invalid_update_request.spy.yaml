@@ -1,0 +1,4 @@
+### An update call the server refuses. It changed none of its links.
+exception: InvalidUpdateRequest
+fields:
+  message: String

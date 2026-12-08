@@ -85,15 +85,15 @@ links, and then applies M11.
 
 ### `update`
 
-`update` takes a list of link states (`LinkState`: the link, its four clocks,
-and `deletedAt`) and returns the merged state for each, in request order.
+`update` takes a list of link states (`LinkStateData`: the link, its four
+clocks, and `deletedAt`) and returns the merged state for each, in request order.
 It takes at most 100 states, like `save`.
 
 **M11-AC5.** Given a stored link, when a client calls `update` with a state
 that has a later clock for a field, then the stored row takes that field and
 its clock, gets a new `changeSeq`, and the result holds the merged state.
 A state that changes nothing leaves the row and its `changeSeq` as they are.
-Proof: test over HTTP.
+Proof: test.
 
 **M11-AC6.** Given no stored link for a key, when `update` gets a state for
 it, then the server stores the state as it is, also a tombstone, and returns
@@ -113,7 +113,7 @@ cannot win every later merge. Proof: test.
 
 **M11-AC9.** Given two accounts, when one account's client sends `update` for a
 normalized url that the other account also has, then only the first account's
-row changes. Proof: test over HTTP.
+row changes. Proof: test.
 
 ### `changes`
 
@@ -128,7 +128,7 @@ test.
 **M11-AC11.** Given a client that deleted a link, when another client pulls
 `changes` from no cursor (a reset), then it gets the tombstone, not the live
 link. When that client then sends `update` with its old live state (saved
-before the delete), the link stays deleted. Proof: test over HTTP, and E2E.
+before the delete), the link stays deleted. Proof: test, and E2E.
 
 ### `list` and `save` stay compatible
 
@@ -224,16 +224,16 @@ The link API stays backward compatible. What changes for a client of it:
   returns deleted links, but it cannot tell you that one was deleted. To
   show deletes, use `changes`.
 - `changes(cursor, limit)` returns `ChangePage` with `states`
-  (`List<LinkState>`), `cursor`, and `hasMore`. A `LinkState` has `link`
+  (`List<LinkStateData>`), `cursor`, and `hasMore`. A `LinkStateData` has `link`
   (`LinkData`), `readChangedAt`, `archivedChangedAt`, `tagsChangedAt`,
   `favoriteChangedAt`, and `deletedAt` (null for a live link). The cursor
   works with `list` too.
-- `update(states)` writes changes and deletes. Send the full `LinkState`,
+- `update(states)` writes changes and deletes. Send the full `LinkStateData`,
   with a new clock (now, in UTC) on each field you changed and the old
   clock on the others. To delete, set `deletedAt` to now. Use the merged
   states that it returns.
-- The merge function is `mergeLinkStates` in `atode_sync`. Use it rather
-  than writing your own rule.
+- The merge function is `mergeLinkStates` in `atode_sync`, on its
+  `LinkState` type. Use it rather than writing your own rule.
 - The link endpoint still takes a bearer token. If the web app reads links
   with its session cookie, call the same `PostgresLinkStore` methods that
   `update` and `changes` use.

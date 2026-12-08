@@ -22,16 +22,20 @@ import 'accounts/client_row.dart' as _i7;
 import 'accounts/invalid_client_request.dart' as _i8;
 import 'accounts/new_client_token.dart' as _i9;
 import 'accounts/web_session_row.dart' as _i10;
-import 'links/invalid_list_request.dart' as _i11;
-import 'links/invalid_save_request.dart' as _i12;
-import 'links/link_data.dart' as _i13;
-import 'links/link_page.dart' as _i14;
-import 'links/link_row.dart' as _i15;
-import 'links/save_outcome.dart' as _i16;
+import 'links/change_page.dart' as _i11;
+import 'links/invalid_list_request.dart' as _i12;
+import 'links/invalid_save_request.dart' as _i13;
+import 'links/invalid_update_request.dart' as _i14;
+import 'links/link_data.dart' as _i15;
+import 'links/link_page.dart' as _i16;
+import 'links/link_row.dart' as _i17;
+import 'links/link_state_data.dart' as _i18;
+import 'links/save_outcome.dart' as _i19;
 
-import 'package:atode_server/src/generated/accounts/client_info.dart' as _i17;
-import 'package:atode_server/src/generated/links/save_outcome.dart' as _i18;
-import 'package:atode_server/src/generated/links/link_data.dart' as _i19;
+import 'package:atode_server/src/generated/accounts/client_info.dart' as _i20;
+import 'package:atode_server/src/generated/links/save_outcome.dart' as _i21;
+import 'package:atode_server/src/generated/links/link_data.dart' as _i22;
+import 'package:atode_server/src/generated/links/link_state_data.dart' as _i23;
 
 export 'accounts/account_info.dart';
 export 'accounts/account_row.dart';
@@ -41,11 +45,14 @@ export 'accounts/client_row.dart';
 export 'accounts/invalid_client_request.dart';
 export 'accounts/new_client_token.dart';
 export 'accounts/web_session_row.dart';
+export 'links/change_page.dart';
 export 'links/invalid_list_request.dart';
 export 'links/invalid_save_request.dart';
+export 'links/invalid_update_request.dart';
 export 'links/link_data.dart';
 export 'links/link_page.dart';
 export 'links/link_row.dart';
+export 'links/link_state_data.dart';
 export 'links/save_outcome.dart';
 
 class Protocol extends _i1.SerializationManagerServer {
@@ -366,6 +373,42 @@ class Protocol extends _i1.SerializationManagerServer {
           dartType: 'String',
         ),
         _i2.ColumnDefinition(
+          name: 'readChangedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'archivedChangedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'tagsChangedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'favoriteChangedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'deletedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'changeSeq',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _i2.ColumnDefinition(
           name: 'accountId',
           columnType: _i2.ColumnType.uuid,
           isNullable: false,
@@ -429,6 +472,23 @@ class Protocol extends _i1.SerializationManagerServer {
           ],
           type: 'btree',
           isUnique: true,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'link_account_change_seq_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'changeSeq',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
           isPrimary: false,
         ),
       ],
@@ -565,23 +625,32 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i10.WebSessionRow) {
       return _i10.WebSessionRow.fromJson(data) as T;
     }
-    if (t == _i11.InvalidListRequest) {
-      return _i11.InvalidListRequest.fromJson(data) as T;
+    if (t == _i11.ChangePage) {
+      return _i11.ChangePage.fromJson(data) as T;
     }
-    if (t == _i12.InvalidSaveRequest) {
-      return _i12.InvalidSaveRequest.fromJson(data) as T;
+    if (t == _i12.InvalidListRequest) {
+      return _i12.InvalidListRequest.fromJson(data) as T;
     }
-    if (t == _i13.LinkData) {
-      return _i13.LinkData.fromJson(data) as T;
+    if (t == _i13.InvalidSaveRequest) {
+      return _i13.InvalidSaveRequest.fromJson(data) as T;
     }
-    if (t == _i14.LinkPage) {
-      return _i14.LinkPage.fromJson(data) as T;
+    if (t == _i14.InvalidUpdateRequest) {
+      return _i14.InvalidUpdateRequest.fromJson(data) as T;
     }
-    if (t == _i15.LinkRow) {
-      return _i15.LinkRow.fromJson(data) as T;
+    if (t == _i15.LinkData) {
+      return _i15.LinkData.fromJson(data) as T;
     }
-    if (t == _i16.SaveOutcome) {
-      return _i16.SaveOutcome.fromJson(data) as T;
+    if (t == _i16.LinkPage) {
+      return _i16.LinkPage.fromJson(data) as T;
+    }
+    if (t == _i17.LinkRow) {
+      return _i17.LinkRow.fromJson(data) as T;
+    }
+    if (t == _i18.LinkStateData) {
+      return _i18.LinkStateData.fromJson(data) as T;
+    }
+    if (t == _i19.SaveOutcome) {
+      return _i19.SaveOutcome.fromJson(data) as T;
     }
     if (t == _i1.getType<_i3.AccountInfo?>()) {
       return (data != null ? _i3.AccountInfo.fromJson(data) : null) as T;
@@ -608,45 +677,67 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i1.getType<_i10.WebSessionRow?>()) {
       return (data != null ? _i10.WebSessionRow.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i11.InvalidListRequest?>()) {
-      return (data != null ? _i11.InvalidListRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i11.ChangePage?>()) {
+      return (data != null ? _i11.ChangePage.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i12.InvalidListRequest?>()) {
+      return (data != null ? _i12.InvalidListRequest.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i12.InvalidSaveRequest?>()) {
-      return (data != null ? _i12.InvalidSaveRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i13.InvalidSaveRequest?>()) {
+      return (data != null ? _i13.InvalidSaveRequest.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i13.LinkData?>()) {
-      return (data != null ? _i13.LinkData.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i14.InvalidUpdateRequest?>()) {
+      return (data != null ? _i14.InvalidUpdateRequest.fromJson(data) : null)
+          as T;
     }
-    if (t == _i1.getType<_i14.LinkPage?>()) {
-      return (data != null ? _i14.LinkPage.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i15.LinkData?>()) {
+      return (data != null ? _i15.LinkData.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i15.LinkRow?>()) {
-      return (data != null ? _i15.LinkRow.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i16.LinkPage?>()) {
+      return (data != null ? _i16.LinkPage.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i16.SaveOutcome?>()) {
-      return (data != null ? _i16.SaveOutcome.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i17.LinkRow?>()) {
+      return (data != null ? _i17.LinkRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i18.LinkStateData?>()) {
+      return (data != null ? _i18.LinkStateData.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i19.SaveOutcome?>()) {
+      return (data != null ? _i19.SaveOutcome.fromJson(data) : null) as T;
+    }
+    if (t == List<_i18.LinkStateData>) {
+      return (data as List)
+              .map((e) => deserialize<_i18.LinkStateData>(e))
+              .toList()
+          as T;
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
-    if (t == List<_i13.LinkData>) {
-      return (data as List).map((e) => deserialize<_i13.LinkData>(e)).toList()
+    if (t == List<_i15.LinkData>) {
+      return (data as List).map((e) => deserialize<_i15.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i17.ClientInfo>) {
-      return (data as List).map((e) => deserialize<_i17.ClientInfo>(e)).toList()
+    if (t == List<_i20.ClientInfo>) {
+      return (data as List).map((e) => deserialize<_i20.ClientInfo>(e)).toList()
           as T;
     }
-    if (t == List<_i18.SaveOutcome>) {
+    if (t == List<_i21.SaveOutcome>) {
       return (data as List)
-              .map((e) => deserialize<_i18.SaveOutcome>(e))
+              .map((e) => deserialize<_i21.SaveOutcome>(e))
               .toList()
           as T;
     }
-    if (t == List<_i19.LinkData>) {
-      return (data as List).map((e) => deserialize<_i19.LinkData>(e)).toList()
+    if (t == List<_i22.LinkData>) {
+      return (data as List).map((e) => deserialize<_i22.LinkData>(e)).toList()
+          as T;
+    }
+    if (t == List<_i23.LinkStateData>) {
+      return (data as List)
+              .map((e) => deserialize<_i23.LinkStateData>(e))
+              .toList()
           as T;
     }
     try {
@@ -665,12 +756,15 @@ class Protocol extends _i1.SerializationManagerServer {
       _i8.InvalidClientRequest => 'InvalidClientRequest',
       _i9.NewClientToken => 'NewClientToken',
       _i10.WebSessionRow => 'WebSessionRow',
-      _i11.InvalidListRequest => 'InvalidListRequest',
-      _i12.InvalidSaveRequest => 'InvalidSaveRequest',
-      _i13.LinkData => 'LinkData',
-      _i14.LinkPage => 'LinkPage',
-      _i15.LinkRow => 'LinkRow',
-      _i16.SaveOutcome => 'SaveOutcome',
+      _i11.ChangePage => 'ChangePage',
+      _i12.InvalidListRequest => 'InvalidListRequest',
+      _i13.InvalidSaveRequest => 'InvalidSaveRequest',
+      _i14.InvalidUpdateRequest => 'InvalidUpdateRequest',
+      _i15.LinkData => 'LinkData',
+      _i16.LinkPage => 'LinkPage',
+      _i17.LinkRow => 'LinkRow',
+      _i18.LinkStateData => 'LinkStateData',
+      _i19.SaveOutcome => 'SaveOutcome',
       _ => null,
     };
   }
@@ -701,17 +795,23 @@ class Protocol extends _i1.SerializationManagerServer {
         return 'NewClientToken';
       case _i10.WebSessionRow():
         return 'WebSessionRow';
-      case _i11.InvalidListRequest():
+      case _i11.ChangePage():
+        return 'ChangePage';
+      case _i12.InvalidListRequest():
         return 'InvalidListRequest';
-      case _i12.InvalidSaveRequest():
+      case _i13.InvalidSaveRequest():
         return 'InvalidSaveRequest';
-      case _i13.LinkData():
+      case _i14.InvalidUpdateRequest():
+        return 'InvalidUpdateRequest';
+      case _i15.LinkData():
         return 'LinkData';
-      case _i14.LinkPage():
+      case _i16.LinkPage():
         return 'LinkPage';
-      case _i15.LinkRow():
+      case _i17.LinkRow():
         return 'LinkRow';
-      case _i16.SaveOutcome():
+      case _i18.LinkStateData():
+        return 'LinkStateData';
+      case _i19.SaveOutcome():
         return 'SaveOutcome';
     }
     className = _i2.Protocol().getClassNameForObject(data);
@@ -751,23 +851,32 @@ class Protocol extends _i1.SerializationManagerServer {
     if (dataClassName == 'WebSessionRow') {
       return deserialize<_i10.WebSessionRow>(data['data']);
     }
+    if (dataClassName == 'ChangePage') {
+      return deserialize<_i11.ChangePage>(data['data']);
+    }
     if (dataClassName == 'InvalidListRequest') {
-      return deserialize<_i11.InvalidListRequest>(data['data']);
+      return deserialize<_i12.InvalidListRequest>(data['data']);
     }
     if (dataClassName == 'InvalidSaveRequest') {
-      return deserialize<_i12.InvalidSaveRequest>(data['data']);
+      return deserialize<_i13.InvalidSaveRequest>(data['data']);
+    }
+    if (dataClassName == 'InvalidUpdateRequest') {
+      return deserialize<_i14.InvalidUpdateRequest>(data['data']);
     }
     if (dataClassName == 'LinkData') {
-      return deserialize<_i13.LinkData>(data['data']);
+      return deserialize<_i15.LinkData>(data['data']);
     }
     if (dataClassName == 'LinkPage') {
-      return deserialize<_i14.LinkPage>(data['data']);
+      return deserialize<_i16.LinkPage>(data['data']);
     }
     if (dataClassName == 'LinkRow') {
-      return deserialize<_i15.LinkRow>(data['data']);
+      return deserialize<_i17.LinkRow>(data['data']);
+    }
+    if (dataClassName == 'LinkStateData') {
+      return deserialize<_i18.LinkStateData>(data['data']);
     }
     if (dataClassName == 'SaveOutcome') {
-      return deserialize<_i16.SaveOutcome>(data['data']);
+      return deserialize<_i19.SaveOutcome>(data['data']);
     }
     if (dataClassName.startsWith('serverpod.')) {
       data['className'] = dataClassName.substring(10);
@@ -793,8 +902,8 @@ class Protocol extends _i1.SerializationManagerServer {
         return _i7.ClientRow.t;
       case _i10.WebSessionRow:
         return _i10.WebSessionRow.t;
-      case _i15.LinkRow:
-        return _i15.LinkRow.t;
+      case _i17.LinkRow:
+        return _i17.LinkRow.t;
     }
     return null;
   }

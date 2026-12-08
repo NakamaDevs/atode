@@ -17,6 +17,7 @@ import '../accounts/account_endpoint.dart' as _i2;
 import '../links/link_endpoint.dart' as _i3;
 
 import 'package:atode_server/src/generated/links/link_data.dart' as _i4;
+import 'package:atode_server/src/generated/links/link_state_data.dart' as _i5;
 
 class Endpoints extends _i1.EndpointDispatch {
   @override
@@ -131,6 +132,42 @@ class Endpoints extends _i1.EndpointDispatch {
           },
           call: (_i1.Session session, Map<String, dynamic> params) async =>
               (endpoints['link'] as _i3.LinkEndpoint).list(
+                session,
+                params['cursor'],
+                params['limit'],
+              ),
+        ),
+        'update': _i1.MethodConnector(
+          name: 'update',
+          params: {
+            'states': _i1.ParameterDescription(
+              name: 'states',
+              type: _i1.getType<List<_i5.LinkStateData>>(),
+              nullable: false,
+            ),
+          },
+          call: (_i1.Session session, Map<String, dynamic> params) async =>
+              (endpoints['link'] as _i3.LinkEndpoint).update(
+                session,
+                params['states'],
+              ),
+        ),
+        'changes': _i1.MethodConnector(
+          name: 'changes',
+          params: {
+            'cursor': _i1.ParameterDescription(
+              name: 'cursor',
+              type: _i1.getType<String?>(),
+              nullable: true,
+            ),
+            'limit': _i1.ParameterDescription(
+              name: 'limit',
+              type: _i1.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call: (_i1.Session session, Map<String, dynamic> params) async =>
+              (endpoints['link'] as _i3.LinkEndpoint).changes(
                 session,
                 params['cursor'],
                 params['limit'],
