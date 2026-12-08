@@ -7,8 +7,15 @@ deleted links. They are in the changelog lines above. No deployed scenario
 checks M11 yet. The deployed E2E below passed with the M11 code in, but it
 does not call `link.update` or `link.changes`.
 
-Deployed `0.3.0-1c97beeeb674` to https://atode-hdd.exe.xyz on 2026-12-08 at
-about 08:47 UTC (GitHub deployment 8373299486). See `deploy-output.txt`. The
+It also ships #12's server changes: the server serves the web app from
+`ATODE_WEB_DIR` with a strict CSP, `account.recentLinks`, and
+`POST /auth/sign-out`. They are in the changelog lines above too. Only the
+smoke and the deployed E2E below ran with them in. No deployed check calls
+them.
+
+Deployed `0.3.0-1c495560494a` to https://atode-hdd.exe.xyz on 2026-12-08 at
+about 09:27 UTC (GitHub deployment 8374137787). That is the commit before
+this release's changelog commit. See `deploy-output.txt`. The
 VM runs the default limits: no `shared/guard.env` yet.
 
 | Check | Result | File |
@@ -39,9 +46,11 @@ What I did not check in production:
 - A blocked range from `ATODE_BLOCKED_RANGES`. It is empty in production.
 - M11 behavior itself. The deployed E2E passed with it in, but no scenario
   tests `link.update` or `link.changes` against production.
+- #12's web app serving, `account.recentLinks`, and sign-out in production.
 - That `<client-ip>` is the VM's address by a second source. It is what the
   proxy put in `X-Forwarded-For` for requests from the VM.
 
-The smoke and E2E ran on `1c97bee`. The commits after it and before the tag
-change only the deployed check script, its tests, and docs, so the server
-image is the same.
+A first run of this release workflow (48027985907) failed in verify on a
+race in the deployed check's own test, and published nothing. The fix is
+in `1c49556`. #12's server commit landed in between, so I deployed and ran
+every check again on `1c49556`. The files here are from that second run.
