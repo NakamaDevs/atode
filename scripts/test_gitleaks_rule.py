@@ -43,6 +43,17 @@ class GitleaksRuleTest(unittest.TestCase):
     def test_m8_ac3_the_prefix_alone_is_not_a_finding(self) -> None:
         self.assertEqual(scan("The format is atode_ plus 43 characters.\n"), 0)
 
+    def test_m9_an_all_a_placeholder_is_not_a_finding(self) -> None:
+        # Agent transcripts under refs/entire/* quote the placeholder that
+        # the M9 tests build at run time.
+        placeholder = "atode" + "_" + "A" * 43
+        self.assertEqual(scan(f"token = '{placeholder}';\n"), 0)
+
+    def test_m9_a_token_that_is_almost_all_a_is_a_finding(self) -> None:
+        for body in ("A" * 42 + "B", "B" + "A" * 42, "A" * 21 + "x" + "A" * 21):
+            with self.subTest(body=body):
+                self.assertEqual(scan(f"token = '{'atode' + '_' + body}';\n"), 1)
+
     def test_m8_ac3_the_rule_is_in_the_config(self) -> None:
         self.assertIn('id = "atode-api-token"', CONFIG.read_text(encoding="utf-8"))
 

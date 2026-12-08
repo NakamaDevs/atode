@@ -28,3 +28,14 @@ description = "Dated API beta-flag names in agent transcripts"
 targetRules = ["generic-api-key"]
 regexTarget = "secret"
 regexes = ['''^[a-z]{2,20}(-[a-z]{2,20}){0,3}-20[0-9]{2}-[0-9]{2}-[0-9]{2}$''']
+
+# The M9 tests build the placeholder token atode_ plus 43 "A" at run time.
+# Agent transcripts under refs/entire/* quote it, and the history scan reads
+# every ref. Allow only that exact all-"A" value, with one closing character.
+# A real token is 32 random bytes, so it still fails, and so does a token
+# with one other character (scripts/test_gitleaks_rule.py).
+[[allowlists]]
+description = "The all-A placeholder token in agent transcripts"
+targetRules = ["atode-api-token"]
+regexTarget = "secret"
+regexes = ['''^atode_A{43}[^A-Za-z0-9_-]?$''']
