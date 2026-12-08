@@ -56,7 +56,11 @@ void main() {
       final (response, body) = await send('GET', path);
       expect(response.statusCode, HttpStatus.ok, reason: path);
       expect(body, '<title>Atode</title>');
-      expect(response.headers.contentType?.mimeType, 'text/html', reason: path);
+      expect(
+        response.headers.value('content-type'),
+        'text/html; charset=utf-8',
+        reason: path,
+      );
       expect(response.headers.value('cache-control'), 'no-cache');
     }
   });
@@ -65,9 +69,9 @@ void main() {
     final (js, jsBody) = await send('GET', '/main.dart.js');
     expect(js.statusCode, HttpStatus.ok);
     expect(jsBody, 'main();');
-    expect(js.headers.contentType?.mimeType, 'text/javascript');
+    expect(js.headers.value('content-type'), 'text/javascript; charset=utf-8');
     final (css, _) = await send('GET', '/styles.css');
-    expect(css.headers.contentType?.mimeType, 'text/css');
+    expect(css.headers.value('content-type'), 'text/css; charset=utf-8');
     final (head, headBody) = await send('HEAD', '/main.dart.js');
     expect(head.statusCode, HttpStatus.ok);
     expect(head.headers.contentType?.mimeType, 'text/javascript');

@@ -14,6 +14,8 @@ under the new version. See `docs/releasing.md`.
 
 - The server image holds the built web app in `/app/web`, and
   `mise run smoke` checks that `/` serves it with its CSP (M10, #12).
+- At start the server logs how many web app files it serves, or a
+  `WARNING Web app` line when it has none (M10, #12).
 
 ### Changed
 

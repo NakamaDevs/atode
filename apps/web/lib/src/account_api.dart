@@ -57,16 +57,21 @@ class ServerAccountApi implements AccountApi {
   Future<void> revokeClient(UuidValue clientId) =>
       _call(() => _client.account.revokeClient(clientId));
 
-  Future<T> _call<T>(Future<T> Function() body) async {
-    try {
-      return await body();
-    } on InvalidClientRequest catch (e) {
-      throw ApiRefused(e.message);
-    } on InvalidListRequest catch (e) {
-      throw ApiRefused(e.message);
-    } on ServerpodClientException catch (e) {
-      if (e.statusCode == 401) throw const SessionEnded();
-      rethrow;
-    }
+  Future<T> _call<T>(Future<T> Function() body) => callServer(body);
+}
+
+/// Runs one server call. A 401 becomes [SessionEnded], and a refusal
+/// from the server becomes [ApiRefused] with the server's message
+/// (M10-AC11, M10-AC13). Any other failure stays as it is.
+Future<T> callServer<T>(Future<T> Function() body) async {
+  try {
+    return await body();
+  } on InvalidClientRequest catch (e) {
+    throw ApiRefused(e.message);
+  } on InvalidListRequest catch (e) {
+    throw ApiRefused(e.message);
+  } on ServerpodClientException catch (e) {
+    if (e.statusCode == 401) throw const SessionEnded();
+    rethrow;
   }
 }

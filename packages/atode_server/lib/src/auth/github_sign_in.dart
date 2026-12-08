@@ -353,7 +353,6 @@ String _errorCode(Object? error) =>
     ? error
     : 'none';
 
-/// 32 random bytes as base64url without padding: 43 characters.
 /// The path of the web app's sign-out form (M10-AC7).
 const signOutPath = '/auth/sign-out';
 
@@ -398,6 +397,7 @@ Future<Response> _signOut(Serverpod pod, Request request) async {
   );
 }
 
+/// 32 random bytes as base64url without padding: 43 characters.
 String _randomText(Random random) => base64Url
     .encode([for (var i = 0; i < 32; i++) random.nextInt(256)])
     .replaceAll('=', '');

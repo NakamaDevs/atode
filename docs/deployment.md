@@ -316,6 +316,12 @@ ssh atode-hdd.exe.xyz ls atode/releases
 mise run rollback -- <older release>
 ```
 
+The web app is part of the server image. `server-v0.4.0` is the first
+release that has it. A rollback to an older release removes the web app:
+`GET /` then goes on to Serverpod, and the server logs a `WARNING Web app`
+line at start. The rollback health check calls only the API, so it still
+passes. Run `mise run smoke` after a rollback to see what is served.
+
 `scripts/rollback.sh` reads `release.json` of that release on the VM, and
 records a GitHub deployment with task `deploy:rollback` for its commit. Then it
 sends `deploy/rollback-exe.sh` over ssh. That script points `current` at the

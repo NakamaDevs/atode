@@ -105,6 +105,11 @@ void main() {
         () async {
           final context = await browser.createIncognitoBrowserContext();
           addTearDown(context.close);
+          // The copy button needs the clipboard (M10-AC11).
+          await context.overridePermissions(Uri.parse(server.url).origin, [
+            PermissionType.clipboardReadWrite,
+            PermissionType.clipboardSanitizedWrite,
+          ]);
           final page = await context.newPage();
 
           // A link that the migrated client saved.
@@ -162,6 +167,21 @@ void main() {
           expect(first, startsWith('atode_'));
           expect(await statusOf(first), HttpStatus.ok);
           await screenshot(page, 'm10-token-panel.png');
+
+          // M10-AC11: the copy button puts the token on the clipboard.
+          await click(page, '[data-action="copy"]');
+          await page.waitForFunction(
+            '() => document.querySelector(\'[data-action="copy"]\')'
+            '.textContent === "Copied"',
+          );
+          final copied = await page.evaluate<String>(
+            '() => navigator.clipboard.readText()',
+          );
+          expect(
+            copied == first,
+            isTrue,
+            reason: 'the clipboard holds the token',
+          );
 
           // M10-AC14: nothing in the storage, and no readable cookie.
           final stored = await page.evaluate<List<dynamic>>(

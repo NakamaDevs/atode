@@ -42,10 +42,12 @@ class AccountEndpoint extends Endpoint {
             'not $limit.',
       );
     }
-    final links = await PostgresLinkStore.reader(
+    final links = await PostgresLinkStore.listOf(
       session,
       accountId: accountId,
-    ).list(includeArchived: true, limit: limit);
+      includeArchived: true,
+      limit: limit,
+    );
     return [for (final link in links) link.toData()];
   }
 

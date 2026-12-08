@@ -20,6 +20,9 @@ void main() {
     file.writeAsStringSync(text);
   }
 
+  String typeOf(WebFile file) =>
+      '${file.mimeType.primaryType}/${file.mimeType.subType}';
+
   group('M10-AC1 to AC3: the files are read once at start', () {
     test('/ and /index.html are index.html', () {
       write('index.html', '<title>Atode</title>');
@@ -27,7 +30,7 @@ void main() {
       for (final path in ['/', '/index.html']) {
         final file = files.lookup(path)!;
         expect(utf8.decode(file.bytes), '<title>Atode</title>');
-        expect(file.contentType, 'text/html; charset=utf-8');
+        expect(typeOf(file), 'text/html');
         expect(file.cacheControl, 'no-cache');
       }
     });
@@ -39,16 +42,10 @@ void main() {
       write('icons/icon.svg', 'x');
       write('icons/icon.png', 'x');
       final files = WebFiles.load(dir.path)!;
-      expect(
-        files.lookup('/main.dart.js')!.contentType,
-        'text/javascript; charset=utf-8',
-      );
-      expect(
-        files.lookup('/styles.css')!.contentType,
-        'text/css; charset=utf-8',
-      );
-      expect(files.lookup('/icons/icon.svg')!.contentType, 'image/svg+xml');
-      expect(files.lookup('/icons/icon.png')!.contentType, 'image/png');
+      expect(typeOf(files.lookup('/main.dart.js')!), 'text/javascript');
+      expect(typeOf(files.lookup('/styles.css')!), 'text/css');
+      expect(typeOf(files.lookup('/icons/icon.svg')!), 'image/svg+xml');
+      expect(typeOf(files.lookup('/icons/icon.png')!), 'image/png');
     });
 
     test('a path that is not a file at start is not found', () {
@@ -78,6 +75,25 @@ void main() {
       addTearDown(target.deleteSync);
       Link('${dir.path}/linked.txt').createSync(target.path);
       expect(WebFiles.load(dir.path)!.lookup('/linked.txt'), isNull);
+    });
+  });
+
+  group('M10-AC5: the start log names the web app', () {
+    test('with files', () {
+      write('index.html', '');
+      write('main.dart.js', 'x');
+      expect(
+        describeWebApp(dir.path, WebFiles.load(dir.path)),
+        'Web app: 2 files from ${dir.path}.',
+      );
+    });
+
+    test('with none', () {
+      expect(
+        describeWebApp(dir.path, null),
+        'WARNING Web app: no index.html in ${dir.path}, so GET / goes on '
+        'to Serverpod.',
+      );
     });
   });
 

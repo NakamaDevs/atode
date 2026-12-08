@@ -81,18 +81,20 @@ code=$(call unknown "$list")
 refused "$code" && ok=yes || ok=no
 check "$ok" "list with an unknown atode_ token is refused ($code)"
 
-# Sign-in redirects to GitHub, or answers 503 until the owner writes
-# shared/github-oauth.env (M8-AC20).
-# The web app on the same origin, with its CSP (M10-AC17).
+# The web app on the same origin, with exactly its CSP (M10-AC17, M10-AC4).
+web_csp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 web=$(curl --silent --show-error --max-time 10 --output "$work/page" \
   --dump-header "$work/page-headers" --write-out '%{http_code}' "$url/" || true)
-if [ "$web" = 200 ] && grep -qi "^content-security-policy: default-src 'none'" "$work/page-headers" &&
+csp=$(tr -d '\r' <"$work/page-headers" | sed -n 's/^[Cc]ontent-[Ss]ecurity-[Pp]olicy: //p')
+if [ "$web" = 200 ] && [ "$csp" = "$web_csp" ] &&
   grep -q '<title>Atode</title>' "$work/page"; then
   check yes "the web app answers with its CSP ($web)"
 else
   check no "the web app answered $web without its page or its CSP"
 fi
 
+# Sign-in redirects to GitHub, or answers 503 until the owner writes
+# shared/github-oauth.env (M8-AC20).
 signin=$(curl --silent --show-error --max-time 10 --output /dev/null \
   --write-out '%{http_code} %{redirect_url}' "$url/auth/github/start" || true)
 case $signin in

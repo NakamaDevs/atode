@@ -31,13 +31,9 @@ class WebFile {
   final Uint8List bytes;
   final MimeType mimeType;
 
-  /// The Content-Type header: text types are UTF-8.
-  String get contentType =>
-      '${mimeType.primaryType}/${mimeType.subType}'
-      '${mimeType.isText ? '; charset=utf-8' : ''}';
-
-  /// The app's file names hold no hash, so the browser checks each file
-  /// again before it uses its copy.
+  /// The app's file names hold no hash, so the browser must not use an
+  /// old copy without asking. The answers have no `ETag`, so in practice
+  /// each page load downloads the files again: about 330 KB.
   String get cacheControl => 'no-cache';
 }
 
@@ -77,7 +73,18 @@ class WebFiles {
 
   /// The file for the request path [path], or null.
   WebFile? lookup(String path) => _files[path];
+
+  /// The number of files, with `/` and `/index.html` counted once.
+  int get length => _files.length - 1;
 }
+
+/// The line the server writes at start about the web app of [directory]
+/// (M10-AC5). A missing app is a warning: deploy health checks call only
+/// the API, so this line is the first sign of a bad image.
+String describeWebApp(String directory, WebFiles? files) => files == null
+    ? 'WARNING Web app: no index.html in $directory, so GET / goes on to '
+          'Serverpod.'
+    : 'Web app: ${files.length} files from $directory.';
 
 /// The middleware that answers `GET` and `HEAD` for the files of [files]
 /// (M10-AC1 to AC5). Every other request goes on to the next handler.

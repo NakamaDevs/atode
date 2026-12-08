@@ -19,27 +19,21 @@ class PostgresLinkStore implements LinkStore {
   PostgresLinkStore(
     this._session, {
     required this.accountId,
-    required UuidValue this.clientId,
+    required this.clientId,
   });
-
-  /// A store that only reads the links of [accountId], for the web app
-  /// (M10-AC6). A write throws [StateError].
-  PostgresLinkStore.reader(this._session, {required this.accountId})
-    : clientId = null;
 
   final Session _session;
 
   /// Whose links this store reads and writes.
   final UuidValue accountId;
 
-  /// The client that saves through this store, or null for a reader.
-  final UuidValue? clientId;
+  /// The client that saves through this store.
+  final UuidValue clientId;
 
   /// The advisory lock key for writes to the `link` table ("Atod").
   static const _writeLock = 0x41746f64;
 
   Future<T> _write<T>(Future<T> Function(Transaction transaction) body) {
-    if (clientId == null) throw StateError('This link store only reads.');
     return _session.db.transaction((transaction) async {
       await _session.db.unsafeExecute(
         'SELECT pg_advisory_xact_lock($_writeLock)',
@@ -109,10 +103,10 @@ class PostgresLinkStore implements LinkStore {
       final stored = await _findRow(link.normalizedUrl, transaction);
       final deletedAt = stored?.deletedAt;
       if (stored == null) {
-        await _insert(LinkState.created(link), clientId!, transaction);
+        await _insert(LinkState.created(link), clientId, transaction);
         results.add(SaveResult(link: link, created: true));
       } else if (deletedAt != null && link.savedAt.isAfter(deletedAt)) {
-        await _replace(stored, LinkState.created(link), clientId!, transaction);
+        await _replace(stored, LinkState.created(link), clientId, transaction);
         results.add(SaveResult(link: link, created: true));
       } else {
         results.add(SaveResult(link: stored.toLink(), created: false));
@@ -131,7 +125,7 @@ class PostgresLinkStore implements LinkStore {
         for (final incoming in states) {
           final stored = await _findRow(incoming.key, transaction);
           if (stored == null) {
-            await _insert(incoming, clientId!, transaction);
+            await _insert(incoming, clientId, transaction);
             results.add(incoming);
             continue;
           }
@@ -146,13 +140,27 @@ class PostgresLinkStore implements LinkStore {
       });
 
   @override
-  Future<List<Link>> list({bool includeArchived = false, int? limit}) async {
+  Future<List<Link>> list({bool includeArchived = false, int? limit}) => listOf(
+    _session,
+    accountId: accountId,
+    includeArchived: includeArchived,
+    limit: limit,
+  );
+
+  /// The live links of [accountId], newest first, as [list] gives them.
+  /// It needs no client, so the web app reads with it (M10-AC6).
+  static Future<List<Link>> listOf(
+    Session session, {
+    required UuidValue accountId,
+    bool includeArchived = false,
+    int? limit,
+  }) async {
     if (limit != null && limit < 0) {
       throw ArgumentError.value(limit, 'limit', 'must not be negative');
     }
     // Order by the code units of the normalized url (COLLATE "C"), as
     // compareForList does, whatever the collation of the database.
-    final ids = await _session.db.unsafeQuery(
+    final ids = await session.db.unsafeQuery(
       'SELECT id FROM link WHERE "accountId" = @account '
       'AND "deletedAt" IS NULL '
       '${includeArchived ? '' : 'AND "archivedAt" IS NULL '}'
@@ -166,7 +174,7 @@ class PostgresLinkStore implements LinkStore {
     final order = [for (final row in ids) row.first! as int];
     if (order.isEmpty) return List.unmodifiable(const <Link>[]);
     final rows = await LinkRow.db.find(
-      _session,
+      session,
       where: (t) => t.id.inSet(order.toSet()),
     );
     final byId = {for (final row in rows) row.id!: row};

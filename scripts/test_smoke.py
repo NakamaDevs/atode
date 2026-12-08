@@ -43,7 +43,7 @@ case $url in
   */)
     echo "curl web" >>"$FAKE_LOG"
     printf '%s' "${FAKE_WEB_BODY-<title>Atode</title>}" >"$out"
-    printf 'HTTP/1.1 200 OK\r\n%s\r\n' "${FAKE_WEB_CSP-content-security-policy: default-src 'none'; script-src 'self'}" >"$headers"
+    printf 'HTTP/1.1 200 OK\r\n%s\r\n' "${FAKE_WEB_CSP-content-security-policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'}" >"$headers"
     printf '%s' "${FAKE_WEB_CODE:-200}"
     exit 0 ;;
   */auth/github/start)
@@ -179,6 +179,7 @@ class SmokeTest(unittest.TestCase):
         for extra in (
             {"FAKE_WEB_CODE": "404"},
             {"FAKE_WEB_CSP": "x-other: 1"},
+            {"FAKE_WEB_CSP": "content-security-policy: default-src 'none'; script-src 'self' 'unsafe-inline'"},
             {"FAKE_WEB_BODY": "<title>Other</title>"},
         ):
             result = self.smoke(**extra)

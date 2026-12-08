@@ -185,6 +185,22 @@ void main() {
     expect((await client(testToken).link.list(null, 1)).links, isEmpty);
   });
 
+  test('M10-AC5: with no web directory, GET / goes on to Serverpod', () async {
+    // This server starts with no ATODE_WEB_DIR, and the test directory
+    // has no `web` folder.
+    expect(Platform.environment['ATODE_WEB_DIR'], isNull);
+    final http = HttpClient();
+    addTearDown(() => http.close(force: true));
+    final request = await http.getUrl(
+      Uri.parse('http://localhost:${pod.server.port}/'),
+    );
+    request.followRedirects = false;
+    final response = await request.close();
+    final body = await systemEncoding.decoder.bind(response).join();
+    expect(response.headers.value('content-security-policy'), isNull);
+    expect(body, isNot(contains('<title>Atode</title>')));
+  });
+
   Future<(int, String)> runMain(
     Map<String, String> environment, {
     String mode = 'test',

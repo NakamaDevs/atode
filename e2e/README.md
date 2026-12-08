@@ -22,8 +22,8 @@ invited". A deployed run skips it; the owner signs in by hand there.
 
 The M10 web app check (`scenarios/m10_web_app_test.dart`) uses the same stub.
 It needs `mise run web:build` first; `mise run e2e` does that. In Chrome it
-signs in, sees a saved link, adds a device, rotates and revokes its token,
-checks that the old tokens get 401, and signs out. It saves three screenshots
+signs in, sees a saved link, adds a device, copies its token, rotates and
+revokes the token, checks that the old tokens get 401, and signs out. It saves three screenshots
 to `build/evidence/`, with the token blurred. A deployed run skips it.
 
 `mise run e2e:deployed` runs the same checks against the deployed server

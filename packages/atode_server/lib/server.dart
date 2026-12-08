@@ -67,7 +67,10 @@ Future<Serverpod> startServer(
     }, warn: signInWarning),
   );
   // The built web app, on the same origin as the API (M10-AC1 to AC5).
-  pod.server.addMiddleware(webApp(WebFiles.load(env[webDirVariable] ?? 'web')));
+  final webDir = env[webDirVariable] ?? 'web';
+  final webFiles = WebFiles.load(webDir);
+  stderr.writeln(describeWebApp(webDir, webFiles));
+  pod.server.addMiddleware(webApp(webFiles));
 
   await pod.start();
   final session = await pod.createSession(enableLogging: false);

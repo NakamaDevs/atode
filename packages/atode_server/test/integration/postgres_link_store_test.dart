@@ -72,24 +72,44 @@ void main() {
         return _HidesOther(await storeOf(2000000 + run), other);
       });
 
-      test('M10-AC6: a reader store reads and refuses every write', () async {
+      test('M10-AC6: listOf reads one account without a client', () async {
         final session = sessionBuilder.build();
-        final account = await Accounts(session)
-            .findOrCreate(githubUserId: 3000000, githubLogin: 'reader');
-        final reader = PostgresLinkStore.reader(
-          session,
-          accountId: account.id!,
-        );
-        final link = Link.capture(
-          url: 'https://example.com/reader',
-          title: 'Reader',
-          savedAt: DateTime.utc(2030),
+        final accounts = Accounts(session);
+        Future<PostgresLinkStore> storeOf(int githubUserId) async {
+          final account = await accounts.findOrCreate(
+            githubUserId: githubUserId,
+            githubLogin: 'reader$githubUserId',
+          );
+          final created = await accounts.createClient(account.id!, 'Reader');
+          return PostgresLinkStore(
+            session,
+            accountId: account.id!,
+            clientId: created.client.id!,
+          );
+        }
+
+        Link link(String path, int day) => Link.capture(
+          url: 'https://example.com/$path',
+          title: path,
+          savedAt: DateTime.utc(2030, 1, day),
           source: LinkSource.manual,
         );
-        expect(await reader.list(includeArchived: true), isEmpty);
-        expect(() => reader.save(link), throwsStateError);
-        expect(() => reader.update(link), throwsStateError);
-        expect(() => reader.delete(link.normalizedUrl), throwsStateError);
+        final mine = await storeOf(3000000);
+        final other = await storeOf(3000001);
+        await mine.saveAll([link('old', 1), link('new', 2)]);
+        await other.save(link('other', 3));
+
+        final listed = await PostgresLinkStore.listOf(
+          session,
+          accountId: mine.accountId,
+          includeArchived: true,
+          limit: 1,
+        );
+        expect([for (final l in listed) l.title], ['new']);
+        expect(
+          await PostgresLinkStore.listOf(session, accountId: mine.accountId),
+          await mine.list(),
+        );
       });
     },
   );
