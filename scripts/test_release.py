@@ -1,0 +1,618 @@
+"""Tests for scripts/release.py (issue #15). Run with `mise run scripts:test`.
+
+The Git tests run in temporary repositories with a clean environment: no
+GIT_* variable from a calling hook, a temporary HOME, and no system config.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import release  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# Fake secrets, made at test time so that no scanner sees them in the source.
+FAKE_ATODE = "atode_" + "Q" * 43
+FAKE_HEX = "ab" * 32
+
+CHANGELOG = """# Changelog
+
+All notable changes to this component are recorded here.
+
+## [Unreleased]
+
+- Add the second thing.
+- Add the third thing.
+
+## [0.1.0] - 2026-12-07
+
+- First release.
+"""
+
+
+def clean_env(home: Path) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(
+        HOME=str(home),
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_AUTHOR_NAME="Test",
+        GIT_AUTHOR_EMAIL="test@example.invalid",
+        GIT_COMMITTER_NAME="Test",
+        GIT_COMMITTER_EMAIL="test@example.invalid",
+    )
+    return env
+
+
+class Repo:
+    """A temporary repository with one component, `app`, and a bare remote."""
+
+    def __init__(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.env = clean_env(self.tmp)
+        self.remote = self.tmp / "remote.git"
+        self.path = self.tmp / "work"
+        self.git_at(self.tmp, "init", "--quiet", "--bare", "--initial-branch=main", str(self.remote))
+        self.git_at(self.tmp, "init", "--quiet", "--initial-branch=main", str(self.path))
+        self.git("config", "commit.gpgsign", "false")
+        self.git("config", "tag.gpgsign", "false")
+        self.git("remote", "add", "origin", str(self.remote))
+        self.write(
+            "releases.toml",
+            """[components.app]
+title = "Test app"
+directory = "app"
+version_files = ["app/pubspec.yaml", "app/manifest.json"]
+tag_prefix = "app-v"
+watch = ["app", "lib"]
+""",
+        )
+        self.write("app/pubspec.yaml", "name: app\nversion: 0.2.0\n")
+        self.write("app/manifest.json", '{"version": "0.2.0"}\n')
+        self.write("app/main.txt", "one\n")
+        self.write("lib/core.txt", "core\n")
+        self.write("app/CHANGELOG.md", CHANGELOG)
+        self.commit("first")
+        self.git("tag", "app-v0.1.0")
+        self.git("push", "--quiet", "origin", "main", "app-v0.1.0")
+
+    def close(self) -> None:
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def git_at(self, cwd: Path, *args: str) -> str:
+        return subprocess.run(
+            ["git", *args], cwd=cwd, env=self.env, check=True, capture_output=True, text=True
+        ).stdout.strip()
+
+    def git(self, *args: str) -> str:
+        return self.git_at(self.path, *args)
+
+    def write(self, name: str, text: str) -> None:
+        path = self.path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def commit(self, message: str) -> str:
+        self.git("add", "-A")
+        self.git("commit", "--quiet", "--no-gpg-sign", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def evidence(self, tag: str = "app-v0.2.0") -> Path:
+        folder = self.path / "evidence" / tag
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "NOTES.md").write_text("## Evidence\n\nAll checks passed.\n", encoding="utf-8")
+        (folder / "smoke-output.txt").write_text("ok\n", encoding="utf-8")
+        return folder
+
+
+class RepoTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.repo = Repo()
+        self.addCleanup(self.repo.close)
+
+    def run_release(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "release.py"), *args],
+            cwd=self.repo.path,
+            env=self.repo.env,
+            capture_output=True,
+            text=True,
+        )
+
+
+class ComponentsTest(unittest.TestCase):
+    def test_rel_ac1_components_list_their_files_and_runtime_packages(self) -> None:
+        components = release.load_components(ROOT)
+        ext = components["chrome-extension"]
+        self.assertEqual(ext.directory, "apps/chrome_extension")
+        self.assertEqual(
+            ext.version_files,
+            ["apps/chrome_extension/pubspec.yaml", "apps/chrome_extension/web/manifest.json"],
+        )
+        self.assertEqual(ext.tag_prefix, "chrome-extension-v")
+        self.assertEqual(ext.build, "extension:zip")
+        self.assertEqual(ext.assets, ["build/atode-chrome-extension-*.zip"])
+        server = components["server"]
+        self.assertEqual(server.version_files, ["packages/atode_server/pubspec.yaml"])
+        self.assertEqual(server.tag_prefix, "server-v")
+        self.assertIn("deploy", server.watch)
+        for name, component in components.items():
+            self.assertTrue(component.title, name)
+            self.assertIn(component.directory, component.watch, name)
+            pubspec = ROOT / component.directory / "pubspec.yaml"
+            if not pubspec.exists():
+                continue
+            for package in release.runtime_workspace_packages(ROOT, pubspec):
+                with self.subTest(component=name, package=package):
+                    self.assertIn(package, component.watch)
+
+    def test_rel_ac1_runtime_packages_skip_dev_dependencies(self) -> None:
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        for name in ("atode_core", "atode_sync_testing"):
+            (tmp / "packages" / name).mkdir(parents=True)
+        pubspec = tmp / "pubspec.yaml"
+        pubspec.write_text(
+            "name: x\ndependencies:\n  atode_core: any\n  jaspr: 0.23.5\n"
+            "dev_dependencies:\n  atode_sync_testing: any\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(release.runtime_workspace_packages(tmp, pubspec), ["packages/atode_core"])
+
+
+class ChangelogTest(unittest.TestCase):
+    def test_rel_ac2_every_component_has_a_changelog_with_its_past_releases(self) -> None:
+        past = {"chrome-extension": ["0.3.0", "0.2.0", "0.1.0"], "server": ["0.1.0"]}
+        dates = {
+            ("chrome-extension", "0.1.0"): "2026-12-07",
+            ("chrome-extension", "0.2.0"): "2026-12-07",
+            ("chrome-extension", "0.3.0"): "2026-12-07",
+            ("server", "0.1.0"): "2026-12-07",
+        }
+        for name, component in release.load_components(ROOT).items():
+            with self.subTest(component=name):
+                text = (ROOT / component.directory / "CHANGELOG.md").read_text(encoding="utf-8")
+                self.assertEqual(release.changelog_errors(text), [])
+                sections = release.parse_changelog(text)
+                self.assertEqual(sections[0].version, "Unreleased")
+                versions = [s.version for s in sections[1:]]
+                for version in past.get(name, []):
+                    self.assertIn(version, versions)
+                    section = next(s for s in sections if s.version == version)
+                    self.assertEqual(section.date, dates[(name, version)])
+                    self.assertTrue(section.entries, f"{name} {version} has no entry")
+
+    def test_rel_ac4_changelog_format_errors(self) -> None:
+        self.assertEqual(release.changelog_errors(CHANGELOG), [])
+        no_unreleased = CHANGELOG.replace("## [Unreleased]\n", "")
+        self.assertTrue(release.changelog_errors(no_unreleased))
+        older_first = CHANGELOG + "\n## [0.3.0] - 2026-12-08\n\n- Later.\n"
+        self.assertTrue(any("newest first" in e for e in release.changelog_errors(older_first)))
+        twice = CHANGELOG + "\n## [0.1.0] - 2026-12-01\n\n- Again.\n"
+        self.assertTrue(any("twice" in e for e in release.changelog_errors(twice)))
+        bad_heading = CHANGELOG.replace("## [0.1.0] - 2026-12-07", "## 0.1.0")
+        self.assertTrue(release.changelog_errors(bad_heading))
+
+    def test_rel_ac10_apply_release_moves_unreleased_entries(self) -> None:
+        entries = release.unreleased_entries(CHANGELOG)
+        self.assertEqual(entries, ["- Add the second thing.", "- Add the third thing."])
+        moved = release.apply_release(CHANGELOG, "0.2.0", "2026-12-08", entries)
+        self.assertEqual(release.changelog_errors(moved), [])
+        sections = release.parse_changelog(moved)
+        self.assertEqual([s.version for s in sections], ["Unreleased", "0.2.0", "0.1.0"])
+        self.assertEqual(sections[0].entries, [])
+        self.assertEqual(sections[1].date, "2026-12-08")
+        self.assertEqual(sections[1].entries, entries)
+
+    def test_rel_ac11_apply_release_keeps_a_newer_entry(self) -> None:
+        released = release.unreleased_entries(CHANGELOG)
+        newer = CHANGELOG.replace("- Add the third thing.\n", "- Add the third thing.\n- Add a newer thing.\n")
+        moved = release.apply_release(newer, "0.2.0", "2026-12-08", released)
+        sections = release.parse_changelog(moved)
+        self.assertEqual(sections[0].entries, ["- Add a newer thing."])
+        self.assertEqual(sections[1].entries, released)
+
+    def test_rel_ac11_apply_release_refuses_a_missing_entry(self) -> None:
+        released = release.unreleased_entries(CHANGELOG)
+        edited = CHANGELOG.replace("- Add the third thing.", "- Add the 3rd thing.")
+        with self.assertRaises(release.ReleaseError):
+            release.apply_release(edited, "0.2.0", "2026-12-08", released)
+
+
+GROUPED = """# Changelog
+
+## [Unreleased]
+
+### Added
+
+- Add a limit.
+- Add a score.
+
+### Fixed
+
+- Fix the log.
+
+## [0.1.0] - 2026-12-07
+
+### Added
+
+- First release.
+"""
+
+
+class SubsectionTest(unittest.TestCase):
+    def test_rel_ac4_keep_a_changelog_subsections_are_allowed(self) -> None:
+        self.assertEqual(release.changelog_errors(GROUPED), [])
+        self.assertEqual(
+            release.unreleased_entries(GROUPED), ["- Add a limit.", "- Add a score.", "- Fix the log."]
+        )
+        bad = GROUPED.replace("### Fixed", "### Misc")
+        self.assertTrue(any("Misc" in e for e in release.changelog_errors(bad)))
+
+    def test_rel_ac10_apply_release_keeps_the_subsections(self) -> None:
+        released = release.unreleased_entries(GROUPED)
+        moved = release.apply_release(GROUPED, "0.2.0", "2026-12-08", released)
+        self.assertEqual(release.changelog_errors(moved), [])
+        self.assertIn(
+            "## [Unreleased]\n\n## [0.2.0] - 2026-12-08\n\n### Added\n\n- Add a limit.\n- Add a score.\n\n"
+            "### Fixed\n\n- Fix the log.\n\n## [0.1.0]",
+            moved,
+        )
+
+    def test_rel_ac11_a_newer_entry_stays_in_its_subsection(self) -> None:
+        released = release.unreleased_entries(GROUPED)
+        newer = GROUPED.replace("- Fix the log.\n", "- Fix the log.\n- Fix the newer thing.\n")
+        moved = release.apply_release(newer, "0.2.0", "2026-12-08", released)
+        self.assertIn("## [Unreleased]\n\n### Fixed\n\n- Fix the newer thing.\n\n## [0.2.0]", moved)
+
+    def test_rel_ac10_section_markdown_has_the_subsections(self) -> None:
+        moved = release.apply_release(GROUPED, "0.2.0", "2026-12-08", release.unreleased_entries(GROUPED))
+        body = release.section_markdown(moved, "0.2.0")
+        self.assertTrue(body.startswith("### Added\n\n- Add a limit."), body)
+        self.assertIn("### Fixed\n\n- Fix the log.", body)
+
+
+class UnreleasedCheckTest(RepoTest):
+    def test_rel_ac3_a_change_since_the_tag_needs_an_entry(self) -> None:
+        self.repo.write("app/CHANGELOG.md", CHANGELOG.replace("- Add the second thing.\n- Add the third thing.\n", ""))
+        self.repo.write("app/main.txt", "two\n")
+        self.repo.commit("change app")
+        errors = release.unreleased_errors(self.repo.path, env=self.repo.env)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("app", errors[0])
+
+    def test_rel_ac3_a_change_in_a_watched_package_needs_an_entry(self) -> None:
+        self.repo.write("app/CHANGELOG.md", CHANGELOG.replace("- Add the second thing.\n- Add the third thing.\n", ""))
+        self.repo.commit("empty unreleased")
+        self.repo.write("lib/core.txt", "core two\n")
+        self.repo.commit("change lib")
+        self.assertTrue(release.unreleased_errors(self.repo.path, env=self.repo.env))
+
+    def test_rel_ac3_only_a_changelog_change_needs_no_entry(self) -> None:
+        self.repo.write("app/CHANGELOG.md", CHANGELOG.replace("- Add the second thing.\n- Add the third thing.\n", ""))
+        self.repo.commit("empty unreleased")
+        self.assertEqual(release.unreleased_errors(self.repo.path, env=self.repo.env), [])
+
+    def test_rel_ac3_an_entry_satisfies_the_check(self) -> None:
+        self.repo.write("app/main.txt", "two\n")
+        self.repo.commit("change app")
+        self.assertEqual(release.unreleased_errors(self.repo.path, env=self.repo.env), [])
+
+    def test_rel_ac3_a_component_without_a_tag_needs_an_entry(self) -> None:
+        self.repo.git("tag", "-d", "app-v0.1.0")
+        self.repo.write("app/CHANGELOG.md", CHANGELOG.replace("- Add the second thing.\n- Add the third thing.\n", ""))
+        self.repo.commit("empty unreleased")
+        self.assertTrue(release.unreleased_errors(self.repo.path, env=self.repo.env))
+
+    def test_rel_ac3_check_command_fails_and_names_the_component(self) -> None:
+        self.repo.write("app/CHANGELOG.md", CHANGELOG.replace("- Add the second thing.\n- Add the third thing.\n", ""))
+        self.repo.write("app/main.txt", "two\n")
+        self.repo.commit("change app")
+        result = self.run_release("check")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("app", result.stderr)
+
+
+class EvidenceTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.folder = self.tmp / "app-v0.2.0"
+        self.folder.mkdir()
+        (self.folder / "NOTES.md").write_text("notes\n", encoding="utf-8")
+        (self.folder / "e2e-output.txt").write_text("14 of 14 passed\n", encoding="utf-8")
+
+    def test_rel_ac5_layout(self) -> None:
+        self.assertEqual(release.evidence_errors(self.folder), [])
+        (self.folder / "sub").mkdir()
+        self.assertTrue(release.evidence_errors(self.folder))
+        (self.folder / "sub").rmdir()
+        (self.folder / "NOTES.md").unlink()
+        self.assertTrue(release.evidence_errors(self.folder))
+
+    def test_rel_ac5_notes_alone_is_not_evidence(self) -> None:
+        (self.folder / "e2e-output.txt").unlink()
+        self.assertTrue(release.evidence_errors(self.folder))
+
+    def test_rel_ac5_size_limits(self) -> None:
+        big = self.folder / "big.bin"
+        with big.open("wb") as handle:
+            handle.truncate(release.MAX_FILE_BYTES + 1)
+        self.assertTrue(any("10 MiB" in e for e in release.evidence_errors(self.folder)))
+        big.unlink()
+        for index in range(3):
+            with (self.folder / f"part{index}.bin").open("wb") as handle:
+                handle.truncate(release.MAX_FILE_BYTES)
+        self.assertTrue(any("25 MiB" in e for e in release.evidence_errors(self.folder)))
+
+    def test_rel_ac6_findings(self) -> None:
+        bad = {
+            "atode token": f"token {FAKE_ATODE} here",
+            "hex token": f"token={FAKE_HEX}",
+            "authorization": "Authorization: Basic dXNlcjpwYXNz",
+            "bearer": "curl -H 'x: Bearer abcdef123456'",
+            "cookie": "Cookie: session=abc123",
+            "set-cookie": "Set-Cookie: atode_session=abc; Path=/",
+            "client secret": "client_secret=abcdef0123",
+            "github secret": "SERVERPOD_PASSWORD_githubClientSecret=abcdef0123",
+        }
+        for label, line in bad.items():
+            with self.subTest(label):
+                self.assertTrue(release.scan_text("f.txt", line + "\n"), line)
+
+    def test_rel_ac6_allowed_lines(self) -> None:
+        good = [
+            f"SHA-256 `{FAKE_HEX}`",
+            f"Image digest sha256:{FAKE_HEX}",
+            f"{FAKE_HEX}  atode-chrome-extension-0.3.0.zip",
+            "Authorization: <redacted>",
+            "Bearer <redacted>",
+            "Cookie: <redacted>",
+            "client_secret=<redacted>",
+            "commit 97cf6634a1b2c3d4e5f60718293a4b5c6d7e8f90",
+            "The token is not shown.",
+        ]
+        for line in good:
+            with self.subTest(line):
+                self.assertEqual(release.scan_text("f.txt", line + "\n"), [])
+
+    def test_rel_ac6_scans_text_inside_a_zip(self) -> None:
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("log/steps.txt", f"token {FAKE_ATODE}\n")
+            archive.writestr("shot.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 16)
+        (self.folder / "desktop.zip").write_bytes(buffer.getvalue())
+        errors = release.evidence_errors(self.folder)
+        self.assertTrue(any("desktop.zip" in e and "steps.txt" in e for e in errors), errors)
+
+    def test_rel_ac6_findings_do_not_print_the_secret(self) -> None:
+        (self.folder / "leak.txt").write_text(f"x {FAKE_ATODE}\n", encoding="utf-8")
+        errors = release.evidence_errors(self.folder)
+        self.assertTrue(errors)
+        self.assertFalse(any(FAKE_ATODE in e for e in errors))
+
+    def test_rel_ac6_the_committed_evidence_is_clean(self) -> None:
+        root = ROOT / "evidence"
+        if not root.exists():
+            self.skipTest("no evidence committed yet")
+        for folder in sorted(p for p in root.iterdir() if p.is_dir()):
+            with self.subTest(folder.name):
+                self.assertEqual(release.evidence_errors(folder), [])
+
+
+class PrepareTest(RepoTest):
+    def prepare(self, version: str = "0.2.0", component: str = "app", ref: str = "refs/heads/main") -> list[str]:
+        return release.prepare(self.repo.path, component, version, ref, env=self.repo.env)
+
+    def test_rel_ac8_a_good_release_passes(self) -> None:
+        self.repo.evidence()
+        self.repo.commit("evidence")
+        self.assertEqual(self.prepare(), [])
+
+    def test_rel_ac8_refusals(self) -> None:
+        self.repo.evidence()
+        self.repo.commit("evidence")
+        cases = {
+            "not main": dict(ref="refs/heads/feature"),
+            "unknown component": dict(component="nope"),
+            "bad version": dict(version="0.2"),
+            "version mismatch": dict(version="0.2.1"),
+            "tag exists": dict(version="0.1.0"),
+        }
+        for label, kwargs in cases.items():
+            with self.subTest(label):
+                self.assertTrue(self.prepare(**kwargs), label)
+
+    def test_rel_ac8_manifest_mismatch(self) -> None:
+        self.repo.evidence()
+        self.repo.write("app/manifest.json", '{"version": "0.1.9"}\n')
+        self.repo.commit("bad manifest")
+        self.assertTrue(any("manifest.json" in e for e in self.prepare()))
+
+    def test_rel_ac8_empty_unreleased(self) -> None:
+        self.repo.evidence()
+        self.repo.write("app/CHANGELOG.md", CHANGELOG.replace("- Add the second thing.\n- Add the third thing.\n", ""))
+        self.repo.commit("empty")
+        self.assertTrue(any("Unreleased" in e for e in self.prepare()))
+
+    def test_rel_ac8_missing_or_dirty_evidence(self) -> None:
+        self.assertTrue(any("evidence/app-v0.2.0" in e for e in self.prepare()))
+        folder = self.repo.evidence()
+        (folder / "leak.txt").write_text(f"{FAKE_ATODE}\n", encoding="utf-8")
+        self.repo.commit("leak")
+        self.assertTrue(self.prepare())
+
+    def test_rel_ac8_writes_github_outputs(self) -> None:
+        self.repo.evidence()
+        self.repo.commit("evidence")
+        output = self.repo.tmp / "gh-output"
+        env = dict(self.repo.env, GITHUB_OUTPUT=str(output))
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "release.py"), "prepare", "--component", "app",
+             "--version", "0.2.0", "--ref", "refs/heads/main"],
+            cwd=self.repo.path, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = output.read_text(encoding="utf-8")
+        self.assertIn("tag=app-v0.2.0\n", text)
+        self.assertIn("build=\n", text)
+
+
+class CutTest(RepoTest):
+    def test_rel_ac10_cut_writes_the_changelog_and_the_notes(self) -> None:
+        self.repo.evidence()
+        commit = self.repo.commit("evidence")
+        assets = self.repo.tmp / "assets"
+        assets.mkdir()
+        (assets / "app-0.2.0.zip").write_bytes(b"zip")
+        notes = release.cut(
+            self.repo.path, "app", "0.2.0", "2026-12-08", commit,
+            "https://github.com/o/r/actions/runs/1", assets,
+        )
+        changelog = (self.repo.path / "app" / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("## [0.2.0] - 2026-12-08", changelog)
+        self.assertEqual(release.unreleased_entries(changelog), [])
+        text = notes.read_text(encoding="utf-8")
+        self.assertLess(text.index("- Add the second thing."), text.index("All checks passed."))
+        self.assertIn("smoke-output.txt", text)
+        self.assertIn("app-0.2.0.zip", text)
+        self.assertNotIn("`NOTES.md`", text)
+        self.assertIn(commit[:12], text)
+        self.assertIn("https://github.com/o/r/actions/runs/1", text)
+        files = release.release_files(self.repo.path, "app-v0.2.0", assets)
+        self.assertEqual(sorted(p.name for p in files), ["app-0.2.0.zip", "smoke-output.txt"])
+
+    def test_rel_ac11_asset_names_must_be_unique(self) -> None:
+        self.repo.evidence()
+        self.repo.commit("evidence")
+        assets = self.repo.tmp / "assets"
+        assets.mkdir()
+        (assets / "smoke-output.txt").write_text("other\n", encoding="utf-8")
+        with self.assertRaises(release.ReleaseError):
+            release.release_files(self.repo.path, "app-v0.2.0", assets)
+
+
+class PushTest(RepoTest):
+    """REL-AC11: push the changelog commit to main, then the tag."""
+
+    def cut_and_commit(self) -> tuple[str, str]:
+        self.repo.evidence()
+        verified = self.repo.commit("evidence")
+        self.repo.git("push", "--quiet", "origin", "main")
+        release.cut(self.repo.path, "app", "0.2.0", "2026-12-08", verified, "run", None)
+        changelog_commit = self.repo.commit("chore(release): app 0.2.0")
+        return verified, changelog_commit
+
+    def remote_rev(self, ref: str) -> str:
+        return self.repo.git_at(self.repo.remote, "rev-parse", ref)
+
+    def other_clone_pushes(self, edit) -> None:
+        other = self.repo.tmp / "other"
+        self.repo.git_at(self.repo.tmp, "clone", "--quiet", str(self.repo.remote), str(other))
+        edit(other)
+        self.repo.git_at(other, "add", "-A")
+        self.repo.git_at(other, "commit", "--quiet", "--no-gpg-sign", "-m", "other agent")
+        self.repo.git_at(other, "push", "--quiet", "origin", "main")
+
+    def test_rel_ac11_fast_forward(self) -> None:
+        verified, commit = self.cut_and_commit()
+        release.push_release(self.repo.path, "app", "0.2.0", verified, commit, env=self.repo.env)
+        self.assertEqual(self.remote_rev("main"), commit)
+        self.assertEqual(self.remote_rev("app-v0.2.0^{commit}"), commit)
+
+    def test_rel_ac11_main_moved_keeps_the_other_commit_and_its_entry(self) -> None:
+        verified, commit = self.cut_and_commit()
+
+        def edit(other: Path) -> None:
+            (other / "lib" / "core.txt").write_text("core two\n", encoding="utf-8")
+            path = other / "app" / "CHANGELOG.md"
+            path.write_text(
+                path.read_text(encoding="utf-8").replace("- Add the third thing.\n", "- Add the third thing.\n- Newer.\n"),
+                encoding="utf-8",
+            )
+
+        self.other_clone_pushes(edit)
+        release.push_release(self.repo.path, "app", "0.2.0", verified, commit, env=self.repo.env)
+        main = self.remote_rev("main")
+        self.assertNotEqual(main, commit)
+        changelog = self.repo.git_at(self.repo.remote, "show", "main:app/CHANGELOG.md")
+        self.assertEqual(release.unreleased_entries(changelog), ["- Newer."])
+        self.assertIn("## [0.2.0] - 2026-12-08", changelog)
+        self.assertEqual(self.repo.git_at(self.repo.remote, "show", "main:lib/core.txt"), "core two")
+        # The tag stays on the verified tree plus its changelog commit.
+        self.assertEqual(self.remote_rev("app-v0.2.0^{commit}"), commit)
+
+    def test_rel_ac11_a_changed_entry_fails_and_publishes_nothing(self) -> None:
+        verified, commit = self.cut_and_commit()
+
+        def edit(other: Path) -> None:
+            path = other / "app" / "CHANGELOG.md"
+            path.write_text(
+                path.read_text(encoding="utf-8").replace("- Add the third thing.", "- Add the 3rd thing."),
+                encoding="utf-8",
+            )
+
+        self.other_clone_pushes(edit)
+        before = self.remote_rev("main")
+        with self.assertRaises(release.ReleaseError):
+            release.push_release(self.repo.path, "app", "0.2.0", verified, commit, env=self.repo.env)
+        self.assertEqual(self.remote_rev("main"), before)
+        result = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", "refs/tags/app-v0.2.0"],
+            cwd=self.repo.remote, env=self.repo.env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+
+
+class WorkflowFileTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+
+    def test_rel_ac7_trigger_runners_permissions_and_pins(self) -> None:
+        self.assertRegex(self.release, r"(?m)^on:\n  workflow_dispatch:\n    inputs:\n")
+        self.assertNotRegex(self.release, r"(?m)^  (push|pull_request|schedule|workflow_run):")
+        self.assertIn("component:", self.release)
+        self.assertIn("version:", self.release)
+        self.assertRegex(self.release, r"(?m)^permissions:\n  contents: read\n")
+        runs_on = re.findall(r"runs-on: (\S+)", self.release)
+        self.assertTrue(runs_on)
+        self.assertEqual(set(runs_on), {"ubuntu-latest"})
+        writes = re.findall(r"contents: write", self.release)
+        self.assertEqual(len(writes), 1)
+        publish = self.release[self.release.index("  publish:"):]
+        self.assertIn("contents: write", publish)
+        for use in re.findall(r"uses: (\S+)", self.release):
+            with self.subTest(use):
+                self.assertRegex(use, r"^[\w.-]+/[\w.-]+@[0-9a-f]{40}$")
+
+    def test_rel_ac9_jobs_run_prepare_verify_and_publish_in_order(self) -> None:
+        self.assertIn("release.py prepare", self.release)
+        verify = self.release[self.release.index("  verify:"):self.release.index("  publish:")]
+        self.assertIn("needs: prepare", verify)
+        self.assertIn("mise run verify", verify)
+        self.assertIn("if-no-files-found: error", verify)
+        publish = self.release[self.release.index("  publish:"):]
+        self.assertIn("release.py cut", publish)
+        self.assertIn("release.py push", publish)
+        self.assertIn("gh release create", publish)
+
+    def test_rel_ac12_ci_runs_by_hand_only(self) -> None:
+        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertRegex(ci, r"(?m)^on:\n  workflow_dispatch:\n\n")
+        self.assertNotIn("tags:", ci)
+
+
+if __name__ == "__main__":
+    unittest.main()

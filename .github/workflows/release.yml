@@ -1,0 +1,153 @@
+name: Release
+
+# Issue #15, docs/specs/release-workflow.md. Cut a release from main:
+#
+#   gh workflow run release.yml --ref main -f component=server -f version=0.2.0
+#
+# Before that, bump the version files, keep the changelog's Unreleased
+# entries, and commit the evidence to evidence/<tag>/ on main.
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: "Component in releases.toml, for example server or chrome-extension"
+        required: true
+        type: string
+      version:
+        description: "Version, MAJOR.MINOR.PATCH, the same as the version files"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  MISE_LOCKED: "1"
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
+# One release at a time, so two releases do not race to push main.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Check the release inputs
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.prepare.outputs.tag }}
+      title: ${{ steps.prepare.outputs.title }}
+      build: ${{ steps.prepare.outputs.build }}
+      assets: ${{ steps.prepare.outputs.assets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: python
+      - id: prepare
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
+        run: python scripts/release.py prepare --component "$COMPONENT" --version "$VERSION" --ref "$GITHUB_REF"
+
+  verify:
+    name: Verify and build
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: actionlint gitleaks python shellcheck http:dart
+      # dart test -p chrome needs a Chrome binary. ubuntu-latest ships one.
+      - name: Use the runner's Google Chrome for browser tests
+        run: |
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
+          if [ -z "$chrome" ]; then
+            echo "::error::Google Chrome is not on this runner; dart test -p chrome cannot run."
+            exit 1
+          fi
+          "$chrome" --version
+          echo "CHROME_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
+      - run: mise run verify
+      - name: Build the release assets
+        if: needs.prepare.outputs.build != ''
+        env:
+          BUILD: ${{ needs.prepare.outputs.build }}
+        run: mise run "$BUILD"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.prepare.outputs.build != ''
+        with:
+          name: release-assets
+          path: ${{ needs.prepare.outputs.assets }}
+          if-no-files-found: error
+
+  publish:
+    name: Tag and publish
+    needs: [prepare, verify]
+    runs-on: ubuntu-latest
+    # The only job that writes: it pushes the changelog commit to main, pushes
+    # the tag, and creates the release.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: python
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.prepare.outputs.build != ''
+        with:
+          name: release-assets
+          path: build/release-assets
+      - name: Move Unreleased under the version and write the notes
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python scripts/release.py cut --component "$COMPONENT" --version "$VERSION" \
+            --commit "$GITHUB_SHA" --run-url "$RUN_URL" --assets build/release-assets
+          git add --update
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "chore(release): $COMPONENT $VERSION" -m "Cut by $RUN_URL"
+      - name: Push the changelog commit to main and the tag
+        env:
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: python scripts/release.py push --component "$COMPONENT" --version "$VERSION" --verified "$GITHUB_SHA"
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          TITLE: ${{ needs.prepare.outputs.title }}
+        run: |
+          set --
+          while IFS= read -r file; do
+            set -- "$@" "$file"
+          done < build/release/files.txt
+          gh release create "$TAG" --verify-tag --title "$TITLE" --notes-file build/release/notes.md "$@"
+          gh release view "$TAG" --json url,assets --jq '.url, (.assets[] | .name)'

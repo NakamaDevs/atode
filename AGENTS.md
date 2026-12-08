@@ -27,9 +27,14 @@ requests, no PR review threads, and no CODEOWNERS approval step.
   release of each component as soon as it works.
 - Verification is local (owner decision, 2026-12-07): no CI on each push and
   no pull requests. `mise run verify` gates every push through the prek
-  `pre-push` hook. `mise run e2e` runs locally before each release. CI runs
-  only on `workflow_dispatch` and on `chrome-extension-v*` tags, as a final
-  check once per release. Don't watch CI after a push.
+  `pre-push` hook. `mise run e2e` runs locally before each release. `ci.yml`
+  runs only by hand. Don't watch CI after a push.
+- Releases (#15): every component in `releases.toml` keeps a `CHANGELOG.md`.
+  Each change adds a `- ` line under `## [Unreleased]` for each component it
+  touches, and `release:check` in `verify` fails without one. Cut a release
+  only with the release workflow, never with `gh release create`:
+  `gh workflow run release.yml --ref main -f component=<c> -f version=<v>`,
+  then `gh run watch`. Steps: [docs/releasing.md](docs/releasing.md).
 - Code review is local at the end of each milestone. Fix the findings in
   commits. Never post review findings to GitHub.
 - Every mise task is thin. A task that needs more than one shell command

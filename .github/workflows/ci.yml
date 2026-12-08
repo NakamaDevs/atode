@@ -1,11 +1,11 @@
 name: CI
 
 # Owner decision 2026-12-07: the local `mise run verify` (run by the prek
-# pre-push hook) gates every push, and there are no pull requests. CI runs
-# once per release as a final check, or by hand.
+# pre-push hook) gates every push, and there are no pull requests. Since #15
+# the release workflow (release.yml) runs verify and the build for each
+# release. This workflow runs by hand only: a tag that the workflow token
+# pushes starts no workflow, so a tag trigger here would never run.
 on:
-  push:
-    tags: ["chrome-extension-v*"]
   workflow_dispatch:
 
 permissions:
@@ -46,17 +46,8 @@ jobs:
           "$chrome" --version
           echo "CHROME_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
       - run: mise run verify
-      # A release tag ships the zip, so CI builds and checks it here too
-      # (M3-AC11, M3-AC12), and the tag must name the extension version.
+      # Build and check the extension zip too (M3-AC11, M3-AC12).
       - run: mise run extension:zip
-      - name: Check that the tag names the extension version
-        if: startsWith(github.ref, 'refs/tags/chrome-extension-v')
-        run: |
-          version="$(python scripts/extension_build.py version)"
-          if [ "${GITHUB_REF_NAME#chrome-extension-v}" != "$version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match extension version $version."
-            exit 1
-          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: atode-chrome-extension

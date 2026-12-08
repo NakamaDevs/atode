@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to the Atode Chrome extension are recorded here. The
+format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/),
+and the versions follow [Semantic Versioning](https://semver.org/). Each
+change adds a `- ` line under `[Unreleased]`. The release workflow moves those
+lines under the new version. See `docs/specs/release-workflow.md`.
+
+## [Unreleased]
+
+- The generated Atode client (`packages/atode_client`) has the M8 account and
+  client endpoints. The extension does not call them yet.
+
+## [0.3.0] - 2026-12-07
+
+- Add the Atode icon: a white bookmark ribbon on a teal rounded square, in the
+  toolbar and next to "Save to Atode" in the context menu.
+- `mise run icons:build` renders the 16, 32, 48, and 128 px PNGs from
+  `icon/atode.svg` with resvg 0.50.0.
+
+## [0.2.0] - 2026-12-07
+
+- Sync the links you save with your own Atode server: new links go both ways.
+  Local saves still work with no server, no network, or a wrong token.
+- Add the options page for the server URL and the API token, with "Connected.",
+  "The server refused the token.", and "Could not reach the server.".
+- The popup shows "Synced at HH:MM." or "Sync failed: <reason>." and a
+  "Set up sync" link while sync is off.
+- A sync runs after a save that creates a link, when the popup opens, after
+  you save settings, and when the worker starts.
+- Read state, archive state, tags, and deletes stay in this browser (#7).
+
+## [0.1.0] - 2026-12-07
+
+- First release: save the current page or a link to a list in
+  `chrome.storage.local`, from the toolbar popup or the "Save to Atode"
+  context menu.
+- The popup lists unarchived links, newest first, with open, mark read or
+  unread, archive, and delete.
+- Permissions are `storage`, `contextMenus`, and `activeTab` only. Pages that
+  are not `http` or `https` are refused.

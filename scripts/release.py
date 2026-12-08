@@ -1,0 +1,560 @@
+"""Changelogs, release evidence, and the release workflow steps (issue #15).
+
+    python scripts/release.py check
+        Changelog format, Unreleased entries, and the evidence scan
+        (REL-AC2 to REL-AC6). `mise run verify` runs it as `release:check`.
+    python scripts/release.py prepare --component C --version V --ref REF
+        The checks before a release (REL-AC8). Writes tag, title, build, and
+        assets to $GITHUB_OUTPUT when it is set.
+    python scripts/release.py cut --component C --version V --commit SHA \
+            --run-url URL [--assets DIR]
+        Moves Unreleased under the version and writes build/release/notes.md
+        (REL-AC10). Prints the files to attach, one for each line, to
+        build/release/files.txt.
+    python scripts/release.py push --component C --version V --verified SHA
+        Pushes HEAD (the changelog commit) to main, then the tag (REL-AC11).
+
+The script uses only the standard library and `git`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+import tomllib
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MAX_FILE_BYTES = 10 * 1024 * 1024
+MAX_DIR_BYTES = 25 * 1024 * 1024
+VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+HEADING = re.compile(r"^## \[(Unreleased|\d+\.\d+\.\d+)\](?: - (\d{4}-\d{2}-\d{2}))?$")
+
+
+class ReleaseError(Exception):
+    """A release step cannot go on."""
+
+
+# --- components -----------------------------------------------------------
+
+
+@dataclass
+class Component:
+    name: str
+    title: str
+    directory: str
+    version_files: list[str]
+    tag_prefix: str
+    watch: list[str]
+    build: str = ""
+    assets: list[str] = field(default_factory=list)
+
+    @property
+    def changelog(self) -> str:
+        return f"{self.directory}/CHANGELOG.md"
+
+    def tag(self, version: str) -> str:
+        return f"{self.tag_prefix}{version}"
+
+
+def load_components(root: Path = ROOT) -> dict[str, Component]:
+    data = tomllib.loads((root / "releases.toml").read_text(encoding="utf-8"))
+    return {
+        name: Component(
+            name=name,
+            title=entry["title"],
+            directory=entry["directory"],
+            version_files=list(entry["version_files"]),
+            tag_prefix=entry["tag_prefix"],
+            watch=list(entry["watch"]),
+            build=entry.get("build", ""),
+            assets=list(entry.get("assets", [])),
+        )
+        for name, entry in data.get("components", {}).items()
+    }
+
+
+def runtime_workspace_packages(root: Path, pubspec: Path) -> list[str]:
+    """The packages/<name> directories named in `dependencies` (not dev)."""
+    packages: list[str] = []
+    in_dependencies = False
+    for line in pubspec.read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith((" ", "#")):
+            in_dependencies = line.rstrip() == "dependencies:"
+            continue
+        match = re.match(r"^  ([a-z0-9_]+):", line)
+        if in_dependencies and match and (root / "packages" / match.group(1)).is_dir():
+            packages.append(f"packages/{match.group(1)}")
+    return packages
+
+
+def read_version(path: Path) -> str | None:
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".json":
+        value = json.loads(text).get("version")
+        return value if isinstance(value, str) else None
+    match = re.search(r"^version:\s*(\S+)\s*$", text, re.MULTILINE)
+    return match.group(1) if match else None
+
+
+# --- changelogs -----------------------------------------------------------
+
+
+SUBSECTIONS = ("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
+
+
+@dataclass
+class Section:
+    version: str
+    date: str | None
+    entries: list[str]
+    line: int
+    errors: list[str] = field(default_factory=list)
+    # The Keep a Changelog subsection of each entry, or None.
+    groups: list[str | None] = field(default_factory=list)
+
+
+def parse_changelog(text: str) -> list[Section]:
+    """The `## [...]` sections in order. An entry is a `- ` line plus its
+    indented continuation lines. `### Added` and the other Keep a Changelog
+    subsections group entries."""
+    sections: list[Section] = []
+    group: str | None = None
+    for number, line in enumerate(text.splitlines(), start=1):
+        if line.startswith("## "):
+            group = None
+            match = HEADING.match(line)
+            if not match:
+                sections.append(Section("?", None, [], number, [f"line {number}: bad heading {line!r}"]))
+            else:
+                sections.append(Section(match.group(1), match.group(2), [], number))
+            continue
+        if not sections:
+            continue
+        section = sections[-1]
+        if line.startswith("### "):
+            group = line[4:].strip()
+            if group not in SUBSECTIONS:
+                section.errors.append(f"line {number}: ### {group} is not one of {', '.join(SUBSECTIONS)}")
+        elif line.startswith("- "):
+            section.entries.append(line)
+            section.groups.append(group)
+        elif line.startswith("  ") and line.strip() and section.entries:
+            section.entries[-1] += "\n" + line
+        elif line.strip():
+            section.errors.append(f"line {number}: only `- ` entries and ### subsections go in a section")
+    return sections
+
+
+def render_entries(entries: list[str], groups: list[str | None]) -> list[str]:
+    """Entries with no subsection first, then each subsection in the order it
+    first appears."""
+    lines: list[str] = [e for e, g in zip(entries, groups) if g is None]
+    if lines:
+        lines.append("")
+    order: list[str] = []
+    for g in groups:
+        if g is not None and g not in order:
+            order.append(g)
+    for name in order:
+        lines += [f"### {name}", "", *[e for e, g in zip(entries, groups) if g == name], ""]
+    return lines
+
+
+def section_markdown(text: str, version: str) -> str:
+    section = next(s for s in parse_changelog(text) if s.version == version)
+    return "\n".join(render_entries(section.entries, section.groups)).strip("\n")
+
+
+def _key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def changelog_errors(text: str) -> list[str]:
+    sections = parse_changelog(text)
+    errors = [error for section in sections for error in section.errors]
+    if not sections or sections[0].version != "Unreleased":
+        errors.append("the first section must be ## [Unreleased]")
+    seen: set[str] = set()
+    previous: str | None = None
+    for section in sections:
+        if section.version in ("?", "Unreleased"):
+            if section.version == "Unreleased" and section is not sections[0]:
+                errors.append(f"line {section.line}: ## [Unreleased] must be the first section")
+            if section.version == "Unreleased" and section.date:
+                errors.append(f"line {section.line}: ## [Unreleased] has no date")
+            continue
+        if section.date is None:
+            errors.append(f"line {section.line}: [{section.version}] needs ' - YYYY-MM-DD'")
+        if section.version in seen:
+            errors.append(f"line {section.line}: [{section.version}] is there twice")
+        elif previous is not None and _key(section.version) >= _key(previous):
+            errors.append(f"line {section.line}: [{section.version}] is not newest first")
+        seen.add(section.version)
+        previous = section.version
+    return errors
+
+
+def unreleased_entries(text: str) -> list[str]:
+    sections = parse_changelog(text)
+    return list(sections[0].entries) if sections and sections[0].version == "Unreleased" else []
+
+
+def apply_release(text: str, version: str, date: str, released: list[str]) -> str:
+    """Moves the released entries out of Unreleased into a new version
+    section, each in its subsection. An entry that is not under Unreleased
+    raises ReleaseError; any other Unreleased entry stays."""
+    sections = parse_changelog(text)
+    if not sections or sections[0].version != "Unreleased":
+        raise ReleaseError("the changelog has no ## [Unreleased] section first")
+    if any(section.version == version for section in sections):
+        raise ReleaseError(f"the changelog already has [{version}]")
+    remaining = list(zip(sections[0].entries, sections[0].groups))
+    moved: list[tuple[str, str | None]] = []
+    for entry in released:
+        match = next((pair for pair in remaining if pair[0] == entry), None)
+        if match is None:
+            raise ReleaseError(f"a released entry is no longer under Unreleased: {entry.splitlines()[0]!r}")
+        remaining.remove(match)
+        moved.append(match)
+    lines = text.splitlines()
+    head = "\n".join(lines[: sections[0].line - 1])
+    tail = "\n".join(lines[sections[1].line - 1 :]) if len(sections) > 1 else ""
+    parts = [head.rstrip("\n"), "", "## [Unreleased]", ""]
+    parts += render_entries([e for e, _ in remaining], [g for _, g in remaining])
+    parts += [f"## [{version}] - {date}", ""]
+    parts += render_entries([e for e, _ in moved], [g for _, g in moved])
+    if tail:
+        parts.append(tail.rstrip("\n"))
+    return "\n".join(parts).lstrip("\n").rstrip("\n") + "\n"
+
+
+# --- git ------------------------------------------------------------------
+
+
+def git(root: Path, *args: str, env: dict[str, str] | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], cwd=root, env=env, check=check, capture_output=True, text=True)
+
+
+def last_tag(root: Path, component: Component, env: dict[str, str] | None = None) -> str | None:
+    listed = git(root, "tag", "--list", f"{component.tag_prefix}*", env=env).stdout.split()
+    versions = [t[len(component.tag_prefix) :] for t in listed if VERSION.match(t[len(component.tag_prefix) :])]
+    return component.tag(max(versions, key=_key)) if versions else None
+
+
+def _code_files(names: list[str]) -> list[str]:
+    return [name for name in names if name and Path(name).name != "CHANGELOG.md"]
+
+
+def unreleased_errors(root: Path, env: dict[str, str] | None = None) -> list[str]:
+    """REL-AC3: a component whose watched paths changed since its last tag
+    needs an Unreleased entry."""
+    errors: list[str] = []
+    for component in load_components(root).values():
+        path = root / component.changelog
+        if not path.exists():
+            continue
+        if unreleased_entries(path.read_text(encoding="utf-8")):
+            continue
+        tag = last_tag(root, component, env)
+        if tag:
+            names = git(root, "diff", "--name-only", tag, "--", *component.watch, env=env).stdout.splitlines()
+            reason = f"changed since {tag}"
+        else:
+            names = git(root, "ls-files", "--", *component.watch, env=env).stdout.splitlines()
+            reason = "has no release tag yet"
+        changed = _code_files(names)
+        if changed:
+            errors.append(
+                f"{component.name}: {component.changelog} has no Unreleased entry, but the component "
+                f"{reason} ({len(changed)} files, for example {changed[0]}). Add a `- ` line under ## [Unreleased]."
+            )
+    return errors
+
+
+# --- evidence -------------------------------------------------------------
+
+_HEX64 = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")
+_SHASUM_LINE = re.compile(r"^\s*[0-9a-fA-F]{64}  \S")
+_REDACTED = r"<redacted>"
+_PATTERNS = [
+    ("an Atode API token", re.compile(r"\batode_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])")),
+    (
+        "an Authorization header",
+        re.compile(rf"(?i)\bauthorization\s*:\s*(?!{_REDACTED}|bearer\s+{_REDACTED})\S"),
+    ),
+    ("a bearer token", re.compile(rf"(?i)\bbearer\s+(?!{_REDACTED})(?=[A-Za-z0-9._~+/=-]*\d)[A-Za-z0-9._~+/=-]{{8,}}")),
+    ("a cookie", re.compile(rf"(?i)(?:^|[\s<>*])(?:set-)?cookie\s*:\s*(?!{_REDACTED})\S")),
+    ("a client secret", re.compile(rf"(?i)client_?secret[\"']?\s*[:=]\s*[\"']?(?!{_REDACTED})[^\s\"'&,]{{4,}}")),
+]
+
+
+def scan_text(name: str, text: str) -> list[str]:
+    """REL-AC6. A finding names the file, the line, and the kind, never the
+    value."""
+    findings: list[str] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        for kind, pattern in _PATTERNS:
+            if pattern.search(line):
+                findings.append(f"{name}:{number}: holds {kind}")
+        if _HEX64.search(line):
+            lower = line.lower()
+            if "sha256" not in lower and "sha-256" not in lower and not _SHASUM_LINE.match(line):
+                findings.append(f"{name}:{number}: holds a 64-character hex string (the M7 token has this form)")
+    return findings
+
+
+def _as_text(data: bytes) -> str | None:
+    if b"\x00" in data:
+        return None
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def scan_file(path: Path, label: str) -> list[str]:
+    data = path.read_bytes()
+    if zipfile.is_zipfile(path):
+        findings: list[str] = []
+        with zipfile.ZipFile(path) as archive:
+            for member in archive.infolist():
+                if member.is_dir():
+                    continue
+                text = _as_text(archive.read(member))
+                if text is not None:
+                    findings += scan_text(f"{label}!{member.filename}", text)
+        return findings
+    text = _as_text(data)
+    return scan_text(label, text) if text is not None else []
+
+
+def evidence_errors(folder: Path) -> list[str]:
+    """REL-AC5 and REL-AC6 for one evidence/<tag> directory."""
+    label = f"evidence/{folder.name}"
+    if not folder.is_dir():
+        return [f"{label} is missing. Commit the evidence for this release there first."]
+    errors: list[str] = []
+    files = sorted(folder.iterdir())
+    for entry in files:
+        if entry.is_dir():
+            errors.append(f"{label}/{entry.name}: no subdirectories. Zip them.")
+    regular = [entry for entry in files if entry.is_file()]
+    names = {entry.name for entry in regular}
+    if "NOTES.md" not in names:
+        errors.append(f"{label} has no NOTES.md.")
+    if not names - {"NOTES.md"}:
+        errors.append(f"{label} has no evidence file next to NOTES.md.")
+    total = 0
+    for entry in regular:
+        size = entry.stat().st_size
+        total += size
+        if size > MAX_FILE_BYTES:
+            errors.append(f"{label}/{entry.name} is larger than 10 MiB.")
+        errors += scan_file(entry, f"{label}/{entry.name}")
+    if total > MAX_DIR_BYTES:
+        errors.append(f"{label} is larger than 25 MiB.")
+    return errors
+
+
+# --- commands -------------------------------------------------------------
+
+
+def check(root: Path, env: dict[str, str] | None = None) -> list[str]:
+    errors: list[str] = []
+    for component in load_components(root).values():
+        path = root / component.changelog
+        if not path.exists():
+            errors.append(f"{component.name}: {component.changelog} is missing.")
+            continue
+        errors += [f"{component.changelog}: {e}" for e in changelog_errors(path.read_text(encoding="utf-8"))]
+    errors += unreleased_errors(root, env)
+    evidence = root / "evidence"
+    if evidence.is_dir():
+        for entry in sorted(evidence.iterdir()):
+            if entry.is_dir():
+                errors += evidence_errors(entry)
+            elif entry.name != "README.md":
+                errors.append(f"evidence/{entry.name}: put evidence in evidence/<tag>/.")
+    return errors
+
+
+def prepare(root: Path, name: str, version: str, ref: str, env: dict[str, str] | None = None) -> list[str]:
+    """REL-AC8."""
+    errors: list[str] = []
+    if ref != "refs/heads/main":
+        errors.append(f"releases start from main, not {ref}.")
+    components = load_components(root)
+    if name not in components:
+        return errors + [f"unknown component {name!r}. releases.toml has: {', '.join(sorted(components))}."]
+    component = components[name]
+    if not VERSION.match(version):
+        return errors + [f"version {version!r} is not MAJOR.MINOR.PATCH."]
+    for file in component.version_files:
+        found = read_version(root / file)
+        if found != version:
+            errors.append(f"{file} has version {found!r}, not {version!r}. Bump it in a commit first.")
+    tag = component.tag(version)
+    if git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}", env=env, check=False).returncode == 0:
+        errors.append(f"tag {tag} exists.")
+    text = (root / component.changelog).read_text(encoding="utf-8")
+    errors += [f"{component.changelog}: {e}" for e in changelog_errors(text)]
+    if any(section.version == version for section in parse_changelog(text)):
+        errors.append(f"{component.changelog} already has [{version}].")
+    if not unreleased_entries(text):
+        errors.append(f"{component.changelog}: Unreleased has no entry, so the release has no notes.")
+    errors += evidence_errors(root / "evidence" / tag)
+    return errors
+
+
+def release_files(root: Path, tag: str, assets: Path | None) -> list[Path]:
+    files = sorted(p for p in (root / "evidence" / tag).iterdir() if p.is_file() and p.name != "NOTES.md")
+    if assets and assets.is_dir():
+        files += sorted(p for p in assets.rglob("*") if p.is_file())
+    names = [p.name for p in files]
+    duplicates = sorted({n for n in names if names.count(n) > 1})
+    if duplicates:
+        raise ReleaseError(f"two release files have the same name: {', '.join(duplicates)}")
+    return files
+
+
+def cut(root: Path, name: str, version: str, date: str, commit: str, run_url: str, assets: Path | None) -> Path:
+    """REL-AC10."""
+    component = load_components(root)[name]
+    path = root / component.changelog
+    text = path.read_text(encoding="utf-8")
+    released = unreleased_entries(text)
+    if not released:
+        raise ReleaseError(f"{component.changelog}: Unreleased has no entry.")
+    moved = apply_release(text, version, date, released)
+    path.write_text(moved, encoding="utf-8")
+    tag = component.tag(version)
+    files = release_files(root, tag, assets)
+    evidence = root / "evidence" / tag
+    lines = ["## Changes", "", section_markdown(moved, version), "", (evidence / "NOTES.md").read_text(encoding="utf-8").strip(), ""]
+    lines += ["## Files", ""]
+    for file in files:
+        source = "evidence" if file.parent == evidence else "built by the release workflow"
+        lines.append(f"- `{file.name}` ({source})")
+    lines += [
+        "",
+        f"Verified commit `{commit[:12]}`. The tag adds the changelog commit on top of it. "
+        f"Release workflow run: {run_url}",
+        "",
+    ]
+    out = root / "build" / "release"
+    out.mkdir(parents=True, exist_ok=True)
+    notes = out / "notes.md"
+    notes.write_text("\n".join(lines), encoding="utf-8")
+    (out / "files.txt").write_text("".join(f"{file}\n" for file in files), encoding="utf-8")
+    return notes
+
+
+def push_release(
+    root: Path, name: str, version: str, verified: str, commit: str,
+    env: dict[str, str] | None = None, attempts: int = 3,
+) -> str:
+    """REL-AC11. Pushes `commit` to main, or the same changelog move on top
+    of a newer main. Then pushes the tag on `commit`. Returns what main got."""
+    component = load_components(root)[name]
+    parent = git(root, "rev-parse", f"{commit}^", env=env).stdout.strip()
+    if parent != git(root, "rev-parse", verified, env=env).stdout.strip():
+        raise ReleaseError(f"the changelog commit {commit[:12]} is not on top of the verified commit {verified[:12]}.")
+    released_text = git(root, "show", f"{commit}:{component.changelog}", env=env).stdout
+    section = next(s for s in parse_changelog(released_text) if s.version == version)
+    message = git(root, "log", "-1", "--format=%B", commit, env=env).stdout
+    target = commit
+    for attempt in range(1, attempts + 1):
+        if git(root, "push", "--quiet", "origin", f"{target}:refs/heads/main", env=env, check=False).returncode == 0:
+            break
+        if attempt == attempts:
+            raise ReleaseError(f"main moved {attempts} times during the push. Start the release again.")
+        git(root, "fetch", "--quiet", "origin", "main", env=env)
+        git(root, "checkout", "--quiet", "--detach", "FETCH_HEAD", env=env)
+        path = root / component.changelog
+        path.write_text(
+            apply_release(path.read_text(encoding="utf-8"), version, section.date or "", section.entries),
+            encoding="utf-8",
+        )
+        git(root, "add", component.changelog, env=env)
+        git(root, "commit", "--quiet", "--no-verify", "-m", message, env=env)
+        target = git(root, "rev-parse", "HEAD", env=env).stdout.strip()
+    tag = component.tag(version)
+    git(root, "push", "--quiet", "origin", f"{commit}:refs/tags/{tag}", env=env)
+    return target
+
+
+def _output(values: dict[str, str]) -> None:
+    path = os.environ.get("GITHUB_OUTPUT")
+    if not path:
+        return
+    with open(path, "a", encoding="utf-8") as handle:
+        for key, value in values.items():
+            if "\n" in value:
+                handle.write(f"{key}<<ATODE_EOF\n{value}\nATODE_EOF\n")
+            else:
+                handle.write(f"{key}={value}\n")
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="release.py")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("check")
+    for command in ("prepare", "cut", "push"):
+        p = sub.add_parser(command)
+        p.add_argument("--component", required=True)
+        p.add_argument("--version", required=True)
+        if command == "prepare":
+            p.add_argument("--ref", required=True)
+        if command == "cut":
+            p.add_argument("--commit", required=True)
+            p.add_argument("--run-url", required=True)
+            p.add_argument("--assets", type=Path)
+        if command == "push":
+            p.add_argument("--verified", required=True)
+    args = parser.parse_args(argv)
+    root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").stdout.strip())
+    try:
+        if args.command == "check":
+            errors = check(root)
+            for error in errors:
+                print(f"release:check: {error}", file=sys.stderr)
+            if not errors:
+                print(f"release:check: {len(load_components(root))} components passed.")
+            return 1 if errors else 0
+        if args.command == "prepare":
+            errors = prepare(root, args.component, args.version, args.ref)
+            for error in errors:
+                print(f"::error::{error}", file=sys.stderr)
+            if errors:
+                return 1
+            component = load_components(root)[args.component]
+            _output({
+                "tag": component.tag(args.version),
+                "title": f"{component.title} {args.version}",
+                "build": component.build,
+                "assets": "\n".join(component.assets),
+            })
+            print(f"{component.tag(args.version)} is ready.")
+            return 0
+        if args.command == "cut":
+            today = dt.datetime.now(dt.UTC).date().isoformat()
+            print(cut(root, args.component, args.version, today, args.commit, args.run_url, args.assets))
+            return 0
+        head = git(root, "rev-parse", "HEAD").stdout.strip()
+        print(push_release(root, args.component, args.version, args.verified, head))
+        return 0
+    except ReleaseError as error:
+        print(f"::error::{error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,96 @@
+# Release a component
+
+Spec: [release workflow](specs/release-workflow.md). Issue:
+[#15](https://github.com/NakamaDevs/atode/issues/15).
+
+Every release starts from the release workflow on GitHub. Do not run
+`gh release create` from your computer.
+
+## Components
+
+`releases.toml` lists what ships. Each component has a `CHANGELOG.md` in its
+directory.
+
+| Component | Tag | Version files | Assets the workflow builds |
+|---|---|---|---|
+| `chrome-extension` | `chrome-extension-v<version>` | `apps/chrome_extension/pubspec.yaml`, `apps/chrome_extension/web/manifest.json` | `atode-chrome-extension-<version>.zip` |
+| `server` | `server-v<version>` | `packages/atode_server/pubspec.yaml` | none: `mise run deploy` builds the image |
+
+## Each change: an Unreleased line
+
+When a change touches a component, add a `- ` line under `## [Unreleased]` in
+that component's `CHANGELOG.md`, in the same commit. A component "touches"
+when its directory changes, or a workspace package that it ships changes (the
+`watch` list in `releases.toml`). For example, a change to
+`packages/atode_core` needs a line in the extension and the server
+changelogs.
+
+`mise run release:check` (part of `verify`) fails when a component changed
+since its last tag and `Unreleased` is empty. It counts changes since the tag,
+not each commit, so it cannot tell when a second change forgets its line.
+
+Changelog rules: `## [Unreleased]` first, then `## [<version>] - <YYYY-MM-DD>`
+sections, newest first. Sections hold only `- ` lines. Indent a long line's
+continuation by two spaces.
+
+## Cut a release
+
+1. Bump the version in every version file, in a commit on `main`.
+2. Run the checks for the component and keep their output. For the extension,
+   `mise run e2e` and the desktop acceptance. For the server, deploy first,
+   then `mise run smoke` and `mise run e2e:deployed`.
+3. Put the evidence in `evidence/<tag>/`, for example
+   `evidence/server-v0.2.0/`:
+   - `NOTES.md`: the evidence section of the release notes. It usually has the
+     criterion table, the known limits, and what was not checked. Start it
+     with `## Evidence`.
+   - the output files, screenshots, and zips that `NOTES.md` names.
+
+   The folder is flat. A file can be 10 MiB at most, and the folder 25 MiB.
+   `release:check` refuses a token, an `Authorization`, bearer, or cookie
+   value, a client secret, and a 64-character hex string that is not a
+   SHA-256 sum. It cannot read images, so look at every screenshot first.
+4. Commit the evidence, then integrate:
+   `git fetch && git rebase origin/main && mise run verify && git push origin HEAD:main`.
+5. Start the workflow on `main` and watch it:
+
+   ```sh
+   gh workflow run release.yml --ref main -f component=server -f version=0.2.0
+   gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   ```
+
+6. Pull `main`. The workflow pushed a `chore(release): <component> <version>`
+   commit that moved the `Unreleased` lines under the version.
+
+## What the workflow does
+
+1. **Prepare** (read only): the dispatch must be on `main`. It checks the
+   component, the version form, every version file, that the tag is new, that
+   `Unreleased` has an entry, and the evidence folder.
+2. **Verify** (read only): `mise run verify` on the same commit, then the
+   component's build task. It uploads the assets.
+3. **Publish** (`contents: write`): it moves the `Unreleased` lines under
+   `## [<version>] - <today>`, commits that, and pushes it to `main`. When
+   `main` moved during the run, it makes the same move on the new `main` and
+   keeps any newer `Unreleased` line. Then it pushes the tag on the verified
+   commit plus the changelog commit, and creates the release. The notes are
+   the changelog lines, then `NOTES.md`, then the file list, the verified
+   commit, and the run URL. The assets are the evidence files (not
+   `NOTES.md`) and the built files.
+
+A failure in prepare or verify publishes nothing. If the push to `main` fails
+three times, the workflow stops before the tag. Start it again.
+
+## Add a component
+
+The agent that ships a new component (for example `web` or `admin`) adds, in
+one commit:
+
+- its entry in `releases.toml`: `title`, `directory`, `version_files`,
+  `tag_prefix` (`<component>-v`), `watch`, and `build` and `assets` when the
+  release ships a file;
+- `<directory>/CHANGELOG.md` with `## [Unreleased]` and a first line;
+- a row in the table above.
+
+`scripts/test_release.py` checks that `watch` names every workspace package
+in the component's pubspec `dependencies`.

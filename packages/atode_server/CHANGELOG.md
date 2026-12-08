@@ -1,14 +1,27 @@
 # Changelog
 
-All notable changes to the Atode server are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the server uses
-[Semantic Versioning](https://semver.org/). Issue #15 adds the history of the
-earlier releases.
+All notable changes to the Atode server, and to its deploy files in `deploy/`,
+are recorded here. The format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the
+versions follow [Semantic Versioning](https://semver.org/). Each change adds a
+`- ` line under `[Unreleased]`, in a `### Added`, `### Changed`, `### Fixed`,
+or other Keep a Changelog subsection. The release workflow moves those lines
+under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
 ### Added
 
+- Accounts and clients (M8, #11). Each API token belongs to one client of one
+  account. The server makes `atode_` tokens and stores only their hashes.
+- Sign-in with GitHub through the server's own OAuth code flow at
+  `/auth/github/start`. Only a GitHub user id on the allowlist can create an
+  account (M8, #11).
+- The account endpoint for the web app (M8, #11).
+- At start, the server gives the owner the M7 links and makes the M7 token the
+  owner's "Migrated client" (M8, #11).
+- The deploy gives the server the owner and the allowlist (`access.env`) and
+  the OAuth App file (`github-oauth.env`) (M8, #11).
 - Rate limits for each client IP (600 in 60 s) and each token (300 in 60 s),
   and a stricter limit for failed authentication (10 in 600 s for each client
   IP). The server answers `429` with `Retry-After` (M9, #10).
@@ -18,3 +31,17 @@ earlier releases.
   at 50 points. A token that authenticated in the last 10 minutes passes the
   block and the failed authentication limit (M9, #10).
 - Docker rotates the server log at 10 MB and keeps 3 files (M9, #10).
+
+## [0.1.0] - 2026-12-07
+
+- First hosted server, on the exe.dev VM `atode-hdd` at
+  `https://atode-hdd.exe.xyz`. Every API call needs the Atode API token.
+- The image holds the Dart AOT binary on
+  `cgr.dev/chainguard/glibc-dynamic`, pinned by digest. Compose runs it with
+  Chainguard PostgreSQL 19.0 on the Compose network only.
+- Only port 8080 is public. It is published on `127.0.0.1` on the VM and
+  reached through the exe.dev HTTPS proxy.
+- `mise run deploy` builds, uploads, and installs a release over ssh. The
+  install backs up the database first and rolls back when the API does not
+  answer.
+- A systemd timer writes a nightly database backup and keeps the 7 newest.

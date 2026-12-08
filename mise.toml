@@ -49,6 +49,10 @@ run = "dart analyze --fatal-infos"
 description = "Run the tests of the repository's Python scripts"
 run = "scripts/test-scripts.sh"
 
+[tasks."release:check"]
+description = "Check the changelogs, the Unreleased entries, and the release evidence (#15)"
+run = "python scripts/release.py check"
+
 [tasks."icons:build"]
 description = "Render the extension icon PNGs from apps/chrome_extension/icon/atode.svg with resvg"
 run = "scripts/icons.sh"
@@ -94,7 +98,7 @@ run = ["mise run governance:test", "mise run security:secrets:staged"]
 
 [tasks.verify]
 description = "Run organization gates; append repository-specific tests"
-run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run scripts:test", "mise run server:db:up", "mise run dart"]
+run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run scripts:test", "mise run release:check", "mise run server:db:up", "mise run dart"]
 
 [tasks."git-hooks:install"]
 run = "python scripts/nakama_governance.py install-hooks"

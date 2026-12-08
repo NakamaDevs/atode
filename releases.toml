@@ -1,0 +1,26 @@
+# The components that ship (issue #15, docs/specs/release-workflow.md).
+# scripts/release.py and .github/workflows/release.yml read this file.
+#
+# directory      holds the component's CHANGELOG.md
+# version_files  must all hold the release version (pubspec.yaml or JSON)
+# tag_prefix     the tag is <tag_prefix><version>
+# watch          a change here needs an Unreleased entry: the directory, the
+#                workspace packages in its pubspec `dependencies`, and any
+#                other path that ships with it
+# build, assets  an optional mise task, and the files it makes to attach
+
+[components.chrome-extension]
+title = "Atode Chrome extension"
+directory = "apps/chrome_extension"
+version_files = ["apps/chrome_extension/pubspec.yaml", "apps/chrome_extension/web/manifest.json"]
+tag_prefix = "chrome-extension-v"
+watch = ["apps/chrome_extension", "packages/atode_client", "packages/atode_core", "packages/atode_sync"]
+build = "extension:zip"
+assets = ["build/atode-chrome-extension-*.zip"]
+
+[components.server]
+title = "Atode server"
+directory = "packages/atode_server"
+version_files = ["packages/atode_server/pubspec.yaml"]
+tag_prefix = "server-v"
+watch = ["packages/atode_server", "packages/atode_core", "packages/atode_sync", "deploy"]
