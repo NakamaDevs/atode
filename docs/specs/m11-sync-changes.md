@@ -210,8 +210,10 @@ server, and its Postgres in Docker, when the E2E runs, then:
    local store holds the tags and the favorite flag;
 3. a link deleted in the popup is a tombstone in `changes`;
 4. a link that another client deletes through `update` leaves the popup;
-5. after the server URL changes and changes back (a reset), the deleted
-   links stay deleted in the extension and on the server.
+5. after the deleted links are written back into the extension's store (a
+   client that missed the deletes) and sync is turned off and on again (a
+   reset, as M5-AC5 and M11-AC18 describe), the deleted links stay deleted
+   on the server and leave the extension again.
 
 Proof: local E2E (`mise run e2e`).
 
