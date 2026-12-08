@@ -127,7 +127,7 @@ description = "Build the server image for linux/amd64 from deploy/Dockerfile (M7
 run = "scripts/server-image.sh"
 
 [tasks.deploy]
-description = "Build the server image, deploy it to the exe.dev VM atode-hdd over ssh, and record a GitHub deployment (M7, #15; owner's Mac only)"
+description = "Build the server image, deploy it to the exe.dev VM (ssh atode-hdd.exe.xyz), and record a GitHub deployment (M7, #15; owner's Mac only)"
 run = "scripts/deploy.sh"
 
 [tasks.rollback]
@@ -135,15 +135,15 @@ description = "Roll the server back to a release on the VM and record a GitHub d
 run = "scripts/rollback.sh"
 
 [tasks.smoke]
-description = "Smoke-check the deployed server at https://atode-hdd.exe.xyz; writes build/evidence/smoke-output.txt (M7)"
+description = "Smoke-check the deployed server at https://atode.nakamadevs.com; writes build/evidence/smoke-output.txt (M7)"
 run = "scripts/smoke.sh"
 
 [tasks."e2e:deployed"]
-description = "Run the M5 E2E against https://atode-hdd.exe.xyz; writes build/evidence/e2e-deployed-output.txt (M7)"
+description = "Run the M5 E2E against https://atode.nakamadevs.com; writes build/evidence/e2e-deployed-output.txt (M7)"
 run = "scripts/e2e-deployed.sh"
 
 [tasks."e2e:rate-limit:deployed"]
-description = "Check the M9 rate limits of https://atode-hdd.exe.xyz from the VM; writes build/evidence/rate-limit-deployed-output.txt (M9)"
+description = "Check the M9 rate limits of https://atode.nakamadevs.com from the VM; writes build/evidence/rate-limit-deployed-output.txt (M9)"
 run = "scripts/rate-limit-deployed.sh"
 
 [tasks."oauth:app"]

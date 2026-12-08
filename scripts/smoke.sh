@@ -14,15 +14,17 @@
 # Last, it checks that no file in the evidence directory holds the token.
 # The output goes to stdout and to <evidence>/smoke-output.txt.
 #
-# ATODE_SMOKE_URL (default https://atode-hdd.exe.xyz), ATODE_DEPLOY_HOST
-# (default atode-hdd.exe.xyz), and ATODE_EVIDENCE_DIR (default
+# scripts/atode-hosts.sh sets the public URL and the ssh host.
+# ATODE_EVIDENCE_DIR (default
 # build/evidence) exist for the tests.
+# shellcheck source=/dev/null # scripts/atode-hosts.sh, read from this directory
+. "$(dirname "$0")/atode-hosts.sh"
 set -eu
 umask 077
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
-url=${ATODE_SMOKE_URL:-https://atode-hdd.exe.xyz}
-host=${ATODE_DEPLOY_HOST:-atode-hdd.exe.xyz}
+url=$ATODE_PUBLIC_URL
+host=$ATODE_DEPLOY_HOST
 evidence=${ATODE_EVIDENCE_DIR:-build/evidence}
 mkdir -p "$evidence"
 out=$evidence/smoke-output.txt

@@ -23,14 +23,17 @@
 # not loopback. The wrong tokens are random and are never printed.
 #
 # The output goes to stdout and to <evidence>/rate-limit-deployed-output.txt.
-# ATODE_SMOKE_URL, ATODE_DEPLOY_HOST, ATODE_EVIDENCE_DIR, ATODE_RATE_BURST
+# scripts/atode-hosts.sh sets the public URL and the ssh host.
+# ATODE_EVIDENCE_DIR, ATODE_RATE_BURST
 # (default 610), and ATODE_RATE_PARALLEL (default 16) exist for the tests.
+# shellcheck source=/dev/null # scripts/atode-hosts.sh, read from this directory
+. "$(dirname "$0")/atode-hosts.sh"
 set -eu
 umask 077
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
-url=${ATODE_SMOKE_URL:-https://atode-hdd.exe.xyz}
-host=${ATODE_DEPLOY_HOST:-atode-hdd.exe.xyz}
+url=$ATODE_PUBLIC_URL
+host=$ATODE_DEPLOY_HOST
 evidence=${ATODE_EVIDENCE_DIR:-build/evidence}
 burst=${ATODE_RATE_BURST:-610}
 parallel=${ATODE_RATE_PARALLEL:-16}

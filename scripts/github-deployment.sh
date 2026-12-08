@@ -10,11 +10,13 @@
 #       Sets in_progress, success, failure, or error.
 #
 # gh uses its own login. No token goes into an argument or a body.
-# ATODE_ENVIRONMENT_URL overrides https://atode-hdd.exe.xyz.
+# ATODE_ENVIRONMENT_URL overrides the public URL from scripts/atode-hosts.sh.
+# shellcheck source=/dev/null # scripts/atode-hosts.sh, read from this directory
+. "$(dirname "$0")/atode-hosts.sh"
 set -eu
 
 environment=production
-url=${ATODE_ENVIRONMENT_URL:-https://atode-hdd.exe.xyz}
+url=${ATODE_ENVIRONMENT_URL:-$ATODE_PUBLIC_URL}
 
 fail() {
   echo "github-deployment.sh: $*" >&2

@@ -94,7 +94,7 @@ class E2EDeployedTest(unittest.TestCase):
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = self.log.read_text()
-        self.assertIn("url: https://atode-hdd.exe.xyz/", calls)
+        self.assertIn("url: https://atode.nakamadevs.com/", calls)
         self.assertIn("token: right", calls)
         self.assertIn(f"output: {self.evidence}/e2e-deployed-output.txt", calls)
         self.assertIn("ssh atode-hdd.exe.xyz cat atode/shared/api-token", calls)

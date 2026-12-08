@@ -10,6 +10,12 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The deploy and evidence scripts target `https://atode.nakamadevs.com`,
+  and ssh to the VM `atode-hdd.exe.xyz`. `scripts/atode-hosts.sh` holds
+  both, and `ATODE_PUBLIC_URL` overrides the URL (#31).
+
 ### Fixed
 
 - `link.update` sets a clock past the 5-minute limit to the link's `savedAt`

@@ -1,8 +1,17 @@
 # Server deployment on exe.dev
 
 The Atode server runs on the exe.dev VM `atode-hdd`. Its URL is
-`https://atode-hdd.exe.xyz`. Spec: [M7](specs/m7-exe-dev-deploy.md). Issue:
-[#9](https://github.com/NakamaDevs/atode/issues/9).
+`https://atode.nakamadevs.com`, a DNS-only CNAME to the VM name
+`atode-hdd.exe.xyz`, which also still answers. ssh always goes to
+`atode-hdd.exe.xyz`. `scripts/atode-hosts.sh` holds both names for the
+scripts. Spec: [M7](specs/m7-exe-dev-deploy.md), and the move in
+[GH-31](specs/gh-31-custom-domain.md). Issues:
+[#9](https://github.com/NakamaDevs/atode/issues/9),
+[#31](https://github.com/NakamaDevs/atode/issues/31).
+
+Until the GH-31 server release and the OAuth App change, GitHub sign-in
+works on `https://atode-hdd.exe.xyz` only. The scripts already use the new
+name; every check they run works on both.
 
 The owner decided the frame on 2026-12-07:
 
@@ -107,7 +116,7 @@ mise run deploy
 5. It uploads the release over `ssh atode-hdd.exe.xyz` and runs
    `deploy/install-exe.sh` on the VM.
 6. It sets the deployment to `success` with the URL
-   `https://atode-hdd.exe.xyz`, or to `failure` when any step failed. When
+   `https://atode.nakamadevs.com`, or to `failure` when any step failed. When
    you stop it (Control-C), it sets `error`: ssh has no terminal, so the
    install on the VM can go on. Check `readlink atode/current` on the VM, then
    run `mise run smoke`.

@@ -8,13 +8,16 @@
 # <evidence>/e2e-deployed-output.txt. Last, it fails when any evidence file
 # holds the token (M7-AC10). The token is never printed.
 #
-# ATODE_DEPLOY_HOST (default atode-hdd.exe.xyz), ATODE_EVIDENCE_DIR (default
+# scripts/atode-hosts.sh sets the public URL and the ssh host.
+# ATODE_EVIDENCE_DIR (default
 # build/evidence), and ATODE_E2E_SCRIPT (default scripts/e2e.sh) exist for
 # the tests.
+# shellcheck source=/dev/null # scripts/atode-hosts.sh, read from this directory
+. "$(dirname "$0")/atode-hosts.sh"
 set -eu
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
-host=${ATODE_DEPLOY_HOST:-atode-hdd.exe.xyz}
+host=$ATODE_DEPLOY_HOST
 evidence=${ATODE_EVIDENCE_DIR:-build/evidence}
 e2e=${ATODE_E2E_SCRIPT:-scripts/e2e.sh}
 mkdir -p "$evidence"
@@ -27,7 +30,7 @@ case $token in
 esac
 
 set +e
-ATODE_E2E_TOKEN=$token ATODE_E2E_SERVER_URL="https://${host%%.*}.exe.xyz/" \
+ATODE_E2E_TOKEN=$token ATODE_E2E_SERVER_URL="$ATODE_PUBLIC_URL/" \
   ATODE_E2E_SSH_HOST=$host ATODE_E2E_OUTPUT=$out "$e2e"
 status=$?
 set -e

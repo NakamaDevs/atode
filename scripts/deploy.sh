@@ -1,5 +1,5 @@
 #!/bin/sh
-# Deploy the Atode server to the exe.dev VM atode-hdd (M7-AC7).
+# Deploy the Atode server to its exe.dev VM (M7-AC7).
 #
 # Run it from the owner's Mac with `mise run deploy`. It builds the image
 # for linux/amd64 (scripts/server-image.sh), bundles it with the Compose
@@ -12,7 +12,9 @@
 # (#15, REL-AC13, REL-AC14): in_progress before the upload, then success or
 # failure. GitHub must have the commit, so push it first.
 #
-# ATODE_DEPLOY_HOST overrides the ssh host (default atode-hdd.exe.xyz).
+# scripts/atode-hosts.sh sets the public URL and the ssh host.
+# shellcheck source=/dev/null # scripts/atode-hosts.sh, read from this directory
+. "$(dirname "$0")/atode-hosts.sh"
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -21,9 +23,9 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-host=${ATODE_DEPLOY_HOST:-atode-hdd.exe.xyz}
+host=$ATODE_DEPLOY_HOST
 commit=$(git rev-parse HEAD)
-ATODE_ENVIRONMENT_URL="https://${host%%.*}.exe.xyz"
+ATODE_ENVIRONMENT_URL=$ATODE_PUBLIC_URL
 export ATODE_ENVIRONMENT_URL
 
 if ! scripts/github-deployment.sh check "$commit"; then

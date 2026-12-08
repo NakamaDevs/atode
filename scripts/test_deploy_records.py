@@ -94,7 +94,7 @@ class Sandbox:
         self.git_env.update(HOME=str(self.tmp), GIT_CONFIG_NOSYSTEM="1")
         (self.repo / "scripts").mkdir(parents=True)
         (self.repo / "deploy").mkdir()
-        for name in ("deploy.sh", "rollback.sh", "github-deployment.sh"):
+        for name in ("deploy.sh", "rollback.sh", "github-deployment.sh", "atode-hosts.sh"):
             shutil.copy(ROOT / "scripts" / name, self.repo / "scripts" / name)
         for name in ("compose.yaml", "install-exe.sh", "backup.sh", "owner.env", "rollback-exe.sh"):
             shutil.copy(ROOT / "deploy" / name, self.repo / "deploy" / name)
@@ -176,7 +176,7 @@ class DeployRecordTest(unittest.TestCase):
     def test_rel_ac14_success_links_the_environment_url(self) -> None:
         self.assertEqual(self.box.run("deploy.sh").returncode, 0)
         final = [b for b in self.box.gh_inputs() if b.get("state") == "success"][0]
-        self.assertEqual(final["environment_url"], "https://atode-hdd.exe.xyz")
+        self.assertEqual(final["environment_url"], "https://atode.nakamadevs.com")
         self.assertEqual(final["environment"], "production")
 
     def test_rel_ac14_failed_install_sets_failure(self) -> None:
@@ -203,7 +203,7 @@ class DeployRecordTest(unittest.TestCase):
         self.assertNotIn(TOKEN, log)
         self.assertNotIn("api-token", log)
         self.assertNotIn("Authorization", log)
-        for name in ("deploy.sh", "rollback.sh", "github-deployment.sh"):
+        for name in ("deploy.sh", "rollback.sh", "github-deployment.sh", "atode-hosts.sh"):
             text = (ROOT / "scripts" / name).read_text(encoding="utf-8")
             self.assertNotIn("GH_TOKEN", text, name)
             self.assertNotIn("GITHUB_TOKEN", text, name)

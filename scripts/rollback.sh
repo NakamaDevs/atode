@@ -10,7 +10,9 @@
 # starts it, and waits until the API answers. A rollback does not undo a
 # database migration: see "Roll back" in docs/deployment.md.
 #
-# ATODE_DEPLOY_HOST overrides the ssh host (default atode-hdd.exe.xyz).
+# scripts/atode-hosts.sh sets the public URL and the ssh host.
+# shellcheck source=/dev/null # scripts/atode-hosts.sh, read from this directory
+. "$(dirname "$0")/atode-hosts.sh"
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 
@@ -26,8 +28,8 @@ case $release in
 esac
 case $release in *[!0-9a-f.-]*) fail "'$release' is not a release name." ;; esac
 
-host=${ATODE_DEPLOY_HOST:-atode-hdd.exe.xyz}
-ATODE_ENVIRONMENT_URL="https://${host%%.*}.exe.xyz"
+host=$ATODE_DEPLOY_HOST
+ATODE_ENVIRONMENT_URL=$ATODE_PUBLIC_URL
 export ATODE_ENVIRONMENT_URL
 
 # One ssh call: the current link, then the release record.

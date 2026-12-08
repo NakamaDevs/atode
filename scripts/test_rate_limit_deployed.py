@@ -48,7 +48,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-if [ "$resolve" != "atode-hdd.exe.xyz:443:192.0.2.80" ]; then
+if [ "$resolve" != "atode.nakamadevs.com:443:192.0.2.80" ]; then
   case $write in *header*) printf '000 \n' ;; *) printf '000 ' ;; esac
   exit 7
 fi
@@ -184,7 +184,7 @@ class RateLimitDeployedTest(unittest.TestCase):
     def test_M9_AC21_no_public_address_fails_before_any_request(self) -> None:
         result = self.run_script(FAKE_DIG_EMPTY="1")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("FAIL no public address for atode-hdd.exe.xyz", self.output())
+        self.assertIn("FAIL no public address for atode.nakamadevs.com", self.output())
         self.assertFalse((self.state / "all").exists())
         self.assertNotIn("ssh ", self.log.read_text(encoding="utf-8"))
 

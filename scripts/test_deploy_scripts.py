@@ -483,7 +483,8 @@ class DeployTest(unittest.TestCase):
         self.addCleanup(box.close)
         repo = box.tmp / "repo"
         (repo / "scripts").mkdir(parents=True)
-        shutil.copy(ROOT / "scripts" / "deploy.sh", repo / "scripts" / "deploy.sh")
+        for name in ("deploy.sh", "atode-hosts.sh"):
+            shutil.copy(ROOT / "scripts" / name, repo / "scripts" / name)
         # A clean git: no GIT_* variables from a calling hook, no user config.
         git_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         git_env.update(HOME=str(box.tmp), GIT_CONFIG_NOSYSTEM="1")

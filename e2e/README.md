@@ -21,7 +21,8 @@ the session cookie, and a user who is not on the allowlist gets "not
 invited". A deployed run skips it; the owner signs in by hand there.
 
 `mise run e2e:deployed` runs the same checks against the deployed server
-(`https://atode-hdd.exe.xyz`, M7). It reads the token over ssh and sets
+(`https://atode.nakamadevs.com`, #31; ssh to the VM `atode-hdd.exe.xyz`).
+It reads the token over ssh and sets
 `ATODE_E2E_SERVER_URL`, `ATODE_E2E_TOKEN`, and `ATODE_E2E_SSH_HOST`. The
 harness then stops and starts the deployed `server` service for the offline
 check, so the API is down for a few seconds. At the end it deletes the links
