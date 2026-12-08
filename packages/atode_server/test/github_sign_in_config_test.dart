@@ -5,7 +5,7 @@ import 'package:atode_server/src/auth/github_sign_in.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final origin = Uri.parse('https://atode-hdd.exe.xyz');
+  final origin = Uri.parse('https://atode.nakamadevs.com');
   String? noPasswords(String _) => null;
 
   group('M8-AC12: sign-in configuration', () {
@@ -33,7 +33,7 @@ void main() {
       expect(config.allowedIds, {303818});
       expect(
         config.redirectUri,
-        Uri.parse('https://atode-hdd.exe.xyz/auth/github/callback'),
+        Uri.parse('https://atode.nakamadevs.com/auth/github/callback'),
       );
     });
 

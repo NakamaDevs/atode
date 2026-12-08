@@ -13,9 +13,9 @@ and open the form. For a new app, add a named table to
 | --- | --- |
 | Helper name | `production` |
 | Application name | Atode |
-| Homepage URL | `https://atode-hdd.exe.xyz` |
+| Homepage URL | `https://atode.nakamadevs.com` |
 | Application description | Read-later app: save links and read them later. |
-| Authorization callback URL (Redirect URI) | `https://atode-hdd.exe.xyz/auth/github/callback` |
+| Authorization callback URL (Redirect URI) | `https://atode.nakamadevs.com/auth/github/callback`, and `https://atode-hdd.exe.xyz/auth/github/callback` until the old name goes (#31) |
 | Enable Device Flow | Unchecked |
 
 ## Fill in the form with computer use

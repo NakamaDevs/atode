@@ -9,9 +9,11 @@ scripts. Spec: [M7](specs/m7-exe-dev-deploy.md), and the move in
 [#9](https://github.com/NakamaDevs/atode/issues/9),
 [#31](https://github.com/NakamaDevs/atode/issues/31).
 
-Until the GH-31 server release and the OAuth App change, GitHub sign-in
-works on `https://atode-hdd.exe.xyz` only. The scripts already use the new
-name; every check they run works on both.
+The server's public origin is the new name. On the old name, browser paths
+(sign-in, sign-out, the web app) get `308` to the new name, because their
+cookies belong to one host, and API calls are answered as before. Compose
+sets `ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz` for that. The OAuth App accepts
+both callback URLs until the old name goes.
 
 The owner decided the frame on 2026-12-07:
 
@@ -250,8 +252,10 @@ that is not revoked.
 Creating the OAuth App is a GitHub settings change, so the owner does it:
 
 - Application name: `Atode`
-- Homepage URL: `https://atode-hdd.exe.xyz`
-- Authorization callback URL: `https://atode-hdd.exe.xyz/auth/github/callback`
+- Homepage URL: `https://atode.nakamadevs.com`
+- Authorization callback URLs: `https://atode.nakamadevs.com/auth/github/callback`,
+  and `https://atode-hdd.exe.xyz/auth/github/callback` until the old name goes
+  (the owner added both on 2026-12-08, #31)
 - Device flow: off
 
 Then the owner writes the client id and a new client secret to

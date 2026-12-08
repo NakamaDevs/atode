@@ -11,9 +11,10 @@ ROOT = Path(__file__).resolve().parent.parent
 FORM = "https://github.com/organizations/NakamaDevs/settings/applications/new"
 PRODUCTION = {
     "application_name": "Atode",
-    "homepage_url": "https://atode-hdd.exe.xyz",
+    "homepage_url": "https://atode.nakamadevs.com",
     "description": "Read-later app: save links and read them later.",
-    "callback_url": "https://atode-hdd.exe.xyz/auth/github/callback",
+    "callback_url": "https://atode.nakamadevs.com/auth/github/callback",
+    "extra_callback_urls": ["https://atode-hdd.exe.xyz/auth/github/callback"],
     "device_flow": False,
 }
 

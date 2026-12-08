@@ -114,7 +114,7 @@ class ProductionConfigTest(unittest.TestCase):
     def test_M7_AC2_api_server_and_public_address(self) -> None:
         config = yaml_scalars(SERVER / "config" / "production.yaml")
         self.assertEqual(config["apiServer.port"], "8080")
-        self.assertEqual(config["apiServer.publicHost"], "atode-hdd.exe.xyz")
+        self.assertEqual(config["apiServer.publicHost"], "atode.nakamadevs.com")
         self.assertEqual(config["apiServer.publicPort"], "443")
         self.assertEqual(config["apiServer.publicScheme"], "https")
         self.assertEqual(config["maxRequestSize"], "524288")
@@ -195,6 +195,10 @@ class ComposeTest(unittest.TestCase):
     def test_M7_AC3_both_services_restart_unless_stopped(self) -> None:
         for name, service in self.config["services"].items():
             self.assertEqual(service.get("restart"), "unless-stopped", name)
+
+    def test_GH31_AC10_the_server_keeps_the_old_name_as_a_legacy_host(self) -> None:
+        environment = self.config["services"]["server"].get("environment", {})
+        self.assertEqual(environment.get("ATODE_LEGACY_HOSTS"), "atode-hdd.exe.xyz")
 
     def test_M9_AC20_the_server_log_rotates_at_10_mb_with_3_files(self) -> None:
         logging = self.config["services"]["server"].get("logging", {})

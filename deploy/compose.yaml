@@ -52,6 +52,10 @@ services:
       # install never rewrites it; without it the defaults apply.
       - path: /home/exedev/atode/shared/guard.env
         required: false
+    # The old public name: browser paths there get 308 to
+    # https://atode.nakamadevs.com, and API calls are answered (#31).
+    environment:
+      ATODE_LEGACY_HOSTS: atode-hdd.exe.xyz
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

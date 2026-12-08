@@ -36,6 +36,10 @@ under the new version. See `docs/releasing.md`.
 
 ### Changed
 
+- The public origin is `https://atode.nakamadevs.com`, so sign-in sends
+  that callback URL. Compose sets `ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz`,
+  so the old name redirects browser paths and still answers API calls
+  (#31).
 - The deploy and evidence scripts target `https://atode.nakamadevs.com`,
   and ssh to the VM `atode-hdd.exe.xyz`. `scripts/atode-hosts.sh` holds
   both, and `ATODE_PUBLIC_URL` overrides the URL (#31).
