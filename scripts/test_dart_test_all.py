@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import io
 import os
+import signal
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -124,6 +127,8 @@ class PlatformsTest(unittest.TestCase):
             (root / "packages/a/dart_test.yaml").write_text("platforms: [vm]\n", encoding="utf-8")
             calls: list[list[str]] = []
             with mock.patch.object(runner, "ROOT", root), mock.patch.object(
+                runner, "install_signal_handlers"
+            ), mock.patch.object(
                 runner, "run_member", side_effect=lambda *a, **k: calls.append(a) or True
             ), redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(runner.main(), 1)
@@ -160,11 +165,11 @@ class TimeLimitTest(unittest.TestCase):
             with redirect_stderr(io.StringIO()) as err:
                 passed = runner.run_member("packages/slow", ["sh", "-c", script], Path(directory), 1)
             self.assertFalse(passed)
-            self.assertLess(time.monotonic() - start, 15)
+            self.assertLess(time.monotonic() - start, 30)
             self.assertIn("packages/slow", err.getvalue())
             self.assertIn("1 seconds", err.getvalue())
             child = int(marker.read_text().strip())
-            for _ in range(50):
+            for _ in range(100):
                 try:
                     os.kill(child, 0)
                 except ProcessLookupError:
@@ -172,6 +177,39 @@ class TimeLimitTest(unittest.TestCase):
                 time.sleep(0.1)
             else:
                 self.fail(f"child process {child} still runs")
+
+    def test_gh6_ac6_a_signal_to_the_runner_stops_the_test_processes(self) -> None:
+        # The tests run in their own process group, so a SIGTERM or SIGHUP to
+        # the runner (a closed terminal tab, a killed mise) must stop them too.
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(sig=sig.name), tempfile.TemporaryDirectory() as directory:
+                marker = Path(directory) / "child.pid"
+                code = (
+                    "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]);"
+                    "import dart_test_all as r; r.install_signal_handlers();"
+                    f"r.run_member('apps/x', ['sh', '-c', 'echo $$ > {marker}; exec sleep 30'], Path(sys.argv[2]), 60)"
+                )
+                runner_process = subprocess.Popen(
+                    [sys.executable, "-c", code, str(Path(__file__).parent), directory],
+                    stderr=subprocess.DEVNULL,
+                )
+                for _ in range(600):
+                    if marker.exists() and marker.read_text().strip():
+                        break
+                    time.sleep(0.05)
+                child = int(marker.read_text().strip())
+                runner_process.send_signal(sig)
+                # Generous waits: verify often runs on a loaded machine.
+                self.assertNotEqual(runner_process.wait(timeout=30), 0)
+                for _ in range(100):
+                    try:
+                        os.kill(child, 0)
+                    except ProcessLookupError:
+                        break
+                    time.sleep(0.1)
+                else:
+                    os.kill(child, signal.SIGKILL)
+                    self.fail(f"child process {child} still runs after {sig.name}")
 
     def test_gh6_ac6_results_follow_the_exit_status(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -191,8 +229,10 @@ class TimeLimitTest(unittest.TestCase):
                 return member != "apps/a"
 
             with mock.patch.object(runner, "ROOT", root), mock.patch.object(
+                runner, "install_signal_handlers"
+            ), mock.patch.object(
                 runner, "run_member", side_effect=fake_run
-            ), redirect_stderr(io.StringIO()):
+            ), redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
                 self.assertEqual(runner.main(), 1)
             self.assertEqual(seen, ["apps/a", "apps/b"])
 

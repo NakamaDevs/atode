@@ -136,8 +136,18 @@ def run_member(member: str, command: list[str], directory: Path, limit: int) -> 
     The command gets its own process group, so a run over the limit stops
     with every process it started, such as Chrome or the frontend server.
     """
-    process = subprocess.Popen(command, cwd=directory, start_new_session=True)
+    # A signal that comes while Popen runs waits in _signals until the try
+    # block below holds the process, so the cleanup can always stop it.
+    _signals.starting = True
     try:
+        process = subprocess.Popen(command, cwd=directory, start_new_session=True)
+    except BaseException:
+        _signals.starting = False
+        raise
+    try:
+        _signals.starting = False
+        if _signals.pending is not None:
+            raise SystemExit(128 + _signals.pending)
         return process.wait(timeout=limit) == 0
     except subprocess.TimeoutExpired:
         print(f"{member}: `{' '.join(command)}` ran longer than {limit} seconds; stopped.", file=sys.stderr)
@@ -164,7 +174,38 @@ def stop_group(process: subprocess.Popen[bytes], sig: signal.Signals) -> None:
         pass
 
 
+class _SignalState:
+    """What the SIGTERM and SIGHUP handler needs to know about run_member."""
+
+    starting = False
+    pending: int | None = None
+
+
+_signals = _SignalState()
+
+
+def install_signal_handlers() -> None:
+    """Turn SIGTERM and SIGHUP into SystemExit.
+
+    The tests run in their own process group, so they do not get the signals
+    that the runner gets. The default action of these signals ends the runner
+    with no cleanup. As SystemExit, they reach the cleanup in run_member,
+    which stops the test process group. While run_member starts a process,
+    the handler only records the signal, and run_member raises it.
+    """
+
+    def leave(signum: int, frame: object) -> None:
+        if _signals.starting:
+            _signals.pending = signum
+            return
+        raise SystemExit(128 + signum)
+
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, leave)
+
+
 def main() -> int:
+    install_signal_handlers()
     members = workspace_members((ROOT / "pubspec.yaml").read_text(encoding="utf-8"))
     unlisted = unlisted_members(ROOT, members)
     if unlisted:
