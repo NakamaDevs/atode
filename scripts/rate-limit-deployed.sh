@@ -47,14 +47,23 @@ check() { # check <ok?> <text>
 
 say "Atode rate limit check of $url from the VM $host, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-# The remote part. Its lines: BAD <n> <code> <retry-after>,
-# BURST <count> <code> <retry-after>, and LOG <M9 log line>.
+# The remote part. Its lines: PROBE <code> <retry-after>,
+# BAD <n> <code> <retry-after>, BURST <count> <code> <retry-after>, and
+# LOG <M9 log line>. A probe that gets 403 means that an earlier run still
+# has the VM's address blocked; then nothing more is sent.
 remote=$(cat <<'REMOTE'
 set -eu
 w=$(mktemp -d)
 trap 'rm -rf "$w"' EXIT
 since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 list='{"cursor":null,"limit":1,"method":"list"}'
+probe=$(curl --silent --max-time 10 --output /dev/null \
+  --write-out '%{http_code} %header{retry-after}' \
+  --header "X-Forwarded-For: $FORGED" --header 'Content-Type: application/json' \
+  --data "$list" "$URL/link" || echo 000)
+echo "PROBE $probe"
+# No case statement here: a case pattern ")" ends $(...) in some shells.
+if [ "${probe%% *}" = 403 ]; then exit 0; fi
 i=0
 while [ "$i" -lt "$BAD" ]; do
   i=$((i + 1))
@@ -87,6 +96,16 @@ if ! ssh "$host" "URL='$url' FORGED='$forged' BAD='$bad_tokens' BURST='$burst' P
   failed=1
 fi
 tee -a "$out" <"$work/remote"
+
+probe=$(sed -n 's/^PROBE //p' "$work/remote")
+case $probe in
+  403*)
+    wait=${probe#403 }
+    check no "the VM address is still blocked from an earlier run; wait ${wait:-600} s, or restart the server"
+    say "Rate limit check failed."
+    exit 1
+    ;;
+esac
 
 # M9-AC22: the first wrong tokens get 401, later ones 429 with Retry-After.
 early=$(awk -v n="$auth_limit" '$1 == "BAD" && $2 <= n && $3 != 401' "$work/remote" | wc -l | tr -d ' ')

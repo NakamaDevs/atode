@@ -131,6 +131,18 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS list with an unknown atode_ token is refused (401)", result.stdout)
 
+    def test_M9_AC24_a_rate_limited_refusal_still_passes(self) -> None:
+        # Six smoke runs in 10 minutes reach the M9 failure limit. Then the
+        # refusals are 429, which still refuse the call.
+        result = self.smoke(FAKE_NOAUTH_CODE="429")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for line in (
+            "PASS list with no token is refused (429)",
+            "PASS list with a wrong token is refused (429)",
+            "PASS list with an unknown atode_ token is refused (429)",
+        ):
+            self.assertIn(line, result.stdout)
+
     def test_M8_AC20_fails_when_an_unknown_atode_token_works(self) -> None:
         result = self.smoke(FAKE_NOAUTH_CODE="200")
         self.assertIn("FAIL list with an unknown atode_ token", result.stdout)

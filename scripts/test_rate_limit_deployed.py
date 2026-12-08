@@ -41,8 +41,12 @@ done
 echo x >>"$FAKE_STATE/all"
 n=$(wc -l <"$FAKE_STATE/all" | tr -d ' ')
 code=401 retry=
-if [ "${FAKE_MODE:-}" = never ]; then
+if [ "${FAKE_MODE:-}" = blocked ]; then
+  code=403 retry=420
+elif [ "${FAKE_MODE:-}" = never ]; then
   :
+elif [ "${FAKE_MODE:-}" = early ] && [ "$auth" = yes ] && [ ! -e "$FAKE_STATE/early" ]; then
+  touch "$FAKE_STATE/early"; code=403 retry=500
 elif [ "$auth" = yes ]; then
   echo x >>"$FAKE_STATE/auth"
   a=$(wc -l <"$FAKE_STATE/auth" | tr -d ' ')
@@ -131,6 +135,20 @@ class RateLimitDeployedTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("FAIL the burst gets 429 with Retry-After", self.output())
         self.assertIn("FAIL later wrong tokens get 429 with Retry-After", self.output())
+
+    def test_M9_AC22_an_early_wrong_token_that_is_not_401_fails(self) -> None:
+        result = self.run_script(FAKE_MODE="early")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL the first 10 wrong tokens get 401", self.output())
+
+    def test_M9_AC21_a_vm_address_still_blocked_says_so_and_sends_nothing_more(self) -> None:
+        result = self.run_script(FAKE_MODE="blocked")
+        self.assertEqual(result.returncode, 1)
+        out = self.output()
+        self.assertIn("FAIL the VM address is still blocked from an earlier run; wait 420 s", out)
+        self.assertNotIn("wrong tokens get 401", out)
+        calls = (self.state / "all").read_text(encoding="utf-8").count("x")
+        self.assertEqual(calls, 1)
 
     def test_M9_AC23_a_log_with_the_forged_address_fails(self) -> None:
         result = self.run_script(FAKE_LOG_IP=FORGED)

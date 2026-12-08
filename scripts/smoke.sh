@@ -50,6 +50,10 @@ unknown="atode_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' |
 printf 'Authorization: Bearer %s\n' "$unknown" >"$work/unknown"
 printf 'X-Atode-Smoke: 1\n' >"$work/none"
 
+# A refusal is 401, or 429 once the M9 failure limit of the client IP is
+# reached: six smoke runs in 10 minutes reach it (M9-AC24).
+refused() { [ "$1" = 401 ] || [ "$1" = 429 ]; }
+
 call() { # call <header file> <json body>; prints the HTTP code, body in $work/body
   curl --silent --show-error --output "$work/body" --write-out '%{http_code}' \
     --header "@$work/$1" --header 'Content-Type: application/json' \
@@ -64,15 +68,15 @@ say "Atode smoke check of $url, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 list='{"cursor":null,"limit":500,"method":"list"}'
 
 code=$(call none "$list")
-[ "$code" = 401 ] && ok=yes || ok=no
+refused "$code" && ok=yes || ok=no
 check "$ok" "list with no token is refused ($code)"
 
 code=$(call wrong "$list")
-[ "$code" = 401 ] && ok=yes || ok=no
+refused "$code" && ok=yes || ok=no
 check "$ok" "list with a wrong token is refused ($code)"
 
 code=$(call unknown "$list")
-[ "$code" = 401 ] && ok=yes || ok=no
+refused "$code" && ok=yes || ok=no
 check "$ok" "list with an unknown atode_ token is refused ($code)"
 
 # Sign-in redirects to GitHub, or answers 503 until the owner writes
