@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
 - Sync read, archive, tags, favorite, and deletes with your Atode server, not
   only new links. When two clients change the same field before they sync,
   the later change wins (M11, #7).
