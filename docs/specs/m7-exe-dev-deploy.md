@@ -1,5 +1,8 @@
 # M7 spec: host the server on exe.dev
 
+> Note (2026-12-08): the public name moves to `https://atode.nakamadevs.com`
+> in [GH-31](gh-31-custom-domain.md). This spec stays as written.
+
 Issue: [#9](https://github.com/NakamaDevs/atode/issues/9).
 Release: `server-v0.1.0`.
 Status: released on 2026-12-07 from commit `6847c11`. The release notes hold
