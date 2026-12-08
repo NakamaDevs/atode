@@ -1,7 +1,7 @@
 # M10 spec: the Atode web app
 
 Issue: [#12](https://github.com/NakamaDevs/atode/issues/12).
-Releases: `web-v0.1.0` for `apps/web`, and `server-v0.4.0` for the server
+Releases: `web-v0.1.0` for `apps/web`, and `server-v0.5.0` for the server
 that serves it.
 
 M8 ([#11](https://github.com/NakamaDevs/atode/issues/11)) added accounts,
@@ -56,8 +56,8 @@ VM. The M10 E2E checks the rendered page in Chrome.
 
 **Two releases.** `apps/web` is its own component, with its own version and
 changelog, so it gets `web-v0.1.0`. The server changes too: it serves the
-files, adds `recentLinks`, and adds sign-out. So it gets `server-v0.4.0`,
-because #7 released `server-v0.3.0`.
+files, adds `recentLinks`, and adds sign-out. So it gets `server-v0.5.0`,
+because #7 released `server-v0.3.0` and `server-v0.4.0`.
 Both tags point at the same commit, because the web files ship inside the
 server image and deploy with it. `releases.toml` gets a `web` component with
 the tag prefix `web-v`, and both releases are cut with the release workflow

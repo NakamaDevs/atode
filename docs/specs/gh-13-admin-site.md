@@ -2,7 +2,7 @@
 
 Issue: [#13](https://github.com/NakamaDevs/atode/issues/13).
 Releases: `admin-v0.1.0` for `apps/admin`, and the next `server-v` release
-after `server-v0.4.0` for the server. Milestone: Web app v1.
+after `server-v0.5.0` for the server. Milestone: Web app v1.
 
 Status: draft for the owner. Code follows after the owner answers the open
 questions.

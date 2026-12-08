@@ -316,7 +316,7 @@ ssh atode-hdd.exe.xyz ls atode/releases
 mise run rollback -- <older release>
 ```
 
-The web app is part of the server image. `server-v0.4.0` is the first
+The web app is part of the server image. `server-v0.5.0` is the first
 release that has it. A rollback to an older release removes the web app:
 `GET /` then goes on to Serverpod, and the server logs a `WARNING Web app`
 line at start. The rollback health check calls only the API, so it still
