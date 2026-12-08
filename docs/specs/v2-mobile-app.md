@@ -20,7 +20,7 @@ All facts were read on 2026-12-08.
 1. **The app lives in `apps/mobile`, outside the pub workspace.** It has its
    own `pubspec.lock` and path dependencies on `packages/*`.
 2. **Flutter 3.50.2, pinned with mise in `apps/mobile/mise.toml`,** from the
-   official archive with a SHA-256 in `mise.lock`. The global Flutter on the
+   official archive with a SHA-256 in `apps/mobile/mise.lock`. The global Flutter on the
    Mac (3.44.8) does not change. FVM is not used.
 3. **Pigeon 30.0.4 in platform-channel mode** for every call between Dart and
    the platform. No hand-written `MethodChannel`.
@@ -240,7 +240,11 @@ the Dart SDK only, and `mise run verify` runs `dart pub get
 `resolution: workspace` package by path: that resolved with no error. So the
 root `pubspec.yaml` does not list `apps/mobile`. The root has no
 `analysis_options.yaml` today, and `dart analyze` at the root reads every
-folder. So the skeleton issue adds one that excludes `apps/mobile/**`.
+folder. So the skeleton issue adds one that excludes `apps/mobile/**`. The
+root `dart:format` task runs `dart format --set-exit-if-changed .`, which an
+analyzer exclude does not stop. The skeleton issue also limits that task to
+the workspace members, so it does not read `apps/mobile` or the generated
+Pigeon files.
 
 **Why Flutter 3.50.2.** Flutter 3.50.2 (2026-12-04) has Dart 3.14.2. Flutter
 3.50.1 has Dart 3.14.0, which does not satisfy the packages' `sdk: ^3.14.1`.
@@ -269,10 +273,21 @@ of Pigeon" (pub.dev).
 
 The extension's local store and sync loop are pure Dart, but they live in
 `apps/chrome_extension/lib/src`: `ChromeStorageLinkStore` and `LinkSyncer`
-over a `StorageArea` key-value interface, plus `LinkSaver`. The first issue
-moves them, and `SyncSettings`, to a pure-Dart package. Then the mobile app
-gives a file-backed `StorageArea` and reuses the rest. The extension keeps
-its `chrome.storage` area.
+over a `StorageArea` key-value interface, plus `LinkSaver` and
+`SyncSettings`. The first issue moves them to a pure-Dart package, with two
+changes so that the mobile app can reuse them:
+
+- **The settings store becomes an interface.** Today `SyncSettingsStore`
+  writes the server URL and the token under `atode.settings.v1` in the same
+  `StorageArea` as the links. On mobile that area is a plain file, so the
+  token must not go there. The extension backs the interface with
+  `chrome.storage.local`. The app backs it with `flutter_secure_storage`.
+- **The save logic leaves the Chrome concepts.** `LinkSaver` takes a `Badge`
+  and has `saveTab({tabId})`. The package gets a save call that takes a URL
+  and a title. The extension keeps the badge and the tab in its own code.
+
+Then the mobile app gives a file-backed `StorageArea` for the links and
+reuses the rest. The extension keeps its `chrome.storage` area.
 
 ### The save path
 
@@ -288,8 +303,16 @@ flowchart LR
   D[Dart: LinkSaver] --> L[(Local store)] --> Y[LinkSyncer] -->|token| SV[Atode server]
 ```
 
-An inbox file holds one share: `{"v":1,"text":..., "url":..., "at":...}`,
-named by a random id. The app saves each file, then deletes it. A file that
+Both platforms give Dart the same Pigeon class, `SharedItem`:
+
+| Field | Android | iOS |
+|---|---|---|
+| `text` | `EXTRA_TEXT` | The plain text item, if any |
+| `url` | Null; Dart finds the URL in `text` | The URL item, if any |
+| `subject` | `EXTRA_SUBJECT`, if any | The item's `attributedTitle` or `attributedContentText`, if any |
+
+An inbox file holds one share as JSON:
+`{"v":1,"text":...,"url":...,"subject":...,"at":...}`, named by a random id. The app saves each file, then deletes it. A file that
 does not parse moves to a `rejected/` folder and is not saved.
 
 ### Scope limits
@@ -307,7 +330,8 @@ does not parse moves to a `rejected/` folder and is not saved.
 **V2-AC1.** Given the moved store, saver, syncer, and settings, when the M2
 `linkStoreContract` suite and the M5 sync tests run against the new package,
 then they pass, and the package imports no `dart:io`, `dart:html`, or
-Flutter. Proof: tests in `verify`.
+Flutter. The settings store is an interface, and the save call takes a URL
+and a title with no badge or tab. Proof: tests in `verify`.
 
 **V2-AC2.** Given the extension built on the new package, when `mise run e2e`
 runs, then every M3 and M5 check passes unchanged. Proof: local E2E.
@@ -320,7 +344,8 @@ with its SHA-256 checked, and the global Flutter does not change. Proof: task
 output.
 
 **V2-AC4.** Given a machine without Flutter, when `mise run verify` runs at
-the root, then it passes and does not resolve `apps/mobile`. Proof: `verify`
+the root, then it passes and does not resolve, analyze, or format
+`apps/mobile`. Proof: `verify`
 with Flutter removed from `PATH`.
 
 **V2-AC5.** Given `apps/mobile`, when the mobile check task runs, then
@@ -378,7 +403,8 @@ review of the diff and the build settings.
 ### Token and sync
 
 **V2-AC15.** Given a pasted server URL and token, when the user saves them,
-then they pass the M5-AC1 rules, the token goes to `flutter_secure_storage`,
+then they pass the M5-AC1 URL and token validation rules, the settings go
+to `flutter_secure_storage` and never to the file-backed `StorageArea`,
 and the token never appears in logs, the UI after saving, or an inbox file.
 Proof: test.
 
@@ -413,6 +439,6 @@ repository or the logs. Proof: workflow run and store screenshots.
 | 1 | [#17](https://github.com/NakamaDevs/atode/issues/17) Move the local store and sync loop to a shared package | V2-AC1, AC2 | `chrome-extension` patch |
 | 2 | [#18](https://github.com/NakamaDevs/atode/issues/18) Mobile app skeleton and Android share intent, offline save | V2-AC3 to AC11 | `mobile-v0.1.0` (Android APK) |
 | 3 | [#19](https://github.com/NakamaDevs/atode/issues/19) iOS Share Extension with an App Group inbox | V2-AC12 to AC14 | `mobile-v0.2.0` (adds the iOS simulator build) |
-| 4 | [#20](https://github.com/NakamaDevs/atode/issues/20) Paste a token and sync | V2-AC15 to AC17 | `mobile-v0.3.0` |
+| 4 | [#20](https://github.com/NakamaDevs/atode/issues/20) Paste a token and sync | V2-AC15 to AC17 | `mobile-v0.3.0`, after #19 |
 | 5 | [#21](https://github.com/NakamaDevs/atode/issues/21) TestFlight and the Play internal testing track | V2-AC18 | `mobile-v1.0.0` |
 | 6 | [#22](https://github.com/NakamaDevs/atode/issues/22) GitHub sign-in on the phone | to be specified | server and mobile |
