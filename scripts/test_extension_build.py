@@ -233,7 +233,8 @@ class IconBuildTest(unittest.TestCase):
         manifest = json.loads((APP / "web" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest.get("icons"), ICONS)
         self.assertEqual(manifest["action"].get("default_icon"), ICONS)
-        self.assertEqual(manifest["version"], "0.3.0")
+        # M11-AC19 moved the version on to 0.4.0.
+        self.assertEqual(manifest["version"], "0.4.0")
 
 
 class IconSourceTest(unittest.TestCase):
