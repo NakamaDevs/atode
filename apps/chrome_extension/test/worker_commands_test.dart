@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
@@ -145,5 +147,41 @@ void main() {
         expect(deleted, hasLength(1));
       },
     );
+
+    test('M11-AC17: a change is recorded after the store write, inside the '
+        'shared lock, before the reply', () async {
+      final lock = SerialLock();
+      final seen = <Link?>[];
+      final recorded = Completer<void>();
+      final worker = WorkerCommands(
+        store,
+        LinkSaver(store, SilentBadge(), clock: () => saved),
+        clock: () => later,
+        lock: lock,
+        onChanged: (before, after, at) async {
+          seen.add(await store.find(after.normalizedUrl));
+          await recorded.future;
+        },
+      );
+      await worker.handle({
+        'type': 'save',
+        'tab': {'id': 1, 'url': url, 'title': 'A'},
+      });
+      final first = await stored();
+      var replied = false;
+      final reply = worker
+          .handle({'type': 'markRead', 'normalizedUrl': url})
+          .then((_) => replied = true);
+      var lockFree = false;
+      final probe = lock.run(() async => lockFree = true);
+      await pumpEventQueue();
+      expect(seen, [first.markRead(later)]);
+      expect(replied, isFalse);
+      expect(lockFree, isFalse);
+      recorded.complete();
+      await reply;
+      await probe;
+      expect(lockFree, isTrue);
+    });
   });
 }

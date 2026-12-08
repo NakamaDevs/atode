@@ -203,6 +203,47 @@ void main() {
       },
     );
 
+    test(
+      'M11-AC8: a clock past the limit is never set before a kept savedAt',
+      () async {
+        final now = DateTime.now().toUtc();
+        final saved = now.add(const Duration(minutes: 4));
+        final base = Link.capture(
+          url: 'https://example.com/fast',
+          title: 'fast',
+          savedAt: saved,
+          source: LinkSource.chromeExtension,
+        );
+        final read = now.add(const Duration(days: 1));
+        final merged = (await update(alice, [
+          LinkState.created(base)
+              .copyWith(link: base.markRead(read), readChangedAt: read),
+        ])).single;
+        expect(merged.link.savedAt, saved);
+        expect(merged.readChangedAt, saved);
+      },
+    );
+
+    test('M11-AC8: save sets a savedAt far in the future to the server '
+        'clock', () async {
+      final now = DateTime.now().toUtc();
+      final future = Link.capture(
+        url: 'https://example.com/future',
+        title: 'future',
+        savedAt: now.add(const Duration(days: 1)),
+        source: LinkSource.chromeExtension,
+      );
+      final outcome = await endpoints.link.save(alice, [future.toData()]);
+      final stored = outcome.single.link.toLink().savedAt;
+      expect(stored.difference(now).inMinutes.abs(), lessThan(5));
+      final row = (await LinkRow.db.findFirstRow(
+        alice.build(),
+        where: (t) => t.normalizedUrl.equals(future.normalizedUrl),
+      ))!;
+      expect(row.savedAt.difference(now).inMinutes.abs(), lessThan(5));
+      expect(row.readChangedAt, row.savedAt);
+    });
+
     test('M11-AC9: an update changes only the account of the token', () async {
       await save(alice, [link('a')]);
       await save(bob, [link('a')]);

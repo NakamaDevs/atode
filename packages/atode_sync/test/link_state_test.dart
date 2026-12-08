@@ -58,6 +58,27 @@ void main() {
       final near = LinkState.created(link(saved: 10));
       expect(near.clampTo(day(10), slack: Duration(minutes: 5)), near);
     });
+
+    test('M11-AC8: clampTo never puts a time before the kept savedAt', () {
+      // A clock 4 minutes fast keeps savedAt, but a read 2 minutes later is
+      // past the limit.
+      final now = day(10);
+      final saved = now.add(Duration(minutes: 4));
+      final read = now.add(Duration(minutes: 6));
+      final base = Link.capture(
+        url: 'https://example.com/a',
+        title: 'a',
+        savedAt: saved,
+        source: LinkSource.manual,
+      );
+      final state = LinkState.created(base)
+          .copyWith(link: base.markRead(read), readChangedAt: read);
+      final clamped = state.clampTo(now, slack: Duration(minutes: 5));
+      expect(clamped.link.savedAt, saved);
+      expect(clamped.readChangedAt, saved);
+      final gone = LinkState.created(base).copyWith(deletedAt: read);
+      expect(gone.clampTo(now, slack: Duration(minutes: 5)).deletedAt, saved);
+    });
   });
 
   group('mergeLinkStates', () {

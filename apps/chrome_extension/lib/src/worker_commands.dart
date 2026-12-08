@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'link_saver.dart';
+import 'serial_lock.dart';
 import 'settings_commands.dart';
 
 /// Handles the messages the popup sends to the worker.
@@ -24,16 +27,18 @@ final class WorkerCommands {
     this.sync,
     this.onChanged,
     this.onDeleted,
+    SerialLock? lock,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   /// Called after a change of a link with the time of the change, for the
   /// sync (M11-AC15). An error in it does not change the reply.
-  final void Function(Link before, Link after, DateTime at)? onChanged;
+  final FutureOr<void> Function(Link before, Link after, DateTime at)?
+  onChanged;
 
   /// Called after a delete of a link with the time of the delete, for the
   /// sync (M11-AC15). An error in it does not change the reply.
-  final void Function(Link link, DateTime at)? onDeleted;
+  final FutureOr<void> Function(Link link, DateTime at)? onDeleted;
 
   final LinkStore store;
   final LinkSaver saver;

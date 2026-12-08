@@ -3,6 +3,7 @@ import 'package:atode_client/atode_client.dart'
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
+import 'serial_lock.dart';
 import 'storage_area.dart';
 import 'sync_settings.dart';
 
@@ -280,6 +281,7 @@ final class LinkSyncer {
     required this.state,
     required this.open,
     DateTime Function()? clock,
+    SerialLock? storeLock,
   }) : _clock = clock ?? DateTime.now;
 
   final LinkStore store;

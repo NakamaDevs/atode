@@ -538,6 +538,79 @@ void main() {
     });
   });
 
+  group('M11-AC17: unsent local work', () {
+    setUp(() async {
+      await configure();
+      await syncer.requestSync();
+    });
+
+    test('a link saved again after an unsent delete stays', () async {
+      final a = link('a');
+      await store.save(a);
+      await syncer.linkCreated(a.normalizedUrl);
+      server.error = StateError('offline');
+      await store.delete(a.normalizedUrl);
+      await syncer.linkDeleted(a, at(1));
+      final again = link('a', savedAt: at(2));
+      await store.save(again);
+      await syncer.linkCreated(again.normalizedUrl);
+      expect((await state()).changes, isEmpty);
+      server.error = null;
+      await syncer.requestSync();
+      expect(await store.find(a.normalizedUrl), isNotNull);
+      expect(server.stateOf(a.normalizedUrl)!.isDeleted, isFalse);
+    });
+
+    test('applying a state waits for the shared store lock', () async {
+      final lock = SerialLock();
+      final locked = LinkSyncer(
+        store: store,
+        settings: SyncSettingsStore(area),
+        state: SyncStateStore(area),
+        open: (settings) => (backend: server, close: () {}),
+        clock: () => noon,
+        storeLock: lock,
+      );
+      final release = Completer<void>();
+      unawaited(lock.run(() => release.future));
+      final b = link('b');
+      server.add(b);
+      final run = locked.requestSync();
+      await pumpEventQueue();
+      expect(await store.find(b.normalizedUrl), isNull);
+      release.complete();
+      await run;
+      expect(await store.find(b.normalizedUrl), b);
+    });
+  });
+
+  group('M11-AC18: an upgrade from a sync state before M11', () {
+    test('pushes every local link once, so local fields are kept', () async {
+      await configure();
+      final a = link('a');
+      await store.save(a);
+      await syncer.linkCreated(a.normalizedUrl);
+      // The state as 0.3.0 left it: no changes, and a local read that
+      // 0.3.0 did not send.
+      final old = Map<String, Object?>.from(
+        (await area.get(SyncStateStore.key))! as Map,
+      )..remove('changes');
+      await area.set(SyncStateStore.key, old);
+      await store.update(a.markRead(at(1)));
+      server.put(
+        LinkState.created(
+          a,
+        ).copyWith(link: a.copyWith(favorite: true), favoriteChangedAt: at(2)),
+      );
+      await syncer.requestSync();
+      final local = (await store.find(a.normalizedUrl))!;
+      expect(local.readAt, at(1));
+      expect(local.favorite, isTrue);
+      expect(server.stateOf(a.normalizedUrl)!.link.readAt, at(1));
+      expect(server.pushes.last, [a.normalizedUrl]);
+    });
+  });
+
   group('M11-AC18: a reset', () {
     test('pushes every local link as a state, so a delete stays', () async {
       final a = link('a');
