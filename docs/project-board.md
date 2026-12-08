@@ -8,17 +8,27 @@ board is set up and what people and agents must do to keep it accurate.
 ## Fields and milestones
 
 - **Status** has three values: `Todo`, `In Progress`, and `Done`.
-- Every issue belongs to a milestone:
-  - `v1: Chrome extension and server` (milestone 1): the first working
-    version, with the server, the Chrome extension, the web app, and the admin
-    site.
-  - `v2: Mobile app` (milestone 2): the Flutter app for iOS and Android, with
-    the share extension.
-  - `v3: Desktop app` (milestone 3): the Flutter desktop app for macOS and
-    Linux, which can host the local MCP server.
-  - `v4: MCP server` (milestone 4): the Dart MCP server, local and remote.
-  - `v5: CLI` (milestone 5): the Dart command-line tool, including import.
-  - `v6: Alfred workflow` (milestone 6): save and search links from Alfred.
+- Milestones are per component and version. Each component releases on its
+  own (`server-vX.Y.Z`, `extension-vX.Y.Z`, and so on), so the board groups
+  work the same way:
+  - `Server v1`: the Serverpod server.
+  - `Web app v1`: the Jaspr web app and the private admin site.
+  - `Chrome extension v1`: the Chrome extension.
+  - `Mobile app v1`: the Flutter app for iOS and Android, with the share
+    extension.
+  - `Desktop app v1`: the Flutter desktop app for macOS and Linux.
+  - `MCP server v1`: the Dart MCP server.
+  - `CLI v1`: the Dart command-line tool.
+  - `Alfred workflow v1`: the Alfred workflow.
+  - `Infra v1`: hosting, DNS, TLS, deploys, releases, and deployment records.
+  - `Tooling and setup`: repository, build, test, and local development
+    tooling. It is not a released component.
+- The next version of a component gets a new milestone, such as `Server v2`.
+- `component:*` labels mark every component that an issue touches:
+  `component:server`, `component:web`, `component:extension`,
+  `component:mobile`, `component:desktop`, `component:mcp`, `component:cli`,
+  `component:alfred`, `component:infra`, and `component:tooling`. An issue
+  can have more than one.
 
 ## Views and charts
 
@@ -57,7 +67,12 @@ and agents set it by hand.
 
 ## Rules for people and agents
 
-1. When you start an issue, set its Status to `In Progress`:
+1. When you start an issue, assign it to `hectorddmx`
+   (`gh issue edit N --add-assignee hectorddmx`) and set its Status to
+   `In Progress`. An issue that nobody works on stays unassigned. If you stop
+   work without finishing, remove the assignee.
+
+   Set the Status with:
 
    ```sh
    gh project item-edit \
@@ -73,7 +88,9 @@ and agents set it by hand.
 
 2. Close the issue with `Fixes #N` in the commit body. The issue closes when
    the commit reaches `main`, and the board moves it to `Done`.
-3. Give every new issue a milestone. The board adds the issue by itself.
+3. Give every new issue the milestone of its main component and a
+   `component:*` label for each component it touches. The board adds the
+   issue by itself.
    `gh project item-add 5 --owner NakamaDevs --url <issue-url>` is still safe
    if you want to be sure.
 4. Do not set `Done` before the issue's "Done when" list is met. Setting
