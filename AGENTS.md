@@ -61,4 +61,6 @@ requests, no PR review threads, and no CODEOWNERS approval step.
 - `packages/atode_server` is the only member of `packages/` that may use
   `dart:io`. It is the Serverpod server, so its tests run on the VM only.
   `mise run dart:test` fails when another member of `packages/` has no
-  `chrome` in its `dart_test.yaml` (#6).
+  `chrome` in its `dart_test.yaml` (#6). It gives each run of the server
+  tests its own database (`atode_test_<pid>_<hex>`), so `mise run verify`
+  can run in several worktrees at the same time (#23).
