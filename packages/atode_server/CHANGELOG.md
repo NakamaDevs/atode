@@ -33,6 +33,19 @@ under the new version. See `docs/releasing.md`.
 - `mise run deploy` records a GitHub deployment for `production`. Add
   `mise run rollback -- <release>` and `deploy/rollback-exe.sh`, which record
   a rollback deployment too (#15).
+- `link.update` merges link states: read, archive, tags, and favorite each
+  keep their own change time, and the last write wins for each field (M11,
+  #7).
+- `link.changes` returns the changed links after a cursor, deleted links
+  (tombstones) included (M11, #7).
+
+### Changed
+
+- A delete keeps the link as a tombstone, so a reset sync cursor does not bring
+  it back. `save` brings a deleted link back only when it was saved after the
+  delete (M11, #7).
+- `link.list` returns a link again after it changes, and skips deleted links.
+  Old cursors stay valid (M11, #7).
 
 ### Fixed
 

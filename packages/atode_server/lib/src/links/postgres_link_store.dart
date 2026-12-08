@@ -8,8 +8,12 @@ import 'link_mapping.dart';
 /// The server's [LinkStore] on the `link` table, for the links of one
 /// account. Saves record the client that saved them.
 ///
-/// Every write runs in a transaction that first takes one advisory lock.
-/// So writes run one at a time, and row ids commit in the order they were
+/// A deleted link stays as a tombstone row with `deletedAt` (M11). The
+/// [LinkStore] methods do not see tombstones; [mergeAll] and [feed] do.
+///
+/// Every write runs in a transaction that first takes one advisory lock,
+/// and gives each row it changes a new `changeSeq` from `link_id_seq`. So
+/// writes run one at a time, and positions commit in the order they were
 /// given out: a [feed] cursor never skips a row that commits later.
 class PostgresLinkStore implements LinkStore {
   PostgresLinkStore(
@@ -38,26 +42,98 @@ class PostgresLinkStore implements LinkStore {
         return body(transaction);
       });
 
+  /// The next position in the change feed. The ids of new rows come from
+  /// the same sequence, so every M4 and M8 cursor stays valid.
+  Future<int> _nextChangeSeq(Transaction transaction) async {
+    final result = await _session.db.unsafeQuery(
+      "SELECT nextval('link_id_seq')",
+      transaction: transaction,
+    );
+    return result.first.first! as int;
+  }
+
+  Future<void> _insert(
+    LinkState state,
+    UuidValue client,
+    Transaction transaction,
+  ) async {
+    await LinkRow.db.insertRow(
+      _session,
+      state.toRow(
+        accountId: accountId,
+        clientId: client,
+        changeSeq: await _nextChangeSeq(transaction),
+      ),
+      transaction: transaction,
+    );
+  }
+
+  Future<void> _replace(
+    LinkRow stored,
+    LinkState state,
+    UuidValue client,
+    Transaction transaction,
+  ) async {
+    await LinkRow.db.updateRow(
+      _session,
+      state.toRow(
+        accountId: accountId,
+        clientId: client,
+        changeSeq: await _nextChangeSeq(transaction),
+      )..id = stored.id,
+      transaction: transaction,
+    );
+  }
+
   @override
   Future<SaveResult> save(Link link) async => (await saveAll([link])).single;
 
   /// Saves [links] in one transaction and returns one result for each, in
   /// order. A later link with the key of an earlier one is a duplicate.
-  Future<List<SaveResult>> saveAll(List<Link> links) =>
+  ///
+  /// A link with the key of a tombstone comes back as new only when it was
+  /// saved after the delete (M11-AC13). Otherwise the result holds the
+  /// stored link, and the row stays a tombstone.
+  Future<List<SaveResult>> saveAll(List<Link> links) => _write((
+    transaction,
+  ) async {
+    final results = <SaveResult>[];
+    for (final link in links) {
+      final stored = await _findRow(link.normalizedUrl, transaction);
+      final deletedAt = stored?.deletedAt;
+      if (stored == null) {
+        await _insert(LinkState.created(link), clientId, transaction);
+        results.add(SaveResult(link: link, created: true));
+      } else if (deletedAt != null && link.savedAt.isAfter(deletedAt)) {
+        await _replace(stored, LinkState.created(link), clientId, transaction);
+        results.add(SaveResult(link: link, created: true));
+      } else {
+        results.add(SaveResult(link: stored.toLink(), created: false));
+      }
+    }
+    return results;
+  });
+
+  /// Merges each of [states] into the stored link of its key, in one
+  /// transaction, and returns the merged state of each, in order (M11-AC5
+  /// to M11-AC7). A state for a key with no row is stored as it is. A row
+  /// whose merged state does not change keeps its `changeSeq`.
+  Future<List<LinkState>> mergeAll(List<LinkState> states) =>
       _write((transaction) async {
-        final results = <SaveResult>[];
-        for (final link in links) {
-          final stored = await _findRow(link.normalizedUrl, transaction);
-          if (stored != null) {
-            results.add(SaveResult(link: stored.toLink(), created: false));
-          } else {
-            await LinkRow.db.insertRow(
-              _session,
-              link.toRow(accountId: accountId, clientId: clientId),
-              transaction: transaction,
-            );
-            results.add(SaveResult(link: link, created: true));
+        final results = <LinkState>[];
+        for (final incoming in states) {
+          final stored = await _findRow(incoming.key, transaction);
+          if (stored == null) {
+            await _insert(incoming, clientId, transaction);
+            results.add(incoming);
+            continue;
           }
+          final current = stored.toState();
+          final merged = mergeLinkStates(current, incoming);
+          if (merged != current) {
+            await _replace(stored, merged, stored.clientId, transaction);
+          }
+          results.add(merged);
         }
         return results;
       });
@@ -71,6 +147,7 @@ class PostgresLinkStore implements LinkStore {
     // compareForList does, whatever the collation of the database.
     final ids = await _session.db.unsafeQuery(
       'SELECT id FROM link WHERE "accountId" = @account '
+      'AND "deletedAt" IS NULL '
       '${includeArchived ? '' : 'AND "archivedAt" IS NULL '}'
       'ORDER BY "savedAt" DESC, "normalizedUrl" COLLATE "C" ASC '
       '${limit == null ? '' : 'LIMIT @limit'}',
@@ -89,20 +166,26 @@ class PostgresLinkStore implements LinkStore {
     return List.unmodifiable([for (final id in order) byId[id]!.toLink()]);
   }
 
-  /// Returns up to [limit] rows of the account stored after the row with id
-  /// [afterId], oldest first.
-  Future<List<LinkRow>> feed({required int afterId, required int limit}) =>
-      LinkRow.db.find(
-        _session,
-        where: (t) => (t.id > afterId) & t.accountId.equals(accountId),
-        orderBy: (t) => t.id,
-        limit: limit,
-      );
+  /// Returns up to [limit] rows of the account that changed after position
+  /// [after], in change order. Tombstones come only with [includeDeleted].
+  Future<List<LinkRow>> feed({
+    required int after,
+    required int limit,
+    bool includeDeleted = false,
+  }) => LinkRow.db.find(
+    _session,
+    where: (t) {
+      final changed = (t.changeSeq > after) & t.accountId.equals(accountId);
+      return includeDeleted ? changed : changed & t.deletedAt.equals(null);
+    },
+    orderBy: (t) => t.changeSeq,
+    limit: limit,
+  );
 
-  /// The highest id the `link` table has given out, to any account, or 0 if
-  /// none.
+  /// The highest position `link_id_seq` has given out, to any account, or
+  /// 0 if none.
   ///
-  /// It reads the id sequence, so it stays right after deletes.
+  /// It reads the sequence, so it stays right after deletes.
   Future<int> lastIssuedId() async {
     final result = await _session.db.unsafeQuery(
       "SELECT CASE WHEN is_called THEN last_value ELSE 0 END "
@@ -112,30 +195,49 @@ class PostgresLinkStore implements LinkStore {
   }
 
   @override
-  Future<Link?> find(String normalizedUrl) async =>
-      (await _findRow(normalizedUrl, null))?.toLink();
+  Future<Link?> find(String normalizedUrl) async {
+    final row = await _findRow(normalizedUrl, null);
+    return row == null || row.deletedAt != null ? null : row.toLink();
+  }
 
+  /// Replaces the fields of a live link and moves it to the end of the
+  /// change feed. The clocks stay; clients change links with [mergeAll].
   @override
   Future<void> update(Link link) => _write((transaction) async {
     final stored = await _findRow(link.normalizedUrl, transaction);
-    if (stored == null) throw LinkNotFoundException(link.normalizedUrl);
-    await LinkRow.db.updateRow(
-      _session,
-      link.toRow(accountId: accountId, clientId: stored.clientId)
-        ..id = stored.id,
-      transaction: transaction,
+    if (stored == null || stored.deletedAt != null) {
+      throw LinkNotFoundException(link.normalizedUrl);
+    }
+    final state = stored.toState();
+    await _replace(
+      stored,
+      LinkState(
+        link: link,
+        readChangedAt: _atLeast(state.readChangedAt, link.savedAt),
+        archivedChangedAt: _atLeast(state.archivedChangedAt, link.savedAt),
+        tagsChangedAt: _atLeast(state.tagsChangedAt, link.savedAt),
+        favoriteChangedAt: _atLeast(state.favoriteChangedAt, link.savedAt),
+      ),
+      stored.clientId,
+      transaction,
     );
   });
 
+  /// Makes a live link a tombstone, deleted now (M11-AC7).
   @override
   Future<bool> delete(String normalizedUrl) => _write((transaction) async {
-    final deleted = await LinkRow.db.deleteWhere(
-      _session,
-      where: (t) =>
-          t.accountId.equals(accountId) & t.normalizedUrl.equals(normalizedUrl),
-      transaction: transaction,
+    final stored = await _findRow(normalizedUrl, transaction);
+    if (stored == null || stored.deletedAt != null) return false;
+    final state = stored.toState();
+    await _replace(
+      stored,
+      state.copyWith(
+        deletedAt: _atLeast(DateTime.now().toUtc(), state.link.savedAt),
+      ),
+      stored.clientId,
+      transaction,
     );
-    return deleted.isNotEmpty;
+    return true;
   });
 
   Future<LinkRow?> _findRow(String normalizedUrl, Transaction? transaction) =>
@@ -147,3 +249,6 @@ class PostgresLinkStore implements LinkStore {
         transaction: transaction,
       );
 }
+
+DateTime _atLeast(DateTime time, DateTime floor) =>
+    time.isBefore(floor) ? floor : time;

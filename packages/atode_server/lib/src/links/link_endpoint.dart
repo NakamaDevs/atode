@@ -1,14 +1,15 @@
 import 'dart:convert';
 
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_sync/atode_sync.dart' show LinkState;
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import 'link_mapping.dart';
 import 'postgres_link_store.dart';
 
-/// Saves links and reads the list feed of the token's account. Every call
-/// needs an API token (M8).
+/// Saves, changes, and deletes links, and reads the change feed of the
+/// token's account. Every call needs an API token (M8).
 class LinkEndpoint extends Endpoint {
   @override
   bool get requireLogin => true;
@@ -45,42 +46,97 @@ class LinkEndpoint extends Endpoint {
     ];
   }
 
-  /// Returns the links stored after [cursor], oldest first, at most [limit].
+  /// The most states one [update] call takes.
+  static const maxUpdateBatch = 100;
+
+  /// How far after the server's clock a client time may be before the
+  /// server sets it to its own clock (M11-AC8).
+  static const clockSlack = Duration(minutes: 5);
+
+  /// Returns the live links that changed after [cursor], in change order,
+  /// at most [limit]. A link that changed after the cursor comes again
+  /// with its new values; tombstones never come (M11-AC12).
   ///
   /// A null [cursor] starts at the beginning. Throws [InvalidListRequest]
   /// when [limit] is not between 1 and [maxListLimit], or when [cursor] is
-  /// not one that [list] returned.
+  /// not one that [list] or [changes] returned.
   Future<LinkPage> list(Session session, String? cursor, int limit) async {
-    if (limit < 1 || limit > maxListLimit) {
-      throw InvalidListRequest(
-        message: 'The limit must be between 1 and $maxListLimit, not $limit.',
-      );
-    }
     final store = _store(session);
-    final afterId = cursor == null ? 0 : _decodeCursor(cursor);
-    if (afterId > await store.lastIssuedId()) {
-      throw InvalidListRequest(message: 'The cursor "$cursor" is not valid.');
-    }
-    final rows = await store.feed(afterId: afterId, limit: limit + 1);
+    final after = await _checkFeedRequest(store, cursor, limit);
+    final rows = await store.feed(after: after, limit: limit + 1);
     final page = rows.take(limit).toList();
     return LinkPage(
       links: [for (final row in page) row.toLink().toData()],
-      cursor: _encodeCursor(page.isEmpty ? afterId : page.last.id!),
+      cursor: _encodeCursor(page.isEmpty ? after : page.last.changeSeq),
       hasMore: rows.length > limit,
     );
   }
 
   /// Merges [states] into the stored links and returns the merged state of
-  /// each, in request order (M11).
+  /// each, in request order (M11-AC5 to M11-AC9).
+  ///
+  /// Throws [InvalidUpdateRequest], and changes nothing, when there are
+  /// more than [maxUpdateBatch] states or one of them is not valid.
   Future<List<LinkStateData>> update(
     Session session,
     List<LinkStateData> states,
-  ) => throw UnimplementedError();
+  ) async {
+    if (states.length > maxUpdateBatch) {
+      throw InvalidUpdateRequest(
+        message:
+            'An update takes at most $maxUpdateBatch states, '
+            'not ${states.length}.',
+      );
+    }
+    final now = DateTime.now().toUtc();
+    final parsed = <LinkState>[];
+    for (final (index, data) in states.indexed) {
+      try {
+        parsed.add(data.toState().clampTo(now, slack: clockSlack));
+      } on FormatException catch (error) {
+        throw InvalidUpdateRequest(message: 'State $index: ${error.message}');
+      }
+    }
+    final merged = await _store(session).mergeAll(parsed);
+    return [for (final state in merged) state.toData()];
+  }
 
   /// Returns the states that changed after [cursor], tombstones included,
-  /// in change order, at most [limit] (M11).
-  Future<ChangePage> changes(Session session, String? cursor, int limit) =>
-      throw UnimplementedError();
+  /// in change order, at most [limit] (M11-AC10). The cursor and limit
+  /// rules are those of [list].
+  Future<ChangePage> changes(Session session, String? cursor, int limit) async {
+    final store = _store(session);
+    final after = await _checkFeedRequest(store, cursor, limit);
+    final rows = await store.feed(
+      after: after,
+      limit: limit + 1,
+      includeDeleted: true,
+    );
+    final page = rows.take(limit).toList();
+    return ChangePage(
+      states: [for (final row in page) row.toState().toData()],
+      cursor: _encodeCursor(page.isEmpty ? after : page.last.changeSeq),
+      hasMore: rows.length > limit,
+    );
+  }
+
+  /// Returns the feed position of [cursor] after the checks of M4-AC11.
+  Future<int> _checkFeedRequest(
+    PostgresLinkStore store,
+    String? cursor,
+    int limit,
+  ) async {
+    if (limit < 1 || limit > maxListLimit) {
+      throw InvalidListRequest(
+        message: 'The limit must be between 1 and $maxListLimit, not $limit.',
+      );
+    }
+    final after = cursor == null ? 0 : _decodeCursor(cursor);
+    if (after > await store.lastIssuedId()) {
+      throw InvalidListRequest(message: 'The cursor "$cursor" is not valid.');
+    }
+    return after;
+  }
 }
 
 /// The store of the account and client that the authentication handler

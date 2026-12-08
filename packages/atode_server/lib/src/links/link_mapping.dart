@@ -19,29 +19,6 @@ extension LinkToData on Link {
     archivedAt: archivedAt,
     source: source.name,
   );
-
-  /// A new table row for this link in the list of [accountId], saved by
-  /// [clientId].
-  LinkRow toRow({required UuidValue accountId, required UuidValue clientId}) =>
-      LinkRow(
-        url: url,
-        normalizedUrl: normalizedUrl,
-        title: title,
-        savedAt: savedAt,
-        tags: tags.toList(),
-        favorite: favorite,
-        readAt: readAt,
-        archivedAt: archivedAt,
-        source: source.name,
-        // Not built yet (M11): the store sets the real clocks and position.
-        readChangedAt: savedAt,
-        archivedChangedAt: savedAt,
-        tagsChangedAt: savedAt,
-        favoriteChangedAt: savedAt,
-        changeSeq: 0,
-        accountId: accountId,
-        clientId: clientId,
-      );
 }
 
 /// Builds the core [Link] from a wire link.
@@ -61,8 +38,24 @@ extension LinkDataToLink on LinkData {
   );
 }
 
-/// Builds the core [Link] from a table row.
+/// Builds the core [Link] and the sync [LinkState] from a table row.
 extension LinkRowToLink on LinkRow {
+  /// Throws [FormatException] when a stored row is not a valid state.
+  LinkState toState() {
+    try {
+      return LinkState(
+        link: toLink(),
+        readChangedAt: readChangedAt,
+        archivedChangedAt: archivedChangedAt,
+        tagsChangedAt: tagsChangedAt,
+        favoriteChangedAt: favoriteChangedAt,
+        deletedAt: deletedAt,
+      );
+    } on ArgumentError catch (error) {
+      throw FormatException('Invalid stored link state: ${error.message}');
+    }
+  }
+
   /// Throws [FormatException] when a stored row is not a valid link.
   Link toLink() => _link(
     url: url,
@@ -109,8 +102,34 @@ Link _link({
   }
 }
 
-/// Converts a sync [LinkState] to the wire type (M11).
+/// Converts a sync [LinkState] to the wire and row types (M11).
 extension LinkStateToData on LinkState {
+  /// A table row for this state in the list of [accountId], last saved by
+  /// [clientId], at [changeSeq] in the change feed.
+  LinkRow toRow({
+    required UuidValue accountId,
+    required UuidValue clientId,
+    required int changeSeq,
+  }) => LinkRow(
+    url: link.url,
+    normalizedUrl: link.normalizedUrl,
+    title: link.title,
+    savedAt: link.savedAt,
+    tags: link.tags.toList(),
+    favorite: link.favorite,
+    readAt: link.readAt,
+    archivedAt: link.archivedAt,
+    source: link.source.name,
+    readChangedAt: readChangedAt,
+    archivedChangedAt: archivedChangedAt,
+    tagsChangedAt: tagsChangedAt,
+    favoriteChangedAt: favoriteChangedAt,
+    deletedAt: deletedAt,
+    changeSeq: changeSeq,
+    accountId: accountId,
+    clientId: clientId,
+  );
+
   LinkStateData toData() => LinkStateData(
     link: link.toData(),
     readChangedAt: readChangedAt,

@@ -20,17 +20,21 @@ void main() {
     Session session() => sessionBuilder.build();
 
     Future<void> insertMigratedRows() async {
-      // What the migration SQL writes when link has rows.
+      // What the migration SQL writes when link has rows, with the M11
+      // columns that the M11 migration fills.
       await session().db.unsafeExecute('''
         INSERT INTO account (id, "createdAt")
           VALUES ('$migratedAccountId', now());
         INSERT INTO client (id, "accountId", label, "createdAt")
           VALUES ('$migratedClientId', '$migratedAccountId', 'Migrated client', now());
         INSERT INTO link (url, "normalizedUrl", title, "savedAt", tags,
-            favorite, source, "accountId", "clientId")
+            favorite, source, "accountId", "clientId", "readChangedAt",
+            "archivedChangedAt", "tagsChangedAt", "favoriteChangedAt",
+            "changeSeq")
           VALUES ('https://example.com/m', 'https://example.com/m', 'm', now(),
             '[]', false, 'chromeExtension', '$migratedAccountId',
-            '$migratedClientId');
+            '$migratedClientId', now(), now(), now(), now(),
+            nextval('link_id_seq'));
       ''');
     }
 
@@ -102,10 +106,13 @@ void main() {
       final own = await Accounts(session()).createClient(existing.id!, 'New');
       await session().db.unsafeExecute('''
         INSERT INTO link (url, "normalizedUrl", title, "savedAt", tags,
-            favorite, source, "accountId", "clientId")
+            favorite, source, "accountId", "clientId", "readChangedAt",
+            "archivedChangedAt", "tagsChangedAt", "favoriteChangedAt",
+            "changeSeq")
           VALUES ('https://example.com/m', 'https://example.com/m', 'own',
             now(), '[]', false, 'chromeExtension', '${existing.id}',
-            '${own.client.id}');
+            '${own.client.id}', now(), now(), now(), now(),
+            nextval('link_id_seq'));
       ''');
       await insertMigratedRows();
       Future<void> bootstrap() => bootstrapOwner(
