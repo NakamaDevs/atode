@@ -58,6 +58,12 @@ under the new version. See `docs/releasing.md`.
 
 ### Fixed
 
+- `link.update` sets a clock past the 5-minute limit to the link's `savedAt`
+  when that is later than the server's clock. Before, such a state failed
+  with error 500 (M11, #7).
+- `link.save` sets a `savedAt` more than 5 minutes after the server's clock
+  to the server's clock, so a fast client clock cannot win every merge (M11,
+  #7).
 - The M8-AC5 `lastUsedAt` test reads its own token row, so it passes in
   any test order (#11).
 

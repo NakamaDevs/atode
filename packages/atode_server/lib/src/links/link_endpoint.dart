@@ -31,13 +31,22 @@ class LinkEndpoint extends Endpoint {
             'A save takes at most $maxSaveBatch links, not ${links.length}.',
       );
     }
+    final now = DateTime.now().toUtc();
     final parsed = <Link>[];
     for (final (index, data) in links.indexed) {
+      final Link link;
       try {
-        parsed.add(data.toLink());
+        link = data.toLink();
       } on FormatException catch (error) {
         throw InvalidSaveRequest(message: 'Link $index: ${error.message}');
       }
+      // savedAt is a merge clock since M11: a fast clock must not win
+      // every later merge (M11-AC8).
+      parsed.add(
+        link.savedAt.isAfter(now.add(clockSlack))
+            ? link.copyWith(savedAt: now)
+            : link,
+      );
     }
     final results = await _store(session).saveAll(parsed);
     return [
@@ -94,6 +103,8 @@ class LinkEndpoint extends Endpoint {
       try {
         parsed.add(data.toState().clampTo(now, slack: clockSlack));
       } on FormatException catch (error) {
+        throw InvalidUpdateRequest(message: 'State $index: ${error.message}');
+      } on ArgumentError catch (error) {
         throw InvalidUpdateRequest(message: 'State $index: ${error.message}');
       }
     }

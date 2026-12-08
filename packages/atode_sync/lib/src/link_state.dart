@@ -90,10 +90,17 @@ final class LinkState {
   /// merge.
   LinkState clampTo(DateTime now, {required Duration slack}) {
     final limit = now.toUtc().add(slack);
-    DateTime clamp(DateTime time) => time.isAfter(limit) ? now.toUtc() : time;
+    final saved = link.savedAt.isAfter(limit) ? now.toUtc() : link.savedAt;
+    // A savedAt inside the slack can be after now, so a clamped time never
+    // goes before it.
+    DateTime clamp(DateTime time) => !time.isAfter(limit)
+        ? time
+        : now.toUtc().isBefore(saved)
+        ? saved
+        : now.toUtc();
     final deleted = deletedAt;
     return LinkState(
-      link: link.copyWith(savedAt: clamp(link.savedAt)),
+      link: link.copyWith(savedAt: saved),
       readChangedAt: clamp(readChangedAt),
       archivedChangedAt: clamp(archivedChangedAt),
       tagsChangedAt: clamp(tagsChangedAt),
