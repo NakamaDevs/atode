@@ -1,9 +1,8 @@
 # GH-31 spec: Serve Atode from atode.nakamadevs.com
 
 Issue: [#31](https://github.com/NakamaDevs/atode/issues/31).
-Releases: the next server minor (`server-v0.4.0` unless another server
-release comes first) and the next Chrome extension minor
-(`chrome-extension-v0.5.0` unless another comes first).
+Releases: the next server minor after `0.4.0` and the next Chrome extension
+minor, whatever numbers are free when they ship.
 
 ## Goal
 
@@ -55,10 +54,12 @@ Non-goals:
   (`docs/deployment.md`, proxy facts). The M9 guard reads neither. Its
   counters are for each client IP, so one client shares one budget across
   both names.
-- A GitHub OAuth App has one callback URL. The `redirect_uri` host and port
-  must match it, and its path must be under the callback path
+- The `redirect_uri` that the server sends must match a callback URL of the
+  OAuth App
   ([GitHub: redirect URLs](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#redirect-urls)).
-  So sign-in works on one name only.
+  On 2026-12-08 the owner gave the "Atode" OAuth App both callback URLs,
+  the old and the new, without wildcard matching (#31 comment). So sign-in
+  works on both names, and a deploy does not need the owner.
 - Today `/auth/github/start` on the new name still sends
   `redirect_uri=https://atode-hdd.exe.xyz/auth/github/callback`, because
   `publicHost` is the old name.
@@ -130,18 +131,21 @@ Proof: script unit tests (`scripts/test_*.py`) for deploy, rollback, smoke,
 the deployed E2E, the M9 check, and the GitHub deployment record.
 
 **GH31-AC10.** Given `mise run deploy`, then the GitHub deployment records
-`environment_url` `https://atode.nakamadevs.com`, and the deploy writes
-`ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz` into `server.env`.
+`environment_url` `https://atode.nakamadevs.com`, and `deploy/compose.yaml`
+sets `ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz` for the server.
 Proof: `scripts/test_deploy_records.py`, `scripts/test_deploy_files.py`.
 
 **GH31-AC11.** Given `mise run smoke`, then it checks the new name in full,
-and also checks that the old name answers `/livez` with 200, a token call
-with 200, and `/auth/github/start` with 308 to the new name.
+and also checks that the old name (`ATODE_LEGACY_URL`) answers a token call
+with 200 and `/auth/github/start` with 308 to the new name. An empty
+`ATODE_LEGACY_URL` skips those checks.
 Proof: `scripts/test_smoke.py` with the fake curl; the deployed run.
 
 **GH31-AC12.** Given `mise run e2e:deployed`, then it runs against the new
-name with `ATODE_E2E_SSH_HOST=atode-hdd.exe.xyz`, and a second pass of the
-sync scenario runs with the old URL.
+name with `ATODE_E2E_SSH_HOST=atode-hdd.exe.xyz`. The old URL is not run
+through the whole E2E a second time: AC11's token call on the old name
+proves that a client with the old URL keeps working, and a second run
+would restart the server twice more.
 Proof: `scripts/test_e2e_deployed.py`; the deployed run.
 
 **GH31-AC13.** Given `deploy/oauth-apps.toml`, then its homepage and
@@ -159,31 +163,30 @@ screenshot or a redacted header dump (no cookie value).
 
 **GH31-AC15.** Given the deployed release, then smoke, the deployed E2E, and
 `mise run e2e:rate-limit:deployed` pass against the new name.
-Proof: their output files in `evidence/server-v0.4.0/`.
+Proof: their output files in `evidence/server-v<version>/`.
 
 ## Owner steps
 
-1. At deploy time, change the callback URL of the "Atode" OAuth App (id
-   4094009) to `https://atode.nakamadevs.com/auth/github/callback`, and its
-   homepage URL to `https://atode.nakamadevs.com`.
+1. Done on 2026-12-08: the "Atode" OAuth App (id 4094009) has both callback
+   URLs. Its homepage URL can move to `https://atode.nakamadevs.com` at any
+   time. Remove the old callback together with the old name, in a later
+   issue.
 2. Sign in once at `https://atode.nakamadevs.com` (AC14).
 3. In the extension options, change the server URL to the new name when
    convenient (AC8 keeps the old one working).
 
-An agent stops before step 1 and asks.
-
 ## End outputs
 
-- `server-v0.4.0`: config, legacy host redirects, deploy script changes.
+- The server release: config, legacy host redirects, deploy script changes.
   Changelog lines under `packages/atode_server/CHANGELOG.md`.
-- `chrome-extension-v0.5.0`: the options page default. Its zip, as the
+- The Chrome extension release: the options page default. Its zip, as the
   release workflow builds it. Changelog lines under
   `apps/chrome_extension/CHANGELOG.md`.
-- `evidence/server-v0.4.0/`: deploy output, smoke (both names), deployed E2E
-  (both URLs), M9 check on the new name, the owner's sign-in record, and
-  `NOTES.md`.
-- `evidence/chrome-extension-v0.5.0/`: local E2E output and a screenshot of
-  the options page.
+- `evidence/server-v<version>/`: deploy output, smoke (both names), the
+  deployed E2E, the M9 check on the new name, the owner's sign-in record,
+  and `NOTES.md`.
+- `evidence/chrome-extension-v<version>/`: local E2E output and a
+  screenshot of the options page.
 - `docs/deployment.md` and `docs/runbooks/github-oauth-app.md` name the new
   host, with the move date and the legacy host behavior.
 
@@ -201,13 +204,11 @@ Tests that fail first, in this order:
 4. AC9 to AC12: script tests with fake `curl`, `ssh`, and `gh`.
 5. AC7 and AC8: extension unit tests, then the local E2E.
 
-Full proof: deploy, the owner's callback change, then smoke, the deployed E2E
-(both URLs), the M9 check, and the owner's sign-in, all on the deployed
-release.
+Full proof: deploy, then smoke (both names), the deployed E2E, the M9 check,
+and the owner's sign-in, all on the deployed release.
 
 Not automatic: the real GitHub sign-in (AC14) needs the owner's GitHub
-account and browser. The time between the deploy and the callback change,
-when sign-in fails on both names, is measured by hand.
+account and browser.
 
 ## Design notes
 
@@ -219,8 +220,10 @@ when sign-in fails on both names, is measured by hand.
   lists hosts (comma separated, case-insensitive, no port). It redirects
   with `308`, because `308` keeps the method and the body
   ([RFC 9110 section 15.4.9](https://www.rfc-editor.org/rfc/rfc9110#section-15.4.9)).
-  Redirected paths: `/auth/` and its sub-paths, `/`, and the web app files.
-  Not redirected: Serverpod endpoint calls, `/livez`, and anything else.
+  Redirected: every `GET` and `HEAD` except `/livez` and the websocket
+  paths (so `/auth/...`, `/`, and the web app files), and a `POST` under
+  `/auth/` (sign-out). Not redirected: Serverpod endpoint calls (`POST`),
+  `OPTIONS` preflights, `/livez`, and the websocket paths.
   The redirected answer has `cache-control: no-store`, so a later removal of
   the redirect is not cached.
 - **Why the M9 guard runs after it.** A redirect costs nothing, and the new
@@ -233,8 +236,10 @@ when sign-in fails on both names, is measured by hand.
 - **Scripts.** `scripts/atode-hosts.sh` sets `ATODE_PUBLIC_URL` and
   `ATODE_DEPLOY_HOST` defaults; each script sources it. `deploy.sh` stops
   deriving the environment URL from the ssh host.
-- **Extension.** The options view sets the field's value, not only its
-  placeholder, when no settings are stored. No stored URL is rewritten.
+- **Extension.** The controller's first state holds the default URL, so the
+  field shows it at once, and a late storage read cannot overwrite what the
+  person typed. Stored settings replace it as before. No stored URL is
+  rewritten.
 
 ## Dependencies and order
 
@@ -249,13 +254,10 @@ when sign-in fails on both names, is measured by hand.
 
 ## Risks
 
-- **Sign-in gap.** Between the deploy and the owner's callback change,
-  sign-in fails on both names. Keep it to minutes: the agent asks the owner
-  right after the deploy succeeds.
-- **Rollback after the callback change.** An older release has the old
-  `publicHost`, so its sign-in sends the old callback, which GitHub then
-  refuses. A rollback must come with a callback change back. The runbook
-  says so.
+- **Removing the old callback too early.** While the OAuth App has both
+  callbacks, a rollback to an older release keeps sign-in working. Once the
+  old callback goes, a rollback to a release with the old `publicHost`
+  breaks sign-in. Remove it only with the old name.
 - **Cached redirects.** A browser could cache a `308`. `no-store` avoids
   that for the redirect answer itself.
 - **Two sync states.** If the owner switches the extension to the new URL,
@@ -265,6 +267,10 @@ when sign-in fails on both names, is measured by hand.
   sync is longer and can meet the proxy POST limit (#38).
 
 ## Open questions for the owner
+
+State on 2026-12-08: question 3 is answered (both callbacks, no owner wait).
+Questions 1 and 2 are open; nothing else depends on them, so the build
+follows the recommendations, (a) and (a), until the owner says otherwise.
 
 1. **The old name after the move.** (a) Keep API calls on the old name and
    redirect browser paths to the new name (this spec). (b) Redirect every
