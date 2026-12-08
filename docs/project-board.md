@@ -14,6 +14,8 @@ board is set up and what people and agents must do to keep it accurate.
     site.
   - `v2: Mobile app` (milestone 2): the Flutter app for iOS and Android, with
     the share extension.
+  - `v3: Desktop and integrations` (milestone 3): later clients, such as the
+    Alfred workflow, the MCP server, and the desktop app for macOS and Linux.
 
 ## Views and charts
 
