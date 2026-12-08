@@ -281,3 +281,29 @@ The web app (#12) and the admin site (#13). Rate limiting and bot detection
 ([#10](https://github.com/NakamaDevs/atode/issues/10)). Server-side URL
 normalization. Updates, deletes, and conflicts
 ([#7](https://github.com/NakamaDevs/atode/issues/7)). Account deletion.
+
+## Evidence
+
+The release `server-v0.2.0` tags commit `a97a4c9`. The owner deployed that
+commit on 2026-12-08, and the coordinator checked the owner steps at 05:36Z.
+No evidence file holds a token, a client secret, or a session cookie.
+
+| Criterion | Proof |
+|---|---|
+| M8-AC1 to AC19 | Server and script tests in `mise run verify` on every push |
+| OAuth App | "Atode", registered under NakamaDevs (app 4094009). The client id and secret are in 1Password and in `shared/github-oauth.env` (mode 600) on the VM |
+| Deploy | Release `0.1.0-a97a4c99c8d3`, image ID `sha256:24b6532c8041327b6c1ef830175a6e808e8af9a0ef898062461a720f47fa9293`, built 2026-12-08 05:33Z |
+| M8-AC20 smoke | No token, a wrong token, and an unknown `atode_` token get 401. `/auth/github/start` sends 302 to GitHub with the new client id and the correct callback. Save and list work with the migrated client's token |
+| M8-AC21 deployed E2E | 14 passed, 2 skipped, against `https://atode-hdd.exe.xyz/` on commit `a97a4c9`. The 2 skipped tests are M8-AC22, which needs the local stub GitHub |
+| M8-AC22 local E2E | 16 of 16 passed on the local stack, with the stub GitHub in place of github.com. A user who is not invited gets "not invited", and the owner gets an HttpOnly, Secure, SameSite=Strict session cookie |
+| M8-AC22 real sign-in | The owner signed in through real GitHub and landed on `/` with no `?signin=`. Afterwards the production database held 1 account (GitHub user id 303818) and 1 web session |
+| M8-AC17 migration | The installed extension still syncs with its old token, now the "Migrated client". The deployed E2E uses that token |
+
+Limits of this evidence:
+
+- The release name reads `0.1.0`, because the server package version was
+  not changed for M8. The tag `server-v0.2.0` is the version of record. The
+  commit that adds this section sets it to `0.2.0` for the next deploy.
+- `ssh exe.dev share show atode-hdd` was not captured again for this release.
+  M8 does not change the published ports. M10 captures it for the admin port.
+- Real GitHub sign-in is not automated. The proof is one manual sign-in.
