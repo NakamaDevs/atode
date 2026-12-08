@@ -18,5 +18,8 @@ The apps under `apps/` use them.
 
 Atode is open source under the MIT license. Work is tracked in
 [GitHub issues](https://github.com/NakamaDevs/atode/issues).
+The [project board](https://github.com/orgs/NakamaDevs/projects/5) shows
+the status of each issue. [docs/project-board.md](docs/project-board.md) says
+how it is set up and how to keep it current.
 
 Run `mise run git-hooks:install` once, then `mise run verify` before you push.

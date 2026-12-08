@@ -21,6 +21,8 @@ requests, no PR review threads, and no CODEOWNERS approval step.
 - The repository is public. CI runs on GitHub-hosted runners, not on the
   NakamaDevs self-hosted fleet. The owner decided this on 2026-12-07.
 - Atode is open source (MIT). Track work in public GitHub issues, not Linear.
+  Set the issue to `In Progress` on the project board when you start it
+  (see `docs/project-board.md`).
   Put `Refs #123` or `Fixes #123` in the commit body. The Linear team and
   project in `.nakama/` stay only because the governance scripts require them.
 - Delivery is `solo`: commit and push to `main`. No pull requests. Ship a
