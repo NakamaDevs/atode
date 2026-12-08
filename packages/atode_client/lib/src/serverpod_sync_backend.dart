@@ -64,12 +64,49 @@ final class ServerpodSyncBackend implements SyncBackend {
     );
   }
 
-  /// Not built yet (M11).
+  /// Sends [states] in `update` calls of at most [maxSaveBatch] states and
+  /// at most [maxSaveBytes] of encoded states, and returns the merged state
+  /// of each, in order (M11-AC14). A single state over [maxSaveBytes] goes
+  /// alone in its call.
+  ///
+  /// Throws [FormatException] when the server sends a state that
+  /// atode_sync rejects.
   @override
-  Future<List<LinkState>> pushStates(Iterable<LinkState> states) =>
-      throw UnimplementedError();
+  Future<List<LinkState>> pushStates(Iterable<LinkState> states) async {
+    final merged = <LinkState>[];
+    var batch = <LinkStateData>[];
+    var bytes = 0;
+    Future<void> send() async {
+      for (final data in await _link.update(batch)) {
+        merged.add(data.toState());
+      }
+      batch = <LinkStateData>[];
+      bytes = 0;
+    }
 
-  /// Not built yet (M11).
+    for (final state in states) {
+      final data = state.toData();
+      final size = utf8.encode(jsonEncode(data)).length + 1;
+      if (batch.isNotEmpty &&
+          (batch.length == maxSaveBatch || bytes + size > maxSaveBytes)) {
+        await send();
+      }
+      batch.add(data);
+      bytes += size;
+    }
+    if (batch.isNotEmpty) await send();
+    return merged;
+  }
+
+  /// Throws [FormatException] when the server sends a state that
+  /// atode_sync rejects.
   @override
-  Future<StatePage> pullChanges(String? cursor) => throw UnimplementedError();
+  Future<StatePage> pullChanges(String? cursor) async {
+    final page = await _link.changes(cursor, pageSize);
+    return StatePage(
+      states: [for (final data in page.states) data.toState()],
+      cursor: page.cursor,
+      hasMore: page.hasMore,
+    );
+  }
 }

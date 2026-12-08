@@ -111,8 +111,34 @@ final class StatePullResult {
   final String? cursor;
 }
 
-/// Pulls change pages from [backend] from [since] until no more follow.
+/// Pulls change pages from [backend] from [since] until no more follow
+/// (M11-AC14).
+///
+/// A state that comes in more than one page is kept once, as the later page
+/// has it. Throws [StateError] when a page says more follow but returns a
+/// cursor the loop already saw, as [pullAll] does.
 Future<StatePullResult> pullAllChanges(
   SyncBackend backend, {
   String? since,
-}) => throw UnimplementedError();
+}) async {
+  final states = <String, LinkState>{};
+  final seen = <String?>{since};
+  String? cursor = since;
+  while (true) {
+    final page = await backend.pullChanges(cursor);
+    for (final state in page.states) {
+      states.remove(state.key);
+      states[state.key] = state;
+    }
+    if (page.hasMore && !seen.add(page.cursor)) {
+      throw StateError(
+        'The backend says more pages follow, but it returned cursor '
+        '${page.cursor} again.',
+      );
+    }
+    cursor = page.cursor;
+    if (!page.hasMore) {
+      return StatePullResult(states: states.values, cursor: cursor);
+    }
+  }
+}

@@ -46,12 +46,36 @@ extension LinkDataToLink on LinkData {
   }
 }
 
-/// Converts a sync [LinkState] to the wire type (M11). Not built yet.
+/// Converts a sync [LinkState] to the wire type (M11).
 extension LinkStateToData on LinkState {
-  LinkStateData toData() => throw UnimplementedError();
+  /// This state as it travels on the wire.
+  LinkStateData toData() => LinkStateData(
+    link: link.toData(),
+    readChangedAt: readChangedAt,
+    archivedChangedAt: archivedChangedAt,
+    tagsChangedAt: tagsChangedAt,
+    favoriteChangedAt: favoriteChangedAt,
+    deletedAt: deletedAt,
+  );
 }
 
-/// Builds the sync [LinkState] from the wire type (M11). Not built yet.
+/// Builds the sync [LinkState] from the wire type (M11).
 extension LinkStateDataToState on LinkStateData {
-  LinkState toState() => throw UnimplementedError();
+  /// Throws [FormatException] when atode_core rejects the link, or a clock
+  /// or `deletedAt` is before the link's `savedAt`.
+  LinkState toState() {
+    final parsed = link.toLink();
+    try {
+      return LinkState(
+        link: parsed,
+        readChangedAt: readChangedAt,
+        archivedChangedAt: archivedChangedAt,
+        tagsChangedAt: tagsChangedAt,
+        favoriteChangedAt: favoriteChangedAt,
+        deletedAt: deletedAt,
+      );
+    } on ArgumentError catch (error) {
+      throw FormatException('Invalid link state: ${error.message}');
+    }
+  }
 }

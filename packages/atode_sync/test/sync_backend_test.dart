@@ -121,7 +121,7 @@ void main() {
       );
       expect(backend.requested, [null, 'A', 'B']);
     });
-  
+
     test('M11-AC14: pullAllChanges collects each state once, tombstones '
         'too', () async {
       final a = LinkState.created(link('a'));
@@ -129,9 +129,8 @@ void main() {
         link: a.link.markRead(DateTime.utc(2026, 12, 8)),
         readChangedAt: DateTime.utc(2026, 12, 8),
       );
-      final b = LinkState.created(
-        link('b'),
-      ).copyWith(deletedAt: DateTime.utc(2026, 12, 9));
+      final b = LinkState.created(link('b'))
+          .copyWith(deletedAt: DateTime.utc(2026, 12, 9));
       final backend = FakeSyncBackend({})
         ..statePages.addAll({
           null: StatePage(states: [a, b], cursor: 'c1', hasMore: true),
