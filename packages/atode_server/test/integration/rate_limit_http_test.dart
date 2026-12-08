@@ -56,15 +56,32 @@ void main() {
 
   /// Calls `link.list` as if the exe.dev proxy forwarded it for
   /// [forwardedFor].
-  Future<Reply> list(String forwardedFor, {String? bearer}) async {
+  Future<Reply> list(
+    String? forwardedFor, {
+    String? bearer,
+    String? bodyAuth,
+    String? queryAuth,
+    Map<String, String> headers = const {},
+  }) async {
     final request = await http.postUrl(
-      Uri.parse('http://localhost:${pod.server.port}/link'),
+      Uri.parse('http://localhost:${pod.server.port}/link').replace(
+        queryParameters: queryAuth == null ? null : {'auth': queryAuth},
+      ),
     );
-    request.headers
-      ..set('content-type', 'application/json')
-      ..set('x-forwarded-for', forwardedFor);
+    request.headers.set('content-type', 'application/json');
+    if (forwardedFor != null) {
+      request.headers.set('x-forwarded-for', forwardedFor);
+    }
+    headers.forEach(request.headers.set);
     if (bearer != null) request.headers.set('authorization', 'Bearer $bearer');
-    request.write(jsonEncode({'method': 'list', 'cursor': null, 'limit': 1}));
+    request.write(
+      jsonEncode({
+        'method': 'list',
+        'cursor': null,
+        'limit': 1,
+        'auth': ?bodyAuth,
+      }),
+    );
     final response = await request.close();
     await response.drain<void>();
     return (
@@ -138,8 +155,9 @@ void main() {
       max: 600,
     );
     expect(events('rate_limited').single['scope'], 'auth');
-    // No token is not a guess: it still gets 401.
-    expect((await list(ip)).status, HttpStatus.unauthorized);
+    // A locked client IP gets 429 with no token too, because a token can
+    // also come in the body.
+    expect((await list(ip)).status, HttpStatus.tooManyRequests);
 
     // The token limit (4) is used up by AC8 in this window, so make a
     // second token, make it known-good from another IP, then use it.
@@ -182,5 +200,74 @@ void main() {
     }
     expect((await list('192.0.2.50', bearer: good)).status, HttpStatus.ok);
     expect((await list('198.18.0.5', bearer: good)).status, HttpStatus.ok);
+  });
+
+  test(
+    'M9-AC10: a token in the body or the query counts as a failure',
+    () async {
+      const ip = '192.0.2.60';
+      expect(
+        (await list(ip, bodyAuth: 'atode_wrong1')).status,
+        HttpStatus.unauthorized,
+      );
+      expect(
+        (await list(ip, queryAuth: 'atode_wrong2')).status,
+        HttpStatus.unauthorized,
+      );
+      expect(
+        (await list(ip, bodyAuth: 'atode_wrong3')).status,
+        HttpStatus.unauthorized,
+      );
+      expectRetryAfter(
+        await list(ip, bodyAuth: 'atode_wrong4'),
+        status: HttpStatus.tooManyRequests,
+        max: 600,
+      );
+    },
+  );
+
+  test('M9-AC10: a wrong token on /livez counts as a failure', () async {
+    const ip = '192.0.2.70';
+    Future<int> livez() async {
+      final request = await http.getUrl(
+        Uri.parse('http://localhost:${pod.server.port}/livez'),
+      );
+      request.headers
+        ..set('x-forwarded-for', ip)
+        ..set('authorization', 'Bearer atode_wrong');
+      final response = await request.close();
+      await response.drain<void>();
+      return response.statusCode;
+    }
+
+    for (var i = 0; i < 3; i++) {
+      expect(await livez(), HttpStatus.ok);
+    }
+    expect(await livez(), HttpStatus.tooManyRequests);
+  });
+
+  test('M9-AC10: the websocket paths answer 404', () async {
+    for (final path in ['/websocket', '/v1/websocket']) {
+      final request = await http.getUrl(
+        Uri.parse('http://localhost:${pod.server.port}$path'),
+      );
+      final response = await request.close();
+      await response.drain<void>();
+      expect(response.statusCode, HttpStatus.notFound, reason: path);
+    }
+  });
+
+  test('M9-AC3: the server ignores X-Real-IP and Forwarded', () async {
+    const forged = {'x-real-ip': '203.0.113.9', 'forwarded': 'for=203.0.113.9'};
+    var limited = false;
+    for (var i = 0; i < 9 && !limited; i++) {
+      limited =
+          (await list(null, headers: forged)).status ==
+          HttpStatus.tooManyRequests;
+    }
+    expect(limited, isTrue);
+    final ip = events('rate_limited').single['ip'];
+    expect(ip, isNot('203.0.113.9'));
+    expect(['127.0.0.1', '::1'], contains(ip));
   });
 }

@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:atode_server/src/auth/token.dart';
 import 'package:atode_server/src/guard/client_address.dart';
 import 'package:atode_server/src/guard/guard_config.dart';
+import 'package:atode_server/src/guard/guard_middleware.dart';
 import 'package:atode_server/src/guard/request_guard.dart';
 import 'package:test/test.dart';
 
@@ -157,10 +158,10 @@ void main() {
 
   test('M9-AC8: the token limit counts across client IPs', () {
     final guard = _Guard(env: {'ATODE_RATE_TOKEN': '2/60'});
-    const auth = 'Bearer atode_token';
-    expect(guard.check(_via('192.0.2.1'), auth: auth), isA<Pass>());
-    expect(guard.check(_via('192.0.2.2'), auth: auth), isA<Pass>());
-    final verdict = guard.check(_via('192.0.2.3'), auth: auth) as Reject;
+    const token = 'atode_token';
+    expect(guard.check(_via('192.0.2.1'), token: token), isA<Pass>());
+    expect(guard.check(_via('192.0.2.2'), token: token), isA<Pass>());
+    final verdict = guard.check(_via('192.0.2.3'), token: token) as Reject;
     expect(verdict.status, 429);
     expect(verdict.scope, 'token');
     expect(verdict.retryAfter, 60);
@@ -176,55 +177,107 @@ void main() {
     expect(guard.check(client), isA<Reject>());
   });
 
+  group('M9-AC8, AC10: the token is read the way Serverpod reads it', () {
+    test('every header form of one token gives the same token', () {
+      final basic = base64.encode(utf8.encode('tok'));
+      for (final header in [
+        'Bearer tok',
+        'bearer tok',
+        'BEARER tok',
+        'Basic $basic',
+        'tok',
+      ]) {
+        expect(requestCredential(header, const {}), 'tok', reason: header);
+      }
+    });
+
+    test('the auth query parameter counts when there is no header', () {
+      expect(requestCredential(null, const {'auth': 'tok'}), 'tok');
+      expect(requestCredential('Bearer a', const {'auth': 'b'}), 'a');
+      expect(requestCredential(null, const {}), isNull);
+    });
+
+    test('a header that does not unwrap is the token itself', () {
+      expect(requestCredential('Bearer a b', const {}), 'Bearer a b');
+    });
+  });
+
   group('M9-AC10: the failed authentication limit', () {
-    test('N failures block the next request with a token', () {
+    test('N failures block the next request, with or without a token', () {
       final guard = _Guard(env: {'ATODE_RATE_AUTH_FAILURES': '2/600'});
       final client = _via('192.0.2.1');
       for (var i = 0; i < 2; i++) {
-        expect(guard.call(client, auth: 'Bearer bad$i', status: 401), isNull);
+        expect(guard.call(client, token: 'bad$i', status: 401), isNull);
       }
       guard.advance(const Duration(seconds: 100));
-      final verdict = guard.check(client, auth: 'Bearer bad3') as Reject;
+      final verdict = guard.check(client, token: 'bad3') as Reject;
       expect(verdict.status, 429);
       expect(verdict.scope, 'auth');
       expect(verdict.retryAfter, 500);
+      // A token can also come in the request body, which the guard does not
+      // read. So a request with no token is blocked too.
+      expect((guard.check(client) as Reject).scope, 'auth');
     });
 
-    test('a request with no Authorization header still passes', () {
-      final guard = _Guard(env: {'ATODE_RATE_AUTH_FAILURES': '1/600'});
-      final client = _via('192.0.2.1');
-      guard.call(client, auth: 'Bearer bad', status: 401);
-      expect(guard.check(client), isA<Pass>());
-    });
-
-    test('a 401 with no Authorization header is not a failure', () {
+    test('a request with no token is not a failure', () {
       final guard = _Guard(env: {'ATODE_RATE_AUTH_FAILURES': '1/600'});
       final client = _via('192.0.2.1');
       guard.call(client, status: 401);
       guard.call(client, status: 401);
-      expect(guard.check(client, auth: 'Bearer x'), isA<Pass>());
+      expect(guard.check(client, token: 'x'), isA<Pass>());
     });
 
-    test('a status other than 401 is not a failure', () {
+    test('a valid token is not a failure', () {
       final guard = _Guard(env: {'ATODE_RATE_AUTH_FAILURES': '1/600'});
       final client = _via('192.0.2.1');
-      guard.call(client, auth: 'Bearer x', status: 403);
-      guard.call(client, auth: 'Bearer x', status: 400);
-      expect(guard.check(client, auth: 'Bearer x'), isA<Pass>());
+      guard.call(client, token: 'good', valid: true);
+      guard.call(client, token: 'good', valid: true);
+      expect(guard.check(client, token: 'other'), isA<Pass>());
+    });
+
+    test('checks in flight count, so a parallel burst gets no lookup', () {
+      final guard = _Guard(env: {'ATODE_RATE_AUTH_FAILURES': '3/600'});
+      final client = _via('192.0.2.1');
+      final tickets = <AuthTicket?>[];
+      for (var i = 0; i < 5; i++) {
+        final request = guard.request(client, token: 'bad$i');
+        expect(guard.guard.check(request), isA<Pass>());
+        tickets.add(guard.guard.beginAuth(request, 'bad$i'));
+      }
+      // Three may run the lookup. The other two are refused at once and
+      // count as failures.
+      expect(tickets.where((t) => t != null), hasLength(3));
+      for (final ticket in tickets.whereType<AuthTicket>()) {
+        guard.guard.endAuth(ticket, authenticated: false);
+      }
+      expect((guard.check(client, token: 'bad9') as Reject).scope, 'auth');
     });
   });
 
   test('M9-AC11: a known-good token passes the failure limit', () {
     final guard = _Guard(env: {'ATODE_RATE_AUTH_FAILURES': '1/600'});
     final client = _via('192.0.2.1');
-    guard.guard.markAuthenticated('Bearer good');
-    guard.call(client, auth: 'Bearer bad', status: 401);
-    expect(guard.check(client, auth: 'Bearer bad'), isA<Reject>());
-    expect(guard.check(client, auth: 'Bearer good'), isA<Pass>());
+    guard.guard.markAuthenticated('good');
+    guard.call(client, token: 'bad', status: 401);
+    expect(guard.check(client, token: 'bad'), isA<Reject>());
+    expect(guard.check(client, token: 'good'), isA<Pass>());
+    final request = guard.request(client, token: 'good');
+    expect(guard.guard.beginAuth(request, 'good'), isNotNull);
     // A token is known-good for the bot window after it authenticated.
     guard.advance(const Duration(seconds: 601));
-    guard.call(client, auth: 'Bearer bad', status: 401);
-    expect(guard.check(client, auth: 'Bearer good'), isA<Reject>());
+    guard.call(client, token: 'bad', status: 401);
+    expect(guard.check(client, token: 'good'), isA<Reject>());
+  });
+
+  test('M9-AC11: each authentication restarts the known-good time', () {
+    final guard = _Guard(env: {'ATODE_RATE_AUTH_FAILURES': '1/600'});
+    final client = _via('192.0.2.1');
+    guard.guard.markAuthenticated('good');
+    guard.advance(const Duration(seconds: 590));
+    guard.guard.markAuthenticated('good');
+    guard.advance(const Duration(seconds: 60));
+    guard.call(client, token: 'bad', status: 401);
+    expect(guard.check(client, token: 'good'), isA<Pass>());
   });
 
   group('M9-AC12: the key cap', () {
@@ -252,7 +305,7 @@ void main() {
       for (var i = 0; i < 1000; i++) {
         guard.call(
           _via('10.0.${i ~/ 256}.${i % 256}'),
-          auth: 'Bearer t$i',
+          token: 't$i',
           status: 401,
         );
       }
@@ -270,7 +323,7 @@ void main() {
       },
     );
     final client = _via('192.0.2.1');
-    guard.call(client, auth: 'Bearer bad', status: 401); // 1
+    guard.call(client, token: 'bad', status: 401); // 1
     guard.call(client, status: 404, userAgent: false); // 1 + 1
     guard.check(client); // 429: 2
     expect(guard.guard.score('192.0.2.1'), 5);
@@ -309,7 +362,13 @@ void main() {
       expect(verdict.scope, 'bot');
       expect(verdict.retryAfter, 500);
       expect(guard.check(client), isA<Reject>());
-      expect(guard.events('bot_blocked'), hasLength(1));
+      expect(guard.events('bot_blocked').single, {
+        'event': 'bot_blocked',
+        'ip': '192.0.2.1',
+        'scope': 'bot',
+        'retryAfter': 500,
+        'score': 4,
+      });
       guard.advance(const Duration(seconds: 500));
       expect(guard.check(client), isA<Pass>());
     });
@@ -317,10 +376,10 @@ void main() {
     test('a known-good token passes the block', () {
       final guard = _Guard(env: {'ATODE_BOT_BLOCK_SCORE': '2'});
       final client = _via('192.0.2.1');
-      guard.guard.markAuthenticated('Bearer good');
+      guard.guard.markAuthenticated('good');
       guard.call(client, status: 404, userAgent: false);
       expect(guard.check(client), isA<Reject>());
-      expect(guard.check(client, auth: 'Bearer good'), isA<Pass>());
+      expect(guard.check(client, token: 'good'), isA<Pass>());
     });
   });
 
@@ -378,15 +437,14 @@ void main() {
       );
       // Built here, so the secret scan does not see a token in the source.
       final token = 'atode_${'A' * 43}';
-      final auth = 'Bearer $token';
+
       final client = _via('192.0.2.1');
       for (var i = 0; i < 6; i++) {
-        guard.call(client, auth: auth, status: 401, userAgent: false);
+        guard.call(client, token: token, status: 401, userAgent: false);
       }
       expect(guard.lines, isNotEmpty);
       for (final line in guard.lines) {
         expect(line, isNot(contains(token)));
-        expect(line, isNot(contains(hashToken(auth))));
         expect(line, isNot(contains(hashToken(token))));
       }
     });
@@ -395,7 +453,7 @@ void main() {
   test('M9-AC19: a normal request writes no line', () {
     final guard = _Guard();
     for (var i = 0; i < 100; i++) {
-      guard.call(_via('192.0.2.1'), auth: 'Bearer good', status: 200);
+      guard.call(_via('192.0.2.1'), token: 'good', valid: true, status: 200);
     }
     expect(guard.lines, isEmpty);
   });
@@ -417,31 +475,34 @@ final class _Guard {
 
   void advance(Duration by) => _now = _now.add(by);
 
-  Verdict check(ClientAddress client, {String? auth, bool userAgent = true}) =>
-      guard.check(
-        GuardRequest(
-          client: client,
-          authorization: auth,
-          hasUserAgent: userAgent,
-        ),
-      );
+  GuardRequest request(
+    ClientAddress client, {
+    String? token,
+    bool userAgent = true,
+  }) =>
+      GuardRequest(client: client, credential: token, hasUserAgent: userAgent);
 
-  /// Checks a request and, when it passes, finishes it with [status].
-  /// Returns the rejection, or null.
+  Verdict check(ClientAddress client, {String? token, bool userAgent = true}) =>
+      guard.check(request(client, token: token, userAgent: userAgent));
+
+  /// Runs a request the way the middleware and the authentication handler
+  /// do: check it, look up its [token] (valid or not) when it has one, and
+  /// finish it with [status]. Returns the rejection, or null.
   Reject? call(
     ClientAddress client, {
-    String? auth,
-    required int status,
+    String? token,
+    bool valid = false,
+    int status = 200,
     bool userAgent = true,
   }) {
-    final request = GuardRequest(
-      client: client,
-      authorization: auth,
-      hasUserAgent: userAgent,
-    );
-    final verdict = guard.check(request);
+    final r = request(client, token: token, userAgent: userAgent);
+    final verdict = guard.check(r);
     if (verdict is Reject) return verdict;
-    guard.finish(request, status);
+    if (token != null) {
+      final ticket = guard.beginAuth(r, token);
+      if (ticket != null) guard.endAuth(ticket, authenticated: valid);
+    }
+    guard.finish(r, status);
     return null;
   }
 

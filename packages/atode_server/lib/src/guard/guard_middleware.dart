@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
@@ -5,15 +6,45 @@ import 'package:serverpod/serverpod.dart';
 import 'client_address.dart';
 import 'request_guard.dart';
 
+const _zoneKey = #atodeGuardRequest;
+
+/// The request that the M9 middleware is guarding now, or null outside it.
+/// The authentication handler reads it to count token lookups for the
+/// client IP.
+GuardRequest? currentGuardRequest() => Zone.current[_zoneKey] as GuardRequest?;
+
+/// The token of a request as Serverpod reads it: the unwrapped
+/// `Authorization` header, or else the `auth` query parameter. A header
+/// that does not unwrap counts as the token itself.
+String? requestCredential(String? authorization, Map<String, String> query) {
+  String? fromHeader;
+  if (authorization != null) {
+    try {
+      fromHeader = unwrapAuthHeaderValue(authorization);
+    } on Exception {
+      fromHeader = authorization;
+    }
+  }
+  return fromHeader ?? query['auth'];
+}
+
 /// The M9 middleware: it asks [guard] about each request before Serverpod
 /// sees it, and tells [guard] how the request ended.
 ///
-/// Serverpod's own middleware sits outside this one and turns a failed
-/// authentication into a 401 and an unknown endpoint into a 404. Here both
-/// still arrive as exceptions, so the middleware records them and throws
-/// them on.
+/// Serverpod runs inside a zone that holds the request, so the
+/// authentication handler can count its token lookup (M9-AC10). Atode has no
+/// streaming endpoints, so the websocket paths answer 404: a token in a
+/// websocket message would skip that count.
+///
+/// Serverpod's own middleware sits outside this one and turns an unknown
+/// endpoint into a 404. Here it still arrives as an exception, so the
+/// middleware records it and throws it on.
 Middleware requestGuard(RequestGuard guard) =>
     (next) => (request) async {
+      final path = request.url.path;
+      if (path == '/websocket' || path == '/v1/websocket') {
+        return Response.notFound(body: Body.fromString('Not found.'));
+      }
       final headers = request.headers;
       final guarded = GuardRequest(
         client: resolveClient(
@@ -21,7 +52,10 @@ Middleware requestGuard(RequestGuard guard) =>
           headers['x-forwarded-for'],
           guard.config.trustedProxies,
         ),
-        authorization: headers['authorization']?.firstOrNull,
+        credential: requestCredential(
+          headers['authorization']?.firstOrNull,
+          request.url.queryParameters,
+        ),
         hasUserAgent: headers['user-agent']?.any((v) => v.isNotEmpty) ?? false,
       );
       final verdict = guard.check(guarded);
@@ -40,17 +74,12 @@ Middleware requestGuard(RequestGuard guard) =>
         );
       }
       try {
-        final result = await next(request);
+        final result = await runZoned(
+          () async => await next(request),
+          zoneValues: {_zoneKey: guarded},
+        );
         if (result is Response) guard.finish(guarded, result.statusCode);
         return result;
-      } on NotAuthorizedException catch (e) {
-        guard.finish(
-          guarded,
-          e.reason == AuthenticationFailureReason.unauthenticated
-              ? HttpStatus.unauthorized
-              : HttpStatus.forbidden,
-        );
-        rethrow;
       } on EndpointNotFoundException {
         guard.finish(guarded, HttpStatus.notFound);
         rethrow;

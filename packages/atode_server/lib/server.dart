@@ -42,13 +42,7 @@ Future<Serverpod> startServer(
   void Function(String line)? guardLog,
 }) async {
   final env = environment ?? Platform.environment;
-  final (:pod, :legacyToken, :owner, :guard) = _build(
-    args,
-    env,
-    guardLog: guardLog,
-  );
-  // The guard is first, so it sees every request, sign-in included (M9).
-  pod.server.addMiddleware(requestGuard(guard));
+  final (:pod, :legacyToken, :owner) = _build(args, env, guardLog: guardLog);
   // Read the settings now, so a bad one stops the server at start.
   readSignInConfig(
     pod.getPassword,
@@ -79,7 +73,7 @@ Future<Serverpod> startServer(
   return pod;
 }
 
-({Serverpod pod, String? legacyToken, Owner? owner, RequestGuard guard}) _build(
+({Serverpod pod, String? legacyToken, Owner? owner}) _build(
   List<String> args,
   Map<String, String> environment, {
   void Function(String line)? guardLog,
@@ -92,25 +86,43 @@ Future<Serverpod> startServer(
     args,
     Protocol(),
     Endpoints(),
-    authenticationHandler: (session, token) async {
-      final info = await _authenticate(session, token);
-      // A valid token is known-good: it passes the failure limit and a bot
-      // block (M9-AC11, AC15).
-      if (info != null) {
-        guard.markAuthenticated(
-          session.request?.headers['authorization']?.firstOrNull,
-        );
-      }
-      return info;
-    },
+    authenticationHandler: (session, token) =>
+        _guardedAuthenticate(guard, session, token),
   );
+  // The guard is the first middleware, so it sees every request, sign-in
+  // included (M9).
+  pod.server.addMiddleware(requestGuard(guard));
   final legacyToken = readLegacyToken(pod.getPassword, runMode: pod.runMode);
   final owner = readOwner(
     environment,
     legacyToken: legacyToken,
     runMode: pod.runMode,
   );
-  return (pod: pod, legacyToken: legacyToken, owner: owner, guard: guard);
+  return (pod: pod, legacyToken: legacyToken, owner: owner);
+}
+
+/// Looks up [token] inside the M9 failure limit (M9-AC10, AC11). Every token
+/// lookup comes here, whatever carried the token, so each one counts for the
+/// client IP of the request that the M9 middleware is guarding. A lookup with
+/// no guarded request, such as one from a test session, is not counted.
+Future<AuthenticationInfo?> _guardedAuthenticate(
+  RequestGuard guard,
+  Session session,
+  String token,
+) async {
+  final request = currentGuardRequest();
+  if (request == null) return _authenticate(session, token);
+  final ticket = guard.beginAuth(request, token);
+  if (ticket == null) return null;
+  final AuthenticationInfo? info;
+  try {
+    info = await _authenticate(session, token);
+  } catch (_) {
+    guard.abortAuth(ticket);
+    rethrow;
+  }
+  guard.endAuth(ticket, authenticated: info != null);
+  return info;
 }
 
 /// Finds the account and client of a bearer token (M8-AC4, AC5). The

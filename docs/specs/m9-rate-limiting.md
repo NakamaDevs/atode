@@ -34,10 +34,18 @@ We read the 3.4.13 source in the pub cache (`serverpod-3.4.13`, `relic-1.2.0`,
   including the M8 sign-in routes. A middleware sees the request before
   Serverpod dispatches it and sees the response after. M8 already uses this
   hook for GitHub sign-in.
-- Serverpod answers a failed authentication with status `401`
-  (`NotAuthorizedException` with `AuthenticationFailureReason.unauthenticated`,
-  `server.dart:219-223`). So a middleware can count failed authentication from
-  the response status. It does not need to change the authentication handler.
+- A `401` answer does not show every token check. Serverpod reads a token
+  from the `Authorization` header, else from an `auth` parameter in the query
+  or the JSON body (`server.dart:468-469`). `/livez` checks a header token
+  and answers `200` either way (`server.dart:314-334`). A websocket `auth`
+  message checks a token for each message. So M9 counts failures in the
+  authentication handler, which every token check calls. The middleware runs
+  Serverpod in a zone that holds the client of the request, so the handler
+  knows whose check failed. Atode has no streaming endpoints, so the
+  websocket paths answer `404`.
+- Serverpod unwraps a header in many forms (`Bearer`, `bearer`, `Basic` with
+  base64, or the bare token: `unwrapAuthHeaderValue`). M9 keys a token by the
+  unwrapped value, so one token has one count.
 - **Serverpod's own client address is not safe behind exe.dev.**
   `Request.remoteInfo` (`lib/src/util/request_extension.dart`) takes the first
   `Forwarded` element, then the **first** `X-Forwarded-For` entry, then the
@@ -136,18 +144,27 @@ is `127.0.0.0/8,::1/128,172.16.0.0/12`. `ATODE_BLOCKED_RANGES` is a
 comma-separated list of CIDR ranges that are known to be bad. Its default is
 empty. `ATODE_BOT_MODE` is `block` (default) or `log`.
 
-The token key is the SHA-256 hash of the bearer value. The server never keeps
-the token itself.
+The token key is the SHA-256 hash of the unwrapped token. The server never
+keeps the token itself.
+
+Limits are for each IPv4 address and each IPv6 `/64`. A client with many
+addresses gets more requests and more guesses. That is acceptable: a token
+is 32 random bytes, so guessing it is not possible, and the limits are there
+to keep one client from using up the server.
 
 Bot score signals for one client IP, in one 600 s window:
 
 | Signal | Points |
 |---|---|
-| A failed authentication (`401` to a request with an `Authorization` header) | 1 |
+| A failed token check | 1 |
 | A `429` answer | 2 |
 | A request with no `User-Agent` | 1 |
 | An unknown path (`404`) | 1 |
 | An `X-Forwarded-For` value from a trusted proxy that is not an IP | 5 |
+
+The exe.dev proxy always appends a valid IP, so only a process on the VM can
+send a bad `X-Forwarded-For`. Those points go to the peer key, which is the
+Docker gateway.
 | The client IP is in `ATODE_BLOCKED_RANGES` | the block score |
 
 ### Owner safety
@@ -156,7 +173,7 @@ The owner must not lose access when a client of the owner misbehaves, or when
 we test production.
 
 - A token that authenticated in the last 600 s (`ATODE_BOT_WINDOW`) is a
-  **known-good token**. A
+  **known-good token**. Each authentication starts the 600 s again. A
   request with a known-good token passes the failed-authentication limit and
   a bot block. It still counts against the IP and token request limits. An
   attacker cannot use this, because the attacker does not have a valid token.
@@ -210,23 +227,27 @@ Proof: unit test and integration test.
 
 **M9-AC8.** Given a token limit of N per window, when one token sends N + 1
 requests in the window from different client IPs, then request N + 1 gets
-`429` with `Retry-After`.
+`429` with `Retry-After`. Every header form of one token counts as one
+token.
 Proof: unit test and integration test.
 
 **M9-AC9.** Given a window that ended, when the client sends a request, then
 the request passes and a new window starts.
 Proof: unit test.
 
-**M9-AC10.** Given an IP failure limit of N, when one client IP gets N `401`
-answers to requests with an `Authorization` header in the window, then its
-next request with an `Authorization` header gets `429` with `Retry-After`,
-and the server does not check the token. A
-request with no `Authorization` header is not blocked by this limit. Its `401`
-is not a failure, because it guesses nothing. (`mise run smoke` sends one.)
+**M9-AC10.** Given an IP failure limit of N, when token checks for one client
+IP fail N times in the window, then its next request gets `429` with
+`Retry-After`, with or without a token, and the server checks no token. A
+failure is a token check that fails, whatever carried the token: the
+`Authorization` header, the `auth` query or body parameter, or `/livez`. A
+request with no token is not a failure. Checks that run at the same time
+count too: when failures plus running checks reach N, a new check fails at
+once, with no database lookup. The websocket paths answer `404`.
 Proof: unit test and integration test.
 
 **M9-AC11.** Given a client IP that the failure limit blocks, when it sends a
-known-good token, then the request passes.
+known-good token, then the request passes. A token stays known-good for 600 s
+after its last authentication.
 Proof: unit test and integration test.
 
 **M9-AC12.** Given the keys of one counter table reach `ATODE_RATE_MAX_KEYS`,
@@ -279,7 +300,9 @@ Proof: `scripts/test_deploy_files.py` reads `docker compose config`.
 
 **M9-AC21.** Given the deployed server, when a script on the VM sends more
 requests than the IP limit through `https://atode-hdd.exe.xyz` within one
-window, then some get `429` with `Retry-After`.
+window, then some get `429` with `Retry-After`. When a first probe gets
+`403`, an earlier run still blocks the VM's address: the script says how
+long to wait and sends nothing more.
 Proof: `mise run e2e:rate-limit:deployed` output in the release notes.
 
 **M9-AC22.** Given the deployed server, when a script on the VM sends more
@@ -295,7 +318,8 @@ Proof: the log lines in the `mise run e2e:rate-limit:deployed` output.
 
 **M9-AC24.** Given the deployed checks ran, when the owner's token calls
 `list` from the Mac, then the call works. `mise run smoke` and
-`mise run e2e:deployed` pass after M9.
+`mise run e2e:deployed` pass after M9. Smoke accepts `429` for its refused
+calls, because six smoke runs in 10 minutes reach the failure limit.
 Proof: smoke and deployed E2E output in the release notes.
 
 ## Out of scope

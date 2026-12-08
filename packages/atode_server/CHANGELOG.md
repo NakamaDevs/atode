@@ -21,6 +21,15 @@ under the new version. See `docs/releasing.md`.
   at 50 points. A token that authenticated in the last 10 minutes passes the
   block and the failed authentication limit (M9, #10).
 - Docker rotates the server log at 10 MB and keeps 3 files (M9, #10).
+- The server counts each failed token check, from a header, a query or body
+  parameter, or `/livez`. A client IP at the failure limit gets 429 for every
+  request (M9, #10).
+- The M9 settings live in `shared/guard.env`, which an install keeps (M9, #10).
+
+### Removed
+
+- The websocket paths `/websocket` and `/v1/websocket` answer 404. Atode has
+  no streaming endpoints (M9, #10).
 - `mise run deploy` records a GitHub deployment for `production`. Add
   `mise run rollback -- <release>` and `deploy/rollback-exe.sh`, which record
   a rollback deployment too (#15).

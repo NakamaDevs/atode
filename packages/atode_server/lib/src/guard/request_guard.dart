@@ -9,15 +9,29 @@ import 'guard_config.dart';
 final class GuardRequest {
   const GuardRequest({
     required this.client,
-    required this.authorization,
+    required this.credential,
     required this.hasUserAgent,
   });
 
   final ClientAddress client;
 
-  /// The raw `Authorization` header, or null.
-  final String? authorization;
+  /// The token that the request sends in its `Authorization` header or its
+  /// `auth` query parameter, unwrapped the way Serverpod unwraps it, or null.
+  /// A token in the request body is not seen here.
+  final String? credential;
   final bool hasUserAgent;
+}
+
+/// One token lookup that [RequestGuard.beginAuth] allowed.
+final class AuthTicket {
+  AuthTicket._(this.request, this._tokenKey, {required this.counted});
+
+  final GuardRequest request;
+  final String _tokenKey;
+
+  /// Whether the lookup counts against the failure limit while it runs. A
+  /// known-good token does not.
+  final bool counted;
 }
 
 /// What the guard decided for a request.
@@ -48,7 +62,12 @@ final class Reject extends Verdict {
 ///
 /// All counters are in memory, in fixed windows. One server process runs on
 /// the VM, so that is enough; a restart resets them. The guard keeps no
-/// token: a token key is the SHA-256 hash of the `Authorization` header.
+/// token: a token key is the SHA-256 hash of the unwrapped token.
+///
+/// The middleware calls [check] before Serverpod and [finish] after it. The
+/// authentication handler calls [beginAuth] and [endAuth] around each token
+/// lookup, so every lookup counts, whatever carried the token: a header, a
+/// query parameter, the request body, or `/livez`.
 final class RequestGuard {
   RequestGuard(
     this.config, {
@@ -74,6 +93,9 @@ final class RequestGuard {
   /// Tokens that authenticated in the bot window (owner safety).
   final _Table _goodTokens;
 
+  /// Token lookups that run now, by client key (M9-AC10).
+  final _inFlight = <String, int>{};
+
   static const _points = {
     'auth_failure': 1,
     'rate_limited': 2,
@@ -92,15 +114,14 @@ final class RequestGuard {
     }
     if (config.blockedRanges.any((r) => r.contains(request.client.address))) {
       final bot = _bots.touch(key, now);
-      if (!bot.signals.containsKey('blocked_range')) {
+      if (!(bot.signals?.containsKey('blocked_range') ?? false)) {
         _signal(key, 'blocked_range', now, points: config.botBlockScore);
       }
     }
 
-    final auth = request.authorization;
-    final tokenKey = auth == null ? null : hashToken(auth);
-    final knownGood =
-        tokenKey != null && _goodTokens.current(tokenKey, now) != null;
+    final credential = request.credential;
+    final tokenKey = credential == null ? null : hashToken(credential);
+    final knownGood = tokenKey != null && _isKnownGood(tokenKey, now);
 
     final bot = _bots.current(key, now);
     if (config.botMode == BotMode.block &&
@@ -121,7 +142,9 @@ final class RequestGuard {
       return _limit(request.client, ip, config.ipLimit.window, 'ip', now);
     }
 
-    if (auth != null && !knownGood) {
+    // A locked client IP gets 429 for every request, because a token can
+    // also come in the body, which the guard does not read (M9-AC10).
+    if (!knownGood) {
       final failures = _failures.current(key, now);
       if (failures != null && failures.count >= config.authFailureLimit.count) {
         return _limit(
@@ -149,28 +172,82 @@ final class RequestGuard {
     return const Pass();
   }
 
-  /// Records the [status] of a request that passed [check]: a 401 to a
-  /// request with an `Authorization` header is a failed authentication, and
-  /// a 404 is an unknown path.
+  /// Records the [status] of a request that passed [check]. A 404 is an
+  /// unknown path.
   void finish(GuardRequest request, int status) {
     final now = _clock();
-    final key = request.client.key;
-    if (status == HttpStatus.unauthorized && request.authorization != null) {
-      _failures.touch(key, now).count += 1;
-      _signal(key, 'auth_failure', now);
-    } else if (status == HttpStatus.notFound) {
-      _signal(key, 'not_found', now);
+    if (status == HttpStatus.notFound) {
+      _signal(request.client.key, 'not_found', now);
     }
-    final bot = _bots.current(key, now);
-    if (bot != null) _logScore(request.client, bot);
+    _logScoreOf(request.client, now);
   }
 
-  /// Marks the token in [authorization] known-good for the bot window. The
-  /// authentication handler calls it when a token is valid (M9-AC11).
-  void markAuthenticated(String? authorization) {
-    if (authorization == null) return;
+  /// Asks before the authentication handler looks up [token] for [request].
+  ///
+  /// Returns null when the client IP has as many failures and lookups in
+  /// flight as its failure limit allows. Then the handler must refuse the
+  /// token without a lookup, and the refusal counts as a failure. So a
+  /// parallel burst of guesses gets no more lookups than the limit
+  /// (M9-AC10). A known-good token always gets a ticket (M9-AC11).
+  AuthTicket? beginAuth(GuardRequest request, String token) {
     final now = _clock();
-    _goodTokens.touch(hashToken(authorization), now);
+    final tokenKey = hashToken(token);
+    if (_isKnownGood(tokenKey, now)) {
+      return AuthTicket._(request, tokenKey, counted: false);
+    }
+    final key = request.client.key;
+    final failures = _failures.current(key, now)?.count ?? 0;
+    final running = _inFlight[key] ?? 0;
+    if (failures + running >= config.authFailureLimit.count) {
+      _fail(request.client, now);
+      return null;
+    }
+    _inFlight[key] = running + 1;
+    return AuthTicket._(request, tokenKey, counted: true);
+  }
+
+  /// Records the result of the lookup of [ticket]. A valid token becomes
+  /// known-good for the bot window, counted from now (M9-AC11). An invalid
+  /// one is a failure of the client IP.
+  void endAuth(AuthTicket ticket, {required bool authenticated}) {
+    final now = _clock();
+    abortAuth(ticket);
+    if (authenticated) {
+      _goodTokens.restart(ticket._tokenKey, now);
+    } else {
+      _fail(ticket.request.client, now);
+    }
+  }
+
+  /// Releases [ticket] when the lookup failed with an error, such as a
+  /// database error. It is not a failure of the client IP.
+  void abortAuth(AuthTicket ticket) {
+    if (!ticket.counted) return;
+    final key = ticket.request.client.key;
+    final running = (_inFlight[key] ?? 1) - 1;
+    if (running > 0) {
+      _inFlight[key] = running;
+    } else {
+      _inFlight.remove(key);
+    }
+  }
+
+  /// Marks [token] known-good for the bot window, counted from now.
+  void markAuthenticated(String token) =>
+      _goodTokens.restart(hashToken(token), _clock());
+
+  bool _isKnownGood(String tokenKey, DateTime now) =>
+      _goodTokens.current(tokenKey, now) != null;
+
+  void _fail(ClientAddress client, DateTime now) {
+    _failures.touch(client.key, now).count += 1;
+    _signal(client.key, 'auth_failure', now);
+    _logScoreOf(client, now);
+  }
+
+  void _logScoreOf(ClientAddress client, DateTime now) {
+    final bot = _bots.current(client.key, now);
+    if (bot != null) _logScore(client, bot);
   }
 
   /// The bot score of a client [key] in its current window.
@@ -207,7 +284,8 @@ final class RequestGuard {
 
   void _signal(String key, String name, DateTime now, {int? points}) {
     final bot = _bots.touch(key, now);
-    bot.signals[name] = (bot.signals[name] ?? 0) + 1;
+    final signals = bot.signals ??= {};
+    signals[name] = (signals[name] ?? 0) + 1;
     bot.score += points ?? _points[name]!;
   }
 
@@ -258,7 +336,9 @@ final class _Window {
   final DateTime start;
   int count = 0;
   int score = 0;
-  final signals = <String, int>{};
+
+  /// The bot signals, in the bot table only.
+  Map<String, int>? signals;
   bool rejectLogged = false;
   bool scoreLogged = false;
   bool blockLogged = false;
@@ -286,11 +366,20 @@ final class _Table {
     return found;
   }
 
-  _Window touch(String key, DateTime now) {
-    final found = current(key, now);
-    if (found != null) return found;
-    if (_windows.length >= maxKeys) {
-      _windows.removeWhere((_, w) => _expired(w, now));
+  _Window touch(String key, DateTime now) =>
+      current(key, now) ?? _insert(key, now);
+
+  /// Starts a new window for [key] now, even when one is running.
+  _Window restart(String key, DateTime now) {
+    _windows.remove(key);
+    return _insert(key, now);
+  }
+
+  _Window _insert(String key, DateTime now) {
+    // The oldest windows are first, so expired ones are at the front. This
+    // costs nothing per request on average, also when the table is full.
+    while (_windows.isNotEmpty && _expired(_windows.values.first, now)) {
+      _windows.remove(_windows.keys.first);
     }
     while (_windows.length >= maxKeys) {
       _windows.remove(_windows.keys.first);
