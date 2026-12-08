@@ -94,9 +94,10 @@ GDPR Article 5(1)(c) and (e) ask for data minimization and storage
 limitation ([Regulation 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj)).
 So M9 keeps the least it needs:
 
-- The server writes one log line for an event only: a `429`, a bot score that
-  reaches the log threshold, and a bot block. It writes no line for a normal
-  request.
+- The server writes one log line for an event only: the first `429` of a key
+  in a window, a bot score that reaches the log threshold, and a bot block.
+  It writes no line for a normal request. So a burst gives one line, not one
+  line for each request.
 - A line holds the event, the client IP, the scope, and the `Retry-After`
   value or the score signals. It never holds a token, a token hash, or a
   cookie.
@@ -121,12 +122,14 @@ make it small. Production uses the defaults.
 | Requests | client IP | 600 in 60 s | `ATODE_RATE_IP` |
 | Requests | token | 300 in 60 s | `ATODE_RATE_TOKEN` |
 | Failed authentication | client IP | 10 in 600 s | `ATODE_RATE_AUTH_FAILURES` |
-| Bot score: log | client IP | 10 in 600 s | `ATODE_BOT_LOG_SCORE` |
-| Bot score: block | client IP | 50 in 600 s | `ATODE_BOT_BLOCK_SCORE` |
-| Tracked keys | all | 50000 | `ATODE_RATE_MAX_KEYS` |
+| Bot score: log | client IP | 10 | `ATODE_BOT_LOG_SCORE` |
+| Bot score: block | client IP | 50 | `ATODE_BOT_BLOCK_SCORE` |
+| Bot score window and known-good time | client IP, token | 600 s | `ATODE_BOT_WINDOW` |
+| Tracked keys | each counter table | 50000 | `ATODE_RATE_MAX_KEYS` |
 
-A limit has the form `<count>/<seconds>`, for example `600/60`. A window is
-fixed: it starts with the first request of the key and ends after its length.
+A rate limit has the form `<count>/<seconds>`, for example `600/60`. The bot
+scores and the window are positive whole numbers. A window is fixed: it starts
+with the first event of the key and ends after its length.
 
 `ATODE_TRUSTED_PROXIES` is a comma-separated list of CIDR ranges. Its default
 is `127.0.0.0/8,::1/128,172.16.0.0/12`. `ATODE_BLOCKED_RANGES` is a
@@ -140,7 +143,7 @@ Bot score signals for one client IP, in one 600 s window:
 
 | Signal | Points |
 |---|---|
-| A failed authentication (`401`) | 1 |
+| A failed authentication (`401` to a request with an `Authorization` header) | 1 |
 | A `429` answer | 2 |
 | A request with no `User-Agent` | 1 |
 | An unknown path (`404`) | 1 |
@@ -152,7 +155,8 @@ Bot score signals for one client IP, in one 600 s window:
 The owner must not lose access when a client of the owner misbehaves, or when
 we test production.
 
-- A token that authenticated in the last 600 s is a **known-good token**. A
+- A token that authenticated in the last 600 s (`ATODE_BOT_WINDOW`) is a
+  **known-good token**. A
   request with a known-good token passes the failed-authentication limit and
   a bot block. It still counts against the IP and token request limits. An
   attacker cannot use this, because the attacker does not have a valid token.
@@ -214,17 +218,19 @@ the request passes and a new window starts.
 Proof: unit test.
 
 **M9-AC10.** Given an IP failure limit of N, when one client IP gets N `401`
-answers in the window, then its next request with an `Authorization` header
-gets `429` with `Retry-After`, and the server does not check the token. A
-request with no `Authorization` header is not blocked by this limit.
+answers to requests with an `Authorization` header in the window, then its
+next request with an `Authorization` header gets `429` with `Retry-After`,
+and the server does not check the token. A
+request with no `Authorization` header is not blocked by this limit. Its `401`
+is not a failure, because it guesses nothing. (`mise run smoke` sends one.)
 Proof: unit test and integration test.
 
 **M9-AC11.** Given a client IP that the failure limit blocks, when it sends a
 known-good token, then the request passes.
 Proof: unit test and integration test.
 
-**M9-AC12.** Given the tracked keys reach `ATODE_RATE_MAX_KEYS`, when a new key
-arrives, then the server drops expired keys first, then the oldest keys, and
+**M9-AC12.** Given the keys of one counter table reach `ATODE_RATE_MAX_KEYS`,
+when a new key arrives, then the server drops expired keys first, then the oldest keys, and
 the count stays at or below the cap.
 Proof: unit test.
 
@@ -255,9 +261,10 @@ Proof: unit test.
 
 ### Logs
 
-**M9-AC18.** Given a `429` or `403` answer from M9, when the server logs it,
-then the line is one JSON object with `event`, `ip`, `scope`, and
-`retryAfter`. No line holds the bearer token, its hash, or a cookie value.
+**M9-AC18.** Given the first `429` or `403` answer from M9 for a key in a
+window, when the server logs it, then the line is one JSON object with
+`event`, `ip`, `scope`, and `retryAfter` (and `score` for a bot block). Later
+answers in the same window write no line. No line holds the bearer token, its hash, or a cookie value.
 Proof: unit test that scans the log lines for the token and its hash.
 
 **M9-AC19.** Given a normal request under every limit, when it ends, then M9
@@ -266,7 +273,7 @@ Proof: unit test.
 
 **M9-AC20.** Given the production Compose file, when Docker runs the server,
 then the server log rotates at 10 MB with 3 files.
-Proof: a server test reads `deploy/compose.yaml`.
+Proof: `scripts/test_deploy_files.py` reads `docker compose config`.
 
 ### Deployed check
 

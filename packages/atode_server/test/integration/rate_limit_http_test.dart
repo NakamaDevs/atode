@@ -1,0 +1,186 @@
+@TestOn('vm')
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:atode_server/server.dart';
+import 'package:atode_server/src/accounts/accounts.dart';
+import 'package:serverpod/serverpod.dart' show Serverpod;
+import 'package:test/test.dart';
+
+import 'test_tools/reset.dart';
+
+/// The status, Retry-After, and body of one raw call to `link.list`.
+typedef Reply = ({int status, String? retryAfter});
+
+void main() {
+  late Serverpod pod;
+  late HttpClient http;
+  late String token;
+  final lines = <String>[];
+
+  setUpAll(() async {
+    pod = await startServer(
+      ['--mode', 'test', '--apply-migrations'],
+      environment: {
+        ...Platform.environment,
+        'ATODE_RATE_IP': '8/60',
+        'ATODE_RATE_TOKEN': '4/60',
+        'ATODE_RATE_AUTH_FAILURES': '3/600',
+        'ATODE_BLOCKED_RANGES': '198.18.0.0/15',
+      },
+      guardLog: lines.add,
+    );
+    http = HttpClient();
+    final session = await pod.createSession();
+    try {
+      final accounts = Accounts(session);
+      final account = await accounts.findOrCreate(
+        githubUserId: 9001,
+        githubLogin: 'user9001',
+      );
+      token = (await accounts.createClient(account.id!, 'M9 test')).token;
+    } finally {
+      await session.close();
+    }
+  });
+
+  tearDownAll(() async {
+    http.close(force: true);
+    await resetAccounts(pod);
+    await pod.shutdown(exitProcess: false);
+  });
+
+  setUp(lines.clear);
+
+  /// Calls `link.list` as if the exe.dev proxy forwarded it for
+  /// [forwardedFor].
+  Future<Reply> list(String forwardedFor, {String? bearer}) async {
+    final request = await http.postUrl(
+      Uri.parse('http://localhost:${pod.server.port}/link'),
+    );
+    request.headers
+      ..set('content-type', 'application/json')
+      ..set('x-forwarded-for', forwardedFor);
+    if (bearer != null) request.headers.set('authorization', 'Bearer $bearer');
+    request.write(jsonEncode({'method': 'list', 'cursor': null, 'limit': 1}));
+    final response = await request.close();
+    await response.drain<void>();
+    return (
+      status: response.statusCode,
+      retryAfter: response.headers.value('retry-after'),
+    );
+  }
+
+  List<Map<String, Object?>> events(String name) => [
+    for (final line in lines)
+      if ((jsonDecode(line) as Map<String, Object?>)['event'] == name)
+        jsonDecode(line) as Map<String, Object?>,
+  ];
+
+  void expectRetryAfter(Reply reply, {required int status, required int max}) {
+    expect(reply.status, status);
+    final seconds = int.tryParse(reply.retryAfter ?? '');
+    expect(seconds, isNotNull, reason: 'Retry-After: ${reply.retryAfter}');
+    expect(seconds, inInclusiveRange(1, max));
+  }
+
+  test('M9-AC7: a burst from one client IP gets 429 with Retry-After, and '
+      'the line holds the rightmost X-Forwarded-For entry', () async {
+    const forwarded = '203.0.113.7, 192.0.2.10';
+    for (var i = 0; i < 8; i++) {
+      expect((await list(forwarded)).status, HttpStatus.unauthorized);
+    }
+    expectRetryAfter(
+      await list(forwarded),
+      status: HttpStatus.tooManyRequests,
+      max: 60,
+    );
+    expect(events('rate_limited').single, {
+      'event': 'rate_limited',
+      'ip': '192.0.2.10',
+      'scope': 'ip',
+      'retryAfter': isA<int>(),
+    });
+  });
+
+  test(
+    'M9-AC8: one token over its limit gets 429 from any client IP',
+    () async {
+      for (var i = 0; i < 4; i++) {
+        expect(
+          (await list('192.0.2.2$i', bearer: token)).status,
+          HttpStatus.ok,
+        );
+      }
+      expectRetryAfter(
+        await list('192.0.2.30', bearer: token),
+        status: HttpStatus.tooManyRequests,
+        max: 60,
+      );
+      expect(events('rate_limited').single['scope'], 'token');
+    },
+  );
+
+  test('M9-AC10, AC11: wrong tokens slow down, and a known-good token '
+      'still passes', () async {
+    const ip = '192.0.2.40';
+    for (var i = 0; i < 3; i++) {
+      expect(
+        (await list(ip, bearer: 'atode_wrong$i')).status,
+        HttpStatus.unauthorized,
+      );
+    }
+    expectRetryAfter(
+      await list(ip, bearer: 'atode_wrong4'),
+      status: HttpStatus.tooManyRequests,
+      max: 600,
+    );
+    expect(events('rate_limited').single['scope'], 'auth');
+    // No token is not a guess: it still gets 401.
+    expect((await list(ip)).status, HttpStatus.unauthorized);
+
+    // The token limit (4) is used up by AC8 in this window, so make a
+    // second token, make it known-good from another IP, then use it.
+    final session = await pod.createSession();
+    final String good;
+    try {
+      final accounts = Accounts(session);
+      final account = await accounts.findOrCreate(
+        githubUserId: 9002,
+        githubLogin: 'user9002',
+      );
+      good = (await accounts.createClient(account.id!, 'M9 good')).token;
+    } finally {
+      await session.close();
+    }
+    expect((await list('192.0.2.41', bearer: good)).status, HttpStatus.ok);
+    expect((await list(ip, bearer: good)).status, HttpStatus.ok);
+  });
+
+  test('M9-AC15, AC17: a blocked range gets 403 with Retry-After, and a '
+      'known-good token passes', () async {
+    expectRetryAfter(
+      await list('198.18.0.5'),
+      status: HttpStatus.forbidden,
+      max: 600,
+    );
+    expect(events('bot_blocked').single['ip'], '198.18.0.5');
+
+    final session = await pod.createSession();
+    final String good;
+    try {
+      final accounts = Accounts(session);
+      final account = await accounts.findOrCreate(
+        githubUserId: 9003,
+        githubLogin: 'user9003',
+      );
+      good = (await accounts.createClient(account.id!, 'M9 block')).token;
+    } finally {
+      await session.close();
+    }
+    expect((await list('192.0.2.50', bearer: good)).status, HttpStatus.ok);
+    expect((await list('198.18.0.5', bearer: good)).status, HttpStatus.ok);
+  });
+}

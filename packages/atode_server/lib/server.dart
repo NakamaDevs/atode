@@ -9,6 +9,9 @@ import 'src/auth/github_sign_in.dart';
 import 'src/auth/public_origin.dart';
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
+import 'src/guard/guard_config.dart';
+import 'src/guard/guard_middleware.dart';
+import 'src/guard/request_guard.dart';
 
 export 'src/auth/github_sign_in.dart' show GitHubSignInConfig;
 export 'src/auth/public_origin.dart';
@@ -16,9 +19,10 @@ export 'src/auth/public_origin.dart';
 /// Builds the Atode server from command line [args].
 ///
 /// Throws [StateError] when the legacy `atodeApiToken` password is set but
-/// unusable, or set without the owner of the M7 data (M8-AC18).
+/// unusable, or set without the owner of the M7 data (M8-AC18), or when an
+/// M9 limit is bad (M9-AC6).
 Serverpod buildServer(List<String> args) =>
-    _build(args, Platform.environment).$1;
+    _build(args, Platform.environment).pod;
 
 /// Builds and starts the Atode server, then moves the M7 data to the owner
 /// (M8-AC17). [environment] defaults to the process environment.
@@ -26,14 +30,25 @@ Serverpod buildServer(List<String> args) =>
 /// GitHub sign-in reads its settings from the passwords and [environment]
 /// (M8-AC12). Tests pass [signInConfig] to use a stub GitHub, and
 /// [signInWarning] to read the sign-in failure lines.
+///
+/// The M9 rate limits and bot score read their settings from [environment]
+/// too. They write one JSON line for each event to [guardLog], standard
+/// output by default.
 Future<Serverpod> startServer(
   List<String> args, {
   Map<String, String>? environment,
   GitHubSignInConfig Function(Uri publicOrigin)? signInConfig,
   void Function(String message)? signInWarning,
+  void Function(String line)? guardLog,
 }) async {
   final env = environment ?? Platform.environment;
-  final (pod, legacyToken, owner) = _build(args, env);
+  final (:pod, :legacyToken, :owner, :guard) = _build(
+    args,
+    env,
+    guardLog: guardLog,
+  );
+  // The guard is first, so it sees every request, sign-in included (M9).
+  pod.server.addMiddleware(requestGuard(guard));
   // Read the settings now, so a bad one stops the server at start.
   readSignInConfig(
     pod.getPassword,
@@ -64,15 +79,30 @@ Future<Serverpod> startServer(
   return pod;
 }
 
-(Serverpod, String?, Owner?) _build(
+({Serverpod pod, String? legacyToken, Owner? owner, RequestGuard guard}) _build(
   List<String> args,
-  Map<String, String> environment,
-) {
+  Map<String, String> environment, {
+  void Function(String line)? guardLog,
+}) {
+  final guard = RequestGuard(
+    GuardConfig.fromEnvironment(environment),
+    log: guardLog,
+  );
   final pod = Serverpod(
     args,
     Protocol(),
     Endpoints(),
-    authenticationHandler: _authenticate,
+    authenticationHandler: (session, token) async {
+      final info = await _authenticate(session, token);
+      // A valid token is known-good: it passes the failure limit and a bot
+      // block (M9-AC11, AC15).
+      if (info != null) {
+        guard.markAuthenticated(
+          session.request?.headers['authorization']?.firstOrNull,
+        );
+      }
+      return info;
+    },
   );
   final legacyToken = readLegacyToken(pod.getPassword, runMode: pod.runMode);
   final owner = readOwner(
@@ -80,7 +110,7 @@ Future<Serverpod> startServer(
     legacyToken: legacyToken,
     runMode: pod.runMode,
   );
-  return (pod, legacyToken, owner);
+  return (pod: pod, legacyToken: legacyToken, owner: owner, guard: guard);
 }
 
 /// Finds the account and client of a bearer token (M8-AC4, AC5). The
