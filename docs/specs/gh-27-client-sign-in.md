@@ -4,8 +4,17 @@ Issue: [#27](https://github.com/NakamaDevs/atode/issues/27).
 Releases: the next `server-v` release after `server-v0.3.0`, and the next
 `chrome-extension-v` release. Milestone: Chrome extension v1.
 
-Status: draft for the owner. Code follows after the owner answers the open
-questions. The auth agent implements it.
+Status: on hold, 2026-12-08. The owner asked for Google and Apple sign-in
+later and prefers a maintained product to our own authorization server.
+[ADR 0001](../decisions/0001-client-sign-in-build-or-buy.md) compares build
+and buy and recommends WorkOS AuthKit. If the owner accepts it, the custom
+server below is not built, and this spec is rewritten for AuthKit. The
+client-side parts (extension Options, registry of redirect targets, the
+extension ID, the #31 notes) stay useful either way.
+
+Owner answers of 2026-12-08: question 1 is (c), a manifest `key` plus
+`ATODE_EXTENSION_IDS`. Question 2 is (a), consent at every sign-in.
+Question 3 is done: the OAuth App has both callbacks.
 
 ## Goal
 
