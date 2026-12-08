@@ -29,15 +29,18 @@ final class WorkerCommands {
     this.onDeleted,
     SerialLock? lock,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? DateTime.now,
+       _lock = lock ?? SerialLock();
 
   /// Called after a change of a link with the time of the change, for the
-  /// sync (M11-AC15). An error in it does not change the reply.
+  /// sync (M11-AC15). The reply waits for it, inside the lock, so it must
+  /// only record the change and not wait for a sync. An error in it does
+  /// not change the reply.
   final FutureOr<void> Function(Link before, Link after, DateTime at)?
   onChanged;
 
   /// Called after a delete of a link with the time of the delete, for the
-  /// sync (M11-AC15). An error in it does not change the reply.
+  /// sync (M11-AC15). Like [onChanged], it must only record the delete.
   final FutureOr<void> Function(Link link, DateTime at)? onDeleted;
 
   final LinkStore store;
@@ -78,7 +81,7 @@ final class WorkerCommands {
             if (link == null || !await store.delete(key)) {
               return _error('No link for $key.');
             }
-            _tell(() => onDeleted?.call(link, _clock()));
+            await _tell(() => onDeleted?.call(link, _clock()));
             return {'ok': true};
           });
         case 'saveSettings':
@@ -98,21 +101,19 @@ final class WorkerCommands {
     }
   }
 
-  /// The end of the chain that runs changes and deletes one at a time.
-  Future<void> _tail = Future.value();
+  /// Runs changes and deletes one at a time. The sync shares it, so a
+  /// state from the server is never applied between a store write and its
+  /// record (M11-AC17).
+  final SerialLock _lock;
 
-  /// Runs [step] after every earlier change or delete has finished.
+  /// Runs [step] after every earlier change, delete, or applied state.
   ///
   /// The store queues each call, but not a find and its update together.
-  /// Without this chain an overlapping change could read a link before an
+  /// Without this lock an overlapping change could read a link before an
   /// earlier one writes it, and its update would undo that write.
   Future<Map<String, Object?>> _oneAtATime(
     Future<Map<String, Object?>> Function() step,
-  ) {
-    final result = _tail.then((_) => step());
-    _tail = result.then((_) {}, onError: (Object _) {});
-    return result;
-  }
+  ) => _lock.run(step);
 
   /// Finds, changes, and updates one link as one step.
   Future<Map<String, Object?>> _change(
@@ -127,16 +128,17 @@ final class WorkerCommands {
       final at = _clock();
       final changed = change(link, at);
       await store.update(changed);
-      _tell(() => onChanged?.call(link, changed, at));
+      await _tell(() => onChanged?.call(link, changed, at));
       return {'ok': true};
     });
   }
 
-  /// Runs a sync callback. Sync is best effort: an error in it must not
-  /// change the reply, because the store already has the change.
-  static void _tell(void Function() callback) {
+  /// Runs a sync callback inside the lock, after the store write. Sync is
+  /// best effort: an error in it must not change the reply, because the
+  /// store already has the change.
+  static Future<void> _tell(FutureOr<void> Function() callback) async {
     try {
-      callback();
+      await callback();
     } on Object {
       // The next reset sends the link as it is stored.
     }

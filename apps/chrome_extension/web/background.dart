@@ -13,11 +13,14 @@ const _menuId = 'atode-save';
 void main() {
   final local = ChromeLocalStorage();
   final store = ChromeStorageLinkStore(local);
+  // The popup commands and the sync share one lock on the store (M11-AC17).
+  final storeLock = SerialLock();
   final syncer = LinkSyncer(
     store: store,
     settings: SyncSettingsStore(local),
     state: SyncStateStore(local),
     open: openServerpodBackend,
+    storeLock: storeLock,
   );
   final saver = LinkSaver(
     store,
@@ -33,8 +36,9 @@ void main() {
       onChanged: syncer.settingsChanged,
     ),
     sync: syncer.requestSync,
-    onChanged: syncer.linkChanged,
-    onDeleted: syncer.linkDeleted,
+    lock: storeLock,
+    onChanged: syncer.recordChange,
+    onDeleted: syncer.recordDelete,
   );
 
   createMenuOnInstall(_menuId, 'Save to Atode');

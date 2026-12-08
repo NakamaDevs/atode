@@ -16,6 +16,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 - The extension needs a server with `link.update` and `link.changes` (server
   0.3.0 or later). With an older server the sync fails; local saves still
   work (M11, #7).
+- The first sync after the update sends every local link once, so read and
+  archive changes made with 0.3.0 or older reach the server (M11, #7).
 - The generated Atode client (`packages/atode_client`) has the M8 account and
   client endpoints. The extension does not call them yet.
 - The generated client has `account.recentLinks` for the web app (#12). The
