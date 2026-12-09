@@ -41,6 +41,8 @@ elif "DELETE FROM account" in sql:
             os.remove(os.path.join(state, name))
         except FileNotFoundError:
             pass
+    # The count of rows that are left, as psql prints it.
+    print(os.environ.get("FAKE_LEFT", "0"))
 """
 
 FAKE_CURL = r"""#!/usr/bin/env python3
@@ -216,6 +218,20 @@ class LinkQuotaDeployedTest(unittest.TestCase):
         result = self.check(FAKE_SSH_FAIL="cleanup")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("WARN could not delete the test account", result.stdout)
+
+    def test_GH40_AC20_warns_and_fails_when_rows_are_left(self) -> None:
+        # psql exits 0 also when a row stays, so the script counts the rows.
+        result = self.check(FAKE_LEFT="2")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("WARN could not delete the test account", result.stdout)
+        self.assertNotIn("its links are deleted", result.stdout)
+
+    def test_GH40_AC20_the_token_is_never_a_process_argument(self) -> None:
+        script = (ROOT / "scripts" / "link-quota-deployed.sh").read_text()
+        for line in script.splitlines():
+            words = line.strip().split()
+            if words and words[0] in ("grep", "curl", "ssh", "shasum"):
+                self.assertNotIn("$token", line, line)
 
 
 if __name__ == "__main__":

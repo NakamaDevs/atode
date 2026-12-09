@@ -53,14 +53,24 @@ psql_on_vm() { # runs the SQL on stdin in the production database
 }
 
 # The ids are fixed, so a run also removes what an earlier, broken run left.
+# For the same reason, do not run two checks at the same time. It succeeds
+# only when the database then has no test account and none of its links.
+# shellcheck disable=SC2329 # cleanup calls it, and the EXIT trap calls cleanup
 remove_account() {
-  psql_on_vm >/dev/null <<SQL
+  left=$(psql_on_vm <<SQL
 DELETE FROM link WHERE "accountId" = '$account';
 DELETE FROM account WHERE id = '$account';
+\\pset tuples_only on
+\\pset format unaligned
+SELECT (SELECT count(*) FROM account WHERE id = '$account')
+  + (SELECT count(*) FROM link WHERE "accountId" = '$account');
 SQL
+  ) || return 1
+  [ "$(printf '%s' "$left" | tr -d '[:space:]')" = 0 ]
 }
 
 seeded=no
+# shellcheck disable=SC2329 # the EXIT trap below calls it
 cleanup() {
   status=$?
   if [ "$seeded" = yes ]; then
@@ -84,6 +94,9 @@ case $token in
 esac
 hash=$(printf '%s' "$token" | shasum -a 256 | cut -d' ' -f1)
 printf 'Authorization: Bearer %s\n' "$token" >"$work/auth"
+# For the leak check: grep reads the token from this file, so the token is
+# never an argument of a process.
+printf '%s\n' "$token" >"$work/token"
 
 say "Atode link limit check of $url, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
@@ -141,7 +154,7 @@ check "$ok" "list holds $limit links ($found)"
 
 code=$(call '{"links":['"$(link 4)"'],"method":"save"}')
 if [ "$code" = 400 ] && grep -q 'LinkQuotaExceeded' "$work/body" &&
-  grep -q "\"limit\":$limit[,}]" "$work/body"; then
+  grep -q "\"limit\":${limit}[,}]" "$work/body"; then
   check yes "save of 1 more link is refused with LinkQuotaExceeded and the limit $limit ($code)"
 else
   check no "save of 1 more link answered $code, not 400 with LinkQuotaExceeded and the limit $limit"
@@ -158,8 +171,8 @@ found=$(count_links)
 [ "$found" = "$limit" ] && ok=yes || ok=no
 check "$ok" "list still holds $limit links ($found)"
 
-leaks=$(grep -rlF -- "$token" "$evidence" 2>/dev/null || true)
 unset token
+leaks=$(grep -rlF -f "$work/token" "$evidence" 2>/dev/null || true)
 if [ -z "$leaks" ]; then
   check yes "no evidence file holds the token"
 else

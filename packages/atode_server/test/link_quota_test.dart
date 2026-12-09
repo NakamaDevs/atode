@@ -3,6 +3,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:atode_server/server.dart'
+    show linkCountInterval, repeatLinkCounts;
 import 'package:atode_server/src/links/link_quota.dart';
 import 'package:serverpod/serverpod.dart' show UuidValue;
 import 'package:test/test.dart';
@@ -34,6 +36,40 @@ void main() {
         );
       });
     }
+  });
+
+  group('GH40-AC14: the repeated link count', () {
+    late LinkQuota before;
+    setUp(() => before = LinkQuota.current);
+    tearDown(() => LinkQuota.current = before);
+
+    test('GH40-AC14: the count runs once each interval, and stops when a '
+        'later server sets a new limit', () async {
+      final quota = LinkQuota(maxLinks: 5, log: (_) {});
+      LinkQuota.current = quota;
+      var counts = 0;
+      final timer = repeatLinkCounts(
+        () async => counts++,
+        quota,
+        interval: const Duration(milliseconds: 20),
+      );
+      addTearDown(timer.cancel);
+
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(counts, greaterThanOrEqualTo(2));
+      expect(timer.isActive, isTrue);
+
+      LinkQuota.current = LinkQuota(maxLinks: 5, log: (_) {});
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      final stopped = counts;
+      expect(timer.isActive, isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(counts, stopped);
+    });
+
+    test('GH40-AC14: the interval is 24 hours', () {
+      expect(linkCountInterval, const Duration(hours: 24));
+    });
   });
 
   group('GH40-AC15: the refusal line', () {

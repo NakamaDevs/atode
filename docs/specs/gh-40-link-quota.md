@@ -328,6 +328,12 @@ and report how many links it stored.
   table, for each call that adds links. Estimate: 10 to 30 ms. The
   GoodLinks import makes about 1,500 such calls. If the measured cost is
   too high, a later change keeps a counter on the `account` row.
+- **A refused call does its writes first.** The server writes the rows of
+  a batch, counts, and then rolls back. A full account whose client tries
+  again at each sync costs up to 100 inserts for each try, under the write
+  lock of all accounts, and leaves dead rows for vacuum. The M9 limits
+  bound the rate. If the logs show many `link_quota_refused` lines, a later
+  change plans the batch with reads first and refuses before it writes.
 - **Tombstones are not limited.** A client can still fill the disk with
   tombstones for new keys: each call stores up to 100. The M9 limits are
   then the only bound. A limit on all rows (for example 4 times the live

@@ -93,21 +93,38 @@ Future<Serverpod> startServer(
   } finally {
     await session.close();
   }
-  await _logLinkCounts(pod);
-  Timer.periodic(linkCountInterval, (_) => unawaited(_logLinkCounts(pod)));
+  final quota = LinkQuota.current;
+  await _logLinkCounts(pod, quota);
+  repeatLinkCounts(() => _logLinkCounts(pod, quota), quota);
   return pod;
 }
+
+/// Runs [count] once each [interval] while [quota] is the limit in use, and
+/// returns the timer (GH40-AC14). A later server start sets a new
+/// [LinkQuota.current]; the timer of the earlier server then stops, so it
+/// never writes to the log of the later one.
+Timer repeatLinkCounts(
+  Future<void> Function() count,
+  LinkQuota quota, {
+  Duration interval = linkCountInterval,
+}) => Timer.periodic(interval, (timer) {
+  if (identical(LinkQuota.current, quota)) {
+    unawaited(count());
+  } else {
+    timer.cancel();
+  }
+});
 
 /// How often the server writes the `link_count` lines (GH40-AC14).
 const linkCountInterval = Duration(hours: 24);
 
 /// Writes the `link_count` lines. A failure, such as a server that has
 /// stopped, writes one line to standard error and nothing more.
-Future<void> _logLinkCounts(Serverpod pod) async {
+Future<void> _logLinkCounts(Serverpod pod, LinkQuota quota) async {
   try {
     final session = await pod.createSession(enableLogging: false);
     try {
-      await logLinkCounts(session, LinkQuota.current);
+      await logLinkCounts(session, quota);
     } finally {
       await session.close();
     }

@@ -180,18 +180,36 @@ void main() {
     test('GH40-AC9: edits and tombstones work at the limit', () async {
       await fill(alice, limit);
       final first = created('filler-1');
+      final third = created('filler-3');
+      final fourth = created('filler-4');
+      final fifth = created('filler-5');
       final merged = await update(alice, [
         first.copyWith(
           link: first.link.markRead(day(2)),
           readChangedAt: day(2),
         ),
+        third.copyWith(
+          link: third.link.archive(day(2)),
+          archivedChangedAt: day(2),
+        ),
+        fourth.copyWith(
+          link: fourth.link.copyWith(tags: ['t']),
+          tagsChangedAt: day(2),
+        ),
+        fifth.copyWith(
+          link: fifth.link.copyWith(favorite: true),
+          favoriteChangedAt: day(2),
+        ),
         deleted(created('filler-2'), 2),
         deleted(created('never-seen'), 2),
       ]);
-      expect(merged, hasLength(3));
+      expect(merged, hasLength(6));
       expect(merged[0].link.readAt, day(2));
-      expect(merged[1].deletedAt, day(2));
-      expect(merged[2].deletedAt, day(2));
+      expect(merged[1].link.archivedAt, day(2));
+      expect(merged[2].link.tags, ['t']);
+      expect(merged[3].link.favorite, isTrue);
+      expect(merged[4].deletedAt, day(2));
+      expect(merged[5].deletedAt, day(2));
       expect(await live(alice), limit - 1);
     });
 
@@ -208,14 +226,13 @@ void main() {
         'links, and the call changes nothing', () async {
       await fill(alice, limit);
 
-      await expectLater(
-        update(alice, [
-          deleted(created('filler-1'), 2),
-          created('new-1'),
-          created('new-2'),
-        ]),
-        refuses(liveLinks: limit),
-      );
+      for (final order in [
+        [deleted(created('filler-1'), 2), created('new-1'), created('new-2')],
+        [created('new-1'), created('new-2'), deleted(created('filler-1'), 2)],
+        [created('new-1'), deleted(created('filler-1'), 2), created('new-2')],
+      ]) {
+        await expectLater(update(alice, order), refuses(liveLinks: limit));
+      }
       final all = await states(alice);
       expect(all.where((s) => s.deletedAt == null), hasLength(limit));
       expect(
@@ -231,8 +248,20 @@ void main() {
 
       await update(alice, [deleted(created('filler-1'), 2)]);
       expect(await live(alice), limit - 1);
+      final third = created('filler-3');
+      final edited = await update(alice, [
+        third.copyWith(
+          link: third.link.markRead(day(2)),
+          readChangedAt: day(2),
+        ),
+      ]);
+      expect(edited.single.link.readAt, day(2));
       await expectLater(
         save(alice, [link('new')]),
+        refuses(liveLinks: limit - 1, max: 3),
+      );
+      await expectLater(
+        update(alice, [created('new')]),
         refuses(liveLinks: limit - 1, max: 3),
       );
       await expectLater(
