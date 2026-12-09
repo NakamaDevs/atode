@@ -466,10 +466,16 @@ What it means:
   answers its own `429` with no `Retry-After` and the body
   `Too Many Requests`. Such a request never reaches the server. It did not
   limit GET, and a flood from the VM did not slow requests from another
-  address. Since #38 the extension sends the first 10 calls of a sync at
-  once and then one each second, and it backs off after a `429`; see
-  [the GH-38 spec](specs/gh-38-batch-changes.md). The measured limit for
-  successful POSTs is still open (GH38-AC2).
+  address. Those POSTs got `401`, `403`, or `429` from the server.
+- **The proxy did not limit successful, authenticated POSTs** (measured
+  2026-12-09 with `mise run probe:proxy-post`, GH38-AC2). From the Mac, 50
+  `save` calls back to back, about 2.6 each second, all got `200`, through
+  both `https://atode.nakamadevs.com` and `https://atode-hdd.exe.xyz`.
+  A faster burst was not tried, and the headers of the proxy's own `429`
+  are still not known. Evidence: `evidence/chrome-extension-v0.6.0/`.
+  Since #38 the extension still sends the first 10 calls of a sync at once
+  and then one each second, and it backs off after a `429`; see
+  [the GH-38 spec](specs/gh-38-batch-changes.md).
 - **No header proves that a request came through the proxy.** There is no
   signature and no shared secret, and the public proxy sent no identity
   header in the probe. (A private proxy adds `X-ExeDev-Email` for the

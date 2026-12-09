@@ -1,0 +1,57 @@
+Atode proxy POST probe of https://atode-hdd.exe.xyz, 2026-12-09T18:58:56Z, 50 calls
+INFO made the test account
+call 1: 200 after 0 s
+call 2: 200 after 0 s
+call 3: 200 after 1 s
+call 4: 200 after 1 s
+call 5: 200 after 1 s
+call 6: 200 after 2 s
+call 7: 200 after 2 s
+call 8: 200 after 2 s
+call 9: 200 after 2 s
+call 10: 200 after 3 s
+call 11: 200 after 3 s
+call 12: 200 after 3 s
+call 13: 200 after 4 s
+call 14: 200 after 4 s
+call 15: 200 after 4 s
+call 16: 200 after 4 s
+call 17: 200 after 5 s
+call 18: 200 after 5 s
+call 19: 200 after 5 s
+call 20: 200 after 5 s
+call 21: 200 after 6 s
+call 22: 200 after 6 s
+call 23: 200 after 6 s
+call 24: 200 after 7 s
+call 25: 200 after 7 s
+call 26: 200 after 7 s
+call 27: 200 after 8 s
+call 28: 200 after 8 s
+call 29: 200 after 8 s
+call 30: 200 after 9 s
+call 31: 200 after 9 s
+call 32: 200 after 9 s
+call 33: 200 after 10 s
+call 34: 200 after 10 s
+call 35: 200 after 10 s
+call 36: 200 after 10 s
+call 37: 200 after 11 s
+call 38: 200 after 11 s
+call 39: 200 after 11 s
+call 40: 200 after 12 s
+call 41: 200 after 15 s
+call 42: 200 after 16 s
+call 43: 200 after 16 s
+call 44: 200 after 16 s
+call 45: 200 after 17 s
+call 46: 200 after 17 s
+call 47: 200 after 17 s
+call 48: 200 after 17 s
+call 49: 200 after 18 s
+call 50: 200 after 19 s
+Status counts: 200: 50, 429: 0, other: 0
+First 429: none in 50 calls
+PASS no evidence file holds the token
+Proxy probe ended.
+INFO the test account, its client, its token, and its links are deleted
