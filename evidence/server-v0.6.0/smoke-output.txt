@@ -1,0 +1,14 @@
+[smoke] $ scripts/smoke.sh
+Atode smoke check of https://atode.nakamadevs.com, 2026-12-09T17:45:24Z
+PASS list with no token is refused (401)
+PASS list with a wrong token is refused (401)
+PASS list with an unknown atode_ token is refused (401)
+PASS the web app answers with its CSP (200)
+PASS sign-in redirects to GitHub (302)
+PASS save with the token works (200)
+PASS list with the token holds the saved link
+PASS the old name answers a token call (200)
+PASS the old name sends sign-in to https://atode.nakamadevs.com (308)
+INFO the smoke link is deleted from the database
+PASS no evidence file holds the token
+Smoke check passed.

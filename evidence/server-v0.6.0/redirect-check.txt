@@ -1,0 +1,11 @@
+GH31 sign-in redirect check, 2026-12-09T17:48:08Z. state and code_challenge are redacted.
+== GET https://atode.nakamadevs.com/auth/github/start
+HTTP/2 302 
+cache-control: no-store
+location: https://github.com/login/oauth/authorize?client_id=Ov23liKg0y8l7i5pOaJ7&redirect_uri=https%3A%2F%2Fatode.nakamadevs.com%2Fauth%2Fgithub%2Fcallback&state=REDACTED&code_challenge=REDACTED&code_challenge_method=S256&scope
+== GET https://atode-hdd.exe.xyz/auth/github/start
+HTTP/2 308 
+cache-control: no-store
+location: https://atode.nakamadevs.com/auth/github/start
+== GitHub deployment 8417808243 status
+{"environment_url":"https://atode.nakamadevs.com","state":"success"}
