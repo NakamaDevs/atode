@@ -8,6 +8,10 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- `package:atode_client` also exports `UuidValue`, for the web app (#12).
+
 ## [0.4.0] - 2026-12-08
 
 - Sync read, archive, tags, favorite, and deletes with your Atode server, not
@@ -24,7 +28,6 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   client endpoints. The extension does not call them yet.
 - The generated client has `account.recentLinks` for the web app (#12). The
   extension does not call it.
-- `package:atode_client` also exports `UuidValue`, for the web app (#12).
 
 ## [0.3.0] - 2026-12-07
 
