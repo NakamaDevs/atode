@@ -11,8 +11,17 @@ with `puppeteer` 3.29.0, and writes the output to `build/evidence/`. Set
 The M5 sync checks also need Docker (OrbStack on macOS). `mise run e2e` runs
 `mise run server:db:up` first. Then `lib/atode_server_harness.dart` starts the
 real Serverpod server (`packages/atode_server`, development run mode) on a
-free port, against a fresh `atode_e2e` database and with a random token. It
-drops the database at the end.
+free port, against its own new database and with a random token. It drops
+the database at the end.
+
+Parallel runs are safe: two worktrees can run `mise run e2e` at the same time
+(#37). Each harness creates a database named `atode_e2e_<pid>_<hex>`, where
+`<pid>` is the process ID of its `dart test` process. A run that gets
+`SIGKILL` cannot drop its database. So each local `setUp` first drops the
+`atode_e2e_<pid>_<hex>` databases whose process no longer exists. It drops no
+other database. The old fixed `atode_e2e` database stays until someone drops
+it by hand:
+`docker exec atode-postgres dropdb --username postgres --if-exists atode_e2e`.
 
 The M8 sign-in check (`scenarios/m8_sign_in_test.dart`) starts its own local
 server with `lib/stub_github.dart` in place of GitHub. Real GitHub sign-in
