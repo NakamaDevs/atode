@@ -10,6 +10,20 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `ATODE_LEGACY_HOSTS` lists old public host names. On such a name, browser
+  paths (`GET` and `HEAD`, and a `POST` under `/auth/`) get `308` to the
+  public origin, and endpoint calls and `/livez` are answered as before
+  (#31).
+
+### Changed
+
+- The public origin is `https://atode.nakamadevs.com`, so sign-in sends
+  that callback URL. Compose sets `ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz`,
+  so the old name redirects browser paths and still answers API calls
+  (#31).
+
 ## [0.5.0] - 2026-12-09
 
 ### Added
@@ -36,20 +50,9 @@ under the new version. See `docs/releasing.md`.
 
 ### Changed
 
-- The public origin is `https://atode.nakamadevs.com`, so sign-in sends
-  that callback URL. Compose sets `ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz`,
-  so the old name redirects browser paths and still answers API calls
-  (#31).
 - The deploy and evidence scripts target `https://atode.nakamadevs.com`,
   and ssh to the VM `atode-hdd.exe.xyz`. `scripts/atode-hosts.sh` holds
   both, and `ATODE_PUBLIC_URL` overrides the URL (#31).
-
-### Added
-
-- `ATODE_LEGACY_HOSTS` lists old public host names. On such a name, browser
-  paths (`GET` and `HEAD`, and a `POST` under `/auth/`) get `308` to the
-  public origin, and endpoint calls and `/livez` are answered as before
-  (#31).
 
 ### Fixed
 
