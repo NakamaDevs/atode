@@ -108,6 +108,78 @@ starts with the criterion ID.
 - **GH46-AC11** (manual): a person reads each PNG before the commit and
   confirms that it shows the state of its sentence and no real data.
 
+## README overview (owner direction, 2026-12-09)
+
+The owner widened the issue in
+[a comment on #46](https://github.com/NakamaDevs/atode/issues/46). The README
+becomes an overview, in this order:
+
+1. A note that Atode is an early draft: "make it work, then make it look
+   good". Then the screenshots, each with the version that it shows.
+2. The architecture by level. The 3D map image and its link stay. Then one
+   section for each level: `Overview`, `Chrome extension`, `Web app`, and
+   `Atode server`. A level section has the Celesketch image of the level, a
+   Mermaid flowchart with the name of each component and each connection,
+   and one line for each component: what it is, and the file that holds it.
+   The map viewer shows a name only on hover, so the flowchart is the
+   annotation.
+3. The stack: the language, the framework, and the exact version of each
+   part, read from `mise.toml`, `pubspec.lock`, and the deploy files.
+
+### Inputs
+
+- `docs/architecture/celesketch-map.json`: the public Celesketch document of
+  the [map](https://www.celesketch.com/p/e76zdv232fptivur7a2d2d6c61a6704e),
+  revision 15, as the coordinator fetched it on 2026-12-09. It is not edited
+  here. The map is the owner's to edit.
+- `docs/architecture/components.toml`: written by hand. It holds the source
+  and date of the map, the file and one sentence for each component, and the
+  known gaps between the map and the code for each level.
+- `docs/images/architecture/level-*.png`: the coordinator's captures of the
+  three levels, with at most 256 colors so that each file is under 300 KB.
+  The server image shows a mouse pointer in the middle of the level. A crop
+  cannot remove it, so it stays, and the README says so.
+
+### The generator
+
+`scripts/readme_overview.py` writes three blocks of `README.md`, each between
+two marker comments: `screenshots`, `architecture`, and `stack`.
+`mise run readme:overview` runs it. With `--check` it changes nothing and
+fails when a block is not current.
+
+### Acceptance criteria
+
+- **GH46-AC12** (unit, `scripts/test_readme_overview.py`): a level flowchart
+  holds each child of the level in one subgraph, each component on the other
+  end of a connection that crosses the level, and each connection with its
+  name. A connection with the direction `both` has two arrow heads.
+- **GH46-AC13** (unit): the overview flowchart holds each top-level
+  component. A connection between parts of two top-level components shows
+  between those two components, with its name. A connection inside one
+  component does not show.
+- **GH46-AC14** (unit): the generator fails when a map component has no
+  entry in `components.toml`, when an entry names no map component, and
+  when the file of an entry does not exist.
+- **GH46-AC15** (unit): the stack block reads the Dart SDK from `mise.toml`,
+  Serverpod and Jaspr from `pubspec.lock`, the Chrome manifest version and
+  the minimum Chrome from `manifest.json`, the production Postgres image
+  from `deploy/compose.yaml`, and the local Postgres image from
+  `scripts/server-db-up.sh`. Each row names its source file. A source that
+  the generator cannot read is an error, not an empty cell.
+- **GH46-AC16** (unit): the committed `README.md` is current: the check mode
+  finds no difference. So `mise run verify` fails after a version change
+  until someone runs `mise run readme:overview`.
+- **GH46-AC17** (unit): the screenshots block names the version of the
+  extension, the web app, and the server from the "Made from" block of
+  `docs/screenshots/README.md`, and each image that it shows is in the
+  gallery.
+- **GH46-AC18** (unit): the README sections are in the order of the owner
+  direction, and each level image exists and is under 300 KB.
+
+Not in scope: a change to the map. The gaps that the coordinator found are
+text under the flowcharts. Flutter and Node are not in the repository today,
+and the stack block says so.
+
 ## End outputs
 
 - `docs/screenshots/*.png`, `docs/screenshots/README.md`, and
@@ -118,6 +190,9 @@ starts with the criterion ID.
 - `scripts/screenshots.sh`, `scripts/test_screenshots.py`, and the
   `screenshots` task in `mise.toml`.
 - The README section and a line in `e2e/README.md`.
+- `scripts/readme_overview.py`, `scripts/test_readme_overview.py`, the
+  `readme:overview` task, `docs/architecture/`, and
+  `docs/images/architecture/`.
 - No release tag. No changelog line: no file under a component's `watch`
   path changes. The closing comment on #46 says where the gallery is.
 
