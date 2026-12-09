@@ -11,6 +11,12 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 ### Changed
 
 - `package:atode_client` also exports `UuidValue`, for the web app (#12).
+- When your account on the server is full, the popup says "Sync failed: the
+  account is full" with the limit of the server. The links you saved stay in
+  the extension, and go to the server after you delete links to make room
+  (#40).
+- A sync sends your deletes before your new links, so a delete makes room
+  for them in a full account (#40).
 
 ## [0.4.0] - 2026-12-08
 

@@ -9,8 +9,8 @@ Milestone: Server v1.
 
 One account can hold at most 250,000 live links by default. A call that
 would add links past the limit stores nothing and gets an error that names
-the limit. The extension keeps the unsent links, and shows "the account is
-full" with the limit. Deletes and edits always work, so the user can make
+the limit. The extension keeps the unsent links, and its popup shows "the
+account is full" with the limit. Deletes and edits always work, so the user can make
 room. The server log shows the link count of each account, so we see growth.
 
 ## Why
@@ -176,9 +176,10 @@ Proof: unit test with a fake clock, and integration test.
 
 **GH40-AC16.** Given a backend that throws `LinkQuotaExceeded` with limit
 250000, when a sync runs, then every pending link and change stays queued,
-the local links stay, and the sync status reads "the account is full: the
-server keeps at most 250,000 links. Delete links to make room." The text
-comes from `limit`, never from the server's message.
+the local links stay, and the sync status in the popup reads "Sync failed:
+the account is full. The server keeps at most 250,000 links. Delete links
+to make room." The text comes from `limit`, never from the server's
+message.
 Proof: unit test of `LinkSyncer` and `describeSyncError`.
 
 **GH40-AC17.** Given pending states with tombstones and live states, when
@@ -194,7 +195,7 @@ Proof: unit test with a fake backend that enforces a limit.
 
 **GH40-AC19.** Given a local server with `ATODE_MAX_LINKS_PER_ACCOUNT=3`
 and the built extension in a fresh Chrome profile, when the user saves 4
-pages, then the server holds 3 links, the popup still lists 4, and Options
+pages, then the server holds 3 links, and the popup still lists 4 and
 shows the "account is full" status with the limit 3. When the user then
 deletes one synced link in the popup, then the fourth link reaches the
 server, the server holds 3 live links, and the status has no error.

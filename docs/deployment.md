@@ -158,6 +158,7 @@ commit again. The current release cannot be installed a second time.
 mise run smoke          # build/evidence/smoke-output.txt
 mise run e2e:deployed   # build/evidence/e2e-deployed-output.txt
 mise run e2e:rate-limit:deployed  # build/evidence/rate-limit-deployed-output.txt
+mise run e2e:link-quota:deployed  # build/evidence/link-quota-deployed-output.txt
 ssh exe.dev share show atode-hdd
 ```
 
@@ -182,6 +183,11 @@ ssh exe.dev share show atode-hdd
   install check, or the backups. A second run in that time stops after one
   probe and says how long to wait. The run takes about 1 minute, because it
   waits for the burst's IP window to end.
+- `mise run e2e:link-quota:deployed` checks the link limit with a test
+  account that has a limit of 3 links. See [Link limit](#link-limit). It
+  makes the account, one client, and one token hash with `psql` over ssh,
+  and deletes them and their links at the end, also after a failure. The
+  owner's account does not change.
 - Smoke and the deployed E2E fail when a file in `build/evidence/` holds the token. The E2E output
   passes through `scripts/redact.sh` before it is written or shown.
 - `share show` must show port 8080, `PUBLIC`, and no users, links, or teams.
@@ -386,6 +392,44 @@ server: `docker compose restart server`.
 
 The websocket paths (`/websocket`, `/v1/websocket`) answer 404. Atode has
 no streaming endpoints.
+
+## Link limit
+
+Spec: [GH-40](specs/gh-40-link-quota.md). Issue:
+[#40](https://github.com/NakamaDevs/atode/issues/40).
+
+Each account holds at most 250,000 live links. Deleted links (tombstones)
+do not count. `link.save` and `link.update` refuse a call that would pass
+the limit with `LinkQuotaExceeded` (status 400), and store nothing from that
+call. A call that adds no link always works, so a client can delete links
+to make room.
+
+To change the limit of every account, write
+`ATODE_MAX_LINKS_PER_ACCOUNT=<number>` to `shared/guard.env` and run
+`docker compose up -d server` in `atode/current`. The server does not start
+with a value that is not a positive whole number.
+
+To change the limit of one account, set `account."maxLinks"` in the
+database. Null means the server setting:
+
+```sh
+ssh atode-hdd.exe.xyz 'cd atode/current && docker compose exec -T postgres psql --username atode --dbname atode' <<'SQL'
+UPDATE account SET "maxLinks" = 500000 WHERE "githubLogin" = '<login>';
+SQL
+```
+
+The server writes one `link_count` line for each account at start and once
+every 24 hours, and one `link_quota_refused` line for a refused call, at
+most once in 10 minutes for each account:
+
+```sh
+ssh atode-hdd.exe.xyz 'cd atode/current && docker compose logs --no-log-prefix server' \
+  | grep -E '"event":"(link_count|link_quota_refused)"'
+```
+
+Each line is JSON with the account id, `liveLinks`, and `limit`. A
+`link_count` line also has `deleted`, the number of tombstones. A line holds
+no login, URL, title, or token.
 
 ## Proxy facts for issue #10
 

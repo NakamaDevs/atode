@@ -30,6 +30,10 @@ final class FakeServer implements SyncBackend {
   Object? error;
   Completer<void>? gate;
 
+  /// The most live links the server keeps, like the GH-40 server. A push
+  /// that adds links past it throws and stores nothing.
+  int? maxLinks;
+
   /// Refuses any cursor, like a server whose database was reset (M4-AC11).
   var refuseCursors = false;
 
@@ -81,6 +85,27 @@ final class FakeServer implements SyncBackend {
     await gate?.future;
     if (error != null) throw error!;
     pushes.add([for (final s in states) s.key]);
+    final limit = maxLinks;
+    if (limit != null) {
+      final before = links.length;
+      final saved = Map.of(_feed);
+      final savedSeq = _seq;
+      for (final s in states) {
+        _merge(s);
+      }
+      final after = links.length;
+      _feed
+        ..clear()
+        ..addAll(saved);
+      _seq = savedSeq;
+      if (after > before && after > limit) {
+        throw LinkQuotaExceeded(
+          message: 'A server message that the extension must not show.',
+          limit: limit,
+          liveLinks: before,
+        );
+      }
+    }
     return [for (final s in states) _merge(s)];
   }
 
@@ -436,8 +461,9 @@ void main() {
       server.error = null;
 
       await syncer.requestSync();
+      // The delete goes first (GH40-AC17).
       expect(server.pushes, [
-        [a.normalizedUrl, b.normalizedUrl],
+        [b.normalizedUrl, a.normalizedUrl],
       ]);
       final local = (await store.find(a.normalizedUrl))!;
       expect(local.readAt, at(1));
@@ -625,6 +651,133 @@ void main() {
       expect(await store.find(a.normalizedUrl), isNull);
       expect(await store.find(link('b').normalizedUrl), isNotNull);
       expect(server.links, [link('b')]);
+    });
+  });
+
+  group('GH40-AC16: a full account', () {
+    test('GH40-AC16: describeSyncError names the limit, not the server '
+        'message', () {
+      expect(
+        describeSyncError(
+          LinkQuotaExceeded(message: 'secret', limit: 250000, liveLinks: 9),
+        ),
+        'the account is full. The server keeps at most 250,000 links. '
+        'Delete links to make room',
+      );
+      expect(
+        describeSyncError(
+          LinkQuotaExceeded(message: 'secret', limit: 3, liveLinks: 3),
+        ),
+        'the account is full. The server keeps at most 3 links. '
+        'Delete links to make room',
+      );
+      expect(
+        describeSyncError(
+          LinkQuotaExceeded(message: 'secret', limit: 1234567, liveLinks: 3),
+        ),
+        contains('1,234,567 links'),
+      );
+    });
+
+    test('GH40-AC16: the sync keeps the queue and the local links, and the '
+        'status says the account is full', () async {
+      await configure();
+      server.maxLinks = 2;
+      for (final path in ['a', 'b']) {
+        await store.save(link(path));
+        await syncer.linkCreated(link(path).normalizedUrl);
+      }
+      expect((await state()).error, isNull);
+      final cursor = (await state()).cursor;
+
+      await store.save(link('c'));
+      await syncer.linkCreated(link('c').normalizedUrl);
+      // A change of a stored link waits in the same queue.
+      await store.update(link('a').markRead(at(1)));
+      await syncer.linkChanged(link('a'), link('a').markRead(at(1)), at(1));
+
+      final s = await state();
+      expect(s.pending, [link('c').normalizedUrl]);
+      expect(s.changes.keys, [link('a').normalizedUrl]);
+      expect(s.cursor, cursor);
+      expect(
+        s.error,
+        'the account is full. The server keeps at most 2 links. '
+        'Delete links to make room',
+      );
+      expect(area.values.values.join(), isNot(contains('must not show')));
+      expect(await store.list(includeArchived: true), hasLength(3));
+      expect(server.links, hasLength(2));
+      expect(opened, closed);
+    });
+  });
+
+  group('GH40-AC17: the order of a push', () {
+    test('GH40-AC17: every tombstone comes before every live state', () async {
+      await configure();
+      final old = [
+        for (final path in ['a', 'b', 'c']) link(path),
+      ];
+      for (final l in old) {
+        await store.save(l);
+        await syncer.linkCreated(l.normalizedUrl);
+      }
+      server.pushes.clear();
+      server.error = StateError('offline');
+      // Saves, a change, and deletes, mixed.
+      await store.save(link('n1'));
+      await syncer.linkCreated(link('n1').normalizedUrl);
+      await store.delete(old[0].normalizedUrl);
+      await syncer.linkDeleted(old[0], at(1));
+      await store.update(old[1].markRead(at(1)));
+      await syncer.linkChanged(old[1], old[1].markRead(at(1)), at(1));
+      await store.save(link('n2'));
+      await syncer.linkCreated(link('n2').normalizedUrl);
+      await store.delete(old[2].normalizedUrl);
+      await syncer.linkDeleted(old[2], at(1));
+      server.pushes.clear();
+      server.error = null;
+
+      await syncer.requestSync();
+      final sent = server.pushes.single;
+      expect(sent, hasLength(5));
+      expect(
+        sent.take(2),
+        unorderedEquals([old[0].normalizedUrl, old[2].normalizedUrl]),
+      );
+      // The live states keep their queue order.
+      expect(sent.skip(2), [
+        link('n1').normalizedUrl,
+        link('n2').normalizedUrl,
+        old[1].normalizedUrl,
+      ]);
+    });
+  });
+
+  group('GH40-AC18: room after a delete', () {
+    test('GH40-AC18: the deletes and the queued links reach the server, '
+        'and the error goes', () async {
+      await configure();
+      server.maxLinks = 2;
+      for (final path in ['a', 'b', 'c']) {
+        await store.save(link(path));
+        await syncer.linkCreated(link(path).normalizedUrl);
+      }
+      expect((await state()).error, startsWith('the account is full'));
+      expect(server.links.map((l) => l.url), [link('a').url, link('b').url]);
+
+      await store.delete(link('a').normalizedUrl);
+      await syncer.linkDeleted(link('a'), at(1));
+
+      final s = await state();
+      expect(s.error, isNull);
+      expect(s.pending, isEmpty);
+      expect(s.changes, isEmpty);
+      expect(
+        server.links.map((l) => l.url),
+        unorderedEquals([link('b').url, link('c').url]),
+      );
+      expect(server.stateOf(link('a').normalizedUrl)!.isDeleted, isTrue);
     });
   });
 }

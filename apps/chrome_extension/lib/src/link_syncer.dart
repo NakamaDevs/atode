@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:atode_client/atode_client.dart'
-    show InvalidListRequest, ServerpodClientException;
+    show InvalidListRequest, LinkQuotaExceeded, ServerpodClientException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
@@ -272,6 +272,10 @@ Future<SyncView> readSyncView(
 /// A short reason for a failed run. It never repeats the error text, which
 /// could hold a server message.
 String describeSyncError(Object error) => switch (error) {
+  // The text comes from the limit, a number (GH40-AC16).
+  LinkQuotaExceeded(:final limit) =>
+    'the account is full. The server keeps at most ${_grouped(limit)} '
+        '${limit == 1 ? 'link' : 'links'}. Delete links to make room',
   ServerpodClientException(statusCode: 401) => 'the server refused the token',
   ServerpodClientException(:final statusCode) when statusCode > 0 =>
     'the server answered with error $statusCode',
@@ -279,6 +283,10 @@ String describeSyncError(Object error) => switch (error) {
   InvalidListRequest() => 'the server did not accept the sync position',
   _ => 'could not reach the server',
 };
+
+/// [number] with a comma between each group of three digits: 250,000.
+String _grouped(int number) =>
+    number.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
 
 /// Pushes the links saved, changed, and deleted here, and pulls the changes
 /// made elsewhere (M5-AC3 to M5-AC6, M11-AC15 to M11-AC18). The worker owns
@@ -461,12 +469,17 @@ final class LinkSyncer {
     try {
       opened = open(current);
       final keys = <String>{...snapshot.pending, ...snapshot.changes.keys};
-      final outgoing = <LinkState>[];
+      // Tombstones go first. A delete that makes room in a full account
+      // then reaches the server before, or with, the links that need the
+      // room (GH40-AC17).
+      final deletes = <LinkState>[];
+      final live = <LinkState>[];
       for (final key in keys) {
         final local = await store.find(key);
         final mine = _localState(snapshot.changes[key], local);
-        if (mine != null) outgoing.add(mine);
+        if (mine != null) (mine.isDeleted ? deletes : live).add(mine);
       }
+      final outgoing = [...deletes, ...live];
       final merged = outgoing.isEmpty
           ? const <LinkState>[]
           : await opened.backend.pushStates(outgoing);

@@ -150,6 +150,10 @@ run = "scripts/e2e-deployed.sh"
 description = "Check the M9 rate limits of https://atode.nakamadevs.com from the VM; writes build/evidence/rate-limit-deployed-output.txt (M9)"
 run = "scripts/rate-limit-deployed.sh"
 
+[tasks."e2e:link-quota:deployed"]
+description = "Check the link limit of https://atode.nakamadevs.com with a test account; writes build/evidence/link-quota-deployed-output.txt (#40)"
+run = "scripts/link-quota-deployed.sh"
+
 [tasks."oauth:app"]
 description = "Print the values for a named OAuth app and open the registration form"
 run = "scripts/oauth-app.sh"
