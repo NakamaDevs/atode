@@ -10,13 +10,14 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Added
 
 - The server image holds the built web app in `/app/web`, and
   `mise run smoke` checks that `/` serves it with its CSP (M10, #12).
 - At start the server logs how many web app files it serves, or a
   `WARNING Web app` line when it has none (M10, #12).
-
 - Each account holds at most 250,000 live links. `ATODE_MAX_LINKS_PER_ACCOUNT`
   sets the limit, and `account.maxLinks` sets it for one account. `link.save`
   and `link.update` refuse a call that would pass the limit with
