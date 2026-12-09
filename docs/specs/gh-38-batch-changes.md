@@ -174,8 +174,11 @@ second between each POST after the tenth. Proof: unit test with a fake
 clock.
 
 **GH38-AC10.** Given three saves within 2 seconds, then the extension makes
-one sync, not three. Proof: unit test with a fake clock, and the M5 E2E
-checks pass unchanged.
+one sync, not three. Each save or popup change starts the 2 seconds again,
+up to 10 seconds after the first one, so a long series of saves still syncs.
+Opening the popup, "Sync now", saving the settings, and the worker start
+sync at once, and that sync covers the waiting saves. Proof: unit test with
+a fake timer and clock, and the M5 E2E checks pass unchanged.
 
 **GH38-AC11.** Given a local server that answers `429` with no
 `Retry-After` and the body `Too Many Requests` for its first 3 POSTs, when
