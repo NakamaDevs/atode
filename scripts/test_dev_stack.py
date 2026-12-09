@@ -120,12 +120,13 @@ class TelemetryTest(unittest.TestCase):
         self.assertEqual(config["features"]["updateNotificationsEnabled"], "false")
 
     def test_gh35_ac3_opt_outs_missing_reads_ps_output(self) -> None:
-        both = "aspire run PATH=/bin ASPIRE_CLI_TELEMETRY_OPTOUT=true ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=true"
-        self.assertEqual(dev_stack.opt_outs_missing(both), [])
+        every = "aspire run PATH=/bin " + " ".join(f"{k}={v}" for k, v in dev_stack.TELEMETRY_OFF.items())
+        self.assertEqual(dev_stack.opt_outs_missing(every), [])
         self.assertEqual(
-            dev_stack.opt_outs_missing("dcp PATH=/bin ASPIRE_CLI_TELEMETRY_OPTOUT=true ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=false"),
+            dev_stack.opt_outs_missing(every.replace("ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=true", "ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=false")),
             ["ASPIRE_DASHBOARD_TELEMETRY_OPTOUT"],
         )
+        self.assertEqual(len(dev_stack.opt_outs_missing("dcp PATH=/bin")), 4)
 
     def test_gh35_ac3_an_environment_that_ps_cannot_read_is_not_a_finding(self) -> None:
         # npm changes its process title, and ps then shows no environment.
@@ -145,6 +146,24 @@ class TelemetryTest(unittest.TestCase):
         )
         self.assertEqual(dev_stack.non_loopback_peers(output), ["20.50.80.1:443", "[2603:1030::5]:443"])
         self.assertEqual(dev_stack.non_loopback_peers(""), [])
+
+
+class CheckHelpersTest(unittest.TestCase):
+    def test_gh35_loopback_only_refuses_a_wildcard_address(self) -> None:
+        self.assertTrue(dev_stack.loopback_only("127.0.0.1:32769->5432/tcp"))
+        self.assertTrue(dev_stack.loopback_only("127.0.0.1:1->5432/tcp, [::1]:1->5432/tcp"))
+        for ports in ("0.0.0.0:32769->5432/tcp", ":::32769->5432/tcp", "[::]:1->5432/tcp", "127.0.0.1:1->5432/tcp, :::1->5432/tcp", "5432/tcp", ""):
+            with self.subTest(ports=ports):
+                self.assertFalse(dev_stack.loopback_only(ports))
+
+    def test_gh35_ac6_span_leaks_finds_a_secret_and_a_query(self) -> None:
+        clean = [{"name": "link.list", "attributes": {"url.path": "/link", "rpc.method": "list"}, "dashboardUrl": "https://localhost:1/traces/detail/a?spanId=b"}]
+        self.assertEqual(dev_stack.span_leaks(clean, ["tok-en-value"]), [])
+        bad = [{"name": "GET /", "attributes": {"url.full": "/x?auth=1", "h": "Bearer Tok-En-Value"}}]
+        self.assertEqual(dev_stack.span_leaks(bad, ["tok-en-value"]), ["a secret", "bearer", "?"])
+
+    def test_gh35_free_port_gives_a_port(self) -> None:
+        self.assertTrue(1024 <= dev_stack.free_port() <= 65535)
 
 
 class AppHostTest(unittest.TestCase):
@@ -171,6 +190,12 @@ class AppHostTest(unittest.TestCase):
         self.assertIn(".withVolume(postgresDataPath, { name: `${stack}-postgres` })", self.apphost)
         self.assertNotIn(".withDataVolume(", self.apphost)
         self.assertEqual(dev_stack.volume_name(ROOT), f"{dev_stack.stack_name(ROOT)}-postgres")
+
+    def test_gh35_ac6_the_server_gets_the_otlp_http_json_exporter(self) -> None:
+        self.assertIn(".withOtlpExporter({ protocol: OtlpProtocol.HttpJson })", self.apphost)
+        source = (ROOT / "scripts" / "dev_stack.py").read_text(encoding="utf-8")
+        self.assertIn('OTLP_HTTP_VARIABLE = "ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL"', source)
+        self.assertIn('{OTLP_HTTP_VARIABLE: f"https://localhost:{free_port()}"}', source)
 
     def test_gh35_the_apphost_holds_no_token(self) -> None:
         self.assertIn("required('ATODE_DEV_API_TOKEN'", self.apphost)

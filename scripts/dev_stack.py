@@ -36,6 +36,8 @@ import os
 import re
 import secrets
 import shutil
+import signal
+import socket
 import ssl
 import subprocess
 import sys
@@ -58,7 +60,11 @@ TELEMETRY_OFF = {
     "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
     "ASPIRE_VERSION_CHECK_DISABLED": "true",
 }
-REQUIRED_OPT_OUTS = ("ASPIRE_CLI_TELEMETRY_OPTOUT", "ASPIRE_DASHBOARD_TELEMETRY_OPTOUT")
+# The dashboard takes OTLP over gRPC by default. This variable also turns on
+# OTLP over HTTP, which the server uses for its traces (GH35-AC6).
+OTLP_HTTP_VARIABLE = "ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL"
+# The processes of a stack whose environment `check` must be able to read.
+MUST_READ = ("aspire", "aspire-managed", "dcp", "Aspire.Dashboard")
 
 OWNER_LOGIN = "atode-dev-owner"
 RESOURCES = ("postgres", "atode", "web-build", "server")
@@ -140,9 +146,12 @@ def aspire(
     with_token: bool = False,
     check: bool = True,
     timeout: float = 600,
+    extra: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Runs `aspire` in the AppHost directory of [root] and captures it."""
+    need("aspire")
     env = stack_environment(root)
+    env.update(extra or {})
     if with_token:
         env["ATODE_DEV_API_TOKEN"] = api_token(root)
     result = subprocess.run(
@@ -170,7 +179,9 @@ def json_output(text: str) -> object:
 
 def running(root: Path) -> dict | None:
     """The `aspire ps` entry of the stack of [root], or None."""
-    listed = json_output(aspire(root, "ps", "--format", "json", check=False).stdout)
+    # A failed `aspire ps` must not look like "does not run": `start` would
+    # then start a second copy of the stack.
+    listed = json_output(aspire(root, "ps", "--format", "json").stdout)
     apphost = (root / "apphost" / "apphost.mts").resolve()
     for entry in listed if isinstance(listed, list) else []:
         if Path(entry.get("appHostPath", "")).resolve() == apphost:
@@ -253,11 +264,19 @@ def prepare(root: Path) -> None:
         subprocess.run(["npm", "ci"], cwd=apphost, env=env, check=True, capture_output=True)
 
 
+def free_port() -> int:
+    """A TCP port that is free now on the loopback interface."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
 def start(root: Path) -> None:
     prepare(root)
     if running(root) is None:
         print(f"Starting the stack {stack_name(root)} ...", flush=True)
-        aspire(root, "start", "--isolated", "--non-interactive", "--format", "json", with_token=True)
+        otlp = {OTLP_HTTP_VARIABLE: f"https://localhost:{free_port()}"}
+        aspire(root, "start", "--isolated", "--non-interactive", "--format", "json", with_token=True, extra=otlp)
     else:
         print("The stack of this worktree already runs.")
     waited = aspire(root, "wait", "server", "--timeout", "300", check=False)
@@ -342,7 +361,7 @@ def opt_outs_missing(process_environment: str) -> list[str] | None:
     words = set(process_environment.split())
     if not any(word.startswith("PATH=") for word in words):
         return None
-    return [name for name in REQUIRED_OPT_OUTS if f"{name}=true" not in words]
+    return [name for name, value in TELEMETRY_OFF.items() if f"{name}={value}" not in words]
 
 
 def aspire_processes(roots: list[Path]) -> dict[int, str]:
@@ -385,12 +404,17 @@ def aspire_processes(roots: list[Path]) -> dict[int, str]:
 
 
 def telemetry_findings(roots: list[Path]) -> tuple[int, int, list[str]]:
-    """The number of processes, of readable environments, and each problem."""
+    """The number of processes, of readable environments, and each problem.
+
+    It is a problem too when no process of a kind in MUST_READ shows its
+    environment: the proof would then say nothing about that kind.
+    """
     findings = []
     readable = 0
+    read_names: set[str] = set()
     processes = aspire_processes(roots)
     for pid, name in processes.items():
-        if not re.search(r"aspire|dcp|node|npm|Aspire", name):
+        if not re.search(r"aspire|dcp|node|npm|Aspire|dotnet", name):
             continue  # a resource, such as the Dart server
         shown = subprocess.run(["ps", "eww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, check=False)
         if shown.returncode != 0:
@@ -399,12 +423,16 @@ def telemetry_findings(roots: list[Path]) -> tuple[int, int, list[str]]:
         if missing is None:
             continue
         readable += 1
+        read_names.add(name)
         if missing:
             findings.append(f"{name} ({pid}) has no {', '.join(missing)}")
     for pid, name in processes.items():
         sockets = subprocess.run(["lsof", "-nP", "-a", "-p", str(pid), "-i"], capture_output=True, text=True, check=False)
         for peer in non_loopback_peers(sockets.stdout):
             findings.append(f"{name} ({pid}) has a connection to {peer}")
+    for name in MUST_READ:
+        if name not in read_names:
+            findings.append(f"no {name} process showed its environment")
     return len(processes), readable, findings
 
 
@@ -458,7 +486,7 @@ def copy_worktree(source: Path, target: Path, home: Path) -> None:
             if copy.is_symlink() or copy.exists():
                 copy.unlink()
             shutil.copy2(origin, copy, follow_symlinks=False)
-        elif copy.exists():
+        elif copy.is_symlink() or copy.is_file():
             copy.unlink()  # deleted in the source worktree
 
 
@@ -509,6 +537,46 @@ def alive(pid: int | None) -> bool:
     return True
 
 
+def loopback_only(ports: str) -> bool:
+    """True when each mapping of `docker ps` [ports] binds a loopback address."""
+    mappings = [m.strip() for m in ports.split(",") if "->" in m]
+    return bool(mappings) and all(m.startswith(("127.0.0.1:", "[::1]:")) for m in mappings)
+
+
+def port_open(port: int | None) -> bool:
+    if not port:
+        return False
+    with socket.socket() as probe:
+        probe.settimeout(1)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def call_spans(root: Path) -> list[dict]:
+    """The spans of the server that the dashboard of [root] holds."""
+    spans = json_output(aspire(root, "otel", "spans", "server", "--format", "json", check=False).stdout)
+    return [s for s in spans if isinstance(s, dict)] if isinstance(spans, list) else []
+
+
+def span_leaks(spans: list[dict], secrets_: list[str]) -> list[str]:
+    """The forbidden words in the names and attributes of [spans] (GH35-AC6).
+
+    The `dashboardUrl` of a span is the CLI's own link, so it is not read.
+    """
+    text = json.dumps([[span.get("name"), span.get("attributes")] for span in spans]).lower()
+    words = [*(s.lower() for s in secrets_ if s), "bearer", "authorization", "cookie", "?"]
+    return [("a secret" if word in map(str.lower, secrets_) else word) for word in words if word in text]
+
+
+def eventually_value(read, seconds: float = 20) -> list[dict]:
+    """The first result of [read] that holds a `link.list` span, or the last one."""
+    deadline = time.monotonic() + seconds
+    while True:
+        value = read()
+        if any(s.get("name") == "link.list" for s in value) or time.monotonic() > deadline:
+            return value
+        time.sleep(1)
+
+
 def eventually(condition, seconds: float = 20) -> bool:
     """True when [condition] becomes true within [seconds]."""
     deadline = time.monotonic() + seconds
@@ -544,6 +612,15 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
     for tool in ("aspire", "node", "npm", "dart", "docker", "git", "lsof"):
         need(tool)
     report = Report(root / "build" / "evidence" / "dev-check-output.txt")
+    # A run that stops early must not leave the output of an earlier pass.
+    report.path.unlink(missing_ok=True)
+
+    def interrupt(signum: int, _frame: object) -> None:
+        raise KeyboardInterrupt(f"signal {signum}")
+
+    # A closed terminal or `kill` then also runs the cleanup below.
+    for name in ("SIGTERM", "SIGHUP"):
+        signal.signal(getattr(signal, name), interrupt)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     report.say(f"Atode dev stack check, {stamp}, aspire {pinned_aspire_version(root)}")
     work = Path(tempfile.mkdtemp(prefix="atode-dev-check-")).resolve()
@@ -619,10 +696,10 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
         report.check(all(v in existing for v in volumes) and volumes[0] != volumes[1], f"GH35-AC5 each stack has its own data volume ({volumes[0]}, {volumes[1]})")
         for index, volume in enumerate(volumes):
             users = docker_lines("ps", "--filter", f"volume={volume}", "--format", "{{.Image}} {{.Ports}}")
-            report.check(len(users) == 1 and "127.0.0.1:" in users[0] and "0.0.0.0" not in users[0], f"stack {index + 1}: one Postgres container uses {volume}, on the loopback interface only")
+            report.check(len(users) == 1 and loopback_only(users[0].split(" ", 1)[-1]), f"stack {index + 1}: one Postgres container uses {volume}, on the loopback interface only")
 
         count, readable, findings = telemetry_findings(trees)
-        report.check(readable >= 8 and not findings, f"GH35-AC3 {count} processes of the two stacks: the {readable} Aspire processes with a readable environment have both opt-out variables, and no process has a connection off the machine" + (f" ({'; '.join(findings)})" if findings else ""))
+        report.check(not findings, f"GH35-AC3 {count} processes of the two stacks: the {readable} Aspire processes with a readable environment have the {len(TELEMETRY_OFF)} opt-out variables, and no process has a connection off the machine" + (f" ({'; '.join(findings)})" if findings else ""))
 
         links = [f"https://atode-dev-check.example/{stamp}/{n}" for n in ("one", "two")]
         for index in (0, 1):
@@ -634,6 +711,13 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
             report.check(has_link(urls[index], tokens[index], links[other]) is False, f"GH35-AC5 stack {index + 1} does not hold the link of stack {other + 1}")
         code = call_api(urls[0], tokens[1], {"cursor": None, "limit": 1, "method": "list"})[0]
         report.check(code == 401, f"GH35-AC5 stack 1 refuses the token of stack 2 ({code})")
+
+        for index, tree in enumerate(trees):
+            spans = eventually_value(lambda tree=tree: call_spans(tree))
+            names = sorted({span.get("name", "") for span in spans})
+            listed = [s for s in spans if s.get("name") == "link.list" and s.get("attributes", {}).get("rpc.method") == "list"]
+            report.check(bool(listed), f"GH35-AC6 stack {index + 1}: the dashboard holds a trace of link.list from the server ({len(spans)} spans: {', '.join(names)})")
+            report.check(not span_leaks(spans, tokens), f"GH35-AC6 stack {index + 1}: no span holds a token, a header, a cookie, or a query")
 
         if extension:
             ran = extension_save(first, urls[0])
@@ -648,7 +732,8 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
         stopped = script(first, "stop")
         report.check(stopped.returncode == 0 and running(first) is None, "GH35-AC9 stack 1: `dev_stack.py stop` ends with 0 and `aspire ps` no longer lists it")
         # Docker removes the container a moment after `aspire stop` returns.
-        report.check(eventually(lambda: not alive(server_pid)), "GH35-AC9 stack 1: the server process is gone")
+        report.check(bool(server_pid) and eventually(lambda: not alive(server_pid)), f"GH35-AC9 stack 1: the server process ({server_pid}) is gone")
+        report.check(eventually(lambda: not port_open(summaries[0]["server"]["port"])), "GH35-AC9 stack 1: nothing listens on its server port")
         report.check(
             eventually(lambda: not docker_lines("ps", "--all", "--filter", f"volume={volumes[0]}", "--format", "{{.ID}}")),
             "GH35-AC9 stack 1: its Postgres container is gone",
@@ -660,26 +745,36 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
             url = summarize(describe(first))["server"]["url"]
             report.check(has_link(url, tokens[0], links[0]) is True, f"GH35-AC5 stack 1 still holds its link after the restart (now at {url})")
         count, readable, findings = telemetry_findings(trees)
-        report.check(readable >= 8 and not findings, f"GH35-AC3 second sample, {count} processes ({readable} readable): no telemetry finding" + (f" ({'; '.join(findings)})" if findings else ""))
+        report.check(not findings, f"GH35-AC3 second sample, {count} processes ({readable} readable): no telemetry finding" + (f" ({'; '.join(findings)})" if findings else ""))
+
+        # The end state is part of the result: both stacks stop, and
+        # `--reset` removes both volumes.
+        pids = aspire_processes(trees)
+        for index, tree in enumerate(trees):
+            ended = script(tree, "stop", "--reset")
+            report.check(ended.returncode == 0 and running(tree) is None, f"GH35-AC9 stack {index + 1}: `dev_stack.py stop --reset` ends with 0")
+        report.check(eventually(lambda: not any(alive(pid) for pid in pids)), f"GH35-AC9 none of the {len(pids)} processes of the two stacks stays")
+        left = [v for v in docker_lines("volume", "ls", "--format", "{{.Name}}") if v in volumes]
+        report.check(not left, "GH35-AC9 `--reset` removed both data volumes" + (f" (left: {', '.join(left)})" if left else ""))
         return finish(report)
     finally:
+        # The fallback for a run that stopped early. Each step runs even
+        # when an earlier one fails.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        problems = []
         for tree in trees:
-            if (tree / "scripts" / "dev_stack.py").is_file():
-                script(tree, "stop", "--reset")
-        leftovers = [v for v in docker_lines("volume", "ls", "--format", "{{.Name}}") if v in {volume_name(t) for t in trees}]
-        for tree in trees:
-            if tree.exists():
-                try:
+            try:
+                if (tree / "scripts" / "dev_stack.py").is_file():
+                    script(tree, "stop", "--reset")
+                if tree.exists():
+                    # No `git worktree prune`: it would also drop the owner's stale records.
                     clean_git(["worktree", "remove", "--force", str(tree)], root, home)
-                except subprocess.CalledProcessError:
-                    pass
-        try:
-            clean_git(["worktree", "prune"], root, home)
-        except subprocess.CalledProcessError:
-            pass
+            except (subprocess.SubprocessError, OSError) as error:
+                problems.append(f"{tree}: {type(error).__name__}")
         shutil.rmtree(work, ignore_errors=True)
-        if leftovers:
-            print(f"WARNING these volumes are left: {', '.join(leftovers)}", file=sys.stderr)
+        problems += [f"volume {v}" for v in docker_lines("volume", "ls", "--format", "{{.Name}}") if v in {volume_name(t) for t in trees}]
+        if problems:
+            print(f"WARNING the cleanup left: {', '.join(problems)}. See docs/development.md.", file=sys.stderr)
 
 
 def finish(report: Report) -> int:
@@ -757,6 +852,8 @@ def main(argv: list[str] | None = None) -> int:
             return package_ages(ROOT)
         elif args.command == "aspire":
             need("aspire")
+            if not args.arguments:
+                raise StackError("Give an Aspire command: `mise run dev:aspire -- logs server`.")
             arguments = [a for a in args.arguments if a != "--"]
             # The output goes to the terminal as it is. `describe` shows secrets.
             return subprocess.run(["aspire", *arguments], cwd=ROOT / "apphost", env=stack_environment(ROOT), check=False).returncode

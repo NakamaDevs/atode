@@ -131,9 +131,9 @@ itself: see [Data volume and secrets](#data-volume-and-secrets).
   (`ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL`). The endpoints use HTTPS with
   the Aspire dev certificate, so the Dart exporter must trust it.
 
-So traces need our own Relic middleware that opens a span for each request
-with `dartastic_opentelemetry`. That is new server code and a new pre-1.0
-dependency. It is step 2.
+So traces need our own Relic middleware that opens a span for each request.
+It is step 2. The first plan used `dartastic_opentelemetry`. Step 2 does not:
+see [Traces without a package](#traces-without-a-package).
 
 ### Telemetry to Microsoft
 
@@ -216,9 +216,11 @@ owner's to make, and the callback port changes at each start. So the proof
 stops at the API. Sign-in for the stack is a follow-up issue.
 
 **GH35-AC8.** Given a checkout with no Aspire CLI and no Node or .NET, then
-`mise run verify` and `mise run e2e` still pass. Proof: `verify` keeps no
-`aspire` step (script test over `mise.toml`), and one `verify` run with the
-tools hidden from `PATH`.
+`mise run verify` and `mise run e2e` still pass. Proof: a script test reads
+every task and script that `verify`, `e2e`, and `dart` run, and fails when
+one names `aspire`, `node`, `npm`, or the dev script. We did not run
+`verify` on a machine without the tools: the mise shims of this machine
+cannot be hidden for one run.
 
 **GH35-AC9.** Given `mise run dev` stops (Ctrl-C or `aspire stop`), then the
 server process and the Postgres container stop, and no Atode process stays.
@@ -272,6 +274,45 @@ page.
 - If traces land, the middleware never records the `Authorization` header,
   cookies, or a URL query (GH35-AC6). The exporter runs only when
   `OTEL_EXPORTER_OTLP_ENDPOINT` is set and the run mode is `development`.
+
+### Traces without a package
+
+The owner accepted traces "through `dartastic_opentelemetry` 0.12.0", with
+the rule that the dependency is at least 7 days old and pinned. Step 2 uses
+no package. This is a change from the accepted plan, so the owner can
+reverse it.
+
+Reasons:
+
+- `dartastic_opentelemetry` 0.12.0 depends on `grpc`, `protobuf`, `http`,
+  and `synchronized`, and `grpc` brings `http2` and `googleapis_auth`. None
+  of these is in `pubspec.lock` today except `http`. They would all go into
+  the production server image for a feature that only development uses.
+- The package is pre-1.0. Its 1.1.0 line is still beta.
+- The Aspire dashboard takes OTLP over HTTP with JSON. One span for each
+  request in that format is about 320 lines of Dart with `dart:io` and
+  `dart:convert` only.
+
+What we give up: child spans, context propagation (`traceparent`), metrics,
+and OpenTelemetry logs. If we want them, the middleware and the
+`nameCall` hook stay, and the exporter changes to the SDK.
+
+How it works:
+
+- `scripts/dev_stack.py` picks a free port and sets
+  `ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL` for the AppHost. Without it the
+  dashboard takes gRPC only, and Aspire gives the server `grpc` as the
+  protocol.
+- The AppHost calls `withOtlpExporter({ protocol: OtlpProtocol.HttpJson })`
+  on the server. Aspire then sets `OTEL_EXPORTER_OTLP_ENDPOINT`,
+  `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`, `OTEL_EXPORTER_OTLP_HEADERS` (the
+  API key of the dashboard), `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`,
+  and `SSL_CERT_DIR` (the Aspire development certificate).
+- The server reads these in `TraceConfig.fromEnvironment`. It refuses an
+  endpoint that is not on localhost, so trace data cannot leave the machine.
+- The tracing middleware is the outermost one. Serverpod gives the endpoint
+  and method names only to the authentication handler, so that handler
+  names the span. A call with no token keeps the name `POST /link`.
 
 ### Data volume and secrets
 
@@ -328,8 +369,8 @@ The dashboard covers server logs and traces. See the overlap table in
 - The bundle spec is a draft. If a TypeScript AppHost still needs a .NET SDK
   on some path, the TypeScript option loses its main advantage. The first
   implementation step checks this on a machine with no .NET.
-- `dartastic_opentelemetry` is pre-1.0. Its API can change.
-- The Aspire dev certificate must be trusted by the Dart OTLP exporter.
+- The server trusts the Aspire development certificate from `SSL_CERT_DIR`
+  for the trace export only.
 - Aspire release cadence is fast (13.4 in June, 17.0 in November). Each update
   is a new pin with a quarantine.
 - The NuGet packages that the hosting packages depend on have no lockfile.

@@ -10,6 +10,16 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- In the development run mode, with `OTEL_EXPORTER_OTLP_ENDPOINT` set to a
+  URL on localhost and `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`, the server
+  sends one trace span for each request. `mise run dev` sets both, and the
+  Aspire dashboard shows the traces. A span holds the HTTP method, the path,
+  the status, and the endpoint and method names. It holds no header, cookie,
+  query, or body. Production, staging, and the tests do not trace, and the
+  server has no new dependency (#35).
+
 ### Fixed
 
 - A GitHub sign-in callback that fails before the code exchange now logs

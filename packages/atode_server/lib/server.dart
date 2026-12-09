@@ -14,11 +14,13 @@ import 'src/guard/guard_config.dart';
 import 'src/guard/guard_middleware.dart';
 import 'src/guard/request_guard.dart';
 import 'src/links/link_quota.dart';
+import 'src/telemetry/tracing.dart';
 import 'src/web/legacy_host.dart';
 import 'src/web/web_files.dart';
 
 export 'src/auth/github_sign_in.dart' show GitHubSignInConfig;
 export 'src/auth/public_origin.dart';
+export 'src/telemetry/tracing.dart' show Span, Tracer;
 
 /// Builds the Atode server from command line [args].
 ///
@@ -47,6 +49,11 @@ Serverpod buildServer(List<String> args) =>
 ///
 /// The web app comes from the directory in `ATODE_WEB_DIR`, by default `web`
 /// in the working directory (M10-AC16).
+///
+/// In the development run mode, with an OTLP endpoint on this machine in
+/// [environment], the server sends one trace span for each request
+/// (GH35-AC6). In every other case it does not trace (GH35-AC10). Tests
+/// pass [tracer] to read the spans.
 Future<Serverpod> startServer(
   List<String> args, {
   Map<String, String>? environment,
@@ -54,6 +61,7 @@ Future<Serverpod> startServer(
   void Function(String message)? signInWarning,
   void Function(String line)? guardLog,
   void Function(String line)? quotaLog,
+  Tracer? tracer,
 }) async {
   final env = environment ?? Platform.environment;
   final (:pod, :legacyToken, :owner) = _build(
@@ -61,6 +69,7 @@ Future<Serverpod> startServer(
     env,
     guardLog: guardLog,
     quotaLog: quotaLog,
+    tracer: tracer,
   );
   // Read the settings now, so a bad one stops the server at start.
   readSignInConfig(
@@ -139,6 +148,7 @@ Future<void> _logLinkCounts(Serverpod pod, LinkQuota quota) async {
   Map<String, String> environment, {
   void Function(String line)? guardLog,
   void Function(String line)? quotaLog,
+  Tracer? tracer,
 }) {
   // Read the limit first, so a bad one stops the server at start.
   LinkQuota.current = LinkQuota(
@@ -156,6 +166,24 @@ Future<void> _logLinkCounts(Serverpod pod, LinkQuota quota) async {
     authenticationHandler: (session, token) =>
         _guardedAuthenticate(guard, session, token),
   );
+  // Development traces sit outside every other middleware, so a span also
+  // covers a redirect and a refusal of the guard (GH35-AC6). Production and
+  // the tests get no tracer and no middleware (GH35-AC10).
+  final config = tracer == null
+      ? TraceConfig.fromEnvironment(
+          environment,
+          runMode: pod.runMode,
+          warn: stderr.writeln,
+        )
+      : null;
+  final traces =
+      tracer ?? (config == null ? null : Tracer(otlpHttpExport(config)));
+  if (traces != null) {
+    pod.server.addMiddleware(traceRequests(traces));
+    if (config != null) {
+      stderr.writeln('Traces: OTLP http/json to ${config.endpoint.origin}.');
+    }
+  }
   // An old public name sends browser paths to the public origin before the
   // guard counts them (GH-31). It does nothing with no ATODE_LEGACY_HOSTS.
   pod.server.addMiddleware(
@@ -202,6 +230,11 @@ Future<AuthenticationInfo?> _guardedAuthenticate(
 /// Finds the account and client of a bearer token (M8-AC4, AC5). The
 /// account id is the user identifier, and the client id is the auth id.
 Future<AuthenticationInfo?> _authenticate(Session session, String token) async {
+  // The only place where Serverpod gives the endpoint and method names of
+  // a call before it runs. It names the trace span of the request.
+  if (session is MethodCallSession) {
+    currentSpan()?.nameCall(session.endpoint, session.method);
+  }
   final owner = await Accounts(session).authenticateToken(token);
   if (owner == null) return null;
   return AuthenticationInfo(

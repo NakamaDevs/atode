@@ -57,10 +57,35 @@ paste it into an issue or a chat.
 - **Resources** shows the state and the health of each part.
 - **Console** shows the output of a resource. Select `server` to read the
   server log. Select `web-build` to read a compile error.
+- **Traces** shows one trace for each request to the server. An
+  authenticated endpoint call has the name of the endpoint and the method,
+  for example `link.list`. Each other request has the HTTP method and the
+  path, for example `GET /` or `POST /link`.
 
 The same log is in the terminal: `mise run dev:aspire -- logs server`. Add
 `--follow` to keep it open. `mise run dev:aspire -- describe` prints the
 environment of each resource, with the API token. Do not paste its output.
+
+`mise run dev:aspire -- otel traces server` lists the traces in the terminal.
+
+### What a trace holds
+
+The server makes the spans itself, in
+`packages/atode_server/lib/src/telemetry/tracing.dart`. It sends them to the
+dashboard as OTLP over HTTP with JSON. It uses no OpenTelemetry package.
+
+- A span holds the HTTP method, the path, the status, and the endpoint and
+  method names. It never holds a header, a cookie, a query, or a body.
+- The server traces only in the `development` run mode, and only to an
+  endpoint on localhost. `mise run dev` gives it the endpoint of the
+  dashboard. Production, staging, and the tests do not trace.
+- The server log says `Traces: OTLP http/json to https://localhost:<port>.`
+  when traces are on.
+- Each request is one span. The server does not make child spans for
+  database queries, and it does not read a `traceparent` header.
+
+The dashboard keeps the traces in memory. They are gone after
+`mise run dev:stop`.
 
 ## Use the extension with the stack
 
@@ -116,12 +141,20 @@ variables to every Aspire process:
 `apphost/.npmrc` turns off the npm audit, funding, and update requests.
 
 `mise run dev:check` proves this on the live processes. It reads the
-environment of each Aspire process and fails if a variable is missing. It
-lists the network connections of each process and fails if one goes to an
-address outside the machine. It does this two times in a run.
+environment of the Aspire processes and fails if one of the four variables is
+missing. It fails too if it cannot read the environment of at least one CLI,
+AppHost server, DCP, and dashboard process. It lists the network connections
+of each process and fails if one goes to an address outside the machine. It
+does this two times in a run.
 
-Limits of the proof: it reads the connections at two moments, so it cannot
-see a connection that opens and closes between them. The first start
+Limits of the proof:
+
+- It reads the connections at two moments, so it cannot see a connection
+  that opens and closes between them.
+- `npm` hides its environment from `ps`. The Node processes that it starts
+  show it.
+- The check has run on macOS only. It uses `ps` and `lsof`, which can behave
+  differently on Linux. The first start
 downloads packages from nuget.org and registry.npmjs.org, and Docker pulls
 the image. These are downloads, not usage data.
 
@@ -138,7 +171,8 @@ the pin.
 | Publish dates of the npm packages | `apphost/package-ages.json` |
 | Postgres image | `apphost/apphost.mts`, the digest of `scripts/server-db-up.sh` |
 
-`scripts/test_dev_stack.py` checks these files in `mise run verify`.
+`scripts/test_dev_stack.py` checks these files in `mise run verify`. It also
+holds the Aspire version, so change it there too.
 
 To change an npm package:
 
@@ -164,3 +198,4 @@ release does not change the result.
 | "The server did not become healthy" | The message shows the end of the `web-build` and `server` logs. Fix the error, then run `mise run dev:stop` and `mise run dev`. |
 | The extension cannot reach the server after a restart | The port changed. Set the new server URL in the options. |
 | The AppHost says a variable "is not set or has a bad form" | You used a bare `aspire` command. Use the mise tasks. |
+| `dev:check` warns that "the cleanup left" something | A run was killed. Remove each named volume with `docker volume rm`, and each named directory with `git worktree remove --force <directory>`. |
