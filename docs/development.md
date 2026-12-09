@@ -104,7 +104,7 @@ The port changes at each start, so set the server URL again after a restart.
 The token stays the same.
 
 GitHub sign-in is not set up in the stack. The web app loads, but you cannot
-sign in to it. Use the token for API calls.
+sign in to it. Use the token for API calls. Issue #48 tracks sign-in.
 
 ## Two worktrees at the same time
 

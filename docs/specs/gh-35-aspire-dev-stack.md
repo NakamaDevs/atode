@@ -213,7 +213,7 @@ and the API token of the stack in its options and saves a link, then the
 The first text of this criterion said "shows in the web app". The web app
 needs GitHub sign-in, and the stack has no GitHub OAuth App: that is the
 owner's to make, and the callback port changes at each start. So the proof
-stops at the API. Sign-in for the stack is a follow-up issue.
+stops at the API. Sign-in for the stack is issue #48.
 
 **GH35-AC8.** Given a checkout with no Aspire CLI and no Node or .NET, then
 `mise run verify` and `mise run e2e` still pass. Proof: a script test reads
