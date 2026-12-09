@@ -81,7 +81,9 @@ starts with the criterion ID.
 - **GH46-AC4** (unit): the text check accepts the synthetic text and refuses
   each of these: a URL or host that is not `example.com`, `example.org`,
   `example.net`, or a name under them; an `atode_` token that is not the
-  placeholder; an IPv4 address; the word `localhost`. The one host exception
+  placeholder; an IPv4 or IPv6 address; a URL with a host of one label; a text of 32 or
+  more token characters; the word `localhost`. It reads any text with a dot
+  between letters as a host, so it fails closed. The one host exception
   is `atode.nakamadevs.com`, and only in `extension-options-first-run.png`,
   because the options page suggests it as the default server.
 - **GH46-AC5** (unit): `docs/screenshots/visible-text.txt` has one section

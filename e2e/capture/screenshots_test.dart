@@ -479,12 +479,17 @@ void main() {
     ].join('\n');
 
     gallery.createSync(recursive: true);
-    for (final old in gallery.listSync().whereType<File>()) {
-      if (p.extension(old.path) == '.png') old.deleteSync();
-    }
+    // Copy first, then delete: a copy that fails leaves the old images.
     for (final shot in shots) {
       File(p.join(work.path, shot.file))
           .copySync(p.join(gallery.path, shot.file));
+    }
+    final listed = {for (final shot in shots) shot.file};
+    for (final old in gallery.listSync().whereType<File>()) {
+      if (p.extension(old.path) == '.png' &&
+          !listed.contains(p.basename(old.path))) {
+        old.deleteSync();
+      }
     }
     File(p.join(gallery.path, 'README.md'))
         .writeAsStringSync(galleryPage(madeFrom: madeFrom));

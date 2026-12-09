@@ -111,14 +111,14 @@ flowchart LR
     ext_settings -->|"sync settings"| ext_storage
 ```
 
-- **Popup** (`apps/chrome_extension/lib/src/popup_view.dart`): The toolbar popup: it saves the tab, lists the links, and shows the sync status.
+- **Popup** (`apps/chrome_extension/lib/src/popup_view.dart`): The view of the toolbar popup. With `popup_controller.dart`, it saves the tab, lists the links, and shows the sync status.
 - **Options page** (`apps/chrome_extension/lib/src/options_view.dart`): The options page: the server URL and the API token.
 - **Worker commands** (`apps/chrome_extension/lib/src/worker_commands.dart`): Handles the messages that the popup and the options page send to the service worker.
 - **Link saver** (`apps/chrome_extension/lib/src/link_saver.dart`): Turns a tab or a context-menu click into a saved link.
 - **Link syncer** (`apps/chrome_extension/lib/src/link_syncer.dart`): Sends the local changes to the server and pulls the changes of other clients.
 - **Settings commands** (`apps/chrome_extension/lib/src/settings_commands.dart`): Stores the sync settings and checks the server, for the options page.
 - **URL normalizer** (`packages/atode_core/lib/src/normalize_url.dart`): Gives one form to each URL, so the same page is one link.
-- **chrome.storage** (`apps/chrome_extension/lib/src/chrome_storage_link_store.dart`): The links, the sync state, and the settings in `chrome.storage.local`.
+- **chrome.storage** (`apps/chrome_extension/lib/src/chrome_storage_link_store.dart`): `chrome.storage.local`. This file holds the link store. `link_syncer.dart` holds the sync state, and `sync_settings.dart` holds the settings.
 - **Serverpod sync backend** (`packages/atode_client/lib/src/serverpod_sync_backend.dart`): The sync calls on the `link` endpoint of the server, through the generated client.
 
 The code has more than the map shows:
@@ -189,7 +189,7 @@ flowchart LR
     accounts -->|"accounts SQL"| postgres
 ```
 
-- **Request guard** (`packages/atode_server/lib/src/guard/guard_middleware.dart`): Rate limits, the limit of failed authentications, and the bot score, before any handler.
+- **Request guard** (`packages/atode_server/lib/src/guard/request_guard.dart`): Rate limits, the limit of failed authentications, and the bot score. `guard_middleware.dart` runs it before the endpoints.
 - **API token auth** (`packages/atode_server/lib/server.dart`): The authentication handler. It finds the account and the client of an API token by the hash of the token.
 - **Web app files** (`packages/atode_server/lib/src/web/web_files.dart`): Serves the built web app from memory, with a Content-Security-Policy.
 - **GitHub sign-in** (`packages/atode_server/lib/src/auth/github_sign_in.dart`): The `/auth/github` routes: the OAuth redirect, the code exchange, and the session cookie.

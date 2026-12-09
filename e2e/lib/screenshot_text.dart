@@ -19,21 +19,39 @@ const placeholderServerUrl = 'https://atode.example.com/';
 /// The domains that RFC 2606 reserves for examples.
 const _placeholderDomains = ['example.com', 'example.org', 'example.net'];
 
-final _token = RegExp(r'atode_[A-Za-z0-9_-]{8,}');
-final _ipv4 = RegExp(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])');
-final _host = RegExp(
-  r'(?<![\w.-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?![\w-])',
+final _token = RegExp(r'atode_[A-Za-z0-9_-]{8,}', caseSensitive: false);
+
+/// A run of 32 or more token characters: the local server token is 64
+/// hexadecimal characters with no prefix.
+final _longRun = RegExp(r'[A-Za-z0-9_-]{32,}');
+final _ipv4 = RegExp(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?!\w|\.\d)');
+final _ipv6 = RegExp(
+  r'(?<![\w:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![\w:])',
   caseSensitive: false,
 );
+
+/// The host part of anything that looks like a URL.
+final _urlHost = RegExp(
+  r'[a-z][a-z0-9+.-]*://(?:[^\s/@]*@)?(\[[^\]\s]*\]|[^\s/:?#]*)',
+  caseSensitive: false,
+);
+
+/// Any text with a dot between two runs of letters, digits, `_`, or `-`,
+/// in any script. It is a host unless its last part has no letter, as in a
+/// version number. This reads more than real hosts, so the check fails
+/// closed.
+final _dotted = RegExp(r'[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+', unicode: true);
+final _letter = RegExp(r'\p{L}', unicode: true);
 
 bool _isPlaceholderHost(String host) => _placeholderDomains.any(
   (domain) => host == domain || host.endsWith('.$domain'),
 );
 
 /// What [text] holds that a gallery image must not show (GH46-AC4): a host
-/// that is not a placeholder and not in [allowedHosts], an Atode token that
-/// is not [placeholderToken], an IPv4 address, or `localhost`. A finding
-/// names the kind, and the host for a host. It never holds a token.
+/// that is not a placeholder and not in [allowedHosts], a URL with such a
+/// host, an Atode token that is not [placeholderToken], any other long
+/// token-like text, an IP address, or `localhost`. A finding names the
+/// kind, and the host for a host. It never holds a token.
 List<String> privateText(String text, {Set<String> allowedHosts = const {}}) {
   final findings = <String>[];
   for (final match in _token.allMatches(text)) {
@@ -41,12 +59,21 @@ List<String> privateText(String text, {Set<String> allowedHosts = const {}}) {
       findings.add('an Atode token that is not the placeholder');
     }
   }
+  for (final match in _longRun.allMatches(text)) {
+    final run = match.group(0)!;
+    if (run != placeholderToken && !run.toLowerCase().startsWith('atode_')) {
+      findings.add('a text of ${run.length} characters that can be a token');
+    }
+  }
   if (_ipv4.hasMatch(text)) findings.add('an IPv4 address');
+  if (_ipv6.hasMatch(text)) findings.add('an IPv6 address');
   if (text.toLowerCase().contains('localhost')) findings.add('localhost');
   final hosts = <String>{
-    for (final match in _host.allMatches(text)) match.group(0)!.toLowerCase(),
+    for (final match in _urlHost.allMatches(text)) match.group(1)!,
+    for (final match in _dotted.allMatches(text))
+      if (_letter.hasMatch(match.group(0)!.split('.').last)) match.group(0)!,
   };
-  for (final host in hosts) {
+  for (final host in hosts.map((host) => host.toLowerCase())) {
     if (!_isPlaceholderHost(host) && !allowedHosts.contains(host)) {
       findings.add('the host $host');
     }

@@ -15,7 +15,8 @@ mise run extension:build
 mise run web:build
 mise run server:db:up
 commit=$(git rev-parse --short HEAD)
-if ! git diff --quiet HEAD; then
+# Untracked files count too: a new source file changes what the images show.
+if [ -n "$(git status --porcelain)" ]; then
   commit="$commit (with local changes)"
 fi
 cd e2e

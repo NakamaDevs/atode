@@ -129,6 +129,39 @@ void main() {
       expect(findings.single, isNot(contains(token)));
     });
 
+    test('refuses a host next to other characters, or in another script', () {
+      for (final text in [
+        'github.com-mirror',
+        'github.com_x',
+        '-secret.corp.com',
+        'my_box.corp.internal',
+        'сайт.рф',
+        'example.xn--p1ai',
+        'bücher.de',
+      ]) {
+        expect(privateText(text), isNotEmpty, reason: text);
+      }
+    });
+
+    test('refuses a URL with a host of one label, and an IPv6 address', () {
+      expect(privateText('http://buildbox:8080/'), isNotEmpty);
+      expect(privateText('http://[::1]:8080/'), isNotEmpty);
+      expect(privateText('fe80::1ff:fe23:4567:890a'), isNotEmpty);
+      expect(privateText('Cannot reach 192.168.1.20.'), isNotEmpty);
+    });
+
+    test('refuses a long text that can be a token, without its value', () {
+      final hex = 'a1' * 32;
+      final findings = privateText('Token\n$hex');
+      expect(findings, hasLength(1));
+      expect(findings.single, isNot(contains(hex)));
+      expect(privateText('ATODE_${'x' * 43}'), isNotEmpty);
+    });
+
+    test('accepts a time, a date, and a version number', () {
+      expect(privateText('Synced at 14:43. Added 2026-12-09. 0.5.0'), isEmpty);
+    });
+
     test('refuses an IPv4 address and localhost', () {
       expect(privateText('http://127.0.0.1:8080/'), isNotEmpty);
       expect(privateText('203.0.113.9'), isNotEmpty);
