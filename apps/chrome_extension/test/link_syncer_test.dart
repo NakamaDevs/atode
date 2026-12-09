@@ -13,6 +13,8 @@ import 'fake_storage_area.dart';
 const token = 'a-token-that-has-thirty-two-char';
 final noon = DateTime.utc(2026, 12, 7, 12);
 
+Link link_(int i) => link('batch/$i');
+
 Link link(String path, {DateTime? savedAt}) => Link.capture(
   url: 'https://example.com/$path',
   title: path,
@@ -166,6 +168,28 @@ final class FakeTimer implements Timer {
 
   @override
   void cancel() => _active = false;
+}
+
+/// The server's `link` endpoint, with no network: it counts the calls and
+/// the size of each, merges updates like the server, and has no changes to
+/// pull (GH38-AC3, GH38-AC4).
+final class CountingLink extends EndpointLink {
+  CountingLink(super.caller);
+
+  final updates = <List<LinkStateData>>[];
+  var changeCalls = 0;
+
+  @override
+  Future<List<LinkStateData>> update(List<LinkStateData> states) async {
+    updates.add(states);
+    return states;
+  }
+
+  @override
+  Future<ChangePage> changes(String? cursor, int limit) async {
+    changeCalls++;
+    return ChangePage(states: [], cursor: cursor ?? '0', hasMore: false);
+  }
 }
 
 /// A random source that always gives [value] (GH38-AC8).
@@ -1116,5 +1140,71 @@ void main() {
       expect(restarted.retryAt, retryAt);
       expect(restarted.retries, 1);
     });
+  });
+
+  group('GH38-AC3 and AC4: batches through the real backend', () {
+    late Client client;
+    late CountingLink link;
+    late LinkSyncer batched;
+
+    setUp(() async {
+      client = Client('http://localhost:8190/');
+      addTearDown(client.close);
+      link = CountingLink(client);
+      batched = LinkSyncer(
+        store: store,
+        settings: SyncSettingsStore(area),
+        state: SyncStateStore(area),
+        open: (settings) => (backend: ServerpodSyncBackend(link), close: () {}),
+        clock: () => noon,
+        syncDelay: Duration.zero,
+      );
+      await configure();
+    });
+
+    void expectBatchLimits() {
+      for (final call in link.updates) {
+        expect(call.length, lessThanOrEqualTo(100));
+        final bytes = utf8.encode(jsonEncode(call)).length;
+        expect(bytes, lessThanOrEqualTo(ServerpodSyncBackend.maxSaveBytes));
+      }
+    }
+
+    test('GH38-AC3: 500 links to push make at most 5 calls', () async {
+      for (var i = 0; i < 500; i++) {
+        await store.save(link_(i));
+      }
+      await batched.requestSync();
+      expect(link.updates, hasLength(lessThanOrEqualTo(5)));
+      expect([for (final c in link.updates) ...c], hasLength(500));
+      expectBatchLimits();
+      expect((await state()).pending, isEmpty);
+    });
+
+    test(
+      'GH38-AC4: 250 changes, deletes too, make at most 3 update calls',
+      () async {
+        await batched.requestSync();
+        link.updates.clear();
+        for (var i = 0; i < 250; i++) {
+          final l = link_(i);
+          await store.save(l);
+          if (i.isEven) {
+            final read = l.markRead(noon);
+            await store.update(read);
+            await batched.recordChange(l, read, noon, sync: false);
+          } else {
+            await store.delete(l.normalizedUrl);
+            await batched.recordDelete(l, noon, sync: false);
+          }
+        }
+        await batched.requestSync();
+        expect(link.updates, hasLength(lessThanOrEqualTo(3)));
+        final sent = [for (final c in link.updates) ...c];
+        expect(sent, hasLength(250));
+        expect(sent.where((s) => s.deletedAt != null), hasLength(125));
+        expectBatchLimits();
+      },
+    );
   });
 }
