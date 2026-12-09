@@ -12,6 +12,9 @@ const _m7 = ['20261207100523332', '20261207101553399'];
 /// The migration of M8 (accounts and tokens).
 const _m8 = '20261207180723742';
 
+/// The migration of GH-40 (`account.maxLinks`).
+const _gh40 = '20261209154305139';
+
 /// The database of this run. `mise run dart:test` gives each run its own
 /// database through SERVERPOD_DATABASE_NAME, so parallel runs in other
 /// worktrees do not share data (#23).
@@ -195,5 +198,34 @@ void main() {
       "'link_account_change_seq_idx'",
     );
     expect(index.single.single, contains('"accountId", "changeSeq"'));
+  });
+
+  test('GH40-AC2: the GH-40 migration adds a null maxLinks to every account '
+      'and keeps the other data', () async {
+    await db.execute('DROP SCHEMA public CASCADE');
+    await db.execute('CREATE SCHEMA public');
+    final all = [..._m7, ..._migrationsAfterM7()];
+    final before = all.sublist(0, all.indexOf(_gh40));
+    for (final migration in before) {
+      await _run(db, migration);
+    }
+    await db.execute(
+      "INSERT INTO account (id, \"githubUserId\", \"githubLogin\", "
+      "\"createdAt\") VALUES ('00000000-0000-4000-8000-0000000000aa', 7, "
+      "'alice', '2026-12-07T00:00:00Z'), "
+      "('00000000-0000-4000-8000-0000000000ab', 8, 'bob', "
+      "'2026-12-08T00:00:00Z')",
+    );
+    const columns = 'id::text, "githubUserId", "githubLogin", "createdAt"';
+    final old = await db.execute('SELECT $columns FROM account ORDER BY id');
+
+    for (final migration in all.sublist(all.indexOf(_gh40))) {
+      await _run(db, migration);
+    }
+
+    expect(await db.execute('SELECT $columns FROM account ORDER BY id'), old);
+    final limits = await db.execute('SELECT "maxLinks" FROM account');
+    expect(limits, hasLength(2));
+    expect(limits.map((row) => row.single), everyElement(isNull));
   });
 }

@@ -1,0 +1,9 @@
+### A save or update call that would pass the link limit of the account
+### (GH-40). The server stored nothing from the call.
+exception: LinkQuotaExceeded
+fields:
+  message: String
+  ### The most live links the account can hold.
+  limit: int
+  ### The live links of the account before the call.
+  liveLinks: int

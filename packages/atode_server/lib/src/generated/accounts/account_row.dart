@@ -23,6 +23,7 @@ abstract class AccountRow
     this.githubUserId,
     this.githubLogin,
     required this.createdAt,
+    this.maxLinks,
   });
 
   factory AccountRow({
@@ -30,6 +31,7 @@ abstract class AccountRow
     int? githubUserId,
     String? githubLogin,
     required DateTime createdAt,
+    int? maxLinks,
   }) = _AccountRowImpl;
 
   factory AccountRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -42,6 +44,7 @@ abstract class AccountRow
       createdAt: _i1.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
+      maxLinks: jsonSerialization['maxLinks'] as int?,
     );
   }
 
@@ -61,6 +64,10 @@ abstract class AccountRow
 
   DateTime createdAt;
 
+  /// The most live links of this account. Null means the server setting
+  /// `ATODE_MAX_LINKS_PER_ACCOUNT` (GH-40).
+  int? maxLinks;
+
   @override
   _i1.Table<_i1.UuidValue?> get table => t;
 
@@ -72,6 +79,7 @@ abstract class AccountRow
     int? githubUserId,
     String? githubLogin,
     DateTime? createdAt,
+    int? maxLinks,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -81,6 +89,7 @@ abstract class AccountRow
       if (githubUserId != null) 'githubUserId': githubUserId,
       if (githubLogin != null) 'githubLogin': githubLogin,
       'createdAt': createdAt.toJson(),
+      if (maxLinks != null) 'maxLinks': maxLinks,
     };
   }
 
@@ -127,11 +136,13 @@ class _AccountRowImpl extends AccountRow {
     int? githubUserId,
     String? githubLogin,
     required DateTime createdAt,
+    int? maxLinks,
   }) : super._(
          id: id,
          githubUserId: githubUserId,
          githubLogin: githubLogin,
          createdAt: createdAt,
+         maxLinks: maxLinks,
        );
 
   /// Returns a shallow copy of this [AccountRow]
@@ -143,12 +154,14 @@ class _AccountRowImpl extends AccountRow {
     Object? githubUserId = _Undefined,
     Object? githubLogin = _Undefined,
     DateTime? createdAt,
+    Object? maxLinks = _Undefined,
   }) {
     return AccountRow(
       id: id is _i1.UuidValue? ? id : this.id,
       githubUserId: githubUserId is int? ? githubUserId : this.githubUserId,
       githubLogin: githubLogin is String? ? githubLogin : this.githubLogin,
       createdAt: createdAt ?? this.createdAt,
+      maxLinks: maxLinks is int? ? maxLinks : this.maxLinks,
     );
   }
 }
@@ -164,6 +177,9 @@ class AccountRowUpdateTable extends _i1.UpdateTable<AccountRowTable> {
 
   _i1.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
       _i1.ColumnValue(table.createdAt, value);
+
+  _i1.ColumnValue<int, int> maxLinks(int? value) =>
+      _i1.ColumnValue(table.maxLinks, value);
 }
 
 class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
@@ -172,6 +188,7 @@ class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
     githubUserId = _i1.ColumnInt('githubUserId', this);
     githubLogin = _i1.ColumnString('githubLogin', this);
     createdAt = _i1.ColumnDateTime('createdAt', this);
+    maxLinks = _i1.ColumnInt('maxLinks', this);
   }
 
   late final AccountRowUpdateTable updateTable;
@@ -185,8 +202,18 @@ class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
 
   late final _i1.ColumnDateTime createdAt;
 
+  /// The most live links of this account. Null means the server setting
+  /// `ATODE_MAX_LINKS_PER_ACCOUNT` (GH-40).
+  late final _i1.ColumnInt maxLinks;
+
   @override
-  List<_i1.Column> get columns => [id, githubUserId, githubLogin, createdAt];
+  List<_i1.Column> get columns => [
+    id,
+    githubUserId,
+    githubLogin,
+    createdAt,
+    maxLinks,
+  ];
 }
 
 class AccountRowInclude extends _i1.IncludeObject {

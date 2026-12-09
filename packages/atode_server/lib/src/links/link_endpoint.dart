@@ -6,6 +6,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import 'link_mapping.dart';
+import 'link_quota.dart';
 import 'postgres_link_store.dart';
 
 /// Saves, changes, and deletes links, and reads the change feed of the
@@ -23,7 +24,9 @@ class LinkEndpoint extends Endpoint {
   /// Saves [links] and returns one outcome for each, in request order.
   ///
   /// Throws [InvalidSaveRequest], and stores nothing, when there are more
-  /// than [maxSaveBatch] links or atode_core rejects one of them.
+  /// than [maxSaveBatch] links or atode_core rejects one of them. Throws
+  /// [LinkQuotaExceeded], and stores nothing, when the new links take the
+  /// account above its link limit (GH40-AC3).
   Future<List<SaveOutcome>> save(Session session, List<LinkData> links) async {
     if (links.length > maxSaveBatch) {
       throw InvalidSaveRequest(
@@ -48,7 +51,11 @@ class LinkEndpoint extends Endpoint {
             : link,
       );
     }
-    final results = await _store(session).saveAll(parsed);
+    final results = await _withinQuota(
+      session,
+      'save',
+      (store) => store.saveAll(parsed),
+    );
     return [
       for (final result in results)
         SaveOutcome(link: result.link.toData(), created: result.created),
@@ -85,7 +92,10 @@ class LinkEndpoint extends Endpoint {
   /// each, in request order (M11-AC5 to M11-AC9).
   ///
   /// Throws [InvalidUpdateRequest], and changes nothing, when there are
-  /// more than [maxUpdateBatch] states or one of them is not valid.
+  /// more than [maxUpdateBatch] states or one of them is not valid. Throws
+  /// [LinkQuotaExceeded], and changes nothing, when the states add more
+  /// live links than they delete and the account is then above its link
+  /// limit (GH40-AC8).
   Future<List<LinkStateData>> update(
     Session session,
     List<LinkStateData> states,
@@ -108,7 +118,11 @@ class LinkEndpoint extends Endpoint {
         throw InvalidUpdateRequest(message: 'State $index: ${error.message}');
       }
     }
-    final merged = await _store(session).mergeAll(parsed);
+    final merged = await _withinQuota(
+      session,
+      'update',
+      (store) => store.mergeAll(parsed),
+    );
     return [for (final state in merged) state.toData()];
   }
 
@@ -158,7 +172,34 @@ PostgresLinkStore _store(Session session) {
     session,
     accountId: UuidValue.withValidation(info.userIdentifier),
     clientId: UuidValue.withValidation(info.authId),
+    maxLinks: LinkQuota.current.maxLinks,
   );
+}
+
+/// Runs the [write] of the endpoint method [method]. A write that the link
+/// limit refuses becomes the protocol's [LinkQuotaExceeded], with one log
+/// line (GH40-AC13, AC15).
+Future<T> _withinQuota<T>(
+  Session session,
+  String method,
+  Future<T> Function(PostgresLinkStore store) write,
+) async {
+  final store = _store(session);
+  try {
+    return await write(store);
+  } on LinkQuotaExceededException catch (refusal) {
+    LinkQuota.current.refused(
+      refusal,
+      account: store.accountId,
+      client: store.clientId,
+      method: method,
+    );
+    throw LinkQuotaExceeded(
+      message: refusal.message,
+      limit: refusal.limit,
+      liveLinks: refusal.liveLinks,
+    );
+  }
 }
 
 const _cursorPrefix = 'link:';

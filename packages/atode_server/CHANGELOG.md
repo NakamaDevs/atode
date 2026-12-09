@@ -17,6 +17,15 @@ under the new version. See `docs/releasing.md`.
 - At start the server logs how many web app files it serves, or a
   `WARNING Web app` line when it has none (M10, #12).
 
+- Each account holds at most 250,000 live links. `ATODE_MAX_LINKS_PER_ACCOUNT`
+  sets the limit, and `account.maxLinks` sets it for one account. `link.save`
+  and `link.update` refuse a call that would pass the limit with
+  `LinkQuotaExceeded` (status 400), and store nothing from it. Deletes and
+  edits always work (#40).
+- The server logs the link count of each account (`link_count`) at start and
+  once every 24 hours, and a refused call (`link_quota_refused`) at most once
+  in 10 minutes for each account (#40).
+
 ### Changed
 
 - The web app's `Referrer-Policy` is `same-origin`, not `no-referrer`, so

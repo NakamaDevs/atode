@@ -4,6 +4,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import 'link_mapping.dart';
+import 'link_quota.dart';
 
 /// The server's [LinkStore] on the `link` table, for the links of one
 /// account. Saves record the client that saved them.
@@ -20,6 +21,7 @@ class PostgresLinkStore implements LinkStore {
     this._session, {
     required this.accountId,
     required this.clientId,
+    this.maxLinks = defaultMaxLinks,
   });
 
   final Session _session;
@@ -29,6 +31,10 @@ class PostgresLinkStore implements LinkStore {
 
   /// The client that saves through this store.
   final UuidValue clientId;
+
+  /// The most live links of the account, when the account has no limit of
+  /// its own in `account.maxLinks` (GH-40).
+  final int maxLinks;
 
   /// The advisory lock key for writes to the `link` table ("Atod").
   static const _writeLock = 0x41746f64;
@@ -86,6 +92,33 @@ class PostgresLinkStore implements LinkStore {
     );
   }
 
+  /// Throws [LinkQuotaExceededException] when this transaction added
+  /// [added] live links, net, and the account is now above its limit
+  /// (GH40-AC3 to AC12). The caller's transaction then rolls back.
+  ///
+  /// A write that adds no live link runs no count, so an edit, a delete,
+  /// and a repeated batch always work. Writes run one at a time under the
+  /// write lock, so the count is exact.
+  Future<void> _checkQuota(int added, Transaction transaction) async {
+    if (added <= 0) return;
+    final result = await _session.db.unsafeQuery(
+      'SELECT (SELECT count(*) FROM link WHERE "accountId" = @account::uuid '
+      'AND "deletedAt" IS NULL), '
+      '(SELECT "maxLinks" FROM account WHERE id = @account::uuid)',
+      parameters: QueryParameters.named({'account': accountId.uuid}),
+      transaction: transaction,
+    );
+    final live = result.first[0]! as int;
+    final limit = result.first[1] as int? ?? maxLinks;
+    if (live > limit) {
+      throw LinkQuotaExceededException(
+        limit: limit,
+        liveLinks: live - added,
+        added: added,
+      );
+    }
+  }
+
   @override
   Future<SaveResult> save(Link link) async => (await saveAll([link])).single;
 
@@ -95,23 +128,30 @@ class PostgresLinkStore implements LinkStore {
   /// A link with the key of a tombstone comes back as new only when it was
   /// saved after the delete (M11-AC13). Otherwise the result holds the
   /// stored link, and the row stays a tombstone.
+  ///
+  /// Throws [LinkQuotaExceededException], and stores nothing, when the new
+  /// links take the account above its limit (GH40-AC3).
   Future<List<SaveResult>> saveAll(List<Link> links) => _write((
     transaction,
   ) async {
     final results = <SaveResult>[];
+    var added = 0;
     for (final link in links) {
       final stored = await _findRow(link.normalizedUrl, transaction);
       final deletedAt = stored?.deletedAt;
       if (stored == null) {
         await _insert(LinkState.created(link), clientId, transaction);
         results.add(SaveResult(link: link, created: true));
+        added++;
       } else if (deletedAt != null && link.savedAt.isAfter(deletedAt)) {
         await _replace(stored, LinkState.created(link), clientId, transaction);
         results.add(SaveResult(link: link, created: true));
+        added++;
       } else {
         results.add(SaveResult(link: stored.toLink(), created: false));
       }
     }
+    await _checkQuota(added, transaction);
     return results;
   });
 
@@ -119,23 +159,32 @@ class PostgresLinkStore implements LinkStore {
   /// transaction, and returns the merged state of each, in order (M11-AC5
   /// to M11-AC7). A state for a key with no row is stored as it is. A row
   /// whose merged state does not change keeps its `changeSeq`.
+  ///
+  /// Throws [LinkQuotaExceededException], and changes nothing, when the
+  /// states add more live links than they delete and the account is then
+  /// above its limit (GH40-AC8 to AC11).
   Future<List<LinkState>> mergeAll(List<LinkState> states) =>
       _write((transaction) async {
         final results = <LinkState>[];
+        var added = 0;
         for (final incoming in states) {
           final stored = await _findRow(incoming.key, transaction);
           if (stored == null) {
             await _insert(incoming, clientId, transaction);
             results.add(incoming);
+            if (incoming.deletedAt == null) added++;
             continue;
           }
           final current = stored.toState();
           final merged = mergeLinkStates(current, incoming);
           if (merged != current) {
             await _replace(stored, merged, stored.clientId, transaction);
+            if (current.deletedAt != null && merged.deletedAt == null) added++;
+            if (current.deletedAt == null && merged.deletedAt != null) added--;
           }
           results.add(merged);
         }
+        await _checkQuota(added, transaction);
         return results;
       });
 

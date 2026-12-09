@@ -12,6 +12,9 @@ fields:
   ### The GitHub login, only to show. Updated at each sign-in.
   githubLogin: String?
   createdAt: DateTime
+  ### The most live links of this account. Null means the server setting
+  ### `ATODE_MAX_LINKS_PER_ACCOUNT` (GH-40).
+  maxLinks: int?
 indexes:
   account_github_user_id_idx:
     fields: githubUserId

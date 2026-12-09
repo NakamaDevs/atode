@@ -23,13 +23,14 @@ import 'links/invalid_save_request.dart' as _i8;
 import 'links/invalid_update_request.dart' as _i9;
 import 'links/link_data.dart' as _i10;
 import 'links/link_page.dart' as _i11;
-import 'links/link_state_data.dart' as _i12;
-import 'links/save_outcome.dart' as _i13;
+import 'links/link_quota_exceeded.dart' as _i12;
+import 'links/link_state_data.dart' as _i13;
+import 'links/save_outcome.dart' as _i14;
 
-import 'package:atode_client/src/protocol/links/link_data.dart' as _i14;
-import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i15;
-import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i16;
-import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i17;
+import 'package:atode_client/src/protocol/links/link_data.dart' as _i15;
+import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i16;
+import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i17;
+import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i18;
 
 export 'accounts/account_info.dart';
 export 'accounts/client_info.dart';
@@ -41,6 +42,7 @@ export 'links/invalid_save_request.dart';
 export 'links/invalid_update_request.dart';
 export 'links/link_data.dart';
 export 'links/link_page.dart';
+export 'links/link_quota_exceeded.dart';
 export 'links/link_state_data.dart';
 export 'links/save_outcome.dart';
 export 'client.dart';
@@ -106,11 +108,14 @@ class Protocol extends _i1.SerializationManager {
     if (t == _i11.LinkPage) {
       return _i11.LinkPage.fromJson(data) as T;
     }
-    if (t == _i12.LinkStateData) {
-      return _i12.LinkStateData.fromJson(data) as T;
+    if (t == _i12.LinkQuotaExceeded) {
+      return _i12.LinkQuotaExceeded.fromJson(data) as T;
     }
-    if (t == _i13.SaveOutcome) {
-      return _i13.SaveOutcome.fromJson(data) as T;
+    if (t == _i13.LinkStateData) {
+      return _i13.LinkStateData.fromJson(data) as T;
+    }
+    if (t == _i14.SaveOutcome) {
+      return _i14.SaveOutcome.fromJson(data) as T;
     }
     if (t == _i1.getType<_i2.AccountInfo?>()) {
       return (data != null ? _i2.AccountInfo.fromJson(data) : null) as T;
@@ -144,15 +149,18 @@ class Protocol extends _i1.SerializationManager {
     if (t == _i1.getType<_i11.LinkPage?>()) {
       return (data != null ? _i11.LinkPage.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i12.LinkStateData?>()) {
-      return (data != null ? _i12.LinkStateData.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i12.LinkQuotaExceeded?>()) {
+      return (data != null ? _i12.LinkQuotaExceeded.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i13.SaveOutcome?>()) {
-      return (data != null ? _i13.SaveOutcome.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i13.LinkStateData?>()) {
+      return (data != null ? _i13.LinkStateData.fromJson(data) : null) as T;
     }
-    if (t == List<_i12.LinkStateData>) {
+    if (t == _i1.getType<_i14.SaveOutcome?>()) {
+      return (data != null ? _i14.SaveOutcome.fromJson(data) : null) as T;
+    }
+    if (t == List<_i13.LinkStateData>) {
       return (data as List)
-              .map((e) => deserialize<_i12.LinkStateData>(e))
+              .map((e) => deserialize<_i13.LinkStateData>(e))
               .toList()
           as T;
     }
@@ -163,23 +171,23 @@ class Protocol extends _i1.SerializationManager {
       return (data as List).map((e) => deserialize<_i10.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i14.LinkData>) {
-      return (data as List).map((e) => deserialize<_i14.LinkData>(e)).toList()
+    if (t == List<_i15.LinkData>) {
+      return (data as List).map((e) => deserialize<_i15.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i15.ClientInfo>) {
-      return (data as List).map((e) => deserialize<_i15.ClientInfo>(e)).toList()
+    if (t == List<_i16.ClientInfo>) {
+      return (data as List).map((e) => deserialize<_i16.ClientInfo>(e)).toList()
           as T;
     }
-    if (t == List<_i16.SaveOutcome>) {
+    if (t == List<_i17.SaveOutcome>) {
       return (data as List)
-              .map((e) => deserialize<_i16.SaveOutcome>(e))
+              .map((e) => deserialize<_i17.SaveOutcome>(e))
               .toList()
           as T;
     }
-    if (t == List<_i17.LinkStateData>) {
+    if (t == List<_i18.LinkStateData>) {
       return (data as List)
-              .map((e) => deserialize<_i17.LinkStateData>(e))
+              .map((e) => deserialize<_i18.LinkStateData>(e))
               .toList()
           as T;
     }
@@ -198,8 +206,9 @@ class Protocol extends _i1.SerializationManager {
       _i9.InvalidUpdateRequest => 'InvalidUpdateRequest',
       _i10.LinkData => 'LinkData',
       _i11.LinkPage => 'LinkPage',
-      _i12.LinkStateData => 'LinkStateData',
-      _i13.SaveOutcome => 'SaveOutcome',
+      _i12.LinkQuotaExceeded => 'LinkQuotaExceeded',
+      _i13.LinkStateData => 'LinkStateData',
+      _i14.SaveOutcome => 'SaveOutcome',
       _ => null,
     };
   }
@@ -234,9 +243,11 @@ class Protocol extends _i1.SerializationManager {
         return 'LinkData';
       case _i11.LinkPage():
         return 'LinkPage';
-      case _i12.LinkStateData():
+      case _i12.LinkQuotaExceeded():
+        return 'LinkQuotaExceeded';
+      case _i13.LinkStateData():
         return 'LinkStateData';
-      case _i13.SaveOutcome():
+      case _i14.SaveOutcome():
         return 'SaveOutcome';
     }
     return null;
@@ -278,11 +289,14 @@ class Protocol extends _i1.SerializationManager {
     if (dataClassName == 'LinkPage') {
       return deserialize<_i11.LinkPage>(data['data']);
     }
+    if (dataClassName == 'LinkQuotaExceeded') {
+      return deserialize<_i12.LinkQuotaExceeded>(data['data']);
+    }
     if (dataClassName == 'LinkStateData') {
-      return deserialize<_i12.LinkStateData>(data['data']);
+      return deserialize<_i13.LinkStateData>(data['data']);
     }
     if (dataClassName == 'SaveOutcome') {
-      return deserialize<_i13.SaveOutcome>(data['data']);
+      return deserialize<_i14.SaveOutcome>(data['data']);
     }
     return super.deserializeByClassName(data);
   }

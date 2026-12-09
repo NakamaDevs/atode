@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
@@ -9,6 +10,7 @@ import 'src/auth/github_sign_in.dart';
 import 'src/auth/public_origin.dart';
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
+import 'src/links/link_quota.dart';
 import 'src/web/web_files.dart';
 import 'src/guard/guard_config.dart';
 import 'src/guard/guard_middleware.dart';
@@ -21,7 +23,7 @@ export 'src/auth/public_origin.dart';
 ///
 /// Throws [StateError] when the legacy `atodeApiToken` password is set but
 /// unusable, or set without the owner of the M7 data (M8-AC18), or when an
-/// M9 limit is bad (M9-AC6).
+/// M9 limit or the link limit is bad (M9-AC6, GH40-AC1).
 Serverpod buildServer(List<String> args) =>
     _build(args, Platform.environment).pod;
 
@@ -36,6 +38,12 @@ Serverpod buildServer(List<String> args) =>
 /// too. They write one JSON line for each event to [guardLog], standard
 /// output by default.
 ///
+/// The link limit comes from `ATODE_MAX_LINKS_PER_ACCOUNT` in [environment]
+/// (GH40-AC1). The server writes its `link_count` and `link_quota_refused`
+/// lines to [quotaLog], standard output by default. It writes the
+/// `link_count` lines at start and then once each [linkCountInterval]
+/// (GH40-AC14).
+///
 /// The web app comes from the directory in `ATODE_WEB_DIR`, by default `web`
 /// in the working directory (M10-AC16).
 Future<Serverpod> startServer(
@@ -44,9 +52,15 @@ Future<Serverpod> startServer(
   GitHubSignInConfig Function(Uri publicOrigin)? signInConfig,
   void Function(String message)? signInWarning,
   void Function(String line)? guardLog,
+  void Function(String line)? quotaLog,
 }) async {
   final env = environment ?? Platform.environment;
-  final (:pod, :legacyToken, :owner) = _build(args, env, guardLog: guardLog);
+  final (:pod, :legacyToken, :owner) = _build(
+    args,
+    env,
+    guardLog: guardLog,
+    quotaLog: quotaLog,
+  );
   // Read the settings now, so a bad one stops the server at start.
   readSignInConfig(
     pod.getPassword,
@@ -79,14 +93,40 @@ Future<Serverpod> startServer(
   } finally {
     await session.close();
   }
+  await _logLinkCounts(pod);
+  Timer.periodic(linkCountInterval, (_) => unawaited(_logLinkCounts(pod)));
   return pod;
+}
+
+/// How often the server writes the `link_count` lines (GH40-AC14).
+const linkCountInterval = Duration(hours: 24);
+
+/// Writes the `link_count` lines. A failure, such as a server that has
+/// stopped, writes one line to standard error and nothing more.
+Future<void> _logLinkCounts(Serverpod pod) async {
+  try {
+    final session = await pod.createSession(enableLogging: false);
+    try {
+      await logLinkCounts(session, LinkQuota.current);
+    } finally {
+      await session.close();
+    }
+  } on Object catch (error) {
+    stderr.writeln('WARNING Could not count the links: ${error.runtimeType}');
+  }
 }
 
 ({Serverpod pod, String? legacyToken, Owner? owner}) _build(
   List<String> args,
   Map<String, String> environment, {
   void Function(String line)? guardLog,
+  void Function(String line)? quotaLog,
 }) {
+  // Read the limit first, so a bad one stops the server at start.
+  LinkQuota.current = LinkQuota(
+    maxLinks: readMaxLinks(environment),
+    log: quotaLog,
+  );
   final guard = RequestGuard(
     GuardConfig.fromEnvironment(environment),
     log: guardLog,

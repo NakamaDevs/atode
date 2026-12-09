@@ -93,7 +93,9 @@ class EndpointLink extends _i1.EndpointRef {
   /// Saves [links] and returns one outcome for each, in request order.
   ///
   /// Throws [InvalidSaveRequest], and stores nothing, when there are more
-  /// than [maxSaveBatch] links or atode_core rejects one of them.
+  /// than [maxSaveBatch] links or atode_core rejects one of them. Throws
+  /// [LinkQuotaExceeded], and stores nothing, when the new links take the
+  /// account above its link limit (GH40-AC3).
   _i2.Future<List<_i7.SaveOutcome>> save(List<_i4.LinkData> links) =>
       caller.callServerEndpoint<List<_i7.SaveOutcome>>('link', 'save', {
         'links': links,
@@ -116,7 +118,10 @@ class EndpointLink extends _i1.EndpointRef {
   /// each, in request order (M11-AC5 to M11-AC9).
   ///
   /// Throws [InvalidUpdateRequest], and changes nothing, when there are
-  /// more than [maxUpdateBatch] states or one of them is not valid.
+  /// more than [maxUpdateBatch] states or one of them is not valid. Throws
+  /// [LinkQuotaExceeded], and changes nothing, when the states add more
+  /// live links than they delete and the account is then above its link
+  /// limit (GH40-AC8).
   _i2.Future<List<_i9.LinkStateData>> update(List<_i9.LinkStateData> states) =>
       caller.callServerEndpoint<List<_i9.LinkStateData>>('link', 'update', {
         'states': states,
