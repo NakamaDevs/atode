@@ -3,6 +3,11 @@
 Atode (後で, "later") is a read-later app. It replaces Pocket and GoodLinks.
 You capture a link, and you read it later on any device.
 
+[![The Atode architecture map](docs/images/architecture-map.png)](https://www.celesketch.com/p/e76zdv232fptivur7a2d2d6c61a6704e)
+
+Select the image to open the 3D map. [docs/architecture.md](docs/architecture.md)
+describes each part and has flow diagrams for a save, a sync, and a sign-in.
+
 ## Plan
 
 - Capture: a Chrome extension first, then the share sheet on iOS and Android.
