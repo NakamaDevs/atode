@@ -1,0 +1,177 @@
+/// The list of the screenshot gallery (GH-46): one entry for each image in
+/// `docs/screenshots/`. `mise run screenshots` captures every entry, and
+/// `test/screenshots_test.dart` fails when the files and the list differ.
+library;
+
+/// A UI surface and the width of its images in CSS pixels.
+enum Surface {
+  popup('Chrome extension: popup', 360),
+  options('Chrome extension: options page', 800),
+  web('Web app', 1000);
+
+  const Surface(this.title, this.width);
+
+  final String title;
+  final int width;
+}
+
+/// The device scale factor of every image.
+const scale = 2;
+
+/// One image of the gallery.
+final class Shot {
+  const Shot(
+    this.file,
+    this.surface,
+    this.shows, {
+    this.allowedHosts = const {},
+  });
+
+  /// The file name in `docs/screenshots/`.
+  final String file;
+
+  final Surface surface;
+
+  /// One sentence that says what the image shows.
+  final String shows;
+
+  /// Hosts that this image may show although they are not placeholders.
+  final Set<String> allowedHosts;
+}
+
+const shots = [
+  Shot(
+    'extension-popup-empty.png',
+    Surface.popup,
+    'The popup after install: no links, and sync is off',
+  ),
+  Shot(
+    'extension-popup-links.png',
+    Surface.popup,
+    'The popup with links, one of them read, after a good sync',
+  ),
+  Shot(
+    'extension-popup-sync-waits.png',
+    Surface.popup,
+    'The popup while sync waits after "too many requests" (429)',
+  ),
+  Shot(
+    'extension-popup-account-full.png',
+    Surface.popup,
+    'The popup when the account on the server is full',
+  ),
+  Shot(
+    'extension-options-first-run.png',
+    Surface.options,
+    'The options page before setup, with the default server',
+    // The options page suggests the public Atode server (GH31-AC7).
+    allowedHosts: {'atode.nakamadevs.com'},
+  ),
+  Shot(
+    'extension-options-token-refused.png',
+    Surface.options,
+    'The options page after the server refused the token',
+  ),
+  Shot(
+    'extension-options-connected.png',
+    Surface.options,
+    'The options page after a good connection',
+  ),
+  Shot('web-signed-out-light.png', Surface.web, 'The web app with no session'),
+  Shot(
+    'web-signed-out-dark.png',
+    Surface.web,
+    'The web app with no session, in the dark color scheme',
+  ),
+  Shot(
+    'web-not-invited-light.png',
+    Surface.web,
+    'The web app after a GitHub account that is not invited tried to sign in',
+  ),
+  Shot(
+    'web-signed-in-light.png',
+    Surface.web,
+    'The web app with devices and saved links, one device revoked',
+  ),
+  Shot(
+    'web-signed-in-dark.png',
+    Surface.web,
+    'The web app with devices and saved links, in the dark color scheme',
+  ),
+  Shot(
+    'web-add-device-light.png',
+    Surface.web,
+    'The token of a new device, shown once (a placeholder token)',
+  ),
+  Shot(
+    'web-add-device-dark.png',
+    Surface.web,
+    'The token of a new device, in the dark color scheme',
+  ),
+  Shot(
+    'web-revoke-confirm-light.png',
+    Surface.web,
+    'The confirmation before a device is revoked',
+  ),
+  Shot(
+    'web-error-light.png',
+    Surface.web,
+    'The message for a new device with no name',
+  ),
+];
+
+/// The entry for [file]. Throws [ArgumentError] for a file that is not in
+/// the list, so the capture cannot write an image that the list lacks.
+Shot shotFor(String file) => shots.firstWhere(
+  (shot) => shot.file == file,
+  orElse: () => throw ArgumentError.value(file, 'file', 'is not in the list'),
+);
+
+const _madeFromStart = '<!-- made-from:start -->';
+const _madeFromEnd = '<!-- made-from:end -->';
+
+/// The "Made from" block of a gallery [page]: the lines between its two
+/// markers. Throws [FormatException] when the page has no block.
+String madeFromOf(String page) {
+  final start = page.indexOf('$_madeFromStart\n');
+  final end = page.indexOf('\n$_madeFromEnd');
+  if (start < 0 || end < start) {
+    throw const FormatException('The gallery page has no "Made from" block.');
+  }
+  return page.substring(start + _madeFromStart.length + 1, end);
+}
+
+/// `docs/screenshots/README.md`. [madeFrom] names the commit and the
+/// versions of the capture; all other lines come from [shots].
+String galleryPage({required String madeFrom}) {
+  final out = StringBuffer('''
+# Screenshots
+
+Each image here is made by `mise run screenshots`. Do not edit an image or
+this page by hand. The list is `e2e/lib/screenshot_list.dart`.
+
+The data is synthetic. The account is `demo`, the links are on `example.com`,
+`example.org`, and `example.net`, and the server is a local one with a new
+database. The capture changes two values in the page before it takes an
+image: the server URL of the options page becomes
+`https://atode.example.com/`, and the token of a new device becomes a
+placeholder. `visible-text.txt` records the text of each image, and
+`mise run verify` scans it.
+
+$_madeFromStart
+$madeFrom
+$_madeFromEnd
+
+Each image has a fixed width and a device scale factor of $scale. The
+extension has one color scheme. The web app follows the color scheme of the
+system, so its main states have a light and a dark image.
+''');
+  for (final surface in Surface.values) {
+    out.write('\n## ${surface.title}\n\nWidth: ${surface.width} CSS pixels.\n');
+    for (final shot in shots.where((shot) => shot.surface == surface)) {
+      out.write('\n### `${shot.file}`\n\n![${shot.shows}](${shot.file})\n');
+      out.write('\n${shot.shows}.\n');
+    }
+  }
+  return '$out';
+}

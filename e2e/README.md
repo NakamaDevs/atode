@@ -54,3 +54,11 @@ the run saved, under `http://127.0.0.1:<page port>/`. The output goes to
 `build/evidence/e2e-deployed-output.txt`, with the token redacted. The run
 still needs the local Chrome and Docker, like `mise run e2e`. See
 [the deployment guide](../docs/deployment.md).
+
+`mise run screenshots` makes the screenshot gallery in `docs/screenshots/`
+(#46). It runs `capture/screenshots_test.dart`, which is not a check: it
+drives the extension and the web app through each state of
+`lib/screenshot_list.dart`, against a local server with synthetic data, and
+takes an image of each. It refuses a page whose text names a host that is not
+a placeholder, a token, or an IP address. It never uses a deployed server.
+Read each image before you commit it.

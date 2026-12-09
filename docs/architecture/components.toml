@@ -1,0 +1,147 @@
+# What scripts/readme_overview.py needs in addition to the map (GH-46).
+# Written by hand. `mise run readme:overview` writes the README from it.
+#
+# celesketch-map.json is the public Celesketch document of the map. It is
+# not edited here: the map is the owner's to edit in Celesketch.
+
+[map]
+page = "https://www.celesketch.com/p/e76zdv232fptivur7a2d2d6c61a6704e"
+fetched = "2026-12-09"
+revision = 15
+
+# One entry for each component of the map, by slug: the file or directory
+# that holds it, and what it is.
+
+[components.chrome-extension]
+file = "apps/chrome_extension"
+what = "Saves a link, keeps it in `chrome.storage`, and syncs it with the server"
+
+[components.web-app]
+file = "apps/web"
+what = "Shows the newest links of an account and manages its devices and tokens"
+
+[components.exe-proxy]
+file = "docs/deployment.md"
+what = "The HTTPS proxy of the exe.dev VM. It forwards each request to port 8080 of the server"
+
+[components.atode-server]
+file = "packages/atode_server"
+what = "A Serverpod server. It serves the API and the web app files on one port"
+
+[components.postgres]
+file = "deploy/compose.yaml"
+what = "Holds the links, accounts, clients, token hashes, and web sessions"
+
+[components.github-oauth]
+file = "docs/runbooks/github-oauth-app.md"
+what = "The GitHub OAuth App that confirms who signs in"
+
+[components.request-guard]
+file = "packages/atode_server/lib/src/guard/guard_middleware.dart"
+what = "Rate limits, the limit of failed authentications, and the bot score, before any handler"
+
+[components.api-token-auth]
+file = "packages/atode_server/lib/server.dart"
+what = "The authentication handler. It finds the account and the client of an API token by the hash of the token"
+
+[components.web-files]
+file = "packages/atode_server/lib/src/web/web_files.dart"
+what = "Serves the built web app from memory, with a Content-Security-Policy"
+
+[components.github-sign-in]
+file = "packages/atode_server/lib/src/auth/github_sign_in.dart"
+what = "The `/auth/github` routes: the OAuth redirect, the code exchange, and the session cookie"
+
+[components.link-endpoint]
+file = "packages/atode_server/lib/src/links/link_endpoint.dart"
+what = "Saves, changes, and deletes links, and gives the change feed of the account of the token"
+
+[components.account-endpoint]
+file = "packages/atode_server/lib/src/accounts/account_endpoint.dart"
+what = "The calls of the web app, with the session cookie: the account, its clients, and its newest links"
+
+[components.link-store]
+file = "packages/atode_server/lib/src/links/postgres_link_store.dart"
+what = "Reads and writes the link states of one account in Postgres"
+
+[components.link-merge]
+file = "packages/atode_sync/lib/src/link_state.dart"
+what = "Merges two states of a link by the time of each field, so every client gets the same result"
+
+[components.accounts]
+file = "packages/atode_server/lib/src/accounts/accounts.dart"
+what = "Accounts, clients, and API tokens. `web_sessions.dart` next to it holds the web sessions"
+
+[components.ext-popup]
+file = "apps/chrome_extension/lib/src/popup_view.dart"
+what = "The toolbar popup: it saves the tab, lists the links, and shows the sync status"
+
+[components.ext-options]
+file = "apps/chrome_extension/lib/src/options_view.dart"
+what = "The options page: the server URL and the API token"
+
+[components.ext-commands]
+file = "apps/chrome_extension/lib/src/worker_commands.dart"
+what = "Handles the messages that the popup and the options page send to the service worker"
+
+[components.ext-saver]
+file = "apps/chrome_extension/lib/src/link_saver.dart"
+what = "Turns a tab or a context-menu click into a saved link"
+
+[components.ext-syncer]
+file = "apps/chrome_extension/lib/src/link_syncer.dart"
+what = "Sends the local changes to the server and pulls the changes of other clients"
+
+[components.ext-settings]
+file = "apps/chrome_extension/lib/src/settings_commands.dart"
+what = "Stores the sync settings and checks the server, for the options page"
+
+[components.ext-normalizer]
+file = "packages/atode_core/lib/src/normalize_url.dart"
+what = "Gives one form to each URL, so the same page is one link"
+
+[components.ext-storage]
+file = "apps/chrome_extension/lib/src/chrome_storage_link_store.dart"
+what = "The links, the sync state, and the settings in `chrome.storage.local`"
+
+[components.ext-backend]
+file = "packages/atode_client/lib/src/serverpod_sync_backend.dart"
+what = "The sync calls on the `link` endpoint of the server, through the generated client"
+
+[components.web-view]
+file = "apps/web/lib/src/app_view.dart"
+what = "The Jaspr view. It holds no logic: every action goes to the controller"
+
+[components.web-controller]
+file = "apps/web/lib/src/app_controller.dart"
+what = "The state and the actions of the web app"
+
+[components.web-account-api]
+file = "apps/web/lib/src/account_api.dart"
+what = "The calls of the account endpoint that the web app makes"
+
+[components.web-client]
+file = "packages/atode_client/lib/src/protocol/client.dart"
+what = "The Serverpod client that `serverpod generate` writes"
+
+# What the code has and the map does not show yet, by level slug
+# (`overview` for the top level). The coordinator compared the map with
+# origin/main on 2026-12-09.
+
+[gaps]
+overview = [
+  "The server has two public names: `atode.nakamadevs.com`, and the old name, which stays for API calls ([#31](https://github.com/NakamaDevs/atode/issues/31)). The DNS is at Cloudflare, as DNS only.",
+  "Sign-in will move to WorkOS AuthKit ([#27](https://github.com/NakamaDevs/atode/issues/27), planned). The \"GitHub OAuth\" part will change then.",
+  "Not drawn: the tests, CI, the release scripts, and the planned clients (CLI [#34](https://github.com/NakamaDevs/atode/issues/34), MCP server [#29](https://github.com/NakamaDevs/atode/issues/29), Alfred workflow [#28](https://github.com/NakamaDevs/atode/issues/28), desktop app [#30](https://github.com/NakamaDevs/atode/issues/30), and mobile app).",
+]
+chrome-extension = [
+  "The link syncer waits after a `429` and spaces its calls ([#38](https://github.com/NakamaDevs/atode/issues/38)). The map does not show this.",
+]
+atode-server = [
+  "The link endpoint and the link store refuse a new link when the account is at its link limit ([#40](https://github.com/NakamaDevs/atode/issues/40)). The map does not show this.",
+]
+
+# A note under the image of a level, by level slug.
+
+[image_notes]
+atode-server = "The pointer in the middle of the image is the mouse pointer of the capture. It is not a part of the map."

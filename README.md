@@ -3,10 +3,233 @@
 Atode (後で, "later") is a read-later app. It replaces Pocket and GoodLinks.
 You capture a link, and you read it later on any device.
 
+> **Work in progress.** Atode is an early draft. The rule is "make it work,
+> then make it look good". The screens below work, and they are plain.
+
+## Screenshots
+
+<!-- generated:screenshots:start -->
+These images show the Chrome extension 0.5.0 and the web app
+0.1.1, with the server 0.6.1. A script makes them from synthetic data:
+the account, the links, and the token are not real.
+[The gallery](docs/screenshots/README.md) has every screen and state.
+
+![The popup of the Chrome extension, with saved links](docs/screenshots/extension-popup-links.png)
+
+The popup of the Chrome extension, with saved links. Chrome extension 0.5.0.
+
+![The options page of the Chrome extension, connected to a server](docs/screenshots/extension-options-connected.png)
+
+The options page of the Chrome extension, connected to a server. Chrome extension 0.5.0.
+
+![The web app, with the devices and the saved links of an account](docs/screenshots/web-signed-in-light.png)
+
+The web app, with the devices and the saved links of an account. Web app 0.1.1.
+
+![The web app in the dark color scheme, with the token of a new device (a placeholder)](docs/screenshots/web-add-device-dark.png)
+
+The web app in the dark color scheme, with the token of a new device (a placeholder). Web app 0.1.1.
+<!-- generated:screenshots:end -->
+
+## Architecture
+
+<!-- generated:architecture:start -->
 [![The Atode architecture map](docs/images/architecture-map.png)](https://www.celesketch.com/p/e76zdv232fptivur7a2d2d6c61a6704e)
 
-Select the image to open the 3D map. [docs/architecture.md](docs/architecture.md)
-describes each part and has flow diagrams for a save, a sync, and a sign-in.
+Select the image to open the [3D map](https://www.celesketch.com/p/e76zdv232fptivur7a2d2d6c61a6704e) in Celesketch. The viewer shows the
+name of a part only when the pointer is on it. So each level below has an
+image of the map and a flowchart with every name.
+
+The flowcharts come from `docs/architecture/celesketch-map.json`, revision 15 of the map,
+fetched on 2026-12-09. `mise run readme:overview` writes them again. The
+images are copies from the same day. They do not change when the map changes.
+[docs/architecture.md](docs/architecture.md) has sequence diagrams for a save,
+a sync, and a sign-in.
+
+### Overview
+
+```mermaid
+flowchart LR
+    chrome_extension["Chrome extension"]
+    web_app["Web app"]
+    exe_proxy["exe.dev proxy"]
+    atode_server["Atode server"]
+    postgres["Postgres"]
+    github_oauth["GitHub OAuth"]
+    chrome_extension -->|"link sync"| exe_proxy
+    web_app -->|"account calls + cookie"| exe_proxy
+    exe_proxy -->|"HTTP :8080"| atode_server
+    atode_server -->|"links SQL"| postgres
+    atode_server -->|"OAuth code exchange"| github_oauth
+    atode_server -->|"accounts SQL"| postgres
+    web_app -->|"GitHub sign-in redirect"| exe_proxy
+```
+
+- **Chrome extension** (`apps/chrome_extension`): Saves a link, keeps it in `chrome.storage`, and syncs it with the server.
+- **Web app** (`apps/web`): Shows the newest links of an account and manages its devices and tokens.
+- **exe.dev proxy** (`docs/deployment.md`): The HTTPS proxy of the exe.dev VM. It forwards each request to port 8080 of the server.
+- **Atode server** (`packages/atode_server`): A Serverpod server. It serves the API and the web app files on one port.
+- **Postgres** (`deploy/compose.yaml`): Holds the links, accounts, clients, token hashes, and web sessions.
+- **GitHub OAuth** (`docs/runbooks/github-oauth-app.md`): The GitHub OAuth App that confirms who signs in.
+
+The code has more than the map shows:
+
+- The server has two public names: `atode.nakamadevs.com`, and the old name, which stays for API calls ([#31](https://github.com/NakamaDevs/atode/issues/31)). The DNS is at Cloudflare, as DNS only.
+- Sign-in will move to WorkOS AuthKit ([#27](https://github.com/NakamaDevs/atode/issues/27), planned). The "GitHub OAuth" part will change then.
+- Not drawn: the tests, CI, the release scripts, and the planned clients (CLI [#34](https://github.com/NakamaDevs/atode/issues/34), MCP server [#29](https://github.com/NakamaDevs/atode/issues/29), Alfred workflow [#28](https://github.com/NakamaDevs/atode/issues/28), desktop app [#30](https://github.com/NakamaDevs/atode/issues/30), and mobile app).
+
+### Chrome extension
+
+![The Chrome extension level of the map](docs/images/architecture/level-chrome-extension.png)
+
+```mermaid
+flowchart LR
+    subgraph chrome_extension["Chrome extension"]
+        ext_popup["Popup"]
+        ext_options["Options page"]
+        ext_commands["Worker commands"]
+        ext_saver["Link saver"]
+        ext_syncer["Link syncer"]
+        ext_settings["Settings commands"]
+        ext_normalizer["URL normalizer"]
+        ext_storage["chrome.storage"]
+        ext_backend["Serverpod sync backend"]
+    end
+    exe_proxy["exe.dev proxy"]
+    ext_backend -->|"link sync"| exe_proxy
+    ext_popup -->|"save, mark, sync"| ext_commands
+    ext_options -->|"server URL, token"| ext_commands
+    ext_commands -->|"save tab"| ext_saver
+    ext_commands -->|"changes, sync request"| ext_syncer
+    ext_commands -->|"settings"| ext_settings
+    ext_saver -->|"link created"| ext_syncer
+    ext_settings -->|"settings changed"| ext_syncer
+    ext_saver -->|"URL"| ext_normalizer
+    ext_saver -->|"new link"| ext_storage
+    ext_syncer <-->|"links, sync state"| ext_storage
+    ext_syncer <-->|"push, pull"| ext_backend
+    ext_settings -->|"sync settings"| ext_storage
+```
+
+- **Popup** (`apps/chrome_extension/lib/src/popup_view.dart`): The toolbar popup: it saves the tab, lists the links, and shows the sync status.
+- **Options page** (`apps/chrome_extension/lib/src/options_view.dart`): The options page: the server URL and the API token.
+- **Worker commands** (`apps/chrome_extension/lib/src/worker_commands.dart`): Handles the messages that the popup and the options page send to the service worker.
+- **Link saver** (`apps/chrome_extension/lib/src/link_saver.dart`): Turns a tab or a context-menu click into a saved link.
+- **Link syncer** (`apps/chrome_extension/lib/src/link_syncer.dart`): Sends the local changes to the server and pulls the changes of other clients.
+- **Settings commands** (`apps/chrome_extension/lib/src/settings_commands.dart`): Stores the sync settings and checks the server, for the options page.
+- **URL normalizer** (`packages/atode_core/lib/src/normalize_url.dart`): Gives one form to each URL, so the same page is one link.
+- **chrome.storage** (`apps/chrome_extension/lib/src/chrome_storage_link_store.dart`): The links, the sync state, and the settings in `chrome.storage.local`.
+- **Serverpod sync backend** (`packages/atode_client/lib/src/serverpod_sync_backend.dart`): The sync calls on the `link` endpoint of the server, through the generated client.
+
+The code has more than the map shows:
+
+- The link syncer waits after a `429` and spaces its calls ([#38](https://github.com/NakamaDevs/atode/issues/38)). The map does not show this.
+
+### Web app
+
+![The Web app level of the map](docs/images/architecture/level-web-app.png)
+
+```mermaid
+flowchart LR
+    subgraph web_app["Web app"]
+        web_view["Jaspr app view"]
+        web_controller["App controller"]
+        web_account_api["Account API"]
+        web_client["Serverpod client"]
+    end
+    exe_proxy["exe.dev proxy"]
+    web_client -->|"account calls + cookie"| exe_proxy
+    web_view -->|"user actions"| web_controller
+    web_controller <-->|"clients, tokens, links"| web_account_api
+    web_account_api -->|"account calls"| web_client
+    web_view -->|"GitHub sign-in redirect"| exe_proxy
+```
+
+- **Jaspr app view** (`apps/web/lib/src/app_view.dart`): The Jaspr view. It holds no logic: every action goes to the controller.
+- **App controller** (`apps/web/lib/src/app_controller.dart`): The state and the actions of the web app.
+- **Account API** (`apps/web/lib/src/account_api.dart`): The calls of the account endpoint that the web app makes.
+- **Serverpod client** (`packages/atode_client/lib/src/protocol/client.dart`): The Serverpod client that `serverpod generate` writes.
+
+### Atode server
+
+![The Atode server level of the map](docs/images/architecture/level-atode-server.png)
+
+The pointer in the middle of the image is the mouse pointer of the capture. It is not a part of the map.
+
+```mermaid
+flowchart LR
+    subgraph atode_server["Atode server"]
+        request_guard["Request guard"]
+        api_token_auth["API token auth"]
+        web_files["Web app files"]
+        github_sign_in["GitHub sign-in"]
+        link_endpoint["Link endpoint"]
+        account_endpoint["Account endpoint"]
+        link_store["Postgres link store"]
+        link_merge["Link state merge"]
+        accounts["Accounts + sessions"]
+    end
+    exe_proxy["exe.dev proxy"]
+    postgres["Postgres"]
+    github_oauth["GitHub OAuth"]
+    exe_proxy -->|"HTTP :8080"| request_guard
+    link_store -->|"links SQL"| postgres
+    github_sign_in -->|"OAuth code exchange"| github_oauth
+    request_guard -->|"API calls"| api_token_auth
+    request_guard -->|"static GET"| web_files
+    request_guard -->|"/auth/github"| github_sign_in
+    api_token_auth -->|"account + client id"| link_endpoint
+    request_guard -->|"cookie calls"| account_endpoint
+    link_endpoint -->|"save, merge, feed"| link_store
+    link_store <-->|"link states"| link_merge
+    account_endpoint -->|"clients, tokens"| accounts
+    github_sign_in -->|"account + session"| accounts
+    api_token_auth -->|"token lookup"| accounts
+    account_endpoint -->|"recent links"| link_store
+    accounts -->|"accounts SQL"| postgres
+```
+
+- **Request guard** (`packages/atode_server/lib/src/guard/guard_middleware.dart`): Rate limits, the limit of failed authentications, and the bot score, before any handler.
+- **API token auth** (`packages/atode_server/lib/server.dart`): The authentication handler. It finds the account and the client of an API token by the hash of the token.
+- **Web app files** (`packages/atode_server/lib/src/web/web_files.dart`): Serves the built web app from memory, with a Content-Security-Policy.
+- **GitHub sign-in** (`packages/atode_server/lib/src/auth/github_sign_in.dart`): The `/auth/github` routes: the OAuth redirect, the code exchange, and the session cookie.
+- **Link endpoint** (`packages/atode_server/lib/src/links/link_endpoint.dart`): Saves, changes, and deletes links, and gives the change feed of the account of the token.
+- **Account endpoint** (`packages/atode_server/lib/src/accounts/account_endpoint.dart`): The calls of the web app, with the session cookie: the account, its clients, and its newest links.
+- **Postgres link store** (`packages/atode_server/lib/src/links/postgres_link_store.dart`): Reads and writes the link states of one account in Postgres.
+- **Link state merge** (`packages/atode_sync/lib/src/link_state.dart`): Merges two states of a link by the time of each field, so every client gets the same result.
+- **Accounts + sessions** (`packages/atode_server/lib/src/accounts/accounts.dart`): Accounts, clients, and API tokens. `web_sessions.dart` next to it holds the web sessions.
+
+The code has more than the map shows:
+
+- The link endpoint and the link store refuse a new link when the account is at its link limit ([#40](https://github.com/NakamaDevs/atode/issues/40)). The map does not show this.
+<!-- generated:architecture:end -->
+
+## Stack and versions
+
+<!-- generated:stack:start -->
+Everything is Dart. `mise run readme:overview` reads each version from the
+file in the last column, and `mise run verify` fails when this table is not
+current.
+
+| Part | Technology | Version | Source |
+|---|---|---|---|
+| All code | Dart SDK | 3.14.1 | `mise.toml` |
+| Chrome extension | Chrome Manifest | V3, Chrome 120 or later | `apps/chrome_extension/web/manifest.json` |
+| Chrome extension and web app | [Jaspr](https://pub.dev/packages/jaspr), compiled with dart2js | 0.23.5 | `pubspec.lock` |
+| Server | [Serverpod](https://pub.dev/packages/serverpod) | 3.4.13 | `pubspec.lock` |
+| Clients | [serverpod_client](https://pub.dev/packages/serverpod_client) | 3.4.13 | `pubspec.lock` |
+| Database, deployed | Postgres image | `cgr.dev/chainguard/postgres@sha256:fb82fd849d46` | `deploy/compose.yaml` |
+| Database, local and tests | Postgres image | `postgres:17.12-alpine@sha256:f9cf3e1f0066` | `scripts/server-db-up.sh` |
+| Server image | Base image | `cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956` | `deploy/Dockerfile` |
+| E2E checks | [puppeteer](https://pub.dev/packages/puppeteer) with the local Google Chrome | 3.29.0 | `pubspec.lock` |
+
+An image that is pinned by digest shows the first 12 characters of the digest.
+The deployed Postgres image has no version tag in the repository. The
+extension calls `chrome.*` through its own `dart:js_interop` bindings, not
+through the `chrome_extension` package. Flutter and Node are not in the
+repository: the Flutter apps are planned, and Node comes only if Aspire
+lands ([#35](https://github.com/NakamaDevs/atode/issues/35)).
+<!-- generated:stack:end -->
 
 ## Plan
 
@@ -32,3 +255,7 @@ Run `mise run git-hooks:install` once, then `mise run verify` before you push.
 `mise run dev` starts Postgres, the server, and the web app on your machine,
 with one dashboard for their logs. [docs/development.md](docs/development.md)
 says how to use it.
+
+`mise run screenshots` makes the screenshots again, and
+`mise run readme:overview` writes the generated parts of this page: the
+screenshots, the architecture, and the stack.

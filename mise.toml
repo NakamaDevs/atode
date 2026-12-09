@@ -105,6 +105,14 @@ run = "python scripts/acceptance_desktop_sync.py"
 description = "Build the extension and run the local E2E checks (not in verify or CI)"
 run = "scripts/e2e.sh"
 
+[tasks.screenshots]
+description = "Make the screenshot gallery in docs/screenshots/ again from synthetic data (not in verify or CI; #46)"
+run = "scripts/screenshots.sh"
+
+[tasks."readme:overview"]
+description = "Write the generated blocks of README.md: screenshots, architecture, and stack (#46)"
+run = "python scripts/readme_overview.py"
+
 [tasks."dart:test"]
 description = "Run the tests of every workspace member on the platforms of its dart_test.yaml, with a time limit"
 run = "python scripts/dart_test_all.py"
