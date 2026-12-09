@@ -1,5 +1,6 @@
 #!/bin/sh
-# Smoke-check the deployed Atode server (M7-AC9, M7-AC10, M8-AC20).
+# Smoke-check the deployed Atode server (M7-AC9, M7-AC10, M8-AC20,
+# GH13-AC1, GH13-AC2).
 #
 # Calls the public API: `list` with no token, a wrong token, and an unknown
 # atode_ token must be refused (401); /auth/github/start must redirect to
@@ -11,6 +12,7 @@
 # afterwards, so it does not reach the owner's extension. A client that
 # syncs during the run can still get it.
 #
+# It checks that `ssh exe.dev share show` marks only port 8080 public.
 # Last, it checks that no file in the evidence directory holds the token.
 # The output goes to stdout and to <evidence>/smoke-output.txt.
 #
@@ -137,6 +139,33 @@ if [ -n "$ATODE_LEGACY_URL" ]; then
   else
     check no "the old name answered sign-in with ${old%% *}, not 308 to $url"
   fi
+fi
+
+# GH13-AC1, GH13-AC2: exe.dev may mark one port public, and it must be
+# 8080. Every other port, the admin port 8090 too, stays behind the exe.dev
+# login. A port is public when its "Mode:" line, or its own "Port:" line,
+# says PUBLIC. The output goes to <evidence>/share-show-output.txt.
+vm=${host%%.*}
+# shellcheck disable=SC2029 # the VM name is expanded here on purpose.
+if ssh exe.dev share show "$vm" >"$evidence/share-show-output.txt"; then
+  public=$(awk '
+    /^[[:space:]]*Port:/ { port = $2; if ($0 ~ /PUBLIC/) print port; next }
+    /^[[:space:]]*Mode:/ && /PUBLIC/ && port != "" { print port }
+  ' "$evidence/share-show-output.txt" | sort -u)
+  only=yes
+  for port in $public; do
+    if [ "$port" != 8080 ]; then
+      check no "share show marks port $port public"
+      only=no
+    fi
+  done
+  if ! printf '%s\n' "$public" | grep -qx 8080; then
+    check no "share show does not mark port 8080 public"
+  elif [ "$only" = yes ]; then
+    check yes "share show marks only port 8080 public"
+  fi
+else
+  check no "ssh exe.dev share show $vm failed"
 fi
 
 # Remove the smoke link. The pattern holds only the fixed smoke prefix.

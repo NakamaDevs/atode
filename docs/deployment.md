@@ -161,7 +161,6 @@ mise run smoke          # build/evidence/smoke-output.txt
 mise run e2e:deployed   # build/evidence/e2e-deployed-output.txt
 mise run e2e:rate-limit:deployed  # build/evidence/rate-limit-deployed-output.txt
 mise run e2e:link-quota:deployed  # build/evidence/link-quota-deployed-output.txt
-ssh exe.dev share show atode-hdd
 ```
 
 - `mise run smoke` checks that `list` with no token, a wrong token, and an
@@ -170,6 +169,9 @@ ssh exe.dev share show atode-hdd
   Content-Security-Policy, and that `/auth/github/start` redirects to GitHub, or
   answers 503 before `github-oauth.env` exists. It deletes its
   smoke link (`https://atode-smoke.example/<time>`) from the database after.
+  It runs `ssh exe.dev share show atode-hdd`, writes the output to
+  `build/evidence/share-show-output.txt`, and fails when a port other than
+  8080 is public, or when 8080 is not public (GH13-AC1, GH13-AC2).
 - `mise run e2e:deployed` runs the M5 E2E against the deployed server. For the
   offline check, it stops and starts the `server` service, so the API is down
   for a few seconds. It deletes the links it saved
@@ -193,6 +195,8 @@ ssh exe.dev share show atode-hdd
 - Smoke and the deployed E2E fail when a file in `build/evidence/` holds the token. The E2E output
   passes through `scripts/redact.sh` before it is written or shown.
 - `share show` must show port 8080, `PUBLIC`, and no users, links, or teams.
+  Smoke checks the ports. Read the users, links, and teams in
+  `share-show-output.txt` yourself.
 
 Smoke and E2E links can reach a client that syncs while the check runs. The
 cleanup removes them only from the server.

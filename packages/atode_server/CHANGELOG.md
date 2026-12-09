@@ -10,6 +10,12 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- `mise run smoke` runs `ssh exe.dev share show atode-hdd`, writes
+  `share-show-output.txt` to the evidence directory, and fails when a port
+  other than 8080 is public, or when 8080 is not public (#13).
+
 ## [0.7.0] - 2026-12-10
 
 ### Added

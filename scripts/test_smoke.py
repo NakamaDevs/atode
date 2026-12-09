@@ -91,8 +91,22 @@ FAKE_SSH = r"""#!/bin/sh
 echo "ssh $*" >>"$FAKE_LOG"
 case $* in
   *atode/shared/api-token*) echo "$FAKE_TOKEN" ;;
+  "exe.dev share show atode-hdd")
+    if [ -n "${FAKE_SHARE_FAILS:-}" ]; then exit 255; fi
+    printf '%s\n' "${FAKE_SHARE-$SHARE_DEFAULT}" ;;
 esac
 exit 0
+"""
+
+# The format that `ssh exe.dev share show atode-hdd` printed for server-v0.5.0.
+SHARE_ONE_PORT = """
+Sharing for VM 'atode-hdd'
+URL: https://atode-hdd.exe.xyz/
+Port: 8080
+Mode: PUBLIC - Anyone can access this VM without authentication
+
+Note: This VM is publicly accessible. Individual shares are not needed.
+To make it private, use: share set-private atode-hdd
 """
 
 
@@ -123,10 +137,49 @@ class SmokeTest(unittest.TestCase):
                 "FAKE_TOKEN": TOKEN,
                 "FAKE_LOG": str(self.log),
                 "FAKE_STATE": str(self.state),
+                "SHARE_DEFAULT": SHARE_ONE_PORT,
                 **env,
             },
             capture_output=True, text=True, check=False, timeout=60,
         )
+
+    def test_GH13_AC1_only_port_8080_is_public(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn("PASS share show marks only port 8080 public", output)
+        self.assertIn("ssh exe.dev share show atode-hdd", self.log.read_text())
+        self.assertEqual(
+            (self.evidence / "share-show-output.txt").read_text().strip(),
+            SHARE_ONE_PORT.strip(),
+        )
+
+    def test_GH13_AC2_fails_when_port_8090_is_public(self) -> None:
+        share = SHARE_ONE_PORT.replace(
+            "\nNote:", "Port: 8090\nMode: PUBLIC - Anyone can access\n\nNote:")
+        result = self.smoke(FAKE_SHARE=share)
+        self.assertEqual(result.returncode, 1)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn("FAIL share show marks port 8090 public", output)
+
+    def test_GH13_AC2_fails_when_another_port_is_public(self) -> None:
+        result = self.smoke(FAKE_SHARE=SHARE_ONE_PORT.replace("Port: 8080", "Port: 3000"))
+        self.assertEqual(result.returncode, 1)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn("FAIL share show marks port 3000 public", output)
+        self.assertIn("FAIL share show does not mark port 8080 public", output)
+
+    def test_GH13_AC2_fails_when_share_show_names_no_port(self) -> None:
+        result = self.smoke(FAKE_SHARE="Sharing for VM 'atode-hdd'\nsomething new")
+        self.assertEqual(result.returncode, 1)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn("FAIL share show does not mark port 8080 public", output)
+
+    def test_GH13_AC2_fails_when_share_show_fails(self) -> None:
+        result = self.smoke(FAKE_SHARE_FAILS="1")
+        self.assertEqual(result.returncode, 1)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn("FAIL ssh exe.dev share show atode-hdd failed", output)
 
     def test_GH31_AC11_checks_the_old_name_too(self) -> None:
         result = self.smoke()
