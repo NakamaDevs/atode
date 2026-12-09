@@ -200,6 +200,32 @@ the link with no other event. Proof: local E2E in Chrome,
 `e2e/scenarios/gh38_backoff_test.dart`. Its `429` allows any origin, as the
 M9 guard's does; see Risks. The E2E covers a retry by timer, not by alarm.
 
+### Refused batches
+
+The owner chose option b of question 4 on 2026-12-09: the client finds and
+drops a state that the server refuses, and the rest of the queue syncs.
+
+**GH38-AC12.** Given pending changes where the server refuses one state
+with `InvalidUpdateRequest`, when the sync runs, then the client sends the
+queue in chunks of at most 100 states. When the server refuses a chunk, the
+client sends each half again, until it finds the one state that the server
+refuses. The server stores every other state, the refused change leaves the
+queue, the local link stays as it is, and the run ends with no error. A
+chunk of 100 with one refused state costs at most 14 more calls. Proof:
+unit test of `LinkSyncer` through `ServerpodSyncBackend` and a counting
+endpoint that refuses one URL.
+
+**GH38-AC13.** Given a sync that dropped refused changes, when the popup
+opens, then the status says "Synced at HH:MM. 1 link could not sync." (or
+"N links could not sync."). The count stays until the user changes or
+deletes that link, which queues it again, or until the server address
+changes. Proof: unit tests of `LinkSyncer` and `PopupController`.
+
+**GH38-AC14.** Given a split of a refused chunk, when a call of the split
+fails with a `429` or another error, then the client drops no change: it
+keeps the whole queue and backs off or shows the error, as GH38-AC7 says.
+Proof: unit test.
+
 ## End outputs
 
 - `scripts/proxy-post-probe.sh` with its unit test, and the
@@ -259,8 +285,17 @@ client's answer to a `429`, not the exe.dev proxy's real rate.
   header, the extension sees a network error: it keeps the queue and shows
   "Sync failed: could not reach the server.", but it does not back off. The
   probe (GH38-AC2) records the headers of the proxy's `429`.
+- **A dropped change does not reach the server.** After GH38-AC12 the
+  link stays only on this computer until the user changes it again. The
+  popup count (GH38-AC13) says so, so the loss is not silent.
 
 ## Open questions for the owner
+
+The owner answered every question on 2026-12-09 ("all recommended"; see
+the #38 comment of that day): 1a, 2 calls, 3 the owner runs the probe once
+with the next deploy, and 4b (GH38-AC12 to AC14). The agent run of
+2026-12-09 stays as evidence; the owner's run adds to it. The text below
+stays as the record.
 
 1. **Do you still want one combined call?** You asked for one call that
    carries saves, edits, and deletes. `link.update` can already carry all
@@ -289,8 +324,8 @@ client's answer to a `429`, not the exe.dev proxy's real rate.
    - b. The client splits a refused batch: on `InvalidUpdateRequest` it
      sends each half again until it finds the bad state, drops that change
      from the queue, keeps the local link, and shows "1 link could not
-     sync". No server change. A bad batch of 100 costs about 7 more POSTs,
-     only when it happens.
+     sync". No server change. A bad batch of 100 costs at most 14 more
+     POSTs, only when it happens (each split sends both halves).
    - c. Keep it as it is.
    - **Recommendation: b.** It removes the block with no new endpoint, in
      line with the recommendation for question 1, and the extra POSTs come

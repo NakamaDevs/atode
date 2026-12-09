@@ -8,6 +8,13 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- When the server refuses one change in a sync, the other changes still
+  sync. The extension finds the refused change, drops it from the queue, and
+  keeps the link here. The popup says "1 link could not sync". A new change
+  of that link tries again (#38).
+
 ## [0.5.0] - 2026-12-09
 
 ### Changed

@@ -179,9 +179,26 @@ final class CountingLink extends EndpointLink {
   final updates = <List<LinkStateData>>[];
   var changeCalls = 0;
 
+  /// URLs that the server refuses, as a newer atode_core could: a call that
+  /// holds one throws [InvalidUpdateRequest] and stores nothing (GH38-AC12).
+  final refuse = <String>{};
+
+  /// The states of the calls that the server stored.
+  final stored = <LinkStateData>[];
+
+  /// Thrown by call number [failAt], counted from 0 (GH38-AC14).
+  int? failAt;
+  Object? failure;
+
   @override
   Future<List<LinkStateData>> update(List<LinkStateData> states) async {
+    final call = updates.length;
     updates.add(states);
+    if (call == failAt) throw failure!;
+    if (states.any((s) => refuse.contains(s.link.url))) {
+      throw InvalidUpdateRequest(message: 'A state is not valid.');
+    }
+    stored.addAll(states);
     return states;
   }
 
@@ -1206,5 +1223,142 @@ void main() {
         expectBatchLimits();
       },
     );
+  });
+
+  group('GH38-AC12 to AC14: a refused state', () {
+    late Client client;
+    late CountingLink link;
+    late LinkSyncer splitting;
+
+    setUp(() async {
+      client = Client('http://localhost:8190/');
+      addTearDown(client.close);
+      link = CountingLink(client);
+      splitting = LinkSyncer(
+        store: store,
+        settings: SyncSettingsStore(area),
+        state: SyncStateStore(area),
+        open: (settings) => (backend: ServerpodSyncBackend(link), close: () {}),
+        clock: () => noon,
+        syncDelay: Duration.zero,
+      );
+      await configure();
+    });
+
+    Future<void> saveLinks(int count) async {
+      for (var i = 0; i < count; i++) {
+        await store.save(link_(i));
+      }
+    }
+
+    test('GH38-AC12: the other 99 states sync, and the refused change '
+        'leaves the queue', () async {
+      await saveLinks(100);
+      link.refuse.add(link_(37).url);
+      await splitting.requestSync();
+
+      expect(link.updates, hasLength(lessThanOrEqualTo(15)));
+      final stored = {for (final s in link.stored) s.link.url};
+      expect(stored, hasLength(99));
+      expect(stored, isNot(contains(link_(37).url)));
+      final s = await state();
+      expect(s.pending, isEmpty);
+      expect(s.changes, isEmpty);
+      expect(s.error, isNull);
+      expect(s.syncedAt, noon);
+      expect(s.unsynced, [link_(37).normalizedUrl]);
+      expect(await store.find(link_(37).normalizedUrl), isNotNull);
+    });
+
+    test('GH38-AC12: a refusal splits only its own chunk of 100', () async {
+      await saveLinks(250);
+      link.refuse.add(link_(37).url);
+      await splitting.requestSync();
+
+      expect(link.updates, hasLength(lessThanOrEqualTo(3 + 14)));
+      expect({for (final s in link.stored) s.link.url}, hasLength(249));
+      for (final call in link.updates) {
+        expect(call.length, lessThanOrEqualTo(100));
+      }
+    });
+
+    test('GH38-AC12: the next sync does not send the dropped change', () async {
+      await saveLinks(3);
+      link.refuse.add(link_(1).url);
+      await splitting.requestSync();
+      link.updates.clear();
+
+      await splitting.requestSync();
+
+      expect(link.updates, isEmpty);
+    });
+
+    test('GH38-AC13: the view counts the links that could not sync, until '
+        'the user changes one', () async {
+      await saveLinks(3);
+      link.refuse.addAll([link_(0).url, link_(2).url]);
+      await splitting.requestSync();
+      expect((await splitting.view()).unsynced, 2);
+
+      final before = link_(2);
+      final after = before.markRead(noon);
+      await store.update(after);
+      await splitting.recordChange(before, after, noon, sync: false);
+
+      expect((await splitting.view()).unsynced, 1);
+      expect((await state()).changes.keys, contains(before.normalizedUrl));
+    });
+
+    test('GH38-AC13: the list survives a worker restart', () async {
+      await saveLinks(2);
+      link.refuse.add(link_(1).url);
+      await splitting.requestSync();
+      final restarted = SyncState.fromJson(
+        jsonDecode(jsonEncode((await state()).toJson())),
+      );
+      expect(restarted.unsynced, [link_(1).normalizedUrl]);
+    });
+
+    test('GH38-AC13: a new server address clears the count', () async {
+      await saveLinks(2);
+      link.refuse.add(link_(0).url);
+      await splitting.requestSync();
+      expect((await state()).unsynced, hasLength(1));
+
+      link.refuse.clear();
+      await configure('http://localhost:8191');
+      await splitting.settingsChanged(await SyncSettingsStore(area).read());
+      await splitting.requestSync();
+
+      expect((await state()).unsynced, isEmpty);
+    });
+
+    test('GH38-AC14: a 429 during the split drops no change', () async {
+      await saveLinks(100);
+      link.refuse.add(link_(37).url);
+      link
+        ..failAt = 1
+        ..failure = ServerpodClientException('Too Many Requests', 429);
+      await splitting.requestSync();
+
+      final s = await state();
+      expect(s.pending, hasLength(100));
+      expect(s.unsynced, isEmpty);
+      expect(s.retryAt, isNotNull);
+    });
+
+    test('GH38-AC14: another error during the split drops no change', () async {
+      await saveLinks(100);
+      link.refuse.add(link_(37).url);
+      link
+        ..failAt = 2
+        ..failure = ServerpodClientException('Bad Gateway', 502);
+      await splitting.requestSync();
+
+      final s = await state();
+      expect(s.pending, hasLength(100));
+      expect(s.unsynced, isEmpty);
+      expect(s.error, 'the server answered with error 502');
+    });
   });
 }

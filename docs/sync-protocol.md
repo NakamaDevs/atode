@@ -42,9 +42,14 @@ items and 256 KiB of encoded items, so it never builds one
   first. Over the limit it throws `InvalidSaveRequest` or
   `InvalidUpdateRequest` with the limit in the message (GH38-AC6). A full
   account throws `LinkQuotaExceeded` with the limit (GH40). Keep the queue
-  and try again at the next sync. One invalid state refuses its whole call;
-  what a client does then is owner question 4 in
-  [the GH-38 spec](specs/gh-38-batch-changes.md#open-questions-for-the-owner).
+  and try again at the next sync.
+- **Find and drop a refused state.** One invalid state makes the server
+  refuse its whole call with `InvalidUpdateRequest` or
+  `InvalidSaveRequest`. Then send each half of the call again, until only
+  the refused states are left. Drop each refused change from the queue,
+  keep the local link, and tell the user "1 link could not sync". A later
+  change of that link queues it again. Do not drop a change on a `429` or
+  any other error (GH38-AC12 to AC14).
 
 ## Merge rules
 

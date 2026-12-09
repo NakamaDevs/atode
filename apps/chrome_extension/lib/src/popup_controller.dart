@@ -175,7 +175,12 @@ final class PopupController {
     if (view.error != null) return 'Sync failed: ${view.error}.';
     final at = view.syncedAt?.toLocal();
     if (at == null) return 'Not synced yet.';
-    return 'Synced at ${two(at.hour)}:${two(at.minute)}.';
+    final synced = 'Synced at ${two(at.hour)}:${two(at.minute)}.';
+    // Changes that the server refused and the sync dropped (GH38-AC13).
+    final unsynced = view.unsynced;
+    if (unsynced == 0) return synced;
+    return '$synced $unsynced ${unsynced == 1 ? 'link' : 'links'} '
+        'could not sync.';
   }
 
   static const _noAnswer = 'The extension did not answer.';

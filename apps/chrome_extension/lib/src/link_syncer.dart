@@ -2,7 +2,12 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:atode_client/atode_client.dart'
-    show InvalidListRequest, LinkQuotaExceeded, ServerpodClientException;
+    show
+        InvalidListRequest,
+        InvalidUpdateRequest,
+        LinkQuotaExceeded,
+        ServerpodClientException,
+        ServerpodSyncBackend;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
@@ -16,6 +21,7 @@ typedef SyncView = ({
   DateTime? syncedAt,
   String? error,
   DateTime? retryAt,
+  int unsynced,
 });
 
 /// A backend for [SyncSettings], and how to release it.
@@ -165,6 +171,7 @@ final class SyncState {
     this.error,
     this.retryAt,
     this.retries = 0,
+    this.unsynced = const [],
   });
 
   /// The server this state belongs to. A different URL resets it.
@@ -196,6 +203,11 @@ final class SyncState {
   /// How many `429` answers came in a row. A good run resets it.
   final int retries;
 
+  /// Normalized urls of links whose change the server refused, so the run
+  /// dropped it (GH38-AC12). A new change of the link queues it again and
+  /// takes it off this list (GH38-AC13).
+  final List<String> unsynced;
+
   SyncState copyWith({
     String? serverUrl,
     String? cursor,
@@ -209,6 +221,7 @@ final class SyncState {
     DateTime? retryAt,
     int? retries,
     bool clearRetry = false,
+    List<String>? unsynced,
   }) => SyncState(
     serverUrl: serverUrl ?? this.serverUrl,
     cursor: clearCursor ? null : cursor ?? this.cursor,
@@ -219,6 +232,7 @@ final class SyncState {
     error: clearError ? null : error ?? this.error,
     retryAt: clearRetry ? null : retryAt ?? this.retryAt,
     retries: clearRetry ? 0 : retries ?? this.retries,
+    unsynced: unsynced ?? this.unsynced,
   );
 
   Map<String, Object?> toJson() => {
@@ -232,6 +246,7 @@ final class SyncState {
     'error': error,
     'retryAt': retryAt?.toIso8601String(),
     'retries': retries,
+    'unsynced': unsynced,
   };
 
   /// Reads [json], or returns an empty state when it is not valid. A change
@@ -245,6 +260,7 @@ final class SyncState {
     final syncedAt = text('syncedAt');
     final retryAt = text('retryAt');
     final retries = json['retries'];
+    final unsynced = json['unsynced'];
     return SyncState(
       serverUrl: text('serverUrl'),
       cursor: text('cursor'),
@@ -264,6 +280,9 @@ final class SyncState {
       error: text('error'),
       retryAt: retryAt == null ? null : DateTime.tryParse(retryAt)?.toUtc(),
       retries: retries is int && retries > 0 ? retries : 0,
+      unsynced: unsynced is List
+          ? List.unmodifiable(unsynced.whereType<String>())
+          : const [],
     );
   }
 }
@@ -289,7 +308,7 @@ Future<SyncView> readSyncView(
   SyncStateStore state,
 ) async {
   if (await settings.read() == null) {
-    return (on: false, syncedAt: null, error: null, retryAt: null);
+    return (on: false, syncedAt: null, error: null, retryAt: null, unsynced: 0);
   }
   final current = await state.read();
   return (
@@ -297,6 +316,7 @@ Future<SyncView> readSyncView(
     syncedAt: current.syncedAt,
     error: current.error,
     retryAt: current.retryAt,
+    unsynced: current.unsynced.length,
   );
 }
 
@@ -390,6 +410,7 @@ final class LinkSyncer {
         final dropDelete = change != null && change.isDelete;
         if (s.pending.contains(normalizedUrl) && !dropDelete) return s;
         return s.copyWith(
+          unsynced: _without(s.unsynced, normalizedUrl),
           pending: s.pending.contains(normalizedUrl)
               ? null
               : [...s.pending, normalizedUrl],
@@ -460,6 +481,7 @@ final class LinkSyncer {
       await _mutate((s) async {
         final earlier = s.changes[key];
         return s.copyWith(
+          unsynced: _without(s.unsynced, key),
           pending: change.isDelete
               ? [
                   for (final k in s.pending)
@@ -593,25 +615,35 @@ final class LinkSyncer {
         if (mine != null) (mine.isDeleted ? deletes : live).add(mine);
       }
       final outgoing = [...deletes, ...live];
-      final merged = outgoing.isEmpty
-          ? const <LinkState>[]
-          : await opened.backend.pushStates(outgoing);
+      final (:merged, :refused) = await _pushAll(opened.backend, outgoing);
       // Sent work is done, unless the user changed the link again meanwhile.
-      await _mutate(
-        (s) async => !ours(s)
-            ? s
-            : s.copyWith(
-                pending: [
-                  for (final key in s.pending)
-                    if (!snapshot.pending.contains(key)) key,
-                ],
-                changes: {
-                  for (final entry in s.changes.entries)
-                    if (snapshot.changes[entry.key] != entry.value)
-                      entry.key: entry.value,
-                },
-              ),
-      );
+      await _mutate((s) async {
+        if (!ours(s)) return s;
+        final pending = [
+          for (final key in s.pending)
+            if (!snapshot.pending.contains(key)) key,
+        ];
+        final changes = {
+          for (final entry in s.changes.entries)
+            if (snapshot.changes[entry.key] != entry.value)
+              entry.key: entry.value,
+        };
+        return s.copyWith(
+          pending: pending,
+          changes: changes,
+          // A refused change leaves the queue with the sent work. The link
+          // stays here, and the popup counts it (GH38-AC13). A change made
+          // meanwhile is still queued, so it is not counted.
+          unsynced: [
+            ...s.unsynced,
+            for (final key in refused)
+              if (!s.unsynced.contains(key) &&
+                  !pending.contains(key) &&
+                  !changes.containsKey(key))
+                key,
+          ],
+        );
+      });
       for (final result in merged) {
         if (await _apply(result)) created.add(result.key);
       }
@@ -665,6 +697,40 @@ final class LinkSyncer {
       opened?.close();
     }
   }
+
+  /// Sends [states] in chunks of at most [pushChunk] (GH38-AC12). When
+  /// the server refuses a chunk with [InvalidUpdateRequest], each half goes
+  /// again, until the refused single states are found. Returns the merged
+  /// states, and the keys of the refused ones. Any other error ends the
+  /// push and drops nothing (GH38-AC14).
+  static Future<({List<LinkState> merged, List<String> refused})> _pushAll(
+    SyncBackend backend,
+    List<LinkState> states,
+  ) async {
+    final merged = <LinkState>[];
+    final refused = <String>[];
+    Future<void> send(List<LinkState> part) async {
+      try {
+        merged.addAll(await backend.pushStates(part));
+      } on InvalidUpdateRequest {
+        if (part.length == 1) {
+          refused.add(part.single.key);
+          return;
+        }
+        final half = part.length ~/ 2;
+        await send(part.sublist(0, half));
+        await send(part.sublist(half));
+      }
+    }
+
+    for (var start = 0; start < states.length; start += pushChunk) {
+      await send(states.sublist(start, min(start + pushChunk, states.length)));
+    }
+    return (merged: merged, refused: refused);
+  }
+
+  /// The most states in one chunk of a push: the server's `update` limit.
+  static const pushChunk = ServerpodSyncBackend.maxSaveBatch;
 
   /// The wait after [retries] `429` answers in a row: a random time from 0
   /// to `min(maxRetryWait, firstRetryWait × 2^retries)`, "full jitter"
@@ -805,3 +871,11 @@ bool _sameTags(List<String> a, List<String> b) {
   }
   return true;
 }
+
+/// [keys] without [key], or null when [key] is not in it.
+List<String>? _without(List<String> keys, String key) => keys.contains(key)
+    ? [
+        for (final k in keys)
+          if (k != key) k,
+      ]
+    : null;
