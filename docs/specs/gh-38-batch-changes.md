@@ -147,9 +147,11 @@ by the owner, and a review of the doc change.
 ### Batching
 
 **GH38-AC3.** Given 500 pending links and an empty server, when the shared
-sync runs, then it makes at most 5 `save` calls, and each call holds at most
-100 links and at most 256 KiB. Proof: unit test with a counting fake
-backend. (Existing behavior: this test locks it in.)
+sync runs, then it makes at most 5 calls, and each call holds at most 100
+links and at most 256 KiB. Since M11 the extension sends new links as
+states in `update` calls; `save` cuts its batches the same way (M4-AC15).
+Proof: unit test of `LinkSyncer` through `ServerpodSyncBackend` and a
+counting endpoint. (Existing behavior: this test locks it in.)
 
 **GH38-AC4.** Given 250 pending changes, including deletes, when the sync
 runs, then it makes at most 3 `update` calls. Proof: unit test.
