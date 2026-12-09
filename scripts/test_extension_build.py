@@ -234,7 +234,7 @@ class IconBuildTest(unittest.TestCase):
         self.assertEqual(manifest.get("icons"), ICONS)
         self.assertEqual(manifest["action"].get("default_icon"), ICONS)
         # The manifest carries the extension's own version, so a version bump
-        # changes both files together (#31 moved it on to 0.5.0).
+        # changes both files together (#38 moved it on to 0.6.0).
         pubspec = (APP / "pubspec.yaml").read_text(encoding="utf-8")
         version = next(
             line.split(":", 1)[1].strip()
@@ -242,7 +242,7 @@ class IconBuildTest(unittest.TestCase):
             if line.startswith("version:")
         )
         self.assertEqual(manifest["version"], version)
-        self.assertEqual(version, "0.5.0")
+        self.assertEqual(version, "0.6.0")
 
 
 class IconSourceTest(unittest.TestCase):
