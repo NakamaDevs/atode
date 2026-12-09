@@ -1,0 +1,11 @@
+Atode link limit check of https://atode.nakamadevs.com, 2026-12-09T17:06:20Z
+INFO made the test account with a limit of 3 links
+PASS save of 3 links works (200)
+PASS list holds 3 links (3)
+PASS save of 1 more link is refused with LinkQuotaExceeded and the limit 3 (400)
+PASS the refused call stored nothing: list holds 3 links (3)
+PASS update with 1 delete and 1 new link works at the limit (200)
+PASS list still holds 3 links (3)
+PASS no evidence file holds the token
+Link limit check passed.
+INFO the test account, its client, its token, and its links are deleted

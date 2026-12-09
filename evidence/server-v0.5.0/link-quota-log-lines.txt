@@ -1,0 +1,6 @@
+Atode server log lines of the link limit (#40), deploy 0.5.0-558f2b2384f3, read 2026-12-09 after the deployed check
+command: ssh atode-hdd.exe.xyz 'cd atode/current && docker compose logs --no-log-prefix --since 45m server' | grep -E '"event":"(link_count|link_quota_refused)"'
+
+{"event":"link_count","account":"00000000-0000-4000-8000-000000000001","liveLinks":12,"deleted":0,"limit":250000}
+{"event":"link_count","account":"00000000-0000-4000-8000-000000000001","liveLinks":15,"deleted":0,"limit":250000}
+{"event":"link_quota_refused","account":"00000000-0000-4000-8000-000000004001","client":"00000000-0000-4000-8000-000000004002","liveLinks":3,"limit":3,"method":"save"}

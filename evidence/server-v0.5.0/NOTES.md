@@ -47,3 +47,33 @@ What I did not check in production:
   covers them with the stub GitHub. The production check did not change the
   owner's devices.
 - The M9 rate limits. This release does not change them.
+
+## #40 link limit
+
+Checked on the second deploy (`0.5.0-558f2b2384f3`), on 2026-12-09 at
+17:06 UTC. Spec: `docs/specs/gh-40-link-quota.md`.
+
+| Check | Result | File |
+|---|---|---|
+| GH40-AC20: `mise run e2e:link-quota:deployed`. A test account with a limit of 3 links saves 3 links (200), gets `LinkQuotaExceeded` with the limit 3 for 1 more link (400), and sends one delete with one new link (200) | 7 passed, 0 failed | `link-quota-deployed-output.txt` |
+| The test account, its client, its token hash, and its links are deleted. A count in the database after the run gave 0 test accounts, 0 test links, and 1 account | passed | `link-quota-deployed-output.txt` (last line), and this note |
+| GH40-AC21: the server log holds a `link_count` line for the owner's account, with the production limit 250000, and one `link_quota_refused` line for the test account. The lines hold ids and numbers only | passed | `link-quota-log-lines.txt` |
+| GH40-AC19: the extension with a local server that has a limit of 3 | passed locally in Chrome on 2026-12-09, before the push. It goes into the evidence of the next `chrome-extension-v` release | (text only) |
+| Unit and integration tests of GH40-AC1 to AC18 | passed in `mise run verify` | (text only) |
+
+What this check did not prove:
+
+- A refusal at the real limit of 250,000 links. The tests use limits of 2
+  to 5 links, and the `link_count` line shows the limit that production
+  uses.
+- The cost of the count with 150,000 links. The spec lists it as a risk,
+  for the GoodLinks import (#32).
+- The message that the extension 0.4.0 shows for the new error. It is not
+  tested. The extension that knows the error is the next
+  `chrome-extension-v` release.
+
+Known limits:
+
+- Tombstones have no limit. The M9 rate limits are the only bound for them.
+- A refused call writes its rows and then rolls back. The spec lists the
+  cost under Risks.
