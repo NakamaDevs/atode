@@ -43,12 +43,31 @@ auth_limit=10
 mkdir -p "$evidence"
 out=$evidence/rate-limit-deployed-output.txt
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-: >"$out"
+raw=$work/raw
+public=
+: >"$raw"
 failed=0
 
+# GH-31: the repository is public, and the client IP can be a person's. Every
+# line goes to $raw first. At exit, each known address becomes a label, any
+# other IPv4 address becomes <ip>, and only that text reaches $out and stdout.
+# shellcheck disable=SC2329 # finish uses it, and the EXIT trap runs finish.
+ip_pattern() { printf '%s' "$1" | sed 's/[.]/[.]/g'; }
+# shellcheck disable=SC2329 # the EXIT trap runs it.
+finish() {
+  client=$(sed -n 's/^LOG .*"ip":"\([^"]*\)".*/\1/p' "$work/remote" 2>/dev/null | head -n 1)
+  set --
+  for pair in "$client=<client-ip>" "$forged=<forged-ip>" "$public=<proxy-ip>"; do
+    [ -n "${pair%%=*}" ] && set -- "$@" -e "s/$(ip_pattern "${pair%%=*}")/${pair#*=}/g"
+  done
+  sed "$@" -e 's/[0-9]\{1,3\}[.][0-9]\{1,3\}[.][0-9]\{1,3\}[.][0-9]\{1,3\}/<ip>/g' "$raw" >"$out"
+  cat "$out"
+  rm -rf "$work"
+}
+trap finish EXIT
+
 say() {
-  printf '%s\n' "$*" | tee -a "$out"
+  printf '%s\n' "$*" >>"$raw"
 }
 check() { # check <ok?> <text>
   if [ "$1" = yes ]; then say "PASS $2"; else say "FAIL $2"; failed=1; fi
@@ -133,7 +152,7 @@ if ! ssh "$host" "URL='$url' RESOLVE='$name:443:$public' FORGED='$forged' BAD='$
   say "FAIL the remote part did not finish"
   failed=1
 fi
-tee -a "$out" <"$work/remote"
+cat "$work/remote" >>"$raw"
 
 probe=$(sed -n 's/^PROBE //p' "$work/remote")
 if [ "${probe%% *}" != 200 ]; then
@@ -168,7 +187,7 @@ esac
 grep -q '^LOG .*"scope":"ip"' "$work/remote" || ok=no
 grep -q '^LOG .*"scope":"auth"' "$work/remote" || ok=no
 [ "$count" = 1 ] || ok=no
-check "$ok" "the M9 log lines show the client IP ${ip:-none} (not $forged, not the Docker gateway)"
+check "$ok" "the M9 log lines show the client IP ${ip:-none}, which matched the caller (not $forged, not the Docker gateway)"
 
 if [ "$failed" -eq 0 ]; then say "Rate limit check passed."; else say "Rate limit check failed."; fi
 exit "$failed"

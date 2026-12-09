@@ -148,10 +148,30 @@ class RateLimitDeployedTest(unittest.TestCase):
         self.assertIn("PASS the first 10 wrong tokens get 401", out)
         self.assertIn("PASS later wrong tokens get 429 with Retry-After", out)
         self.assertIn("PASS the burst gets 429 with Retry-After", out)
-        self.assertIn(f"PASS the M9 log lines show the client IP {VM_IP}", out)
+        self.assertIn(
+            "PASS the M9 log lines show the client IP <client-ip>, which matched "
+            "the caller", out)
         self.assertIn('"scope":"ip"', out)
         self.assertNotIn(FORGED + '"', out.split("LOG", 1)[1] if "LOG" in out else "")
         self.assertIn("Rate limit check passed.", out)
+
+    def test_GH31_the_output_names_no_ip_address(self) -> None:
+        # The repository is public, and the client IP can be a person's.
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        out = self.output()
+        for address in (VM_IP, FORGED, "192.0.2.80"):
+            with self.subTest(address):
+                self.assertNotIn(address, out)
+                self.assertNotIn(address, result.stdout)
+        self.assertIn('"ip":"<client-ip>"', out)
+        self.assertIn("resolves to <proxy-ip>", out)
+        self.assertIn(result.stdout.strip(), out)
+
+    def test_GH31_a_failed_run_names_no_ip_address(self) -> None:
+        result = self.run_script(FAKE_MODE="locked")
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("192.0.2.80", self.output() + result.stdout)
 
     def test_M9_AC21_the_burst_is_GET_and_stays_under_the_bot_block(self) -> None:
         # One at a time: the fake counts requests in a file, and parallel

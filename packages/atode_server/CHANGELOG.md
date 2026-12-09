@@ -19,6 +19,9 @@ under the new version. See `docs/releasing.md`.
 
 ### Changed
 
+- `mise run e2e:rate-limit:deployed` writes `<client-ip>`, `<forged-ip>`, and
+  `<proxy-ip>` in place of IP addresses, and `mise run release:check` refuses
+  evidence that names a public IP address (#31).
 - The public origin is `https://atode.nakamadevs.com`, so sign-in sends
   that callback URL. Compose sets `ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz`,
   so the old name redirects browser paths and still answers API calls
