@@ -8,6 +8,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The page removes `?signin=failed` or `?signin=not-invited` from the
+  address after it reads it. A reload or a bookmark no longer shows an old
+  sign-in result, for example after a browser restores an old sign-in tab
+  (#43).
+
 ## [0.1.0] - 2026-12-09
 
 ### Added

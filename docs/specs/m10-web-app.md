@@ -120,6 +120,8 @@ server test.
 with GitHub" link to `/auth/github/start`. With `?signin=not-invited` in the
 address it also says the account is not invited. With `?signin=failed` it
 says that sign-in failed and asks to try again. Proof: controller test.
+Then the page removes the `signin` query from the address
+([#43](https://github.com/NakamaDevs/atode/issues/43)).
 
 **M10-AC9.** Given a session, when the app loads, then it shows the GitHub
 login, a sign-out button, the links, and the clients. Each link shows its

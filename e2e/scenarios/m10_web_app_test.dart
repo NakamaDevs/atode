@@ -224,6 +224,45 @@ void main() {
           ], isNot(contains('atode_session')));
         },
       );
+
+      test(
+        'GH43-AC3 and AC4: a stale callback leaves no signin query',
+        () async {
+          final context = await browser.createIncognitoBrowserContext();
+          addTearDown(context.close);
+          final page = await context.newPage();
+          // A callback URL from an old sign-in, as a restored tab opens it.
+          final stale =
+              '${server.url}auth/github/callback?code=stale-code&state=stale';
+
+          await page.goto(server.url, wait: Until.networkIdle);
+          await Future.wait([
+            page.waitForNavigation(wait: Until.networkIdle),
+            page.click('[data-action="sign-in"]'),
+          ]);
+          await page.waitForSelector('[data-test="login"]');
+
+          // GH43-AC3: signed in, the stale callback shows no error, and the
+          // address keeps no signin query.
+          await page.goto(stale, wait: Until.networkIdle);
+          await page.waitForSelector('[data-test="login"]');
+          expect(page.url, server.url);
+          expect(await page.$$('[data-test="notice"]'), isEmpty);
+
+          // GH43-AC4: signed out, the page shows the failure.
+          await Future.wait([
+            page.waitForNavigation(wait: Until.networkIdle),
+            page.click('[data-action="sign-out"]'),
+          ]);
+          await page.goto(stale, wait: Until.networkIdle);
+          await page.waitForSelector('[data-test="notice"]');
+          expect(
+            await text(page, '[data-test="notice"]'),
+            'Sign-in with GitHub failed. Try again.',
+          );
+          expect(page.url, server.url);
+        },
+      );
     },
   );
 }

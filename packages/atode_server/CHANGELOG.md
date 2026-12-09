@@ -10,6 +10,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A GitHub sign-in callback that fails before the code exchange now logs
+  why: `no state cookie`, `state mismatch`, `GitHub sent error <code>`, or
+  `no code or state in the callback`. The line holds no code, state, or
+  cookie value. Before, only a refused code exchange logged a line (#43).
+
 ## [0.6.0] - 2026-12-09
 
 ### Added

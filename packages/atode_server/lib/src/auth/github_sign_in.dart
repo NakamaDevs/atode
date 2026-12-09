@@ -216,18 +216,31 @@ Future<Response> _callback(
   final parts = stored?.split('.');
   final state = query['state'];
   final code = query['code'];
-  if (parts == null ||
-      parts.length != 2 ||
-      state == null ||
-      code == null ||
-      query.containsKey('error') ||
-      !_sameText(parts[0], state)) {
+  // Each refusal logs its reason, never a value from the request (#43). A
+  // stale callback URL, for example a tab that the browser restored, has
+  // no state cookie.
+  final String? refused;
+  if (query.containsKey('error')) {
+    final error = _errorCode(query['error']);
+    refused = 'GitHub sent error ${error == 'none' ? '(unknown)' : error}';
+  } else if (state == null || code == null) {
+    refused = 'no code or state in the callback';
+  } else if (parts == null || parts.length != 2) {
+    refused = 'no state cookie';
+  } else if (!_sameText(parts[0], state)) {
+    refused = 'state mismatch';
+  } else {
+    refused = null;
+  }
+  if (refused != null) {
+    warn('GitHub sign-in failed: $refused');
     return failed();
   }
 
   final ({int id, String login}) user;
   try {
-    user = await _fetchUser(config, code: code, verifier: parts[1]);
+    // The checks above make both non-null.
+    user = await _fetchUser(config, code: code!, verifier: parts![1]);
   } on _GitHubRefused catch (error) {
     warn('GitHub sign-in failed: ${error.reason}');
     return failed();

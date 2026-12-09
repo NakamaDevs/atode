@@ -151,7 +151,10 @@ and it sets the `atode_oauth` cookie with HttpOnly, Secure, SameSite=Lax. The
 **M8-AC8.** Given a callback with no `atode_oauth` cookie, a `state` that does
 not match it, an `error` from GitHub, or a failed code exchange, when it runs,
 then it creates no account and no session, clears the `atode_oauth` cookie,
-and redirects to `/?signin=failed`. Proof: test against a stub GitHub.
+and redirects to `/?signin=failed`. Proof: test against a stub GitHub. Each
+case logs one `WARNING GitHub sign-in failed: <reason>` line with no code,
+state, or cookie value
+([#43](https://github.com/NakamaDevs/atode/issues/43)).
 
 **M8-AC9.** Given a GitHub user whose id is not on the allowlist and has no
 account, when the callback runs, then it creates nothing and redirects to

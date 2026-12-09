@@ -211,6 +211,86 @@ void main() {
     });
   });
 
+  group('GH43: a callback that fails logs why, with no code or state', () {
+    /// The one warning of the callback, checked for leaked values.
+    String onlyWarning(List<String> values) {
+      expect(warnings, hasLength(1));
+      for (final value in values) {
+        expect(warnings.single, isNot(contains(value)));
+      }
+      return warnings.single;
+    }
+
+    test('GH43-AC1: no atode_oauth cookie', () async {
+      final (authorize, _) = await start();
+      final state = authorize.queryParameters['state']!;
+      await get('/auth/github/callback?code=stale-code&state=$state');
+      expect(
+        onlyWarning(['stale-code', state]),
+        'GitHub sign-in failed: no state cookie',
+      );
+    });
+
+    test('GH43-AC2: a state that does not match', () async {
+      final (authorize, oauth) = await start();
+      await get(
+        '/auth/github/callback?code=stale-code&state=forged-state',
+        cookies: [Cookie(oauth.name, oauth.value)],
+      );
+      expect(
+        onlyWarning([
+          'stale-code',
+          'forged-state',
+          authorize.queryParameters['state']!,
+          oauth.value,
+        ]),
+        'GitHub sign-in failed: state mismatch',
+      );
+    });
+
+    test('GH43-AC2: an error from GitHub names only its code', () async {
+      final (authorize, oauth) = await start();
+      final state = authorize.queryParameters['state']!;
+      await get(
+        '/auth/github/callback?error=access_denied&state=$state',
+        cookies: [Cookie(oauth.name, oauth.value)],
+      );
+      expect(
+        onlyWarning([state, oauth.value]),
+        'GitHub sign-in failed: GitHub sent error access_denied',
+      );
+    });
+
+    test(
+      'GH43-AC2: an error code that is not a plain word is not logged',
+      () async {
+        final (authorize, oauth) = await start();
+        final state = authorize.queryParameters['state']!;
+        await get(
+          '/auth/github/callback?error=%0Afake%20line&state=$state',
+          cookies: [Cookie(oauth.name, oauth.value)],
+        );
+        expect(
+          onlyWarning(['fake line', state]),
+          'GitHub sign-in failed: GitHub sent error (unknown)',
+        );
+      },
+    );
+
+    test('GH43-AC2: no code', () async {
+      final (authorize, oauth) = await start();
+      final state = authorize.queryParameters['state']!;
+      await get(
+        '/auth/github/callback?state=$state',
+        cookies: [Cookie(oauth.name, oauth.value)],
+      );
+      expect(
+        onlyWarning([state, oauth.value]),
+        'GitHub sign-in failed: no code or state in the callback',
+      );
+    });
+  });
+
   test('M8-AC9: a user id that is not allowed is not invited', () async {
     github
       ..userId = 9999
