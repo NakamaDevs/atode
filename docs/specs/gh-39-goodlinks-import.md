@@ -536,22 +536,26 @@ only the pasted token, so they do not depend on the sign-in work.
 
 ### The #40 quota
 
-#40 has no spec on main yet. This spec expects what the issue states:
-`save` refuses a batch that would pass the limit, stores nothing from it,
-and gives a clear error that names the limit. The importer needs that
-error as its own serializable exception type, or as a field that a client
-can read. The text of a message is not a contract. AC24 and AC25 wait for
-#40. Until #40 ships, the server has no limit, and an unknown server
-exception stops the import by the rule of AC20.
+[GH-40](gh-40-link-quota.md) defines the error. `save` refuses a call
+that would pass the limit, stores nothing from it, and throws the typed
+exception `LinkQuotaExceeded` with `message`, `limit`, and `liveLinks`
+(the count before the call), with status 400 (GH40-AC13). The importer
+catches that type and shows `limit` and `liveLinks` from its fields. It
+does not read the message text. AC24 and AC25 get their integration tests
+when #40 is on main. Until #40 ships, the server has no limit.
 
-Because the server refuses the full batch, an import that reaches the
+A call that adds no new link is never refused (GH-40 Decision 3). So a
+run over a library that is already stored finishes also when the account
+is at its limit.
+
+Because the server refuses the full call, an import that reaches the
 limit stops with as many as 99 free places. That is correct: the person
-must raise the limit or remove links in either case.
+must raise the limit or remove links in either case. `account.maxLinks`
+can give one account its own limit (GH-40 Decision 5).
 
-If #40 also gives the client the limit and the current count (for
-example in `account.me`), a later change can make the dry run say "this
-import passes your limit" before any write. This spec does not require
-it.
+A later change can make the dry run say "this import passes your limit"
+before any write, if a client call gives the limit and the count. This
+spec does not require it.
 
 ### Field mapping and #41
 
