@@ -215,4 +215,41 @@ void main() {
     expect(page.hasMore, isFalse);
     expect(fake.lists, [('c0', 50)]);
   });
+
+  group('GH38-AC9: pacing', () {
+    test('after the tenth call, each call waits 1 s first', () async {
+      final events = <String>[];
+      final pacer = CallPacer(
+        delay: (wait) async => events.add('wait ${wait.inMilliseconds}'),
+      );
+      final backend = ServerpodSyncBackend(fake, pacer: pacer);
+      final states = [
+        for (var i = 0; i < 1200; i++) LinkState.created(link(i)),
+      ];
+      final before = fake.updates.length;
+      await backend.pushStates(states);
+      fake.changePages.add(ChangePage(states: [], cursor: 'c', hasMore: false));
+      await backend.pullChanges(null);
+
+      // 12 update calls and 1 changes call: 13 calls, 3 of them paced.
+      expect(fake.updates.length - before, 12);
+      expect(events, ['wait 1000', 'wait 1000', 'wait 1000']);
+      expect(pacer.calls, 13);
+    });
+
+    test('ten calls or fewer never wait', () async {
+      final waits = <Duration>[];
+      final pacer = CallPacer(delay: (wait) async => waits.add(wait));
+      final backend = ServerpodSyncBackend(fake, pacer: pacer);
+      await backend.push([for (var i = 0; i < 1000; i++) link(i)]);
+      expect(fake.saves, hasLength(10));
+      expect(waits, isEmpty);
+    });
+
+    test('a backend with no pacer never waits', () async {
+      await ServerpodSyncBackend(fake)
+          .push([for (var i = 0; i < 1200; i++) link(i)]);
+      expect(fake.saves, hasLength(12));
+    });
+  });
 }

@@ -6,12 +6,44 @@ import 'package:atode_sync/atode_sync.dart';
 import 'link_mapping.dart';
 import 'protocol/protocol.dart';
 
+/// Spaces the calls of one sync, so a long sync stays under the exe.dev
+/// proxy limit of about 1 POST each second after a first burst (GH38-AC9).
+///
+/// The first [burst] calls go at once. Each later call first waits [gap].
+/// Use one pacer for each sync run.
+final class CallPacer {
+  CallPacer({
+    this.burst = 10,
+    this.gap = const Duration(seconds: 1),
+    Future<void> Function(Duration wait)? delay,
+  }) : _delay = delay ?? Future<void>.delayed;
+
+  /// How many calls go before the first wait.
+  final int burst;
+
+  /// The wait before each call after [burst].
+  final Duration gap;
+
+  final Future<void> Function(Duration wait) _delay;
+
+  /// How many calls this pacer has let through.
+  int get calls => _calls;
+  var _calls = 0;
+
+  /// Waits, when it must, before one call.
+  Future<void> beforeCall() async {
+    if (_calls++ >= burst) await _delay(gap);
+  }
+}
+
 /// A [SyncBackend] on the Atode server's `link` endpoint.
 final class ServerpodSyncBackend implements SyncBackend {
   /// Uses [link], usually `client.link`, and pulls [pageSize] links a page.
   ///
+  /// With [pacer], each call to the server first passes it (GH38-AC9).
+  ///
   /// Throws [ArgumentError] when [pageSize] is not from 1 to [maxPageSize].
-  ServerpodSyncBackend(this._link, {this.pageSize = maxPageSize}) {
+  ServerpodSyncBackend(this._link, {this.pageSize = maxPageSize, this.pacer}) {
     RangeError.checkValueInInterval(pageSize, 1, maxPageSize, 'pageSize');
   }
 
@@ -30,6 +62,14 @@ final class ServerpodSyncBackend implements SyncBackend {
   /// How many links one [pull] asks for.
   final int pageSize;
 
+  /// Spaces the calls, or null to send them at once.
+  final CallPacer? pacer;
+
+  Future<T> _call<T>(Future<T> Function() call) async {
+    await pacer?.beforeCall();
+    return call();
+  }
+
   /// Sends [links] in `save` calls of at most [maxSaveBatch] links and at
   /// most [maxSaveBytes] of encoded links. A single link over
   /// [maxSaveBytes] goes alone in its call.
@@ -42,21 +82,21 @@ final class ServerpodSyncBackend implements SyncBackend {
       final size = utf8.encode(jsonEncode(data)).length + 1;
       if (batch.isNotEmpty &&
           (batch.length == maxSaveBatch || bytes + size > maxSaveBytes)) {
-        await _link.save(batch);
+        await _call(() => _link.save(batch));
         batch = <LinkData>[];
         bytes = 0;
       }
       batch.add(data);
       bytes += size;
     }
-    if (batch.isNotEmpty) await _link.save(batch);
+    if (batch.isNotEmpty) await _call(() => _link.save(batch));
   }
 
   /// Throws [FormatException] when the server sends a link that atode_core
   /// rejects.
   @override
   Future<SyncPage> pull(String? cursor) async {
-    final page = await _link.list(cursor, pageSize);
+    final page = await _call(() => _link.list(cursor, pageSize));
     return SyncPage(
       links: [for (final data in page.links) data.toLink()],
       cursor: page.cursor,
@@ -77,7 +117,8 @@ final class ServerpodSyncBackend implements SyncBackend {
     var batch = <LinkStateData>[];
     var bytes = 0;
     Future<void> send() async {
-      for (final data in await _link.update(batch)) {
+      final sent = batch;
+      for (final data in await _call(() => _link.update(sent))) {
         merged.add(data.toState());
       }
       batch = <LinkStateData>[];
@@ -102,7 +143,7 @@ final class ServerpodSyncBackend implements SyncBackend {
   /// atode_sync rejects.
   @override
   Future<StatePage> pullChanges(String? cursor) async {
-    final page = await _link.changes(cursor, pageSize);
+    final page = await _call(() => _link.changes(cursor, pageSize));
     return StatePage(
       states: [for (final data in page.states) data.toState()],
       cursor: page.cursor,

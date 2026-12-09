@@ -1,0 +1,19 @@
+import 'package:atode_chrome_extension/atode_chrome_extension.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('GH38-AC9: each opened backend paces its calls with its own pacer', () {
+    final settings = SyncSettings.parse(
+      serverUrl: 'http://localhost:8190',
+      token: 'a-token-that-has-thirty-two-char',
+    );
+    final first = openServerpodBackend(settings);
+    final second = openServerpodBackend(settings);
+    addTearDown(first.close);
+    addTearDown(second.close);
+    expect(first.backend.pacer, isNotNull);
+    expect(first.backend.pacer!.burst, 10);
+    expect(first.backend.pacer!.gap, const Duration(seconds: 1));
+    expect(second.backend.pacer, isNot(same(first.backend.pacer)));
+  });
+}

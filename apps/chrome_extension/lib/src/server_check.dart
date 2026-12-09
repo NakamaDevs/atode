@@ -41,10 +41,14 @@ Future<ServerCheck> checkServerpod(SyncSettings settings) async {
   }
 }
 
-/// Opens a [ServerpodSyncBackend] for [settings], for [LinkSyncer].
+/// Opens a [ServerpodSyncBackend] for [settings], for [LinkSyncer]. Each
+/// run opens one, so each run gets its own [CallPacer] (GH38-AC9).
 ({ServerpodSyncBackend backend, void Function() close}) openServerpodBackend(
   SyncSettings settings,
 ) {
   final client = openClient(settings);
-  return (backend: ServerpodSyncBackend(client.link), close: client.close);
+  return (
+    backend: ServerpodSyncBackend(client.link, pacer: CallPacer()),
+    close: client.close,
+  );
 }

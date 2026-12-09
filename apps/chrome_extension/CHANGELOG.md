@@ -24,6 +24,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   keeps every unsent change. The popup shows "Sync waits: too many requests"
   and the time of the next try. The extension now asks for the `alarms`
   permission, for a wait longer than 25 s (#38).
+- A long sync sends its first 10 calls at once, then waits 1 s before each
+  later call, to stay under the proxy limit of about 1 call each second.
+  `package:atode_client` adds `CallPacer` for this (#38).
 
 ## [0.4.0] - 2026-12-08
 
