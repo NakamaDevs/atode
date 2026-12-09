@@ -13,6 +13,22 @@ dashboard shows the state, logs, and traces of each part. Two worktrees can
 run the stack at the same time without port or data collisions. `verify`,
 `mise run e2e`, and production do not need Aspire.
 
+## Owner decisions
+
+The owner answered on 2026-12-09 ("all recommended"). The answers are on
+[#35](https://github.com/NakamaDevs/atode/issues/35).
+
+1. **AppHost language: TypeScript.** Node is pinned in `mise.toml`, and the
+   npm packages are pinned in `apphost/package-lock.json`.
+2. **Logs first, then traces.** Step 1 delivers the stack and the console
+   logs (GH35-AC1 to AC5, the log part of AC6, AC8, AC9). Step 2 adds traces
+   (the trace part of AC6, and AC10). The trace dependency must be at least 7
+   days old and pinned.
+3. **One named data volume for each worktree** (GH35-AC5).
+
+The owner also set these rules for the work: no telemetry leaves the machine,
+with proof (GH35-AC3), and nothing in production changes.
+
 ## Research
 
 Read on 2026-12-08. Sources are in [Sources](#sources).
@@ -46,8 +62,19 @@ The repository has no .NET and no Node today. Both choices add one runtime.
 Node is smaller to pin and is already common in agent tooling. The C# option
 adds a .NET 10 SDK of several hundred megabytes for one file.
 
-**Recommendation: a TypeScript AppHost**, with Node pinned through mise and a
-committed lockfile, every package at least 7 days old. This is open question 1.
+**Decision: a TypeScript AppHost**, with Node pinned through mise and a
+committed lockfile, every package at least 7 days old.
+
+Pins, checked on 2026-12-09:
+
+- Node 24.23.0 (LTS, released 2026-11-30). 24.24.0 (2026-12-07) is inside the
+  quarantine.
+- The hosting packages `Aspire.Hosting.JavaScript` and
+  `Aspire.Hosting.PostgreSQL` at 17.0.0, in `apphost/aspire.config.json`.
+- The npm packages of the AppHost, each at an exact version in
+  `apphost/package.json`. `scripts/test_dev_stack.py` reads
+  `apphost/package-ages.json`, which records the publish date of every
+  package in the lockfile.
 
 ### How the Dart parts run
 
@@ -82,7 +109,8 @@ ports and isolated user secrets, allowing copies of the same AppHost in
 different directories, such as separate Git worktrees, to run
 simultaneously". Without `--isolated`, the dashboard and OTLP ports are fixed
 in the launch profile, so two worktrees collide. We did not confirm that
-`--isolated` also gives separate volume names.
+`--isolated` also gives separate volume names. So the AppHost names the volume
+itself: see [Data volume and secrets](#data-volume-and-secrets).
 
 ### Logs and traces in the dashboard
 
@@ -105,14 +133,15 @@ in the launch profile, so two worktrees collide. We did not confirm that
 
 So traces need our own Relic middleware that opens a span for each request
 with `dartastic_opentelemetry`. That is new server code and a new pre-1.0
-dependency. This is open question 2.
+dependency. It is step 2.
 
 ### Telemetry to Microsoft
 
 The Aspire CLI and, from 17.0, the dashboard send usage data to Microsoft by
 default. `ASPIRE_CLI_TELEMETRY_OPTOUT=true` and
-`ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=true` turn it off. The `dev` task sets
-both (GH35-AC3).
+`ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=true` turn it off. Every dev task sets
+both through `scripts/dev-env.sh`, and `mise run dev:check` proves it on the
+live processes (GH35-AC3).
 
 ### Production
 
@@ -138,20 +167,24 @@ Each criterion names its proof. A test proves a criterion when its name starts
 with the criterion ID.
 
 **GH35-AC1.** Given `mise.toml` and `mise.lock`, then the Aspire CLI is
-pinned at 17.0.0 and the AppHost runtime (Node or .NET, per question 1) at a
-version at least 7 days old, each with a URL and a checksum for `linux-x64`
-and `macos-arm64`. Proof: the GH4-AC1 script test, which already checks every
-tool.
+pinned at 17.0.0 and Node at a version at least 7 days old, each with a URL
+and a checksum for `linux-x64` and `macos-arm64`. Each npm package of the
+AppHost has an exact version, an integrity hash in the lockfile, and a publish
+date at least 7 days before the date of the pin. Proof: the GH4-AC1 script
+test, which already checks every tool, and `scripts/test_dev_stack.py`.
 
 **GH35-AC2.** Given `mise run dev`, then it runs `aspire start --isolated`
 for the AppHost, and the dashboard shows the resources `postgres`, `atode`
 (the database), `web-build`, and `server`, each `Running` or, for
-`web-build`, `Finished`. Proof: local run; `aspire describe` output on #35.
+`web-build`, `Finished`. The server answers on its URL. Proof:
+`mise run dev:check`; its output on #35.
 
 **GH35-AC3.** Given `mise run dev`, then `ASPIRE_CLI_TELEMETRY_OPTOUT=true`
 and `ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=true` are set for the CLI, the
-AppHost, and the dashboard. Proof: script test that reads the task, and a
-manual check of the dashboard environment in `aspire describe`.
+AppHost, and the dashboard, and no Aspire process of the running stack has a
+network connection to an address outside the machine. Proof: script test that
+reads the tasks; `mise run dev:check` reads the environment of each live
+Aspire process and lists its sockets.
 
 **GH35-AC4.** Given the Postgres resource, then its image is
 `postgres:17.12-alpine` pinned by the same digest as
@@ -159,14 +192,17 @@ manual check of the dashboard environment in `aspire describe`.
 
 **GH35-AC5.** Given two worktrees, when `mise run dev` runs in both, then
 both stacks start, with different host ports for Postgres, the server, and
-the dashboard. A link saved in one stack does not show in the other. Proof:
-local run by hand, recorded on #35.
+the dashboard, and each Postgres has its own named data volume. A link saved
+in one stack does not show in the other. After a stop and a new start, a
+stack still holds its link. Proof: `mise run dev:check`, which starts the
+second stack from a temporary second worktree.
 
 **GH35-AC6.** Given the server under Aspire, then its console log shows in
-the dashboard. If the owner accepts traces (question 2), then a request to
-`link.list` shows as a trace with the endpoint and method name, and no token,
-cookie, or URL query in any attribute. Proof: local run with a screenshot;
-for the trace attributes, a server unit test of the middleware.
+the dashboard (step 1). In step 2, a request to `link.list` shows as a trace
+with the endpoint and method name, and no token, cookie, or URL query in any
+attribute. Proof: `mise run dev:check` reads the server log, and in step 2
+the trace, from the dashboard's data; a dashboard screenshot on #35; for the
+trace attributes, a server unit test of the middleware.
 
 **GH35-AC7.** Given the stack, when the extension's dev build has the
 server URL from the dashboard in its options and saves a link, then the link
@@ -180,47 +216,74 @@ tools hidden from `PATH`.
 
 **GH35-AC9.** Given `mise run dev` stops (Ctrl-C or `aspire stop`), then the
 server process and the Postgres container stop, and no Atode process stays.
-Proof: local run; `ps` and `docker ps` output on #35.
+The data volume stays. Proof: `mise run dev:check`.
+
+**GH35-AC10.** (Step 2.) Given a server with no `OTEL_EXPORTER_OTLP_ENDPOINT`,
+or a run mode other than `development`, then the server starts no exporter
+and opens no span. Production and the tests do not change. Proof: server unit
+test.
 
 ## End outputs
 
-- `apphost/` with the AppHost file (`apphost.mts` or `apphost.cs`) and its
-  lockfile.
+- `apphost/` with `apphost.mts`, `aspire.config.json`, `package.json`, and
+  `package-lock.json`.
 - `mise.toml` and `mise.lock` entries for the Aspire CLI and the runtime.
-- A `dev` mise task (POSIX, ShellCheck-clean if it is a script).
-- `docs/local-development.md`: how to start, stop, and read the dashboard,
-  and how the extension dev build connects.
+- The mise tasks `dev`, `dev:stop`, `dev:status`, and `dev:check`, each a
+  ShellCheck-clean POSIX script.
+- `docs/development.md`: how to start, stop, and read the dashboard, and how
+  the extension dev build connects.
 - Evidence on #35: `aspire describe`, dashboard screenshots with the server
   log (and a trace, if accepted), and the GH35-AC7 save.
 
 ## Validation plan
 
-1. Fail first: script tests for GH35-AC1, AC3, AC4, and AC8 against the
-   current `mise.toml`. They fail: there is no `aspire` tool and no `dev`
-   task.
-2. Add the AppHost and the task. Make the script tests pass. Run
-   `mise run verify`.
-3. Manual proofs: AC2, AC5, AC7, AC9 with two worktrees in two Rex tabs.
-4. If traces are accepted: the middleware unit test (AC6) fails first, then
-   the middleware.
+1. Fail first: `scripts/test_dev_stack.py` for GH35-AC1, AC3, AC4, and AC8,
+   and `mise run dev:check` for AC2, AC3, AC5, AC6, and AC9. They fail: there
+   is no AppHost and no `dev` task.
+2. Add the AppHost and the tasks. Make both pass. Run `mise run verify`.
+3. By hand: a dashboard screenshot (AC6) and the extension save (AC7).
+4. Step 2: the middleware unit tests (AC6, AC10) fail first, then the
+   middleware. `dev:check` then also asks the dashboard for a trace.
 
-Not verified automatically: the dashboard itself, the parallel run, and the
-extension save. They need a desktop and a headed Chrome.
+`mise run dev:check` is not part of `verify`: it needs Docker, the Aspire
+CLI, and several minutes (GH35-AC8). Not verified automatically: the
+dashboard page itself and the extension save. They need a desktop and a
+headed Chrome.
 
 ## Design notes
 
 - The `dev` task does not touch `atode-postgres` on port 54390. The tests and
   the E2E keep using it.
-- Secrets: the local API token and the Postgres password are Aspire
-  parameters, generated for each run. No secret goes in the repository. The
-  GitHub OAuth App for local sign-in, if needed, comes from the owner's
-  1Password item through an environment variable, never from a file in the
-  repository.
+- No secret goes in the repository. The GitHub OAuth App for local sign-in,
+  if needed, comes from the owner's 1Password item through an environment
+  variable, never from a file in the repository.
 - The dashboard has a login token in its URL. The task prints the URL to the
   terminal only. Do not paste it in issues or evidence.
 - If traces land, the middleware never records the `Authorization` header,
   cookies, or a URL query (GH35-AC6). The exporter runs only when
   `OTEL_EXPORTER_OTLP_ENDPOINT` is set and the run mode is `development`.
+
+### Data volume and secrets
+
+- The volume name is `atode-dev-<slug>-<hash>`. `<slug>` is the name of the
+  worktree directory in lower case, with each character outside `[a-z0-9]`
+  changed to `-`. `<hash>` is the first 8 hexadecimal characters of the
+  SHA-256 of the absolute worktree path. Two worktrees with the same
+  directory name in different places still get different volumes.
+  `scripts/dev-env.sh` builds the name and gives it to the AppHost in
+  `ATODE_DEV_VOLUME`.
+- `--isolated` makes new user secrets for each run, so a generated Postgres
+  password would not open a volume from an earlier run. The Postgres password
+  is therefore the fixed local password of `scripts/server-db-up.sh`. It
+  protects nothing: the port listens on the loopback interface only, and the
+  data is local test data.
+- The local API token is 32 random bytes, made once for each worktree and
+  kept in `build/dev/api-token` with mode 600. `build/` is not tracked. The
+  token becomes the "Migrated client" of the owner `atode-dev-owner`, as in
+  the E2E harness. It stays the same between runs, so the extension options
+  stay valid for as long as the port does.
+- `aspire stop` keeps the volume. `mise run dev:stop -- --reset` also removes
+  the volume of this worktree.
 
 ### Relation to #23 and #37
 
@@ -253,21 +316,17 @@ The dashboard covers server logs and traces. See the overlap table in
 - The Aspire dev certificate must be trusted by the Dart OTLP exporter.
 - Aspire release cadence is fast (13.4 in June, 17.0 in November). Each update
   is a new pin with a quarantine.
-- Volume isolation under `--isolated` is not confirmed. If volumes are
-  shared, use no data volume (fresh data each run) or a name with the
-  worktree slug.
+- The NuGet packages that the hosting packages depend on have no lockfile.
+  `aspire.config.json` pins the two top packages at 17.0.0, and NuGet takes
+  the lowest version that each dependency range allows, so the result does
+  not move when a newer version comes out.
+- The Aspire CLI looks for a newer CLI version at start. That is a download
+  check, not usage data. Step 1 turns it off if the CLI has a setting for
+  it, and records the result in `docs/development.md`.
 
 ## Open questions for the owner
 
-1. **AppHost language?** (a) TypeScript, which adds Node and npm packages;
-   (b) C# file-based, which adds the .NET 10 SDK. Recommendation: (a).
-2. **Traces now?** (a) Console logs only, no new server dependency; (b) also
-   traces through `dartastic_opentelemetry` 0.12.0 (pre-1.0) and our own
-   middleware. The issue's "Done when" asks for traces. Recommendation: (b),
-   in a second step after (a) works, so the stack lands first.
-3. **Keep local dev data between runs?** (a) A named volume for each
-   worktree; (b) fresh data on each start. Recommendation: (a), because
-   GitHub sign-in and tokens take setup each time.
+None. See [Owner decisions](#owner-decisions).
 
 ## Sources
 
