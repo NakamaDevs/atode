@@ -1,0 +1,32 @@
+/// The Atode command-line client as a library.
+///
+/// The Alfred workflow (#28), the MCP server (#29), and the desktop app
+/// (#30) reuse it:
+///
+/// - [AtodeService] saves, lists, searches, changes, and syncs the links of
+///   one profile. [openProfileService] opens it on this computer.
+/// - [TokenVault] keeps the token: [MacKeychainVault], [SecretToolVault],
+///   and [EnvironmentVault]. An app can give its own.
+/// - [SignIn] is the seam for sign-in. [PastedTokenSignIn] is the one way
+///   today; the AuthKit flow of #27 comes next.
+/// - [FileStorageArea], [Profile], and [ProfileLock] keep the local copy.
+/// - [runAtode] runs one command line, as the `atode` binary does.
+library;
+
+export 'src/atode_api.dart';
+export 'src/atode_service.dart';
+export 'src/cli/cli_io.dart';
+export 'src/cli/runner.dart'
+    show ExitCodes, defaultServerUrl, jsonSchema, runAtode;
+export 'src/sign_in/sign_in.dart';
+export 'src/store/file_storage_area.dart';
+export 'src/store/profile.dart';
+export 'src/sync/link_sync.dart';
+export 'src/sync/storage_area.dart';
+export 'src/sync/storage_area_link_store.dart';
+export 'src/sync/sync_state.dart';
+export 'src/system.dart';
+export 'src/vault/mac_keychain_vault.dart';
+export 'src/vault/secret_tool_vault.dart';
+export 'src/vault/token_vault.dart';
+export 'src/version.dart';

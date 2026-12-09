@@ -29,6 +29,15 @@ cannot be automated, so a browser signs in through the stub: the owner gets
 the session cookie, and a user who is not on the allowlist gets "not
 invited". A deployed run skips it; the owner signs in by hand there.
 
+The CLI check (`scenarios/gh34_cli_test.dart`, GH34-AC23) compiles the
+`atode` binary and runs it against the local server with synthetic links
+under `https://atode-e2e.example/`. It syncs 10,000 of them to measure the
+search time. On macOS, `atode login` puts the run's random token in the
+login Keychain under a profile named `e2e-<hex>`, and `atode logout`
+removes it at the end. Only the `atode` binary reads that entry: when
+another program reads it, macOS asks for the login password, and that
+prompt blocks the run. A deployed run skips this check.
+
 The M10 web app check (`scenarios/m10_web_app_test.dart`) uses the same stub.
 It needs `mise run web:build` first; `mise run e2e` does that. In Chrome it
 signs in, sees a saved link, adds a device, copies its token, rotates and

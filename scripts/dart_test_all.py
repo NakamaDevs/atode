@@ -3,8 +3,9 @@
 Members come from the `workspace:` list in the root pubspec.yaml. Each member
 runs `dart test`, and its dart_test.yaml picks the platforms. Shared packages
 under packages/ must stay pure Dart, so their dart_test.yaml must list `vm`
-and `chrome`. packages/atode_server is the one exception: it uses dart:io, so
-it must list `vm` and need not list `chrome`.
+and `chrome`. packages/atode_server and packages/atode_cli are the two
+exceptions: they use dart:io, so they must list `vm` and need not list
+`chrome`.
 
 Each run has a time limit (ATODE_DART_TEST_TIMEOUT_SECONDS, default 600). A
 run that goes over it stops with every process it started, and counts as a
@@ -32,6 +33,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER_PACKAGE = "packages/atode_server"
+# The members of packages/ that may use dart:io: the server, and the CLI
+# (#34), which the Alfred workflow and the desktop app reuse as a library.
+IO_PACKAGES = (SERVER_PACKAGE, "packages/atode_cli")
 SHARED_PLATFORMS = ("vm", "chrome")
 SERVER_PLATFORMS = ("vm",)
 TIMEOUT_VARIABLE = "ATODE_DART_TEST_TIMEOUT_SECONDS"
@@ -112,7 +116,7 @@ def platform_problems(root: Path, members: list[str]) -> list[str]:
     for member in members:
         if Path(member).parts[0] != "packages":
             continue
-        required = SERVER_PLATFORMS if member == SERVER_PACKAGE else SHARED_PLATFORMS
+        required = SERVER_PLATFORMS if member in IO_PACKAGES else SHARED_PLATFORMS
         config = root / member / "dart_test.yaml"
         if not config.is_file():
             problems.append(f"{member}: needs a dart_test.yaml with platforms: [{', '.join(required)}].")

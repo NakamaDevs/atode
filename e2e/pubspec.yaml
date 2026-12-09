@@ -7,6 +7,7 @@ environment:
   sdk: ^3.14.1
 
 dependencies:
+  atode_cli: any
   atode_client: any
   atode_core: any
   atode_sync: any

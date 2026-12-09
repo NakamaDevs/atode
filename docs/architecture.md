@@ -20,6 +20,7 @@ Replace `docs/images/architecture-map.png` after a change to the top level.
 | --- | --- | --- |
 | Chrome extension | `apps/chrome_extension` | Saves a link, keeps it in `chrome.storage`, and syncs it |
 | Web app | `apps/web` | Lists the newest links and manages clients and tokens |
+| CLI | `packages/atode_cli` | Saves, lists, and searches links from a terminal, with a local copy that it syncs ([cli.md](cli.md)) |
 | Atode server | `packages/atode_server` | Serves the API and the web app files on one port |
 | Shared packages | `packages/atode_core`, `packages/atode_sync`, `packages/atode_client` | The link model, the sync contract, and the server client |
 | exe.dev proxy | [deployment.md](deployment.md) | Terminates HTTPS and forwards to port 8080 |

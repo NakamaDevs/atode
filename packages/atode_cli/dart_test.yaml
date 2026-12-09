@@ -1,0 +1,7 @@
+# The CLI uses dart:io and dart:ffi, so its tests run on the VM only.
+platforms: [vm]
+tags:
+  # Uses the real login Keychain of the Mac. Runs only when asked for:
+  # dart test --run-skipped --tags keychain
+  keychain:
+    skip: "Needs a logged-in macOS session. Run with --run-skipped --tags keychain."

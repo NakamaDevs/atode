@@ -1,0 +1,127 @@
+"""Tests for scripts/cli-build.sh (GH34-AC2).
+
+They run the script with a fake `dart`, so they compile nothing.
+"""
+
+from __future__ import annotations
+
+import os
+import platform
+import stat
+import subprocess
+import tarfile
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "cli-build.sh"
+
+# Writes a shell script as the "binary". It prints the version it was built
+# with, and records each compile call.
+FAKE_DART = """#!/bin/sh
+echo "$*" >>"$FAKE_DART_LOG"
+out=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --output) out=$2; shift ;;
+  esac
+  shift
+done
+printf '#!/bin/sh\\necho "atode %s"\\n' "$FAKE_VERSION" >"$out"
+chmod +x "$out"
+"""
+
+
+def pubspec_version() -> str:
+    for line in (ROOT / "packages/atode_cli/pubspec.yaml").read_text(encoding="utf-8").splitlines():
+        if line.startswith("version:"):
+            return line.split(":", 1)[1].strip()
+    raise AssertionError("no version")
+
+
+class CliBuildTest(unittest.TestCase):
+    def run_build(
+        self, fake_version: str, old_files: tuple[str, ...] = ()
+    ) -> tuple[subprocess.CompletedProcess[str], Path, list[str]]:
+        temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in old_files:
+            (temp / "out").mkdir(exist_ok=True)
+            (temp / "out" / name).write_text("old", encoding="utf-8")
+        bin_dir = temp / "bin"
+        bin_dir.mkdir()
+        dart = bin_dir / "dart"
+        dart.write_text(FAKE_DART, encoding="utf-8")
+        dart.chmod(dart.stat().st_mode | stat.S_IXUSR)
+        out = temp / "out"
+        log = temp / "dart.log"
+        # Leave out every GIT_* variable, so a hook's git state never
+        # reaches the script's `git rev-parse`.
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        env.update(
+            PATH=f"{bin_dir}{os.pathsep}{env['PATH']}",
+            ATODE_CLI_OUT=str(out),
+            FAKE_DART_LOG=str(log),
+            FAKE_VERSION=fake_version,
+        )
+        result = subprocess.run(
+            ["sh", str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False, timeout=120
+        )
+        calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+        return result, out, calls
+
+    def test_gh34_ac2_writes_the_linux_archives_and_the_sums(self) -> None:
+        version = pubspec_version()
+        result, out, calls = self.run_build(version)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        archives = [f"atode-cli-{version}-linux-{arch}.tar.gz" for arch in ("arm64", "x64")]
+        for archive in archives:
+            with tarfile.open(out / archive) as tar:
+                members = tar.getmembers()
+                self.assertEqual([member.name for member in members], ["atode"])
+                self.assertTrue(members[0].mode & stat.S_IXUSR)
+        sums = (out / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(sorted(line.split()[-1].lstrip("*") for line in sums), archives)
+        for line in sums:
+            self.assertRegex(line.split()[0], r"^[0-9a-f]{64}$")
+        linux = [call for call in calls if "--target-os linux" in call]
+        self.assertEqual(len(linux), 2)
+        self.assertTrue(any("--target-arch x64" in call for call in linux))
+        self.assertTrue(any("--target-arch arm64" in call for call in linux))
+        for call in calls:
+            self.assertTrue(call.startswith("compile exe "), call)
+            self.assertTrue(call.endswith("packages/atode_cli/bin/atode.dart"), call)
+
+    def test_gh34_ac2_removes_old_archives_and_no_other_file(self) -> None:
+        old_archive = "atode-cli-0.0.1-linux-x64.tar.gz"
+        result, out, _ = self.run_build(pubspec_version(), old_files=(old_archive, "notes.txt"))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((out / old_archive).exists())
+        self.assertNotIn(old_archive, (out / "SHA256SUMS").read_text(encoding="utf-8"))
+        self.assertEqual((out / "notes.txt").read_text(encoding="utf-8"), "old")
+
+    def test_gh34_ac2_the_mac_binary_is_local_and_not_an_asset(self) -> None:
+        result, out, calls = self.run_build(pubspec_version())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        on_apple_silicon = platform.system() == "Darwin" and platform.machine() == "arm64"
+        self.assertEqual((out / "atode-macos-arm64").exists(), on_apple_silicon)
+        self.assertEqual(len(calls), 3 if on_apple_silicon else 2)
+        releases = tomllib.loads((ROOT / "releases.toml").read_text(encoding="utf-8"))
+        cli = releases["components"]["cli"]
+        self.assertEqual(cli["build"], "cli:build")
+        self.assertEqual(cli["assets"], ["build/cli/atode-cli-*-linux-*.tar.gz", "build/cli/SHA256SUMS"])
+        self.assertFalse(any("macos" in pattern for pattern in cli["assets"]))
+
+    def test_gh34_ac2_fails_when_the_binary_prints_another_version(self) -> None:
+        result, _, _ = self.run_build("9.9.9")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not 'atode " + pubspec_version() + "'", result.stderr)
+
+    def test_gh34_ac2_the_mise_task_is_thin(self) -> None:
+        mise = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))
+        self.assertEqual(mise["tasks"]["cli:build"]["run"], "scripts/cli-build.sh")
+
+
+if __name__ == "__main__":
+    unittest.main()

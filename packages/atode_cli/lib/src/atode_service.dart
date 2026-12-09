@@ -1,0 +1,313 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:atode_client/atode_client.dart' show ServerpodClientException;
+import 'package:atode_core/atode_core.dart';
+import 'package:atode_sync/atode_sync.dart';
+import 'package:crypto/crypto.dart';
+
+import 'atode_api.dart';
+import 'sign_in/sign_in.dart';
+import 'store/profile.dart';
+import 'sync/link_sync.dart';
+import 'sync/storage_area.dart';
+import 'sync/storage_area_link_store.dart';
+import 'sync/sync_state.dart';
+import 'vault/token_vault.dart';
+
+/// The short name of a link in the terminal: the first 8 hexadecimal
+/// characters of the SHA-256 of its normalized URL (GH34-AC13). It is the
+/// same on every device.
+String linkRef(Link link) => _digest(link).substring(0, 8);
+
+String _digest(Link link) =>
+    sha256.convert(utf8.encode(link.normalizedUrl)).toString();
+
+/// The profile has no token or no server URL yet.
+final class NotSignedInException implements Exception {
+  const NotSignedInException();
+
+  @override
+  String toString() => 'NotSignedInException';
+}
+
+/// The server refused the token of the profile.
+final class TokenRefusedException implements Exception {
+  const TokenRefusedException();
+
+  @override
+  String toString() => 'TokenRefusedException';
+}
+
+/// The server did not answer, or answered with an error. [message] never
+/// holds a server message.
+final class ServerException implements Exception {
+  const ServerException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'ServerException: $message';
+}
+
+/// No saved link matches a ref or a URL.
+final class NoSuchLinkException implements Exception {
+  const NoSuchLinkException(this.query);
+
+  final String query;
+
+  @override
+  String toString() => 'NoSuchLinkException';
+}
+
+/// More than one saved link matches a ref.
+final class LinkNotUniqueException implements Exception {
+  LinkNotUniqueException(this.query, Iterable<Link> matches)
+    : matches = List.unmodifiable(matches);
+
+  final String query;
+  final List<Link> matches;
+
+  @override
+  String toString() => 'LinkNotUniqueException';
+}
+
+/// Saves, finds, changes, and syncs the links of one profile.
+///
+/// This is the surface that the commands, the Alfred workflow (#28), the
+/// MCP server (#29), and the desktop app (#30) share. A change goes to the
+/// local copy and its queue first, so it works with no network; [sync]
+/// sends the queue and pulls the changes made elsewhere. [list] and
+/// [search] read the local copy and make no call.
+final class AtodeService {
+  AtodeService({
+    required this.profile,
+    required StorageArea area,
+    required this.vault,
+    this.open = openServerpodApi,
+    StepLock? lock,
+    DateTime Function()? clock,
+    Random? random,
+    Future<void> Function(Duration wait)? delay,
+  }) : settings = ProfileSettings(area),
+       store = StorageAreaLinkStore(area),
+       _clock = _toMilliseconds(clock ?? DateTime.now) {
+    links = LinkSync(
+      store: store,
+      state: SyncStateStore(area),
+      lock: lock,
+      clock: _clock,
+      random: random,
+      delay: delay,
+    );
+  }
+
+  /// The name of the profile: the account of its token in the vault.
+  final String profile;
+
+  final TokenVault vault;
+
+  /// Opens the connection to the server.
+  final OpenApi open;
+
+  final ProfileSettings settings;
+  final StorageAreaLinkStore store;
+
+  /// The queue and the sync run.
+  late final LinkSync links;
+
+  final DateTime Function() _clock;
+
+  /// The times of the other clients have milliseconds, so the times of
+  /// this one have no microseconds either.
+  static DateTime Function() _toMilliseconds(DateTime Function() clock) =>
+      () => DateTime.fromMillisecondsSinceEpoch(
+        clock().millisecondsSinceEpoch,
+        isUtc: true,
+      );
+
+  /// Whether the token comes from `ATODE_TOKEN`, so a sign-in stores none.
+  bool get tokenFromEnvironment {
+    final vault = this.vault;
+    return vault is EnvironmentVault && vault.fromEnvironment;
+  }
+
+  /// Signs in with [method], stores the token in the vault, and stores
+  /// [serverUrl] in the settings (GH34-AC5). With `ATODE_TOKEN` set, no
+  /// token is stored.
+  ///
+  /// Throws [SignInException] when the sign-in gives no credentials, and
+  /// [VaultException] when the vault cannot store the token. Then nothing
+  /// is stored.
+  Future<SignedIn> signIn(SignIn method, String serverUrl) async {
+    final signedIn = await method.signIn(serverUrl);
+    if (!tokenFromEnvironment) await vault.write(profile, signedIn.token);
+    await links.lock.run(() async {
+      await settings.setServerUrl(signedIn.serverUrl);
+      // The token can belong to another account on the same server.
+      await links.pullAgain();
+    });
+    return signedIn;
+  }
+
+  /// Deletes the token from the vault, and keeps the local copy and the
+  /// server URL (GH34-AC8). Returns whether a token was stored.
+  Future<bool> signOut() => vault.delete(profile);
+
+  /// The server URL and the token, or null when one is missing.
+  Future<({String serverUrl, String token})?> _session() async {
+    final serverUrl = await settings.serverUrl();
+    if (serverUrl == null) return null;
+    final token = await vault.read(profile);
+    if (token == null || token.isEmpty) return null;
+    return (serverUrl: serverUrl, token: token);
+  }
+
+  /// Asks the server if it accepts the token, and returns the server URL.
+  ///
+  /// Throws [NotSignedInException], [TokenRefusedException], or
+  /// [ServerException].
+  Future<String> checkSignIn() async {
+    final session = await _session();
+    if (session == null) throw const NotSignedInException();
+    final api = open(session.serverUrl, session.token);
+    try {
+      await api.check();
+      return session.serverUrl;
+    } on ServerpodClientException catch (error) {
+      if (error.statusCode == 401) throw const TokenRefusedException();
+      throw ServerException(describeSyncError(error));
+    } on Object catch (error) {
+      throw ServerException(describeSyncError(error));
+    } finally {
+      api.close();
+    }
+  }
+
+  /// Saves [url] in the local copy and queues it (GH34-AC10). A URL that is
+  /// already saved comes back with `created: false`.
+  ///
+  /// Throws [FormatException] when [url] is not an http or https URL.
+  Future<SaveResult> save(String url, {String title = ''}) {
+    final Link link;
+    try {
+      link = Link.capture(
+        url: url,
+        title: title,
+        savedAt: _clock(),
+        source: LinkSource.manual,
+      );
+    } on ArgumentError catch (error) {
+      throw FormatException('${error.message}');
+    }
+    return links.saveLocal(link);
+  }
+
+  /// The saved links, newest first. Archived links are left out unless
+  /// [includeArchived]; with [unread], read links are left out too.
+  Future<List<Link>> list({
+    bool unread = false,
+    bool includeArchived = false,
+    int? limit,
+  }) async {
+    final all = await store.list(includeArchived: includeArchived);
+    final matches = unread ? all.where((link) => !link.isRead) : all;
+    return (limit == null ? matches : matches.take(limit)).toList();
+  }
+
+  /// The saved links that have every word of [query] in the title or the
+  /// URL, with any case, newest first (GH34-AC14). It reads the local copy
+  /// only.
+  Future<List<Link>> search(
+    String query, {
+    bool includeArchived = false,
+    int? limit,
+  }) async {
+    final words = [
+      for (final word in query.toLowerCase().split(RegExp(r'\s+')))
+        if (word.isNotEmpty) word,
+    ];
+    if (words.isEmpty) return const [];
+    final all = await store.list(includeArchived: includeArchived);
+    final matches = all.where((link) {
+      final text = '${link.title}\n${link.url}'.toLowerCase();
+      return words.every(text.contains);
+    });
+    return (limit == null ? matches : matches.take(limit)).toList();
+  }
+
+  /// The one saved link that [refOrUrl] names (GH34-AC15): a URL, or 4 or
+  /// more characters from the start of a ref. Archived links count.
+  ///
+  /// Throws [NoSuchLinkException] or [LinkNotUniqueException].
+  Future<Link> find(String refOrUrl) async {
+    final query = refOrUrl.trim();
+    if (query.contains('://')) {
+      final String key;
+      try {
+        key = normalizeUrl(query);
+      } on FormatException {
+        throw NoSuchLinkException(query);
+      }
+      return await store.find(key) ?? (throw NoSuchLinkException(query));
+    }
+    final prefix = query.toLowerCase();
+    if (!RegExp(r'^[0-9a-f]{4,64}$').hasMatch(prefix)) {
+      throw NoSuchLinkException(query);
+    }
+    final matches = [
+      for (final link in await store.list(includeArchived: true))
+        if (_digest(link).startsWith(prefix)) link,
+    ];
+    if (matches.isEmpty) throw NoSuchLinkException(query);
+    if (matches.length > 1) throw LinkNotUniqueException(query, matches);
+    return matches.single;
+  }
+
+  /// Marks the link that [refOrUrl] names as read, and queues the change.
+  Future<Link> markRead(String refOrUrl) =>
+      _change(refOrUrl, (link, at) => link.isRead ? link : link.markRead(at));
+
+  /// Marks the link that [refOrUrl] names as not read.
+  Future<Link> markUnread(String refOrUrl) =>
+      _change(refOrUrl, (link, at) => link.markUnread());
+
+  /// Archives the link that [refOrUrl] names.
+  Future<Link> archive(String refOrUrl) => _change(
+    refOrUrl,
+    (link, at) => link.isArchived ? link : link.archive(at),
+  );
+
+  Future<Link> _change(
+    String refOrUrl,
+    Link Function(Link link, DateTime at) change,
+  ) async {
+    final found = await find(refOrUrl);
+    final at = _clock().toUtc();
+    final changed = await links.changeLocal(
+      found.normalizedUrl,
+      (current) => change(current, at),
+      at,
+    );
+    return changed ?? (throw NoSuchLinkException(refOrUrl));
+  }
+
+  /// Sends the queue and pulls the changes of other clients (GH34-AC11).
+  /// Returns null when the profile is not signed in. After a `429` it
+  /// tries up to [tries] times in all (GH34-AC12). Never throws for a
+  /// network or server error.
+  Future<SyncOutcome?> sync({int tries = 3}) async {
+    final session = await _session();
+    if (session == null) return null;
+    final api = open(session.serverUrl, session.token);
+    try {
+      return await links.run(
+        serverUrl: session.serverUrl,
+        backend: api.backend,
+        tries: tries,
+      );
+    } finally {
+      api.close();
+    }
+  }
+}

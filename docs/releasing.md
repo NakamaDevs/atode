@@ -15,6 +15,7 @@ directory.
 |---|---|---|---|
 | `chrome-extension` | `chrome-extension-v<version>` | `apps/chrome_extension/pubspec.yaml`, `apps/chrome_extension/web/manifest.json` | `atode-chrome-extension-<version>.zip` |
 | `server` | `server-v<version>` | `packages/atode_server/pubspec.yaml` | none: `mise run deploy` builds the image |
+| `cli` | `cli-v<version>` | `packages/atode_cli/pubspec.yaml` | `atode-cli-<version>-linux-x64.tar.gz`, `atode-cli-<version>-linux-arm64.tar.gz`, `SHA256SUMS` |
 | `web` | `web-v<version>` | `apps/web/pubspec.yaml` | none: the server image holds the built app, so `mise run deploy` ships it |
 
 ## Each change: an Unreleased line

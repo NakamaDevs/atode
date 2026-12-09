@@ -108,12 +108,18 @@ and the CLI keeps waiting. After 5 minutes with no callback, it stops the
 listener and exits with code 2. Proof: unit test with a fake clock.
 
 **GH34-AC5.** Given `atode login --token`, when the person pastes a token on
-standard input, then the CLI checks it with `account.me`, stores it in the
-vault, and stores the server URL (`--server`, default
-`https://atode.nakamadevs.com/`) in the profile's `config.json`. A token
-that the server refuses is not stored, and the command exits with code 2.
-Command-line arguments never carry a token: `--token` takes no value.
-Proof: unit test.
+standard input, then the CLI checks it with one `link.list` call of one
+link, as the extension does, stores it in the vault, and stores the server
+URL (`--server`, default `https://atode.nakamadevs.com/`) in the profile's
+settings file. The URL must be `https`, or `http` for a server on the same
+computer. A token that the server refuses is not stored, and the command
+exits with code 2. Command-line arguments never carry a token: `--token`
+takes no value. Proof: unit test.
+
+The `account` endpoint of the server takes only the cookie of the web app,
+so a token cannot read the GitHub login of its account. `login` and
+`whoami` show the server URL and the profile. The login name comes with
+the client calls of #27.
 
 **GH34-AC6.** Given macOS, then the vault keeps the token in the login
 Keychain as a generic password (service `dev.nakamadevs.atode`, account
@@ -143,7 +149,9 @@ AuthKit session through the server. Proof: unit test.
 `~/Library/Application Support/atode/<profile>/` (macOS) or
 `$XDG_DATA_HOME/atode/<profile>/` (Linux, default `~/.local/share`).
 `ATODE_HOME` replaces the `atode` folder. The folder has mode `0700` and
-the files `0600`. A write goes to a temporary file first and then replaces
+the files `0600`. Each storage key is one file, `<key>.json`. A file lock
+in the folder makes two `atode` processes take turns for each step that
+reads and then writes, and no step holds the lock during a network call. A write goes to a temporary file first and then replaces
 the old file, so a stopped write leaves the old file. The store uses the
 storage keys and JSON of the extension (`atode.links.v1`, `atode.sync.v1`),
 so the #17 package can read it. Proof: `linkStoreContract` suite and a unit
@@ -151,7 +159,10 @@ test of the modes.
 
 **GH34-AC10.** Given no network, when `atode save <url>` runs, then the link
 is in the local store, marked to push, and the command exits with code 0
-and prints "Saved; will sync later". Proof: unit test.
+and prints `Saved <ref>; will sync later` with the reason. A change of
+state with no network is queued the same way. The times that the CLI
+stores have milliseconds, as the times of the other clients. Proof: unit
+test.
 
 **GH34-AC11.** Given queued changes, when any command syncs, then the CLI
 sends all of them as link states through `link.update`, in calls of at most
@@ -164,22 +175,37 @@ sends all of them as link states through `link.update`, in calls of at most
 in the same command at most 2 more times. Before each try it waits a random
 time from 0 to `2 s × 2^n` (the backoff of the sync protocol). After the
 third `429` it stores the time of the next try, exits with code 3, and
-prints "Sync waits: too many requests" with that time. A command that
-starts before that time makes no call to the server. A good sync resets
-the count. Proof: unit test with a fake backend, a fake clock, and a seeded
-random source.
+prints "Sync waits: too many requests" with that time. A sync that starts
+before that time makes no call to the server. A good sync resets the
+count. `login` and `whoami` are the exception: each is one call that a
+person asks for, and `login` removes the wait, because new credentials
+can end it. Proof: unit test with a fake backend, a fake clock, and a
+seeded random source.
+
+A local step writes the queue first and the link second. A process that
+stops between the two leaves a queue entry with no link, and the next sync
+drops it. When another process changes a link while a sync waits for the
+server, the sync does not apply the server's older answer to that link.
+`login` also removes the position of the last pull, because the token can
+belong to another account on the same server. A sync that follows a save
+or a change never fails the command: the local write is done.
 
 ### Commands
 
 **GH34-AC13.** Given synced links, when `atode list --unread --limit 20`
 runs, then it prints the 20 newest unread links, one a line, as
 `<ref>  <title>  <url>`. `<ref>` is the first 8 hexadecimal characters of
-the SHA-256 of the normalized URL. Proof: unit test with golden output.
+the SHA-256 of the normalized URL. With no `--limit`, `list` and `search`
+print at most 50 links, and `--limit 0` prints all. Archived links show
+only with `--all`. A control character in a title prints as a space, so a
+page title cannot send escape codes to the terminal. Proof: unit test with
+golden output.
 
 **GH34-AC14.** Given `atode search <query>`, then the CLI matches every word
 of the query, case-folded, against the title and the URL in the local copy,
 newest first, and answers in under 200 ms for 10,000 links on the owner's
-Mac. Proof: unit test for the match; benchmark test for the time.
+Mac. It makes no call to the server. Proof: unit test for the match; the
+local E2E measures the compiled binary with 10,000 synthetic links.
 
 **GH34-AC15.** Given `atode open|read|unread|archive <ref-or-url>`, then the
 command finds the one matching link, opens it with `open` or `xdg-open`, or
@@ -194,7 +220,9 @@ check.
 
 **GH34-AC17.** Given any command, then the exit codes are 0 success, 1 usage
 error, 2 sign-in error, 3 network or server error, and 4 not found or not
-unique. Proof: unit test.
+unique. Code 70 is an error in the CLI itself or a local file that it
+cannot read. A save or a change that is queued for a later sync is a
+success. Proof: unit test.
 
 ### End to end
 
@@ -206,8 +234,10 @@ syncs; the server holds both; a link that another client saved comes down
 with `sync`; `search` finds it in the local copy with the server stopped;
 `read` changes a link and the server gets the change; `list --json` is
 valid `atode.cli.v1`; and `logout` removes the vault entry. No output and
-no file in the profile folder holds the token. The test never uses
-production or the owner's account. Proof: local E2E
+no file in the profile folder holds the token. Only the `atode` binary
+reads the vault entry; on macOS another program that reads it makes the
+system ask for the login password. The test never uses production or the
+owner's account. Proof: local E2E
 (`e2e/scenarios/gh34_cli_test.dart`).
 
 **GH34-AC18.** (After #27.) Given the local stack (`mise run e2e`), when the

@@ -1,0 +1,25 @@
+name: atode_cli
+description: The Atode command-line client, and the library that the Alfred workflow and the desktop app reuse.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.1
+
+executables:
+  atode:
+
+dependencies:
+  args: 2.7.0
+  atode_client: any
+  atode_core: any
+  atode_sync: any
+  crypto: 3.0.8
+  ffi: 2.2.0
+  path: 1.9.1
+
+dev_dependencies:
+  atode_sync_testing: any
+  lints: 6.1.0
+  test: 1.33.0

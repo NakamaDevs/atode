@@ -1,0 +1,117 @@
+import 'package:atode_client/atode_client.dart' show ServerpodClientException;
+
+import '../atode_api.dart';
+
+/// The result of a sign-in: credentials that the server accepts.
+final class SignedIn {
+  const SignedIn({required this.serverUrl, required this.token});
+
+  /// The server URL with a trailing slash.
+  final String serverUrl;
+
+  /// The token for the vault. Never print it.
+  final String token;
+}
+
+/// A sign-in did not give credentials. [message] is for the person, and
+/// never holds a token.
+final class SignInException implements Exception {
+  const SignInException(this.message, {this.network = false});
+
+  final String message;
+
+  /// True when the server did not answer, so the credentials may be good.
+  final bool network;
+
+  @override
+  String toString() => 'SignInException: $message';
+}
+
+/// One way to get credentials for a server.
+///
+/// `cli-v0.1.0` has [PastedTokenSignIn]. The AuthKit flow of #27 (a
+/// loopback redirect with PKCE, or the device flow) is another
+/// implementation; the vault, the store, and the commands stay as they are.
+abstract interface class SignIn {
+  /// Gets and checks credentials for [serverUrl].
+  ///
+  /// Throws [SignInException] when it gets none.
+  Future<SignedIn> signIn(String serverUrl);
+}
+
+/// Returns [raw] as a server URL with a trailing slash.
+///
+/// The token goes to this URL, so it must be `https`. Plain `http` is for a
+/// server on this computer only (`localhost`, `127.0.0.1`, `[::1]`).
+///
+/// Throws [FormatException] for any other URL.
+String checkServerUrl(String raw) {
+  final uri = Uri.tryParse(raw.trim());
+  if (uri == null ||
+      uri.host.isEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      uri.userInfo.isNotEmpty) {
+    throw const FormatException(
+      'The server URL must look like https://atode.example/.',
+    );
+  }
+  const local = {'localhost', '127.0.0.1', '::1'};
+  if (uri.scheme != 'https' &&
+      !(uri.scheme == 'http' && local.contains(uri.host))) {
+    throw const FormatException(
+      'The server URL must start with https://. Plain http:// is for a '
+      'server on this computer only.',
+    );
+  }
+  final text = uri.toString();
+  return text.endsWith('/') ? text : '$text/';
+}
+
+/// Sign-in with a token that the person made in the web app and pasted
+/// (GH34-AC5).
+final class PastedTokenSignIn implements SignIn {
+  PastedTokenSignIn({required this.readToken, this.open = openServerpodApi});
+
+  /// Reads the pasted token, or null when there is none. It comes from
+  /// standard input, never from a command-line argument.
+  final Future<String?> Function() readToken;
+
+  final OpenApi open;
+
+  @override
+  Future<SignedIn> signIn(String serverUrl) async {
+    final token = (await readToken())?.trim() ?? '';
+    if (token.isEmpty) {
+      throw const SignInException('No token came on standard input.');
+    }
+    if (token.contains(RegExp(r'[\s\x00-\x1f\x7f]'))) {
+      throw const SignInException('That is not a token: a token is one word.');
+    }
+    final api = open(serverUrl, token);
+    try {
+      await api.check();
+      return SignedIn(serverUrl: serverUrl, token: token);
+    } on ServerpodClientException catch (error) {
+      if (error.statusCode == 401) {
+        throw const SignInException('The server refused the token.');
+      }
+      throw SignInException(
+        error.statusCode > 0
+            ? 'Sign-in failed: the server answered with error '
+                  '${error.statusCode}.'
+            : 'Sign-in failed: could not reach the server.',
+        network: true,
+      );
+    } on SignInException {
+      rethrow;
+    } on Object {
+      throw const SignInException(
+        'Sign-in failed: could not reach the server.',
+        network: true,
+      );
+    } finally {
+      api.close();
+    }
+  }
+}

@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to the Atode CLI are recorded here. The format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the
+versions follow [Semantic Versioning](https://semver.org/). Each change adds
+a `- ` line under `[Unreleased]`. The release workflow moves those lines
+under the new version. See `docs/releasing.md`.
+
+## [Unreleased]
+
+### Added
+
+- `atode`, the Atode command-line client, for Linux x64 and Linux arm64. The
+  macOS binary comes in a later release; on a Mac, build it with
+  `mise run cli:build` (#34).
+- `atode login --token` signs in with a token from the web app. The token
+  comes on standard input, never as an argument. It goes to the macOS
+  Keychain or to the Secret Service (`secret-tool`), never to a file.
+  `ATODE_TOKEN` gives the token on a system with no secret store.
+- `atode save <url>` saves a link in a local copy. It works with no network,
+  and the link syncs later.
+- `atode list` and `atode search <words>` read the local copy, so they
+  answer at once and need no network.
+- `atode read`, `unread`, `archive`, and `open` take a link by its ref or
+  its URL.
+- `atode sync` sends local changes in batches of at most 100 and gets the
+  changes of other devices. After a `429` it waits and tries again, and
+  keeps every unsent change.
+- `--json` on every command writes one `atode.cli.v1` document.
+  `--profile <name>` keeps a second token and local copy, for example for
+  the Alfred workflow.
+- `package:atode_cli` is a library too: `AtodeService`, `TokenVault`,
+  `SignIn`, and the file store, for the Alfred workflow, the MCP server, and
+  the desktop app.

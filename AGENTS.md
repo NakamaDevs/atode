@@ -58,8 +58,12 @@ requests, no PR review threads, and no CODEOWNERS approval step.
   pure Dart: no `dart:io`, `dart:html`, or Flutter imports. Their
   `dart_test.yaml` lists `platforms: [vm, chrome]`. Apps under `apps/`
   depend on packages, never the reverse.
-- `packages/atode_server` is the only member of `packages/` that may use
-  `dart:io`. It is the Serverpod server, so its tests run on the VM only.
+- `packages/atode_server` and `packages/atode_cli` are the only members of
+  `packages/` that may use `dart:io`. The server is the Serverpod server.
+  The CLI (#34) is a library that the Alfred workflow and the desktop app
+  reuse, so it is not under `apps/`. So their tests run on the VM only.
+  `packages/atode_cli/lib/src/sync/` stays pure Dart: it moves to the
+  shared package of #17.
   `mise run dart:test` fails when another member of `packages/` has no
   `chrome` in its `dart_test.yaml` (#6). It gives each run of the server
   tests its own database (`atode_test_<pid>_<hex>`), so `mise run verify`

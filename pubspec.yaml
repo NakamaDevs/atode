@@ -13,6 +13,7 @@ workspace:
   - packages/atode_sync_testing
   - packages/atode_server
   - packages/atode_client
+  - packages/atode_cli
   - e2e
   - apps/chrome_extension
   - apps/web

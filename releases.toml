@@ -31,3 +31,14 @@ directory = "apps/web"
 version_files = ["apps/web/pubspec.yaml"]
 tag_prefix = "web-v"
 watch = ["apps/web", "packages/atode_client", "scripts/web-build.sh"]
+
+# The archives hold the Linux binaries. The macOS binary needs a macOS
+# runner; it comes with its own job in the release workflow (#34).
+[components.cli]
+title = "Atode CLI"
+directory = "packages/atode_cli"
+version_files = ["packages/atode_cli/pubspec.yaml"]
+tag_prefix = "cli-v"
+watch = ["packages/atode_cli", "packages/atode_client", "packages/atode_core", "packages/atode_sync", "scripts/cli-build.sh"]
+build = "cli:build"
+assets = ["build/cli/atode-cli-*-linux-*.tar.gz", "build/cli/SHA256SUMS"]

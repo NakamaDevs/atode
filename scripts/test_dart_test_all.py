@@ -111,6 +111,12 @@ class PlatformsTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
         self.assertTrue(problems[0].startswith("packages/atode_server:"))
 
+    def test_gh34_ac1_cli_needs_vm_only(self) -> None:
+        self.assertEqual(self._problems({"packages/atode_cli": "platforms: [vm]\n"}), [])
+        problems = self._problems({"packages/atode_cli": "platforms: [chrome]\n"})
+        self.assertEqual(len(problems), 1)
+        self.assertTrue(problems[0].startswith("packages/atode_cli:"))
+
     def test_gh6_ac4_repository_packages_pass(self) -> None:
         members = runner.workspace_members((ROOT / "pubspec.yaml").read_text(encoding="utf-8"))
         self.assertIn("packages/atode_server", members)
@@ -139,8 +145,11 @@ class PlatformsTest(unittest.TestCase):
 class AgentsTest(unittest.TestCase):
     def test_gh6_ac5_agents_md_states_the_server_exception(self) -> None:
         text = " ".join((ROOT / "AGENTS.md").read_text(encoding="utf-8").split())
-        self.assertIn("`packages/atode_server` is the only member of `packages/` that may use `dart:io`", text)
-        self.assertIn("its tests run on the VM only", text)
+        self.assertIn(
+            "`packages/atode_server` and `packages/atode_cli` are the only members of `packages/` that may use `dart:io`",
+            text,
+        )
+        self.assertIn("their tests run on the VM only", text)
 
 
 class TimeLimitTest(unittest.TestCase):
