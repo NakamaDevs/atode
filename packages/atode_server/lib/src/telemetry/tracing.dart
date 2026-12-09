@@ -169,6 +169,10 @@ final class Tracer {
   final _pending = <Span>[];
   Timer? _timer;
   bool _warned = false;
+  bool _exporting = false;
+
+  /// The longest that one export may take.
+  static const exportTimeout = Duration(seconds: 10);
 
   /// Runs [body] inside a new span named [name], and ends the span when
   /// [body] ends. An error marks the span as failed and goes on to the
@@ -187,20 +191,24 @@ final class Tracer {
       if (_pending.length > maxPending) {
         _pending.removeRange(0, _pending.length - maxPending);
       }
-      _timer ??= Timer(interval, flush);
+      if (!_exporting) _timer ??= Timer(interval, flush);
     }
   }
 
   /// Exports the finished spans now. A failure writes one warning, and no
   /// more until an export works again. It never throws.
+  ///
+  /// One export runs at a time. Spans that end during an export wait for
+  /// the next one, inside [maxPending], so a slow dashboard costs no memory.
   Future<void> flush() async {
     _timer?.cancel();
     _timer = null;
-    if (_pending.isEmpty) return;
+    if (_pending.isEmpty || _exporting) return;
     final batch = List.of(_pending);
     _pending.clear();
+    _exporting = true;
     try {
-      await export(batch);
+      await export(batch).timeout(exportTimeout);
       _warned = false;
     } on Object catch (error) {
       if (!_warned) {
@@ -210,6 +218,9 @@ final class Tracer {
           '${error.runtimeType}',
         );
       }
+    } finally {
+      _exporting = false;
+      if (_pending.isNotEmpty) _timer ??= Timer(interval, flush);
     }
   }
 }
@@ -249,7 +260,8 @@ int statusOfError(Object error) => switch (error) {
   MaxBodySizeExceeded() => HttpStatus.requestEntityTooLarge,
   EndpointDispatchException() ||
   SerializableException() ||
-  HeaderException() => HttpStatus.badRequest,
+  HeaderException() ||
+  AuthHeaderEncodingException() => HttpStatus.badRequest,
   _ => HttpStatus.internalServerError,
 };
 
@@ -301,11 +313,22 @@ SpanExport otlpHttpExport(TraceConfig config) {
   final context = SecurityContext(withTrustedRoots: true);
   final directory = config.certificateDirectory;
   if (directory != null && Directory(directory).existsSync()) {
-    for (final file in Directory(directory).listSync().whereType<File>()) {
-      if (file.path.endsWith('.pem')) context.setTrustedCertificates(file.path);
+    // A file that is not a certificate must not stop the server. The
+    // export then fails with a warning, as with any untrusted endpoint.
+    try {
+      for (final file in Directory(directory).listSync().whereType<File>()) {
+        if (file.path.endsWith('.pem')) {
+          context.setTrustedCertificates(file.path);
+        }
+      }
+    } on Exception {
+      // Keep the certificates that loaded.
     }
   }
+  // No proxy: `http_proxy` in the environment must not send the spans and
+  // the API key of the dashboard to another host.
   final client = HttpClient(context: context)
+    ..findProxy = ((_) => 'DIRECT')
     ..connectionTimeout = const Duration(seconds: 5);
   final base = config.endpoint.toString().replaceAll(RegExp(r'/+$'), '');
   final url = Uri.parse('$base/v1/traces');

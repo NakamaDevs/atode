@@ -129,6 +129,42 @@ void main() {
     );
   });
 
+  test('GH35-AC6: text from the caller never names a span', () async {
+    const text = 'stranger-text-0123456789';
+    // No good token: the method value is not read.
+    expect(
+      await send(
+        'POST',
+        '/link?method=$text',
+        bearer: 'not-a-token-but-long-enough-0123456789',
+        json: list,
+      ),
+      401,
+    );
+    // A good token, but no such method: in the query, then in the body.
+    expect(
+      await send('POST', '/link?method=$text', bearer: token, json: list),
+      400,
+    );
+    expect(
+      await send(
+        'POST',
+        '/link',
+        bearer: token,
+        json: {...list, 'method': text},
+      ),
+      400,
+    );
+    await tracer.flush();
+    expect(exported, hasLength(3));
+    for (final span in exported) {
+      expect(span.name, 'POST /link');
+      expect(span.attributes.containsKey('rpc.method'), isFalse);
+    }
+    final document = jsonEncode(otlpTraces(exported, {'service.name': 's'}));
+    expect(document, isNot(contains(text)));
+  });
+
   test(
     'GH35-AC6: a refused call keeps the plain name and the status',
     () async {

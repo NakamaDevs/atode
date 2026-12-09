@@ -221,6 +221,30 @@ void main() {
       expect(statusOfError(const FormatException('x')), 500);
     });
 
+    test('one export runs at a time, and later spans wait', () async {
+      final gate = Completer<void>();
+      final batches = <List<String>>[];
+      final slow = Tracer((spans) async {
+        batches.add([for (final span in spans) span.name]);
+        if (batches.length == 1) await gate.future;
+      }, interval: const Duration(milliseconds: 10));
+      await slow.trace('one', (_) async {});
+      final first = slow.flush();
+      await slow.trace('two', (_) async {});
+      await slow.flush(); // The first export still runs: this one waits.
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(batches, [
+        ['one'],
+      ]);
+      gate.complete();
+      await first;
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(batches, [
+        ['one'],
+        ['two'],
+      ]);
+    });
+
     test('a failed export warns once and never throws', () async {
       var fail = true;
       final failing = Tracer((spans) async {

@@ -409,10 +409,19 @@ def telemetry_findings(roots: list[Path]) -> tuple[int, int, list[str]]:
     It is a problem too when no process of a kind in MUST_READ shows its
     environment: the proof would then say nothing about that kind.
     """
-    findings = []
+    findings: list[str] = []
+    count = readable = 0
+    for number, root in enumerate(roots, start=1):
+        processes = aspire_processes([root])
+        count += len(processes)
+        readable += _stack_findings(processes, number, findings)
+    return count, readable, findings
+
+
+def _stack_findings(processes: dict[int, str], number: int, findings: list[str]) -> int:
+    """Adds the telemetry problems of one stack to [findings]."""
     readable = 0
     read_names: set[str] = set()
-    processes = aspire_processes(roots)
     for pid, name in processes.items():
         if not re.search(r"aspire|dcp|node|npm|Aspire|dotnet", name):
             continue  # a resource, such as the Dart server
@@ -432,17 +441,18 @@ def telemetry_findings(roots: list[Path]) -> tuple[int, int, list[str]]:
             findings.append(f"{name} ({pid}) has a connection to {peer}")
     for name in MUST_READ:
         if name not in read_names:
-            findings.append(f"no {name} process showed its environment")
-    return len(processes), readable, findings
+            findings.append(f"no {name} process of stack {number} showed its environment")
+    return readable
 
 
-def call_api(url: str, token: str | None, body: dict) -> tuple[int, str]:
+def call_api(url: str, token: str | None, body: dict, query: str = "", cookie: str = "") -> tuple[int, str]:
     """POSTs [body] to the `link` endpoint. Returns the status and the text."""
-    request = urllib.request.Request(
-        f"{url}/link",
-        data=json.dumps(body).encode(),
-        headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})},
-    )
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    if cookie:
+        headers["Cookie"] = cookie
+    request = urllib.request.Request(f"{url}/link{query}", data=json.dumps(body).encode(), headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             return response.status, response.read().decode()
@@ -712,12 +722,17 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
         code = call_api(urls[0], tokens[1], {"cursor": None, "limit": 1, "method": "list"})[0]
         report.check(code == 401, f"GH35-AC5 stack 1 refuses the token of stack 2 ({code})")
 
+        planted = ["dev-check-query-value", "dev-check-cookie-value"]
         for index, tree in enumerate(trees):
+            # One call with a query and a cookie, so the leak check below reads real input.
+            code = call_api(urls[index], tokens[index], {"cursor": None, "limit": 1, "method": "list"}, query=f"?state={planted[0]}", cookie=f"atode_session={planted[1]}")[0]
+            report.check(code == 200, f"stack {index + 1}: list with a query and a cookie works ({code})")
+            time.sleep(2)  # the server sends its spans once each second
             spans = eventually_value(lambda tree=tree: call_spans(tree))
             names = sorted({span.get("name", "") for span in spans})
             listed = [s for s in spans if s.get("name") == "link.list" and s.get("attributes", {}).get("rpc.method") == "list"]
             report.check(bool(listed), f"GH35-AC6 stack {index + 1}: the dashboard holds a trace of link.list from the server ({len(spans)} spans: {', '.join(names)})")
-            report.check(not span_leaks(spans, tokens), f"GH35-AC6 stack {index + 1}: no span holds a token, a header, a cookie, or a query")
+            report.check(not span_leaks(spans, [*tokens, *planted]), f"GH35-AC6 stack {index + 1}: no span holds a token, a header, a cookie, or a query")
 
         if extension:
             ran = extension_save(first, urls[0])
@@ -753,14 +768,15 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
         for index, tree in enumerate(trees):
             ended = script(tree, "stop", "--reset")
             report.check(ended.returncode == 0 and running(tree) is None, f"GH35-AC9 stack {index + 1}: `dev_stack.py stop --reset` ends with 0")
-        report.check(eventually(lambda: not any(alive(pid) for pid in pids)), f"GH35-AC9 none of the {len(pids)} processes of the two stacks stays")
+        report.check(len(pids) >= 8 and eventually(lambda: not any(alive(pid) for pid in pids)), f"GH35-AC9 none of the {len(pids)} processes of the two stacks stays")
         left = [v for v in docker_lines("volume", "ls", "--format", "{{.Name}}") if v in volumes]
         report.check(not left, "GH35-AC9 `--reset` removed both data volumes" + (f" (left: {', '.join(left)})" if left else ""))
         return finish(report)
     finally:
         # The fallback for a run that stopped early. Each step runs even
         # when an earlier one fails.
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+            signal.signal(getattr(signal, name), signal.SIG_IGN)
         problems = []
         for tree in trees:
             try:

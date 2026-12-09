@@ -230,13 +230,21 @@ Future<AuthenticationInfo?> _guardedAuthenticate(
 /// Finds the account and client of a bearer token (M8-AC4, AC5). The
 /// account id is the user identifier, and the client id is the auth id.
 Future<AuthenticationInfo?> _authenticate(Session session, String token) async {
-  // The only place where Serverpod gives the endpoint and method names of
-  // a call before it runs. It names the trace span of the request.
-  if (session is MethodCallSession) {
-    currentSpan()?.nameCall(session.endpoint, session.method);
-  }
   final owner = await Accounts(session).authenticateToken(token);
   if (owner == null) return null;
+  // The only place where Serverpod gives the endpoint and method names of
+  // a call. It names the trace span of the request. The method name comes
+  // from the client, so it must be a real method, and the token must be
+  // good: no text from a stranger goes into a span (GH35-AC6).
+  final span = currentSpan();
+  if (span != null && session is MethodCallSession) {
+    final connector = session.serverpod.endpoints.getConnectorByName(
+      session.endpoint,
+    );
+    if (connector?.methodConnectors.containsKey(session.method) ?? false) {
+      span.nameCall(session.endpoint, session.method);
+    }
+  }
   return AuthenticationInfo(
     owner.accountId.uuid,
     const {},
