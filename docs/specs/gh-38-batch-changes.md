@@ -253,3 +253,21 @@ client's answer to a `429`, not the exe.dev proxy's real rate.
    links in your account. Recommendation: you run `mise run
    probe:proxy-post` once with the next deploy, and I add the result to the
    docs.
+4. **What happens to a batch with one invalid state?** Today `link.update`
+   checks every state first and refuses the whole call with
+   `InvalidUpdateRequest` when one state is invalid (M11-AC8): for example
+   a link that a newer `atode_core` rejects, or a clock before `savedAt`.
+   The extension then keeps every change and sends the same batch on each
+   sync, so one bad link blocks every later change for good.
+   - a. The server answers each item: a new `update` variant returns the
+     merged state or an error for each state, and stores the valid ones.
+     The old `update` stays for older extensions.
+   - b. The client splits a refused batch: on `InvalidUpdateRequest` it
+     sends each half again until it finds the bad state, drops that change
+     from the queue, keeps the local link, and shows "1 link could not
+     sync". No server change. A bad batch of 100 costs about 7 more POSTs,
+     only when it happens.
+   - c. Keep it as it is.
+   - **Recommendation: b.** It removes the block with no new endpoint, in
+     line with the recommendation for question 1, and the extra POSTs come
+     only with a rare error.
