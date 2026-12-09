@@ -211,15 +211,20 @@ queue in chunks of at most 100 states. When the server refuses a chunk, the
 client sends each half again, until it finds the one state that the server
 refuses. The server stores every other state, the refused change leaves the
 queue, the local link stays as it is, and the run ends with no error. A
-chunk of 100 with one refused state costs at most 14 more calls. Proof:
+chunk of 100 with one refused state costs at most 14 more calls, or more
+when `pushStates` also cuts a call at 256 KiB. Proof:
 unit test of `LinkSyncer` through `ServerpodSyncBackend` and a counting
 endpoint that refuses one URL.
 
 **GH38-AC13.** Given a sync that dropped refused changes, when the popup
 opens, then the status says "Synced at HH:MM. 1 link could not sync." (or
-"N links could not sync."). The count stays until the user changes or
-deletes that link, which queues it again, or until the server address
-changes. Proof: unit tests of `LinkSyncer` and `PopupController`.
+"N links could not sync."). A link leaves the count when the user
+changes, deletes, or saves it again, which queues it again; when the
+server sends a state of it, which the extension then takes; or when the
+server address changes. A refused delete is counted too, and the link
+stays deleted in the extension. A change made while the push runs stays
+queued and is not counted. Proof: unit tests of `LinkSyncer` and
+`PopupController`.
 
 **GH38-AC14.** Given a split of a refused chunk, when a call of the split
 fails with a `429` or another error, then the client drops no change: it
@@ -288,6 +293,11 @@ client's answer to a `429`, not the exe.dev proxy's real rate.
 - **A dropped change does not reach the server.** After GH38-AC12 the
   link stays only on this computer until the user changes it again. The
   popup count (GH38-AC13) says so, so the loss is not silent.
+- **A refused delete leaves the link on the server.** The deleted link is
+  gone from the extension, so the user cannot change it to try again. A
+  later pull that holds the link brings it back, and then it leaves the
+  count. Until then the count stays. A save of the same URL also clears
+  it.
 
 ## Open questions for the owner
 

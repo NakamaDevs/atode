@@ -779,6 +779,15 @@ final class LinkSyncer {
     } else {
       result = mergeLinkStates(mine, incoming);
     }
+    // The link now holds what the server sent, so it is in sync again: a
+    // refused change of it no longer counts (GH38-AC13). For a refused
+    // delete, this is the only way back: the deleted link has nothing to
+    // change.
+    if (current.unsynced.contains(key)) {
+      await _mutate(
+        (s) async => s.copyWith(unsynced: _without(s.unsynced, key)),
+      );
+    }
     if (result.isDeleted) {
       if (local != null) await store.delete(key);
       return false;

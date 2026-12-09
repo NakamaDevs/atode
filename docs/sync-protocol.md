@@ -38,18 +38,20 @@ items and 256 KiB of encoded items, so it never builds one
 - **Send deletes first.** Put every tombstone before every live state, so a
   delete makes room in a full account before the new links need it
   (GH40-AC17).
-- **A refused batch stores nothing.** The server checks the whole call
-  first. Over the limit it throws `InvalidSaveRequest` or
-  `InvalidUpdateRequest` with the limit in the message (GH38-AC6). A full
-  account throws `LinkQuotaExceeded` with the limit (GH40). Keep the queue
-  and try again at the next sync.
-- **Find and drop a refused state.** One invalid state makes the server
-  refuse its whole call with `InvalidUpdateRequest` or
-  `InvalidSaveRequest`. Then send each half of the call again, until only
-  the refused states are left. Drop each refused change from the queue,
-  keep the local link, and tell the user "1 link could not sync". A later
-  change of that link queues it again. Do not drop a change on a `429` or
-  any other error (GH38-AC12 to AC14).
+- **A refused call stores nothing.** The server checks the whole call
+  first. A full account throws `LinkQuotaExceeded` with the limit (GH40):
+  keep the queue and try again at the next sync. A call over 100 items
+  throws `InvalidSaveRequest` or `InvalidUpdateRequest` with the limit in
+  the message (GH38-AC6); a client that cuts its batches never sends one.
+- **Find and drop a refused state.** One invalid item makes the server
+  refuse its whole call with `InvalidUpdateRequest` (or
+  `InvalidSaveRequest` for `save`). Send each half of the call again, until
+  only the refused items are left. Drop each refused change from the
+  queue, keep the local link as it is, and tell the user "1 link could not
+  sync". The link leaves that count when it changes again, when the server
+  sends its state, or when the server address changes. Do not drop a
+  change on a `429` or any other error (GH38-AC12 to AC14). The extension
+  does this for `update`; it no longer calls `save`.
 
 ## Merge rules
 

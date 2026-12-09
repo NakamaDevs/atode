@@ -190,10 +190,17 @@ final class CountingLink extends EndpointLink {
   int? failAt;
   Object? failure;
 
+  /// Runs at the start of each `update` call, as a user change could.
+  Future<void> Function()? during;
+
+  /// The states that `changes` sends, once.
+  final feed = <LinkStateData>[];
+
   @override
   Future<List<LinkStateData>> update(List<LinkStateData> states) async {
     final call = updates.length;
     updates.add(states);
+    await during?.call();
     if (call == failAt) throw failure!;
     if (states.any((s) => refuse.contains(s.link.url))) {
       throw InvalidUpdateRequest(message: 'A state is not valid.');
@@ -205,7 +212,9 @@ final class CountingLink extends EndpointLink {
   @override
   Future<ChangePage> changes(String? cursor, int limit) async {
     changeCalls++;
-    return ChangePage(states: [], cursor: cursor ?? '0', hasMore: false);
+    final states = [...feed];
+    feed.clear();
+    return ChangePage(states: states, cursor: cursor ?? '0', hasMore: false);
   }
 }
 
@@ -1317,6 +1326,65 @@ void main() {
         jsonDecode(jsonEncode((await state()).toJson())),
       );
       expect(restarted.unsynced, [link_(1).normalizedUrl]);
+    });
+
+    test('GH38-AC13: a refused delete is counted, and the link stays '
+        'deleted here', () async {
+      await saveLinks(2);
+      await splitting.requestSync();
+      final gone = link_(1);
+      await store.delete(gone.normalizedUrl);
+      await splitting.recordDelete(gone, noon, sync: false);
+      link.refuse.add(gone.url);
+
+      await splitting.requestSync();
+
+      final s = await state();
+      expect(s.unsynced, [gone.normalizedUrl]);
+      expect(s.changes, isEmpty);
+      expect(await store.find(gone.normalizedUrl), isNull);
+    });
+
+    test(
+      'GH38-AC13: a state from the server takes the link off the count',
+      () async {
+        await saveLinks(2);
+        link.refuse.add(link_(1).url);
+        await splitting.requestSync();
+        expect((await state()).unsynced, hasLength(1));
+
+        final elsewhere = link_(1).markRead(noon);
+        link.feed.add(
+          LinkState.created(link_(1))
+              .copyWith(link: elsewhere, readChangedAt: noon)
+              .toData(),
+        );
+        await splitting.requestSync();
+
+        expect((await state()).unsynced, isEmpty);
+        expect((await store.find(link_(1).normalizedUrl))?.readAt, noon);
+      },
+    );
+
+    test('GH38-AC13: a change made during the push stays queued and is not '
+        'counted', () async {
+      await saveLinks(2);
+      final before = link_(1);
+      final after = before.markRead(noon);
+      link.refuse.add(before.url);
+      var changed = false;
+      link.during = () async {
+        if (changed) return;
+        changed = true;
+        await store.update(after);
+        await splitting.recordChange(before, after, noon, sync: false);
+      };
+
+      await splitting.requestSync();
+
+      final s = await state();
+      expect(s.unsynced, isEmpty);
+      expect(s.changes.keys, contains(before.normalizedUrl));
     });
 
     test('GH38-AC13: a new server address clears the count', () async {
