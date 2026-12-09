@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
 ### Changed
 
 - `package:atode_client` also exports `UuidValue`, for the web app (#12).
