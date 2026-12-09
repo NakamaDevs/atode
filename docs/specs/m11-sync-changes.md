@@ -175,6 +175,9 @@ save of a link replaces an unsent delete of it. The popup records the change
 after its store write, inside one lock that it shares with the sync, and
 replies after the record. Proof: unit test.
 
+Since #38 the sync after a popup change waits 2 s for more changes, at most
+10 s (GH38-AC10).
+
 **M11-AC16.** Given links to push and changes, when a sync runs, then the
 worker sends one state for each key with `pushStates`: the local link with
 its changed clocks, and `savedAt` for each clock that did not change, or the

@@ -132,8 +132,10 @@ deletes every link it saved. Proof: unit test of the probe script.
 **GH38-AC2.** Given the deployed server, when the owner runs `mise run
 probe:proxy-post`, then `evidence/` holds its redacted output, and
 `docs/deployment.md` states whether the proxy limit covers successful,
-authenticated POSTs, with the measured rate. Proof: deployed run by the
-owner, and a review of the doc change.
+authenticated POSTs, with the measured rate. It also records the headers of
+the proxy's own `429`, with an `Origin` header in the request, so we know
+whether the extension can read that status (see Risks). Proof: deployed run
+by the owner, and a review of the doc change.
 
 ### Batching
 
@@ -180,11 +182,14 @@ Opening the popup, "Sync now", saving the settings, and the worker start
 sync at once, and that sync covers the waiting saves. Proof: unit test with
 a fake timer and clock, and the M5 E2E checks pass unchanged.
 
-**GH38-AC11.** Given a local server that answers `429` with no
-`Retry-After` and the body `Too Many Requests` for its first 3 POSTs, when
-the extension saves a page, then the link reaches the server after the
-backoff, and Options shows the waiting status in between. Proof: local E2E
-in Chrome, with a test proxy in front of the local server.
+**GH38-AC11.** Given a local test proxy in front of the local server that
+answers each POST with `429`, no `Retry-After`, and the body `Too Many
+Requests`, when the extension saves a page, then the sync plans a retry and
+keeps the link, and the popup shows "Sync waits: too many requests. Next try
+at HH:MM.". When the proxy lets calls through again, the planned retry sends
+the link with no other event. Proof: local E2E in Chrome,
+`e2e/scenarios/gh38_backoff_test.dart`. Its `429` allows any origin, as the
+M9 guard's does; see Risks. The E2E covers a retry by timer, not by alarm.
 
 ## End outputs
 
@@ -235,6 +240,14 @@ client's answer to a `429`, not the exe.dev proxy's real rate.
   If the probe shows a lower rate, Decision 4 changes its numbers.
 - **exe.dev changes the limit without notice.** Backoff still holds the
   queue, so the cost is time, not data.
+- **The proxy's `429` may not allow the extension's origin.** Chrome shows
+  a cross-origin status to the extension only with
+  `Access-Control-Allow-Origin`. The M9 guard's `429` has it, because
+  Serverpod's header middleware wraps all user middleware. Nobody has
+  measured the headers of the exe.dev proxy's own `429`. Without the
+  header, the extension sees a network error: it keeps the queue and shows
+  "Sync failed: could not reach the server.", but it does not back off. The
+  probe (GH38-AC2) records the headers of the proxy's `429`.
 
 ## Open questions for the owner
 

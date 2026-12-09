@@ -466,7 +466,10 @@ What it means:
   answers its own `429` with no `Retry-After` and the body
   `Too Many Requests`. Such a request never reaches the server. It did not
   limit GET, and a flood from the VM did not slow requests from another
-  address. The effect on a sync with many saves is open in #38.
+  address. Since #38 the extension sends the first 10 calls of a sync at
+  once and then one each second, and it backs off after a `429`; see
+  [the GH-38 spec](specs/gh-38-batch-changes.md). The measured limit for
+  successful POSTs is still open (GH38-AC2).
 - **No header proves that a request came through the proxy.** There is no
   signature and no shared secret, and the public proxy sent no identity
   header in the probe. (A private proxy adds `X-ExeDev-Email` for the

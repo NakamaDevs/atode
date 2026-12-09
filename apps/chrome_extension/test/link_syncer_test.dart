@@ -1043,6 +1043,69 @@ void main() {
       expect(timers.active.single.duration, const Duration(seconds: 1));
     });
 
+    test('GH38-AC7: another failure after a 429 shows that failure, not a '
+        'wait', () async {
+      random.value = 1;
+      server.error = tooMany;
+      await backoff.requestSync();
+      now = (await state()).retryAt!;
+      server.error = const ServerpodClientException('down', -1);
+      await backoff.requestSync();
+      final s = await state();
+      expect(s.retryAt, isNull);
+      expect(s.retries, 0);
+      expect(s.error, 'could not reach the server');
+      final view = await backoff.view();
+      expect(
+        PopupController.syncStatusText(view),
+        'Sync failed: could not reach the server.',
+      );
+    });
+
+    test('GH38-AC8: a stored retry time more than 5 minutes ahead does not '
+        'block the sync', () async {
+      await backoff.requestSync();
+      final synced = await state();
+      expect(synced.serverUrl, isNotNull);
+      await store.save(link('a'));
+      await SyncStateStore(area).write(
+        synced.copyWith(
+          pending: [link('a').normalizedUrl],
+          retryAt: noon.add(const Duration(days: 1)),
+          retries: 3,
+        ),
+      );
+      await backoff.requestSync();
+      expect(server.links, [link('a')]);
+      expect((await state()).retryAt, isNull);
+    });
+
+    test('GH38-AC7: a restarted worker plans the retry again', () async {
+      server.error = tooMany;
+      await backoff.requestSync();
+      final retryAt = (await state()).retryAt!;
+      final pulls = server.pulls;
+
+      // A new worker: its timers and syncer are new, the storage stays.
+      final newTimers = FakeTimers();
+      final newAlarms = <Duration>[];
+      final restarted = LinkSyncer(
+        store: store,
+        settings: SyncSettingsStore(area),
+        state: SyncStateStore(area),
+        open: (settings) => (backend: server, close: () {}),
+        clock: () => now,
+        timer: newTimers.call,
+        random: random,
+        retryAlarm: newAlarms.add,
+      );
+      now = noon.add(const Duration(milliseconds: 400));
+      await restarted.requestSync();
+      expect(server.pulls, pulls);
+      expect(newTimers.active.single.duration, retryAt.difference(now));
+      expect(newAlarms, isEmpty);
+    });
+
     test('GH38-AC7: the retry time survives a worker restart', () async {
       server.error = tooMany;
       await backoff.requestSync();

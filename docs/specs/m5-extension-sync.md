@@ -89,6 +89,10 @@ run starts exactly one more run after it, so no request is lost. Proof: unit
 test of the single run, and E2E for the save, popup, and settings triggers.
 No test covers the sync at worker start.
 
+Since #38 a save waits 2 s for more saves, at most 10 s, before its sync
+starts (GH38-AC10). The popup, the settings, and the worker start still sync
+at once.
+
 **M5-AC7.** Given the popup, when it opens, then a status line shows "Sync is
 off." with a "Set up sync" link to the options page, "Not synced yet." before
 the first run ends, "Synced at HH:MM." after a good run, or "Sync failed:
@@ -96,11 +100,15 @@ the first run ends, "Synced at HH:MM." after a good run, or "Sync failed:
 started pulls links, the list shows them. Proof: unit test of the popup
 controller, and E2E.
 
+Since #38 the status line can also show "Sync waits: too many requests.
+Next try at HH:MM." after a `429` (GH38-AC7).
+
 ## Build and manifest
 
 **M5-AC8.** Given the build, then the manifest has version `0.2.0` and an
 `options_ui` page, `options.html`, that opens in a tab. The permissions stay
-`storage`, `contextMenus`, and `activeTab`, with no host permissions. The
+`storage`, `contextMenus`, and `activeTab`, with no host permissions. Since
+#38 they also include `alarms` (GH38-AC8, M3-AC11). The
 server allows cross-origin calls (Serverpod sends
 `Access-Control-Allow-Origin: *` and allows the `Authorization` header), so
 the worker needs no host permission. The M3-AC11 build checks still hold for

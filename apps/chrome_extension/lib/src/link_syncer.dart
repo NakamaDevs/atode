@@ -566,7 +566,12 @@ final class LinkSyncer {
     if (!ours(snapshot)) return;
     final retryAt = snapshot.retryAt;
     final now = _clock();
-    if (retryAt != null && now.isBefore(retryAt)) {
+    // A planned try more than maxRetryWait ahead cannot come from a 429 of
+    // this clock: the clock moved back, or the value is not valid. It does
+    // not block the sync.
+    if (retryAt != null &&
+        now.isBefore(retryAt) &&
+        retryAt.difference(now) <= maxRetryWait) {
       // Wait for the planned try. Plan it again: a restarted worker lost
       // its timer.
       _planRetry(retryAt.difference(now));
@@ -649,9 +654,11 @@ final class LinkSyncer {
         });
         if (wait != null) _planRetry(wait!);
       } else {
+        // Not a 429: the error shows, and the 429 count starts again.
         await _mutate(
-          (s) async =>
-              ours(s) ? s.copyWith(error: describeSyncError(error)) : s,
+          (s) async => ours(s)
+              ? s.copyWith(error: describeSyncError(error), clearRetry: true)
+              : s,
         );
       }
     } finally {
