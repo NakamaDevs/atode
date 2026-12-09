@@ -35,7 +35,7 @@ final class FakeBackend implements PopupBackend {
   @override
   Future<void> openTab(String url) async => opened.add(url);
 
-  SyncView view = (on: false, syncedAt: null, error: null);
+  SyncView view = (on: false, syncedAt: null, error: null, retryAt: null);
   var syncs = 0;
   void Function()? onSync;
   Object? syncError;
@@ -194,15 +194,24 @@ void main() {
 
   group('M5-AC7: the sync status line', () {
     for (final (name, view, text) in <(String, SyncView, String)>[
-      ('off', (on: false, syncedAt: null, error: null), 'Sync is off.'),
+      (
+        'off',
+        (on: false, syncedAt: null, error: null, retryAt: null),
+        'Sync is off.',
+      ),
       (
         'never synced',
-        (on: true, syncedAt: null, error: null),
+        (on: true, syncedAt: null, error: null, retryAt: null),
         'Not synced yet.',
       ),
       (
         'synced',
-        (on: true, syncedAt: DateTime(2026, 12, 7, 9, 5), error: null),
+        (
+          on: true,
+          syncedAt: DateTime(2026, 12, 7, 9, 5),
+          error: null,
+          retryAt: null,
+        ),
         'Synced at 09:05.',
       ),
       (
@@ -211,8 +220,19 @@ void main() {
           on: true,
           syncedAt: DateTime(2026, 12, 7, 9, 5),
           error: 'could not reach the server',
+          retryAt: null,
         ),
         'Sync failed: could not reach the server.',
+      ),
+      (
+        'waiting after a 429',
+        (
+          on: true,
+          syncedAt: DateTime(2026, 12, 7, 9, 5),
+          error: null,
+          retryAt: DateTime(2026, 12, 7, 9, 7),
+        ),
+        'Sync waits: too many requests. Next try at 09:07.',
       ),
     ]) {
       test('shows "$text" when $name', () async {
@@ -227,7 +247,7 @@ void main() {
     test('start syncs after the save and shows the pulled links', () async {
       final backend = FakeBackend(
         tab: (id: 9, url: 'https://example.com/a', title: 'A'),
-      )..view = (on: true, syncedAt: null, error: null);
+      )..view = (on: true, syncedAt: null, error: null, retryAt: null);
       backend.onSync = () {
         expect(backend.sent, hasLength(1), reason: 'the save goes first');
         backend
@@ -236,6 +256,7 @@ void main() {
             on: true,
             syncedAt: DateTime(2026, 12, 7, 9, 5),
             error: null,
+            retryAt: null,
           );
       };
       final controller = PopupController(backend);
@@ -249,7 +270,12 @@ void main() {
     test('a sync that throws still shows the list and a status', () async {
       final backend = FakeBackend()
         ..links = [link('a')]
-        ..view = (on: true, syncedAt: null, error: 'could not reach the server')
+        ..view = (
+          on: true,
+          syncedAt: null,
+          error: 'could not reach the server',
+          retryAt: null,
+        )
         ..syncError = StateError('no receiver');
       final controller = PopupController(backend);
       await controller.start();

@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "apps" / "chrome_extension"
-PERMISSIONS = {"storage", "contextMenus", "activeTab"}
+PERMISSIONS = {"storage", "alarms", "contextMenus", "activeTab"}
 
 
 def pubspec_version(pubspec: str) -> str:

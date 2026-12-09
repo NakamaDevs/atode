@@ -93,6 +93,7 @@ void main() {
     });
     expect((manifest['permissions']! as List).toSet(), {
       'storage',
+      'alarms',
       'contextMenus',
       'activeTab',
     });

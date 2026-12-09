@@ -26,13 +26,15 @@ void main() {
       expect(manifest['name'], 'Atode');
     });
 
-    test('M3-AC11: asks only for storage, contextMenus, and activeTab', () {
+    test('M3-AC11: asks only for storage, alarms, contextMenus, and '
+        'activeTab (alarms since #38)', () {
       expect((manifest['permissions']! as List).toSet(), {
         'storage',
+        'alarms',
         'contextMenus',
         'activeTab',
       });
-      expect(manifest['permissions'], hasLength(3));
+      expect(manifest['permissions'], hasLength(4));
       for (final key in [
         'host_permissions',
         'optional_permissions',

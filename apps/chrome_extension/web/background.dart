@@ -9,6 +9,7 @@ import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_chrome_extension/src/chrome_api.dart';
 
 const _menuId = 'atode-save';
+const _retryAlarm = 'atode-sync-retry';
 
 void main() {
   final local = ChromeLocalStorage();
@@ -21,6 +22,7 @@ void main() {
     state: SyncStateStore(local),
     open: openServerpodBackend,
     storeLock: storeLock,
+    retryAlarm: (after) => createAlarm(_retryAlarm, after),
   );
   final saver = LinkSaver(
     store,
@@ -51,6 +53,8 @@ void main() {
     );
   });
   addMessageListener(commands.handle);
+  // A sync that waits after a 429 for longer than a timer can (GH38-AC8).
+  addAlarmListener(_retryAlarm, syncer.requestSync);
 
   // The same handler the popup's save message uses (M3-AC8).
   exposeOnGlobal(

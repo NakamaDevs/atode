@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_client/atode_client.dart';
@@ -165,6 +166,22 @@ final class FakeTimer implements Timer {
 
   @override
   void cancel() => _active = false;
+}
+
+/// A random source that always gives [value] (GH38-AC8).
+final class FixedRandom implements Random {
+  FixedRandom(this.value);
+
+  double value;
+
+  @override
+  double nextDouble() => value;
+
+  @override
+  int nextInt(int max) => (value * max).floor();
+
+  @override
+  bool nextBool() => value >= 0.5;
 }
 
 void main() {
@@ -917,6 +934,124 @@ void main() {
       expect(server.links, [link('a')]);
       expect(done, isTrue);
       expect(timers.active, isEmpty);
+    });
+  });
+
+  group('GH38-AC7 and AC8: a 429 backs off', () {
+    late FakeTimers timers;
+    late DateTime now;
+    late FixedRandom random;
+    late List<Duration> alarms;
+    late LinkSyncer backoff;
+
+    setUp(() async {
+      timers = FakeTimers();
+      now = noon;
+      random = FixedRandom(0.5);
+      alarms = [];
+      backoff = LinkSyncer(
+        store: store,
+        settings: SyncSettingsStore(area),
+        state: SyncStateStore(area),
+        open: (settings) => (backend: server, close: () {}),
+        clock: () => now,
+        timer: timers.call,
+        random: random,
+        retryAlarm: alarms.add,
+      );
+      await configure();
+    });
+
+    const tooMany = ServerpodClientException('Too Many Requests', 429);
+
+    test('GH38-AC7: a 429 stops the sync, keeps the queue, and says when it '
+        'tries again', () async {
+      await store.save(link('a'));
+      server.error = tooMany;
+      await backoff.requestSync();
+
+      final s = await state();
+      expect(s.pending, [link('a').normalizedUrl]);
+      expect(s.error, isNull);
+      expect(s.retryAt, noon.add(const Duration(seconds: 1)));
+      expect((await backoff.view()).retryAt, s.retryAt);
+      expect(timers.active.single.duration, const Duration(seconds: 1));
+
+      server.error = null;
+      now = s.retryAt!;
+      timers.active.single.fire();
+      await pumpEventQueue();
+      final after = await state();
+      expect(after.pending, isEmpty);
+      expect(after.retryAt, isNull);
+      expect(server.links, [link('a')]);
+    });
+
+    test('GH38-AC8: attempt n waits up to min(300 s, 2 s x 2^n), and a wait '
+        'over 25 s uses an alarm', () async {
+      random.value = 1;
+      server.error = tooMany;
+      final waits = <int>[];
+      for (var n = 0; n < 9; n++) {
+        await backoff.requestSync();
+        final retryAt = (await state()).retryAt!;
+        waits.add(retryAt.difference(now).inSeconds);
+        now = retryAt;
+      }
+      expect(waits, [2, 4, 8, 16, 32, 64, 128, 256, 300]);
+      expect([for (final t in timers.all) t.duration.inSeconds], [2, 4, 8, 16]);
+      expect([for (final a in alarms) a.inSeconds], [32, 64, 128, 256, 300]);
+    });
+
+    test('GH38-AC8: the wait is random from 0 to the limit', () async {
+      random.value = 0.25;
+      server.error = tooMany;
+      await backoff.requestSync();
+      expect(
+        (await state()).retryAt,
+        noon.add(const Duration(milliseconds: 500)),
+      );
+    });
+
+    test('GH38-AC8: a good sync resets the attempts', () async {
+      random.value = 1;
+      server.error = tooMany;
+      for (var n = 0; n < 3; n++) {
+        await backoff.requestSync();
+        now = (await state()).retryAt!;
+      }
+      server.error = null;
+      await backoff.requestSync();
+      expect((await state()).retryAt, isNull);
+      server.error = tooMany;
+      await backoff.requestSync();
+      expect((await state()).retryAt, now.add(const Duration(seconds: 2)));
+    });
+
+    test('GH38-AC8: a request before the next try does not call the server, '
+        'and keeps the retry', () async {
+      server.error = tooMany;
+      await backoff.requestSync();
+      final pulls = server.pulls;
+      final pushes = server.pushes.length;
+      server.error = null;
+      await store.save(link('b'));
+      await backoff.requestSync();
+      expect(server.pulls, pulls);
+      expect(server.pushes, hasLength(pushes));
+      expect(timers.active, hasLength(1));
+      expect(timers.active.single.duration, const Duration(seconds: 1));
+    });
+
+    test('GH38-AC7: the retry time survives a worker restart', () async {
+      server.error = tooMany;
+      await backoff.requestSync();
+      final retryAt = (await state()).retryAt;
+      final restarted = SyncState.fromJson(
+        jsonDecode(jsonEncode((await state()).toJson())),
+      );
+      expect(restarted.retryAt, retryAt);
+      expect(restarted.retries, 1);
     });
   });
 }

@@ -166,10 +166,15 @@ final class PopupController {
   /// The status line for [view], with the time in local time.
   static String syncStatusText(SyncView view) {
     if (!view.on) return 'Sync is off.';
+    String two(int n) => n.toString().padLeft(2, '0');
+    final retryAt = view.retryAt?.toLocal();
+    if (retryAt != null) {
+      return 'Sync waits: too many requests. '
+          'Next try at ${two(retryAt.hour)}:${two(retryAt.minute)}.';
+    }
     if (view.error != null) return 'Sync failed: ${view.error}.';
     final at = view.syncedAt?.toLocal();
     if (at == null) return 'Not synced yet.';
-    String two(int n) => n.toString().padLeft(2, '0');
     return 'Synced at ${two(at.hour)}:${two(at.minute)}.';
   }
 

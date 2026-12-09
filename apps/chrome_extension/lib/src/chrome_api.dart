@@ -126,6 +126,27 @@ void addMenuClickListener(String menuId, void Function(MenuClick) onClick) {
   );
 }
 
+/// Sets the alarm [name] to fire once, [after] from now. An alarm with the
+/// same name replaces the earlier one. Chrome keeps it while the worker is
+/// stopped, and starts the worker for it (GH38-AC8).
+void createAlarm(String name, Duration after) {
+  final info = dartToJs({
+    'when': DateTime.now().add(after).millisecondsSinceEpoch,
+  });
+  _api('alarms').callMethod<JSAny?>('create'.toJS, name.toJS, info);
+}
+
+/// Calls [onAlarm] each time the alarm [name] fires.
+void addAlarmListener(String name, void Function() onAlarm) {
+  _addListener(
+    'alarms.onAlarm',
+    ((JSObject alarm) {
+      final data = jsToDart(alarm)! as Map<String, Object?>;
+      if (data['name'] == name) onAlarm();
+    }).toJS,
+  );
+}
+
 /// Creates the menu item [menuId] on install and on update.
 void createMenuOnInstall(String menuId, String title) {
   _addListener(

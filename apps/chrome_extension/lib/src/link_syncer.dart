@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:atode_client/atode_client.dart'
     show InvalidListRequest, LinkQuotaExceeded, ServerpodClientException;
@@ -10,7 +11,12 @@ import 'storage_area.dart';
 import 'sync_settings.dart';
 
 /// What the popup shows about sync (M5-AC7).
-typedef SyncView = ({bool on, DateTime? syncedAt, String? error});
+typedef SyncView = ({
+  bool on,
+  DateTime? syncedAt,
+  String? error,
+  DateTime? retryAt,
+});
 
 /// A backend for [SyncSettings], and how to release it.
 typedef OpenBackend = ({SyncBackend backend, void Function() close}) Function(
@@ -157,6 +163,8 @@ final class SyncState {
     this.tracksChanges = true,
     this.syncedAt,
     this.error,
+    this.retryAt,
+    this.retries = 0,
   });
 
   /// The server this state belongs to. A different URL resets it.
@@ -181,6 +189,13 @@ final class SyncState {
   /// token or a server message.
   final String? error;
 
+  /// After a `429`, the time of the next try, in UTC (GH38-AC7). No run
+  /// calls the server before it.
+  final DateTime? retryAt;
+
+  /// How many `429` answers came in a row. A good run resets it.
+  final int retries;
+
   SyncState copyWith({
     String? serverUrl,
     String? cursor,
@@ -191,6 +206,9 @@ final class SyncState {
     DateTime? syncedAt,
     String? error,
     bool clearError = false,
+    DateTime? retryAt,
+    int? retries,
+    bool clearRetry = false,
   }) => SyncState(
     serverUrl: serverUrl ?? this.serverUrl,
     cursor: clearCursor ? null : cursor ?? this.cursor,
@@ -199,6 +217,8 @@ final class SyncState {
     tracksChanges: tracksChanges ?? this.tracksChanges,
     syncedAt: syncedAt ?? this.syncedAt,
     error: clearError ? null : error ?? this.error,
+    retryAt: clearRetry ? null : retryAt ?? this.retryAt,
+    retries: clearRetry ? 0 : retries ?? this.retries,
   );
 
   Map<String, Object?> toJson() => {
@@ -210,6 +230,8 @@ final class SyncState {
     },
     'syncedAt': syncedAt?.toIso8601String(),
     'error': error,
+    'retryAt': retryAt?.toIso8601String(),
+    'retries': retries,
   };
 
   /// Reads [json], or returns an empty state when it is not valid. A change
@@ -221,6 +243,8 @@ final class SyncState {
     final pending = json['pending'];
     final changes = json['changes'];
     final syncedAt = text('syncedAt');
+    final retryAt = text('retryAt');
+    final retries = json['retries'];
     return SyncState(
       serverUrl: text('serverUrl'),
       cursor: text('cursor'),
@@ -238,6 +262,8 @@ final class SyncState {
       tracksChanges: changes is Map,
       syncedAt: syncedAt == null ? null : DateTime.tryParse(syncedAt)?.toUtc(),
       error: text('error'),
+      retryAt: retryAt == null ? null : DateTime.tryParse(retryAt)?.toUtc(),
+      retries: retries is int && retries > 0 ? retries : 0,
     );
   }
 }
@@ -263,10 +289,15 @@ Future<SyncView> readSyncView(
   SyncStateStore state,
 ) async {
   if (await settings.read() == null) {
-    return (on: false, syncedAt: null, error: null);
+    return (on: false, syncedAt: null, error: null, retryAt: null);
   }
   final current = await state.read();
-  return (on: true, syncedAt: current.syncedAt, error: current.error);
+  return (
+    on: true,
+    syncedAt: current.syncedAt,
+    error: current.error,
+    retryAt: current.retryAt,
+  );
 }
 
 /// A short reason for a failed run. It never repeats the error text, which
@@ -300,11 +331,14 @@ final class LinkSyncer {
     DateTime Function()? clock,
     SerialLock? storeLock,
     Timer Function(Duration duration, void Function() callback)? timer,
+    Random? random,
+    this.retryAlarm,
     this.syncDelay = const Duration(seconds: 2),
     this.maxSyncDelay = const Duration(seconds: 10),
   }) : _clock = clock ?? DateTime.now,
        _storeLock = storeLock ?? SerialLock(),
-       _timer = timer ?? Timer.new;
+       _timer = timer ?? Timer.new,
+       _random = random ?? Random();
 
   final LinkStore store;
   final SyncSettingsStore settings;
@@ -325,6 +359,26 @@ final class LinkSyncer {
   /// The longest a save or a change waits for its sync, from the first one
   /// that is waiting.
   final Duration maxSyncDelay;
+
+  final Random _random;
+
+  /// Sets an alarm that syncs after the given time, for a retry later than
+  /// [maxRetryTimer] (GH38-AC8). A Manifest V3 worker can stop after 30 s
+  /// with no events, and then its timers are gone. Without it, a timer
+  /// waits.
+  final void Function(Duration after)? retryAlarm;
+
+  /// The longest retry wait that uses a timer.
+  static const maxRetryTimer = Duration(seconds: 25);
+
+  /// The longest wait after a `429`.
+  static const maxRetryWait = Duration(minutes: 5);
+
+  /// The limit of the first wait after a `429`. Each `429` in a row
+  /// doubles it, up to [maxRetryWait].
+  static const firstRetryWait = Duration(seconds: 2);
+
+  Timer? _retryTimer;
 
   /// Adds [normalizedUrl] to the links to push, then syncs. Never throws.
   Future<void> linkCreated(String normalizedUrl) async {
@@ -510,6 +564,14 @@ final class LinkSyncer {
     bool ours(SyncState s) => s.serverUrl == current.serverUrl;
     final snapshot = await state.read();
     if (!ours(snapshot)) return;
+    final retryAt = snapshot.retryAt;
+    final now = _clock();
+    if (retryAt != null && now.isBefore(retryAt)) {
+      // Wait for the planned try. Plan it again: a restarted worker lost
+      // its timer.
+      _planRetry(retryAt.difference(now));
+      return;
+    }
     ({SyncBackend backend, void Function() close})? opened;
     final created = <String>[];
     try {
@@ -560,6 +622,7 @@ final class LinkSyncer {
                 clearCursor: pulled.cursor == null,
                 syncedAt: _clock().toUtc(),
                 clearError: true,
+                clearRetry: true,
               )
             // The server changed during the pull: links that came from the
             // old server are new here, so the new server needs them too.
@@ -572,11 +635,51 @@ final class LinkSyncer {
               ),
       );
     } on Object catch (error) {
-      await _mutate(
-        (s) async => ours(s) ? s.copyWith(error: describeSyncError(error)) : s,
-      );
+      if (error is ServerpodClientException && error.statusCode == 429) {
+        // The exe.dev proxy or the M9 guard: wait, and keep every change.
+        Duration? wait;
+        await _mutate((s) async {
+          if (!ours(s)) return s;
+          wait = retryWait(s.retries, _random);
+          return s.copyWith(
+            clearError: true,
+            retryAt: _clock().toUtc().add(wait!),
+            retries: s.retries + 1,
+          );
+        });
+        if (wait != null) _planRetry(wait!);
+      } else {
+        await _mutate(
+          (s) async =>
+              ours(s) ? s.copyWith(error: describeSyncError(error)) : s,
+        );
+      }
     } finally {
       opened?.close();
+    }
+  }
+
+  /// The wait after [retries] `429` answers in a row: a random time from 0
+  /// to `min(maxRetryWait, firstRetryWait × 2^retries)`, "full jitter"
+  /// (GH38-AC8). No client can read `Retry-After`, so every `429` gets it.
+  static Duration retryWait(int retries, Random random) {
+    final limit = retries >= 8
+        ? maxRetryWait
+        : firstRetryWait * pow(2, retries).toInt();
+    final capped = limit > maxRetryWait ? maxRetryWait : limit;
+    return Duration(
+      milliseconds: (random.nextDouble() * capped.inMilliseconds).floor(),
+    );
+  }
+
+  void _planRetry(Duration wait) {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    final alarm = retryAlarm;
+    if (alarm != null && wait > maxRetryTimer) {
+      alarm(wait);
+    } else {
+      _retryTimer = _timer(wait, requestSync);
     }
   }
 

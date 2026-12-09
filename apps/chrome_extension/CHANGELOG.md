@@ -19,6 +19,11 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   for them in a full account (#40).
 - A save or a popup change waits 2 s for more of them, at most 10 s, and
   then syncs once. Three saves in a row make one sync, not three (#38).
+- When the server or its proxy answers "too many requests" (429), sync waits
+  a random time, longer after each 429 in a row and at most 5 minutes, and
+  keeps every unsent change. The popup shows "Sync waits: too many requests"
+  and the time of the next try. The extension now asks for the `alarms`
+  permission, for a wait longer than 25 s (#38).
 
 ## [0.4.0] - 2026-12-08
 
