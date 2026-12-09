@@ -154,6 +154,10 @@ run = "scripts/rate-limit-deployed.sh"
 description = "Check the link limit of https://atode.nakamadevs.com with a test account; writes build/evidence/link-quota-deployed-output.txt (#40)"
 run = "scripts/link-quota-deployed.sh"
 
+[tasks."probe:proxy-post"]
+description = "Measure the exe.dev proxy POST limit of https://atode.nakamadevs.com with a test account; writes build/evidence/proxy-post-probe-output.txt (#38)"
+run = "scripts/proxy-post-probe.sh"
+
 [tasks."oauth:app"]
 description = "Print the values for a named OAuth app and open the registration form"
 run = "scripts/oauth-app.sh"

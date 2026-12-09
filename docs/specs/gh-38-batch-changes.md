@@ -112,11 +112,15 @@ Non-goals:
 4. **Pace a long push.** After the first 10 POSTs of one sync, the client
    waits 1 second between POSTs. A first sync of 5,000 links then takes
    about 1 minute and stays under the measured proxy rate.
-5. **The probe runs from the Mac.** The owner runs `mise run
-   probe:proxy-post`. It reads the API token over ssh, as smoke does,
-   saves 50 links in a row with one `save` call each, records the status of
-   each, and deletes them after. Its output goes through
-   `scripts/redact.sh`.
+5. **The probe runs from the Mac, with a test account.** `mise run
+   probe:proxy-post` makes a test account (`atode-proxy-probe`), a client,
+   and a random token, and stores only the token's hash, with psql over
+   ssh, as the GH-40 limit check does. It sends 50 `save` calls of one link
+   each, one right after the other, records the status of each, and keeps
+   the headers of the first `429`. Then it deletes the account and its
+   links. The proxy counts POSTs for each source address, so a test account
+   measures the same limit, and the owner's account and links stay as they
+   are. The output holds no token and no IP address.
 
 ## Acceptance criteria
 
@@ -125,12 +129,15 @@ A test proves a criterion when its name starts with the criterion ID.
 ### Measurement
 
 **GH38-AC1.** Given the probe and a fake `curl` that answers 200 for the
-first 20 POSTs and 429 after, when it runs, then it prints a table of
-status counts, the time of the first 429, and the passing rate, and it
-deletes every link it saved. Proof: unit test of the probe script.
+first 20 POSTs and 429 after, when it runs, then it prints the status
+counts, the time of the first 429, the passing rate after it, the
+`Retry-After` and `Access-Control-Allow-Origin` headers of the first 429,
+and whether its body is the proxy's or the M9 guard's. It deletes the test
+account and every link it saved, also after a failure, and no output or
+evidence file holds the token. Proof: `scripts/test_proxy_post_probe.py`.
 
-**GH38-AC2.** Given the deployed server, when the owner runs `mise run
-probe:proxy-post`, then `evidence/` holds its redacted output, and
+**GH38-AC2.** Given the deployed server, when `mise run
+probe:proxy-post` runs from the Mac, then `evidence/` holds its redacted output, and
 `docs/deployment.md` states whether the proxy limit covers successful,
 authenticated POSTs, with the measured rate. It also records the headers of
 the proxy's own `429`, with an `Origin` header in the request, so we know
@@ -209,17 +216,19 @@ tests), and AC11 (the E2E with a 429 test proxy). AC3, AC4, AC5, and AC6
 lock in what exists, so they may pass at once; each must fail when its
 limit is broken by hand.
 
-The full proof is GH38-AC11 in Chrome plus the owner's probe run against
+The full proof is GH38-AC11 in Chrome plus the probe run against
 production.
 
-Not automatic: the probe needs the API token over ssh, which needs the
-owner's 1Password approval. The E2E uses a local proxy, so it proves the
+Not automatic: the probe needs ssh to the VM, which needs the 1Password SSH
+agent. The E2E uses a local proxy, so it proves the
 client's answer to a `429`, not the exe.dev proxy's real rate.
 
 ## Security
 
-- The probe reads the token over ssh into a file of mode 600 in a temporary
-  directory, never prints it, and redacts its output.
+- The probe makes its token on the Mac, keeps it in a file of mode 600 in a
+  temporary directory, sends only its hash to the VM, and never prints it.
+  It checks that no evidence file holds the token. Nobody can sign in to
+  the test account: it has no GitHub user.
 - The probe deletes its links. Its URLs use `https://atode-probe.example/`,
   so a leftover is easy to find.
 - Backoff caps the wait at 5 minutes, so a client never stops syncing for
@@ -262,10 +271,10 @@ client's answer to a `429`, not the exe.dev proxy's real rate.
      about 5 POSTs", and it adds no endpoint to keep in step.
 2. **Count M9 by calls or by items?** Recommendation: calls, for the reason
    in Decision 2.
-3. **Who runs the probe against production?** It saves and deletes 50
-   links in your account. Recommendation: you run `mise run
-   probe:proxy-post` once with the next deploy, and I add the result to the
-   docs.
+3. **Who runs the probe against production?** Answered by the design
+   change on 2026-12-09: the probe now uses its own test account, not your
+   account, so an agent runs it from the Mac and adds the result to the
+   docs. Say so if you want to run it yourself instead.
 4. **What happens to a batch with one invalid state?** Today `link.update`
    checks every state first and refuses the whole call with
    `InvalidUpdateRequest` when one state is invalid (M11-AC8): for example
