@@ -43,8 +43,9 @@ the VM over loopback, so it still reaches the API, but nothing on the private
 network does. No Insights server and no Serverpod web server are
 configured.
 
-The same port also serves the web app (M10, `apps/web`) at
-`https://atode-hdd.exe.xyz/`. `scripts/server-image.sh` compiles it into
+The same port also serves the web app (M10, `apps/web`) at `/` of the
+server URL. Sign-in in it works where GitHub sign-in works (see above).
+`scripts/server-image.sh` compiles it into
 `/app/web` in the image, and the server reads that directory once at start
 (`ATODE_WEB_DIR`, default `web`). So the web app deploys and rolls back with
 the server, and it shares the API's origin, cookie, and rate limits.

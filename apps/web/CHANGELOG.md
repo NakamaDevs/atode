@@ -10,7 +10,7 @@ under the new version. See `docs/releasing.md`.
 
 ### Added
 
-- The web app at `https://atode-hdd.exe.xyz/`: sign in with GitHub, see your
+- The web app at `/` of the server: sign in with GitHub, see your
   newest 500 saved links, and see your devices (M10, #12).
 - Add a device and get its token once, with a copy button. Rotate a device's
   token or revoke the device, each after a confirmation on the page (M10,
