@@ -11,12 +11,21 @@ run_auto_install = false
 
 [tools]
 actionlint = "1.7.12"
+# The Aspire CLI runs the local development stack (`mise run dev`, #35). It
+# is a bundle: the CLI, the AppHost server with its own .NET runtime, the
+# dashboard, and DCP. 17.0.0 was released on 2026-11-18. 17.0.1 (2026-12-04)
+# is still inside the 7-day quarantine. verify and e2e do not use it.
+aspire = "17.0.0"
 # Dart SDK from Google's official archive. mise.lock holds the SHA-256 from
 # the .sha256sum file next to each zip, and mise verifies it on install.
 # Dart 3.14.2 (2026-12-01) is still inside the 7-day supply-chain quarantine,
 # so we pin 3.14.1. Serverpod 3.4.x and Jaspr 0.23.x both accept it.
 "http:dart[url=https://storage.googleapis.com/dart-archive/channels/stable/release/{{version}}/sdk/dartsdk-{{os()}}-{{arch()}}-release.zip,bin_path=dart-sdk/bin]" = "3.14.1"
 gitleaks = "8.30.0"
+# Node runs the TypeScript AppHost in apphost/ (#35), and npm installs its
+# packages from apphost/package-lock.json. 24.23.0 (LTS) was released on
+# 2026-11-30. 24.24.0 (2026-12-07) is still inside the quarantine.
+node = "24.23.0"
 # mise lock can't write prek: its attestation check fails ("signer workflow
 # mismatch") although `gh attestation verify` passes. So mise.lock holds the
 # URLs and the SHA-256 from the release's .sha256 files, added by hand, and
