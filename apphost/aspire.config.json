@@ -1,0 +1,16 @@
+{
+  "appHost": {
+    "path": "apphost.mts",
+    "language": "typescript/nodejs"
+  },
+  "sdk": {
+    "version": "17.0.0"
+  },
+  "features": {
+    "updateNotificationsEnabled": "false"
+  },
+  "packages": {
+    "Aspire.Hosting.JavaScript": "17.0.0",
+    "Aspire.Hosting.PostgreSQL": "17.0.0"
+  }
+}

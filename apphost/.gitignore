@@ -1,0 +1,4 @@
+# npm packages, and the SDK that `aspire restore` generates.
+node_modules/
+.aspire/
+dist/

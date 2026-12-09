@@ -28,3 +28,7 @@ the status of each issue. [docs/project-board.md](docs/project-board.md) says
 how it is set up and how to keep it current.
 
 Run `mise run git-hooks:install` once, then `mise run verify` before you push.
+
+`mise run dev` starts Postgres, the server, and the web app on your machine,
+with one dashboard for their logs. [docs/development.md](docs/development.md)
+says how to use it.

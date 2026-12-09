@@ -117,6 +117,26 @@ run = ["mise run governance:test", "mise run security:secrets:staged"]
 description = "Run organization gates; append repository-specific tests"
 run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run scripts:test", "mise run release:check", "mise run server:db:up", "mise run dart"]
 
+[tasks.dev]
+description = "Start the local development stack with Aspire: Postgres, the web build, the server, and the dashboard (#35; needs Docker)"
+run = "python scripts/dev_stack.py start"
+
+[tasks."dev:status"]
+description = "Show the resources, the server URL, and the dashboard URL of this worktree's development stack (#35)"
+run = "python scripts/dev_stack.py status"
+
+[tasks."dev:stop"]
+description = "Stop this worktree's development stack; `mise run dev:stop -- --reset` also removes its data volume (#35)"
+run = "python scripts/dev_stack.py stop"
+
+[tasks."dev:aspire"]
+description = "Run one Aspire CLI command for this worktree's stack with the telemetry off: mise run dev:aspire -- logs server (#35)"
+run = "python scripts/dev_stack.py aspire"
+
+[tasks."dev:check"]
+description = "Prove the development stack on two temporary worktrees; add `-- --extension` for the extension save; writes build/evidence/dev-check-output.txt (#35; not in verify)"
+run = "python scripts/dev_stack.py check"
+
 [tasks."git-hooks:install"]
 run = "python scripts/nakama_governance.py install-hooks"
 

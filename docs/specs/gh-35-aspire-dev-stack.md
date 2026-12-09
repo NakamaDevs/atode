@@ -139,9 +139,9 @@ dependency. It is step 2.
 
 The Aspire CLI and, from 17.0, the dashboard send usage data to Microsoft by
 default. `ASPIRE_CLI_TELEMETRY_OPTOUT=true` and
-`ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=true` turn it off. Every dev task sets
-both through `scripts/dev-env.sh`, and `mise run dev:check` proves it on the
-live processes (GH35-AC3).
+`ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=true` turn it off. Every dev task goes
+through `scripts/dev_stack.py`, which sets both for each Aspire process, and
+`mise run dev:check` proves it on the live processes (GH35-AC3).
 
 ### Production
 
@@ -204,10 +204,16 @@ attribute. Proof: `mise run dev:check` reads the server log, and in step 2
 the trace, from the dashboard's data; a dashboard screenshot on #35; for the
 trace attributes, a server unit test of the middleware.
 
-**GH35-AC7.** Given the stack, when the extension's dev build has the
-server URL from the dashboard in its options and saves a link, then the link
-shows in the web app of that stack. Proof: local run by hand, with
-screenshots on #35.
+**GH35-AC7.** Given the stack, when the extension's build has the server URL
+and the API token of the stack in its options and saves a link, then the
+`list` call of that stack returns the link. Proof:
+`mise run dev:check -- --extension`, which runs
+`e2e/acceptance/dev_stack_extension_test.dart` in a headless Chrome.
+
+The first text of this criterion said "shows in the web app". The web app
+needs GitHub sign-in, and the stack has no GitHub OAuth App: that is the
+owner's to make, and the callback port changes at each start. So the proof
+stops at the API. Sign-in for the stack is a follow-up issue.
 
 **GH35-AC8.** Given a checkout with no Aspire CLI and no Node or .NET, then
 `mise run verify` and `mise run e2e` still pass. Proof: `verify` keeps no
@@ -228,8 +234,10 @@ test.
 - `apphost/` with `apphost.mts`, `aspire.config.json`, `package.json`, and
   `package-lock.json`.
 - `mise.toml` and `mise.lock` entries for the Aspire CLI and the runtime.
-- The mise tasks `dev`, `dev:stop`, `dev:status`, and `dev:check`, each a
-  ShellCheck-clean POSIX script.
+- The mise tasks `dev`, `dev:status`, `dev:stop`, `dev:aspire`, and
+  `dev:check`. Each one runs a command of `scripts/dev_stack.py`, a Python
+  script with unit tests in `scripts/test_dev_stack.py`. It is Python and not
+  POSIX shell because it reads the JSON output of the Aspire CLI.
 - `docs/development.md`: how to start, stop, and read the dashboard, and how
   the extension dev build connects.
 - Evidence on #35: `aspire describe`, dashboard screenshots with the server
@@ -241,14 +249,16 @@ test.
    and `mise run dev:check` for AC2, AC3, AC5, AC6, and AC9. They fail: there
    is no AppHost and no `dev` task.
 2. Add the AppHost and the tasks. Make both pass. Run `mise run verify`.
-3. By hand: a dashboard screenshot (AC6) and the extension save (AC7).
+3. `mise run dev:check -- --extension` for AC7. By hand: a dashboard
+   screenshot (AC6).
 4. Step 2: the middleware unit tests (AC6, AC10) fail first, then the
    middleware. `dev:check` then also asks the dashboard for a trace.
 
 `mise run dev:check` is not part of `verify`: it needs Docker, the Aspire
 CLI, and several minutes (GH35-AC8). Not verified automatically: the
-dashboard page itself and the extension save. They need a desktop and a
-headed Chrome.
+dashboard page itself. The check reads the same log data that the dashboard
+shows, and asks the dashboard for its page, but it does not look at the
+page.
 
 ## Design notes
 
@@ -265,13 +275,19 @@ headed Chrome.
 
 ### Data volume and secrets
 
-- The volume name is `atode-dev-<slug>-<hash>`. `<slug>` is the name of the
-  worktree directory in lower case, with each character outside `[a-z0-9]`
-  changed to `-`. `<hash>` is the first 8 hexadecimal characters of the
+- The stack name is `atode-dev-<slug>-<hash>`, and the volume is
+  `<stack name>-postgres`. `<slug>` is the name of the worktree directory in
+  lower case, with each run of characters outside `[a-z0-9]` changed to `-`,
+  cut at 32 characters. `<hash>` is the first 8 hexadecimal characters of the
   SHA-256 of the absolute worktree path. Two worktrees with the same
   directory name in different places still get different volumes.
-  `scripts/dev-env.sh` builds the name and gives it to the AppHost in
-  `ATODE_DEV_VOLUME`.
+  `scripts/dev_stack.py` builds the name and gives it to the AppHost in
+  `ATODE_DEV_STACK`. The dashboard shows the stack name as its title.
+- The AppHost mounts the volume at `/var/lib/postgresql/data` with
+  `withVolume`. Aspire's `withDataVolume` mounts at `/var/lib/postgresql`,
+  the data path of Postgres 18. With the 17.12 image the data then goes to a
+  volume with no name and is lost at the next start. The first run of
+  `dev:check` found this.
 - `--isolated` makes new user secrets for each run, so a generated Postgres
   password would not open a volume from an earlier run. The Postgres password
   is therefore the fixed local password of `scripts/server-db-up.sh`. It
@@ -321,8 +337,12 @@ The dashboard covers server logs and traces. See the overlap table in
   the lowest version that each dependency range allows, so the result does
   not move when a newer version comes out.
 - The Aspire CLI looks for a newer CLI version at start. That is a download
-  check, not usage data. Step 1 turns it off if the CLI has a setting for
-  it, and records the result in `docs/development.md`.
+  check, not usage data. `features.updateNotificationsEnabled` in
+  `apphost/aspire.config.json` and `ASPIRE_VERSION_CHECK_DISABLED=true` turn
+  it off.
+- The telemetry proof reads the network connections of each Aspire process
+  at two moments. It cannot see a connection that opens and closes between
+  them.
 
 ## Open questions for the owner
 
