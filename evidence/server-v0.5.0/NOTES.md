@@ -21,6 +21,13 @@ Deployed twice on 2026-12-09. See `deploy-output.txt`.
 
 Each deploy wrote a `before-<release>.dump` database backup first.
 
+After `558f2b2`, main changed only the extension and the sync code of
+`packages/atode_client` (#38) before this release. Neither the server nor
+the web app uses that code. I built the web app again at `f84da8a`: its
+`index.html`, `main.dart.js`, and `styles.css` have the same SHA-256 as the
+deployed ones (`5b920147…` for `main.dart.js`). So the deployed image
+matches what this release holds.
+
 | Check | Result | File |
 |---|---|---|
 | Smoke against https://atode.nakamadevs.com, with the new M10-AC17 check (`/` answers with the exact web app CSP) | passed | `smoke-output.txt` |
