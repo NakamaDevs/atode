@@ -94,9 +94,10 @@ the server answers it as before, with no redirect.
 Proof: integration test over HTTP.
 
 **GH31-AC4.** Given the same setting, when `POST /auth/sign-out` comes with
-`Host: atode-hdd.exe.xyz`, then the server answers `308` to the new name, so
-the browser repeats the `POST` there with the new name's cookie.
-Proof: integration test over HTTP.
+`Host: atode-hdd.exe.xyz`, then the server answers `308` to the new name.
+The sign-out does not complete there: see the risk "Sign-out from an old-name
+tab".
+Proof: integration test over HTTP (status and `Location` only).
 
 **GH31-AC5.** Given no `ATODE_LEGACY_HOSTS`, then no request is redirected.
 Given a `Host` that is neither the public host nor a legacy host, then the
@@ -254,6 +255,14 @@ account and browser.
 
 ## Risks
 
+- **Sign-out from an old-name tab.** A web app tab that was open on the old
+  name before the deploy gets `403` when the person clicks Sign out. After the
+  cross-site `308`, the browser sends `Origin: null`, which fails the sign-out
+  origin check, and it does not send the new name's `SameSite=Strict` cookie.
+  The old-name session is not deleted, but no page on the old name opens with
+  it any more, because every `GET` there redirects. It expires within 7 days
+  (`sessionLifetime`). Found in the local review; accepted, because only a tab
+  kept open across the deploy sees it.
 - **Removing the old callback too early.** While the OAuth App has both
   callbacks, a rollback to an older release keeps sign-in working. Once the
   old callback goes, a rollback to a release with the old `publicHost`
