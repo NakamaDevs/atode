@@ -23,6 +23,7 @@ import argparse
 import datetime as dt
 import gzip
 import io
+import ipaddress
 import json
 import os
 import re
@@ -307,6 +308,25 @@ _PATTERNS = [
 ]
 
 
+# GH-31: candidates for an IP address. ipaddress decides; only a public
+# (global) one is a finding, so loopback, private, and documentation addresses
+# in local logs stay allowed.
+_IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
+_IPV6 = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![\w:])")
+
+
+def _has_public_ip(line: str) -> bool:
+    for pattern in (_IPV4, _IPV6):
+        for match in pattern.finditer(line):
+            try:
+                address = ipaddress.ip_address(match.group(0))
+            except ValueError:
+                continue
+            if address.is_global:
+                return True
+    return False
+
+
 def scan_text(name: str, text: str) -> list[str]:
     """REL-AC6. A finding names the file, the line, and the kind, never the
     value."""
@@ -315,6 +335,8 @@ def scan_text(name: str, text: str) -> list[str]:
         for kind, pattern in _PATTERNS:
             if pattern.search(line):
                 findings.append(f"{name}:{number}: holds {kind}")
+        if _has_public_ip(line):
+            findings.append(f"{name}:{number}: holds a public IP address")
         if _HEX64.search(line):
             lower = line.lower()
             if "sha256" not in lower and "sha-256" not in lower and not _SHASUM_LINE.match(line):

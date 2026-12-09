@@ -421,6 +421,32 @@ class EvidenceTest(unittest.TestCase):
             with self.subTest(line):
                 self.assertEqual(release.scan_text("f.txt", line + "\n"), [])
 
+    def test_rel_ac6_refuses_a_public_ip_address(self) -> None:
+        # GH-31: the repository is public, so evidence must not name a real
+        # client's address. Public resolvers stand in for one here.
+        for line in (
+            'LOG {"event":"rate_limited","ip":"8.8.8.8","scope":"ip"}',
+            "resolves to 1.1.1.1; curl connects there",
+            "client 2606:4700:4700::1111 was limited",
+        ):
+            with self.subTest(line):
+                findings = release.scan_text("f.txt", line + "\n")
+                self.assertEqual(findings, ["f.txt:1: holds a public IP address"])
+                self.assertFalse(any("8.8.8.8" in f or "1.1.1.1" in f for f in findings))
+
+    def test_rel_ac6_allows_local_and_example_ip_addresses(self) -> None:
+        for line in (
+            "Postgres is ready on 127.0.0.1:54390",
+            "the Docker gateway 172.17.0.1 and the VM 10.42.0.42",
+            "a forged X-Forwarded-For 203.0.113.66 and 192.0.2.1",
+            "listen on ::1 and 0.0.0.0",
+            "the client IP <client-ip> matched the caller",
+            "Chrome 143.0.7499.40 and version 1.2.3",
+            "at 17:45:24 and 2026-12-09T17:45:24Z",
+        ):
+            with self.subTest(line):
+                self.assertEqual(release.scan_text("f.txt", line + "\n"), [])
+
     def test_rel_ac6_scans_text_inside_a_zip(self) -> None:
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:

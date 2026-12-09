@@ -45,9 +45,9 @@ Non-goals:
   domains as a CNAME to the VM name
   ([exe.dev CNAMEs](https://exe.dev/docs/cnames)).
 - Checked on 2026-12-08: `https://atode.nakamadevs.com/livez` answers 200
-  through the same proxy address (`<proxy-ip>`). The M9 deployed check
-  passed against the new name: the log lines show the VM's address
-  `<client-ip>`, not the forged `X-Forwarded-For` value. So the proxy appends
+  through the same proxy address. The M9 deployed check passed against the
+  new name: the log lines show the caller's address (`<client-ip>`), not the
+  forged `X-Forwarded-For` value. So the proxy appends
   the client IP the same way for the custom name, and the M9 guard needs no
   change.
 - The proxy sends the public name in `Host` and `X-Forwarded-Host`

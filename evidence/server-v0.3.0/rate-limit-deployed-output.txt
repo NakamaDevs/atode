@@ -22,5 +22,5 @@ LOG {"event":"rate_limited","ip":"<client-ip>","scope":"auth","retryAfter":585}
 PASS the first 10 wrong tokens get 401
 PASS later wrong tokens get 429 with Retry-After (2 of 2)
 PASS the burst gets 429 with Retry-After (11 of 610)
-PASS the M9 log lines show the client IP <client-ip> (not 203.0.113.66, not the Docker gateway)
+PASS the M9 log lines show the client IP <client-ip>, which matched the caller (not <forged-ip>, not the Docker gateway)
 Rate limit check passed.

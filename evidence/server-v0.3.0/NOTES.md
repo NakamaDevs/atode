@@ -24,7 +24,7 @@ VM runs the default limits: no `shared/guard.env` yet.
 | Deployed E2E (`mise run e2e:deployed`, extension against production) | 14 passed, 2 skipped (they need the local stub GitHub) | `e2e-deployed-output.txt` |
 | M9-AC21: a burst gets 429 with `Retry-After` | 11 of 610 GET `/livez` got 429, `scope: ip` in the log | `rate-limit-deployed-output.txt` |
 | M9-AC22: wrong tokens slow down | the first 10 got 401, the next 2 got 429 with `Retry-After` 585 | `rate-limit-deployed-output.txt` |
-| M9-AC23: the log shows the real client IP | every M9 line has `<client-ip>`, not the forged `203.0.113.66` and not the Docker gateway | `rate-limit-deployed-output.txt` |
+| M9-AC23: the log shows the real client IP | every M9 line has `<client-ip>`, which matched the caller, not the forged `<forged-ip>` and not the Docker gateway | `rate-limit-deployed-output.txt` |
 | Bot block in production | an earlier run reached score 50 and logged `bot_blocked` | `proxy-limit-measurements.txt` |
 | The owner is not locked out | the checks ran from the VM; 6 requests from the owner's Mac during a flood all got 200 | `proxy-limit-measurements.txt` |
 
@@ -54,3 +54,7 @@ A first run of this release workflow (48027985907) failed in verify on a
 race in the deployed check's own test, and published nothing. The fix is
 in `1c49556`. #12's server commit landed in between, so I deployed and ran
 every check again on `1c49556`. The files here are from that second run.
+
+On 2026-12-09 the IP addresses in this folder were replaced with labels
+(`<client-ip>`, `<forged-ip>`, `<proxy-ip>`), because the repository is
+public (#31). `<client-ip>` matched the caller in every M9 line.
