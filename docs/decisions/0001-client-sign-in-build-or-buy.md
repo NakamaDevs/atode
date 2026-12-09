@@ -1,6 +1,6 @@
 # ADR 0001: client sign-in, build or buy
 
-Status: proposed, 2026-12-08. The owner decides before #27 is built.
+Status: accepted, 2026-12-08. The owner chose WorkOS AuthKit (option a).
 Issue: [#27](https://github.com/NakamaDevs/atode/issues/27).
 Replaces, if accepted: the custom authorization server in
 [gh-27-client-sign-in.md](../specs/gh-27-client-sign-in.md).
