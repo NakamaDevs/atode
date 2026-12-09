@@ -207,7 +207,7 @@ The code has more than the map shows:
 ## Stack and versions
 
 <!-- generated:stack:start -->
-Everything is Dart. `mise run readme:overview` reads each version from the
+Everything that ships is Dart. `mise run readme:overview` reads each version from the
 file in the last column, and `mise run verify` fails when this table is not
 current.
 
@@ -222,13 +222,15 @@ current.
 | Database, local and tests | Postgres image | `postgres:17.12-alpine@sha256:f9cf3e1f0066` | `scripts/server-db-up.sh` |
 | Server image | Base image | `cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956` | `deploy/Dockerfile` |
 | E2E checks | [puppeteer](https://pub.dev/packages/puppeteer) with the local Google Chrome | 3.29.0 | `pubspec.lock` |
+| Local development stack | Aspire CLI | 17.0.0 | `mise.toml` |
+| Local development stack | Node.js, for the TypeScript AppHost of Aspire | 24.23.0 | `mise.toml` |
 
 An image that is pinned by digest shows the first 12 characters of the digest.
 The deployed Postgres image has no version tag in the repository. The
 extension calls `chrome.*` through its own `dart:js_interop` bindings, not
-through the `chrome_extension` package. Flutter and Node are not in the
-repository: the Flutter apps are planned, and Node comes only if Aspire
-lands ([#35](https://github.com/NakamaDevs/atode/issues/35)).
+through the `chrome_extension` package. Flutter is not in the repository:
+the Flutter apps are planned.
+Node is a tool of the local development stack only ([#35](https://github.com/NakamaDevs/atode/issues/35)). No part that ships uses it.
 <!-- generated:stack:end -->
 
 ## Plan

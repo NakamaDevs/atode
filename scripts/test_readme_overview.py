@@ -167,6 +167,16 @@ class StackTest(RepositoryCopy):
                     self.assertRegex(version, r"^\d+\.\d+\.\d+")
                     self.assertIn(f'version: "{version}"', lock)
 
+    def test_gh46_ac15_node_and_aspire_show_only_when_mise_pins_them(self) -> None:
+        tools = self.root / "mise.toml"
+        text = "\n".join(line for line in tools.read_text(encoding="utf-8").splitlines() if not line.startswith(("node =", "aspire =")))
+        tools.write_text(text + "\n", encoding="utf-8")
+        self.assertEqual(overview._dev_stack_rows(self.root), [])
+        self.assertIn("Node is not in the repository.", overview.stack_block(self.root))
+        tools.write_text(text.replace("[tools]\n", '[tools]\nnode = "9.8.7"\naspire = "6.5.4"\n', 1) + "\n", encoding="utf-8")
+        self.assertEqual([row[2] for row in overview._dev_stack_rows(self.root)], ["6.5.4", "9.8.7"])
+        self.assertIn("No part that ships uses it.", overview.stack_block(self.root))
+
     def test_gh46_ac15_each_row_names_a_source_that_exists(self) -> None:
         for part, _, version, source in overview.stack_rows(ROOT):
             with self.subTest(part=part):

@@ -222,9 +222,25 @@ def _locked(root: Path, package: str) -> str:
     return _find(root, "pubspec.lock", rf'^  {re.escape(package)}:\n(?:    .*\n)*?    version: "([^"]+)"', f"the version of {package}")
 
 
+def _tools(root: Path) -> dict:
+    return tomllib.loads((root / "mise.toml").read_text(encoding="utf-8")).get("tools", {})
+
+
+def _dev_stack_rows(root: Path) -> list[tuple[str, str, str, str]]:
+    """The Aspire CLI and Node, which only the local development stack uses
+    (#35). A row shows only when mise.toml pins the tool."""
+    tools = _tools(root)
+    names = [("aspire", "Aspire CLI"), ("node", "Node.js, for the TypeScript AppHost of Aspire")]
+    return [
+        ("Local development stack", technology, tools[tool], "`mise.toml`")
+        for tool, technology in names
+        if isinstance(tools.get(tool), str)
+    ]
+
+
 def _dart_sdk(root: Path) -> str:
     """The version of the `http:dart[...]` tool in mise.toml."""
-    tools = tomllib.loads((root / "mise.toml").read_text(encoding="utf-8")).get("tools", {})
+    tools = _tools(root)
     versions = [version for name, version in tools.items() if name.startswith("http:dart[")]
     if len(versions) != 1 or not isinstance(versions[0], str):
         raise OverviewError("The stack block cannot find the Dart SDK version in mise.toml.")
@@ -254,12 +270,14 @@ def stack_rows(root: Path) -> list[tuple[str, str, str, str]]:
         ("Database, local and tests", "Postgres image", f"`{_short_digest(local_postgres)}`", "`scripts/server-db-up.sh`"),
         ("Server image", "Base image", f"`{_short_digest(base)}`", "`deploy/Dockerfile`"),
         ("E2E checks", "[puppeteer](https://pub.dev/packages/puppeteer) with the local Google Chrome", _locked(root, "puppeteer"), "`pubspec.lock`"),
+        *_dev_stack_rows(root),
     ]
 
 
 def stack_block(root: Path) -> str:
+    node = any(technology.startswith("Node.js") for _, technology, _, _ in stack_rows(root))
     out = [
-        "Everything is Dart. `mise run readme:overview` reads each version from the",
+        "Everything that ships is Dart. `mise run readme:overview` reads each version from the",
         "file in the last column, and `mise run verify` fails when this table is not",
         "current.",
         "",
@@ -270,9 +288,13 @@ def stack_block(root: Path) -> str:
         "An image that is pinned by digest shows the first 12 characters of the digest.",
         "The deployed Postgres image has no version tag in the repository. The",
         "extension calls `chrome.*` through its own `dart:js_interop` bindings, not",
-        "through the `chrome_extension` package. Flutter and Node are not in the",
-        "repository: the Flutter apps are planned, and Node comes only if Aspire",
-        "lands ([#35](https://github.com/NakamaDevs/atode/issues/35)).",
+        "through the `chrome_extension` package. Flutter is not in the repository:",
+        "the Flutter apps are planned.",
+        (
+            "Node is a tool of the local development stack only ([#35](https://github.com/NakamaDevs/atode/issues/35)). No part that ships uses it."
+            if node
+            else "Node is not in the repository. It comes only if Aspire lands ([#35](https://github.com/NakamaDevs/atode/issues/35))."
+        ),
     ]
     return "\n".join(out)
 

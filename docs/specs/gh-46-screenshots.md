@@ -179,8 +179,9 @@ fails when a block is not current.
   direction, and each level image exists and is under 300 KB.
 
 Not in scope: a change to the map. The gaps that the coordinator found are
-text under the flowcharts. Flutter and Node are not in the repository today,
-and the stack block says so.
+text under the flowcharts. Flutter is not in the repository today, and the stack block says so. The
+Aspire CLI and Node show as tools of the local development stack when
+`mise.toml` pins them (#35).
 
 ## End outputs
 
