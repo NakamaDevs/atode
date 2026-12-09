@@ -35,6 +35,10 @@ and open the form. For a new app, add a named table to
 6. The owner reviews and clicks **Register application**. Only the owner may
    click **Generate a new client secret**. The agent must never view, copy, or
    capture the secret.
+7. `mise run oauth:app` prints each `Extra callback URL`. After the app
+   exists, the owner adds each one as another redirect URI on the app's page.
+   While the old name works, a rollback to a release with the old `publicHost`
+   needs the extra callback (#31).
 
 ## Send the credentials to the production VM
 

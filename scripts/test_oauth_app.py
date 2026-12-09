@@ -66,4 +66,11 @@ class OAuthAppTest(unittest.TestCase):
             ):
                 self.assertIn(f"{label}: {PRODUCTION[key]}\n", result.stdout)
             self.assertIn("Enable Device Flow: unchecked\n", result.stdout)
+            # GH-31: GitHub's form takes one callback URL. The helper names each
+            # extra one, to add on the app's page after it is created.
+            for extra in PRODUCTION["extra_callback_urls"]:
+                self.assertIn(
+                    f"Extra callback URL (add after you create the app): {extra}\n",
+                    result.stdout,
+                )
             self.assertIn(FORM, result.stdout)

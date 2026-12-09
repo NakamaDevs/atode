@@ -25,6 +25,8 @@ print(f"Application name: {app['application_name']}")
 print(f"Homepage URL: {app['homepage_url']}")
 print(f"Application description: {app['description']}")
 print(f"Authorization callback URL: {app['callback_url']}")
+for extra in app.get("extra_callback_urls", []):
+    print(f"Extra callback URL (add after you create the app): {extra}")
 print("Enable Device Flow:", "checked" if app["device_flow"] else "unchecked")
 PY
 printf 'Form: %s\n' "$form_url"
