@@ -299,8 +299,12 @@ final class LinkSyncer {
     required this.open,
     DateTime Function()? clock,
     SerialLock? storeLock,
+    Timer Function(Duration duration, void Function() callback)? timer,
+    this.syncDelay = const Duration(seconds: 2),
+    this.maxSyncDelay = const Duration(seconds: 10),
   }) : _clock = clock ?? DateTime.now,
-       _storeLock = storeLock ?? SerialLock();
+       _storeLock = storeLock ?? SerialLock(),
+       _timer = timer ?? Timer.new;
 
   final LinkStore store;
   final SyncSettingsStore settings;
@@ -311,6 +315,16 @@ final class LinkSyncer {
   /// The lock that the popup commands also hold while they write the store
   /// and record the change. Each applied state runs inside it (M11-AC17).
   final SerialLock _storeLock;
+
+  final Timer Function(Duration duration, void Function() callback) _timer;
+
+  /// How long a save or a popup change waits for more of them before it
+  /// syncs (GH38-AC10). Each one in that time starts the wait again.
+  final Duration syncDelay;
+
+  /// The longest a save or a change waits for its sync, from the first one
+  /// that is waiting.
+  final Duration maxSyncDelay;
 
   /// Adds [normalizedUrl] to the links to push, then syncs. Never throws.
   Future<void> linkCreated(String normalizedUrl) async {
@@ -336,20 +350,20 @@ final class LinkSyncer {
     } on Object {
       // The next reset or a later save still gets the link to the server.
     }
-    await requestSync();
+    await _syncSoon();
   }
 
   /// Records a change like [recordChange], then syncs and waits for the
   /// sync (M11-AC15). Never throws.
   Future<void> linkChanged(Link before, Link after, DateTime at) async {
     await recordChange(before, after, at, sync: false);
-    await requestSync();
+    await _syncSoon();
   }
 
   /// Records a delete and syncs, like [linkChanged] (M11-AC15).
   Future<void> linkDeleted(Link link, DateTime at) async {
     await recordDelete(link, at, sync: false);
-    await requestSync();
+    await _syncSoon();
   }
 
   /// Records that the user changed [before] to [after] at [at]. Each field
@@ -407,7 +421,7 @@ final class LinkSyncer {
     } on Object {
       // The next reset sends the link as it is stored.
     }
-    if (sync) unawaited(requestSync());
+    if (sync) unawaited(_syncSoon());
   }
 
   /// Resets the state for a new server URL, or clears it when sync is
@@ -432,15 +446,47 @@ final class LinkSyncer {
 
   Future<void>? _running;
   Future<void>? _queued;
+  Timer? _waitTimer;
+  DateTime? _waitingSince;
+  Completer<void>? _waiting;
 
-  /// Starts a run, or one more run after the current one. The future ends
-  /// when the run that covers this request ends. Never throws.
+  /// Starts a run at once, or one more run after the current one. A save
+  /// or a change that waits for its sync joins this run (GH38-AC10). The
+  /// future ends when the run that covers this request ends. Never throws.
   Future<void> requestSync() {
+    final waiting = _waiting;
+    _stopWaiting();
+    final run = _request();
+    waiting?.complete(run);
+    return run;
+  }
+
+  /// Syncs after [syncDelay] with no other save or change, but at most
+  /// [maxSyncDelay] after the first one that waits (GH38-AC10). The future
+  /// ends when the run that covers it ends. Never throws.
+  Future<void> _syncSoon() {
+    final now = _clock();
+    final since = _waitingSince ??= now;
+    final left = maxSyncDelay - now.difference(since);
+    final wait = left < syncDelay ? left : syncDelay;
+    _waitTimer?.cancel();
+    _waitTimer = _timer(wait.isNegative ? Duration.zero : wait, requestSync);
+    return (_waiting ??= Completer<void>()).future;
+  }
+
+  void _stopWaiting() {
+    _waitTimer?.cancel();
+    _waitTimer = null;
+    _waitingSince = null;
+    _waiting = null;
+  }
+
+  Future<void> _request() {
     final running = _running;
     if (running == null) return _running = _runAndRelease();
     return _queued ??= running.then((_) {
       _queued = null;
-      return requestSync();
+      return _request();
     });
   }
 

@@ -17,6 +17,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   (#40).
 - A sync sends your deletes before your new links, so a delete makes room
   for them in a full account (#40).
+- A save or a popup change waits 2 s for more of them, at most 10 s, and
+  then syncs once. Three saves in a row make one sync, not three (#38).
 
 ## [0.4.0] - 2026-12-08
 

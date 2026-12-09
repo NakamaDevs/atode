@@ -128,6 +128,45 @@ final class FakeServer implements SyncBackend {
   }
 }
 
+/// Timers that fire only when a test says so (GH38-AC10).
+final class FakeTimers {
+  final all = <FakeTimer>[];
+
+  Timer call(Duration duration, void Function() callback) {
+    final timer = FakeTimer(duration, callback);
+    all.add(timer);
+    return timer;
+  }
+
+  List<FakeTimer> get active => [
+    for (final t in all)
+      if (t.isActive) t,
+  ];
+}
+
+final class FakeTimer implements Timer {
+  FakeTimer(this.duration, this._callback);
+
+  final Duration duration;
+  final void Function() _callback;
+  var _active = true;
+
+  void fire() {
+    if (!_active) return;
+    _active = false;
+    _callback();
+  }
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  int get tick => 0;
+
+  @override
+  void cancel() => _active = false;
+}
+
 void main() {
   late FakeStorageArea area;
   late InMemoryLinkStore store;
@@ -157,6 +196,7 @@ void main() {
         return (backend: server, close: () => closed++);
       },
       clock: () => noon,
+      syncDelay: Duration.zero,
     );
   });
 
@@ -778,6 +818,105 @@ void main() {
         unorderedEquals([link('b').url, link('c').url]),
       );
       expect(server.stateOf(link('a').normalizedUrl)!.isDeleted, isTrue);
+    });
+  });
+
+  group('GH38-AC10: a debounce before a sync', () {
+    late FakeTimers timers;
+    late DateTime now;
+    late LinkSyncer debounced;
+
+    setUp(() async {
+      timers = FakeTimers();
+      now = noon;
+      debounced = LinkSyncer(
+        store: store,
+        settings: SyncSettingsStore(area),
+        state: SyncStateStore(area),
+        open: (settings) => (backend: server, close: () {}),
+        clock: () => now,
+        timer: timers.call,
+      );
+      await configure();
+    });
+
+    Future<void> created(String path) async {
+      await store.save(link(path));
+      unawaited(debounced.linkCreated(link(path).normalizedUrl));
+      await pumpEventQueue();
+    }
+
+    test('three saves within 2 seconds make one sync', () async {
+      final done = <String>[];
+      for (final (path, seconds) in [('a', 0), ('b', 1), ('c', 1500)]) {
+        now = noon.add(
+          seconds < 100
+              ? Duration(seconds: seconds)
+              : Duration(milliseconds: seconds),
+        );
+        await store.save(link(path));
+        unawaited(
+          debounced
+              .linkCreated(link(path).normalizedUrl)
+              .then((_) => done.add(path)),
+        );
+        await pumpEventQueue();
+      }
+      expect(timers.active, hasLength(1));
+      expect(timers.active.single.duration, const Duration(seconds: 2));
+      expect(server.pulls, 0);
+
+      timers.active.single.fire();
+      await pumpEventQueue();
+      expect(server.pulls, 1);
+      expect(server.pushes, hasLength(1));
+      expect(server.pushes.single.toSet(), {
+        for (final p in ['a', 'b', 'c']) link(p).normalizedUrl,
+      });
+      expect(done.toSet(), {'a', 'b', 'c'});
+    });
+
+    test('a sync starts at most 10 seconds after the first save', () async {
+      for (var i = 0; i < 6; i++) {
+        now = noon.add(Duration(milliseconds: 1900 * i));
+        await created('p$i');
+      }
+      // 6 saves 1.9 s apart: the last one is at 9.5 s.
+      expect(timers.active.single.duration, const Duration(milliseconds: 500));
+      timers.active.single.fire();
+      await pumpEventQueue();
+      expect(server.pulls, 1);
+    });
+
+    test('a popup change waits like a save', () async {
+      final a = link('a');
+      await store.save(a);
+      final read = a.markRead(noon);
+      await store.update(read);
+      await debounced.recordChange(a, read, noon);
+      await pumpEventQueue();
+      expect(server.pulls, 0);
+      expect(timers.active, hasLength(1));
+      timers.active.single.fire();
+      await pumpEventQueue();
+      expect(server.stateOf(a.normalizedUrl)!.link.readAt, noon);
+    });
+
+    test('a direct request syncs at once and covers waiting saves', () async {
+      var done = false;
+      await store.save(link('a'));
+      unawaited(
+        debounced.linkCreated(link('a').normalizedUrl).then((_) => done = true),
+      );
+      await pumpEventQueue();
+      expect(server.pulls, 0);
+
+      await debounced.requestSync();
+      await pumpEventQueue();
+      expect(server.pulls, 1);
+      expect(server.links, [link('a')]);
+      expect(done, isTrue);
+      expect(timers.active, isEmpty);
     });
   });
 }
