@@ -7,16 +7,25 @@ sign-out form sends its real `Origin`. At start the server logs how many web
 app files it serves (`Web app: 3 files from web.`), or a `WARNING Web app`
 line when it has none.
 
-Deployed `0.5.0-e7de5db46703` on 2026-12-09 at 16:42 UTC (GitHub deployment
-8416123834). That is the commit before this evidence and the release
-commit. See `deploy-output.txt`. The deploy wrote the database backup
-`before-0.5.0-e7de5db46703.dump` first.
+It also holds the per-account link limit of #40 (migration
+`20261209154305139`, `account."maxLinks"`). The #40 section at the end
+covers that part.
+
+Deployed twice on 2026-12-09. See `deploy-output.txt`.
+
+1. `0.5.0-e7de5db46703` at 16:42 UTC (GitHub deployment 8416123834). That
+   was #12 only. The owner's M10-AC19 check ran on it.
+2. `0.5.0-558f2b2384f3` at 17:01 UTC (GitHub deployment 8416654021). That is
+   main with #40, the commit before the #40 evidence and the release commit.
+   Smoke and the deployed E2E below ran on it.
+
+Each deploy wrote a `before-<release>.dump` database backup first.
 
 | Check | Result | File |
 |---|---|---|
 | Smoke against https://atode.nakamadevs.com, with the new M10-AC17 check (`/` answers with the exact web app CSP) | passed | `smoke-output.txt` |
-| Deployed E2E (`mise run e2e:deployed`, M3, M5, M6, M11 against production) | 19 passed, 3 skipped (M8 and M10 sign-in need the local stub GitHub) | `e2e-deployed-output.txt` |
-| `ssh exe.dev share show atode-hdd`: only port 8080 is public | passed | `share-show-output.txt` |
+| Deployed E2E (`mise run e2e:deployed`, M3, M5, M6, M11 against production) | 19 passed, 4 skipped (M8 and M10 sign-in need the local stub GitHub; GH40-AC19 needs a local server with a limit of 3) | `e2e-deployed-output.txt` |
+| `ssh exe.dev share show atode-hdd`, after the second deploy: only port 8080 is public | passed | `share-show-output.txt` |
 | M10-AC19: the owner signs in with real GitHub on https://atode-hdd.exe.xyz/ | passed, checked by the owner on 2026-12-09 at about 16:43 UTC: the page showed the owner's devices and saved links. No screenshot here, because the repository is public. | (text only) |
 | The web app flow with the stub GitHub (M10-AC18) | passed locally | `evidence/web-v0.1.0/e2e-output.txt` |
 
