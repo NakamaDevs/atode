@@ -13,7 +13,7 @@ No links saved yet.
 
 Atode
 
-Synced at 14:41.
+Synced at 14:43.
 
 Night trains across Europe: a route map
 travel.example.net
@@ -50,7 +50,7 @@ Delete
 
 Atode
 
-Sync waits: too many requests. Next try at 14:42.
+Sync waits: too many requests. Next try at 14:43.
 
 Why the sky is dark at night
 science.example.net

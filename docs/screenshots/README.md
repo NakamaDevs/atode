@@ -12,7 +12,7 @@ placeholder. `visible-text.txt` records the text of each image, and
 `mise run verify` scans it.
 
 <!-- made-from:start -->
-Made on 2026-12-09 from commit `a49bb72 (with local changes)`:
+Made on 2026-12-09 from commit `d89e8a9`:
 
 - Chrome extension 0.5.0
 - Web app 0.1.1
