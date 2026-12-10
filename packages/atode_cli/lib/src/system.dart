@@ -81,6 +81,8 @@ CliIo systemIo() => CliIo(
   fileExists: (path) => File(path).existsSync(),
   operatingSystem: Platform.operatingSystem,
   watchInterrupts: () => ProcessSignal.sigint.watch().map((_) {}),
+  input: stdin,
+  output: stdout,
 );
 
 Future<String?> _readLine(String prompt) async {

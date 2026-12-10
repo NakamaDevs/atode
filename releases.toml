@@ -39,6 +39,17 @@ title = "Atode CLI"
 directory = "packages/atode_cli"
 version_files = ["packages/atode_cli/pubspec.yaml"]
 tag_prefix = "cli-v"
-watch = ["packages/atode_cli", "packages/atode_client", "packages/atode_core", "packages/atode_sync", "scripts/cli-build.sh"]
+watch = ["packages/atode_cli", "packages/atode_client", "packages/atode_core", "packages/atode_mcp", "packages/atode_sync", "scripts/cli-build.sh"]
+build = "cli:build"
+assets = ["build/cli/atode-cli-*-linux-*.tar.gz", "build/cli/SHA256SUMS"]
+
+# The local MCP server is `atode mcp serve` in the CLI binary (#29), so the
+# release holds the same Linux archives as the cli release of that commit.
+[components.mcp]
+title = "Atode MCP server"
+directory = "packages/atode_mcp"
+version_files = ["packages/atode_mcp/pubspec.yaml"]
+tag_prefix = "mcp-v"
+watch = ["packages/atode_mcp", "packages/atode_cli", "packages/atode_client", "packages/atode_core", "packages/atode_sync", "scripts/cli-build.sh"]
 build = "cli:build"
 assets = ["build/cli/atode-cli-*-linux-*.tar.gz", "build/cli/SHA256SUMS"]

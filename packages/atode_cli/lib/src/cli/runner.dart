@@ -13,6 +13,7 @@ import '../import/goodlinks/goodlinks_pager.dart';
 import '../import/goodlinks/import_checkpoint.dart';
 import '../import/goodlinks/import_sender.dart';
 import '../import/goodlinks/import_sink.dart';
+import '../mcp/serve.dart';
 import '../sign_in/sign_in.dart';
 import '../store/profile.dart';
 import '../sync/link_sync.dart';
@@ -153,6 +154,12 @@ final _commands = <_Command>[
     'Copy a GoodLinks library to the account (macOS).',
     _importOptions,
   ),
+  const _Command(
+    'mcp',
+    'serve',
+    'Serve the links to an AI assistant (MCP) on standard input and output.',
+    _none,
+  ),
 ];
 
 void _shared(ArgParser parser) => parser
@@ -277,11 +284,14 @@ Future<int> runAtode(
       io.out.writeln(_commandUsage(command, parser.commands[command.name]!));
       return ExitCodes.success;
     }
+    // The MCP server has its own profile, also when ATODE_PROFILE names
+    // the profile of the terminal (GH29-AC7).
     final profile =
         sub.option('profile') ??
         top.option('profile') ??
-        io.environment['ATODE_PROFILE'] ??
-        Profile.defaultName;
+        (command.name == 'mcp'
+            ? mcpProfile
+            : io.environment['ATODE_PROFILE'] ?? Profile.defaultName);
     try {
       Profile.checkName(profile);
     } on FormatException catch (error) {
@@ -456,6 +466,7 @@ final class _Run {
     'archive' => change('Archived', service.archive),
     'sync' => sync(),
     'import' => importGoodLinks(),
+    'mcp' => mcp(),
     _ => throw StateError('No code for the command $name.'),
   };
 
@@ -677,6 +688,29 @@ final class _Run {
           extra: {'sync': _syncView(outcome)},
         );
     }
+  }
+
+  Future<int> mcp() async {
+    if (args.rest.length != 1 || args.rest.single != 'serve') {
+      throw _usage('atode mcp takes one argument: serve.');
+    }
+    final input = io.input;
+    final output = io.output;
+    if (input == null || output == null) {
+      throw const _Failure(
+        ExitCodes.internal,
+        'no_streams',
+        'atode mcp serve needs standard input and standard output.',
+      );
+    }
+    await serveMcp(
+      service: service,
+      input: input,
+      output: output,
+      err: io.err,
+      clock: io.clock,
+    );
+    return ExitCodes.success;
   }
 
   /// Syncs after a local write, with one try: a person waits for this

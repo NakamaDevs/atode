@@ -63,6 +63,13 @@ the run saved, under `http://127.0.0.1:<page port>/`. The output goes to
 still needs the local Chrome and Docker, like `mise run e2e`. See
 [the deployment guide](../docs/deployment.md).
 
+The MCP check (`scenarios/gh29_mcp_test.dart`, GH29-AC7 and GH29-AC10)
+compiles the `atode` binary, starts `atode mcp serve`, and calls its tools
+with a `dart_mcp` client. The local server and the extension popup must then
+have the link that `save_link` saved. `tool/claude_code_mcp_check.dart` does
+the same with the real Claude Code; it is a manual check, because it uses the
+Claude account of the person. See [the MCP guide](../docs/mcp.md).
+
 `mise run screenshots` makes the screenshot gallery in `docs/screenshots/`
 (#46). It runs `capture/screenshots_test.dart`, which is not a check: it
 drives the extension and the web app through each state of

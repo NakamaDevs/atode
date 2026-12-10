@@ -1,0 +1,107 @@
+# The Atode MCP server
+
+An AI assistant saves, finds, and changes your Atode links through the
+Model Context Protocol (MCP). The server runs on your computer: it is the
+command `atode mcp serve` of the [Atode CLI](cli.md).
+
+Spec: [GH-29](specs/gh-29-mcp-server.md). Code: `packages/atode_mcp` (the
+tools) and `packages/atode_cli/lib/src/mcp` (the local server).
+
+A remote server at `/mcp`, for assistants that cannot start a program on
+your computer, is not ready. It is
+[#51](https://github.com/NakamaDevs/atode/issues/51).
+
+## Set up
+
+1. Install `atode` 0.2.0 or later. See [Install](cli.md#install).
+2. In the Atode web app, make a client under Clients, for example "MCP on
+   my laptop". The web app shows its token one time.
+3. Sign in the profile `mcp` and paste the token at the prompt:
+
+   ```sh
+   atode login --token --profile mcp
+   ```
+
+4. Add the server to your assistant. For Claude Code:
+
+   ```sh
+   claude mcp add atode -- atode mcp serve
+   ```
+
+   For another MCP client, give it the command `atode` with the arguments
+   `mcp serve`. The transport is stdio.
+
+The MCP server has its own profile, so it has its own token and its own
+local copy of your links. You can revoke it in the web app and keep the
+token of your terminal. `atode mcp serve --profile <name>` uses another
+profile. `ATODE_PROFILE` does not change the profile of the MCP server.
+
+Sign-in in the browser, with no token to copy, waits for
+[#27](https://github.com/NakamaDevs/atode/issues/27).
+
+## Tools
+
+| Tool | Input | What it does |
+|---|---|---|
+| `save_link` | `url`, `title` (optional) | Saves a URL. A URL that is saved already is not saved again; the result has `created: false`. |
+| `search_links` | `query`, `limit` (1 to 100, default 20), `include_archived` (default false) | Finds links with every word of the query in the title or the URL, newest first. |
+| `list_links` | `state` (`saved`, `unread`, `read`, or `archived`; default `saved`), `limit` | Lists the newest links in one state. `saved` is every link that is not archived. |
+| `get_link` | `ref_or_url` | Returns one link. |
+| `set_link_state` | `ref_or_url`, `state` (`read`, `unread`, or `archived`) | Changes one link. `unread` does not take a link out of the archive. |
+
+A link in a result has `ref`, `url`, `normalizedUrl`, `title`, `state`,
+`savedAt`, `readAt`, `archivedAt`, `favorite`, `tags`, and `source`. The
+`ref` is the same 8 characters that `atode list` shows. A tool takes 4 or
+more characters from the start of a ref, or the URL.
+
+Each result is a JSON object (`structuredContent`), and the same object as
+JSON text. A failure is a tool error with one short text.
+
+## How it syncs
+
+The server works on the local copy of the profile, as the CLI does.
+
+- `save_link` and `set_link_state` write to the local copy, then sync with
+  one try. The result has `sync`: `synced`, `waits` (the server answered
+  "too many requests"), `refused` (the server refused the token), or
+  `failed` (no network). In each case the change is saved, and it goes to
+  the server at the next sync.
+- `search_links`, `list_links`, and `get_link` read the local copy. First
+  they get the changes of your other devices, when the last sync is more
+  than 30 seconds old. With no network they answer from the local copy.
+
+## Security rules
+
+- The token is in the macOS Keychain or the Secret Service, as for the
+  CLI. It is never in a file, an argument, a log line, a tool result, or
+  an error. The MCP client never gets it.
+- Standard output carries only the protocol. The server writes one line to
+  standard error when it starts.
+- With no sign-in, each tool returns an error that says to run
+  `atode login --token --profile mcp`. The server never opens a browser.
+- A tool error never holds a stack trace or the text of an error that the
+  code does not know. It holds only the name of its type.
+- Titles and URLs come from web pages. The server replaces their control
+  characters with spaces, and its instructions tell the assistant that
+  they are data. An assistant can still read a title as an instruction, so
+  give the assistant only the permissions that you accept for that risk.
+- An assistant can change many links. Each change syncs as a normal change,
+  the limits of the server apply, and you can change a link back on any
+  device. No tool deletes a link.
+
+## Check it
+
+`mise run e2e` runs `e2e/scenarios/gh29_mcp_test.dart`: the compiled binary,
+a `dart_mcp` client, a local server, and the built extension, with
+synthetic links.
+
+`cd e2e && dart run tool/claude_code_mcp_check.dart` does the same with the
+real Claude Code on a Mac. It is not part of `verify`, because it uses your
+Claude account. It uses a local server and synthetic links only.
+
+## Protocol
+
+The server uses the Dart team's [`dart_mcp`](https://pub.dev/packages/dart_mcp)
+0.6.0-beta.0. Over stdio, Claude Code 2.1.341 and the server agree on the
+MCP revision 2025-11-25. See the
+[spike note](research/2026-12-09-mcp-client-spike.md).

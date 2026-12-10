@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to the Atode MCP server are recorded here. The format
+follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and
+the versions follow [Semantic Versioning](https://semver.org/). Each change
+adds a `- ` line under `[Unreleased]`. The release workflow moves those lines
+under the new version. See `docs/releasing.md`.
+
+## [Unreleased]
+
+### Added
+
+- The local Atode MCP server: `atode mcp serve` in the `atode` binary, over
+  standard input and output. Add it to Claude Code with
+  `claude mcp add atode -- atode mcp serve` (#29).
+- Five tools: `save_link`, `search_links`, `list_links`, `get_link`, and
+  `set_link_state`. Each has an input schema and an output schema, and each
+  result is also JSON text.
+- The server works on the local copy of the profile `mcp`. A save or a
+  change syncs at once, and a read first gets the changes of other devices
+  when the last sync is more than 30 seconds old.
+- A tool error is one short text. It never holds a stack trace or a token.
+  With no sign-in, each tool says to run
+  `atode login --token --profile mcp`.
+- The remote server (`/mcp` over Streamable HTTP) is not in this release.
+  It is #51.

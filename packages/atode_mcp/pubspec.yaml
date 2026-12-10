@@ -1,0 +1,20 @@
+name: atode_mcp
+description: The Atode MCP server. An AI assistant saves, finds, and changes Atode links through the Model Context Protocol.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.1
+
+dependencies:
+  atode_core: any
+  async: 2.13.1
+  # A beta: the first version with the 2026-07-28 revision of MCP. See
+  # docs/research/2026-12-09-mcp-client-spike.md.
+  dart_mcp: 0.6.0-beta.0
+  stream_channel: 2.1.4
+
+dev_dependencies:
+  lints: 6.1.0
+  test: 1.33.0

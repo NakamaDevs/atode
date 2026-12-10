@@ -10,6 +10,7 @@
 /// - [SignIn] is the seam for sign-in. [PastedTokenSignIn] is the one way
 ///   today; the AuthKit flow of #27 comes next.
 /// - [FileStorageArea], [Profile], and [ProfileLock] keep the local copy.
+/// - [LocalLinkPort] and [serveMcp] are the local MCP server (#29).
 /// - [runAtode] runs one command line, as the `atode` binary does.
 library;
 
@@ -25,6 +26,8 @@ export 'src/import/goodlinks/goodlinks_pager.dart';
 export 'src/import/goodlinks/import_checkpoint.dart';
 export 'src/import/goodlinks/import_sender.dart';
 export 'src/import/goodlinks/import_sink.dart';
+export 'src/mcp/local_port.dart';
+export 'src/mcp/serve.dart';
 export 'src/sign_in/sign_in.dart';
 export 'src/store/file_storage_area.dart';
 export 'src/store/profile.dart';

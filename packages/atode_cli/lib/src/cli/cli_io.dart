@@ -20,6 +20,8 @@ final class CliIo {
     required this.readSecret,
     required this.environment,
     Future<void> Function(String url)? openUrl,
+    this.input,
+    this.output,
     DateTime Function()? clock,
     this.readLine = _noLine,
     this.runProgram = _noProgram,
@@ -44,6 +46,11 @@ final class CliIo {
 
   /// The environment variables.
   final Map<String, String> environment;
+
+  /// Standard input and standard output as bytes, for `atode mcp serve`,
+  /// which speaks a protocol on them. Null when the program has none.
+  final Stream<List<int>>? input;
+  final StreamSink<List<int>>? output;
 
   /// Opens [url] in the browser of the person.
   final Future<void> Function(String url) openUrl;

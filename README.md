@@ -76,7 +76,7 @@ The code has more than the map shows:
 
 - The server has two public names: `atode.nakamadevs.com`, and the old name, which stays for API calls ([#31](https://github.com/NakamaDevs/atode/issues/31)). The DNS is at Cloudflare, as DNS only.
 - Sign-in will move to WorkOS AuthKit ([#27](https://github.com/NakamaDevs/atode/issues/27), planned). The "GitHub OAuth" part will change then.
-- Not drawn: the tests, CI, the release scripts, the command-line client in `packages/atode_cli` ([#34](https://github.com/NakamaDevs/atode/issues/34)), and the planned clients (MCP server [#29](https://github.com/NakamaDevs/atode/issues/29), Alfred workflow [#28](https://github.com/NakamaDevs/atode/issues/28), desktop app [#30](https://github.com/NakamaDevs/atode/issues/30), and mobile app).
+- Not drawn: the tests, CI, the release scripts, the command-line client in `packages/atode_cli` ([#34](https://github.com/NakamaDevs/atode/issues/34)), the local MCP server in `packages/atode_mcp` ([#29](https://github.com/NakamaDevs/atode/issues/29)), and the planned clients (the remote MCP server [#51](https://github.com/NakamaDevs/atode/issues/51), Alfred workflow [#28](https://github.com/NakamaDevs/atode/issues/28), desktop app [#30](https://github.com/NakamaDevs/atode/issues/30), and mobile app).
 
 ### Chrome extension
 

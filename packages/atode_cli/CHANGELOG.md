@@ -8,6 +8,15 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `atode mcp serve` runs the Atode MCP server on standard input and output,
+  so an AI assistant such as Claude Code can save, find, and change links.
+  It uses the profile `mcp`, with its own token and local copy; sign it in
+  with `atode login --token --profile mcp`. See `docs/mcp.md` (#29).
+- `LocalLinkPort` and `serveMcp` in `package:atode_cli`, for the desktop
+  app.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

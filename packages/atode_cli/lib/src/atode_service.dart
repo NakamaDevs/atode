@@ -193,6 +193,12 @@ final class AtodeService {
     );
   }
 
+  /// Whether the profile has a server URL and a token. It makes no call,
+  /// so it does not say if the server accepts the token.
+  ///
+  /// Throws [VaultException] when the vault does not answer.
+  Future<bool> hasCredentials() async => await _session() != null;
+
   /// Asks the server if it accepts the token, and returns the server URL.
   ///
   /// Throws [NotSignedInException], [TokenRefusedException], or

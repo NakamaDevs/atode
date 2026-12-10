@@ -117,6 +117,8 @@ user can read it.
 | `atode import goodlinks` | Copies a GoodLinks library to the account. See [Import from GoodLinks](#import-from-goodlinks). |
 | `atode login`, `logout`, `whoami` | See [Sign in](#sign-in). |
 
+| `atode mcp serve` | Runs the MCP server for an AI assistant. See [mcp.md](mcp.md). |
+
 `list` and `search` print 50 links at most. `--limit <n>` changes that,
 and `--limit 0` prints all.
 
