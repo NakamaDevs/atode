@@ -5,6 +5,8 @@
 /// last listener.
 library;
 
+import 'dart:async';
+
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_chrome_extension/src/chrome_api.dart';
 import 'package:atode_local/atode_local.dart';
@@ -15,13 +17,19 @@ const _retryAlarm = 'atode-sync-retry';
 void main() {
   final local = ChromeLocalStorage();
   final store = StorageAreaLinkStore(local);
+  // The refresh token stays in chrome.storage.local, and the access token
+  // in chrome.storage.session (GH54-AC38).
+  final credentials = SettingsCredentialStore(
+    StorageAreaSyncSettings(local),
+    ChromeSessionStorage(),
+  );
   // The popup commands and the sync share one lock on the store (M11-AC17).
   final storeLock = SerialLock();
   final syncer = LinkSyncer(
     store: store,
     settings: StorageAreaSyncSettings(local),
     state: SyncStateStore(local),
-    open: openServerpodBackend,
+    open: (settings) => openServerpodBackend(settings, credentials),
     storeLock: storeLock,
     retryAlarm: (after) => createAlarm(_retryAlarm, after),
   );
@@ -35,8 +43,11 @@ void main() {
     saver,
     settings: SettingsCommands(
       StorageAreaSyncSettings(local),
-      checkServerpod,
-      onChanged: syncer.settingsChanged,
+      (settings) => checkServerpod(settings, credentials),
+      onChanged: (settings) {
+        if (settings == null) unawaited(credentials.forget());
+        unawaited(syncer.settingsChanged(settings));
+      },
     ),
     sync: syncer.requestSync,
     lock: storeLock,

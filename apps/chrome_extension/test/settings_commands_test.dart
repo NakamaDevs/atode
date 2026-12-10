@@ -50,6 +50,54 @@ void main() {
       expect(changes, hasLength(3));
     });
 
+    test('GH54-AC40: saveSettings with no token keeps the stored sign-in '
+        'of the same server', () async {
+      await commands.handle({
+        'type': 'saveSettings',
+        'serverUrl': 'http://localhost:8190',
+        'token': token,
+      });
+      changes.clear();
+      for (final message in [
+        {'type': 'saveSettings', 'serverUrl': 'http://localhost:8190'},
+        {
+          'type': 'saveSettings',
+          'serverUrl': 'http://localhost:8190/',
+          'token': ' ',
+        },
+      ]) {
+        expect(await commands.handle(message), {'check': 'connected'});
+      }
+      expect((await StorageAreaSyncSettings(area).read())!.token, token);
+      expect(changes, isEmpty, reason: 'the settings did not change');
+    });
+
+    test('saveSettings with no token and another server, or no sign-in, '
+        'stores nothing', () async {
+      expect(
+        (await commands.handle({
+          'type': 'saveSettings',
+          'serverUrl': 'http://localhost:8190',
+        })).keys,
+        ['error'],
+      );
+      await commands.handle({
+        'type': 'saveSettings',
+        'serverUrl': 'http://localhost:8190',
+        'token': token,
+      });
+      final reply = await commands.handle({
+        'type': 'saveSettings',
+        'serverUrl': 'https://other.example',
+        'token': '',
+      });
+      expect(reply.keys, ['error']);
+      expect(
+        (await StorageAreaSyncSettings(area).read())!.serverUrl,
+        'http://localhost:8190/',
+      );
+    });
+
     test('saveSettings with invalid input stores nothing', () async {
       final reply = await commands.handle({
         'type': 'saveSettings',

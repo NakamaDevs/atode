@@ -48,15 +48,58 @@ void main() {
       expect(controller.state.serverUrl, 'https://atode-hdd.exe.xyz/');
     });
 
-    test('start fills the fields from the stored settings', () async {
+    test('GH54-AC40: start shows the stored server URL and never the '
+        'stored token', () async {
       backend.stored = SyncSettings.parse(
         serverUrl: 'http://localhost:8190',
         token: token,
       );
       await controller.start();
       expect(controller.state.serverUrl, 'http://localhost:8190/');
-      expect(controller.state.token, token);
+      expect(controller.state.token, '');
+      expect(controller.state.signedIn, isTrue);
       expect(controller.state.notice, isNull);
+    });
+
+    test('GH54-AC40: an empty token keeps the sign-in of the same '
+        'server', () async {
+      backend.stored = SyncSettings.parse(
+        serverUrl: 'http://localhost:8190',
+        token: token,
+      );
+      await controller.start();
+      await controller.save('http://localhost:8190', '');
+      expect(backend.sent, [
+        {'type': 'saveSettings', 'serverUrl': 'http://localhost:8190/'},
+      ]);
+      expect(controller.state.notice, 'Connected.');
+      expect(controller.state.signedIn, isTrue);
+    });
+
+    test('GH54-AC40: an empty token for another server asks for a '
+        'token', () async {
+      backend.stored = SyncSettings.parse(
+        serverUrl: 'http://localhost:8190',
+        token: token,
+      );
+      await controller.start();
+      await controller.save('https://other.example', '');
+      expect(backend.sent, isEmpty);
+      expect(controller.state.notice, contains('Paste a token'));
+    });
+
+    test('an empty token with no sign-in is invalid input', () async {
+      await controller.save('http://localhost:8190', '');
+      expect(backend.sent, isEmpty);
+      expect(controller.state.notice, contains('32'));
+      expect(controller.state.signedIn, isFalse);
+    });
+
+    test('GH54-AC40: after a save the token field is empty', () async {
+      await controller.save('http://localhost:8190', token);
+      expect(controller.state.token, '');
+      expect(controller.state.signedIn, isTrue);
+      expect(controller.state.serverUrl, 'http://localhost:8190/');
     });
 
     for (final (check, notice) in [

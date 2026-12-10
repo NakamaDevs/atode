@@ -26,13 +26,18 @@ JSObject _api(String path) {
   return object;
 }
 
-/// `chrome.storage.local` as a [StorageArea].
+/// One area of `chrome.storage` as a [StorageArea].
 ///
 /// Values cross the boundary as JSON text, so Dart sees plain maps and lists.
-final class ChromeLocalStorage implements StorageArea {
+base class ChromeStorage implements StorageArea {
+  ChromeStorage(this.area);
+
+  /// `local` or `session`.
+  final String area;
+
   @override
   Future<Object?> get(String key) async {
-    final result = await _api('storage.local')
+    final result = await _api('storage.$area')
         .callMethod<JSPromise<JSObject>>('get'.toJS, key.toJS)
         .toDart;
     final value = result.getProperty<JSAny?>(key.toJS);
@@ -43,17 +48,28 @@ final class ChromeLocalStorage implements StorageArea {
   @override
   Future<void> set(String key, Object? value) async {
     final items = JSObject()..setProperty(key.toJS, _parse(jsonEncode(value)));
-    await _api('storage.local')
+    await _api('storage.$area')
         .callMethod<JSPromise<JSAny?>>('set'.toJS, items)
         .toDart;
   }
 
   @override
   Future<void> remove(String key) async {
-    await _api('storage.local')
+    await _api('storage.$area')
         .callMethod<JSPromise<JSAny?>>('remove'.toJS, key.toJS)
         .toDart;
   }
+}
+
+/// `chrome.storage.local`: it stays on this computer and lasts.
+final class ChromeLocalStorage extends ChromeStorage {
+  ChromeLocalStorage() : super('local');
+}
+
+/// `chrome.storage.session`: in the memory of the browser, gone when
+/// Chrome closes. It holds the access token (GH54-AC38).
+final class ChromeSessionStorage extends ChromeStorage {
+  ChromeSessionStorage() : super('session');
 }
 
 /// The toolbar badge, through `chrome.action.setBadgeText`.

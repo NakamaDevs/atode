@@ -1,4 +1,5 @@
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
+import 'package:atode_client/atode_client.dart' show MemoryCredentialStore;
 import 'package:atode_local/atode_local.dart';
 import 'package:test/test.dart';
 
@@ -8,8 +9,9 @@ void main() {
       serverUrl: 'http://localhost:8190',
       token: 'a-token-that-has-thirty-two-char',
     );
-    final first = openServerpodBackend(settings);
-    final second = openServerpodBackend(settings);
+    final credentials = MemoryCredentialStore();
+    final first = openServerpodBackend(settings, credentials);
+    final second = openServerpodBackend(settings, credentials);
     addTearDown(first.close);
     addTearDown(second.close);
     expect(first.backend.pacer, isNotNull);

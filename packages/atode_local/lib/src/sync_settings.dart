@@ -14,6 +14,19 @@ final class SyncSettings {
     required String serverUrl,
     required String token,
   }) {
+    final text = parseServerUrl(serverUrl);
+    final cleanToken = token.trim();
+    if (cleanToken.length < minTokenLength) {
+      throw const FormatException(
+        'The token needs at least $minTokenLength characters.',
+      );
+    }
+    return SyncSettings._(text, cleanToken);
+  }
+
+  /// Checks and cleans a server URL alone, as [SyncSettings.parse] does.
+  /// Throws [FormatException] for a URL that is not valid.
+  static String parseServerUrl(String serverUrl) {
     final url = Uri.tryParse(serverUrl.trim());
     if (url == null ||
         !(url.isScheme('http') || url.isScheme('https')) ||
@@ -25,15 +38,13 @@ final class SyncSettings {
         'Enter an http or https URL with a host, and no ? or # part.',
       );
     }
-    final cleanToken = token.trim();
-    if (cleanToken.length < minTokenLength) {
-      throw const FormatException(
-        'The token needs at least $minTokenLength characters.',
-      );
-    }
     final text = '$url';
-    return SyncSettings._(text.endsWith('/') ? text : '$text/', cleanToken);
+    return text.endsWith('/') ? text : '$text/';
   }
+
+  /// These settings with another token: the refresh token after a trade or
+  /// a rotation (GH54-AC38).
+  SyncSettings withToken(String token) => SyncSettings._(serverUrl, token);
 
   /// The server refuses shorter tokens (M4-AC13).
   static const minTokenLength = 32;
@@ -41,7 +52,9 @@ final class SyncSettings {
   /// The server URL, ending with `/`.
   final String serverUrl;
 
-  /// The API token. Never log it or show it outside the options page.
+  /// The credential of the device: the `atode_` token that the person
+  /// pasted, and after the trade the refresh token of the device session
+  /// (GH-54). Never log it and never show it.
   final String token;
 
   Map<String, Object?> toJson() => {'serverUrl': serverUrl, 'token': token};

@@ -8,6 +8,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- `atode mcp serve` uses the device session of the profile and refreshes
+  it while it runs (#54). No tool changes.
+
 ## [0.1.1] - 2026-12-10
 
 ### Added

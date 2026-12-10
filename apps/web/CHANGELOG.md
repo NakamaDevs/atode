@@ -8,6 +8,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The session of the web app now ends 30 days after its last use, not 7
+  days after sign-in. The server sets the cookie again while the person
+  uses the web app (#54). The web app code has no change but the generated
+  client.
+
 ## [0.1.2] - 2026-12-10
 
 ### Fixed

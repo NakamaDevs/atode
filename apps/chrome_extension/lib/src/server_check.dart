@@ -23,12 +23,22 @@ ServerCheck classifyServerError(Object error) =>
     : ServerCheck.unreachable;
 
 /// Opens a client for [settings]. Close it after use.
-Client openClient(SyncSettings settings) =>
-    Client(settings.serverUrl)..authKeyProvider = ApiTokenAuth(settings.token);
+///
+/// [DeviceAuth] sends the access token of the device session. It trades a
+/// pasted token, and refreshes the pair, with [credentials] (GH54-AC38).
+Client openClient(SyncSettings settings, CredentialStore credentials) =>
+    Client(settings.serverUrl)
+      ..authKeyProvider = DeviceAuth(
+        store: credentials,
+        open: () => openDeviceCalls(settings.serverUrl),
+      );
 
 /// Checks the server with one `list` call of one link.
-Future<ServerCheck> checkServerpod(SyncSettings settings) async {
-  final client = openClient(settings);
+Future<ServerCheck> checkServerpod(
+  SyncSettings settings,
+  CredentialStore credentials,
+) async {
+  final client = openClient(settings, credentials);
   try {
     await client.link.list(null, 1);
     return ServerCheck.connected;
@@ -43,8 +53,9 @@ Future<ServerCheck> checkServerpod(SyncSettings settings) async {
 /// run opens one, so each run gets its own [CallPacer] (GH38-AC9).
 ({ServerpodSyncBackend backend, void Function() close}) openServerpodBackend(
   SyncSettings settings,
+  CredentialStore credentials,
 ) {
-  final client = openClient(settings);
+  final client = openClient(settings, credentials);
   return (
     backend: ServerpodSyncBackend(client.link, pacer: CallPacer()),
     close: client.close,

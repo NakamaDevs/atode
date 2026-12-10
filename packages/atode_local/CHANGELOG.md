@@ -9,6 +9,9 @@ change also needs a line in the changelog of each client.
 
 ### Added
 
+- `SettingsCredentialStore` keeps the refresh token in the sync settings
+  and the access token in a second storage area (#54).
+- `SyncSettings.parseServerUrl` and `SyncSettings.withToken` (#54).
 - The local link store (`StorageAreaLinkStore`), the sync loop
   (`LinkSyncer`), the saver (`LinkSaver.save(url:, title:)`), the settings
   interface (`SyncSettingsStore`) with `StorageAreaSyncSettings`, and

@@ -58,9 +58,24 @@ class _OptionsViewState extends State<OptionsView> {
         id: 'token',
         type: InputType.password,
         value: _token,
-        attributes: {'data-test': 'token', 'autocomplete': 'off'},
+        attributes: {
+          'data-test': 'token',
+          'autocomplete': 'off',
+          if (state.signedIn) 'placeholder': 'Signed in',
+        },
         onInput: (value) => _token = value,
       ),
+      if (state.signedIn)
+        p(
+          classes: 'hint',
+          attributes: {'data-test': 'signed-in'},
+          [
+            Component.text(
+              'This browser is signed in. Leave the token empty to keep the '
+              'sign-in. Paste a new token to change it.',
+            ),
+          ],
+        ),
       div(classes: 'actions', [
         button(
           attributes: {'data-action': 'save'},
@@ -84,8 +99,10 @@ class _OptionsViewState extends State<OptionsView> {
         ),
       p(classes: 'hint', [
         Component.text(
-          'The token is stored in this Chrome profile only. Use https for a '
-          'server that is not on this computer.',
+          'Make a token for this browser in the Atode web app. It works one '
+          'time: the extension trades it for a sign-in that stays in this '
+          'Chrome profile only. Use https for a server that is not on this '
+          'computer.',
         ),
       ]),
     ]);

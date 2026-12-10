@@ -8,6 +8,21 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Sign in once (#54): `atode login` trades the pasted token for a device
+  session, an access token of 1 hour and a refresh token that changes at
+  each refresh. Both are in the Keychain or the Secret Service entry of the
+  profile. The pasted token works one time. A profile from an earlier
+  version trades its token at its next call. A profile that is not used for
+  30 days is signed out. With `ATODE_TOKEN` nothing changes: the token is
+  sent as it is.
+- Two commands of one profile at the same time make one refresh: the
+  refresh holds the lock file `auth.lock` in the profile folder (#54).
+- After the trade, the checkpoint of a GoodLinks import made with the
+  pasted token belongs to other credentials. Run the import with
+  `--restart` (#54).
+
 ## [0.4.1] - 2026-12-10
 
 ### Added

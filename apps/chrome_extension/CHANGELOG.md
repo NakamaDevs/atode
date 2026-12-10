@@ -8,6 +8,17 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Sign in once (#54): the extension trades the pasted token for a device
+  session. The refresh token is in `chrome.storage.local` and the access
+  token (1 hour) in `chrome.storage.session`. The pasted token works one
+  time. An installed extension trades its token at its next sync. An
+  extension that is not used for 30 days is signed out.
+- The options page does not show the stored token any more. It says that
+  the browser is signed in, and a save with an empty token keeps the
+  sign-in (#54).
+
 ## [0.6.1] - 2026-12-10
 
 ### Changed

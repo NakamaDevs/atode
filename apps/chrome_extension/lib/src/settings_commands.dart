@@ -17,16 +17,28 @@ final class SettingsCommands {
 
   /// Stores the settings in [message] and checks the server.
   ///
+  /// With no token, or an empty one, and the server URL of the stored
+  /// settings, it keeps the stored sign-in and only checks the server
+  /// (GH54-AC40). The options page never has the stored token.
+  ///
   /// Replies `{check: name}`, or `{error: text}` for invalid input, which
   /// stores nothing.
   Future<Map<String, Object?>> save(Map<dynamic, dynamic> message) async {
     final serverUrl = message['serverUrl'];
-    final token = message['token'];
+    final token = message['token'] ?? '';
     if (serverUrl is! String || token is! String) {
       return {'error': 'saveSettings needs serverUrl and token.'};
     }
     final SyncSettings settings;
     try {
+      if (token.trim().isEmpty) {
+        final stored = await store.read();
+        if (stored == null ||
+            stored.serverUrl != SyncSettings.parseServerUrl(serverUrl)) {
+          return {'error': 'Paste a token from the Atode web app.'};
+        }
+        return {'check': (await check(stored)).name};
+      }
       settings = SyncSettings.parse(serverUrl: serverUrl, token: token);
     } on FormatException catch (error) {
       return {'error': error.message};
