@@ -54,9 +54,11 @@ item() {
   printf '{"items":[{"title":"%s","subtitle":"%s","valid":false}]}\n' "$1" "$2"
 }
 
-# Starts a sync that this script does not wait for.
+# Starts a sync that this script does not wait for. It calls the CLI and
+# not the function "atode": dash does not apply the redirections to a
+# function that runs in the background, and Alfred would wait for it.
 sync_later() {
-  (atode "$@" >/dev/null 2>&1 </dev/null &)
+  ("$cli" --profile "$profile" "$@" >/dev/null 2>&1 </dev/null &)
 }
 
 no_cli='Atode did not find the atode CLI. Set its path in the configuration of the workflow.'

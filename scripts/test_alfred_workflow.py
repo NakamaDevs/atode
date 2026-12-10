@@ -176,9 +176,11 @@ class PlistTest(unittest.TestCase):
     def test_gh28_ac2_the_script_uses_the_profile_alfred(self) -> None:
         text = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("profile=${atode_profile:-alfred}", text)
-        self.assertIn('"$cli" --profile "$profile" "$@"', text)
-        # The CLI runs only through the function that adds the profile.
-        self.assertEqual(len(re.findall(r'^\s*"\$cli" ', text, re.MULTILINE)), 1)
+        # Each line that runs the CLI adds the profile.
+        runs = re.findall(r'^\s*\(?"\$cli" .*$', text, re.MULTILINE)
+        self.assertEqual(len(runs), 2)
+        for line in runs:
+            self.assertIn('"$cli" --profile "$profile" "$@"', line)
 
     def test_the_keywords_come_from_the_configuration(self) -> None:
         keywords = sorted(obj["config"]["keyword"] for obj in self.plist["objects"] if "keyword" in obj["config"])
@@ -316,11 +318,31 @@ class ScriptTest(unittest.TestCase):
             self.cli,
             FAKE_CLI.replace('*" alfred sync "*) exit 0 ;;', '*" alfred sync "*) sleep 3; echo done >>"$FAKE_LOG.synced"; exit 0 ;;'),
         )
-        start = time.monotonic()
-        result = self.run_script("search", "dart", FAKE_OUT='{"items":[]}')
-        self.assertLess(time.monotonic() - start, 2.5, "the search waited for the sync")
-        self.assertEqual(result.stdout, '{"items":[]}\n')
-        self.assertIn("atode [--profile] [alfred] [alfred] [sync]", self.calls("[sync]"))
+        # /bin/sh is bash on macOS and dash on Debian. The two differ in
+        # how a background command gets its redirections.
+        shells = [shell for shell in ("/bin/sh", "/bin/bash", "/bin/dash") if os.path.exists(shell)]
+        for shell in shells:
+            with self.subTest(shell=shell):
+                Path(f"{self.log}.args").unlink(missing_ok=True)
+                start = time.monotonic()
+                result = subprocess.run(
+                    [shell, "./atode.sh", "search", "dart"],
+                    cwd=self.folder,
+                    env={
+                        "PATH": f"{self.bin}:/usr/bin:/bin",
+                        "HOME": str(self.temp / "home"),
+                        "FAKE_LOG": str(self.log),
+                        "FAKE_OUT": '{"items":[]}',
+                        "atode_path": str(self.cli),
+                    },
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    check=False,
+                )
+                self.assertLess(time.monotonic() - start, 2.5, "the search waited for the sync")
+                self.assertEqual(result.stdout, '{"items":[]}\n')
+                self.assertIn("atode [--profile] [alfred] [alfred] [sync]", self.calls("[sync]"))
 
     def test_search_with_no_cli_says_to_install_it(self) -> None:
         result = self.run_script("search", "dart", atode_path=str(self.temp / "missing"))

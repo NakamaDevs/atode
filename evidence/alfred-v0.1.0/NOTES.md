@@ -28,6 +28,9 @@ Files:
   136 ms. No output and no file holds the token.
 - `script-test-output.txt`: the build, `info.plist`, and each action of
   `atode.sh`. The pasted token reaches the CLI on standard input only.
+  The script tests also pass in a Debian container, where `/bin/sh` is
+  dash. The first release run found that the background sync held the
+  output open under dash; the test now runs under each shell.
 
 Known limits:
 
