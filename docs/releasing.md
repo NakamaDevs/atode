@@ -17,6 +17,7 @@ directory.
 | `server` | `server-v<version>` | `packages/atode_server/pubspec.yaml` | none: `mise run deploy` builds the image |
 | `cli` | `cli-v<version>` | `packages/atode_cli/pubspec.yaml` | `atode-cli-<version>-linux-x64.tar.gz`, `atode-cli-<version>-linux-arm64.tar.gz`, `SHA256SUMS` |
 | `mcp` | `mcp-v<version>` | `packages/atode_mcp/pubspec.yaml` | the `cli` archives of the same commit: the local MCP server is `atode mcp serve` in the `atode` binary |
+| `alfred` | `alfred-v<version>` | `apps/alfred_workflow/workflow.json` (and the same version in `apps/alfred_workflow/info.plist`) | `Atode-<version>.alfredworkflow`, `SHA256SUMS` |
 | `web` | `web-v<version>` | `apps/web/pubspec.yaml` | none: the server image holds the built app, so `mise run deploy` ships it |
 
 ## Each change: an Unreleased line

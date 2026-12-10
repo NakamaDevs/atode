@@ -21,6 +21,7 @@ import '../vault/token_vault.dart';
 import '../version.dart';
 import 'cli_io.dart';
 
+part 'alfred.dart';
 part 'import_goodlinks.dart';
 
 /// The exit codes of `atode` (GH34-AC17).
@@ -154,6 +155,12 @@ final _commands = <_Command>[
     'goodlinks [--dry-run] [--restart] [--yes]',
     'Copy a GoodLinks library to the account (macOS).',
     _importOptions,
+  ),
+  const _Command(
+    'alfred',
+    'search [words] | save [url] | sync',
+    'The commands that the Alfred workflow calls.',
+    _alfredOptions,
   ),
   const _Command(
     'mcp',
@@ -468,6 +475,7 @@ final class _Run {
     'sync' => sync(),
     'import' => importGoodLinks(),
     'mcp' => mcp(),
+    'alfred' => alfred(),
     _ => throw StateError('No code for the command $name.'),
   };
 

@@ -1,0 +1,27 @@
+$ cd packages/atode_cli && dart test test/cli/alfred_test.dart --reporter expanded
+00:00 +0: loading test/cli/alfred_test.dart
+00:00 +0: alfred search GH28-AC3: prints one Script Filter item for each match
+00:00 +1: alfred search GH28-AC3: gives at most 30 items, newest first
+00:00 +2: alfred search GH28-AC3: no words gives the newest links
+00:00 +3: alfred search GH28-AC3: no match gives one item that Enter does not use
+00:00 +4: alfred search GH28-AC3: a word that starts with "-" is a word
+00:00 +5: alfred search GH28-AC3: a title cannot put control characters in the item, and a link with no title shows "(no title)"
+00:00 +6: alfred search GH28-AC4: with no token, the one item signs in
+00:00 +7: alfred search a token store that does not answer gives one item, exit 0
+00:00 +8: alfred search GH28-AC5: makes no call to the server
+00:00 +9: alfred search GH28-AC5: 10,000 links answer in under 2 seconds here
+00:00 +10: alfred save GH28-AC8: saves the typed URL and says "Saved"
+00:00 +11: alfred save GH28-AC8: with no URL, saves the frontmost tab with its title
+00:00 +12: alfred save GH28-AC8: a typed URL wins over the frontmost tab
+00:00 +13: alfred save GH28-AC8: with no network, says "Saved; will sync later"
+00:00 +14: alfred save GH28-AC8: a link that is saved already says so
+00:00 +15: alfred save GH28-AC8, GH28-AC7: no URL, an empty tab, or tab text that is not JSON says "No link to save"
+00:00 +16: alfred save GH28-AC8: a URL that is not http or https is not saved
+00:00 +17: alfred save GH28-AC4: with no token, the link is saved in the local copy and the text names atode-login
+00:00 +18: alfred sync GH28-AC6: syncs when the last run started more than 10 minutes ago, and not before
+00:00 +19: alfred sync GH28-AC6: a run that failed is not tried again for 10 minutes
+00:00 +20: alfred sync GH28-AC6: with no token, it does nothing
+00:00 +21: alfred sync GH28-AC6: a damaged time is the same as no time
+00:00 +22: alfred with no action, or an unknown one, is a usage error
+00:00 +23: GH28-AC2: the commands use the profile that --profile names
+00:00 +24: All tests passed!

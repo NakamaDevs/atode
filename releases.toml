@@ -53,3 +53,14 @@ tag_prefix = "mcp-v"
 watch = ["packages/atode_mcp", "packages/atode_cli", "packages/atode_client", "packages/atode_core", "packages/atode_sync", "scripts/cli-build.sh"]
 build = "cli:build"
 assets = ["build/cli/atode-cli-*-linux-*.tar.gz", "build/cli/SHA256SUMS"]
+
+# The workflow file holds no binary: it calls the installed `atode` CLI
+# (#28). So the build is a zip, and it needs no macOS runner.
+[components.alfred]
+title = "Atode Alfred workflow"
+directory = "apps/alfred_workflow"
+version_files = ["apps/alfred_workflow/workflow.json"]
+tag_prefix = "alfred-v"
+watch = ["apps/alfred_workflow", "scripts/alfred_build.py", "apps/chrome_extension/web/icons/atode-128.png"]
+build = "alfred:build"
+assets = ["build/alfred/Atode-*.alfredworkflow", "build/alfred/SHA256SUMS"]

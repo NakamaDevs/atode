@@ -13,6 +13,11 @@ under the new version. See `docs/releasing.md`.
 - `atode mcp serve` stops with exit code 1 when the Atode desktop app turned
   the MCP server off: the field `mcp_enabled: false` in the settings of the
   profile (#30). A missing field means on. A sign-in keeps the switch.
+- `atode alfred search`, `atode alfred save`, and `atode alfred sync`, the
+  commands that the Alfred workflow calls (#28). The search prints the
+  Script Filter JSON of Alfred. The save takes a URL or the frontmost
+  browser tab as JSON. The sync runs only when the last one started more
+  than 10 minutes ago.
 
 ## [0.3.0] - 2026-12-10
 

@@ -46,6 +46,14 @@ its server with a link limit of 150, sees the import stop there, starts
 the server again with a higher limit, and sees the import go on. A
 deployed run skips this check.
 
+The Alfred workflow check (`scenarios/gh28_alfred_workflow_test.dart`,
+GH28-AC10) builds the workflow file, unpacks it, and runs its `atode.sh`
+with the compiled `atode` binary, as Alfred does. It starts no Alfred, no
+browser, and no dialog: a fake `osascript` gives the pasted token and the
+frontmost tab. On macOS the token is in the login Keychain under a profile
+name made for the run, and the logout of the workflow deletes it. A
+deployed run skips this check.
+
 The M10 web app check (`scenarios/m10_web_app_test.dart`) uses the same stub.
 It needs `mise run web:build` first; `mise run e2e` does that. In Chrome it
 signs in, sees a saved link, adds a device, copies its token, rotates and

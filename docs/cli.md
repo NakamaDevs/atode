@@ -116,6 +116,7 @@ user can read it.
 | `atode sync` | Sends local changes and gets the changes of other devices. |
 | `atode import goodlinks` | Copies a GoodLinks library to the account. See [Import from GoodLinks](#import-from-goodlinks). |
 | `atode login`, `logout`, `whoami` | See [Sign in](#sign-in). |
+| `atode alfred ...` | The commands that the Alfred workflow calls. See [alfred.md](alfred.md). |
 | `atode mcp serve` | Runs the MCP server for an AI assistant. See [mcp.md](mcp.md). |
 
 `list` and `search` print 50 links at most. `--limit <n>` changes that,
@@ -267,8 +268,8 @@ Exit codes: 0 success, 1 a wrong option or an import that did not start,
 ## Profiles and files
 
 A profile is one token, one server URL, and one local copy. The Alfred
-workflow uses the profile `alfred`, so it has its own token that you can
-revoke by itself.
+workflow ([alfred.md](alfred.md)) uses the profile `alfred`, so it has its
+own token that you can revoke by itself.
 
 | System | Folder of a profile |
 |---|---|
