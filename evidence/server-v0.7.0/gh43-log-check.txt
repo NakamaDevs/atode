@@ -1,0 +1,7 @@
+GH43 check against https://atode.nakamadevs.com, 2026-12-10T02:15:05Z
+$ curl -s -o /dev/null -w '%{http_code} %{redirect_url}' 'https://atode.nakamadevs.com/auth/github/callback?code=stale-code&state=stale'
+302 https://atode.nakamadevs.com/?signin=failed
+$ docker compose logs --since 2m server | grep 'GitHub sign-in failed'
+server-1  | WARNING GitHub sign-in failed: no state cookie
+$ docker compose exec server env | grep -c ^OTEL_
+0

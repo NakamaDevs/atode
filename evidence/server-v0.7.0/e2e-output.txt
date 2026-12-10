@@ -1,0 +1,77 @@
+Atode E2E run
+date:   2026-12-10T02:15:33Z
+commit: 10603fb81334a0355b36cb18affed30bd5c9478d
+dart:   Dart SDK version: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64"
+chrome: Google Chrome 158.0.8127.108 
+server: local (packages/atode_server)
+
+00:00 +0: loading scenarios/m5_sync_test.dart
+00:00 +0: scenarios/m5_sync_test.dart: (setUpAll)
+00:05 +0: scenarios/m5_sync_test.dart: M5-AC8: the manifest has the options page and no host permissions
+00:05 +1: scenarios/m5_sync_test.dart: M5-AC2 and M5-AC6: the options page checks the token, stores the settings, and starts a sync
+00:06 +2: scenarios/m5_sync_test.dart: M5-AC9 (1) and M5-AC6: a link saved in the extension reaches the server
+00:08 +3: scenarios/m5_sync_test.dart: M5-AC9 (2) and M5-AC7: a link saved by another client shows in the popup
+00:08 +4: scenarios/m5_sync_test.dart: M5-AC9 (3) and M5-AC5: with the server down a save works and syncs later
+00:13 +5: scenarios/m5_sync_test.dart: M5-AC2: turning sync off removes the settings
+00:13 +6: scenarios/m5_sync_test.dart: (tearDownAll)
+00:13 +6: loading scenarios/gh34_cli_test.dart
+00:13 +6: scenarios/gh34_cli_test.dart: (setUpAll)
+atode: atode 0.1.0
+vault: of the system
+00:20 +6: scenarios/gh34_cli_test.dart: GH34-AC23: login --token stores the token in the vault of the system, and in no file
+Signed in on http://localhost:54942/. The token is in the macOS Keychain.
+00:21 +7: scenarios/gh34_cli_test.dart: GH34-AC23: save stores two links and the server gets both
+Saved 7cbb2f24 and synced.
+00:21 +8: scenarios/gh34_cli_test.dart: GH34-AC23: sync brings down a link of another client, and list --json is valid atode.cli.v1
+Synced: 0 sent, 1 received.
+00:21 +9: scenarios/gh34_cli_test.dart: GH34-AC14: with 10,000 links in the local copy, search answers in under 200 ms
+sync of 10,000 links: 10664 ms
+search of 10,003 links, 5 runs, ms: [99, 99, 100, 103, 104]
+00:49 +10: scenarios/gh34_cli_test.dart: GH34-AC23: with the server stopped, search reads the local copy, and save keeps the link for later
+Saved 82c53bce; will sync later (could not reach the server).
+00:53 +11: scenarios/gh34_cli_test.dart: GH34-AC23: read changes a link, and the server gets the change and the link that was saved offline
+Marked read: 7cbb2f24  Alpha page. Synced.
+00:55 +12: scenarios/gh34_cli_test.dart: GH34-AC23: logout removes the token from the vault and keeps the local copy
+Signed out: the token of profile "e2e-1285898b" is deleted from the macOS Keychain. The local copy stays. The token still works until you revoke its client in the web app.
+00:55 +13: scenarios/gh34_cli_test.dart: (tearDownAll)
+00:55 +13: loading scenarios/gh38_backoff_test.dart
+00:56 +13: scenarios/gh38_backoff_test.dart: (setUpAll)
+01:01 +13: scenarios/gh38_backoff_test.dart: GH38-AC11: a saved link waits through the proxy 429 with "Sync waits", and reaches the server after the backoff
+01:05 +14: scenarios/gh38_backoff_test.dart: (tearDownAll)
+01:05 +14: loading scenarios/m6_icon_test.dart
+01:05 +14: scenarios/m6_icon_test.dart: (setUpAll)
+01:06 +14: scenarios/m6_icon_test.dart: M6-AC6: each icon loads in Chrome with its size
+01:06 +15: scenarios/m6_icon_test.dart: (tearDownAll)
+01:06 +15: loading scenarios/m3_extension_test.dart
+01:06 +15: scenarios/m3_extension_test.dart: (setUpAll)
+01:07 +15: scenarios/m3_extension_test.dart: M3-AC11: Chrome installs the build and its manifest is minimal
+01:07 +16: scenarios/m3_extension_test.dart: M3-AC9: the popup shows the empty state
+01:07 +17: scenarios/m3_extension_test.dart: M3-AC4 and M3-AC8: a save through the worker stores the page
+01:07 +18: scenarios/m3_extension_test.dart: M3-AC13: two saves of one page leave one popup entry
+01:07 +19: scenarios/m3_extension_test.dart: M3-AC6: a chrome:// tab is refused
+01:07 +20: scenarios/m3_extension_test.dart: M3-AC7: a message wakes a stopped worker with its listeners
+01:07 +21: scenarios/m3_extension_test.dart: M3-AC10: open, mark read, archive, and delete from the popup
+01:08 +22: scenarios/m3_extension_test.dart: (tearDownAll)
+01:08 +22: loading scenarios/m10_web_app_test.dart
+01:08 +22: scenarios/m10_web_app_test.dart: M10 web app (setUpAll)
+01:13 +22: scenarios/m10_web_app_test.dart: M10 web app M10-AC18: sign in, see links, add, rotate, revoke, sign out
+01:17 +23: scenarios/m10_web_app_test.dart: M10 web app GH43-AC3 and AC4: a stale callback leaves no signin query
+01:22 +24: scenarios/m10_web_app_test.dart: M10 web app (tearDownAll)
+01:22 +24: loading scenarios/m8_sign_in_test.dart
+01:22 +24: scenarios/m8_sign_in_test.dart: M8 sign-in (setUpAll)
+01:27 +24: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: a user who is not invited gets "not invited"
+01:27 +25: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: the owner signs in and gets the session cookie
+01:27 +26: scenarios/m8_sign_in_test.dart: M8 sign-in (tearDownAll)
+01:28 +26: loading scenarios/gh40_link_quota_test.dart
+01:28 +26: scenarios/gh40_link_quota_test.dart: (setUpAll)
+01:34 +26: scenarios/gh40_link_quota_test.dart: GH40-AC19: the fourth link stays in the extension with the "account is full" status, and reaches the server after a delete makes room
+01:43 +27: scenarios/gh40_link_quota_test.dart: (tearDownAll)
+01:43 +27: loading scenarios/m11_sync_changes_test.dart
+01:44 +27: scenarios/m11_sync_changes_test.dart: (setUpAll)
+01:49 +27: scenarios/m11_sync_changes_test.dart: M11-AC20 (1): read and archive in the popup reach the server
+01:56 +28: scenarios/m11_sync_changes_test.dart: M11-AC20 (2): read, tags, and favorite from another client reach the popup and the local store
+01:58 +29: scenarios/m11_sync_changes_test.dart: M11-AC20 (3): a delete in the popup is a tombstone on the server
+02:03 +30: scenarios/m11_sync_changes_test.dart: M11-AC20 (4): a delete from another client leaves the popup
+02:05 +31: scenarios/m11_sync_changes_test.dart: M11-AC20 (5): after a reset the deleted links stay deleted, also when the extension still had them
+02:06 +32: scenarios/m11_sync_changes_test.dart: (tearDownAll)
+02:06 +32: All tests passed!
