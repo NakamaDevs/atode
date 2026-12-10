@@ -215,6 +215,22 @@ void main() {
     await result;
   });
 
+  test('with no opener the CLI prints the address and waits', () async {
+    final method = BrowserSignIn(
+      listen: () async => listener,
+      openUrl: null,
+      post: (url, form) async => answer,
+      label: 'x',
+      note: notes.add,
+    );
+    final result = method.signIn(server);
+    await pumpEventQueue();
+    final authorize = Uri.parse(notes.single.split('\n').last);
+    expect(notes.single, startsWith('Open this address in a browser'));
+    listener.controller.add(FakeRequest(callback(authorize, {'code': 'c'})));
+    expect((await result).credential.token, refresh);
+  });
+
   test('with no port the CLI names the token sign-in', () async {
     final method = BrowserSignIn(
       listen: () async => throw StateError('no port'),

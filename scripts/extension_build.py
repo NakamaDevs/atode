@@ -22,7 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "apps" / "chrome_extension"
-PERMISSIONS = {"storage", "alarms", "contextMenus", "activeTab"}
+# `identity` opens the sign-in window of the server (#53).
+PERMISSIONS = {"storage", "alarms", "contextMenus", "activeTab", "identity"}
 
 
 def pubspec_version(pubspec: str) -> str:

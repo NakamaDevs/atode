@@ -55,8 +55,9 @@ final class BrowserSignIn implements SignIn {
   /// Starts the listener.
   final Future<LoopbackListener> Function() listen;
 
-  /// Opens a URL in the browser of the person.
-  final Future<void> Function(String url) openUrl;
+  /// Opens a URL in the browser of the person. With null, the sign-in
+  /// prints the address and the person opens it (`--no-browser`).
+  final Future<void> Function(String url)? openUrl;
 
   final PostForm post;
 
@@ -96,14 +97,22 @@ final class BrowserSignIn implements SignIn {
       );
       // The URL holds the state and the challenge, and no secret that
       // works alone. The person can open it by hand.
-      note?.call('Opening the browser to sign in on $serverUrl');
-      try {
-        await openUrl('${request.authorizeUrl}');
-      } on Object {
+      final open = openUrl;
+      if (open == null) {
         note?.call(
-          'The browser did not open. Open this address:\n'
+          'Open this address in a browser on this computer to sign in:\n'
           '${request.authorizeUrl}',
         );
+      } else {
+        note?.call('Opening the browser to sign in on $serverUrl');
+        try {
+          await open('${request.authorizeUrl}');
+        } on Object {
+          note?.call(
+            'The browser did not open. Open this address:\n'
+            '${request.authorizeUrl}',
+          );
+        }
       }
       final code = await _code(listener, request);
       try {
@@ -131,27 +140,46 @@ final class BrowserSignIn implements SignIn {
         ),
       );
     });
+    // The first request on /callback ends the wait. The browser gets its
+    // answer before the sign-in goes on, because the end of the sign-in
+    // closes the listener.
+    var answered = false;
+    Future<void> answer(
+      LoopbackRequest incoming,
+      int status,
+      String text,
+    ) async {
+      try {
+        await incoming.answer(status, text);
+      } on Object {
+        // The browser went away. The sign-in does not depend on it.
+      }
+    }
+
     subscription = listener.requests.listen((incoming) async {
-      if (incoming.uri.path != '/callback' || done.isCompleted) {
-        await incoming.answer(404, 'Not found.');
+      if (incoming.uri.path != '/callback' || answered) {
+        await answer(incoming, 404, 'Not found.');
         return;
       }
+      answered = true;
       try {
         final code = request.readRedirect(
           Uri.parse(request.redirectUri).replace(query: incoming.uri.query),
         );
-        done.complete(code);
-        await incoming.answer(
+        await answer(
+          incoming,
           200,
           'Atode: the sign-in continues in the terminal. You can close '
           'this window.',
         );
+        if (!done.isCompleted) done.complete(code);
       } on HandoffException catch (error) {
-        done.completeError(_failure(error));
-        await incoming.answer(
+        await answer(
+          incoming,
           400,
           'Atode: the sign-in did not work. Go back to the terminal.',
         );
+        if (!done.isCompleted) done.completeError(_failure(error));
       }
     });
     return done.future.whenComplete(() async {

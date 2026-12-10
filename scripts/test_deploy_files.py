@@ -6,6 +6,8 @@ The Compose checks use `docker compose config`, so they need Docker, which
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import re
@@ -219,6 +221,15 @@ class ComposeTest(unittest.TestCase):
     def test_GH31_AC10_the_server_keeps_the_old_name_as_a_legacy_host(self) -> None:
         environment = self.config["services"]["server"].get("environment", {})
         self.assertEqual(environment.get("ATODE_LEGACY_HOSTS"), "atode-hdd.exe.xyz")
+
+    def test_GH53_AC31_the_server_knows_the_id_of_the_extension_manifest(self) -> None:
+        # Chrome makes the ID from the public key in the manifest: the first
+        # 16 bytes of its SHA-256, with the letters a to p for the hex digits.
+        manifest = json.loads((ROOT / "apps" / "chrome_extension" / "web" / "manifest.json").read_text(encoding="utf-8"))
+        digest = hashlib.sha256(base64.b64decode(manifest["key"])).hexdigest()[:32]
+        extension_id = "".join(chr(ord("a") + int(digit, 16)) for digit in digest)
+        environment = self.config["services"]["server"].get("environment", {})
+        self.assertEqual(environment.get("ATODE_EXTENSION_IDS"), extension_id)
 
     def test_M9_AC20_the_server_log_rotates_at_10_mb_with_3_files(self) -> None:
         logging = self.config["services"]["server"].get("logging", {})

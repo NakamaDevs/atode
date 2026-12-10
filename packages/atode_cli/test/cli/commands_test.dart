@@ -254,6 +254,23 @@ void main() {
       expect('${h.err}', isEmpty);
     });
 
+    test('login --no-browser prints the address and opens nothing', () async {
+      final run = h.run(['login', '--no-browser']);
+      await pumpEventQueue();
+      expect(h.opened, isEmpty);
+      final address = Uri.parse('${h.err}'.trim().split('\n').last);
+      expect(address.path, '/oauth/authorize');
+      h.answerLogin(address);
+      expect(await run, 0, reason: '${h.err}');
+      expect(await h.vault.read('default'), isNotNull);
+    });
+
+    test('login --no-browser does not go with --token or --json', () async {
+      expect(await h.run(['login', '--no-browser', '--token']), 1);
+      expect(await h.run(['login', '--no-browser', '--json']), 1);
+      expect(h.opened, isEmpty);
+    });
+
     test('GH53-AC28: logout ends a device session on the server', () async {
       await h.run(['login']);
       h.posts.clear();

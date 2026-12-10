@@ -365,6 +365,28 @@ void main() {
       expect(await withSession(AccountRow.db.count), 0);
     });
 
+    test(
+      'GH53-AC36 the made-up answer of the smoke check is refused',
+      () async {
+        // The same body as scripts/smoke.sh, with no Origin header.
+        final reply = await send(
+          'POST',
+          '/auth/passkey/sign-in',
+          sendOrigin: false,
+          json: {
+            'id': 'AAAAAAAAAAAAAAAAAAAAAA',
+            'clientDataJSON': 'e30',
+            'authenticatorData':
+                'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+            'signature': 'AAAA',
+            'userHandle': '',
+          },
+        );
+        expect(reply.status, HttpStatus.forbidden);
+        expect(reply.cookies, isEmpty);
+      },
+    );
+
     test('GH53-AC9 a challenge works one time', () async {
       final key = device();
       final options = await send(

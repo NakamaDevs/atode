@@ -94,6 +94,8 @@ const server = await builder
   .withEnvironment('ATODE_OWNER_GITHUB_ID', '1')
   .withEnvironment('ATODE_OWNER_GITHUB_LOGIN', 'atode-dev-owner')
   .withEnvironment('ATODE_WEB_DIR', path.join(root, 'build', 'web'))
+  // The ID that the `key` of the extension manifest gives (#53).
+  .withEnvironment('ATODE_EXTENSION_IDS', 'hcmmleoimidfhekojfiemiehkocohfod')
   .waitFor(database)
   .waitForCompletion(webBuild)
   // Gives the server the OTLP endpoint and API key of the dashboard. The

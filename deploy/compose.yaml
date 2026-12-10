@@ -58,8 +58,13 @@ services:
         required: false
     # The old public name: browser paths there get 308 to
     # https://atode.nakamadevs.com, and API calls are answered (#31).
+    # ATODE_EXTENSION_IDS: the ID of the Chrome extension, which the `key`
+    # of its manifest fixes. The sign-in hand-off redirects to
+    # https://<id>.chromiumapp.org/oauth for this ID only (#53). The ID is
+    # public.
     environment:
       ATODE_LEGACY_HOSTS: atode-hdd.exe.xyz
+      ATODE_EXTENSION_IDS: hcmmleoimidfhekojfiemiehkocohfod
     # 8090 is the admin port (#13). Only loopback: exe.dev keeps the port
     # private, so its login guards the admin site (GH13-AC1 to AC4).
     ports:

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Smoke-check the deployed Atode server (M7-AC9, M7-AC10, M8-AC20,
-# GH13-AC1 to GH13-AC3).
+# GH13-AC1 to GH13-AC3, GH53-AC36).
 #
 # Calls the public API: `list` with no token, a wrong token, and an unknown
 # atode_ token must be refused (401); /auth/github/start must redirect to
@@ -104,6 +104,34 @@ case $signin in
   "503 "*) check yes "sign-in is not configured yet (503)" ;;
   *) check no "sign-in answered ${signin%% *}, not a redirect to GitHub or 503" ;;
 esac
+
+# Client sign-in (GH53-AC36). The metadata names this server as the issuer.
+# An authorize request of an unknown client gets 400 and no redirect. A
+# passkey sign-in with a made-up answer is refused; it has no Origin header,
+# as a client that is not a browser has none.
+meta=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' "$url/.well-known/oauth-authorization-server" || true)
+if [ "$meta" = 200 ] && grep -q "\"issuer\":\"$url\"" "$work/body" &&
+  grep -q "\"token_endpoint\":\"$url/oauth/token\"" "$work/body"; then
+  check yes "the sign-in metadata names $url as the issuer ($meta)"
+else
+  check no "the sign-in metadata answered $meta, or names another issuer"
+fi
+authorize=$(curl --silent --show-error --max-time 10 --output /dev/null \
+  --write-out '%{http_code} %{redirect_url}' \
+  "$url/oauth/authorize?response_type=code&client_id=atode-smoke-unknown&redirect_uri=http%3A%2F%2F127.0.0.1%3A9%2Fcallback&state=smoke-state-0123456789&code_challenge=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&code_challenge_method=S256" || true)
+if [ "$authorize" = "400 " ]; then
+  check yes "authorize with an unknown client is refused with no redirect (400)"
+else
+  check no "authorize with an unknown client answered ${authorize%% *}, not 400 with no redirect"
+fi
+printf '%s' '{"id":"AAAAAAAAAAAAAAAAAAAAAA","clientDataJSON":"e30","authenticatorData":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","signature":"AAAA","userHandle":""}' >"$work/passkey"
+code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' --header 'Content-Type: application/json' \
+  --data "@$work/passkey" "$url/auth/passkey/sign-in" || true)
+# The server answers 403 to a passkey that it does not know.
+{ [ "$code" = 403 ] || refused "$code"; } && ok=yes || ok=no
+check "$ok" "a passkey sign-in with a made-up answer is refused ($code)"
 
 save='{"links":[{"url":"'$smoke_url'","normalizedUrl":"'$smoke_url'","title":"Atode smoke check","savedAt":"'$now'","tags":[],"favorite":false,"source":"manual"}],"method":"save"}'
 code=$(call good "$save")

@@ -11,8 +11,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 ### Added
 
 - "Sign in" on the options page (#53): it opens the sign-in page of the
-  server in a browser window. The person signs in with a passkey or GitHub
-  and selects "Allow". The person copies no token. The window can use a
+  server in a browser window. The person signs in with a passkey, or with
+  GitHub and then "Allow". The person copies no token. The window can use a
   passkey; the options page itself cannot.
 - The options page shows "Signed in as <name> (Chrome on <system>)" and
   "Sign out". "Sign out" ends the device on the server.

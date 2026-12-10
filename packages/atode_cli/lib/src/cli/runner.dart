@@ -108,7 +108,7 @@ void _listOptions(ArgParser parser) => parser
 final _commands = <_Command>[
   _Command(
     'login',
-    '[--token] [--server <url>]',
+    '[--token | --no-browser] [--server <url>]',
     'Sign in in the browser, or with --token paste a token from the web app.',
     (parser) => parser
       ..addFlag(
@@ -117,6 +117,13 @@ final _commands = <_Command>[
         help:
             'Read a pasted token from standard input, and open no browser. '
             'For a computer with no browser.',
+      )
+      ..addFlag(
+        'no-browser',
+        negatable: false,
+        help:
+            'Print the sign-in address and open no browser. Open the '
+            'address in a browser on this computer.',
       )
       ..addOption(
         'server',
@@ -539,12 +546,21 @@ final class _Run {
       throw _usage('atode login: ${error.message}');
     }
     final fromEnvironment = service.tokenFromEnvironment;
+    final noBrowser = args.flag('no-browser');
+    if (noBrowser && (args.flag('token') || fromEnvironment)) {
+      throw _usage('atode login: --no-browser is for the browser sign-in.');
+    }
+    if (noBrowser && json) {
+      // The address goes to standard error, which --json keeps for the
+      // error document.
+      throw _usage('atode login: --no-browser does not work with --json.');
+    }
     if (!fromEnvironment && !args.flag('token')) {
       // The browser sign-in (GH34-AC3): nothing to paste.
       await service.signIn(
         BrowserSignIn(
           listen: io.listenLoopback,
-          openUrl: io.openUrl,
+          openUrl: noBrowser ? null : io.openUrl,
           post: io.postForm,
           label: deviceLabel(io.hostName),
           installationId: await service.settings.installationId(io.random),

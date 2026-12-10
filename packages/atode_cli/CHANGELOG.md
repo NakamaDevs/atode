@@ -12,9 +12,11 @@ under the new version. See `docs/releasing.md`.
 
 - `atode login` signs in in the browser (#53). The CLI listens on
   `127.0.0.1` on a free port, opens the sign-in page of the server, and
-  gets a one-time code back (PKCE). The person signs in with a passkey or
-  GitHub and selects "Allow". The person copies no token. When the browser
+  gets a one-time code back (PKCE). The person signs in with a passkey, or
+  with GitHub and then "Allow". The person copies no token. When the browser
   does not open, the CLI prints the address. The CLI waits 5 minutes.
+- `atode login --no-browser` prints the sign-in address and opens no
+  browser (#53). The address works in a browser on the same computer only.
 
 ### Changed
 

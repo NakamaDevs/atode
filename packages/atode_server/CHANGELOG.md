@@ -45,6 +45,13 @@ under the new version. See `docs/releasing.md`.
   `ATODE_EXTENSION_IDS`. A bad entry stops the server at start.
 - The daily cleanup deletes ended sign-in challenges, hand-off requests,
   and invites after one day.
+- `/oauth/token` and `/oauth/revoke` answer with
+  `Access-Control-Allow-Origin: *`, so the extension can read the answer.
+  The routes use no cookie.
+- The deployed server knows the ID of the Chrome extension
+  (`ATODE_EXTENSION_IDS` in `deploy/compose.yaml`).
+- `mise run smoke` checks the sign-in metadata, an authorize request of an
+  unknown client, and a passkey sign-in with a made-up answer (#53).
 
 ### Changed
 

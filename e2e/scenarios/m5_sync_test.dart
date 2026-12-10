@@ -96,6 +96,8 @@ void main() {
       'alarms',
       'contextMenus',
       'activeTab',
+      // The sign-in window of GH-53.
+      'identity',
     });
     expect(manifest.containsKey('host_permissions'), isFalse);
     expect(manifest.containsKey('optional_host_permissions'), isFalse);

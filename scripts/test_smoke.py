@@ -70,6 +70,18 @@ case $url in
     exit 0 ;;
 esac
 case $url in
+  */.well-known/oauth-authorization-server)
+    echo "curl metadata" >>"$FAKE_LOG"
+    printf '%s' "${FAKE_METADATA-{\"issuer\":\"https://atode.nakamadevs.com\",\"token_endpoint\":\"https://atode.nakamadevs.com/oauth/token\"\}}" >"$out"
+    printf '%s' "${FAKE_METADATA_CODE:-200}"; exit 0 ;;
+  */oauth/authorize\?*)
+    echo "curl authorize" >>"$FAKE_LOG"
+    printf '' >"$out"; printf '%s' "${FAKE_AUTHORIZE:-400 }"; exit 0 ;;
+  */auth/passkey/sign-in)
+    echo "curl passkey" >>"$FAKE_LOG"
+    printf '' >"$out"; printf '%s' "${FAKE_PASSKEY_CODE:-403}"; exit 0 ;;
+esac
+case $url in
   */device)
     body=$(cat "${data#@}")
     case $body in
@@ -257,6 +269,31 @@ class SmokeTest(unittest.TestCase):
         ):
             self.assertIn(line, output)
         self.assertEqual(result.stdout, output)
+
+    def test_GH53_AC36_the_sign_in_routes_answer(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for line in (
+            "PASS the sign-in metadata names https://atode.nakamadevs.com as the issuer (200)",
+            "PASS authorize with an unknown client is refused with no redirect (400)",
+            "PASS a passkey sign-in with a made-up answer is refused (403)",
+        ):
+            self.assertIn(line, result.stdout)
+
+    def test_GH53_AC36_fails_when_the_metadata_names_another_issuer(self) -> None:
+        result = self.smoke(FAKE_METADATA='{"issuer":"https://other.example","token_endpoint":"https://other.example/oauth/token"}')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL the sign-in metadata answered 200, or names another issuer", result.stdout)
+
+    def test_GH53_AC36_fails_when_authorize_redirects_an_unknown_client(self) -> None:
+        result = self.smoke(FAKE_AUTHORIZE="302 http://127.0.0.1:9/callback?error=x")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL authorize with an unknown client answered 302", result.stdout)
+
+    def test_GH53_AC36_fails_when_a_made_up_passkey_answer_signs_in(self) -> None:
+        result = self.smoke(FAKE_PASSKEY_CODE="200")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL a passkey sign-in with a made-up answer is refused (200)", result.stdout)
 
     def test_M8_AC20_an_unknown_atode_token_is_refused(self) -> None:
         result = self.smoke()

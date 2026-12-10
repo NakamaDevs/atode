@@ -24,7 +24,7 @@ MANIFEST = {
     "manifest_version": 3,
     "name": "Atode",
     "version": "0.1.0",
-    "permissions": ["storage", "alarms", "contextMenus", "activeTab"],
+    "permissions": ["storage", "alarms", "contextMenus", "activeTab", "identity"],
     "background": {"service_worker": "background.dart.js"},
     "icons": ICONS,
     "action": {"default_popup": "index.html", "default_icon": ICONS},

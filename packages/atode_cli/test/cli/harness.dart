@@ -200,6 +200,11 @@ final class Harness {
     },
   ).toString();
 
+  /// Sends the answer of the browser for the sign-in page [authorize] to
+  /// the listener, as a person does after `login --no-browser`.
+  void answerLogin(Uri authorize) =>
+      _listener!.controller.add(_HarnessRequest(Uri.parse(_allow(authorize)!)));
+
   Future<({int status, String body})> _post(
     Uri url,
     Map<String, String> form,
