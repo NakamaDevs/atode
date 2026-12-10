@@ -87,8 +87,8 @@ screenshot first.
    runs only in this workflow, which starts by hand on `main`, and never
    for a pull request. The binary is not signed with a Developer ID; that
    is an owner step.
-4. **Publish** (`contents: write`): when the component has a build, it
-   first writes `SHA256SUMS` again, with one line for every archive. Then
+4. **Publish** (`contents: write`): when the component has a macOS build,
+   it first writes `SHA256SUMS` again, with one line for every archive. Then
    it moves the `Unreleased` lines under `## [<version>] - <today>`,
    commits that, and pushes it to `main`. When
    `main` moved during the run, it makes the same move on the new `main` and

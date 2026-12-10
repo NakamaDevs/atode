@@ -33,7 +33,7 @@ Spec: [GH-34](specs/gh-34-cli.md). Code: `packages/atode_cli`.
 1. Download `atode-cli-<version>-macos-arm64.tar.gz` and `SHA256SUMS` from
    the newest `cli-v` release on the
    [releases page](https://github.com/NakamaDevs/atode/releases). Releases
-   from 0.3.1 have the macOS archive.
+   from 0.4.1 have the macOS archive.
 2. Check the download, unpack it, and put `atode` on your `PATH`:
 
    ```sh

@@ -584,8 +584,9 @@ class PrepareTest(RepoTest):
             with self.subTest(name):
                 self.assertEqual(components[name].macos_build, "cli:build:macos")
                 self.assertEqual(components[name].macos_assets, ["build/cli/atode-cli-*-macos-arm64.tar.gz"])
-        self.assertEqual(components["server"].macos_build, "")
-        self.assertEqual(components["server"].macos_assets, [])
+        for name in ("server", "alfred"):
+            self.assertEqual(components[name].macos_build, "", name)
+            self.assertEqual(components[name].macos_assets, [], name)
 
 
 class CutTest(RepoTest):
@@ -750,6 +751,7 @@ class SumsTest(unittest.TestCase):
         for name, data in archives.items():
             self.write(name, data)
         self.write("SHA256SUMS", b"stale  atode-cli-1.2.3-linux-x64.tar.gz\n")
+        self.write("unlisted.zip", b"not a tar archive, and not in the sums")
         self.write("notes.txt", b"not an archive")
         self.assertTrue(release.write_sums(self.dir))
         lines = (self.dir / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
@@ -757,6 +759,26 @@ class SumsTest(unittest.TestCase):
             lines,
             [f"{hashlib.sha256(data).hexdigest()}  {name}" for name, data in sorted(archives.items())],
         )
+
+    def test_gh50_ac4_keeps_a_listed_file_of_another_type(self) -> None:
+        import hashlib
+
+        # The Alfred release lists a .alfredworkflow file and has no .tar.gz.
+        self.write("Atode-0.1.0.alfredworkflow", b"workflow")
+        self.write("SHA256SUMS", b"stale *Atode-0.1.0.alfredworkflow\n")
+        self.assertTrue(release.write_sums(self.dir))
+        self.assertEqual(
+            (self.dir / "SHA256SUMS").read_text(encoding="utf-8"),
+            f"{hashlib.sha256(b'workflow').hexdigest()}  Atode-0.1.0.alfredworkflow\n",
+        )
+
+    def test_gh50_ac4_fails_when_a_listed_file_is_missing(self) -> None:
+        self.write("a.tar.gz", b"a")
+        for name in ("gone.tar.gz", "../outside.tar.gz"):
+            with self.subTest(name):
+                self.write("SHA256SUMS", f"stale  {name}\n".encode())
+                with self.assertRaises(release.ReleaseError):
+                    release.write_sums(self.dir)
 
     def test_gh50_ac4_changes_nothing_without_a_sums_file(self) -> None:
         self.write("app.zip", b"zip")
@@ -841,6 +863,9 @@ class WorkflowFileTest(unittest.TestCase):
         )
         self.assertIn("name: release-assets-macos", publish)
         self.assertIn("release.py sums --assets build/release-assets", publish)
+        # Only a release with a macOS archive needs the new sums.
+        sums_step = publish[publish.index("- name: Write SHA256SUMS"):publish.index("release.py sums")]
+        self.assertIn("if: needs.prepare.outputs.macos_build != ''", sums_step)
         self.assertLess(publish.index("release.py sums"), publish.index("release.py cut"))
 
     def test_gh50_ac5_no_pull_request_or_push_starts_a_macos_job(self) -> None:

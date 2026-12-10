@@ -491,18 +491,24 @@ def prepare(root: Path, name: str, version: str, ref: str, env: dict[str, str] |
 
 
 def write_sums(assets: Path) -> bool:
-    """GH50-AC4. Write SHA256SUMS again for every .tar.gz next to it.
+    """GH50-AC4. Write SHA256SUMS again: its files, and every .tar.gz next to it.
 
     The Linux build writes SHA256SUMS before the macOS archive exists, so the
-    publish job runs this after it has every archive. Returns False, and
-    changes nothing, when the folder has no SHA256SUMS.
+    publish job runs this after it has every archive. A file that SHA256SUMS
+    names already stays in it, whatever its type, and must be there. Returns
+    False, and changes nothing, when the folder has no SHA256SUMS.
     """
     sums = sorted(assets.rglob("SHA256SUMS")) if assets.is_dir() else []
     if not sums:
         return False
     for path in sums:
-        archives = sorted(p for p in path.parent.iterdir() if p.is_file() and p.name.endswith(".tar.gz"))
-        lines = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in archives]
+        folder = path.parent
+        names = {line.split(maxsplit=1)[1].strip().lstrip("*") for line in path.read_text(encoding="utf-8").splitlines() if len(line.split(maxsplit=1)) == 2}
+        for name in sorted(names):
+            if Path(name).name != name or not (folder / name).is_file():
+                raise ReleaseError(f"SHA256SUMS names {name!r}, but that file is not in the assets.")
+        names |= {p.name for p in folder.iterdir() if p.is_file() and p.name.endswith(".tar.gz")}
+        lines = [f"{hashlib.sha256((folder / name).read_bytes()).hexdigest()}  {name}\n" for name in sorted(names)]
         path.write_text("".join(lines), encoding="utf-8")
     return True
 

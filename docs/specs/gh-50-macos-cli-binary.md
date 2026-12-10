@@ -1,7 +1,7 @@
 # GH-50 spec: the macOS binary of the CLI in the release workflow
 
 Issue: [#50](https://github.com/NakamaDevs/atode/issues/50).
-Milestone: `CLI v1`. Releases: `cli-v0.3.1` and `mcp-v0.1.1`.
+Milestone: `CLI v1`. Releases: `cli-v0.4.1` and `mcp-v0.1.1`.
 
 ## Goal
 
@@ -52,8 +52,10 @@ by a full commit SHA. Proof: `scripts/test_release.py` reads the workflow;
 
 **GH50-AC4.** Given the Linux archives and the macOS archive in the assets
 folder, when `release.py sums` runs, then `SHA256SUMS` has one line for
-each archive, in the format of `sha256sum`, sorted by name. With no
-`SHA256SUMS` in the folder it changes nothing. Proof: unit test that
+each archive, in the format of `sha256sum`, sorted by name. A file that
+`SHA256SUMS` names already stays in it. With no `SHA256SUMS` in the folder
+it changes nothing. The workflow runs it only for a component with a macOS
+build. Proof: unit test that
 checks the sums with `hashlib`.
 
 **GH50-AC5.** Given the workflows of the repository, then no workflow has a
@@ -81,7 +83,7 @@ the login Keychain and every check passes. Proof: manual run of
   `release.py sums`.
 - `docs/cli.md` (install on macOS), `docs/releasing.md`, and a changelog
   line for `cli` and for `mcp`.
-- `cli-v0.3.1` and `mcp-v0.1.1`, each with the macOS archive.
+- `cli-v0.4.1` and `mcp-v0.1.1`, each with the macOS archive.
 
 ## Validation plan
 

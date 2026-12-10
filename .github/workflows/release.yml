@@ -166,7 +166,7 @@ jobs:
           path: build/release-assets
       # The Linux build wrote SHA256SUMS before the macOS archive was there.
       - name: Write SHA256SUMS for every archive
-        if: needs.prepare.outputs.build != ''
+        if: needs.prepare.outputs.macos_build != ''
         run: python scripts/release.py sums --assets build/release-assets
       - name: Move Unreleased under the version and write the notes
         env:

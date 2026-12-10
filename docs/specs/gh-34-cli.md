@@ -64,7 +64,7 @@ The owner answered on 2026-12-09 ("all recommended", recorded on #34):
 | Release | Holds | Waits for |
 |---|---|---|
 | `cli-v0.1.0` | Pasted-token sign-in, the vault, the local copy, sync, the commands, `--json`, and the Linux x64 and arm64 binaries. Criteria AC1, AC2, AC5 to AC17, and AC23. | Nothing |
-| `cli-v0.3.1` | The macOS arm64 binary from a macOS job in the release workflow ([GH-50](gh-50-macos-cli-binary.md)). | Nothing |
+| `cli-v0.4.1` | The macOS arm64 binary from a macOS job in the release workflow ([GH-50](gh-50-macos-cli-binary.md)). | Nothing |
 | A later `cli-v` release | Sign-in in the browser. Criteria AC3, AC4, AC18, and AC19. | #27 |
 | A later `cli-v` release | `atode import goodlinks`. | #39 |
 
