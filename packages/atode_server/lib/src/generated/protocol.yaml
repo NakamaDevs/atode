@@ -6,6 +6,9 @@ account:
   - rotateToken:
   - revokeClient:
   - signOut:
+device:
+  - start:
+  - refresh:
 link:
   - save:
   - list:

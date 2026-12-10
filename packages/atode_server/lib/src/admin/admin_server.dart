@@ -294,7 +294,9 @@ Future<List<Map<String, Object?>>> _clients(
   );
   if (clients.isEmpty) return const [];
   final lastUsed = await session.db.unsafeQuery(
-    'SELECT "clientId"::text, max("lastUsedAt") FROM api_token '
+    'SELECT "clientId"::text, max("lastUsedAt") FROM ('
+    'SELECT "clientId", "lastUsedAt" FROM api_token UNION ALL '
+    'SELECT "clientId", "lastUsedAt" FROM device_session) used '
     'WHERE "clientId" = ANY(@ids) GROUP BY "clientId"',
     parameters: QueryParameters.named({
       'ids': [for (final c in clients) c.id!.uuid],

@@ -1,0 +1,32 @@
+### The session of one signed-in device (GH-54). One row for each device:
+### a rotation changes the row and adds none. Only SHA-256 hashes of the
+### tokens are stored. The row has no expiry time: it is valid while it
+### exists and its last use is inside the idle limit.
+class: DeviceSessionRow
+serverOnly: true
+table: device_session
+fields:
+  id: UuidValue?, defaultPersist=random
+  client: ClientRow?, relation(onDelete=Cascade)
+  ### The hex SHA-256 of the current refresh token.
+  refreshHash: String
+  ### The hash of the refresh token before the current one, for the grace
+  ### time and for nothing else.
+  previousRefreshHash: String?
+  ### When the last rotation was.
+  rotatedAt: DateTime?
+  ### The hex SHA-256 of the current access token.
+  accessHash: String
+  ### When the current access token was issued. It works for
+  ### `accessLifetime` after this time.
+  accessIssuedAt: DateTime
+  createdAt: DateTime
+  ### The last use of the access token or the last refresh, to the minute.
+  lastUsedAt: DateTime
+indexes:
+  device_session_client_idx:
+    fields: clientId
+    unique: true
+  device_session_access_idx:
+    fields: accessHash
+    unique: true

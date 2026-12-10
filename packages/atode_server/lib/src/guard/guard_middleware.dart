@@ -7,6 +7,12 @@ import 'client_address.dart';
 import 'request_guard.dart';
 
 const _zoneKey = #atodeGuardRequest;
+const _guardKey = #atodeGuard;
+
+/// The guard of the request that the M9 middleware is guarding now, or null
+/// outside it. The `device` endpoint counts its token lookups with it
+/// (GH54-AC9).
+RequestGuard? currentGuard() => Zone.current[_guardKey] as RequestGuard?;
 
 /// The request that the M9 middleware is guarding now, or null outside it.
 /// The authentication handler reads it to count token lookups for the
@@ -76,7 +82,7 @@ Middleware requestGuard(RequestGuard guard) =>
       try {
         final result = await runZoned(
           () async => await next(request),
-          zoneValues: {_zoneKey: guarded},
+          zoneValues: {_zoneKey: guarded, _guardKey: guard},
         );
         if (result is Response) guard.finish(guarded, result.statusCode);
         return result;

@@ -5,11 +5,14 @@ import 'package:serverpod/serverpod.dart';
 
 import 'src/accounts/accounts.dart';
 import 'src/accounts/bootstrap.dart';
+import 'src/accounts/cleanup.dart';
+import 'src/accounts/device_sessions.dart';
 import 'src/admin/admin_config.dart';
 import 'src/admin/admin_server.dart';
 import 'src/auth/api_token.dart';
 import 'src/auth/github_sign_in.dart';
 import 'src/auth/public_origin.dart';
+import 'src/auth/token.dart';
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
 import 'src/guard/guard_config.dart';
@@ -99,6 +102,9 @@ Future<Serverpod> startServer(
           );
     }, warn: signInWarning),
   );
+  // The session cookie of a person who uses the web app goes out again
+  // (GH54-AC21).
+  pod.server.addMiddleware(renewSessionCookie());
   // The built web app, on the same origin as the API (M10-AC1 to AC5).
   final webDir = env[webDirVariable] ?? 'web';
   final webFiles = WebFiles.load(webDir);
@@ -141,6 +147,10 @@ Future<Serverpod> startServer(
   final quota = LinkQuota.current;
   await _logLinkCounts(pod, quota);
   repeatLinkCounts(() => _logLinkCounts(pod, quota), quota);
+  // Idle and revoked rows go at start and then once a day (GH54-AC17). The
+  // timer stops with the timer of the link counts.
+  await runCleanup(pod);
+  repeatLinkCounts(() => runCleanup(pod), quota, interval: cleanupInterval);
   return pod;
 }
 
@@ -265,7 +275,11 @@ Future<AuthenticationInfo?> _guardedAuthenticate(
 /// Finds the account and client of a bearer token (M8-AC4, AC5). The
 /// account id is the user identifier, and the client id is the auth id.
 Future<AuthenticationInfo?> _authenticate(Session session, String token) async {
-  final owner = await Accounts(session).authenticateToken(token);
+  // An access token of a device session, or an `atode_` token (GH54-AC3).
+  // A refresh token is in neither table, so it is never a bearer token.
+  final owner = token.startsWith(accessTokenPrefix)
+      ? await DeviceSessions(session).authenticate(token)
+      : await Accounts(session).authenticateToken(token);
   if (owner == null) return null;
   // The only place where Serverpod gives the endpoint and method names of
   // a call. It names the trace span of the request. The method name comes

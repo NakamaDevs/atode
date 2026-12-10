@@ -1,0 +1,10 @@
+### The token pair of a device session (GH-54). The server shows it only
+### here, once.
+class: DeviceTokens
+fields:
+  ### The bearer token of the API calls.
+  accessToken: String
+  ### Trade it for the next pair with `device.refresh`, one time.
+  refreshToken: String
+  ### How many seconds the access token works from now.
+  accessSeconds: int

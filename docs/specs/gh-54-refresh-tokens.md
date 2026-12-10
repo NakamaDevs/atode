@@ -49,8 +49,8 @@ refresh token before it, and the hash of the current access token. A
 rotation changes the row. It adds no row. So the table has as many rows as
 there are signed-in devices, and there is nothing to add to a denylist.
 
-A refresh token is `atode_rt_`, then the session id (22 characters), then a
-secret (43 characters). The server finds the row by the session id. Then:
+A refresh token is `atode_rt_`, then the session id (32 hexadecimal
+characters), then a secret (43 characters). The server finds the row by the session id. Then:
 
 - The secret is the current one: the server rotates.
 - The secret is the one before, and the rotation was less than 60 seconds
@@ -163,9 +163,11 @@ them. Nothing writes it any more.
   days works, with no other limit.
 - **AC15** When the cleanup runs, then it deletes: device sessions and
   `atode_` tokens idle for 30 days, `atode_` tokens with `revokedAt`, web
-  sessions idle for 30 days, admin sessions older than 7 days, clients
+  and admin sessions with no use for 30 days (an admin session stops
+  working after 7 days, and its row goes 30 days after sign-in), clients
   revoked 30 days ago or more, and clients that are not revoked and have no
-  token and no session. It deletes nothing else.
+  token and no session. It deletes nothing else. It keeps the client that
+  got the M7 token at start.
 - **AC16** After the cleanup deleted the session of a device, a refresh
   with an old refresh token of that device gets 401 and changes nothing.
 - **AC17** The server runs the cleanup at start and once each 24 hours. A
@@ -269,6 +271,12 @@ creation. Its cookie has passed its `Max-Age` in the browser, so the risk
 is small.
 
 `api_token`: no change. A row with no `lastUsedAt` counts from `createdAt`.
+
+`client`: add `seedHash?`, the hash of the M7 token (`atodeApiToken`) that
+the server gave the client at start. Before GH-54 a revoked token row stayed
+and stopped the server from making the token again. Now the row is deleted
+at a trade or a revoke, so the mark is on the client, and the cleanup keeps
+that client.
 
 ### Server code
 

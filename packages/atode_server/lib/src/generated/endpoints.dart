@@ -14,17 +14,19 @@
 import 'package:serverpod/serverpod.dart' as _i1;
 
 import '../accounts/account_endpoint.dart' as _i2;
-import '../links/link_endpoint.dart' as _i3;
+import '../accounts/device_endpoint.dart' as _i3;
+import '../links/link_endpoint.dart' as _i4;
 
-import 'package:atode_server/src/generated/links/link_data.dart' as _i4;
-import 'package:atode_server/src/generated/links/link_state_data.dart' as _i5;
+import 'package:atode_server/src/generated/links/link_data.dart' as _i5;
+import 'package:atode_server/src/generated/links/link_state_data.dart' as _i6;
 
 class Endpoints extends _i1.EndpointDispatch {
   @override
   void initializeEndpoints(_i1.Server server) {
     var endpoints = <String, _i1.Endpoint>{
       'account': _i2.AccountEndpoint()..initialize(server, 'account', null),
-      'link': _i3.LinkEndpoint()..initialize(server, 'link', null),
+      'device': _i3.DeviceEndpoint()..initialize(server, 'device', null),
+      'link': _i4.LinkEndpoint()..initialize(server, 'link', null),
     };
     connectors['account'] = _i1.EndpointConnector(
       name: 'account',
@@ -112,6 +114,42 @@ class Endpoints extends _i1.EndpointDispatch {
         ),
       },
     );
+    connectors['device'] = _i1.EndpointConnector(
+      name: 'device',
+      endpoint: endpoints['device']!,
+      methodConnectors: {
+        'start': _i1.MethodConnector(
+          name: 'start',
+          params: {
+            'token': _i1.ParameterDescription(
+              name: 'token',
+              type: _i1.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_i1.Session session, Map<String, dynamic> params) async =>
+              (endpoints['device'] as _i3.DeviceEndpoint).start(
+                session,
+                params['token'],
+              ),
+        ),
+        'refresh': _i1.MethodConnector(
+          name: 'refresh',
+          params: {
+            'token': _i1.ParameterDescription(
+              name: 'token',
+              type: _i1.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_i1.Session session, Map<String, dynamic> params) async =>
+              (endpoints['device'] as _i3.DeviceEndpoint).refresh(
+                session,
+                params['token'],
+              ),
+        ),
+      },
+    );
     connectors['link'] = _i1.EndpointConnector(
       name: 'link',
       endpoint: endpoints['link']!,
@@ -121,12 +159,12 @@ class Endpoints extends _i1.EndpointDispatch {
           params: {
             'links': _i1.ParameterDescription(
               name: 'links',
-              type: _i1.getType<List<_i4.LinkData>>(),
+              type: _i1.getType<List<_i5.LinkData>>(),
               nullable: false,
             ),
           },
           call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['link'] as _i3.LinkEndpoint).save(
+              (endpoints['link'] as _i4.LinkEndpoint).save(
                 session,
                 params['links'],
               ),
@@ -146,7 +184,7 @@ class Endpoints extends _i1.EndpointDispatch {
             ),
           },
           call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['link'] as _i3.LinkEndpoint).list(
+              (endpoints['link'] as _i4.LinkEndpoint).list(
                 session,
                 params['cursor'],
                 params['limit'],
@@ -157,12 +195,12 @@ class Endpoints extends _i1.EndpointDispatch {
           params: {
             'states': _i1.ParameterDescription(
               name: 'states',
-              type: _i1.getType<List<_i5.LinkStateData>>(),
+              type: _i1.getType<List<_i6.LinkStateData>>(),
               nullable: false,
             ),
           },
           call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['link'] as _i3.LinkEndpoint).update(
+              (endpoints['link'] as _i4.LinkEndpoint).update(
                 session,
                 params['states'],
               ),
@@ -182,7 +220,7 @@ class Endpoints extends _i1.EndpointDispatch {
             ),
           },
           call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['link'] as _i3.LinkEndpoint).changes(
+              (endpoints['link'] as _i4.LinkEndpoint).changes(
                 session,
                 params['cursor'],
                 params['limit'],

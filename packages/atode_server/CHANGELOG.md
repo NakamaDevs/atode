@@ -12,6 +12,11 @@ under the new version. See `docs/releasing.md`.
 
 ### Added
 
+- Device sessions (#54): the `device.start` call trades an `atode_` token
+  for an access token (1 hour) and a refresh token, and `device.refresh`
+  rotates the pair. A second use of a refresh token signs the device out.
+  One row holds one device, and only hashes are stored.
+- A cleanup at start and once a day deletes idle and revoked rows (#54).
 - The admin site starts on Serverpod's web server, port 8090 in
   production (#13). It has its own GitHub sign-in with the "Atode Admin"
   OAuth App (`githubAdminClientId`, `githubAdminClientSecret`) and its own
@@ -36,6 +41,10 @@ under the new version. See `docs/releasing.md`.
 
 ### Changed
 
+- Every credential ends 30 days after its last use (#54): device sessions,
+  `atode_` tokens, and the web app session. The web app session had a
+  fixed 7 days; now a use moves it, and the cookie goes out again. Revoke
+  and token rotation delete the rows; no row has an expiry time.
 - `mise run smoke` runs `ssh exe.dev share show atode-hdd`, writes
   `share-show-output.txt` to the evidence directory, and fails when a port
   other than 8080 is public, or when 8080 is not public (#13).

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_server/server.dart';
 import 'package:atode_server/src/accounts/accounts.dart';
+import 'package:atode_server/src/accounts/cleanup.dart';
 import 'package:atode_server/src/accounts/web_sessions.dart';
 import 'package:atode_server/src/generated/protocol.dart' as server;
 import 'package:serverpod/serverpod.dart' show Serverpod, Session;
@@ -107,7 +108,8 @@ void main() {
     test('no cookie, an unknown cookie, or an expired session', () async {
       final expired = await signIn(
         302,
-        now: DateTime.now().toUtc().subtract(const Duration(days: 8)),
+        // GH54-AC20: the session ends 30 days after its last use.
+        now: DateTime.now().toUtc().subtract(const Duration(days: 30)),
       );
       for (final cookie in [null, 'not-a-session', expired]) {
         final client = await browser(cookie);
@@ -134,19 +136,19 @@ void main() {
       );
     });
 
-    test('a new sign-in removes expired sessions', () async {
-      final now = DateTime.now().toUtc();
-      await signIn(305, now: now.subtract(const Duration(days: 8)));
-      Future<int> expired() => db(
-        (session) => server.WebSessionRow.db.count(
-          session,
-          where: (t) => t.expiresAt <= now,
-        ),
-      );
-      expect(await expired(), greaterThan(0));
-      await signIn(305, now: now);
-      expect(await expired(), 0);
-    });
+    test(
+      'GH54-AC15: the cleanup removes ended sessions, not a sign-in',
+      () async {
+        final now = DateTime.now().toUtc();
+        await signIn(305, now: now.subtract(const Duration(days: 30)));
+        await signIn(305, now: now);
+        Future<int> count() =>
+            db((session) => server.WebSessionRow.db.count(session));
+        expect(await count(), 2);
+        await db(cleanUp);
+        expect(await count(), 1);
+      },
+    );
 
     test('a bearer token is not a session', () async {
       final created = await db<NewClient>(

@@ -23,6 +23,9 @@ class BrowserProxy {
   /// The `atode_session` cookie value to send, or null for none.
   String? session;
 
+  /// Every `Set-Cookie` header of the answers so far.
+  final setCookies = <String>[];
+
   /// The `Origin` header to send, or null for none.
   String? origin;
 
@@ -52,6 +55,7 @@ class BrowserProxy {
     await upstream.addStream(request);
     final response = await upstream.close();
     request.response.statusCode = response.statusCode;
+    setCookies.addAll(response.headers['set-cookie'] ?? const []);
     response.headers.forEach((name, values) {
       if (name == 'transfer-encoding' || name == 'content-length') return;
       for (final value in values) {

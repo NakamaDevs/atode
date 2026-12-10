@@ -77,12 +77,31 @@ Future<void> bootstrapOwner(
   await session.db.transaction((transaction) async {
     final account = await _claimAccount(session, owner, transaction);
     final hash = hashToken(legacyToken);
+    // A client that got this token at an earlier start. Its token can be
+    // gone: traded for a device session, revoked, or idle (GH-54). The
+    // server must not make it again.
+    final seeded = await ClientRow.db.findFirstRow(
+      session,
+      where: (t) => t.seedHash.equals(hash),
+      transaction: transaction,
+    );
+    if (seeded != null) return;
     final existing = await ApiTokenRow.db.findFirstRow(
       session,
       where: (t) => t.tokenHash.equals(hash),
+      include: ApiTokenRow.include(client: ClientRow.include()),
       transaction: transaction,
     );
-    if (existing != null) return;
+    if (existing != null) {
+      // A token from before GH-54: mark its client now.
+      await ClientRow.db.updateRow(
+        session,
+        existing.client!.copyWith(seedHash: hash),
+        columns: (t) => [t.seedHash],
+        transaction: transaction,
+      );
+      return;
+    }
     var client = await ClientRow.db.findFirstRow(
       session,
       where: (t) =>
@@ -99,6 +118,12 @@ Future<void> bootstrapOwner(
         label: migratedClientLabel,
         createdAt: DateTime.now().toUtc(),
       ),
+      transaction: transaction,
+    );
+    await ClientRow.db.updateRow(
+      session,
+      client.copyWith(seedHash: hash),
+      columns: (t) => [t.seedHash],
       transaction: transaction,
     );
     await Accounts(session)

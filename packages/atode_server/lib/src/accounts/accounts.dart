@@ -2,6 +2,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../auth/token.dart';
 import '../generated/protocol.dart';
+import 'device_sessions.dart' show isIdle;
 
 /// A new client and its token. Show the token once: only its hash is
 /// stored.
@@ -109,8 +110,9 @@ class Accounts {
         : body(transaction);
   }
 
-  /// Revokes every token of the client [clientId] of [accountId] and issues
-  /// a new one. The old tokens stop working at once.
+  /// Deletes every token and the device session of the client [clientId]
+  /// of [accountId] and issues a new token. The old tokens stop working at
+  /// once (GH54-AC13).
   ///
   /// Throws [ClientNotFoundException] when the client is not one of the
   /// account's clients, and [ClientRevokedException] when it is revoked.
@@ -118,31 +120,46 @@ class Accounts {
       _session.db.transaction((transaction) async {
         final client = await _ownClient(accountId, clientId, transaction);
         if (client.revokedAt != null) throw ClientRevokedException(clientId);
-        await _revokeTokens(clientId, DateTime.now().toUtc(), transaction);
+        await _deleteCredentials(clientId, transaction);
         final token = await _issueToken(clientId, transaction);
         return (client: client, token: token);
       });
 
-  /// Revokes the client [clientId] of [accountId] and all its tokens.
+  /// Revokes the client [clientId] of [accountId]: deletes its tokens and
+  /// its device session, and marks it revoked (GH54-AC12). Nothing goes on
+  /// a denylist. The cleanup deletes the client row later.
   ///
   /// Throws [ClientNotFoundException] when the client is not one of the
   /// account's clients.
   Future<void> revokeClient(UuidValue accountId, UuidValue clientId) =>
       _session.db.transaction((transaction) async {
-        final client = await _ownClient(accountId, clientId, transaction);
-        final now = DateTime.now().toUtc();
-        await _revokeTokens(clientId, now, transaction);
-        if (client.revokedAt == null) {
-          await ClientRow.db.updateRow(
-            _session,
-            client.copyWith(revokedAt: now),
-            transaction: transaction,
-          );
-        }
+        await _ownClient(accountId, clientId, transaction);
+        await revokeClientRow(
+          clientId,
+          now: DateTime.now().toUtc(),
+          transaction: transaction,
+        );
       });
 
+  /// Revokes the client [clientId] of any account. The reuse of a refresh
+  /// token comes here (GH54-AC6).
+  Future<void> revokeClientRow(
+    UuidValue clientId, {
+    required DateTime now,
+    required Transaction transaction,
+  }) async {
+    await _deleteCredentials(clientId, transaction);
+    await _session.db.unsafeExecute(
+      'UPDATE client SET "revokedAt" = @now '
+      'WHERE id = @id::uuid AND "revokedAt" IS NULL',
+      parameters: QueryParameters.named({'now': now, 'id': clientId.uuid}),
+      transaction: transaction,
+    );
+  }
+
   /// Returns the owner of [token], or null when the token is unknown,
-  /// revoked, or on a revoked client.
+  /// revoked, on a revoked client, or not used for the idle limit
+  /// (GH54-AC14). A token that was never used counts from its creation.
   ///
   /// Records the use in `lastUsedAt`, at most once each
   /// [lastUsedPrecision].
@@ -157,6 +174,7 @@ class Accounts {
     if (row.revokedAt != null || client.revokedAt != null) return null;
     final time = now ?? DateTime.now().toUtc();
     final last = row.lastUsedAt;
+    if (isIdle(last ?? row.createdAt, time)) return null;
     if (last == null || time.difference(last) >= lastUsedPrecision) {
       await ApiTokenRow.db.updateRow(
         _session,
@@ -207,19 +225,19 @@ class Accounts {
     return client;
   }
 
-  Future<void> _revokeTokens(
+  Future<void> _deleteCredentials(
     UuidValue clientId,
-    DateTime now,
     Transaction transaction,
   ) async {
-    final live = await ApiTokenRow.db.find(
+    await ApiTokenRow.db.deleteWhere(
       _session,
-      where: (t) => t.clientId.equals(clientId) & t.revokedAt.equals(null),
+      where: (t) => t.clientId.equals(clientId),
       transaction: transaction,
     );
-    if (live.isEmpty) return;
-    await ApiTokenRow.db.update(_session, [
-      for (final row in live) row.copyWith(revokedAt: now),
-    ], transaction: transaction);
+    await DeviceSessionRow.db.deleteWhere(
+      _session,
+      where: (t) => t.clientId.equals(clientId),
+      transaction: transaction,
+    );
   }
 }

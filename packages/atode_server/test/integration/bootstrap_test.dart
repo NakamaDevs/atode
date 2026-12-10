@@ -3,6 +3,9 @@ library;
 
 import 'package:atode_server/src/accounts/accounts.dart';
 import 'package:atode_server/src/accounts/bootstrap.dart';
+import 'package:atode_server/src/accounts/cleanup.dart';
+import 'package:atode_server/src/accounts/device_sessions.dart';
+import 'package:atode_server/src/auth/token.dart';
 import 'package:atode_server/src/generated/protocol.dart';
 import 'package:serverpod/serverpod.dart';
 import 'package:test/test.dart';
@@ -74,6 +77,51 @@ void main() {
       );
       expect(await counts(), before);
       expect(before, {'account': 1, 'client': 1, 'api_token': 1, 'link': 1});
+    });
+
+    group('GH-54: the M7 token does not come back', () {
+      const owner = Owner(githubUserId: 303818, githubLogin: 'owner');
+      Future<void> bootstrap() =>
+          bootstrapOwner(session(), legacyToken: _legacyToken, owner: owner);
+
+      test('after a trade and a cleanup', () async {
+        await bootstrap();
+        expect(await DeviceSessions(session()).start(_legacyToken), isNotNull);
+        await cleanUp(session());
+        await bootstrap();
+        expect(
+          await Accounts(session()).authenticateToken(_legacyToken),
+          isNull,
+        );
+        expect((await counts())['api_token'], 0);
+        expect((await counts())['client'], 1);
+      });
+
+      test('after a revoke and a cleanup 30 days later', () async {
+        await bootstrap();
+        final found = await Accounts(session()).authenticateToken(_legacyToken);
+        await Accounts(session())
+            .revokeClient(found!.accountId, found.clientId);
+        await cleanUp(
+          session(),
+          now: DateTime.now().toUtc().add(const Duration(days: 31)),
+        );
+        await bootstrap();
+        expect(
+          await Accounts(session()).authenticateToken(_legacyToken),
+          isNull,
+        );
+        expect((await counts())['api_token'], 0);
+      });
+
+      test('a token from before GH-54 marks its client at start', () async {
+        await bootstrap();
+        await session().db.unsafeExecute('UPDATE client SET "seedHash" = NULL');
+        await bootstrap();
+        final client = (await ClientRow.db.find(session())).single;
+        expect(client.seedHash, hashToken(_legacyToken));
+        expect((await counts())['api_token'], 1);
+      });
     });
 
     test(

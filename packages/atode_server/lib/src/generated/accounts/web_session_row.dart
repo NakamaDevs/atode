@@ -18,6 +18,8 @@ import '../accounts/account_row.dart' as _i2;
 import 'package:atode_server/src/generated/protocol.dart' as _i3;
 
 /// A web app session. Only the SHA-256 of the cookie value is stored (M8).
+/// It has no expiry time: it is valid while its last use is inside the
+/// idle limit (GH-54). An admin session ends a fixed time after `createdAt`.
 abstract class WebSessionRow
     implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
   WebSessionRow._({
@@ -26,7 +28,7 @@ abstract class WebSessionRow
     required this.accountId,
     this.account,
     required this.createdAt,
-    required this.expiresAt,
+    this.lastUsedAt,
   });
 
   factory WebSessionRow({
@@ -35,7 +37,7 @@ abstract class WebSessionRow
     required _i1.UuidValue accountId,
     _i2.AccountRow? account,
     required DateTime createdAt,
-    required DateTime expiresAt,
+    DateTime? lastUsedAt,
   }) = _WebSessionRowImpl;
 
   factory WebSessionRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -53,9 +55,9 @@ abstract class WebSessionRow
       createdAt: _i1.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
-      expiresAt: _i1.DateTimeJsonExtension.fromJson(
-        jsonSerialization['expiresAt'],
-      ),
+      lastUsedAt: jsonSerialization['lastUsedAt'] == null
+          ? null
+          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['lastUsedAt']),
     );
   }
 
@@ -75,7 +77,8 @@ abstract class WebSessionRow
 
   DateTime createdAt;
 
-  DateTime expiresAt;
+  /// The last use, to the day. Null means no use after `createdAt`.
+  DateTime? lastUsedAt;
 
   @override
   _i1.Table<int?> get table => t;
@@ -89,7 +92,7 @@ abstract class WebSessionRow
     _i1.UuidValue? accountId,
     _i2.AccountRow? account,
     DateTime? createdAt,
-    DateTime? expiresAt,
+    DateTime? lastUsedAt,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -100,7 +103,7 @@ abstract class WebSessionRow
       'accountId': accountId.toJson(),
       if (account != null) 'account': account?.toJson(),
       'createdAt': createdAt.toJson(),
-      'expiresAt': expiresAt.toJson(),
+      if (lastUsedAt != null) 'lastUsedAt': lastUsedAt?.toJson(),
     };
   }
 
@@ -148,14 +151,14 @@ class _WebSessionRowImpl extends WebSessionRow {
     required _i1.UuidValue accountId,
     _i2.AccountRow? account,
     required DateTime createdAt,
-    required DateTime expiresAt,
+    DateTime? lastUsedAt,
   }) : super._(
          id: id,
          sessionHash: sessionHash,
          accountId: accountId,
          account: account,
          createdAt: createdAt,
-         expiresAt: expiresAt,
+         lastUsedAt: lastUsedAt,
        );
 
   /// Returns a shallow copy of this [WebSessionRow]
@@ -168,7 +171,7 @@ class _WebSessionRowImpl extends WebSessionRow {
     _i1.UuidValue? accountId,
     Object? account = _Undefined,
     DateTime? createdAt,
-    DateTime? expiresAt,
+    Object? lastUsedAt = _Undefined,
   }) {
     return WebSessionRow(
       id: id is int? ? id : this.id,
@@ -176,7 +179,7 @@ class _WebSessionRowImpl extends WebSessionRow {
       accountId: accountId ?? this.accountId,
       account: account is _i2.AccountRow? ? account : this.account?.copyWith(),
       createdAt: createdAt ?? this.createdAt,
-      expiresAt: expiresAt ?? this.expiresAt,
+      lastUsedAt: lastUsedAt is DateTime? ? lastUsedAt : this.lastUsedAt,
     );
   }
 }
@@ -194,8 +197,8 @@ class WebSessionRowUpdateTable extends _i1.UpdateTable<WebSessionRowTable> {
   _i1.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
       _i1.ColumnValue(table.createdAt, value);
 
-  _i1.ColumnValue<DateTime, DateTime> expiresAt(DateTime value) =>
-      _i1.ColumnValue(table.expiresAt, value);
+  _i1.ColumnValue<DateTime, DateTime> lastUsedAt(DateTime? value) =>
+      _i1.ColumnValue(table.lastUsedAt, value);
 }
 
 class WebSessionRowTable extends _i1.Table<int?> {
@@ -204,7 +207,7 @@ class WebSessionRowTable extends _i1.Table<int?> {
     sessionHash = _i1.ColumnString('sessionHash', this);
     accountId = _i1.ColumnUuid('accountId', this);
     createdAt = _i1.ColumnDateTime('createdAt', this);
-    expiresAt = _i1.ColumnDateTime('expiresAt', this);
+    lastUsedAt = _i1.ColumnDateTime('lastUsedAt', this);
   }
 
   late final WebSessionRowUpdateTable updateTable;
@@ -218,7 +221,8 @@ class WebSessionRowTable extends _i1.Table<int?> {
 
   late final _i1.ColumnDateTime createdAt;
 
-  late final _i1.ColumnDateTime expiresAt;
+  /// The last use, to the day. Null means no use after `createdAt`.
+  late final _i1.ColumnDateTime lastUsedAt;
 
   _i2.AccountRowTable get account {
     if (_account != null) return _account!;
@@ -239,7 +243,7 @@ class WebSessionRowTable extends _i1.Table<int?> {
     sessionHash,
     accountId,
     createdAt,
-    expiresAt,
+    lastUsedAt,
   ];
 
   @override

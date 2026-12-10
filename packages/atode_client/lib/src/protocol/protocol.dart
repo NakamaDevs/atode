@@ -15,25 +15,27 @@ import 'package:serverpod_client/serverpod_client.dart' as _i1;
 
 import 'accounts/account_info.dart' as _i2;
 import 'accounts/client_info.dart' as _i3;
-import 'accounts/invalid_client_request.dart' as _i4;
-import 'accounts/new_client_token.dart' as _i5;
-import 'links/change_page.dart' as _i6;
-import 'links/invalid_list_request.dart' as _i7;
-import 'links/invalid_save_request.dart' as _i8;
-import 'links/invalid_update_request.dart' as _i9;
-import 'links/link_data.dart' as _i10;
-import 'links/link_page.dart' as _i11;
-import 'links/link_quota_exceeded.dart' as _i12;
-import 'links/link_state_data.dart' as _i13;
-import 'links/save_outcome.dart' as _i14;
+import 'accounts/device_tokens.dart' as _i4;
+import 'accounts/invalid_client_request.dart' as _i5;
+import 'accounts/new_client_token.dart' as _i6;
+import 'links/change_page.dart' as _i7;
+import 'links/invalid_list_request.dart' as _i8;
+import 'links/invalid_save_request.dart' as _i9;
+import 'links/invalid_update_request.dart' as _i10;
+import 'links/link_data.dart' as _i11;
+import 'links/link_page.dart' as _i12;
+import 'links/link_quota_exceeded.dart' as _i13;
+import 'links/link_state_data.dart' as _i14;
+import 'links/save_outcome.dart' as _i15;
 
-import 'package:atode_client/src/protocol/links/link_data.dart' as _i15;
-import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i16;
-import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i17;
-import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i18;
+import 'package:atode_client/src/protocol/links/link_data.dart' as _i16;
+import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i17;
+import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i18;
+import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i19;
 
 export 'accounts/account_info.dart';
 export 'accounts/client_info.dart';
+export 'accounts/device_tokens.dart';
 export 'accounts/invalid_client_request.dart';
 export 'accounts/new_client_token.dart';
 export 'links/change_page.dart';
@@ -84,38 +86,41 @@ class Protocol extends _i1.SerializationManager {
     if (t == _i3.ClientInfo) {
       return _i3.ClientInfo.fromJson(data) as T;
     }
-    if (t == _i4.InvalidClientRequest) {
-      return _i4.InvalidClientRequest.fromJson(data) as T;
+    if (t == _i4.DeviceTokens) {
+      return _i4.DeviceTokens.fromJson(data) as T;
     }
-    if (t == _i5.NewClientToken) {
-      return _i5.NewClientToken.fromJson(data) as T;
+    if (t == _i5.InvalidClientRequest) {
+      return _i5.InvalidClientRequest.fromJson(data) as T;
     }
-    if (t == _i6.ChangePage) {
-      return _i6.ChangePage.fromJson(data) as T;
+    if (t == _i6.NewClientToken) {
+      return _i6.NewClientToken.fromJson(data) as T;
     }
-    if (t == _i7.InvalidListRequest) {
-      return _i7.InvalidListRequest.fromJson(data) as T;
+    if (t == _i7.ChangePage) {
+      return _i7.ChangePage.fromJson(data) as T;
     }
-    if (t == _i8.InvalidSaveRequest) {
-      return _i8.InvalidSaveRequest.fromJson(data) as T;
+    if (t == _i8.InvalidListRequest) {
+      return _i8.InvalidListRequest.fromJson(data) as T;
     }
-    if (t == _i9.InvalidUpdateRequest) {
-      return _i9.InvalidUpdateRequest.fromJson(data) as T;
+    if (t == _i9.InvalidSaveRequest) {
+      return _i9.InvalidSaveRequest.fromJson(data) as T;
     }
-    if (t == _i10.LinkData) {
-      return _i10.LinkData.fromJson(data) as T;
+    if (t == _i10.InvalidUpdateRequest) {
+      return _i10.InvalidUpdateRequest.fromJson(data) as T;
     }
-    if (t == _i11.LinkPage) {
-      return _i11.LinkPage.fromJson(data) as T;
+    if (t == _i11.LinkData) {
+      return _i11.LinkData.fromJson(data) as T;
     }
-    if (t == _i12.LinkQuotaExceeded) {
-      return _i12.LinkQuotaExceeded.fromJson(data) as T;
+    if (t == _i12.LinkPage) {
+      return _i12.LinkPage.fromJson(data) as T;
     }
-    if (t == _i13.LinkStateData) {
-      return _i13.LinkStateData.fromJson(data) as T;
+    if (t == _i13.LinkQuotaExceeded) {
+      return _i13.LinkQuotaExceeded.fromJson(data) as T;
     }
-    if (t == _i14.SaveOutcome) {
-      return _i14.SaveOutcome.fromJson(data) as T;
+    if (t == _i14.LinkStateData) {
+      return _i14.LinkStateData.fromJson(data) as T;
+    }
+    if (t == _i15.SaveOutcome) {
+      return _i15.SaveOutcome.fromJson(data) as T;
     }
     if (t == _i1.getType<_i2.AccountInfo?>()) {
       return (data != null ? _i2.AccountInfo.fromJson(data) : null) as T;
@@ -123,71 +128,74 @@ class Protocol extends _i1.SerializationManager {
     if (t == _i1.getType<_i3.ClientInfo?>()) {
       return (data != null ? _i3.ClientInfo.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i4.InvalidClientRequest?>()) {
-      return (data != null ? _i4.InvalidClientRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i4.DeviceTokens?>()) {
+      return (data != null ? _i4.DeviceTokens.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i5.InvalidClientRequest?>()) {
+      return (data != null ? _i5.InvalidClientRequest.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i5.NewClientToken?>()) {
-      return (data != null ? _i5.NewClientToken.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i6.NewClientToken?>()) {
+      return (data != null ? _i6.NewClientToken.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i6.ChangePage?>()) {
-      return (data != null ? _i6.ChangePage.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i7.ChangePage?>()) {
+      return (data != null ? _i7.ChangePage.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i7.InvalidListRequest?>()) {
-      return (data != null ? _i7.InvalidListRequest.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i8.InvalidListRequest?>()) {
+      return (data != null ? _i8.InvalidListRequest.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i8.InvalidSaveRequest?>()) {
-      return (data != null ? _i8.InvalidSaveRequest.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i9.InvalidSaveRequest?>()) {
+      return (data != null ? _i9.InvalidSaveRequest.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i9.InvalidUpdateRequest?>()) {
-      return (data != null ? _i9.InvalidUpdateRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i10.InvalidUpdateRequest?>()) {
+      return (data != null ? _i10.InvalidUpdateRequest.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i10.LinkData?>()) {
-      return (data != null ? _i10.LinkData.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i11.LinkData?>()) {
+      return (data != null ? _i11.LinkData.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i11.LinkPage?>()) {
-      return (data != null ? _i11.LinkPage.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i12.LinkPage?>()) {
+      return (data != null ? _i12.LinkPage.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i12.LinkQuotaExceeded?>()) {
-      return (data != null ? _i12.LinkQuotaExceeded.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i13.LinkQuotaExceeded?>()) {
+      return (data != null ? _i13.LinkQuotaExceeded.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i13.LinkStateData?>()) {
-      return (data != null ? _i13.LinkStateData.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i14.LinkStateData?>()) {
+      return (data != null ? _i14.LinkStateData.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i14.SaveOutcome?>()) {
-      return (data != null ? _i14.SaveOutcome.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i15.SaveOutcome?>()) {
+      return (data != null ? _i15.SaveOutcome.fromJson(data) : null) as T;
     }
-    if (t == List<_i13.LinkStateData>) {
+    if (t == List<_i14.LinkStateData>) {
       return (data as List)
-              .map((e) => deserialize<_i13.LinkStateData>(e))
+              .map((e) => deserialize<_i14.LinkStateData>(e))
               .toList()
           as T;
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
-    if (t == List<_i10.LinkData>) {
-      return (data as List).map((e) => deserialize<_i10.LinkData>(e)).toList()
+    if (t == List<_i11.LinkData>) {
+      return (data as List).map((e) => deserialize<_i11.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i15.LinkData>) {
-      return (data as List).map((e) => deserialize<_i15.LinkData>(e)).toList()
+    if (t == List<_i16.LinkData>) {
+      return (data as List).map((e) => deserialize<_i16.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i16.ClientInfo>) {
-      return (data as List).map((e) => deserialize<_i16.ClientInfo>(e)).toList()
+    if (t == List<_i17.ClientInfo>) {
+      return (data as List).map((e) => deserialize<_i17.ClientInfo>(e)).toList()
           as T;
     }
-    if (t == List<_i17.SaveOutcome>) {
+    if (t == List<_i18.SaveOutcome>) {
       return (data as List)
-              .map((e) => deserialize<_i17.SaveOutcome>(e))
+              .map((e) => deserialize<_i18.SaveOutcome>(e))
               .toList()
           as T;
     }
-    if (t == List<_i18.LinkStateData>) {
+    if (t == List<_i19.LinkStateData>) {
       return (data as List)
-              .map((e) => deserialize<_i18.LinkStateData>(e))
+              .map((e) => deserialize<_i19.LinkStateData>(e))
               .toList()
           as T;
     }
@@ -198,17 +206,18 @@ class Protocol extends _i1.SerializationManager {
     return switch (type) {
       _i2.AccountInfo => 'AccountInfo',
       _i3.ClientInfo => 'ClientInfo',
-      _i4.InvalidClientRequest => 'InvalidClientRequest',
-      _i5.NewClientToken => 'NewClientToken',
-      _i6.ChangePage => 'ChangePage',
-      _i7.InvalidListRequest => 'InvalidListRequest',
-      _i8.InvalidSaveRequest => 'InvalidSaveRequest',
-      _i9.InvalidUpdateRequest => 'InvalidUpdateRequest',
-      _i10.LinkData => 'LinkData',
-      _i11.LinkPage => 'LinkPage',
-      _i12.LinkQuotaExceeded => 'LinkQuotaExceeded',
-      _i13.LinkStateData => 'LinkStateData',
-      _i14.SaveOutcome => 'SaveOutcome',
+      _i4.DeviceTokens => 'DeviceTokens',
+      _i5.InvalidClientRequest => 'InvalidClientRequest',
+      _i6.NewClientToken => 'NewClientToken',
+      _i7.ChangePage => 'ChangePage',
+      _i8.InvalidListRequest => 'InvalidListRequest',
+      _i9.InvalidSaveRequest => 'InvalidSaveRequest',
+      _i10.InvalidUpdateRequest => 'InvalidUpdateRequest',
+      _i11.LinkData => 'LinkData',
+      _i12.LinkPage => 'LinkPage',
+      _i13.LinkQuotaExceeded => 'LinkQuotaExceeded',
+      _i14.LinkStateData => 'LinkStateData',
+      _i15.SaveOutcome => 'SaveOutcome',
       _ => null,
     };
   }
@@ -227,27 +236,29 @@ class Protocol extends _i1.SerializationManager {
         return 'AccountInfo';
       case _i3.ClientInfo():
         return 'ClientInfo';
-      case _i4.InvalidClientRequest():
+      case _i4.DeviceTokens():
+        return 'DeviceTokens';
+      case _i5.InvalidClientRequest():
         return 'InvalidClientRequest';
-      case _i5.NewClientToken():
+      case _i6.NewClientToken():
         return 'NewClientToken';
-      case _i6.ChangePage():
+      case _i7.ChangePage():
         return 'ChangePage';
-      case _i7.InvalidListRequest():
+      case _i8.InvalidListRequest():
         return 'InvalidListRequest';
-      case _i8.InvalidSaveRequest():
+      case _i9.InvalidSaveRequest():
         return 'InvalidSaveRequest';
-      case _i9.InvalidUpdateRequest():
+      case _i10.InvalidUpdateRequest():
         return 'InvalidUpdateRequest';
-      case _i10.LinkData():
+      case _i11.LinkData():
         return 'LinkData';
-      case _i11.LinkPage():
+      case _i12.LinkPage():
         return 'LinkPage';
-      case _i12.LinkQuotaExceeded():
+      case _i13.LinkQuotaExceeded():
         return 'LinkQuotaExceeded';
-      case _i13.LinkStateData():
+      case _i14.LinkStateData():
         return 'LinkStateData';
-      case _i14.SaveOutcome():
+      case _i15.SaveOutcome():
         return 'SaveOutcome';
     }
     return null;
@@ -265,38 +276,41 @@ class Protocol extends _i1.SerializationManager {
     if (dataClassName == 'ClientInfo') {
       return deserialize<_i3.ClientInfo>(data['data']);
     }
+    if (dataClassName == 'DeviceTokens') {
+      return deserialize<_i4.DeviceTokens>(data['data']);
+    }
     if (dataClassName == 'InvalidClientRequest') {
-      return deserialize<_i4.InvalidClientRequest>(data['data']);
+      return deserialize<_i5.InvalidClientRequest>(data['data']);
     }
     if (dataClassName == 'NewClientToken') {
-      return deserialize<_i5.NewClientToken>(data['data']);
+      return deserialize<_i6.NewClientToken>(data['data']);
     }
     if (dataClassName == 'ChangePage') {
-      return deserialize<_i6.ChangePage>(data['data']);
+      return deserialize<_i7.ChangePage>(data['data']);
     }
     if (dataClassName == 'InvalidListRequest') {
-      return deserialize<_i7.InvalidListRequest>(data['data']);
+      return deserialize<_i8.InvalidListRequest>(data['data']);
     }
     if (dataClassName == 'InvalidSaveRequest') {
-      return deserialize<_i8.InvalidSaveRequest>(data['data']);
+      return deserialize<_i9.InvalidSaveRequest>(data['data']);
     }
     if (dataClassName == 'InvalidUpdateRequest') {
-      return deserialize<_i9.InvalidUpdateRequest>(data['data']);
+      return deserialize<_i10.InvalidUpdateRequest>(data['data']);
     }
     if (dataClassName == 'LinkData') {
-      return deserialize<_i10.LinkData>(data['data']);
+      return deserialize<_i11.LinkData>(data['data']);
     }
     if (dataClassName == 'LinkPage') {
-      return deserialize<_i11.LinkPage>(data['data']);
+      return deserialize<_i12.LinkPage>(data['data']);
     }
     if (dataClassName == 'LinkQuotaExceeded') {
-      return deserialize<_i12.LinkQuotaExceeded>(data['data']);
+      return deserialize<_i13.LinkQuotaExceeded>(data['data']);
     }
     if (dataClassName == 'LinkStateData') {
-      return deserialize<_i13.LinkStateData>(data['data']);
+      return deserialize<_i14.LinkStateData>(data['data']);
     }
     if (dataClassName == 'SaveOutcome') {
-      return deserialize<_i14.SaveOutcome>(data['data']);
+      return deserialize<_i15.SaveOutcome>(data['data']);
     }
     return super.deserializeByClassName(data);
   }

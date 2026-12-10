@@ -317,7 +317,8 @@ void main() {
     expect(session.secure, isTrue);
     expect(session.sameSite, SameSite.strict);
     expect(session.path, '/');
-    expect(session.maxAge, 7 * 24 * 60 * 60);
+    // GH54-AC22: the cookie lasts as long as the idle limit.
+    expect(session.maxAge, 30 * 24 * 60 * 60);
     expect(base64Url.decode(base64Url.normalize(session.value)).length, 32);
 
     final db = await pod.createSession();
@@ -330,8 +331,7 @@ void main() {
       final rows = await WebSessionRow.db.find(db);
       expect(rows.single.sessionHash, hashToken(session.value));
       expect(rows.single.accountId, account!.id);
-      final lifetime = rows.single.expiresAt.difference(rows.single.createdAt);
-      expect(lifetime, const Duration(days: 7));
+      expect(rows.single.lastUsedAt, isNull);
     } finally {
       await db.close();
     }

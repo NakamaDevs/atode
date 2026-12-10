@@ -27,6 +27,7 @@ abstract class ClientRow
     required this.label,
     required this.createdAt,
     this.revokedAt,
+    this.seedHash,
   });
 
   factory ClientRow({
@@ -36,6 +37,7 @@ abstract class ClientRow
     required String label,
     required DateTime createdAt,
     DateTime? revokedAt,
+    String? seedHash,
   }) = _ClientRowImpl;
 
   factory ClientRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -58,6 +60,7 @@ abstract class ClientRow
       revokedAt: jsonSerialization['revokedAt'] == null
           ? null
           : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['revokedAt']),
+      seedHash: jsonSerialization['seedHash'] as String?,
     );
   }
 
@@ -78,6 +81,12 @@ abstract class ClientRow
 
   DateTime? revokedAt;
 
+  /// The hash of the M7 token that the server gave this client at start.
+  /// It stays after the token is traded, revoked, or cleaned up, so a
+  /// later start does not make the token again (GH-54). The cleanup keeps
+  /// a client that has it.
+  String? seedHash;
+
   @override
   _i1.Table<_i1.UuidValue?> get table => t;
 
@@ -91,6 +100,7 @@ abstract class ClientRow
     String? label,
     DateTime? createdAt,
     DateTime? revokedAt,
+    String? seedHash,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -102,6 +112,7 @@ abstract class ClientRow
       'label': label,
       'createdAt': createdAt.toJson(),
       if (revokedAt != null) 'revokedAt': revokedAt?.toJson(),
+      if (seedHash != null) 'seedHash': seedHash,
     };
   }
 
@@ -150,6 +161,7 @@ class _ClientRowImpl extends ClientRow {
     required String label,
     required DateTime createdAt,
     DateTime? revokedAt,
+    String? seedHash,
   }) : super._(
          id: id,
          accountId: accountId,
@@ -157,6 +169,7 @@ class _ClientRowImpl extends ClientRow {
          label: label,
          createdAt: createdAt,
          revokedAt: revokedAt,
+         seedHash: seedHash,
        );
 
   /// Returns a shallow copy of this [ClientRow]
@@ -170,6 +183,7 @@ class _ClientRowImpl extends ClientRow {
     String? label,
     DateTime? createdAt,
     Object? revokedAt = _Undefined,
+    Object? seedHash = _Undefined,
   }) {
     return ClientRow(
       id: id is _i1.UuidValue? ? id : this.id,
@@ -178,6 +192,7 @@ class _ClientRowImpl extends ClientRow {
       label: label ?? this.label,
       createdAt: createdAt ?? this.createdAt,
       revokedAt: revokedAt is DateTime? ? revokedAt : this.revokedAt,
+      seedHash: seedHash is String? ? seedHash : this.seedHash,
     );
   }
 }
@@ -197,6 +212,9 @@ class ClientRowUpdateTable extends _i1.UpdateTable<ClientRowTable> {
 
   _i1.ColumnValue<DateTime, DateTime> revokedAt(DateTime? value) =>
       _i1.ColumnValue(table.revokedAt, value);
+
+  _i1.ColumnValue<String, String> seedHash(String? value) =>
+      _i1.ColumnValue(table.seedHash, value);
 }
 
 class ClientRowTable extends _i1.Table<_i1.UuidValue?> {
@@ -206,6 +224,7 @@ class ClientRowTable extends _i1.Table<_i1.UuidValue?> {
     label = _i1.ColumnString('label', this);
     createdAt = _i1.ColumnDateTime('createdAt', this);
     revokedAt = _i1.ColumnDateTime('revokedAt', this);
+    seedHash = _i1.ColumnString('seedHash', this);
   }
 
   late final ClientRowUpdateTable updateTable;
@@ -219,6 +238,12 @@ class ClientRowTable extends _i1.Table<_i1.UuidValue?> {
   late final _i1.ColumnDateTime createdAt;
 
   late final _i1.ColumnDateTime revokedAt;
+
+  /// The hash of the M7 token that the server gave this client at start.
+  /// It stays after the token is traded, revoked, or cleaned up, so a
+  /// later start does not make the token again (GH-54). The cleanup keeps
+  /// a client that has it.
+  late final _i1.ColumnString seedHash;
 
   _i2.AccountRowTable get account {
     if (_account != null) return _account!;
@@ -234,7 +259,14 @@ class ClientRowTable extends _i1.Table<_i1.UuidValue?> {
   }
 
   @override
-  List<_i1.Column> get columns => [id, accountId, label, createdAt, revokedAt];
+  List<_i1.Column> get columns => [
+    id,
+    accountId,
+    label,
+    createdAt,
+    revokedAt,
+    seedHash,
+  ];
 
   @override
   _i1.Table? getRelationTable(String relationField) {

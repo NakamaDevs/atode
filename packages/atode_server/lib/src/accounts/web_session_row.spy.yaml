@@ -1,4 +1,6 @@
 ### A web app session. Only the SHA-256 of the cookie value is stored (M8).
+### It has no expiry time: it is valid while its last use is inside the
+### idle limit (GH-54). An admin session ends a fixed time after `createdAt`.
 class: WebSessionRow
 serverOnly: true
 table: web_session
@@ -7,7 +9,8 @@ fields:
   sessionHash: String
   account: AccountRow?, relation(onDelete=Cascade)
   createdAt: DateTime
-  expiresAt: DateTime
+  ### The last use, to the day. Null means no use after `createdAt`.
+  lastUsedAt: DateTime?
 indexes:
   web_session_hash_idx:
     fields: sessionHash

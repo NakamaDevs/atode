@@ -341,7 +341,7 @@ Future<Response> _callback(
         value,
         path: '/',
         sameSite: 'Strict',
-        maxAge: sessionLifetime,
+        maxAge: sessionScope.isEmpty ? sessionIdleLimit : sessionLifetime,
       ),
     ]);
   } finally {
@@ -436,6 +436,39 @@ String _errorCode(Object? error) =>
     error is String && RegExp(r'^[a-z_]{1,64}$').hasMatch(error)
     ? error
     : 'none';
+
+/// Sets the public web app's session cookie again, with the same value and
+/// a new `Max-Age`, when the request moved the last use of its session
+/// (GH54-AC21). So the cookie of a person who uses the web app does not
+/// end. Any other answer goes out as it is.
+Middleware renewSessionCookie() =>
+    (next) => (request) async {
+      final value = request.headers.cookie?.cookies
+          .where((c) => c.name == sessionCookie)
+          .firstOrNull
+          ?.value;
+      if (value == null || value.isEmpty) return next(request);
+      final renewal = SessionRenewal();
+      final result = await trackSessionRenewal(
+        renewal,
+        () async => next(request),
+      );
+      if (!renewal.renewed || result is! Response) return result;
+      return result.copyWith(
+        headers: result.headers.transform((headers) {
+          headers['set-cookie'] = [
+            ...?result.headers['set-cookie'],
+            _cookie(
+              sessionCookie,
+              value,
+              path: '/',
+              sameSite: 'Strict',
+              maxAge: sessionIdleLimit,
+            ),
+          ];
+        }),
+      );
+    };
 
 /// The path of the web app's sign-out form (M10-AC7).
 const signOutPath = '/auth/sign-out';

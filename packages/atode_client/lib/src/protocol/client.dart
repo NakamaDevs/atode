@@ -20,12 +20,13 @@ import 'package:atode_client/src/protocol/links/link_data.dart' as _i4;
 import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i5;
 import 'package:atode_client/src/protocol/accounts/new_client_token.dart'
     as _i6;
-import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i7;
-import 'package:atode_client/src/protocol/links/link_page.dart' as _i8;
-import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i9;
-import 'package:atode_client/src/protocol/links/change_page.dart' as _i10;
+import 'package:atode_client/src/protocol/accounts/device_tokens.dart' as _i7;
+import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i8;
+import 'package:atode_client/src/protocol/links/link_page.dart' as _i9;
+import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i10;
+import 'package:atode_client/src/protocol/links/change_page.dart' as _i11;
 
-import 'protocol.dart' as _i11;
+import 'protocol.dart' as _i12;
 
 /// The web app's view of the signed-in account (M8-AC13 to AC16).
 ///
@@ -81,6 +82,38 @@ class EndpointAccount extends _i1.EndpointRef {
       caller.callServerEndpoint<void>('account', 'signOut', {});
 }
 
+/// The calls that give a device its token pair (GH-54).
+///
+/// The token is a parameter in the body of the POST, never in the URL, and
+/// not in the `Authorization` header: a refresh token is not a bearer
+/// token. So each call passes the M9 failure limit here (GH54-AC9).
+/// {@category Endpoint}
+class EndpointDevice extends _i1.EndpointRef {
+  EndpointDevice(_i1.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'device';
+
+  /// Trades the `atode_` token [token] of a client for its first pair, one
+  /// time. The `atode_` token stops working.
+  ///
+  /// Throws [NotAuthorizedException] (401) when the server refuses it.
+  _i2.Future<_i7.DeviceTokens> start(String token) =>
+      caller.callServerEndpoint<_i7.DeviceTokens>('device', 'start', {
+        'token': token,
+      });
+
+  /// Trades the refresh token [token] for the next pair. The pair before
+  /// stops working. A refresh token works one time: a second use signs the
+  /// device out.
+  ///
+  /// Throws [NotAuthorizedException] (401) when the server refuses it.
+  _i2.Future<_i7.DeviceTokens> refresh(String token) =>
+      caller.callServerEndpoint<_i7.DeviceTokens>('device', 'refresh', {
+        'token': token,
+      });
+}
+
 /// Saves, changes, and deletes links, and reads the change feed of the
 /// token's account. Every call needs an API token (M8).
 /// {@category Endpoint}
@@ -96,8 +129,8 @@ class EndpointLink extends _i1.EndpointRef {
   /// than [maxSaveBatch] links or atode_core rejects one of them. Throws
   /// [LinkQuotaExceeded], and stores nothing, when the new links take the
   /// account above its link limit (GH40-AC3).
-  _i2.Future<List<_i7.SaveOutcome>> save(List<_i4.LinkData> links) =>
-      caller.callServerEndpoint<List<_i7.SaveOutcome>>('link', 'save', {
+  _i2.Future<List<_i8.SaveOutcome>> save(List<_i4.LinkData> links) =>
+      caller.callServerEndpoint<List<_i8.SaveOutcome>>('link', 'save', {
         'links': links,
       });
 
@@ -108,8 +141,8 @@ class EndpointLink extends _i1.EndpointRef {
   /// A null [cursor] starts at the beginning. Throws [InvalidListRequest]
   /// when [limit] is not between 1 and [maxListLimit], or when [cursor] is
   /// not one that [list] or [changes] returned.
-  _i2.Future<_i8.LinkPage> list(String? cursor, int limit) =>
-      caller.callServerEndpoint<_i8.LinkPage>('link', 'list', {
+  _i2.Future<_i9.LinkPage> list(String? cursor, int limit) =>
+      caller.callServerEndpoint<_i9.LinkPage>('link', 'list', {
         'cursor': cursor,
         'limit': limit,
       });
@@ -122,16 +155,17 @@ class EndpointLink extends _i1.EndpointRef {
   /// [LinkQuotaExceeded], and changes nothing, when the states add more
   /// live links than they delete and the account is then above its link
   /// limit (GH40-AC8).
-  _i2.Future<List<_i9.LinkStateData>> update(List<_i9.LinkStateData> states) =>
-      caller.callServerEndpoint<List<_i9.LinkStateData>>('link', 'update', {
-        'states': states,
-      });
+  _i2.Future<List<_i10.LinkStateData>> update(
+    List<_i10.LinkStateData> states,
+  ) => caller.callServerEndpoint<List<_i10.LinkStateData>>('link', 'update', {
+    'states': states,
+  });
 
   /// Returns the states that changed after [cursor], tombstones included,
   /// in change order, at most [limit] (M11-AC10). The cursor and limit
   /// rules are those of [list].
-  _i2.Future<_i10.ChangePage> changes(String? cursor, int limit) =>
-      caller.callServerEndpoint<_i10.ChangePage>('link', 'changes', {
+  _i2.Future<_i11.ChangePage> changes(String? cursor, int limit) =>
+      caller.callServerEndpoint<_i11.ChangePage>('link', 'changes', {
         'cursor': cursor,
         'limit': limit,
       });
@@ -152,7 +186,7 @@ class Client extends _i1.ServerpodClientShared {
     bool? disconnectStreamsOnLostInternetConnection,
   }) : super(
          host,
-         _i11.Protocol(),
+         _i12.Protocol(),
          securityContext: securityContext,
          streamingConnectionTimeout: streamingConnectionTimeout,
          connectionTimeout: connectionTimeout,
@@ -162,16 +196,20 @@ class Client extends _i1.ServerpodClientShared {
              disconnectStreamsOnLostInternetConnection,
        ) {
     account = EndpointAccount(this);
+    device = EndpointDevice(this);
     link = EndpointLink(this);
   }
 
   late final EndpointAccount account;
+
+  late final EndpointDevice device;
 
   late final EndpointLink link;
 
   @override
   Map<String, _i1.EndpointRef> get endpointRefLookup => {
     'account': account,
+    'device': device,
     'link': link,
   };
 

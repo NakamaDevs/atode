@@ -8,6 +8,11 @@ fields:
   label: String
   createdAt: DateTime
   revokedAt: DateTime?
+  ### The hash of the M7 token that the server gave this client at start.
+  ### It stays after the token is traded, revoked, or cleaned up, so a
+  ### later start does not make the token again (GH-54). The cleanup keeps
+  ### a client that has it.
+  seedHash: String?
 indexes:
   client_account_idx:
     fields: accountId
