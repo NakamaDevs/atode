@@ -242,7 +242,7 @@ class IconBuildTest(unittest.TestCase):
             if line.startswith("version:")
         )
         self.assertEqual(manifest["version"], version)
-        self.assertEqual(version, "0.7.0")
+        self.assertEqual(version, "0.8.0")
 
 
 class IconSourceTest(unittest.TestCase):

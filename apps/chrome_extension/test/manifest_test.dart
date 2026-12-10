@@ -74,8 +74,8 @@ void main() {
       expect(File('web/options.html').existsSync(), isTrue);
     });
 
-    test('M6-AC4, GH-17: has version 0.7.0 and an icon for every size', () {
-      expect(pubspecVersion(), '0.7.0');
+    test('M6-AC4, GH-17: has version 0.8.0 and an icon for every size', () {
+      expect(pubspecVersion(), '0.8.0');
       final icons = {
         for (final size in [16, 32, 48, 128]) '$size': 'icons/atode-$size.png',
       };
