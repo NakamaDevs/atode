@@ -53,6 +53,41 @@ class _OptionsViewState extends State<OptionsView> {
         },
         onInput: (value) => _serverUrl = value,
       ),
+      // "Sign in" is the first action, and the token the second
+      // (GH53-AC31).
+      if (state.signedInText != null)
+        p(
+          classes: 'signed-in-as',
+          attributes: {'data-test': 'signed-in-as'},
+          [Component.text(state.signedInText!)],
+        ),
+      div(classes: 'actions', [
+        button(
+          classes: 'primary',
+          attributes: {'data-action': 'sign-in'},
+          disabled: state.busy,
+          onClick: () => controller.signIn(_serverUrl),
+          [
+            Component.text(
+              state.signedInText == null ? 'Sign in' : 'Sign in again',
+            ),
+          ],
+        ),
+        if (state.signedInText != null)
+          button(
+            attributes: {'data-action': 'sign-out'},
+            disabled: state.busy,
+            onClick: controller.turnOff,
+            [Component.text('Sign out')],
+          ),
+      ]),
+      p(classes: 'hint', [
+        Component.text(
+          'Sign in opens a window of your Atode server. You sign in there '
+          'with a passkey or with GitHub.',
+        ),
+      ]),
+      h2([Component.text('Use a token instead')]),
       label(htmlFor: 'token', [Component.text('API token')]),
       input<String>(
         id: 'token',
@@ -99,7 +134,7 @@ class _OptionsViewState extends State<OptionsView> {
         ),
       p(classes: 'hint', [
         Component.text(
-          'Make a token for this browser in the Atode web app. It works one '
+          'For a token: make one for this browser in the Atode web app. It works one '
           'time: the extension trades it for a sign-in that stays in this '
           'Chrome profile only. Use https for a server that is not on this '
           'computer.',

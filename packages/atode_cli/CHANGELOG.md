@@ -8,6 +8,21 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `atode login` signs in in the browser (#53). The CLI listens on
+  `127.0.0.1` on a free port, opens the sign-in page of the server, and
+  gets a one-time code back (PKCE). The person signs in with a passkey or
+  GitHub and selects "Allow". The person copies no token. When the browser
+  does not open, the CLI prints the address. The CLI waits 5 minutes.
+
+### Changed
+
+- `atode login --token` and `ATODE_TOKEN` work as before. `--token` is now
+  for a computer with no browser.
+- `atode logout` ends a device session on the server, then deletes it from
+  the token store. The JSON document has a new field, `revoked`.
+
 ## [0.5.0] - 2026-12-10
 
 ### Changed

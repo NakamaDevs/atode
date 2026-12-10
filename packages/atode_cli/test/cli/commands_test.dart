@@ -1,5 +1,6 @@
 import 'package:atode_cli/atode_cli.dart';
-import 'package:atode_client/atode_client.dart' show ServerpodClientException;
+import 'package:atode_client/atode_client.dart'
+    show DeviceCredential, ServerpodClientException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
@@ -93,12 +94,26 @@ void main() {
         expect(await h.run(['login', '--server', 'ftp://x']), 1);
         expect(await h.run(['login', '--server', 'not a url']), 1);
         expect(await h.vault.read('default'), isNull);
+        expect(h.opened, isEmpty);
         expect(
-          await h.run(['login', '--server', 'http://127.0.0.1:8080']),
+          await h.run([
+            'login',
+            '--token',
+            '--server',
+            'http://127.0.0.1:8080',
+          ]),
           0,
           reason: '${h.err}',
         );
-        expect(await h.run(['login', '--server', 'http://localhost:8080/']), 0);
+        expect(
+          await h.run([
+            'login',
+            '--token',
+            '--server',
+            'http://localhost:8080/',
+          ]),
+          0,
+        );
       },
     );
 
@@ -147,6 +162,116 @@ void main() {
       expect(code, 2);
       expect('${h.err}', contains('ATODE_TOKEN'));
       expect('${h.err}', isNot(contains(token)));
+    });
+
+    test('GH34-AC3: login with no --token signs in in the browser, and '
+        'stores the device session in the vault', () async {
+      expect(
+        await h.run(['login', '--server', 'https://atode.example']),
+        0,
+        reason: '${h.err}',
+      );
+      final authorize = Uri.parse(h.opened.single);
+      expect(authorize.origin, 'https://atode.example');
+      expect(authorize.path, '/oauth/authorize');
+      expect(authorize.queryParameters['client_id'], 'atode-cli');
+      expect(
+        authorize.queryParameters['redirect_uri'],
+        'http://127.0.0.1:49152/callback',
+      );
+      expect(authorize.queryParameters['label'], 'atode on test-host');
+      expect(authorize.queryParameters['code_challenge_method'], 'S256');
+      final (path, form) = h.posts.single;
+      expect(path, '/oauth/token');
+      expect(form['code'], 'synthetic-code');
+      final stored = DeviceCredential.decode(await h.vault.read('default'))!;
+      expect(stored.token, Harness.handoffRefresh);
+      expect(stored.rotates, isTrue);
+      expect(
+        await ProfileSettings(h.area()).serverUrl(),
+        'https://atode.example/',
+      );
+      expect(
+        '${h.out}',
+        'Signed in on https://atode.example/. The sign-in is in memory.\n',
+      );
+      expect('${h.err}', contains('Opening the browser'));
+      // No output holds the code, the verifier, or a token.
+      for (final text in ['${h.out}', '${h.err}']) {
+        expect(text, isNot(contains(form['code_verifier']!)));
+        expect(text, isNot(contains('synthetic-code')));
+        expect(text, isNot(contains('atode_at_')));
+      }
+      // The profile store holds no token.
+      expect(
+        h.area().values.values.join(),
+        isNot(contains(Harness.handoffRefresh)),
+      );
+      expect(await h.run(['whoami']), 0, reason: '${h.err}');
+    });
+
+    test('GH53-AC27: a second login sends the same installation '
+        'ID', () async {
+      await h.run(['login']);
+      await h.run(['login']);
+      final ids = [
+        for (final url in h.opened)
+          Uri.parse(url).queryParameters['installation_id'],
+      ];
+      expect(ids, hasLength(2));
+      expect(ids.first, isNotNull);
+      expect(ids.first, ids.last);
+    });
+
+    test('GH34-AC4: a denied sign-in and a wrong state store nothing, '
+        'exit 2', () async {
+      h.browser = (authorize) => Uri(
+        path: '/callback',
+        queryParameters: {
+          'error': 'access_denied',
+          'state': authorize.queryParameters['state']!,
+          'iss': authorize.origin,
+        },
+      ).toString();
+      expect(await h.run(['login']), 2);
+      expect('${h.err}', contains('denied'));
+      h.browser = (authorize) =>
+          '/callback?code=c&state=other&iss=${authorize.origin}';
+      expect(await h.run(['login']), 2);
+      expect(await h.vault.read('default'), isNull);
+      expect(h.posts, isEmpty);
+    });
+
+    test('GH34-AC17: a browser login with no network is exit 3', () async {
+      h.reachable = false;
+      expect(await h.run(['login']), 3);
+      expect(await h.vault.read('default'), isNull);
+    });
+
+    test('login --json prints one document, and no note', () async {
+      expect(await h.run(['login', '--json']), 0, reason: '${h.err}');
+      expect(h.json['schema'], 'atode.cli.v1');
+      expect('${h.err}', isEmpty);
+    });
+
+    test('GH53-AC28: logout ends a device session on the server', () async {
+      await h.run(['login']);
+      h.posts.clear();
+      expect(await h.run(['logout']), 0);
+      expect(h.posts.single.$1, '/oauth/revoke');
+      expect(h.posts.single.$2, {'token': Harness.handoffRefresh});
+      expect('${h.out}', contains('the server ended the sign-in'));
+      expect('${h.out}', isNot(contains('still works')));
+      expect(await h.vault.read('default'), isNull);
+    });
+
+    test('GH53-AC28: logout deletes the sign-in when the server does not '
+        'answer, and says that it still works', () async {
+      await h.run(['login']);
+      h.postStatus = 503;
+      expect(await h.run(['logout']), 0);
+      expect(await h.vault.read('default'), isNull);
+      expect('${h.out}', contains('still works'));
     });
 
     test('GH34-AC8: logout deletes the token, keeps the links, and says '

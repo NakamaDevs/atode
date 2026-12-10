@@ -5,6 +5,7 @@ import 'package:atode_local/atode_local.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'settings_commands.dart';
+import 'sign_in_commands.dart';
 import 'tab_saver.dart';
 
 /// Handles the messages the popup sends to the worker.
@@ -16,6 +17,7 @@ import 'tab_saver.dart';
 ///   replies `{ok: true}`.
 /// - `saveSettings` with `serverUrl` and `token`, and `clearSettings`: see
 ///   [SettingsCommands].
+/// - `beginSignIn`, `finishSignIn`, and `account`: see [SignInCommands].
 /// - `sync`: runs a sync and replies `{ok: true}` when it ends.
 ///
 /// A message the worker cannot handle replies `{error: text}`.
@@ -24,6 +26,7 @@ final class WorkerCommands {
     this.store,
     this.saver, {
     this.settings,
+    this.signIn,
     this.sync,
     this.onChanged,
     this.onDeleted,
@@ -48,6 +51,9 @@ final class WorkerCommands {
 
   /// Handles the options page messages. Null refuses them.
   final SettingsCommands? settings;
+
+  /// Handles the sign-in messages of the options page. Null refuses them.
+  final SignInCommands? signIn;
 
   /// Runs a sync and ends when it ends. Null refuses the `sync` message.
   final Future<void> Function()? sync;
@@ -86,6 +92,12 @@ final class WorkerCommands {
           });
         case 'saveSettings':
           return await settings?.save(message) ?? _noSettings;
+        case 'beginSignIn':
+          return await signIn?.begin(message) ?? _noSettings;
+        case 'finishSignIn':
+          return await signIn?.finish(message) ?? _noSettings;
+        case 'account':
+          return await signIn?.account() ?? const {};
         case 'sync':
           final run = sync;
           if (run == null) return _error('This worker does not sync.');

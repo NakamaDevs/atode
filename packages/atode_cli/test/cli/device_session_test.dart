@@ -18,7 +18,7 @@ void main() {
 
   group('GH54-AC32: login trades the pasted token', () {
     test('the vault holds the pair, and no output holds a token', () async {
-      expect(await h.run(['login']), 0);
+      expect(await h.run(['login', '--token']), 0);
       final credential = (await stored())!;
       expect(credential.rotates, isTrue);
       expect(credential.token, h.tradedTokens.single);
@@ -28,7 +28,7 @@ void main() {
     });
 
     test('the next command uses the stored pair', () async {
-      await h.run(['login']);
+      await h.run(['login', '--token']);
       expect(await h.run(['whoami']), 0, reason: '${h.err}');
       expect(await h.run(['sync']), 0, reason: '${h.err}');
       expect(h.tradedTokens, hasLength(1));
@@ -37,13 +37,13 @@ void main() {
 
   test('a login whose check fails after the trade keeps the pair', () async {
     h.failsAfterTrade = 503;
-    expect(await h.run(['login']), 0, reason: '${h.err}');
+    expect(await h.run(['login', '--token']), 0, reason: '${h.err}');
     expect((await stored())!.token, h.tradedTokens.single);
     expect(await h.run(['whoami']), 0, reason: '${h.err}');
   });
 
   test('logout waits for the lock of the credentials', () async {
-    await h.run(['login']);
+    await h.run(['login', '--token']);
     final service = h.service('default');
     final order = <String>[];
     final held = service.credentials.locked(() async {
@@ -59,7 +59,7 @@ void main() {
   test('GH54-AC33: a profile with a token from an earlier version trades at '
       'its next call', () async {
     h.trades = false;
-    await h.run(['login']);
+    await h.run(['login', '--token']);
     expect((await stored())!.rotates, isFalse);
     h.trades = true;
     expect(await h.run(['sync']), 0);
@@ -71,7 +71,7 @@ void main() {
       'stored', () async {
     h.environment['ATODE_TOKEN'] = token;
     h.pasted = null;
-    expect(await h.run(['login']), 0);
+    expect(await h.run(['login', '--token']), 0);
     expect(await h.run(['sync']), 0);
     expect(h.tradedTokens, isEmpty);
     expect(await h.vault.read('default'), isNull);

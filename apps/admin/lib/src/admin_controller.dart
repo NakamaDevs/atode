@@ -12,7 +12,12 @@ const notAdminText = 'This account is not an admin.';
 class AccountRow {
   AccountRow(AccountSummary account)
     : id = account.id,
-      login = account.login.isEmpty ? '(no GitHub user)' : account.login,
+      login = account.login.isNotEmpty
+          ? account.login
+          // A passkey account has a name and no GitHub login (GH-53).
+          : account.displayName.isNotEmpty
+          ? account.displayName
+          : '(no GitHub user)',
       created = dateText(account.createdAt),
       links = account.links,
       clients = account.clients;
@@ -48,6 +53,29 @@ class DeviceRow {
   bool get revoked => revokedText != null;
 }
 
+/// An invite as the app shows it (GH53-AC12).
+class InviteRow {
+  InviteRow(Invite invite)
+    : id = invite.id,
+      note = invite.note.isEmpty ? '(no note)' : invite.note,
+      created = dateText(invite.createdAt),
+      ends = dateText(invite.expiresAt),
+      state = invite.state,
+      recovery = invite.accountId != null;
+
+  final String id;
+  final String note;
+  final String created;
+  final String ends;
+  final String state;
+
+  /// True for an invite that adds a passkey to an account that exists.
+  final bool recovery;
+
+  /// Only an invite that still works can be canceled.
+  bool get canCancel => state == 'open';
+}
+
 /// A date as `YYYY-MM-DD` in the browser's time zone.
 String dateText(DateTime time) {
   final local = time.toLocal();
@@ -66,9 +94,110 @@ String? signInNotice(String? signin) => switch (signin) {
 /// The state and the actions of the admin app. The view renders [phase] and
 /// the fields, and calls the actions. [onChange] runs after each change.
 class AdminController {
-  AdminController(this._api);
+  AdminController(this._api, {InviteApi? invites, this.copyText})
+    : _invites = invites; // ignore: prefer_initializing_formals
 
   final AdminApi _api;
+
+  /// The invite calls, or null in a build with no invites.
+  final InviteApi? _invites;
+
+  /// Writes a text to the clipboard. The browser gives it in main.dart.
+  final Future<void> Function(String text)? copyText;
+
+  /// True when the app shows the invite screen.
+  bool get invitesOffered => _invites != null;
+
+  List<InviteRow> invites = const [];
+
+  /// The link of the invite that was just made, shown once (GH53-AC12).
+  /// The app forgets it in [closeLink].
+  String? shownLink;
+
+  /// The note of the invite of [shownLink].
+  String? shownLinkFor;
+
+  /// True after the copy button copied [shownLink].
+  bool linkCopied = false;
+
+  /// The invite that waits for a cancel confirmation on the page.
+  String? cancelingInvite;
+
+  /// Makes an invite link for a new person, with [note] for the list.
+  Future<void> createInvite(String note) => _makeInvite(note.trim());
+
+  /// Makes a link that adds one passkey to the opened account
+  /// (GH53-AC13).
+  Future<void> createRecoveryInvite() async {
+    final account = opened;
+    if (account == null) return;
+    await _makeInvite('Recovery for ${account.login}', accountId: account.id);
+  }
+
+  Future<void> _makeInvite(String note, {String? accountId}) async {
+    final api = _invites;
+    if (api == null) return;
+    await _run(() async {
+      final made = await api.createInvite(note, accountId: accountId);
+      shownLink = made.link;
+      shownLinkFor = made.invite.note;
+      linkCopied = false;
+      await _loadInvites();
+    });
+  }
+
+  /// Copies [shownLink] to the clipboard.
+  Future<void> copyLink() async {
+    final link = shownLink;
+    final copy = copyText;
+    if (link == null || copy == null) return;
+    try {
+      await copy(link);
+      linkCopied = true;
+    } catch (_) {
+      notice = 'The browser did not allow the copy. Select the link instead.';
+    }
+    _changed();
+  }
+
+  /// Hides the link panel and forgets the link.
+  void closeLink() {
+    shownLink = null;
+    shownLinkFor = null;
+    linkCopied = false;
+    _changed();
+  }
+
+  /// Asks for a confirmation on the page before an invite is canceled.
+  void askCancelInvite(String id) {
+    cancelingInvite = id;
+    notice = null;
+    _changed();
+  }
+
+  /// Drops the pending cancel.
+  void keepInvite() {
+    cancelingInvite = null;
+    _changed();
+  }
+
+  /// Cancels the confirmed invite.
+  Future<void> confirmCancelInvite() async {
+    final api = _invites;
+    final id = cancelingInvite;
+    if (api == null || id == null) return;
+    cancelingInvite = null;
+    await _run(() async {
+      await api.cancelInvite(id);
+      await _loadInvites();
+    });
+  }
+
+  Future<void> _loadInvites() async {
+    final api = _invites;
+    if (api == null) return;
+    invites = [for (final invite in await api.listInvites()) InviteRow(invite)];
+  }
 
   void Function()? onChange;
 
@@ -104,6 +233,7 @@ class AdminController {
       final page = await _api.accounts();
       accounts = [for (final a in page.accounts) AccountRow(a)];
       _cursor = page.cursor;
+      await _loadInvites();
     });
   }
 
@@ -193,6 +323,10 @@ class AdminController {
     opened = null;
     devices = const [];
     confirming = null;
+    invites = const [];
+    shownLink = null;
+    shownLinkFor = null;
+    cancelingInvite = null;
   }
 
   void _changed() => onChange?.call();

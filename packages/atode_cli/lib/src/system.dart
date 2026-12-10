@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'atode_service.dart';
 import 'cli/cli_io.dart';
 import 'import/goodlinks/goodlinks_cli.dart' show GoodLinksOutput;
+import 'sign_in/browser_sign_in.dart';
 import 'store/file_storage_area.dart';
 import 'store/profile.dart';
 import 'vault/token_vault.dart';
@@ -81,9 +82,88 @@ CliIo systemIo() => CliIo(
   fileExists: (path) => File(path).existsSync(),
   operatingSystem: Platform.operatingSystem,
   watchInterrupts: () => ProcessSignal.sigint.watch().map((_) {}),
+  postForm: postForm,
+  listenLoopback: listenLoopback,
+  hostName: _hostName(),
   input: stdin,
   output: stdout,
 );
+
+String _hostName() {
+  try {
+    return Platform.localHostname;
+  } on Object {
+    return '';
+  }
+}
+
+/// Sends [form] to [url] as `application/x-www-form-urlencoded`, for the
+/// token and revoke routes of the server (#53). It follows no redirect: a
+/// form with a code goes to the server that the person named, and to no
+/// other.
+Future<({int status, String body})> postForm(
+  Uri url,
+  Map<String, String> form, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final client = HttpClient()..connectionTimeout = timeout;
+  try {
+    final request = await client.postUrl(url);
+    request
+      ..followRedirects = false
+      ..headers.contentType = ContentType(
+        'application',
+        'x-www-form-urlencoded',
+        charset: 'utf-8',
+      )
+      ..write(Uri(queryParameters: form).query);
+    final response = await request.close().timeout(timeout);
+    final body = await utf8.decoder.bind(response).join().timeout(timeout);
+    return (status: response.statusCode, body: body);
+  } finally {
+    client.close(force: true);
+  }
+}
+
+/// Listens on `127.0.0.1` on a free port (RFC 8252 section 7.3). Only a
+/// program on this computer reaches it.
+Future<LoopbackListener> listenLoopback() async =>
+    _IoLoopback(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
+
+final class _IoLoopback implements LoopbackListener {
+  _IoLoopback(this._server);
+
+  final HttpServer _server;
+
+  @override
+  int get port => _server.port;
+
+  @override
+  late final Stream<LoopbackRequest> requests = _server.map(_IoRequest.new);
+
+  @override
+  Future<void> close() => _server.close(force: true);
+}
+
+final class _IoRequest implements LoopbackRequest {
+  _IoRequest(this._request);
+
+  final HttpRequest _request;
+
+  @override
+  Uri get uri => _request.uri;
+
+  @override
+  Future<void> answer(int status, String text) async {
+    final response = _request.response
+      ..statusCode = status
+      ..headers.contentType = ContentType('text', 'plain', charset: 'utf-8')
+      ..headers.set('cache-control', 'no-store')
+      ..headers.set('referrer-policy', 'no-referrer')
+      ..write(text);
+    await response.close();
+  }
+}
 
 Future<String?> _readLine(String prompt) async {
   stderr.write(prompt);

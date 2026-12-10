@@ -7,7 +7,12 @@ import 'server_check.dart';
 /// The worker owns every write, so the options page sends the settings here
 /// instead of storing them itself.
 final class SettingsCommands {
-  SettingsCommands(this.store, this.check, {this.onChanged});
+  SettingsCommands(this.store, this.check, {this.onChanged, this.onClear});
+
+  /// Called with the stored settings before [clear] removes them, to sign
+  /// the device out on the server (GH53-AC32). An error in it does not
+  /// stop the clear.
+  final Future<void> Function(SyncSettings settings)? onClear;
 
   final SyncSettingsStore store;
   final CheckServer check;
@@ -50,6 +55,14 @@ final class SettingsCommands {
 
   /// Removes the settings, which turns sync off.
   Future<Map<String, Object?>> clear() async {
+    final old = await store.read();
+    if (old != null) {
+      try {
+        await onClear?.call(old);
+      } on Object {
+        // The settings go in both cases.
+      }
+    }
     await store.clear();
     onChanged?.call(null);
     return {'ok': true};

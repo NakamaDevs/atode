@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:path/path.dart' as p;
 
@@ -103,6 +105,23 @@ final class ProfileSettings {
   /// Stores [url] and keeps the other settings.
   Future<void> setServerUrl(String url) async =>
       area.set(key, {...await _read(), 'serverUrl': url});
+
+  /// A random name of this profile for the server, made at the first
+  /// browser sign-in. With it a second sign-in reuses the entry in the
+  /// device list (GH53-AC27). It is not a secret.
+  Future<String> installationId(Random random) async {
+    final settings = await _read();
+    final stored = settings['installationId'];
+    if (stored is String &&
+        RegExp(r'^[A-Za-z0-9_-]{16,64}$').hasMatch(stored)) {
+      return stored;
+    }
+    final id = base64Url
+        .encode([for (var i = 0; i < 16; i++) random.nextInt(256)])
+        .replaceAll('=', '');
+    await area.set(key, {...settings, 'installationId': id});
+    return id;
+  }
 
   /// Whether `atode mcp serve` may run for this profile. The desktop app
   /// owns the switch; a missing field means on (GH30-AC14a).

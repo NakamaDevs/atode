@@ -39,3 +39,14 @@ description = "The all-A placeholder token in agent transcripts"
 targetRules = ["atode-api-token"]
 regexTarget = "secret"
 regexes = ['''^atode_A{43}[^A-Za-z0-9_-]?$''']
+
+# The `key` of the extension manifest (#53) is the public key that gives the
+# extension its fixed ID. It is public: Chrome shows it to every page that
+# asks, and the private key is not kept. The generic-api-key rule takes it
+# for a key. Allow only that exact value. Another value in the same field
+# still fails (scripts/test_gitleaks_rule.py).
+[[allowlists]]
+description = "The public key of the extension manifest"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn5yyYhR7vLkIgyR09Aw/hpPG4XGarwyALh/qGIgDF8/Uzx6lNxta3ZhRYiAWidqNI2kJWzoyUziG0\+6qEIE3wbEfa38gTUlZxBmfpbuNutxX\+Fb2X7SQSD9PFtxIrDWUCGkJBCsXV560nxk\+JcvEKW2XQghMQ31D5Od8i9O\+BR5fzyXftLQZtcjAfbZw1iCVoz\+ft1xUkizht8mKdG6PWeEcuwbkYAaBYVddbQ4tp7DRkD8mzDRBmZdvUGs8LgLYmtnW2eD86cLwvVISqisLIpFpteBcfAWmNUwpYtkm/IcKCcS8J9yMvJSV0OaajUGZZZMnk9my1yP1\+RlUzK2C4wIDAQAB$''']

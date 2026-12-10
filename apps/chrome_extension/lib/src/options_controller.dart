@@ -7,6 +7,41 @@ abstract interface class OptionsBackend {
 
   /// Sends [message] to the worker and returns its reply.
   Future<Map<String, Object?>> send(Map<String, Object?> message);
+
+  /// The address that the sign-in window comes back to:
+  /// `https://<extension id>.chromiumapp.org/oauth` (GH53-AC31).
+  String get redirectUri;
+
+  /// A name for this browser in the device list, such as
+  /// "Chrome on macOS".
+  String get deviceLabel;
+
+  /// The account and the device name of the stored sign-in, or null for
+  /// no sign-in and for a pasted token.
+  Future<({String name, String label})?> account();
+
+  /// Opens the sign-in window on [url]. Returns the URL that it came
+  /// back with, or null when the person closed the window.
+  Future<String?> launchSignIn(String url);
+}
+
+/// The name of this browser for the device list, from the platform that
+/// the browser reports: `navigator.userAgentData.platform`, or the older
+/// `navigator.platform`. For example "Chrome on macOS".
+String browserLabel(String platform, String oldPlatform) {
+  final text = (platform.isNotEmpty ? platform : oldPlatform).toLowerCase();
+  final system = text.contains('mac')
+      ? 'macOS'
+      : text.contains('win')
+      ? 'Windows'
+      : text.contains('cros') || text.contains('chrome os')
+      ? 'ChromeOS'
+      : text.contains('android')
+      ? 'Android'
+      : text.contains('linux')
+      ? 'Linux'
+      : '';
+  return system.isEmpty ? 'Chrome' : 'Chrome on $system';
 }
 
 /// What the options page shows.
@@ -17,7 +52,20 @@ final class OptionsState {
     this.signedIn = false,
     this.notice,
     this.busy = false,
+    this.account,
+    this.device,
   });
+
+  /// The name of the account, after "Sign in" (GH53-AC32). Null for a
+  /// pasted token: the extension does not know the name then.
+  final String? account;
+
+  /// The name of this browser in the device list.
+  final String? device;
+
+  /// "Signed in as NAME (DEVICE)", or null with no [account].
+  String? get signedInText =>
+      account == null ? null : 'Signed in as $account ($device)';
 
   final String serverUrl;
 
@@ -60,7 +108,89 @@ final class OptionsController {
     final settings = await backend.settings();
     if (settings != null) {
       _stored = settings.serverUrl;
-      _set(OptionsState(serverUrl: settings.serverUrl, signedIn: true));
+      ({String name, String label})? account;
+      try {
+        account = await backend.account();
+      } on Object {
+        account = null;
+      }
+      _set(
+        OptionsState(
+          serverUrl: settings.serverUrl,
+          signedIn: true,
+          account: account?.name,
+          device: account?.label,
+        ),
+      );
+    }
+  }
+
+  /// Signs in through the server's page (GH53-AC31): the worker makes the
+  /// request, this page opens the sign-in window, and the worker trades
+  /// the result. The page never has a verifier or a token.
+  Future<void> signIn(String serverUrl) async {
+    final String url;
+    try {
+      url = SyncSettings.parseServerUrl(serverUrl);
+    } on FormatException catch (error) {
+      _set(_with(serverUrl, '', error.message));
+      return;
+    }
+    _set(
+      OptionsState(
+        serverUrl: serverUrl,
+        signedIn: state.signedIn,
+        account: state.account,
+        device: state.device,
+        busy: true,
+      ),
+    );
+    final begun = await _send({
+      'type': 'beginSignIn',
+      'serverUrl': url,
+      'redirectUri': backend.redirectUri,
+      'label': backend.deviceLabel,
+    });
+    final page = begun['url'];
+    if (page is! String) {
+      _set(
+        _with(
+          serverUrl,
+          '',
+          (begun['error'] as String?) ?? 'The extension did not answer.',
+        ),
+      );
+      return;
+    }
+    String? returned;
+    try {
+      returned = await backend.launchSignIn(page);
+    } on Object {
+      // Chrome rejects the call when the person closes the window.
+      returned = null;
+    }
+    // With no result the worker still gets the message: it drops the
+    // pending request.
+    final reply = await _send({'type': 'finishSignIn', 'url': ?returned});
+    if (reply['check'] != null) {
+      _stored = url;
+      _set(
+        OptionsState(
+          serverUrl: url,
+          signedIn: true,
+          account: reply['name'] as String?,
+          device: reply['label'] as String?,
+          notice: _notices[reply['check']],
+        ),
+      );
+    } else {
+      _set(
+        _with(
+          serverUrl,
+          '',
+          (reply['error'] as String?) ?? 'The extension did not answer.',
+        ),
+      );
     }
   }
 
@@ -107,7 +237,16 @@ final class OptionsController {
     if (reply['check'] != null) {
       // The worker stored the settings. The token field is empty again.
       _stored = url;
-      _set(OptionsState(serverUrl: url, signedIn: true, notice: notice));
+      // A pasted token replaces a sign-in, so the name goes.
+      _set(
+        OptionsState(
+          serverUrl: url,
+          signedIn: true,
+          notice: notice,
+          account: keep ? state.account : null,
+          device: keep ? state.device : null,
+        ),
+      );
     } else {
       _set(_with(serverUrl, token, notice));
     }
@@ -120,13 +259,16 @@ final class OptionsController {
         serverUrl: state.serverUrl,
         token: state.token,
         signedIn: state.signedIn,
+        account: state.account,
+        device: state.device,
         busy: true,
       ),
     );
+    final hadAccount = state.account != null;
     final reply = await _send({'type': 'clearSettings'});
     if (reply['ok'] == true) {
       _stored = null;
-      _set(const OptionsState(notice: 'Sync is off.'));
+      _set(OptionsState(notice: hadAccount ? 'Signed out.' : 'Sync is off.'));
     } else {
       _set(
         _with(
@@ -151,6 +293,9 @@ final class OptionsController {
         serverUrl: serverUrl,
         token: token,
         signedIn: _stored != null,
+        // The name stays only while the stored sign-in stays.
+        account: _stored != null ? state.account : null,
+        device: _stored != null ? state.device : null,
         notice: notice,
       );
 

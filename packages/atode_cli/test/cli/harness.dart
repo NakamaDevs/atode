@@ -134,11 +134,36 @@ final class _HarnessVault implements TokenVault {
   }
 }
 
+final class _HarnessRequest implements LoopbackRequest {
+  _HarnessRequest(this.uri);
+
+  @override
+  final Uri uri;
+
+  @override
+  Future<void> answer(int status, String text) async {}
+}
+
+final class _HarnessListener implements LoopbackListener {
+  final controller = StreamController<LoopbackRequest>();
+
+  @override
+  int get port => 49152;
+
+  @override
+  Stream<LoopbackRequest> get requests => controller.stream;
+
+  @override
+  Future<void> close() => controller.close();
+}
+
 final class Harness {
   /// Call it in `setUp` or in a test: it deletes its folders at the end.
   Harness() {
     addTearDown(dispose);
   }
+
+  _HarnessListener? _listener;
 
   final server = FakeServer();
   final vault = MemoryVault();
@@ -151,6 +176,51 @@ final class Harness {
   var err = StringBuffer();
   var now = DateTime.utc(2026, 12, 9, 12);
   var closed = 0;
+
+  /// The browser of the person, for `atode login` with no `--token`
+  /// (#53). It gets the sign-in page, and answers with the callback that
+  /// the CLI then reads. Null means that no browser comes back.
+  String? Function(Uri authorize)? browser = _allow;
+
+  /// The refresh token that the fake token route gives.
+  static final handoffRefresh = 'atode_rt_${'f' * 32}${'h' * 43}';
+
+  /// The forms that the CLI posted to the server, with their paths.
+  final posts = <(String, Map<String, String>)>[];
+
+  /// The status of the fake token and revoke routes.
+  var postStatus = 200;
+
+  static String? _allow(Uri authorize) => Uri(
+    path: '/callback',
+    queryParameters: {
+      'code': 'synthetic-code',
+      'state': authorize.queryParameters['state']!,
+      'iss': authorize.origin,
+    },
+  ).toString();
+
+  Future<({int status, String body})> _post(
+    Uri url,
+    Map<String, String> form,
+  ) async {
+    posts.add((url.path, form));
+    if (!reachable) throw StateError('no network');
+    if (postStatus != 200) return (status: postStatus, body: '{}');
+    if (url.path == '/oauth/revoke') return (status: 200, body: '{}');
+    // The fake server knows this sign-in from now on.
+    tradedTokens.add(handoffRefresh);
+    return (
+      status: 200,
+      body: jsonEncode({
+        'access_token': 'atode_at_${'b' * 43}',
+        'refresh_token': handoffRefresh,
+        'token_type': 'Bearer',
+        'expires_in': 3600,
+        'account_name': 'Ada',
+      }),
+    );
+  }
 
   /// What the person pastes at the token prompt.
   String? pasted = token;
@@ -281,7 +351,18 @@ final class Harness {
         err: err,
         readSecret: (prompt) async => pasted,
         environment: environment,
-        openUrl: (url) async => opened.add(url),
+        openUrl: (url) async {
+          opened.add(url);
+          final listener = _listener;
+          if (listener == null || !url.contains('/oauth/authorize')) return;
+          final answer = browser?.call(Uri.parse(url));
+          if (answer != null) {
+            listener.controller.add(_HarnessRequest(Uri.parse(answer)));
+          }
+        },
+        postForm: _post,
+        listenLoopback: () async => _listener = _HarnessListener(),
+        hostName: 'test-host',
         clock: () => now,
         readLine: (prompt) async {
           questions.add(prompt);

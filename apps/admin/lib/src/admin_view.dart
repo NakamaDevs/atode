@@ -20,6 +20,8 @@ class AdminView extends StatefulComponent {
 class _AdminViewState extends State<AdminView> {
   AdminController get _c => component.controller;
 
+  String _note = '';
+
   @override
   void initState() {
     super.initState();
@@ -61,7 +63,12 @@ class _AdminViewState extends State<AdminView> {
       ],
       AdminPhase.signedOut || AdminPhase.notAdmin => [_signIn()],
       AdminPhase.signedIn => [
-        if (_c.opened == null) _accounts() else _devices(),
+        if (_c.shownLink != null) _linkPanel(),
+        if (_c.opened == null) ...[
+          _accounts(),
+          if (_c.invitesOffered) _invites(),
+        ] else
+          _devices(),
       ],
     },
   ]);
@@ -119,13 +126,133 @@ class _AdminViewState extends State<AdminView> {
     ],
   );
 
+  Component _linkPanel() => section(
+    classes: 'token-panel',
+    attributes: {'data-test': 'invite-link-panel', 'role': 'alert'},
+    [
+      h2([Component.text('Invite link: ${_c.shownLinkFor}')]),
+      p(classes: 'warning', [
+        Component.text('You will not see this link again.'),
+        Component.text(
+          ' Send it to the person in a private message. It works one '
+          'time, for 7 days.',
+        ),
+      ]),
+      code(
+        attributes: {'data-test': 'invite-link'},
+        [Component.text(_c.shownLink!)],
+      ),
+      div(classes: 'actions', [
+        _button('copy-link', _c.linkCopied ? 'Copied' : 'Copy', _c.copyLink),
+        _button('close-link', 'Done', _c.closeLink),
+      ]),
+    ],
+  );
+
+  Component _invites() => section(
+    classes: 'invites',
+    attributes: {'data-test': 'invites'},
+    [
+      h2([Component.text('Invites')]),
+      p([
+        Component.text(
+          'An invite link lets one new person make an account with a '
+          'passkey.',
+        ),
+      ]),
+      form(
+        classes: 'add-client',
+        events: {
+          'submit': (event) {
+            event.preventDefault();
+            _c.createInvite(_note);
+          },
+        },
+        [
+          label(htmlFor: 'invite-note', [Component.text('Note')]),
+          input<String>(
+            id: 'invite-note',
+            type: InputType.text,
+            attributes: {
+              'maxlength': '100',
+              'placeholder': 'Who is it for?',
+              'autocomplete': 'off',
+              'data-test': 'invite-note',
+            },
+            onInput: (value) => _note = value,
+          ),
+          button(
+            type: ButtonType.submit,
+            disabled: _c.busy,
+            attributes: {'data-action': 'create-invite'},
+            [Component.text('Make an invite link')],
+          ),
+        ],
+      ),
+      if (_c.invites.isEmpty)
+        p([Component.text('No invites.')])
+      else
+        ul([for (final row in _c.invites) _invite(row)]),
+    ],
+  );
+
+  Component _invite(InviteRow row) {
+    final asking = _c.cancelingInvite == row.id;
+    return li(
+      classes: row.canCancel ? 'client' : 'client revoked',
+      attributes: {
+        'data-test': 'invite',
+        'data-note': row.note,
+        'data-state': row.state,
+      },
+      [
+        div(classes: 'text', [
+          span(classes: 'label', [Component.text(row.note)]),
+          span(classes: 'dates', [
+            Component.text(
+              '${row.recovery ? 'Recovery · ' : ''}'
+              'Made ${row.created} · ends ${row.ends} · ',
+            ),
+          ]),
+          span(classes: 'state', [Component.text(row.state)]),
+        ]),
+        if (row.canCancel)
+          div(classes: 'actions', [
+            if (asking) ...[
+              span([Component.text('The link stops working at once.')]),
+              _button(
+                'confirm-cancel-invite',
+                'Cancel the invite',
+                _c.confirmCancelInvite,
+              ),
+              _button('keep-invite', 'Keep it', _c.keepInvite),
+            ] else
+              _button(
+                'cancel-invite',
+                'Cancel',
+                () => _c.askCancelInvite(row.id),
+              ),
+          ]),
+      ],
+    );
+  }
+
   Component _devices() {
     final account = _c.opened!;
     return section(
       classes: 'devices',
       attributes: {'data-test': 'devices', 'data-login': account.login},
       [
-        div(classes: 'actions', [_button('back', '← Accounts', _c.back)]),
+        div(classes: 'actions', [
+          _button('back', '← Accounts', _c.back),
+          // For a person who lost every passkey (GH53-AC13).
+          if (_c.invitesOffered)
+            _button(
+              'create-recovery-invite',
+              'Make a recovery link',
+              _c.createRecoveryInvite,
+            ),
+        ]),
         h2([Component.text('Devices of ${account.login}')]),
         if (_c.devices.isEmpty)
           p([Component.text('No devices.')])

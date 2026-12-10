@@ -91,13 +91,26 @@ final class _Routes {
     '/auth/passkey/sign-in': {Method.post: _signIn},
     '/oauth/authorize': {Method.get: _authorize},
     '/oauth/consent': {Method.get: _consentPage, Method.post: _consent},
-    '/oauth/token': {Method.post: _token},
-    '/oauth/revoke': {Method.post: _revoke},
+    '/oauth/token': {Method.post: _anyOrigin(_token)},
+    '/oauth/revoke': {Method.post: _anyOrigin(_revoke)},
     '/oauth/page.js': {Method.get: _script},
     '/oauth/page.css': {Method.get: _style},
     '/.well-known/oauth-authorization-server': {Method.get: _metadata},
     '/.well-known/apple-app-site-association': {Method.get: _apple},
     '/.well-known/assetlinks.json': {Method.get: _android},
+  };
+
+  /// The token and revoke routes are for clients that are not pages of
+  /// the server: the extension calls them with `fetch` from its own
+  /// origin, and must read the answer. The routes use no cookie, and each
+  /// call needs a secret in its body, so any origin may read the answer.
+  static _Handler _anyOrigin(_Handler handler) => (session, request) async {
+    final answer = await handler(session, request);
+    return answer.copyWith(
+      headers: answer.headers.transform(
+        (headers) => headers['access-control-allow-origin'] = ['*'],
+      ),
+    );
   };
 
   bool knows(String path) => _table.containsKey(path);

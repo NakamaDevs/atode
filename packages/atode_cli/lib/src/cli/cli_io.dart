@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:atode_client/atode_client.dart' show PostForm;
+
 import '../import/goodlinks/goodlinks_cli.dart' show GoodLinksOutput;
+import '../sign_in/browser_sign_in.dart' show LoopbackListener;
 
 /// Starts a program with [arguments] as a list, with no shell. It stops
 /// the program and throws [TimeoutException] after [timeout].
@@ -29,6 +32,9 @@ final class CliIo {
     this.operatingSystem = '',
     this.delay = Future<void>.delayed,
     this.watchInterrupts = _noInterrupts,
+    this.postForm = _noPost,
+    this.listenLoopback = _noLoopback,
+    this.hostName = '',
     Random? random,
   }) : openUrl = openUrl ?? _noBrowser,
        clock = clock ?? DateTime.now,
@@ -80,6 +86,25 @@ final class CliIo {
   /// long command calls it: while a program listens, Ctrl-C does not end
   /// it.
   final Stream<void> Function() watchInterrupts;
+
+  /// Sends a form to the server, for the code exchange and the sign-out
+  /// of the browser sign-in (#53).
+  final PostForm postForm;
+
+  /// Listens on `127.0.0.1` on a free port, for the redirect of the
+  /// browser sign-in (GH34-AC3).
+  final Future<LoopbackListener> Function() listenLoopback;
+
+  /// The name of this computer, for the device list. It can be empty.
+  final String hostName;
+
+  static Future<({int status, String body})> _noPost(
+    Uri url,
+    Map<String, String> form,
+  ) => throw UnsupportedError('This system cannot call the server.');
+
+  static Future<LoopbackListener> _noLoopback() =>
+      throw UnsupportedError('This system cannot listen on a port.');
 
   static Future<String?> _noLine(String prompt) async => null;
 

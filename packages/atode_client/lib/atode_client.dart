@@ -12,6 +12,7 @@ export 'package:serverpod_client/serverpod_client.dart'
         UuidValue;
 
 export 'src/api_token_auth.dart';
+export 'src/browser_handoff.dart';
 export 'src/device_auth.dart';
 export 'src/link_mapping.dart';
 export 'src/protocol/client.dart';

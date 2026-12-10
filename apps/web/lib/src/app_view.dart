@@ -6,7 +6,21 @@ import 'app_controller.dart';
 /// The web app, rendered from [AppController]. It holds no logic of its
 /// own: every action goes to the controller.
 class AppView extends StatefulComponent {
-  const AppView(this.controller, {this.signin, super.key});
+  const AppView(
+    this.controller, {
+    this.signin,
+    this.github,
+    this.path = '/',
+    this.fragment = '',
+    super.key,
+  });
+
+  /// The `github` query parameter of the page address.
+  final String? github;
+
+  /// The path and the fragment of the page address.
+  final String path;
+  final String fragment;
 
   final AppController controller;
 
@@ -19,6 +33,9 @@ class AppView extends StatefulComponent {
 
 class _AppViewState extends State<AppView> {
   String _label = '';
+  String _name = '';
+  String _code = '';
+  String _passkeyLabel = '';
 
   AppController get _c => component.controller;
 
@@ -26,7 +43,12 @@ class _AppViewState extends State<AppView> {
   void initState() {
     super.initState();
     _c.onChange = () => setState(() {});
-    _c.start(signin: component.signin);
+    _c.start(
+      signin: component.signin,
+      github: component.github,
+      path: component.path,
+      fragment: component.fragment,
+    );
   }
 
   @override
@@ -62,8 +84,12 @@ class _AppViewState extends State<AppView> {
         p([Component.text('Loading…')]),
       ],
       Phase.signedOut => [_signIn()],
+      Phase.invite => [_invite()],
+      Phase.recover => [_recover()],
       Phase.signedIn => [
+        if (_c.shownRecoveryCode != null) _recoveryPanel(),
         if (_c.shownToken != null) _tokenPanel(),
+        if (_c.passkeysOffered) _passkeys(),
         _clients(),
         _links(),
       ],
@@ -75,14 +101,253 @@ class _AppViewState extends State<AppView> {
     attributes: {'data-test': 'sign-in'},
     [
       p([Component.text('Sign in to see your saved links and your devices.')]),
+      // A passkey is the first action, and GitHub the second (GH53-AC14).
+      if (_c.passkeysOffered)
+        button(
+          type: ButtonType.button,
+          classes: 'button primary',
+          disabled: _c.busy || !_c.passkeysSupported,
+          attributes: {'data-action': 'sign-in-passkey'},
+          onClick: _c.signInWithPasskey,
+          [Component.text('Sign in with a passkey')],
+        ),
       a(
         href: '/auth/github/start',
-        classes: 'button primary',
+        classes: _c.passkeysOffered ? 'button' : 'button primary',
         attributes: {'data-action': 'sign-in'},
         [Component.text('Sign in with GitHub')],
       ),
+      if (_c.passkeysOffered) ...[
+        if (!_c.passkeysSupported)
+          p(
+            attributes: {'data-test': 'no-passkeys'},
+            [Component.text('This browser does not have passkeys.')],
+          ),
+        p(classes: 'help', [
+          a(
+            href: '/recover',
+            attributes: {'data-action': 'recover'},
+            [Component.text('Lost your passkey? Use your recovery code.')],
+          ),
+        ]),
+      ],
     ],
   );
+
+  Component _invite() => section(
+    classes: 'sign-in',
+    attributes: {'data-test': 'invite'},
+    [
+      h2([Component.text('You are invited to Atode')]),
+      p([
+        Component.text(
+          'Enter your name, then make a passkey. A passkey signs you in '
+          'with your fingerprint, your face, or the password of this '
+          'device. Atode has no password.',
+        ),
+      ]),
+      form(
+        classes: 'add-client',
+        events: {
+          'submit': (event) {
+            event.preventDefault();
+            _c.acceptInvite(_name);
+          },
+        },
+        [
+          label(htmlFor: 'invite-name', [Component.text('Your name')]),
+          input<String>(
+            id: 'invite-name',
+            type: InputType.text,
+            attributes: {
+              'maxlength': '64',
+              'autocomplete': 'name',
+              'data-test': 'invite-name',
+            },
+            onInput: (value) => _name = value,
+          ),
+          button(
+            type: ButtonType.submit,
+            classes: 'button primary',
+            disabled: _c.busy || !_c.passkeysSupported,
+            attributes: {'data-action': 'accept-invite'},
+            [Component.text('Make a passkey')],
+          ),
+        ],
+      ),
+      if (!_c.passkeysSupported)
+        p(
+          attributes: {'data-test': 'no-passkeys'},
+          [Component.text('This browser does not have passkeys.')],
+        ),
+    ],
+  );
+
+  Component _recover() => section(
+    classes: 'sign-in',
+    attributes: {'data-test': 'recover'},
+    [
+      h2([Component.text('Use your recovery code')]),
+      p([
+        Component.text(
+          'Enter the recovery code that you saved, then make a new '
+          'passkey. The code works one time. You get a new code after it.',
+        ),
+      ]),
+      form(
+        classes: 'add-client',
+        events: {
+          'submit': (event) {
+            event.preventDefault();
+            _c.recover(_code);
+          },
+        },
+        [
+          label(htmlFor: 'recovery-code', [Component.text('Recovery code')]),
+          input<String>(
+            id: 'recovery-code',
+            type: InputType.text,
+            attributes: {
+              'maxlength': '40',
+              'autocomplete': 'off',
+              'spellcheck': 'false',
+              'placeholder': 'XXXXX-XXXXX-XXXXX-XXXXX',
+              'data-test': 'recovery-code-input',
+            },
+            onInput: (value) => _code = value,
+          ),
+          button(
+            type: ButtonType.submit,
+            classes: 'button primary',
+            disabled: _c.busy || !_c.passkeysSupported,
+            attributes: {'data-action': 'use-recovery-code'},
+            [Component.text('Make a new passkey')],
+          ),
+        ],
+      ),
+      p(classes: 'help', [
+        a(href: '/', [Component.text('Back to sign-in')]),
+      ]),
+    ],
+  );
+
+  Component _recoveryPanel() => section(
+    classes: 'token-panel',
+    attributes: {'data-test': 'recovery-panel', 'role': 'alert'},
+    [
+      h2([Component.text('Your recovery code')]),
+      p(classes: 'warning', [
+        Component.text('You will not see this code again.'),
+        Component.text(
+          ' Save it in a safe place. It lets you make a new passkey if '
+          'you lose this device.',
+        ),
+      ]),
+      code(
+        attributes: {'data-test': 'recovery-code'},
+        [Component.text(_c.shownRecoveryCode!)],
+      ),
+      div(classes: 'actions', [
+        _button(
+          'copy-recovery-code',
+          _c.recoveryCopied ? 'Copied' : 'Copy',
+          _c.copyRecoveryCode,
+        ),
+        _button('close-recovery-code', 'I saved it', _c.closeRecoveryCode),
+      ]),
+    ],
+  );
+
+  Component _passkeys() => section(
+    classes: 'clients',
+    attributes: {'data-test': 'passkeys'},
+    [
+      h2([Component.text('Sign-in')]),
+      if (_c.passkeys.isEmpty)
+        p(
+          attributes: {'data-test': 'no-passkeys-yet'},
+          [Component.text('No passkeys yet. You sign in with GitHub.')],
+        )
+      else
+        ul([for (final row in _c.passkeys) _passkey(row)]),
+      div(classes: 'actions sign-in-actions', [
+        _button('add-passkey', 'Add a passkey', _c.addPasskey),
+        if (_c.passkeys.isNotEmpty)
+          _button(
+            'new-recovery-code',
+            'Make a new recovery code',
+            _c.newRecoveryCode,
+          ),
+        if (!_c.hasGitHub)
+          a(
+            href: '/auth/github/start?for=link',
+            classes: 'button',
+            attributes: {'data-action': 'link-github'},
+            [Component.text('Add GitHub sign-in')],
+          ),
+      ]),
+      if (_c.passkeys.isNotEmpty)
+        p(classes: 'help', [
+          Component.text('A new recovery code ends the old one.'),
+        ]),
+    ],
+  );
+
+  Component _passkey(PasskeyRow row) {
+    final renaming = _c.renaming == row.id;
+    final deleting = _c.deleting == row.id;
+    return li(
+      classes: 'client',
+      attributes: {'data-test': 'passkey', 'data-label': row.label},
+      [
+        div(classes: 'text', [
+          span(classes: 'label', [Component.text(row.label)]),
+          span(classes: 'dates', [
+            Component.text(
+              'Added ${row.created} · last used ${row.lastUsed} · '
+              '${row.where}',
+            ),
+          ]),
+        ]),
+        div(classes: 'actions', [
+          if (renaming) ...[
+            input<String>(
+              type: InputType.text,
+              value: row.label,
+              attributes: {
+                'maxlength': '100',
+                'aria-label': 'Name of the passkey',
+                'data-test': 'passkey-label',
+              },
+              onInput: (value) => _passkeyLabel = value,
+            ),
+            _button(
+              'save-passkey',
+              'Save',
+              () => _c.renamePasskey(_passkeyLabel),
+            ),
+            _button('cancel-passkey', 'Cancel', _c.cancelPasskey),
+          ] else if (deleting) ...[
+            span([Component.text('This passkey stops working at once.')]),
+            _button('confirm-delete-passkey', 'Delete now', () {
+              _c.confirmDeletePasskey();
+            }),
+            _button('cancel-passkey', 'Cancel', _c.cancelPasskey),
+          ] else ...[
+            _button('rename-passkey', 'Rename', () {
+              _passkeyLabel = row.label;
+              _c.startRename(row.id);
+            }),
+            _button(
+              'delete-passkey',
+              'Delete',
+              () => _c.askDeletePasskey(row.id),
+            ),
+          ],
+        ]),
+      ],
+    );
+  }
 
   Component _tokenPanel() => section(
     classes: 'token-panel',
@@ -155,7 +420,11 @@ class _AppViewState extends State<AppView> {
         div(classes: 'text', [
           span(classes: 'label', [Component.text(row.label)]),
           span(classes: 'dates', [
-            Component.text('Added ${row.created} · last used ${row.lastUsed}'),
+            Component.text(
+              'Added ${row.created} · last used ${row.lastUsed}'
+              // A pasted token is the case of before #53: no more text.
+              '${row.canRotate ? '' : ' · signed in with ${row.signIn}'}',
+            ),
           ]),
           // The separator keeps "revoked" apart from the dates (#47).
           if (row.revoked) ...[
@@ -182,11 +451,12 @@ class _AppViewState extends State<AppView> {
               ),
               _button('cancel', 'Cancel', _c.cancel),
             ] else ...[
-              _button(
-                'rotate',
-                'Rotate token',
-                () => _c.ask(row.id, ClientAction.rotate),
-              ),
+              if (row.canRotate)
+                _button(
+                  'rotate',
+                  'Rotate token',
+                  () => _c.ask(row.id, ClientAction.rotate),
+                ),
               _button(
                 'revoke',
                 'Revoke',

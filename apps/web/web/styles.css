@@ -44,3 +44,9 @@ li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1rem; pa
 .token-panel h2 { margin-top: 0; }
 .token-panel .warning { font-weight: 600; }
 .token-panel code { display: block; padding: 0.6rem; margin: 0.75rem 0; word-break: break-all; background: rgba(127, 127, 127, 0.12); border-radius: 4px; user-select: all; }
+
+.sign-in .button, .sign-in button { margin: 0.35rem; }
+.sign-in form { justify-content: center; }
+.help { color: var(--muted); font-size: 0.9rem; }
+.sign-in-actions { margin-top: 1rem; }
+.client .actions input { font: inherit; padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: inherit; }

@@ -36,9 +36,9 @@ final class SignInException implements Exception {
 
 /// One way to get credentials for a server.
 ///
-/// `cli-v0.1.0` has [PastedTokenSignIn]. The AuthKit flow of #27 (a
-/// loopback redirect with PKCE, or the device flow) is another
-/// implementation; the vault, the store, and the commands stay as they are.
+/// [PastedTokenSignIn] takes a token from the web app. `BrowserSignIn`
+/// opens the sign-in page of the server with a loopback redirect and PKCE
+/// (#53). The vault, the store, and the commands are the same for both.
 abstract interface class SignIn {
   /// Gets and checks credentials for [serverUrl].
   ///

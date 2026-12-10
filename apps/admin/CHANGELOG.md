@@ -14,3 +14,9 @@ under the new version. See `docs/releasing.md`.
   GitHub OAuth App, see every account with its live links and devices, see
   the devices of one account, and revoke a device after a confirmation on
   the page (#13).
+- Invite links (#53): the admin makes a link for a new person, with a
+  note. The page shows the link one time, with "Copy". The link works one
+  time for 7 days. The list shows each invite and its state, and the admin
+  can cancel an open invite.
+- A recovery invite for one account (#53): the person opens the link and
+  makes a new passkey for that account.

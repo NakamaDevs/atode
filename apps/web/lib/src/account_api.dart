@@ -34,8 +34,11 @@ class ServerAccountApi implements AccountApi {
   final Client _client;
 
   @override
-  Future<String> me() =>
-      _call(() async => (await _client.account.me()).githubLogin);
+  Future<String> me() => _call(() async {
+    final me = await _client.account.me();
+    // A passkey account has a display name and no GitHub login (GH-53).
+    return me.displayName.isNotEmpty ? me.displayName : me.githubLogin;
+  });
 
   @override
   Future<List<LinkData>> recentLinks(int limit) =>
@@ -69,6 +72,8 @@ Future<T> callServer<T>(Future<T> Function() body) async {
   } on InvalidClientRequest catch (e) {
     throw ApiRefused(e.message);
   } on InvalidListRequest catch (e) {
+    throw ApiRefused(e.message);
+  } on InvalidPasskeyRequest catch (e) {
     throw ApiRefused(e.message);
   } on ServerpodClientException catch (e) {
     if (e.statusCode == 401) throw const SessionEnded();

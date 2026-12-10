@@ -38,17 +38,32 @@ void main() {
     ChromeBadge(),
     onCreated: (link) => syncer.linkCreated(link.normalizedUrl),
   );
+  void settingsChanged(SyncSettings? settings) {
+    if (settings == null) unawaited(credentials.forget());
+    unawaited(syncer.settingsChanged(settings));
+  }
+
+  // "Sign in" of the options page: the browser hand-off (GH-53).
+  final signIn = SignInCommands(
+    settings: StorageAreaSyncSettings(local),
+    credentials: credentials,
+    session: ChromeSessionStorage(),
+    local: local,
+    post: postForm,
+    check: (settings) => checkServerpod(settings, credentials),
+    onChanged: settingsChanged,
+  );
   final commands = WorkerCommands(
     store,
     saver,
     settings: SettingsCommands(
       StorageAreaSyncSettings(local),
       (settings) => checkServerpod(settings, credentials),
-      onChanged: (settings) {
-        if (settings == null) unawaited(credentials.forget());
-        unawaited(syncer.settingsChanged(settings));
-      },
+      onChanged: settingsChanged,
+      // Sign out ends the device on the server too (GH53-AC32).
+      onClear: signIn.signedOut,
     ),
+    signIn: signIn,
     sync: syncer.requestSync,
     lock: storeLock,
     onChanged: syncer.recordChange,

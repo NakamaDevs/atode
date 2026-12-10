@@ -8,6 +8,12 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The profile of the MCP server can sign in in the browser:
+  `atode login --profile mcp` (#53). `atode mcp serve` still opens no
+  browser, and no tool changes.
+
 ## [0.2.0] - 2026-12-10
 
 ### Changed

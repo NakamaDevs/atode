@@ -8,6 +8,23 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+### Added
+
+- "Sign in" on the options page (#53): it opens the sign-in page of the
+  server in a browser window. The person signs in with a passkey or GitHub
+  and selects "Allow". The person copies no token. The window can use a
+  passkey; the options page itself cannot.
+- The options page shows "Signed in as <name> (Chrome on <system>)" and
+  "Sign out". "Sign out" ends the device on the server.
+- The `identity` permission, for that browser window. The manifest has a
+  `key`, so the extension ID is the same on every computer
+  (`hcmmleoimidfhekojfiemiehkocohfod`). The server accepts the redirect of
+  this ID only.
+
+### Changed
+
+- The token field is now under "Use a token instead". It works as before.
+
 ## [0.7.0] - 2026-12-10
 
 ### Changed

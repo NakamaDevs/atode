@@ -143,6 +143,35 @@ void addMenuClickListener(String menuId, void Function(MenuClick) onClick) {
   );
 }
 
+@JS('fetch')
+external JSPromise<JSObject> _fetch(String url, JSObject init);
+
+/// Sends [form] as `application/x-www-form-urlencoded` to [url] with
+/// `fetch`, for the token and revoke routes of the server (GH-53). It
+/// sends no cookie.
+Future<({int status, String body})> postForm(
+  Uri url,
+  Map<String, String> form,
+) async {
+  final init = JSObject()
+    ..setProperty('method'.toJS, 'POST'.toJS)
+    ..setProperty('credentials'.toJS, 'omit'.toJS)
+    ..setProperty('cache'.toJS, 'no-store'.toJS)
+    ..setProperty(
+      'headers'.toJS,
+      dartToJs({'content-type': 'application/x-www-form-urlencoded'}),
+    )
+    ..setProperty('body'.toJS, Uri(queryParameters: form).query.toJS);
+  final response = await _fetch('$url', init).toDart;
+  final text = await response
+      .callMethod<JSPromise<JSString>>('text'.toJS)
+      .toDart;
+  return (
+    status: response.getProperty<JSNumber>('status'.toJS).toDartInt,
+    body: text.toDart,
+  );
+}
+
 /// Sets the alarm [name] to fire once, [after] from now. An alarm with the
 /// same name replaces the earlier one. Chrome keeps it while the worker is
 /// stopped, and starts the worker for it (GH38-AC8).

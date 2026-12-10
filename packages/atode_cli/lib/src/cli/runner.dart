@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:args/args.dart';
-import 'package:atode_client/atode_client.dart' show ServerpodClientException;
+import 'package:atode_client/atode_client.dart'
+    show ServerpodClientException, revokeDevice;
 import 'package:atode_core/atode_core.dart';
 
 import '../atode_api.dart';
@@ -14,6 +15,7 @@ import '../import/goodlinks/import_checkpoint.dart';
 import '../import/goodlinks/import_sender.dart';
 import '../import/goodlinks/import_sink.dart';
 import '../mcp/serve.dart';
+import '../sign_in/browser_sign_in.dart';
 import '../sign_in/sign_in.dart';
 import '../store/profile.dart';
 import '../sync/link_sync.dart';
@@ -50,6 +52,16 @@ const jsonSchema = 'atode.cli.v1';
 
 /// The server that `atode login` uses when no `--server` is given.
 const defaultServerUrl = 'https://atode.nakamadevs.com/';
+
+/// The name of this device in the device list of the web app, from the
+/// name of the computer: "atode on NAME", or "atode CLI" with no name.
+/// The server takes at most 100 characters.
+String deviceLabel(String hostName) {
+  final name = hostName.replaceAll(RegExp(r'[\x00-\x1f\x7f]'), '').trim();
+  if (name.isEmpty) return 'atode CLI';
+  final label = 'atode on $name';
+  return label.length <= 100 ? label : label.substring(0, 100);
+}
 
 /// How many links `list` and `search` print when no `--limit` is given.
 const defaultLimit = 50;
@@ -97,14 +109,14 @@ final _commands = <_Command>[
   _Command(
     'login',
     '[--token] [--server <url>]',
-    'Sign in with a token from the web app, pasted on standard input.',
+    'Sign in in the browser, or with --token paste a token from the web app.',
     (parser) => parser
       ..addFlag(
         'token',
         negatable: false,
         help:
-            'Read a pasted token from standard input. '
-            'It is the one way to sign in until browser sign-in ships.',
+            'Read a pasted token from standard input, and open no browser. '
+            'For a computer with no browser.',
       )
       ..addOption(
         'server',
@@ -112,7 +124,12 @@ final _commands = <_Command>[
         help: 'The Atode server. Default: the last one, or $defaultServerUrl',
       ),
   ),
-  const _Command('logout', '', 'Delete the token of this profile.', _none),
+  const _Command(
+    'logout',
+    '',
+    'Sign this profile out, and delete its token.',
+    _none,
+  ),
   const _Command(
     'whoami',
     '',
@@ -522,6 +539,28 @@ final class _Run {
       throw _usage('atode login: ${error.message}');
     }
     final fromEnvironment = service.tokenFromEnvironment;
+    if (!fromEnvironment && !args.flag('token')) {
+      // The browser sign-in (GH34-AC3): nothing to paste.
+      await service.signIn(
+        BrowserSignIn(
+          listen: io.listenLoopback,
+          openUrl: io.openUrl,
+          post: io.postForm,
+          label: deviceLabel(io.hostName),
+          installationId: await service.settings.installationId(io.random),
+          // With --json, standard error holds only the error document.
+          note: json ? null : io.err.writeln,
+        ),
+        serverUrl,
+      );
+      final vault = service.vault.description;
+      emit('Signed in on $serverUrl. The sign-in is in $vault.', {
+        'serverUrl': serverUrl,
+        'profile': profile,
+        'vault': vault,
+      });
+      return ExitCodes.success;
+    }
     await service.signIn(
       PastedTokenSignIn(
         readToken: fromEnvironment
@@ -548,15 +587,30 @@ final class _Run {
 
   Future<int> logout() async {
     none();
+    // A device session ends on the server too (GH53-AC28). A pasted token
+    // that the server did not trade is not a device session, and a token
+    // from ATODE_TOKEN is not this command's to end.
+    var revoked = false;
+    if (!service.tokenFromEnvironment) {
+      final serverUrl = await service.settings.serverUrl();
+      final credential = await service.credentials.read();
+      if (serverUrl != null && credential != null && credential.rotates) {
+        revoked = await revokeDevice(serverUrl, credential.token, io.postForm);
+      }
+    }
     final deleted = await service.signOut();
     emit(
-      deleted
-          ? 'Signed out: the token of profile "$profile" is deleted from '
+      !deleted
+          ? 'No token is stored for profile "$profile".'
+          : revoked
+          ? 'Signed out: the server ended the sign-in of profile '
+                '"$profile", and it is deleted from '
+                '${service.vault.description}. The local copy stays.'
+          : 'Signed out: the token of profile "$profile" is deleted from '
                 '${service.vault.description}. The local copy stays. The '
                 'token still works until you revoke its client in the web '
-                'app.'
-          : 'No token is stored for profile "$profile".',
-      {'profile': profile, 'deleted': deleted},
+                'app.',
+      {'profile': profile, 'deleted': deleted, 'revoked': revoked},
     );
     return ExitCodes.success;
   }

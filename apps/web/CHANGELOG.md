@@ -8,6 +8,23 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- Sign in with a passkey (#53). The sign-in page has "Sign in with a
+  passkey" first and GitHub second.
+- An invite link from the admin site opens `/invite`: the person gives a
+  name and makes a passkey, and the account is ready. The link works one
+  time (#53).
+- Settings lists the passkeys of the account. The person can add a passkey,
+  give it a new name, and delete it. The last sign-in method cannot be
+  deleted (#53).
+- A recovery code: Settings makes one, shows it one time, and a new code
+  replaces the old one. `/recover` takes the code and then asks for a new
+  passkey (#53).
+- "Link GitHub" in Settings adds GitHub as a second sign-in method (#53).
+- The device list shows how each device signed in, and a device that
+  signed in through the browser has no token to make again (#53).
+
 ## [0.1.3] - 2026-12-10
 
 ### Changed

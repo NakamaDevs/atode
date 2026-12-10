@@ -10,6 +10,34 @@ final class FakeOptionsBackend implements OptionsBackend {
   Object? sendError;
   final sent = <Map<String, Object?>>[];
 
+  /// The replies by message type, for the sign-in messages (GH-53).
+  final replies = <String, Map<String, Object?>>{};
+  String? returned = 'https://x.chromiumapp.org/oauth?code=c';
+  Object? launchError;
+  final launched = <String>[];
+
+  @override
+  Future<({String name, String label})?> account() async {
+    final reply = replies['account'] ?? const {};
+    final name = reply['name'];
+    return name is String
+        ? (name: name, label: reply['label']! as String)
+        : null;
+  }
+
+  @override
+  String get redirectUri => 'https://x.chromiumapp.org/oauth';
+
+  @override
+  String get deviceLabel => 'Chrome on macOS';
+
+  @override
+  Future<String?> launchSignIn(String url) async {
+    launched.add(url);
+    if (launchError != null) throw launchError!;
+    return returned;
+  }
+
   @override
   Future<SyncSettings?> settings() async => stored;
 
@@ -17,7 +45,7 @@ final class FakeOptionsBackend implements OptionsBackend {
   Future<Map<String, Object?>> send(Map<String, Object?> message) async {
     sent.add(message);
     if (sendError != null) throw sendError!;
-    return reply;
+    return replies[message['type']] ?? reply;
   }
 }
 
@@ -159,5 +187,144 @@ void main() {
         expect(controller.state.token, '');
       },
     );
+  });
+
+  group('GH53-AC31: Sign in', () {
+    setUp(() {
+      backend.replies
+        ..['beginSignIn'] = {'url': 'https://atode.example/oauth/authorize?x'}
+        ..['finishSignIn'] = {
+          'check': 'connected',
+          'name': 'Ada',
+          'label': 'Chrome on macOS',
+        }
+        ..['account'] = const {};
+    });
+
+    test('asks the worker for the page, opens the window, and gives the '
+        'worker the result', () async {
+      await controller.signIn('https://atode.example');
+      expect(backend.sent, [
+        {
+          'type': 'beginSignIn',
+          'serverUrl': 'https://atode.example/',
+          'redirectUri': 'https://x.chromiumapp.org/oauth',
+          'label': 'Chrome on macOS',
+        },
+        {
+          'type': 'finishSignIn',
+          'url': 'https://x.chromiumapp.org/oauth?code=c',
+        },
+      ]);
+      expect(backend.launched, ['https://atode.example/oauth/authorize?x']);
+      expect(controller.state.signedIn, isTrue);
+      expect(controller.state.account, 'Ada');
+      expect(controller.state.device, 'Chrome on macOS');
+      expect(controller.state.notice, 'Connected.');
+      expect(controller.state.busy, isFalse);
+      expect(controller.state.token, '');
+    });
+
+    test('a bad server URL opens no window', () async {
+      await controller.signIn('not a url');
+      expect(backend.sent, isEmpty);
+      expect(backend.launched, isEmpty);
+      expect(controller.state.notice, contains('http or https'));
+    });
+
+    test('the error of the worker shows, and nothing is signed in', () async {
+      for (final error in ['Sign-in failed.', 'Not invited.']) {
+        backend.replies['finishSignIn'] = {'error': error};
+        await controller.signIn('https://atode.example');
+        expect(controller.state.notice, error);
+        expect(controller.state.signedIn, isFalse);
+        expect(controller.state.account, isNull);
+      }
+    });
+
+    test('a closed window is told to the worker, which drops the '
+        'request', () async {
+      backend
+        ..returned = null
+        ..replies['finishSignIn'] = {'error': 'Sign-in was canceled.'};
+      await controller.signIn('https://atode.example');
+      expect(backend.sent.last, {'type': 'finishSignIn'});
+      expect(controller.state.notice, 'Sign-in was canceled.');
+      expect(controller.state.busy, isFalse);
+    });
+
+    test('a window that fails is a canceled sign-in', () async {
+      backend
+        ..launchError = Exception('The user did not approve access.')
+        ..replies['finishSignIn'] = {'error': 'Sign-in was canceled.'};
+      await controller.signIn('https://atode.example');
+      expect(backend.sent.last, {'type': 'finishSignIn'});
+      expect(controller.state.signedIn, isFalse);
+    });
+
+    test('a worker that does not start the sign-in shows its error', () async {
+      backend.replies['beginSignIn'] = {'error': 'No.'};
+      await controller.signIn('https://atode.example');
+      expect(backend.launched, isEmpty);
+      expect(controller.state.notice, 'No.');
+    });
+  });
+
+  test('GH53-AC32: the device name comes from the platform of the '
+      'browser', () {
+    expect(browserLabel('macOS', 'MacIntel'), 'Chrome on macOS');
+    expect(browserLabel('', 'MacIntel'), 'Chrome on macOS');
+    expect(browserLabel('Windows', ''), 'Chrome on Windows');
+    expect(browserLabel('Linux', ''), 'Chrome on Linux');
+    expect(browserLabel('Chrome OS', ''), 'Chrome on ChromeOS');
+    expect(browserLabel('', 'Linux x86_64'), 'Chrome on Linux');
+    expect(browserLabel('', ''), 'Chrome');
+  });
+
+  group('GH53-AC32: Signed in', () {
+    test('start shows the account and the device of a sign-in', () async {
+      backend
+        ..stored = SyncSettings.parse(
+          serverUrl: 'https://atode.example/',
+          token: token,
+        )
+        ..replies['account'] = {'name': 'Ada', 'label': 'Chrome on macOS'};
+      await controller.start();
+      expect(controller.state.account, 'Ada');
+      expect(controller.state.device, 'Chrome on macOS');
+      expect(
+        controller.state.signedInText,
+        'Signed in as Ada (Chrome on macOS)',
+      );
+    });
+
+    test('a pasted token has no account name', () async {
+      backend
+        ..stored = SyncSettings.parse(
+          serverUrl: 'https://atode.example/',
+          token: token,
+        )
+        ..replies['account'] = const {};
+      await controller.start();
+      expect(controller.state.signedIn, isTrue);
+      expect(controller.state.account, isNull);
+      expect(controller.state.signedInText, isNull);
+    });
+
+    test('sign out clears the page', () async {
+      backend
+        ..stored = SyncSettings.parse(
+          serverUrl: 'https://atode.example/',
+          token: token,
+        )
+        ..replies['account'] = {'name': 'Ada', 'label': 'Chrome on macOS'}
+        ..replies['clearSettings'] = {'ok': true};
+      await controller.start();
+      await controller.turnOff();
+      expect(backend.sent.last, {'type': 'clearSettings'});
+      expect(controller.state.signedIn, isFalse);
+      expect(controller.state.account, isNull);
+      expect(controller.state.notice, 'Signed out.');
+    });
   });
 }

@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 
 Map<String, Object?> readJson(String path) =>
@@ -13,6 +14,10 @@ String pubspecVersion() => RegExp(
   r'^version:\s*(\S+)',
   multiLine: true,
 ).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1)!;
+
+/// The ID that the manifest key gives. The server lists it in
+/// `ATODE_EXTENSION_IDS` (GH53-AC19).
+const extensionId = 'hcmmleoimidfhekojfiemiehkocohfod';
 
 void main() {
   group('manifest.json', () {
@@ -26,15 +31,18 @@ void main() {
       expect(manifest['name'], 'Atode');
     });
 
-    test('M3-AC11: asks only for storage, alarms, contextMenus, and '
-        'activeTab (alarms since #38)', () {
+    test('M3-AC11: asks only for storage, alarms, contextMenus, activeTab, '
+        'and identity (alarms since #38, identity since #53)', () {
       expect((manifest['permissions']! as List).toSet(), {
         'storage',
         'alarms',
         'contextMenus',
         'activeTab',
+        'identity',
       });
-      expect(manifest['permissions'], hasLength(4));
+      expect(manifest['permissions'], hasLength(5));
+      // The sign-in window needs no OAuth client of Google.
+      expect(manifest.containsKey('oauth2'), isFalse);
       for (final key in [
         'host_permissions',
         'optional_permissions',
@@ -45,6 +53,17 @@ void main() {
       ]) {
         expect(manifest.containsKey(key), isFalse, reason: key);
       }
+    });
+
+    test('GH53-AC34: the key gives the extension one ID on every '
+        'computer', () {
+      final der = base64.decode(manifest['key']! as String);
+      final digest = sha256.convert(der).bytes.take(16);
+      final id = [
+        for (final byte in digest) ...[byte >> 4, byte & 15],
+      ].map((nibble) => String.fromCharCode(97 + nibble)).join();
+      expect(id, extensionId);
+      expect(id, matches(r'^[a-p]{32}$'));
     });
 
     test('M5-AC8: has an options page in a tab', () {

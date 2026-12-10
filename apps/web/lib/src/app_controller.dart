@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:atode_client/atode_client.dart';
 
 import 'account_api.dart';
+import 'passkey_api.dart';
 
 /// How many links the app shows: the newest ones (M10-AC6).
 const shownLinks = 500;
 
 /// Where the app is.
-enum Phase { loading, signedOut, signedIn }
+///
+/// [invite] is the page of an invite link, and [recover] the page of the
+/// recovery code (GH-53). Both are for a person who is not signed in.
+enum Phase { loading, signedOut, signedIn, invite, recover }
 
 /// What the user asked to do with a client, before they confirm it.
 enum ClientAction { rotate, revoke }
@@ -42,13 +46,48 @@ class ClientRow {
       lastUsed = client.lastUsedAt == null
           ? 'never'
           : dateText(client.lastUsedAt!),
-      revoked = client.revokedAt != null;
+      revoked = client.revokedAt != null,
+      signIn = switch (client.method) {
+        'passkey' => 'passkey',
+        'github' => 'GitHub',
+        _ => 'token',
+      },
+      canRotate = client.method == null;
+
+  /// How the device signed in: `passkey`, `GitHub`, or `token` for a
+  /// pasted token (GH53-AC27).
+  final String signIn;
+
+  /// Only a device with a pasted token has a token to rotate. A device
+  /// that signed in through the browser signs in again.
+  final bool canRotate;
 
   final UuidValue id;
   final String label;
   final String created;
   final String lastUsed;
   final bool revoked;
+}
+
+/// A passkey as the app shows it (GH53-AC15).
+class PasskeyRow {
+  PasskeyRow(PasskeyInfo passkey)
+    : id = passkey.id,
+      label = passkey.label,
+      created = dateText(passkey.createdAt),
+      lastUsed = passkey.lastUsedAt == null
+          ? 'never'
+          : dateText(passkey.lastUsedAt!),
+      where = passkey.synced ? 'synced' : 'this device only';
+
+  final UuidValue id;
+  final String label;
+  final String created;
+  final String lastUsed;
+
+  /// `synced` for a passkey that a password manager copies to other
+  /// devices, or `this device only`.
+  final String where;
 }
 
 /// A date as `YYYY-MM-DD` in the browser's time zone.
@@ -68,12 +107,58 @@ String? signInNotice(String? signin) => switch (signin) {
   _ => null,
 };
 
+/// The text for the `github` query parameter that the server adds after
+/// "Add GitHub sign-in" (GH53-AC16).
+String? gitHubNotice(String? github) => switch (github) {
+  'linked' => 'GitHub sign-in is added to this account.',
+  'in-use' =>
+    'This GitHub account signs in to another Atode account. Nothing '
+        'changed.',
+  'failed' => 'GitHub sign-in was not added. Try again.',
+  _ => null,
+};
+
 /// The state and the actions of the web app. The view renders [phase] and
 /// the fields, and calls the actions. [onChange] runs after each change.
 class AppController {
-  AppController(this._api, {this.copyText});
+  AppController(this._api, {this.copyText, PasskeyApi? passkeys, this.go})
+    : _passkeys = passkeys; // ignore: prefer_initializing_formals
 
   final AccountApi _api;
+
+  /// The passkey calls, or null in a build with no passkeys.
+  final PasskeyApi? _passkeys;
+
+  /// Replaces the page address with [path]. The browser gives it in
+  /// main.dart.
+  final void Function(String path)? go;
+
+  /// True when the sign-in page offers a passkey.
+  bool get passkeysOffered => _passkeys != null;
+
+  /// False in a browser that has no passkeys.
+  bool get passkeysSupported => _passkeys?.supported ?? false;
+
+  /// False for an account that signs in with passkeys only (GH53-AC16).
+  bool hasGitHub = true;
+
+  List<PasskeyRow> passkeys = const [];
+
+  /// The recovery code that the server just made, shown once
+  /// (GH53-AC17). The app forgets it in [closeRecoveryCode].
+  String? shownRecoveryCode;
+
+  /// True after the copy button copied [shownRecoveryCode].
+  bool recoveryCopied = false;
+
+  /// The passkey whose name the person edits.
+  UuidValue? renaming;
+
+  /// The passkey whose deletion waits for a confirmation on the page.
+  UuidValue? deleting;
+
+  /// The code of the invite link, held in memory only.
+  String? _invite;
 
   /// Writes a text to the clipboard. The browser gives it in main.dart.
   final Future<void> Function(String text)? copyText;
@@ -105,15 +190,189 @@ class AppController {
   /// True while a call runs. The view disables the buttons.
   bool busy = false;
 
-  /// Loads the page. [signin] is the `signin` query parameter.
-  Future<void> start({String? signin}) async {
-    notice = signInNotice(signin);
+  /// Loads the page. [signin] and [github] are the query parameters of
+  /// those names, [path] is the path of the page, and [fragment] its
+  /// fragment with the `#`.
+  Future<void> start({
+    String? signin,
+    String? github,
+    String path = '/',
+    String fragment = '',
+  }) async {
+    notice = signInNotice(signin) ?? gitHubNotice(github);
+    final kept = notice;
+    if (_passkeys != null && path == '/invite') {
+      final code = fragment.startsWith('#') ? fragment.substring(1) : fragment;
+      if (code.isEmpty) {
+        phase = Phase.signedOut;
+        notice = 'This invite does not work.';
+      } else {
+        // The code leaves the address bar and the history at once.
+        _invite = code;
+        go?.call('/invite');
+        phase = Phase.invite;
+      }
+      _changed();
+      return;
+    }
+    if (_passkeys != null && path == '/recover') {
+      phase = Phase.recover;
+      _changed();
+      return;
+    }
     await _run(clearNotice: false, () async {
-      login = await _api.me();
-      phase = Phase.signedIn;
-      notice = null;
+      await _load();
+      // The result of the GitHub link stays. A sign-in notice does not:
+      // the person is signed in.
+      notice = github == null ? null : kept;
+    });
+  }
+
+  Future<void> _load() async {
+    login = await _api.me();
+    phase = Phase.signedIn;
+    await _reload();
+  }
+
+  /// Signs in with a passkey (GH53-AC14).
+  Future<void> signInWithPasskey() async {
+    final passkeys = _passkeys;
+    if (passkeys == null) return;
+    await _run(() async {
+      await passkeys.signIn();
+      await _load();
+    });
+  }
+
+  /// Makes the account of the invite link, with a passkey and the name
+  /// [name] (GH53-AC11).
+  Future<void> acceptInvite(String name) async {
+    final passkeys = _passkeys;
+    final invite = _invite;
+    if (passkeys == null || invite == null) return;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      notice = 'Enter your name. It shows in the app.';
+      _changed();
+      return;
+    }
+    await _run(() async {
+      final code = await passkeys.register(
+        invite: invite,
+        displayName: trimmed,
+      );
+      _invite = null;
+      _showCode(code);
+      go?.call('/');
+      await _load();
+    });
+  }
+
+  /// Adds a passkey with the recovery code [code] (GH53-AC17).
+  Future<void> recover(String code) async {
+    final passkeys = _passkeys;
+    if (passkeys == null) return;
+    final trimmed = code.trim();
+    if (trimmed.isEmpty) {
+      notice = 'Enter your recovery code.';
+      _changed();
+      return;
+    }
+    await _run(() async {
+      _showCode(await passkeys.register(recoveryCode: trimmed));
+      go?.call('/');
+      await _load();
+    });
+  }
+
+  /// Adds a passkey of this device to the account (GH53-AC15).
+  Future<void> addPasskey() async {
+    final passkeys = _passkeys;
+    if (passkeys == null) return;
+    await _run(() async {
+      await passkeys.register();
       await _reload();
     });
+  }
+
+  /// Opens the name field of the passkey [id].
+  void startRename(UuidValue id) {
+    renaming = id;
+    deleting = null;
+    notice = null;
+    _changed();
+  }
+
+  /// Gives the passkey of [startRename] the name [label].
+  Future<void> renamePasskey(String label) async {
+    final passkeys = _passkeys;
+    final id = renaming;
+    if (passkeys == null || id == null) return;
+    await _run(() async {
+      await passkeys.rename(id, label.trim());
+      renaming = null;
+      await _reload();
+    });
+  }
+
+  /// Asks for a confirmation on the page before the passkey [id] goes.
+  void askDeletePasskey(UuidValue id) {
+    deleting = id;
+    renaming = null;
+    notice = null;
+    _changed();
+  }
+
+  /// Drops the pending rename or deletion of a passkey.
+  void cancelPasskey() {
+    deleting = null;
+    renaming = null;
+    _changed();
+  }
+
+  /// Deletes the passkey of [askDeletePasskey].
+  Future<void> confirmDeletePasskey() async {
+    final passkeys = _passkeys;
+    final id = deleting;
+    if (passkeys == null || id == null) return;
+    deleting = null;
+    await _run(() async {
+      await passkeys.delete(id);
+      await _reload();
+    });
+  }
+
+  /// Makes a new recovery code. The old one stops working (GH53-AC17).
+  Future<void> newRecoveryCode() async {
+    final passkeys = _passkeys;
+    if (passkeys == null) return;
+    await _run(() async => _showCode(await passkeys.newRecoveryCode()));
+  }
+
+  /// Copies [shownRecoveryCode] to the clipboard.
+  Future<void> copyRecoveryCode() async {
+    final code = shownRecoveryCode;
+    final copy = copyText;
+    if (code == null || copy == null) return;
+    try {
+      await copy(code);
+      recoveryCopied = true;
+    } catch (_) {
+      notice = 'The browser did not allow the copy. Select the code instead.';
+    }
+    _changed();
+  }
+
+  /// Hides the recovery code and forgets it.
+  void closeRecoveryCode() {
+    shownRecoveryCode = null;
+    recoveryCopied = false;
+    _changed();
+  }
+
+  void _showCode(String? code) {
+    shownRecoveryCode = code;
+    recoveryCopied = false;
   }
 
   /// Adds a client with [label] and shows its token once (M10-AC11).
@@ -194,6 +453,13 @@ class AppController {
     ).wait;
     links = [for (final link in recent) LinkRow(link)];
     clients = [for (final client in all) ClientRow(client)];
+    final passkeyApi = _passkeys;
+    if (passkeyApi != null) {
+      hasGitHub = await passkeyApi.hasGitHub();
+      passkeys = [
+        for (final passkey in await passkeyApi.list()) PasskeyRow(passkey),
+      ];
+    }
   }
 
   Future<void> _run(
@@ -208,6 +474,10 @@ class AppController {
     } on SessionEnded {
       _signedOut();
     } on ApiRefused catch (e) {
+      notice = e.message;
+    } on PasskeyCanceled {
+      // The person closed the prompt. Nothing changed.
+    } on PasskeyFailed catch (e) {
       notice = e.message;
     } on ParallelWaitError<
       (List<LinkData>?, List<ClientInfo>?),
@@ -235,6 +505,10 @@ class AppController {
     shownToken = null;
     shownTokenLabel = null;
     confirming = null;
+    passkeys = const [];
+    shownRecoveryCode = null;
+    renaming = null;
+    deleting = null;
   }
 
   void _changed() => onChange?.call();

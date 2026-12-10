@@ -606,6 +606,9 @@ void main() {
       final reply = await token(code);
       expect(reply.status, HttpStatus.ok, reason: reply.body);
       expect(reply.headers.value('cache-control'), 'no-store');
+      // The extension reads the answer from its own origin.
+      expect(reply.headers.value('access-control-allow-origin'), '*');
+      expect(reply.cookies, isEmpty);
       final json = jsonOf(reply);
       expect(json['token_type'], 'Bearer');
       expect(json['expires_in'], 3600);
@@ -663,6 +666,7 @@ void main() {
           clientId: wrong == 'client' ? 'atode-cli' : 'atode-chrome-extension',
         );
         expect(bad.status, HttpStatus.badRequest, reason: wrong);
+        expect(bad.headers.value('access-control-allow-origin'), '*');
         expect(jsonOf(bad), {'error': 'invalid_grant'});
         // The right values no longer work.
         expect((await token(code)).status, HttpStatus.badRequest);
@@ -883,6 +887,7 @@ void main() {
         form: {'token': 'not-a-token'},
       );
       expect(unknown.status, HttpStatus.ok);
+      expect(unknown.headers.value('access-control-allow-origin'), '*');
       expect(await ownerOf(access), isNotNull);
       final reply = await send(
         'POST',

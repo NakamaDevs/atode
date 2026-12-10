@@ -14,6 +14,10 @@ void main() {
       );
     });
 
+    test('GH53-AC16: drops the github query', () {
+      expect(withoutSignIn('/', '?github=linked', ''), '/');
+    });
+
     test('GH43-AC3: returns null when there is no signin query', () {
       expect(withoutSignIn('/', '', ''), isNull);
       expect(withoutSignIn('/', '?a=1', ''), isNull);
