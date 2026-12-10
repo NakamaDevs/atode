@@ -13,20 +13,20 @@ A new change of that link tries again. The owner chose this on 2026-12-09
 |---|---|---|
 | GH38-AC12 to AC14: split, drop, count, and no drop on a `429` or another error | passed | `link_syncer_test.dart` in `mise run verify` |
 | GH38-AC13: the popup text | passed | `popup_controller_test.dart` in verify |
-| Local E2E (`mise run e2e`, real Chrome and a local server) on commit `7f8a539` | 25 passed | `e2e-output.txt` |
+| Local E2E (`mise run e2e`, real Chrome and a local server) on commit `bba5202` | 25 passed | `e2e-output.txt` |
 | Version 0.6.0 in the manifest and the pubspec | passed | `manifest_test.dart` and `test_extension_build.py` in verify |
 
-The E2E ran on local commit `7f8a539`, before the push, and holds both
-commits of this release. A rebase before the push changed only the commit
-ids; it brought no extension changes.
+The E2E ran on local commit `bba5202`, after the rebase on `f540201` and
+before the push. It holds all the extension code of this release, including
+the review fix. The rebase brought no changes to `apps/chrome_extension` or
+`packages/atode_client`. The full `mise run verify` passed on the same
+commit.
 
 Not verified:
 
 - No E2E covers a refused state in Chrome. The proof is the unit tests,
   which use the real `ServerpodSyncBackend` and an endpoint that refuses one
   URL. The production server has no state that it refuses today.
-- No test covers a change that the user makes while a sync runs: that link
-  is queued again, so it is not counted. The code handles it.
 - A refused change does not reach the server. The link stays only in this
   extension until the user changes it again. The popup count says so.
 
