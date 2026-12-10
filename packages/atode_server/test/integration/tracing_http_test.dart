@@ -11,6 +11,7 @@ import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
 import 'test_tools/reset.dart';
+import 'test_tools/server_address.dart';
 
 /// GH35-AC6: one span for each request of a real server, with no secret.
 void main() {
@@ -56,10 +57,7 @@ void main() {
     String? cookie,
     Object? json,
   }) async {
-    final request = await http.openUrl(
-      method,
-      Uri.parse('http://localhost:${pod.server.port}$path'),
-    );
+    final request = await http.openUrl(method, serverUri(pod, path));
     request.followRedirects = false;
     if (bearer != null) request.headers.set('authorization', 'Bearer $bearer');
     if (cookie != null) request.headers.set('cookie', cookie);

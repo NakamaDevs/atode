@@ -14,6 +14,7 @@ import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
 import 'test_tools/reset.dart';
+import 'test_tools/server_address.dart';
 
 /// The limit of the server of these tests.
 const limit = 4;
@@ -53,7 +54,7 @@ void main() {
     } finally {
       await session.close();
     }
-    client = Client('http://localhost:${pod.server.port}/')
+    client = Client(serverUri(pod).toString())
       ..authKeyProvider = ApiTokenAuth(token);
   });
 
@@ -103,9 +104,7 @@ void main() {
     final http = HttpClient();
     addTearDown(() => http.close(force: true));
     Future<({int status, String body})> save(int count, String prefix) async {
-      final request = await http.postUrl(
-        Uri.parse('http://localhost:${pod.server.port}/link'),
-      );
+      final request = await http.postUrl(serverUri(pod, '/link'));
       request.headers.set('content-type', 'application/json');
       request.headers.set('authorization', 'Bearer $token');
       request.write(

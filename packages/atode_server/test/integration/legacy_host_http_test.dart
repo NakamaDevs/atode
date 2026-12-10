@@ -10,6 +10,7 @@ import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
 import 'test_tools/reset.dart';
+import 'test_tools/server_address.dart';
 
 /// GH31-AC2 to AC4 and AC6: the old public name over HTTP.
 void main() {
@@ -47,6 +48,7 @@ void main() {
     await pod.shutdown(exitProcess: false);
   });
 
+  /// The public origin that the server names in a redirect.
   String origin() => 'http://localhost:${pod.server.port}';
 
   Future<HttpClientResponse> send(
@@ -57,7 +59,7 @@ void main() {
     String? bearer,
     Object? json,
   }) async {
-    final request = await http.openUrl(method, Uri.parse('${origin()}$path'));
+    final request = await http.openUrl(method, serverUri(pod, path));
     request.followRedirects = false;
     request.headers.host = host;
     request.headers.port = 80;

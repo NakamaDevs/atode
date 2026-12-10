@@ -10,6 +10,7 @@ import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
 import 'test_tools/reset.dart';
+import 'test_tools/server_address.dart';
 
 /// The status, Retry-After, and body of one raw call to `link.list`.
 typedef Reply = ({int status, String? retryAfter});
@@ -64,7 +65,7 @@ void main() {
     Map<String, String> headers = const {},
   }) async {
     final request = await http.postUrl(
-      Uri.parse('http://localhost:${pod.server.port}/link').replace(
+      serverUri(pod, '/link').replace(
         queryParameters: queryAuth == null ? null : {'auth': queryAuth},
       ),
     );
@@ -229,9 +230,7 @@ void main() {
   test('M9-AC10: a wrong token on /livez counts as a failure', () async {
     const ip = '192.0.2.70';
     Future<int> livez() async {
-      final request = await http.getUrl(
-        Uri.parse('http://localhost:${pod.server.port}/livez'),
-      );
+      final request = await http.getUrl(serverUri(pod, '/livez'));
       request.headers
         ..set('x-forwarded-for', ip)
         ..set('authorization', 'Bearer atode_wrong');
@@ -248,9 +247,7 @@ void main() {
 
   test('M9-AC10: the websocket paths answer 404', () async {
     for (final path in ['/websocket', '/v1/websocket']) {
-      final request = await http.getUrl(
-        Uri.parse('http://localhost:${pod.server.port}$path'),
-      );
+      final request = await http.getUrl(serverUri(pod, path));
       final response = await request.close();
       await response.drain<void>();
       expect(response.statusCode, HttpStatus.notFound, reason: path);

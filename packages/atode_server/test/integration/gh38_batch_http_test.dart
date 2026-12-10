@@ -13,6 +13,8 @@ import 'package:atode_sync/atode_sync.dart';
 import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
+import 'test_tools/server_address.dart';
+
 /// GH-38: the batch calls `save` and `update` over HTTP. A retried batch
 /// stores nothing twice (GH38-AC5), and the server refuses a batch over its
 /// limits (GH38-AC6). These tests lock in what M4 and M11 built.
@@ -52,7 +54,7 @@ void main() {
 
   setUpAll(() async {
     pod = await startServer(['--mode', 'test', '--apply-migrations']);
-    client = Client('http://localhost:${pod.server.port}/')
+    client = Client(serverUri(pod).toString())
       ..authKeyProvider = ApiTokenAuth(committedTestToken);
   });
 
@@ -138,9 +140,7 @@ void main() {
       final http = HttpClient();
       addTearDown(http.close);
       final big = link(1).toData().copyWith(title: 'x' * (600 * 1024));
-      final request = await http.postUrl(
-        Uri.parse('http://localhost:${pod.server.port}/link'),
-      );
+      final request = await http.postUrl(serverUri(pod, '/link'));
       request.headers
         ..contentType = ContentType.json
         ..set(HttpHeaders.authorizationHeader, 'Bearer $committedTestToken');

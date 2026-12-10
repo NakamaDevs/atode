@@ -10,6 +10,8 @@ import 'package:atode_sync/atode_sync.dart';
 import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
+import 'test_tools/server_address.dart';
+
 const testToken = committedTestToken;
 
 void main() {
@@ -31,7 +33,7 @@ void main() {
   setUpAll(() async {
     pod = await startServer(['--mode', 'test', '--apply-migrations']);
     await clearLinks();
-    client = Client('http://localhost:${pod.server.port}/')
+    client = Client(serverUri(pod).toString())
       ..authKeyProvider = ApiTokenAuth(testToken);
   });
 

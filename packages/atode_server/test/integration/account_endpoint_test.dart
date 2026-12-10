@@ -13,6 +13,7 @@ import 'package:test/test.dart';
 
 import 'test_tools/browser_client.dart';
 import 'test_tools/reset.dart';
+import 'test_tools/server_address.dart';
 
 void main() {
   late Serverpod pod;
@@ -57,12 +58,9 @@ void main() {
     String? from,
     bool sendOrigin = true,
   }) async {
-    final proxy =
-        await BrowserProxy.start(
-            Uri.parse('http://localhost:${pod.server.port}'),
-          )
-          ..session = session
-          ..origin = sendOrigin ? from ?? origin : null;
+    final proxy = await BrowserProxy.start(serverUri(pod, ''))
+      ..session = session
+      ..origin = sendOrigin ? from ?? origin : null;
     final client = proxy.client();
     addTearDown(() async {
       client.close();
@@ -72,7 +70,7 @@ void main() {
   }
 
   Client tokenClient(String token) {
-    final client = Client('http://localhost:${pod.server.port}/')
+    final client = Client(serverUri(pod).toString())
       ..authKeyProvider = ApiTokenAuth(token);
     addTearDown(client.close);
     return client;
@@ -327,9 +325,7 @@ void main() {
     Future<HttpClientResponse> signOut(String? cookie, String? from) async {
       final http = HttpClient();
       addTearDown(() => http.close(force: true));
-      final request = await http.postUrl(
-        Uri.parse('http://localhost:${pod.server.port}/auth/sign-out'),
-      );
+      final request = await http.postUrl(serverUri(pod, '/auth/sign-out'));
       request.followRedirects = false;
       if (cookie != null) {
         request.headers.add('cookie', 'atode_session=$cookie');
@@ -376,9 +372,7 @@ void main() {
     test('GET is refused', () async {
       final http = HttpClient();
       addTearDown(() => http.close(force: true));
-      final request = await http.getUrl(
-        Uri.parse('http://localhost:${pod.server.port}/auth/sign-out'),
-      );
+      final request = await http.getUrl(serverUri(pod, '/auth/sign-out'));
       final response = await request.close();
       await response.drain<void>();
       expect(response.statusCode, HttpStatus.methodNotAllowed);

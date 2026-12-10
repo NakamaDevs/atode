@@ -13,6 +13,7 @@ import 'package:test/test.dart';
 
 import 'test_tools/reset.dart';
 import 'test_tools/stub_github.dart';
+import 'test_tools/server_address.dart';
 
 /// One response of the Atode server, read without following redirects.
 typedef Reply = ({
@@ -45,7 +46,7 @@ void main() {
       ),
       signInWarning: warnings.add,
     );
-    server = Uri.parse('http://localhost:${pod.server.port}');
+    server = serverUri(pod, '');
     http = HttpClient();
   });
 
@@ -139,7 +140,10 @@ void main() {
     );
     final query = authorize.queryParameters;
     expect(query['client_id'], StubGitHub.clientId);
-    expect(query['redirect_uri'], '$server/auth/github/callback');
+    expect(
+      query['redirect_uri'],
+      'http://localhost:${pod.server.port}/auth/github/callback',
+    );
     expect(query['code_challenge_method'], 'S256');
     expect(query['code_challenge'], matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
     expect(query['scope'], '');

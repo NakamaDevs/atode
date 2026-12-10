@@ -9,6 +9,7 @@ import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
 import 'test_tools/reset.dart';
+import 'test_tools/server_address.dart';
 
 const csp =
     "default-src 'none'; script-src 'self'; style-src 'self'; "
@@ -42,10 +43,7 @@ void main() {
   });
 
   Future<(HttpClientResponse, String)> send(String method, String path) async {
-    final request = await http.openUrl(
-      method,
-      Uri.parse('http://localhost:${pod.server.port}$path'),
-    );
+    final request = await http.openUrl(method, serverUri(pod, path));
     request.followRedirects = false;
     final response = await request.close();
     return (response, await utf8.decoder.bind(response).join());

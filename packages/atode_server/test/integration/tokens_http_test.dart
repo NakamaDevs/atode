@@ -13,6 +13,7 @@ import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
 import 'test_tools/reset.dart';
+import 'test_tools/server_address.dart';
 
 const testToken = committedTestToken;
 
@@ -31,7 +32,7 @@ void main() {
   setUp(() => resetLinks(pod));
 
   Client client(String? token) {
-    final c = Client('http://localhost:${pod.server.port}/')
+    final c = Client(serverUri(pod).toString())
       ..authKeyProvider = ApiTokenAuth(token);
     addTearDown(c.close);
     return c;
@@ -173,9 +174,7 @@ void main() {
   test('M8-AC12: with no OAuth App, sign-in answers 503', () async {
     final http = HttpClient();
     addTearDown(() => http.close(force: true));
-    final request = await http.getUrl(
-      Uri.parse('http://localhost:${pod.server.port}/auth/github/start'),
-    );
+    final request = await http.getUrl(serverUri(pod, '/auth/github/start'));
     request.followRedirects = false;
     final response = await request.close();
     final body = await systemEncoding.decoder.bind(response).join();
@@ -191,9 +190,7 @@ void main() {
     expect(Platform.environment['ATODE_WEB_DIR'], isNull);
     final http = HttpClient();
     addTearDown(() => http.close(force: true));
-    final request = await http.getUrl(
-      Uri.parse('http://localhost:${pod.server.port}/'),
-    );
+    final request = await http.getUrl(serverUri(pod, '/'));
     request.followRedirects = false;
     final response = await request.close();
     final body = await systemEncoding.decoder.bind(response).join();
