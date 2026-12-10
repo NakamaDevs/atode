@@ -8,6 +8,8 @@ those lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
 ### Added
 
 - The keyword `asave` saves the typed URL, or the frontmost tab of Safari,
