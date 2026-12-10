@@ -144,7 +144,7 @@ class EntriesTest(RepositoryCopy):
         self.assertIn("the file of `web-view` does not exist", str(raised.exception))
 
     def test_gh46_ac14_a_level_with_no_image_fails(self) -> None:
-        (self.root / overview.LEVEL_IMAGES / "level-web-app.png").unlink()
+        (self.root / overview.LEVEL_IMAGES / "level-web-app.jpg").unlink()
         with self.assertRaises(overview.OverviewError):
             self.render()
 
@@ -249,10 +249,23 @@ class ReadmeTest(RepositoryCopy):
         self.assertEqual(readme.count("```mermaid"), 4)
 
     def test_gh46_ac18_each_level_image_is_under_300_kb(self) -> None:
-        images = sorted((ROOT / overview.LEVEL_IMAGES).glob("*.png"))
-        self.assertEqual([image.name for image in images], ["level-atode-server.png", "level-chrome-extension.png", "level-web-app.png"])
+        # GH52: the labeled captures are JPEG files, and no old PNG stays.
+        images = sorted(path for path in (ROOT / overview.LEVEL_IMAGES).iterdir() if path.is_file())
+        self.assertEqual([image.name for image in images], ["level-atode-server.jpg", "level-chrome-extension.jpg", "level-web-app.jpg"])
         for image in images:
             self.assertLess(image.stat().st_size, 300 * 1024, image.name)
+            self.assertEqual(image.read_bytes()[:3], b"\xff\xd8\xff", image.name)
+
+    def test_gh52_the_readme_says_how_the_labels_were_captured(self) -> None:
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        block = readme[readme.index("<!-- generated:architecture:start -->"):readme.index("<!-- generated:architecture:end -->")]
+        self.assertTrue((ROOT / overview.PIN_SCRIPT).is_file())
+        self.assertEqual(overview.PIN_SCRIPT, "scripts/celesketch-pin-labels.js")
+        self.assertIn(f"[`{overview.PIN_SCRIPT}`]({overview.PIN_SCRIPT})", block)
+        self.assertIn("Link to the top level", block)
+        self.assertNotIn("mouse pointer", readme)
+        self.assertEqual(block.count(".jpg)"), 3)
+        self.assertNotIn("level-atode-server.png", readme)
 
     def test_gh46_ac12_the_real_charts_name_every_component_and_connection(self) -> None:
         document = json.loads((ROOT / overview.MAP).read_text(encoding="utf-8"))["document"]

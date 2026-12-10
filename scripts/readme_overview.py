@@ -30,6 +30,8 @@ MAP = "docs/architecture/celesketch-map.json"
 COMPONENTS = "docs/architecture/components.toml"
 GALLERY = "docs/screenshots"
 LEVEL_IMAGES = "docs/images/architecture"
+# The browser-console script that pinned the labels in the level images (#52).
+PIN_SCRIPT = "scripts/celesketch-pin-labels.js"
 BLOCKS = ("screenshots", "architecture", "stack")
 
 
@@ -165,11 +167,15 @@ def architecture_block(root: Path) -> str:
         "",
         f"Select the image to open the [3D map]({page}) in Celesketch. The viewer shows the",
         "name of a part only when the pointer is on it. So each level below has an",
-        "image of the map and a flowchart with every name.",
+        "image of the map with every name, and a flowchart.",
+        "",
+        f"The level images are captures of the viewer. [`{PIN_SCRIPT}`]({PIN_SCRIPT}) moved the",
+        "pointer across each level and pinned every label. Celesketch has no label for an",
+        "exit to another level. We added those labels; each has the line \"Link to the top level\".",
         "",
         f"The flowcharts come from `{MAP}`, revision {source['revision']} of the map,",
         f"fetched on {source['fetched']}. `mise run readme:overview` writes them again. The",
-        "images are copies from the same day. They do not change when the map changes.",
+        "level images are captures from 2026-12-10. They do not change when the map changes.",
         "[docs/architecture.md](docs/architecture.md) has sequence diagrams for a save,",
         "a sync, and a sign-in.",
         "",
@@ -183,7 +189,7 @@ def architecture_block(root: Path) -> str:
         *_gap_lines(gaps.get("overview", [])),
     ]
     for level in atlas.levels():
-        image = f"{LEVEL_IMAGES}/level-{level['slug']}.png"
+        image = f"{LEVEL_IMAGES}/level-{level['slug']}.jpg"
         if not (root / image).is_file():
             raise OverviewError(f"The level `{level['slug']}` has no image: {image}.")
         out += [

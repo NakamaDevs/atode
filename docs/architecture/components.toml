@@ -140,8 +140,3 @@ chrome-extension = [
 atode-server = [
   "The link endpoint and the link store refuse a new link when the account is at its link limit ([#40](https://github.com/NakamaDevs/atode/issues/40)). The map does not show this.",
 ]
-
-# A note under the image of a level, by level slug.
-
-[image_notes]
-atode-server = "The pointer in the middle of the image is the mouse pointer of the capture. It is not a part of the map."

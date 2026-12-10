@@ -137,10 +137,10 @@ becomes an overview, in this order:
 - `docs/architecture/components.toml`: written by hand. It holds the source
   and date of the map, the file and one sentence for each component, and the
   known gaps between the map and the code for each level.
-- `docs/images/architecture/level-*.png`: the coordinator's captures of the
-  three levels, with at most 256 colors so that each file is under 300 KB.
-  The server image shows a mouse pointer in the middle of the level. A crop
-  cannot remove it, so it stays, and the README says so.
+- `docs/images/architecture/level-*.jpg`: the coordinator's captures of the
+  three levels, each under 300 KB. Since #52 they show the label of every
+  component: `scripts/celesketch-pin-labels.js` pinned the labels in the
+  viewer. The first captures were `.png` files with no labels.
 
 ### The generator
 

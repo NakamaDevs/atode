@@ -38,11 +38,15 @@ The web app in the dark color scheme, with the token of a new device (a placehol
 
 Select the image to open the [3D map](https://www.celesketch.com/p/e76zdv232fptivur7a2d2d6c61a6704e) in Celesketch. The viewer shows the
 name of a part only when the pointer is on it. So each level below has an
-image of the map and a flowchart with every name.
+image of the map with every name, and a flowchart.
+
+The level images are captures of the viewer. [`scripts/celesketch-pin-labels.js`](scripts/celesketch-pin-labels.js) moved the
+pointer across each level and pinned every label. Celesketch has no label for an
+exit to another level. We added those labels; each has the line "Link to the top level".
 
 The flowcharts come from `docs/architecture/celesketch-map.json`, revision 15 of the map,
 fetched on 2026-12-09. `mise run readme:overview` writes them again. The
-images are copies from the same day. They do not change when the map changes.
+level images are captures from 2026-12-10. They do not change when the map changes.
 [docs/architecture.md](docs/architecture.md) has sequence diagrams for a save,
 a sync, and a sign-in.
 
@@ -80,7 +84,7 @@ The code has more than the map shows:
 
 ### Chrome extension
 
-![The Chrome extension level of the map](docs/images/architecture/level-chrome-extension.png)
+![The Chrome extension level of the map](docs/images/architecture/level-chrome-extension.jpg)
 
 ```mermaid
 flowchart LR
@@ -127,7 +131,7 @@ The code has more than the map shows:
 
 ### Web app
 
-![The Web app level of the map](docs/images/architecture/level-web-app.png)
+![The Web app level of the map](docs/images/architecture/level-web-app.jpg)
 
 ```mermaid
 flowchart LR
@@ -152,9 +156,7 @@ flowchart LR
 
 ### Atode server
 
-![The Atode server level of the map](docs/images/architecture/level-atode-server.png)
-
-The pointer in the middle of the image is the mouse pointer of the capture. It is not a part of the map.
+![The Atode server level of the map](docs/images/architecture/level-atode-server.jpg)
 
 ```mermaid
 flowchart LR
