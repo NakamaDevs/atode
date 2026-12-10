@@ -210,6 +210,11 @@ void main() {
           await click(page, '$laptop [data-action="confirm"]');
           await page.waitForSelector('$laptop.revoked');
           expect(await page.$$('$laptop button'), isEmpty);
+          // GH47: "revoked" stands apart from the dates.
+          expect(
+            await text(page, '$laptop .text'),
+            matches(RegExp(r'last used \S+ · revoked$')),
+          );
           expect(await statusOf(second), HttpStatus.unauthorized);
 
           // M10-AC7: sign out clears the cookie and shows the sign-in view.

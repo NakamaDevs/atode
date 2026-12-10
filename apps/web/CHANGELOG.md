@@ -8,6 +8,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- A revoked device reads "last used never · revoked". Before, the page
+  joined the two texts as "neverrevoked" (#47).
+
 ## [0.1.1] - 2026-12-10
 
 ### Fixed

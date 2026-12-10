@@ -157,7 +157,11 @@ class _AppViewState extends State<AppView> {
           span(classes: 'dates', [
             Component.text('Added ${row.created} · last used ${row.lastUsed}'),
           ]),
-          if (row.revoked) span(classes: 'state', [Component.text('revoked')]),
+          // The separator keeps "revoked" apart from the dates (#47).
+          if (row.revoked) ...[
+            Component.text(' · '),
+            span(classes: 'state', [Component.text('revoked')]),
+          ],
         ]),
         if (!row.revoked)
           div(classes: 'actions', [
