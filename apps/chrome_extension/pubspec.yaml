@@ -1,6 +1,6 @@
 name: atode_chrome_extension
 description: The Atode Chrome extension (Manifest V3), written in Dart.
-version: 0.6.1
+version: 0.7.0
 publish_to: none
 resolution: workspace
 
