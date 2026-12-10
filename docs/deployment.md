@@ -37,13 +37,13 @@ Docker Compose (`deploy/compose.yaml`, project `atode`) runs two services:
 
 | Service | Image | Port |
 |---|---|---|
-| `server` | `atode-server:<release>`: the Dart AOT binary on `cgr.dev/chainguard/glibc-dynamic`, pinned by digest | `127.0.0.1:8080` on the VM |
+| `server` | `atode-server:<release>`: the Dart AOT binary on `cgr.dev/chainguard/glibc-dynamic`, pinned by digest | `127.0.0.1:8080` (API and web app) and `127.0.0.1:8090` (admin site) on the VM |
 | `postgres` | `cgr.dev/chainguard/postgres`, pinned by digest (PostgreSQL 19.0) | none, Compose network only |
 
-The server publishes its port on loopback only. The exe.dev proxy connects to
-the VM over loopback, so it still reaches the API, but nothing on the private
-network does. No Insights server and no Serverpod web server are
-configured.
+The server publishes its ports on loopback only. The exe.dev proxy connects
+to the VM over loopback, so it still reaches them, but nothing on the private
+network does. No Insights server is configured. The Serverpod web server runs
+the admin site on port 8090 (see [Admin site](#admin-site)).
 
 The same port also serves the web app (M10, `apps/web`) at `/` of the
 server URL. Sign-in in it works where GitHub sign-in works (see above).
@@ -80,6 +80,9 @@ Everything is under `/home/exedev/atode`:
   - `access.env`: the owner's GitHub id and login, and the allowlist (M8).
   - `github-oauth.env`: the OAuth App's client id and secret (M8). The owner
     writes it. Until it exists, sign-in answers 503.
+  - `github-admin-oauth.env`: the "Atode Admin" OAuth App's client id and
+    secret (#13). The owner writes it. Until it exists, the admin sign-in
+    answers 503.
   - `backups/`: the database backups.
 - The Postgres data is in the Docker volume `atode_pgdata`.
 
@@ -180,7 +183,10 @@ mise run e2e:link-quota:deployed  # build/evidence/link-quota-deployed-output.tx
   smoke link (`https://atode-smoke.example/<time>`) from the database after.
   It runs `ssh exe.dev share show atode-hdd`, writes the output to
   `build/evidence/share-show-output.txt`, and fails when a port other than
-  8080 is public, or when 8080 is not public (GH13-AC1, GH13-AC2).
+  8080 is public, or when 8080 is not public (GH13-AC1, GH13-AC2). It
+  checks that `https://atode-hdd.exe.xyz:8090/` with no exe.dev login gets
+  401 with `WWW-Authenticate: Basic realm="exe.dev"`, so the admin site is
+  behind the exe.dev login (GH13-AC3).
 - `mise run e2e:deployed` runs the M5 E2E against the deployed server. For the
   offline check, it stops and starts the `server` service, so the API is down
   for a few seconds. It deletes the links it saved
@@ -249,9 +255,8 @@ ssh atode-hdd.exe.xyz 'cd atode/current && docker compose up --detach --force-re
 A user who is not on the allowlist and has no account gets "not invited".
 The allowlist controls only who can create an account. When you remove an id,
 that user can still sign in, and the account and its tokens stay. To stop a
-user's API access now, revoke the user's clients in the database. The admin
-site ([#13](https://github.com/NakamaDevs/atode/issues/13)) adds a tool for
-this.
+user's API access now, revoke the user's clients on the
+[admin site](#admin-site).
 
 Do not rotate or revoke the "Migrated client" without care. The install check,
 `mise run smoke`, and `mise run e2e:deployed` all use the token in
@@ -289,6 +294,61 @@ ssh -t atode-hdd.exe.xyz 'umask 077 && stty -echo && cat >atode/shared/github-oa
 
 Then recreate the server container with the command above. The secret never
 goes into the repository, a chat, a log, or an issue.
+
+## Admin site
+
+Spec: [#13](specs/gh-13-admin-site.md). The admin site is
+`https://atode-hdd.exe.xyz:8090/`. Two locks guard it:
+
+1. exe.dev keeps port 8090 private, so only a user with access to the VM
+   passes the exe.dev login. `mise run smoke` checks this (GH13-AC1 to
+   AC3).
+2. The server has its own GitHub sign-in on that port, with the "Atode
+   Admin" OAuth App and the cookies `atode_admin_oauth` and
+   `atode_admin_session`. Only a GitHub id in `ATODE_ADMIN_GITHUB_IDS` (in
+   `shared/access.env`) that already has an account gets a session. The
+   admin sign-in never creates an account.
+
+An admin sees every account with its live links and devices, the devices of
+one account, and can revoke a device. A revoke stops the device's tokens at
+once, and the server log gets one line with the admin's login and the
+client id. The admin site never shows a token, a hash, or a link.
+
+`scripts/server-image.sh` compiles the admin app (`apps/admin`) into
+`/app/admin` in the image (`ATODE_ADMIN_DIR`, default `admin`). So it deploys
+and rolls back with the server.
+
+A bad entry in `ATODE_ADMIN_GITHUB_IDS` stops the server at start, and the
+message names the variable. With no value, every admin route answers 403.
+
+### Owner step: the Atode Admin OAuth App
+
+Creating the OAuth App is a GitHub settings change, so the owner does it, at
+<https://github.com/settings/applications/new>:
+
+- Application name: `Atode Admin`
+- Homepage URL: `https://atode-hdd.exe.xyz:8090/`
+- Authorization callback URL: `https://atode-hdd.exe.xyz:8090/auth/github/callback`
+- Device flow: off
+
+Then the owner generates a client secret and writes the two values to
+`/home/exedev/atode/shared/github-admin-oauth.env` on the VM:
+
+```sh
+SERVERPOD_PASSWORD_githubAdminClientId=<client id>
+SERVERPOD_PASSWORD_githubAdminClientSecret=<client secret>
+```
+
+This command creates the file with mode 600 and no terminal echo. Paste the
+two lines, then press Control-D:
+
+```sh
+ssh -t atode-hdd.exe.xyz 'umask 077 && stty -echo && cat >atode/shared/github-admin-oauth.env; stty echo'
+```
+
+Then add `ATODE_ADMIN_GITHUB_IDS=<GitHub id>` to `shared/access.env`
+(`gh api users/<login> --jq .id` prints the id), and recreate the server
+container with the command in [Accounts and sign-in](#accounts-and-sign-in).
 
 ## Disk space
 

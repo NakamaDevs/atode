@@ -1,6 +1,6 @@
 #!/bin/sh
 # Smoke-check the deployed Atode server (M7-AC9, M7-AC10, M8-AC20,
-# GH13-AC1, GH13-AC2).
+# GH13-AC1 to GH13-AC3).
 #
 # Calls the public API: `list` with no token, a wrong token, and an unknown
 # atode_ token must be refused (401); /auth/github/start must redirect to
@@ -166,6 +166,19 @@ if ssh exe.dev share show "$vm" >"$evidence/share-show-output.txt"; then
   fi
 else
   check no "ssh exe.dev share show $vm failed"
+fi
+
+# GH13-AC3: with no exe.dev login, the admin port answers with the exe.dev
+# login, not with the admin site. A request with Accept: */* gets 401 and a
+# Basic challenge for the realm "exe.dev".
+admin=$(curl --silent --show-error --max-time 10 --output /dev/null \
+  --dump-header "$work/admin-headers" --header 'Accept: */*' \
+  --write-out '%{http_code}' "https://$host:8090/" || true)
+if [ "$admin" = 401 ] && tr -d '\r' <"$work/admin-headers" |
+  grep -qi '^www-authenticate: basic realm="exe\.dev"'; then
+  check yes "the admin port asks for the exe.dev login ($admin)"
+else
+  check no "the admin port answered $admin without the exe.dev login"
 fi
 
 # Remove the smoke link. The pattern holds only the fixed smoke prefix.

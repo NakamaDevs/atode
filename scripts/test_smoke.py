@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TOKEN = "c" * 64
 
 FAKE_CURL = r"""#!/bin/sh
-out=/dev/null data= auth=none url=
+out=/dev/null data= auth=none url= accept=
 while [ $# -gt 0 ]; do
   case $1 in
     --output) out=$2; shift ;;
@@ -34,6 +34,7 @@ while [ $# -gt 0 ]; do
       case $h in
         *"Bearer $FAKE_TOKEN"*) auth=good ;;
         *Bearer*) [ "$auth" = good ] || auth=wrong ;;
+        Accept:*) accept=${h#Accept: } ;;
       esac
       shift ;;
   esac
@@ -46,6 +47,14 @@ case $url in
     printf '%s' "${FAKE_OLD_SIGNIN:-308 https://atode.nakamadevs.com/auth/github/start}"
     exit 0 ;;
   https://atode-hdd.exe.xyz/link) echo "curl old link" >>"$FAKE_LOG" ;;
+esac
+case $url in
+  https://atode-hdd.exe.xyz:8090/)
+    echo "curl admin accept=$accept" >>"$FAKE_LOG"
+    printf '' >"$out"
+    printf 'HTTP/1.1 %s\r\n%s\r\n' "${FAKE_ADMIN_CODE:-401}" "${FAKE_ADMIN_AUTH-www-authenticate: Basic realm=\"exe.dev\"}" >"$headers"
+    printf '%s' "${FAKE_ADMIN_CODE:-401}"
+    exit 0 ;;
 esac
 case $url in
   */)
@@ -180,6 +189,28 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         output = (self.evidence / "smoke-output.txt").read_text()
         self.assertIn("FAIL ssh exe.dev share show atode-hdd failed", output)
+
+    def test_GH13_AC3_the_admin_port_asks_for_the_exe_dev_login(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn(
+            "PASS the admin port asks for the exe.dev login (401)", output)
+        self.assertIn("curl admin accept=*/*", self.log.read_text())
+
+    def test_GH13_AC3_fails_when_the_admin_port_answers(self) -> None:
+        result = self.smoke(FAKE_ADMIN_CODE="200", FAKE_ADMIN_AUTH="")
+        self.assertEqual(result.returncode, 1)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn(
+            "FAIL the admin port answered 200 without the exe.dev login", output)
+
+    def test_GH13_AC3_fails_without_the_exe_dev_realm(self) -> None:
+        result = self.smoke(FAKE_ADMIN_AUTH="www-authenticate: Basic realm=\"other\"")
+        self.assertEqual(result.returncode, 1)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn(
+            "FAIL the admin port answered 401 without the exe.dev login", output)
 
     def test_GH31_AC11_checks_the_old_name_too(self) -> None:
         result = self.smoke()
