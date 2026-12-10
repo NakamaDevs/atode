@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-10
+
 ### Changed
 
 - The link store, the sync loop, the saver, and the sync settings are now in
