@@ -290,6 +290,15 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("FAIL authorize with an unknown client answered 302", result.stdout)
 
+    def test_GH53_AC36_a_rate_limited_run_does_not_fail_the_sign_in_checks(self) -> None:
+        result = self.smoke(FAKE_METADATA_CODE="429", FAKE_AUTHORIZE="429 ", FAKE_PASSKEY_CODE="429")
+        for line in (
+            "PASS the sign-in metadata is rate limited, so it is not checked (429)",
+            "PASS authorize is rate limited, so the refusal is not checked (429)",
+            "PASS a passkey sign-in with a made-up answer is refused (429)",
+        ):
+            self.assertIn(line, result.stdout)
+
     def test_GH53_AC36_fails_when_a_made_up_passkey_answer_signs_in(self) -> None:
         result = self.smoke(FAKE_PASSKEY_CODE="200")
         self.assertEqual(result.returncode, 1)
