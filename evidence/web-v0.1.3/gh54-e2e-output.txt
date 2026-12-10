@@ -1,0 +1,25 @@
+00:00 +0: loading scenarios/gh54_device_session_test.dart
+00:00 +0: (setUpAll)
+00:06 +0: the server alone GH54-AC43: rotation, and reuse detection signs the device out
+rotation: the old access token gets 401, the new one 200, and the device has 1 session row
+reuse: the second use of a refresh token got 401, deleted the session row, and revoked the device; its newest tokens get 401
+00:07 +1: the server alone GH54-AC43: the own token of the server is not traded
+own token: device.start answers TokenNotTraded, and the token still works
+00:07 +2: the CLI GH54-AC43: login trades the pasted token, a later command refreshes silently, and 30 idle days sign the profile out
+login: exit 0; the atode_ token row is gone and the device has a session row
+silent refresh: after the access token ran out, "atode sync" exits 0, the refresh hash changed, and there is still 1 row
+idle: after 30 days with no use, "atode whoami" exits 2 with "The server refused the token. Run "atode login"."; the device is not revoked
+00:08 +3: the CLI GH54-AC43: with ATODE_TOKEN there is no trade, and a revoke in the web app ends a device session at once
+ATODE_TOKEN: login and sync exit 0 and make no trade; the atode_ token row stays
+revoke: the web app call answers 200 and deletes the session row; the next "atode whoami" exits 2 with "The server refused the token. Run "atode login"."
+00:09 +4: the extension (setUpAll)
+00:09 +4: the extension GH54-AC44: an installed extension trades its stored token, a save trades a pasted token, the options page shows no token, and a sync after the access token ran out works
+extension migration: an extension with a stored atode_ token synced a saved page; the atode_ token row is gone and the device has a session row
+extension save: "Connected."; the refresh token is in chrome.storage.local and the access token only in chrome.storage.session
+options page: the token field is empty, the page says that the browser is signed in, and a save with the empty field keeps the sign-in
+extension silent refresh: after the access token ran out, a saved page reached the server, and the refresh hash changed
+00:15 +5: the extension (tearDownAll)
+00:16 +5: GH54-AC45: no output of this check holds a token
+no token: the outputs of the programs and the server log (168 lines) hold no token
+00:16 +6: (tearDownAll)
+00:16 +6: All tests passed!
