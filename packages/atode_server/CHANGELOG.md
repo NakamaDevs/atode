@@ -20,6 +20,13 @@ under the new version. See `docs/releasing.md`.
   in that list stops the server at start. Admin routes under `/admin/api/`
   answer 401 without an admin session. Until the owner writes
   `shared/github-admin-oauth.env`, the admin sign-in answers 503.
+- Admin JSON routes: `GET /admin/api/me`, `GET /admin/api/accounts` (login,
+  created time, live links, live clients; pages of 500 with a cursor),
+  `GET /admin/api/accounts/<id>/clients` (no token, hash, or link), and
+  `POST /admin/api/clients/<id>/revoke`. A revoke needs the admin
+  `Origin`, logs the admin's login and the client id, and is safe to
+  repeat. Every admin answer has the web app's security headers, and JSON
+  has `Cache-Control: no-store` (#13).
 
 ### Changed
 

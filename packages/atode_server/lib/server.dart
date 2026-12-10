@@ -65,6 +65,8 @@ Future<Serverpod> startServer(
   Map<String, String>? environment,
   GitHubSignInConfig Function(Uri publicOrigin)? signInConfig,
   GitHubSignInConfig Function(Uri adminOrigin)? adminSignInConfig,
+  int adminPageSize = adminPageSize,
+  void Function(String line)? adminLog,
   void Function(String message)? signInWarning,
   void Function(String line)? guardLog,
   void Function(String line)? quotaLog,
@@ -124,6 +126,8 @@ Future<Serverpod> startServer(
       },
       files: adminFiles,
       warn: signInWarning,
+      pageSize: adminPageSize,
+      log: adminLog,
     );
   }
 
