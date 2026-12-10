@@ -3,10 +3,12 @@
 Issue: [#39](https://github.com/NakamaDevs/atode/issues/39).
 Milestone: `CLI v1`. Release: `cli-v0.2.0`.
 
-Status: built, and in `cli-v0.2.0`. The owner answered the open questions
-on 2026-12-09 (see [Owner decisions](#owner-decisions)). The dry run and
-the real import on the owner's library (GH39-AC44, GH39-AC45) are owner
-steps and are not done.
+Status: [`cli-v0.2.0`](https://github.com/NakamaDevs/atode/releases/tag/cli-v0.2.0)
+is released (2026-12-10). Its evidence is in `evidence/cli-v0.2.0/`. The
+owner answered the open questions on 2026-12-09 (see
+[Owner decisions](#owner-decisions)). The dry run and the real import on
+the owner's library (GH39-AC44, GH39-AC45) are owner steps and are not
+done. See [Owner steps](#owner-steps).
 
 Sources: the research note
 [`docs/research/2026-12-08-goodlinks-export.md`](../research/2026-12-08-goodlinks-export.md)
@@ -96,6 +98,49 @@ The owner answered on 2026-12-09: "all recommended".
 - **`--restart` deletes the checkpoint under the lock, after `yes`.** An
   answer of "no" loses nothing.
 - **A mix of `429` and failures** has at most 10 tries for one batch.
+
+## Owner steps
+
+Do these on the Mac that has GoodLinks. GoodLinks must run, and Settings →
+API must be on. Do step 4 only after the production server has a link
+limit above the size of the library (`ATODE_MAX_LINKS_PER_ACCOUNT`, #40).
+
+1. Build and install the CLI from `main` (a release has no macOS binary,
+   #50):
+
+   ```sh
+   mise run cli:build
+   install -m 755 build/cli/atode-macos-arm64 ~/.local/bin/atode
+   atode --version
+   ```
+
+   The version must be `0.2.0`.
+
+2. Sign in with a token of the production account:
+
+   ```sh
+   atode login --token --server <production URL>
+   ```
+
+3. Count the library. This sends nothing (GH39-AC44):
+
+   ```sh
+   caffeinate -i atode import goodlinks --dry-run
+   ```
+
+   `read` must agree with the size of the library. If the run stops with
+   "goodlinks gave links of a second again" or "gave the same links for
+   another --offset", do not go on: the same-second query does not work as
+   the research note says, and the importer needs a change.
+
+4. Import (GH39-AC45). The command shows the server and the count of step
+   3, and waits for `yes`:
+
+   ```sh
+   caffeinate -i atode import goodlinks
+   ```
+
+   If it stops, run the same command again. Then run `atode sync`.
 
 ## Decisions
 
