@@ -103,6 +103,22 @@ void main() {
     expect(environment.values, isNot(contains('atode_e2e')));
   });
 
+  test('GH13: each local server gets its own free admin port', () async {
+    final harness = local();
+    final other = local();
+    await harness.setUp();
+    await other.setUp();
+    final environment = harness.localServerEnvironment();
+    expect(environment['SERVERPOD_WEB_SERVER_PORT'], '${harness.adminPort}');
+    expect(
+      environment['SERVERPOD_WEB_SERVER_PUBLIC_PORT'],
+      '${harness.adminPort}',
+    );
+    expect(harness.adminPort, isNot(harness.port));
+    expect(harness.adminPort, isNot(other.adminPort));
+    expect(harness.adminUrl, 'http://localhost:${harness.adminPort}/');
+  });
+
   test('GH37-AC2: serverEnvironment cannot change the database', () async {
     final harness = AtodeServerHarness(
       '/repo',

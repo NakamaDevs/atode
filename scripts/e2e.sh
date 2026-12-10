@@ -13,6 +13,7 @@ out=${ATODE_E2E_OUTPUT:-build/evidence/e2e-output.txt}
 chrome=${CHROME_EXECUTABLE:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 mise run extension:build
 mise run web:build
+mise run admin:build
 mise run server:db:up
 {
   echo "Atode E2E run"

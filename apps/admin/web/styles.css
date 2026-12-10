@@ -52,3 +52,4 @@ th { color: var(--muted); font-weight: 600; font-size: 0.9rem; }
 .number { text-align: right; padding-right: 1rem; }
 td.login { font-weight: 600; }
 .more { margin-top: 1rem; }
+.devices > .actions:first-child { margin-top: 1rem; }

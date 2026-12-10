@@ -189,12 +189,19 @@ final class AtodeServerHarness {
   String get token => deployed?.token ?? _localToken;
 
   late final int port;
+
+  /// The admin port of a local server (#13). Development mode names 8191,
+  /// so a fixed port would clash between runs.
+  late final int adminPort;
   Process? _process;
   bool _deployedStopped = false;
   final _log = StringBuffer();
 
   /// The server URL as the options page takes it.
   String get url => deployed?.url ?? 'http://localhost:$port/';
+
+  /// The admin site of a local server (#13).
+  String get adminUrl => 'http://localhost:$adminPort/';
 
   /// The server output so far, for a failure message.
   String get log => '$_log';
@@ -222,9 +229,13 @@ final class AtodeServerHarness {
     }
     final database = _database = runDatabaseName(_processId);
     await _docker(['createdb', database]);
+    // Both sockets stay open until both ports are known, so they differ.
     final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final admin = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     port = socket.port;
+    adminPort = admin.port;
     await socket.close();
+    await admin.close();
   }
 
   /// Starts the server and returns when `list` answers with the token.
@@ -256,6 +267,8 @@ final class AtodeServerHarness {
   Map<String, String> localServerEnvironment() => {
     'SERVERPOD_API_SERVER_PORT': '$port',
     'SERVERPOD_API_SERVER_PUBLIC_PORT': '$port',
+    'SERVERPOD_WEB_SERVER_PORT': '$adminPort',
+    'SERVERPOD_WEB_SERVER_PUBLIC_PORT': '$adminPort',
     'SERVERPOD_PASSWORD_atodeApiToken': token,
     // M8: the token becomes the "Migrated client" of this owner.
     'ATODE_OWNER_GITHUB_ID': '1',
