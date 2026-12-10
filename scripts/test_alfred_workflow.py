@@ -237,7 +237,7 @@ class ScriptTest(unittest.TestCase):
 
     def setUp(self) -> None:
         self.temp = Path(tempfile.mkdtemp(prefix="atode-alfred-"))
-        self.addCleanup(shutil.rmtree, self.temp)
+        self.addCleanup(self.remove_temp)
         self.bin = self.temp / "bin"
         self.bin.mkdir()
         self.cli = self.temp / "cli" / "atode"
@@ -251,6 +251,21 @@ class ScriptTest(unittest.TestCase):
         self.folder.mkdir()
         shutil.copy(SCRIPT, self.folder / "atode.sh")
         shutil.copy(APP / "front_tab.js", self.folder / "front_tab.js")
+
+    def remove_temp(self) -> None:
+        # A background sync that the script started can still write its
+        # line to the log. Try again until the folder is gone.
+        end = time.monotonic() + 15
+        while True:
+            try:
+                shutil.rmtree(self.temp)
+                return
+            except FileNotFoundError:
+                return
+            except OSError:
+                if time.monotonic() > end:
+                    raise
+                time.sleep(0.1)
 
     @staticmethod
     def write(path: Path, text: str) -> None:

@@ -45,13 +45,10 @@ test_search_with_no_cli_says_to_install_it (scripts.test_alfred_workflow.ScriptT
 test_the_cli_is_found_in_the_usual_folders (scripts.test_alfred_workflow.ScriptTest.test_the_cli_is_found_in_the_usual_folders) ... ok
 
 ----------------------------------------------------------------------
-Ran 44 tests in 7.725s
+Ran 44 tests in 8.244s
 
 OK
 
-$ # the same script tests in a Debian container, where /bin/sh is dash
-$ docker run --rm ... python:3.13-slim python3 -m unittest scripts.test_alfred_workflow.ScriptTest
-----------------------------------------------------------------------
-Ran 30 tests in 0.371s
-
-OK
+$ # the same file in a Debian container, where /bin/sh is dash, 10 runs
+$ docker run --rm --cpus 1 -v "$PWD":/repo:ro -w /repo python:3.13-slim python3 -m unittest scripts/test_alfred_workflow.py
+Ran 44 tests: OK, 10 of 10 runs (2 skipped: plutil and osacompile are macOS tools)
