@@ -55,7 +55,7 @@ printf 'Authorization: Bearer %s\n' "$unknown" >"$work/unknown"
 printf 'X-Atode-Smoke: 1\n' >"$work/none"
 
 # A refusal is 401, or 429 once the M9 failure limit of the client IP is
-# reached: six smoke runs in 10 minutes reach it (M9-AC24).
+# reached: four smoke runs in 10 minutes reach it (M9-AC24).
 refused() { [ "$1" = 401 ] || [ "$1" = 429 ]; }
 
 call() { # call <header file> <json body>; prints the HTTP code, body in $work/body
@@ -114,6 +114,9 @@ meta=$(curl --silent --show-error --max-time 10 --output "$work/body" \
 if [ "$meta" = 200 ] && grep -q "\"issuer\":\"$url\"" "$work/body" &&
   grep -q "\"token_endpoint\":\"$url/oauth/token\"" "$work/body"; then
   check yes "the sign-in metadata names $url as the issuer ($meta)"
+elif [ "$meta" = 429 ]; then
+  # The M9 failure limit of this IP answers before the server looks.
+  check yes "the sign-in metadata is rate limited, so it is not checked ($meta)"
 else
   check no "the sign-in metadata answered $meta, or names another issuer"
 fi
@@ -122,6 +125,8 @@ authorize=$(curl --silent --show-error --max-time 10 --output /dev/null \
   "$url/oauth/authorize?response_type=code&client_id=atode-smoke-unknown&redirect_uri=http%3A%2F%2F127.0.0.1%3A9%2Fcallback&state=smoke-state-0123456789&code_challenge=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&code_challenge_method=S256" || true)
 if [ "$authorize" = "400 " ]; then
   check yes "authorize with an unknown client is refused with no redirect (400)"
+elif [ "$authorize" = "429 " ]; then
+  check yes "authorize is rate limited, so the refusal is not checked (429)"
 else
   check no "authorize with an unknown client answered ${authorize%% *}, not 400 with no redirect"
 fi

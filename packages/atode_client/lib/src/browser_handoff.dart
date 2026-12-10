@@ -192,7 +192,13 @@ final class HandoffRequest {
   /// first: an answer that is not for this request says nothing true.
   String readRedirect(Uri returned) {
     final expected = Uri.parse(redirectUri);
-    final query = returned.queryParameters;
+    final Map<String, String> query;
+    try {
+      query = returned.queryParameters;
+    } on Object {
+      // A query that is not valid text is not an answer of the server.
+      throw const HandoffException(HandoffFailure.failed);
+    }
     if (returned.scheme != expected.scheme ||
         returned.host != expected.host ||
         returned.port != expected.port ||

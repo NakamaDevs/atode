@@ -26,6 +26,9 @@ final class SignInCommands {
 
   /// The pending request, in `chrome.storage.session`: Chrome can stop
   /// the worker while the sign-in window is open.
+  /// How long sign-out waits for the server.
+  static const revokeTimeout = Duration(seconds: 10);
+
   static const pendingEntry = 'atode.signin.pending.v1';
 
   /// A random name of this installation, in `chrome.storage.local`. With
@@ -165,7 +168,12 @@ final class SignInCommands {
   Future<void> signedOut(SyncSettings old) async {
     await local.remove(accountKey);
     if (DeviceCredential(token: old.token).rotates) {
-      await revokeDevice(old.serverUrl, old.token, post);
+      // A server that does not answer must not hold the options page.
+      await revokeDevice(
+        old.serverUrl,
+        old.token,
+        post,
+      ).timeout(revokeTimeout, onTimeout: () => false);
     }
   }
 

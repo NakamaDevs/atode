@@ -115,7 +115,7 @@ extension _ImportGoodLinks on _Run {
       throw const _Failure(
         ExitCodes.signIn,
         'not_signed_in',
-        'Not signed in. Run "atode login --token" (or "atode login") and '
+        'Not signed in. Run "atode login" and '
             'then the import again.',
       );
     }
@@ -409,7 +409,7 @@ extension _ImportGoodLinks on _Run {
         SinkUnauthorized() => (
           ExitCodes.signIn,
           'token_refused',
-          'The server refused the token. Run "atode login --token", and '
+          'The server refused the token. Run "atode login", and '
               'then the same command to go on.',
         ),
         SinkRateLimited() => (

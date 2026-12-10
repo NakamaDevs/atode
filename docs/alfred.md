@@ -40,11 +40,14 @@ The CLI checks the token with the server and stores it in the macOS
 Keychain, under the profile `alfred`. The workflow has its own token, so
 you can revoke it in the web app and the terminal stays signed in.
 
-`atode-logout` deletes the token from the Keychain. The token still works
-until you revoke its client in the web app.
+`atode-logout` ends the sign-in of the workflow on the server and deletes
+it from the Keychain. When the server does not answer, the sign-in still
+works until you revoke its device in the web app.
 
-GitHub sign-in in the browser is not in this version
-([#27](https://github.com/NakamaDevs/atode/issues/27)).
+Sign-in in the browser is not in this version of the workflow. The server
+already knows the client `atode-alfred`
+([client-sign-in.md](client-sign-in.md)); the workflow change is part of
+[#28](https://github.com/NakamaDevs/atode/issues/28).
 
 ## Use
 

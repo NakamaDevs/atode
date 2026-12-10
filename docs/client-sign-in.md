@@ -82,8 +82,16 @@ GET <server>/oauth/authorize
 
 A request with an unknown client or a redirect URI that does not match
 gets `400` and a page. The server never redirects to a URI that it does
-not trust. A request lives 10 minutes. One address can have 5 open
-requests.
+not trust. When the redirect URI is good and another parameter is not, the
+server redirects with `error=invalid_request` or
+`error=unsupported_response_type`. A request lives 10 minutes. One address
+can have 5 open requests; the next one gets `429` with `Retry-After`. A new
+request of the same browser ends its earlier one. Open the URL as a page:
+a request with a `Sec-Fetch-Dest` header that is not `document` gets `400`.
+
+Use the address that the server has now. A client with an old address
+(`https://atode-hdd.exe.xyz/`) follows a redirect to the new host, and the
+answer then names the new host in `iss`. Your check in step 3 refuses it.
 
 ### 2. The person signs in
 
@@ -104,7 +112,7 @@ Check all three before the exchange:
 2. `iss` is the origin of the server that you opened
    ([RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)).
 3. There is no `error`. `access_denied` means that the person selected
-   "Deny" or is not invited.
+   "Deny" or is not invited. Any other error is a defect in the client.
 
 On any failure, store nothing.
 
@@ -198,8 +206,9 @@ Bind the literal address `127.0.0.1`, not `localhost` and not `0.0.0.0`.
 options page calls `chrome.identity.launchWebAuthFlow` with the authorize
 URL. Chrome opens a window on the server, and gives the redirect back when
 the window reaches `https://<id>.chromiumapp.org/oauth`. The window is a
-page of the server, so a passkey works there. A passkey does not work in
-an extension page: its origin is not the server's
+page of the server, so a passkey works there. The build does not ask for a
+passkey in an extension page. That path works, but it needs a host
+permission and the extension origin on the origin list of the server
 ([spike record](research/2026-12-10-passkey-spike.md)).
 
 The extension has no host permission, so it calls `/oauth/token` and
@@ -219,7 +228,7 @@ client yet: #22 builds it, with the two phone steps of the spike.
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /auth/passkey/options` | `{"purpose":"sign-in"}` | `challenge`, `rpId`, `timeout`, `userVerification` |
+| `POST /auth/passkey/options` | `{"purpose":"sign-in"}`, with `"handoff":true` on the sign-in page of a hand-off | `challenge`, `rpId`, `timeout`, `userVerification` |
 | `POST /auth/passkey/options` | `{"purpose":"register"}` with `invite` and `displayName`, or `recoveryCode`, or a web session | the creation options |
 | `POST /auth/passkey/register` | `clientDataJSON`, `attestationObject`, `label` | `ok`, `newAccount`, and a `recoveryCode` one time |
 | `POST /auth/passkey/sign-in` | `id`, `clientDataJSON`, `authenticatorData`, `signature`, `userHandle` | `ok`, and the web session cookie or a hand-off `redirect` |

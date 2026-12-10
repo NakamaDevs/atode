@@ -50,7 +50,7 @@ final class LocalLinkPort implements LinkPort {
   String refOf(Link link) => linkRef(link);
 
   String get _signInAgain =>
-      'Run "atode login --token --profile ${service.profile}" in a '
+      'Run "atode login --profile ${service.profile}" in a '
       'terminal, then try again.';
 
   /// Gets the changes of other devices when the last sync is older than

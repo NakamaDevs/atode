@@ -280,10 +280,18 @@ Future<Response> _route(
     if (!_ownOrigin(pod, request)) {
       return _json(HttpStatus.forbidden, {'error': 'bad_origin'});
     }
-    final invite = await Passkeys(session)
+    final result = await Passkeys(session)
         .cancelInvite(UuidValue.withValidation(cancel[1]!));
-    if (invite == null) {
+    if (result == null) {
       return _json(HttpStatus.notFound, {'error': 'not_found'});
+    }
+    final invite = result.invite;
+    if (!result.canceled) {
+      // Used or canceled before: nothing changed, so the log says nothing.
+      return _json(HttpStatus.conflict, {
+        'error': 'not_open',
+        'invite': _invite(invite, DateTime.now().toUtc()),
+      });
     }
     log('Admin ${admin.githubLogin} canceled invite ${invite.id!.uuid}');
     return _json(HttpStatus.ok, {

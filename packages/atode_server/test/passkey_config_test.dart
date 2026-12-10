@@ -71,6 +71,54 @@ void main() {
     });
   });
 
+  group('GH53-AC10 the check at start', () {
+    final real = Uri.parse('https://atode.example');
+    final androidOrigin = 'android:apk-key-hash:${'A' * 43}';
+
+    test('the public origin is a good entry when the origin is known', () {
+      checkPasskeySettings({
+        passkeyOriginsVariable: 'https://atode.example,$androidOrigin',
+        passkeyRpIdVariable: 'atode.example',
+      }, publicOrigin: real);
+    });
+
+    test('a wrong relying party ID and another web origin stop the start '
+        'when the origin is known', () {
+      expect(
+        () => checkPasskeySettings({
+          passkeyRpIdVariable: 'other.example',
+        }, publicOrigin: real),
+        throwsStateError,
+      );
+      expect(
+        () => checkPasskeySettings({
+          passkeyOriginsVariable: 'https://other.example',
+        }, publicOrigin: real),
+        throwsStateError,
+      );
+    });
+
+    test('with no origin yet, a web origin waits and a bad entry of '
+        'another form stops the start', () {
+      checkPasskeySettings({
+        passkeyOriginsVariable: 'https://atode.example,$androidOrigin',
+        passkeyRpIdVariable: 'atode.example',
+      }, publicOrigin: null);
+      expect(
+        () => checkPasskeySettings({
+          passkeyOriginsVariable: 'android:apk-key-hash:short',
+        }, publicOrigin: null),
+        throwsStateError,
+      );
+      expect(
+        () => checkPasskeySettings({
+          iosAppIdsVariable: 'not an app id',
+        }, publicOrigin: null),
+        throwsStateError,
+      );
+    });
+  });
+
   group('GH53-AC18 the app files', () {
     test('are absent with no app', () {
       final config = read(const {});

@@ -79,6 +79,9 @@ class _AppViewState extends State<AppView> {
         attributes: {'data-test': 'notice', 'role': 'status'},
         [Component.text(_c.notice!)],
       ),
+    // The code shows in every phase: the server made it, and a failed
+    // load after it must not lose it (GH53-AC17).
+    if (_c.shownRecoveryCode != null) _recoveryPanel(),
     ...switch (_c.phase) {
       Phase.loading => [
         p([Component.text('Loading…')]),
@@ -87,7 +90,6 @@ class _AppViewState extends State<AppView> {
       Phase.invite => [_invite()],
       Phase.recover => [_recover()],
       Phase.signedIn => [
-        if (_c.shownRecoveryCode != null) _recoveryPanel(),
         if (_c.shownToken != null) _tokenPanel(),
         if (_c.passkeysOffered) _passkeys(),
         _clients(),

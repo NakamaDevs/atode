@@ -298,6 +298,24 @@ void main() {
       );
     });
 
+    test('a save with an empty token keeps the account and the '
+        'device', () async {
+      backend
+        ..stored = SyncSettings.parse(
+          serverUrl: 'https://atode.example/',
+          token: token,
+        )
+        ..replies['account'] = {'name': 'Ada', 'label': 'Chrome on macOS'};
+      await controller.start();
+      await controller.save('https://atode.example/', '');
+      expect(controller.state.account, 'Ada');
+      expect(controller.state.device, 'Chrome on macOS');
+      // A failed check keeps them too.
+      backend.reply = {'error': 'no'};
+      await controller.save('https://atode.example/', '');
+      expect(controller.state.account, 'Ada');
+    });
+
     test('a pasted token has no account name', () async {
       backend
         ..stored = SyncSettings.parse(

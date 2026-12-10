@@ -93,11 +93,13 @@ Future<Serverpod> startServer(
     runMode: pod.runMode,
     publicOrigin: Uri.parse('http://localhost'),
   );
-  // The passkey settings and the extension IDs too (GH53-AC10, AC19). The
-  // real origin is known at the first request.
-  readPasskeyConfig(
-    {...env}..remove(passkeyRpIdVariable),
-    publicOrigin: Uri.parse('http://localhost'),
+  // The passkey settings and the extension IDs too (GH53-AC10, AC19).
+  // A test server learns its port at start, so it has no origin yet.
+  checkPasskeySettings(
+    env,
+    publicOrigin: pod.config.apiServer.publicPort == 0
+        ? null
+        : publicOrigin(pod),
   );
   final registry = ClientRegistry.fromEnvironment(env);
   pod.server.addMiddleware(

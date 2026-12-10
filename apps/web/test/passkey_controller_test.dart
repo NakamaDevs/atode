@@ -8,10 +8,12 @@ final _id1 = UuidValue.fromString('00000000-0000-4000-8000-000000000001');
 
 class FakeAccount implements AccountApi {
   bool signedIn = false;
+  Object? meError;
   List<ClientInfo> clients = [];
 
   @override
   Future<String> me() async {
+    if (meError != null) throw meError!;
     if (!signedIn) throw const SessionEnded();
     return 'Ada';
   }
@@ -231,6 +233,15 @@ void main() {
       expect(controller.phase, Phase.signedIn);
       expect(controller.shownRecoveryCode, 'CODE-0');
       expect(addresses.last, '/');
+    });
+
+    test('keeps the new code when the load after it fails', () async {
+      await controller.start(path: '/recover');
+      account.meError = StateError('no network');
+      await controller.recover('aaaaa-bbbbb-ccccc-ddddd');
+      // The old code is used up. The view shows the new one in each phase.
+      expect(controller.shownRecoveryCode, 'CODE-0');
+      expect(controller.notice, isNotNull);
     });
 
     test('needs a code', () async {

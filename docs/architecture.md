@@ -3,7 +3,7 @@
 Atode has two clients and one server. The Chrome extension saves links and
 syncs them. The web app shows the newest links and manages the clients of an
 account. The server stores the links in Postgres and signs people in with
-GitHub.
+a passkey, or with GitHub as a second way.
 
 [![The Atode architecture map](images/architecture-map.png)](https://www.celesketch.com/p/e76zdv232fptivur7a2d2d6c61a6704e)
 
@@ -68,7 +68,8 @@ Code: `apps/chrome_extension/web/background.dart`,
 ## Sync links
 
 The extension pushes its changes first, then pulls the changes from other
-clients. A sync needs a server URL and a token in the extension options.
+clients. A sync needs a server URL and a sign-in in the extension options:
+"Sign in" through the browser, or a pasted token.
 
 ```mermaid
 sequenceDiagram
@@ -111,6 +112,20 @@ Code: `packages/atode_local/lib/src/link_syncer.dart`,
 `packages/atode_server/lib/src/guard/request_guard.dart`,
 `packages/atode_server/lib/src/links/link_endpoint.dart`,
 `packages/atode_server/lib/src/links/postgres_link_store.dart`.
+
+## Sign in with a passkey, and client sign-in
+
+A passkey is the first way to sign in ([#53](specs/gh-53-client-sign-in.md)).
+The server checks each WebAuthn answer with its own code
+(`packages/atode_server/lib/src/passkeys/`). A new person gets an account
+with an invite link from the admin site. [passkeys.md](passkeys.md) is the
+guide for people.
+
+The extension and the CLI open the sign-in page of the server in a browser
+and get a one-time code back, with PKCE. They trade the code for a device
+session (`packages/atode_server/lib/src/handoff/`).
+[client-sign-in.md](client-sign-in.md) is the guide for client authors. The
+map does not draw these parts yet.
 
 ## Sign in with GitHub
 

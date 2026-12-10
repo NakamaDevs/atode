@@ -116,7 +116,7 @@ flowchart LR
 ```
 
 - **Popup** (`apps/chrome_extension/lib/src/popup_view.dart`): The view of the toolbar popup. With `popup_controller.dart`, it saves the tab, lists the links, and shows the sync status.
-- **Options page** (`apps/chrome_extension/lib/src/options_view.dart`): The options page: the server URL and the API token.
+- **Options page** (`apps/chrome_extension/lib/src/options_view.dart`): The options page: the server URL, "Sign in", and the API token.
 - **Worker commands** (`apps/chrome_extension/lib/src/worker_commands.dart`): Handles the messages that the popup and the options page send to the service worker.
 - **Link saver** (`packages/atode_local/lib/src/link_saver.dart`): Turns a URL and a title into a saved link. In the extension, `tab_saver.dart` calls it for a tab or a context-menu click and shows the badge.
 - **Link syncer** (`packages/atode_local/lib/src/link_syncer.dart`): Sends the local changes to the server and pulls the changes of other clients.

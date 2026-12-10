@@ -39,7 +39,7 @@ void main() {
           isA<PortNotReadyException>().having(
             (error) => error.message,
             'message',
-            'Atode is not signed in. Run "atode login --token --profile '
+            'Atode is not signed in. Run "atode login --profile '
                 'mcp" in a terminal, then try again.',
           ),
         ),
@@ -183,8 +183,8 @@ void main() {
         isA<PortNotReadyException>().having(
           (error) => error.message,
           'message',
-          'The server refused the token of Atode. Run "atode login --token '
-              '--profile mcp" in a terminal, then try again.',
+          'The server refused the token of Atode. Run "atode login --profile '
+              'mcp" in a terminal, then try again.',
         ),
       );
       await expectLater(port.refresh(), refused);

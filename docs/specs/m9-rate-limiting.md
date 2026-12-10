@@ -331,7 +331,8 @@ Proof: the log lines in the `mise run e2e:rate-limit:deployed` output.
 **M9-AC24.** Given the deployed checks ran, when the owner's token calls
 `list` from the Mac, then the call works. `mise run smoke` and
 `mise run e2e:deployed` pass after M9. Smoke accepts `429` for its refused
-calls, because six smoke runs in 10 minutes reach the failure limit.
+calls, because four smoke runs in 10 minutes reach the failure limit
+(six before GH-53 added one refused call to a run).
 Proof: smoke and deployed E2E output in the release notes.
 
 ## Out of scope

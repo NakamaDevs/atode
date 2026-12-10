@@ -78,6 +78,16 @@ have the link that `save_link` saved. `tool/claude_code_mcp_check.dart` does
 the same with the real Claude Code; it is a manual check, because it uses the
 Claude account of the person. See [the MCP guide](../docs/mcp.md).
 
+The sign-in check (`scenarios/gh53_sign_in_test.dart`, GH53-AC33, GH53-AC34,
+and GH34-AC18) uses the virtual authenticator of Chrome, so no passkey
+prompt shows on a screen. A new person opens an invite from the admin site,
+makes a passkey, and signs in. The extension signs in through its sign-in
+window, with the passkey and with the stub GitHub, and sign-out revokes the
+device. The `atode` CLI signs in with `login --no-browser`; this part runs
+on macOS only, with the login Keychain under a profile name of its own. The
+accounts are synthetic. No screenshot holds an invite link, a recovery
+code, or a token.
+
 The device session check (`scenarios/gh54_device_session_test.dart`,
 GH54-AC43 to AC45) makes its own devices and synthetic tokens, and gives the
 server only their hashes. It shows the trade of a pasted token, the

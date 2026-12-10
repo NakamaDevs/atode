@@ -456,6 +456,13 @@ without the M11 clock and `changeSeq` columns, so every save fails, and its
 reports `success`. To go back below `server-v0.3.0`, restore the
 `before-<release>.dump` of the M11 install.
 
+The same applies below `server-v0.9.0` (GH-53), with smaller effects. Its
+migration only adds tables and optional columns, so an older release reads
+and saves as before. The older release does not have that migration, so
+its log has "Failed to apply database migrations" at each start. That line
+is expected then. An account that has only a passkey cannot sign in to the
+web app on the older release, and its device sessions keep working.
+
 ## Rate limits and bot blocks
 
 Spec: [M9](specs/m9-rate-limiting.md). Issue:

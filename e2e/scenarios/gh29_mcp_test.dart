@@ -227,7 +227,7 @@ void main() {
     final text = (result.content.single as TextContent).text;
     expect(
       text,
-      'Atode is not signed in. Run "atode login --token --profile $profile" '
+      'Atode is not signed in. Run "atode login --profile $profile" '
       'in a terminal, then try again.',
     );
     print('tool error before the sign-in: $text');

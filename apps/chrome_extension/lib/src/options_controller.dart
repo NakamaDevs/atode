@@ -217,11 +217,16 @@ final class OptionsController {
       _set(_with(serverUrl, token, error.message));
       return;
     }
+    // The name stays only while the stored sign-in stays.
+    final account = keep ? state.account : null;
+    final device = keep ? state.device : null;
     _set(
       OptionsState(
         serverUrl: serverUrl,
         token: token,
         signedIn: state.signedIn,
+        account: state.account,
+        device: state.device,
         busy: true,
       ),
     );
@@ -243,8 +248,8 @@ final class OptionsController {
           serverUrl: url,
           signedIn: true,
           notice: notice,
-          account: keep ? state.account : null,
-          device: keep ? state.device : null,
+          account: account,
+          device: device,
         ),
       );
     } else {

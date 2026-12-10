@@ -9,9 +9,8 @@ import 'server_check.dart';
 final class SettingsCommands {
   SettingsCommands(this.store, this.check, {this.onChanged, this.onClear});
 
-  /// Called with the stored settings before [clear] removes them, to sign
-  /// the device out on the server (GH53-AC32). An error in it does not
-  /// stop the clear.
+  /// Called with the settings that [clear] removed, to sign the device out
+  /// on the server (GH53-AC32). An error in it changes nothing.
   final Future<void> Function(SyncSettings settings)? onClear;
 
   final SyncSettingsStore store;
@@ -56,15 +55,17 @@ final class SettingsCommands {
   /// Removes the settings, which turns sync off.
   Future<Map<String, Object?>> clear() async {
     final old = await store.read();
+    // The settings go first: the worker can stop while the server does
+    // not answer, and the sign-in must not stay then.
+    await store.clear();
+    onChanged?.call(null);
     if (old != null) {
       try {
         await onClear?.call(old);
       } on Object {
-        // The settings go in both cases.
+        // The settings are gone in both cases.
       }
     }
-    await store.clear();
-    onChanged?.call(null);
     return {'ok': true};
   }
 }

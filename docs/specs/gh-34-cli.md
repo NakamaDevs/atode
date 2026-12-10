@@ -111,9 +111,11 @@ vault. The CLI prints the address when the browser does not open, and with
 with a fake listener (`test/sign_in/browser_sign_in_test.dart`), and the
 E2E of GH34-AC18.
 
-**GH34-AC4.** Given a callback with a wrong `state`, a wrong `iss`, a
+**GH34-AC4.** Given a callback with the right `state` and a wrong `iss`, a
 missing code, or an `error` parameter, then the CLI stores nothing, exits
-with code 2, and prints the reason. A callback on any path other than
+with code 2, and prints the reason. A callback with a wrong `state` or
+none gets `400`, stores nothing, and the CLI keeps waiting: any page or
+program on the computer can send one. A callback on any path other than
 `/callback` gets `404` and the CLI keeps waiting. After 5 minutes with no
 callback, it stops the listener and exits with code 2. Proof: unit test.
 The wait uses a timer of 5 minutes; the test sets a short one.

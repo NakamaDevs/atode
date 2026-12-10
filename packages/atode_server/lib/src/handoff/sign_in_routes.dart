@@ -207,11 +207,16 @@ final class _Routes {
     final attestation = _bytes(body?['attestationObject']);
     final label = body?['label'];
     if (clientData == null || attestation == null) return _badRequest();
+    // A challenge that a web session got needs that session now too.
+    final sessionAccount = readCookie(request, sessionCookie) == null
+        ? null
+        : await _sessionAccount(session, request);
     return _counted(() async {
       final result = await _passkeys(session).register(
         clientDataJson: clientData,
         attestationObject: attestation,
         label: label is String ? label : null,
+        sessionAccountId: sessionAccount,
       );
       final cookies = <String>[];
       if (result.signIn) {
@@ -361,8 +366,24 @@ final class _Routes {
         ),
       );
     }
-    final pending = await _handoff(session)
-        .begin(authorize, address: currentGuardRequest()?.client.key ?? 'none');
+    // Only a page load starts a request. An image or a script of another
+    // site must not use up the requests of this address (GH53-AC29).
+    final destination = request.headers['sec-fetch-dest']?.firstOrNull;
+    if (destination != null && destination != 'document') {
+      return _page(
+        errorPage(
+          'This sign-in link is not valid.',
+          'Start the sign-in again from the Atode client.',
+        ),
+        status: HttpStatus.badRequest,
+      );
+    }
+    final pending = await _handoff(session).begin(
+      authorize,
+      address: currentGuardRequest()?.client.key ?? 'none',
+      // A new request of this browser replaces its earlier one.
+      replaces: readCookie(request, handoffCookie),
+    );
     if (pending == null) return tooManyFailures();
     return _page(
       signInPage(

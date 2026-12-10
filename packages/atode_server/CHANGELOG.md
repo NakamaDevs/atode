@@ -43,8 +43,8 @@ under the new version. See `docs/releasing.md`.
   `ATODE_ANDROID_APPS`. Each answers 404 while its variable is empty.
 - The settings `ATODE_PASSKEY_RP_ID`, `ATODE_PASSKEY_ORIGINS`, and
   `ATODE_EXTENSION_IDS`. A bad entry stops the server at start.
-- The daily cleanup deletes ended sign-in challenges, hand-off requests,
-  and invites after one day.
+- The daily cleanup deletes sign-in challenges after one hour, and ended
+  hand-off requests and invites after one day.
 - `/oauth/token` and `/oauth/revoke` answer with
   `Access-Control-Allow-Origin: *`, so the extension can read the answer.
   The routes use no cookie.

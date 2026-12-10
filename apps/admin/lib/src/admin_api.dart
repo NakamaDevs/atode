@@ -171,7 +171,12 @@ class HttpAdminApi implements AdminApi, InviteApi {
 
   @override
   Future<Invite> cancelInvite(String id) async {
-    final body = await _call('POST', '/admin/api/invites/$id/cancel');
+    final answer = await _send('POST', '/admin/api/invites/$id/cancel');
+    // 409: the invite was used or canceled before. The answer holds it as
+    // it is now.
+    final body = answer.status == 409
+        ? jsonDecode(answer.body) as Map<String, Object?>
+        : _read(answer);
     return _inviteOf(body['invite']! as Map<String, Object?>);
   }
 

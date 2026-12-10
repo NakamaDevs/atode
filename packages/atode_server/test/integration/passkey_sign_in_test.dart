@@ -107,9 +107,11 @@ void main() {
     List<Cookie> cookies = const [],
     String? from,
     bool sendOrigin = true,
+    Map<String, String> headers = const {},
   }) async {
     final request = await http.openUrl(method, server.resolve(pathAndQuery));
     request.followRedirects = false;
+    headers.forEach(request.headers.set);
     request.cookies.addAll([for (final c in cookies) Cookie(c.name, c.value)]);
     if (method == 'POST' && sendOrigin) {
       request.headers.set('origin', from ?? origin());
@@ -1063,7 +1065,7 @@ void main() {
     await withSession((s) async {
       await s.db.unsafeExecute(
         'UPDATE auth_challenge SET "createdAt" = '
-        '"createdAt" - interval \'25 hours\'',
+        '"createdAt" - interval \'61 minutes\'',
       );
       await s.db.unsafeExecute(
         'UPDATE authorization_request SET "createdAt" = '
@@ -1083,6 +1085,439 @@ void main() {
       expect(await PasskeyRow.db.count(s), 1);
     });
     expect((await signIn(made.key)).status, HttpStatus.ok);
+  });
+
+  group('single use and limits', () {
+    /// The options of a sign-in, and the body that answers them.
+    Future<Map<String, Object?>> signInBody(
+      SoftAuthenticator key, {
+      Cookie? handoff,
+      List<int>? userHandle,
+      bool sendHandle = true,
+    }) async {
+      final options = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'sign-in', if (handoff != null) 'handoff': true},
+        cookies: [?handoff],
+      );
+      expect(options.status, HttpStatus.ok, reason: options.body);
+      final answer = key.get(jsonOf(options)['challenge']! as String);
+      return {
+        'id': base64UrlNoPad(key.credentialId),
+        'clientDataJSON': base64UrlNoPad(answer.clientDataJson),
+        'authenticatorData': base64UrlNoPad(answer.authenticatorData),
+        'signature': base64UrlNoPad(answer.signature),
+        if (sendHandle)
+          'userHandle': base64UrlNoPad(userHandle ?? key.userHandle),
+      };
+    }
+
+    /// The options of a registration with [grant], and the body that
+    /// answers them with [key].
+    Future<Map<String, Object?>> registerBody(
+      SoftAuthenticator key,
+      Map<String, Object?> grant, {
+      List<Cookie> cookies = const [],
+      List<int>? credentialId,
+    }) async {
+      final options = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'register', ...grant},
+        cookies: cookies,
+      );
+      expect(options.status, HttpStatus.ok, reason: options.body);
+      final json = jsonOf(options);
+      final made = key.create(
+        json['challenge']! as String,
+        userHandle: base64UrlBytes(
+          (json['user']! as Map<String, Object?>)['id']! as String,
+        )!,
+        credentialId: credentialId,
+      );
+      return {
+        'clientDataJSON': base64UrlNoPad(made.clientDataJson),
+        'attestationObject': base64UrlNoPad(made.attestationObject),
+      };
+    }
+
+    test('GH53-AC11 two registrations that hold a challenge of one invite '
+        'make one account', () async {
+      final code = await invite();
+      final grant = {'invite': code, 'displayName': 'Ada'};
+      final first = await registerBody(device(), grant);
+      final second = await registerBody(device(seed: 2), grant);
+      final won = await send('POST', '/auth/passkey/register', json: first);
+      final lost = await send('POST', '/auth/passkey/register', json: second);
+      expect(won.status, HttpStatus.ok, reason: won.body);
+      expect(lost.status, HttpStatus.forbidden);
+      expect(jsonOf(lost), {'error': 'invite_invalid'});
+      expect(await withSession(AccountRow.db.count), 1);
+      expect(await withSession(PasskeyRow.db.count), 1);
+    });
+
+    test('GH53-AC17 two registrations that hold a challenge of one '
+        'recovery code add one passkey', () async {
+      final made = await newAccount();
+      final grant = {'recoveryCode': made.recoveryCode};
+      final first = await registerBody(device(seed: 2), grant);
+      final second = await registerBody(device(seed: 3), grant);
+      final won = await send('POST', '/auth/passkey/register', json: first);
+      final lost = await send('POST', '/auth/passkey/register', json: second);
+      expect(won.status, HttpStatus.ok, reason: won.body);
+      expect(lost.status, HttpStatus.forbidden);
+      expect(jsonOf(lost), {'error': 'recovery_invalid'});
+      expect(await withSession(PasskeyRow.db.count), 2);
+    });
+
+    test('GH53-AC9 a registration uses up its challenge', () async {
+      await newAccount();
+      expect(await withSession(AuthChallengeRow.db.count), 0);
+    });
+
+    test('GH53-AC9 a sign-in answer works one time', () async {
+      final made = await newAccount();
+      final body = await signInBody(made.key);
+      final first = await send('POST', '/auth/passkey/sign-in', json: body);
+      final again = await send('POST', '/auth/passkey/sign-in', json: body);
+      expect(first.status, HttpStatus.ok, reason: first.body);
+      expect(again.status, HttpStatus.forbidden);
+      expect(jsonOf(again), {'error': 'refused'});
+      expect(cookie(again, sessionCookie), isNull);
+    });
+
+    test('GH53-AC9 a challenge older than 5 minutes is refused', () async {
+      final made = await newAccount();
+      final body = await signInBody(made.key);
+      await withSession(
+        (s) => s.db.unsafeExecute(
+          'UPDATE auth_challenge SET "createdAt" = '
+          '"createdAt" - interval \'301 seconds\'',
+        ),
+      );
+      final reply = await send('POST', '/auth/passkey/sign-in', json: body);
+      expect(reply.status, HttpStatus.forbidden);
+      expect(cookie(reply, sessionCookie), isNull);
+    });
+
+    test('GH53-AC9 a challenge for registration does not sign in', () async {
+      final made = await newAccount();
+      final options = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'register'},
+        cookies: [made.session],
+      );
+      expect(options.status, HttpStatus.ok, reason: options.body);
+      final answer = made.key.get(jsonOf(options)['challenge']! as String);
+      final reply = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: {
+          'id': base64UrlNoPad(made.key.credentialId),
+          'clientDataJSON': base64UrlNoPad(answer.clientDataJson),
+          'authenticatorData': base64UrlNoPad(answer.authenticatorData),
+          'signature': base64UrlNoPad(answer.signature),
+          'userHandle': base64UrlNoPad(made.key.userHandle),
+        },
+      );
+      expect(reply.status, HttpStatus.forbidden);
+      expect(cookie(reply, sessionCookie), isNull);
+    });
+
+    test('GH53-AC7 a passkey with the user handle of another account, or '
+        'with none, is refused', () async {
+      final ada = await newAccount();
+      final bob = await newAccount(seed: 2, name: 'Bob');
+      final other = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: await signInBody(ada.key, userHandle: bob.key.userHandle),
+      );
+      expect(other.status, HttpStatus.forbidden);
+      expect(jsonOf(other), {'error': 'refused'});
+      expect(cookie(other, sessionCookie), isNull);
+      final none = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: await signInBody(ada.key, sendHandle: false),
+      );
+      expect(none.status, HttpStatus.forbidden);
+      expect(cookie(none, sessionCookie), isNull);
+    });
+
+    test('GH53-AC6 a credential ID in use is refused, and the invite '
+        'stays', () async {
+      final made = await newAccount();
+      final body = await registerBody(device(seed: 2), {
+        'invite': await invite(),
+        'displayName': 'Bob',
+      }, credentialId: made.key.credentialId);
+      final reply = await send('POST', '/auth/passkey/register', json: body);
+      expect(reply.status, HttpStatus.forbidden);
+      expect(await withSession(AccountRow.db.count), 1);
+      expect(await withSession(PasskeyRow.db.count), 1);
+      await withSession((s) async {
+        final open = await InviteRow.db.find(
+          s,
+          where: (t) => t.usedAt.equals(null),
+        );
+        expect(open, hasLength(1));
+      });
+    });
+
+    test('GH53-AC8 the counter is stored, and a counter that does not '
+        'grow is refused with one warning that names the passkey', () async {
+      final made = await newAccount();
+      made.key.signCount = 5;
+      final first = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: await signInBody(made.key),
+      );
+      expect(first.status, HttpStatus.ok, reason: first.body);
+      final row = await withSession((s) async {
+        return (await PasskeyRow.db.find(s)).single;
+      });
+      expect(row.signCount, 5);
+      warnings.clear();
+      made.key.signCount = 5;
+      final again = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: await signInBody(made.key),
+      );
+      expect(again.status, HttpStatus.forbidden);
+      expect(
+        warnings.where((line) => line.contains(row.id!.uuid)),
+        hasLength(1),
+      );
+    });
+
+    test('GH53-AC15 a challenge of a web session needs that session at '
+        'the registration too', () async {
+      final made = await newAccount();
+      final body = await registerBody(
+        device(seed: 2),
+        {},
+        cookies: [made.session],
+      );
+      // No cookie: the challenge alone adds no passkey.
+      final bare = await send('POST', '/auth/passkey/register', json: body);
+      expect(bare.status, HttpStatus.forbidden);
+
+      final ended = await registerBody(
+        device(seed: 3),
+        {},
+        cookies: [made.session],
+      );
+      await withSession((s) => s.db.unsafeExecute('DELETE FROM web_session'));
+      final late = await send(
+        'POST',
+        '/auth/passkey/register',
+        json: ended,
+        cookies: [made.session],
+      );
+      expect(late.status, HttpStatus.forbidden);
+      expect(await withSession(PasskeyRow.db.count), 1);
+    });
+
+    test('GH53-AC24 a passkey answer for a request that was denied gives '
+        'no code', () async {
+      final made = await newAccount();
+      final page = await authorize();
+      final flow = cookie(page, handoffCookie)!;
+      final body = await signInBody(made.key, handoff: flow);
+      final deny = await send(
+        'POST',
+        '/oauth/consent',
+        json: {'allow': false},
+        cookies: [flow],
+      );
+      expect(deny.status, HttpStatus.ok, reason: deny.body);
+      final reply = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: body,
+        cookies: [flow],
+      );
+      expect(reply.status, HttpStatus.badRequest);
+      expect(jsonOf(reply), {'error': 'no_request'});
+      await withSession((s) async {
+        final row = (await AuthorizationRequestRow.db.find(s)).single;
+        expect(row.codeHash, isNull);
+      });
+    });
+
+    test('GH53-AC24 one request gives one code', () async {
+      final made = await newAccount();
+      final page = await authorize();
+      final flow = cookie(page, handoffCookie)!;
+      final first = await signInBody(made.key, handoff: flow);
+      final second = await signInBody(made.key, handoff: flow);
+      final won = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: first,
+        cookies: [flow],
+      );
+      final lost = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: second,
+        cookies: [flow],
+      );
+      expect(won.status, HttpStatus.ok, reason: won.body);
+      expect(lost.status, HttpStatus.badRequest);
+      expect(jsonOf(lost).containsKey('redirect'), isFalse);
+    });
+
+    test('GH53-AC26 a replay of an older code does not end a later sign-in '
+        'of the same installation', () async {
+      final made = await newAccount();
+      Future<({String code, String access})> once() async {
+        final redirect = await handoffRedirect(
+          made.key,
+          installationId: 'i' * 16,
+        );
+        final code = redirect.queryParameters['code']!;
+        final reply = await token(code);
+        return (code: code, access: jsonOf(reply)['access_token']! as String);
+      }
+
+      final first = await once();
+      final second = await once();
+      expect(await withSession(ClientRow.db.count), 1);
+      final replay = await token(first.code);
+      expect(replay.status, HttpStatus.badRequest);
+      expect(await ownerOf(second.access), isNotNull);
+      // A replay of the newest code still revokes (GH53-AC26).
+      await token(second.code);
+      expect(await ownerOf(second.access), isNull);
+    });
+
+    test('GH53-AC27 another installation ID, and none, make a new client, '
+        'and an ID of another account stays apart', () async {
+      final ada = await newAccount();
+      final bob = await newAccount(seed: 2, name: 'Bob');
+      Future<String> once(SoftAuthenticator key, String? id) async {
+        final redirect = await handoffRedirect(key, installationId: id);
+        final reply = await token(redirect.queryParameters['code']!);
+        return jsonOf(reply)['access_token']! as String;
+      }
+
+      final first = await once(ada.key, 'a' * 16);
+      final second = await once(ada.key, 'b' * 16);
+      final none = await once(ada.key, null);
+      final other = await once(bob.key, 'a' * 16);
+      expect(await withSession(ClientRow.db.count), 4);
+      for (final access in [first, second, none, other]) {
+        expect(await ownerOf(access), isNotNull);
+      }
+    });
+
+    test('GH53-AC28 revoke takes an access token, and keeps a token that '
+        'is not of a device session', () async {
+      final made = await newAccount();
+      final code = (await handoffRedirect(made.key)).queryParameters['code']!;
+      final access = jsonOf(await token(code))['access_token']! as String;
+      final reply = await send(
+        'POST',
+        '/oauth/revoke',
+        sendOrigin: false,
+        form: {'token': access},
+      );
+      expect(reply.status, HttpStatus.ok);
+      expect(await ownerOf(access), isNull);
+    });
+
+    test('GH53-AC29 a new request of the same browser replaces its earlier '
+        'one, and only a page load starts a request', () async {
+      Cookie? flow;
+      for (var i = 0; i < 8; i++) {
+        final page = await send(
+          'GET',
+          Uri(
+            path: '/oauth/authorize',
+            queryParameters: {
+              'client_id': 'atode-chrome-extension',
+              'redirect_uri': extensionRedirect,
+              'state': 'state-1',
+              'response_type': 'code',
+              'code_challenge': challengeOf(verifier),
+              'code_challenge_method': 'S256',
+            },
+          ).toString(),
+          cookies: [?flow],
+          headers: {'sec-fetch-dest': i.isEven ? 'document' : 'image'},
+        );
+        if (i.isEven) {
+          expect(page.status, HttpStatus.ok, reason: page.body);
+          flow = cookie(page, handoffCookie);
+        } else {
+          expect(page.status, HttpStatus.badRequest);
+          expect(cookie(page, handoffCookie), isNull);
+        }
+      }
+      await withSession((s) async {
+        final rows = await AuthorizationRequestRow.db.find(s);
+        expect(rows, hasLength(4));
+        expect(rows.where((row) => row.closedAt == null), hasLength(1));
+      });
+    });
+
+    test('GH53-AC5 the registration options ask for a discoverable '
+        'passkey with user verification, and name the passkeys of the '
+        'account', () async {
+      final made = await newAccount();
+      final options = jsonOf(
+        await send(
+          'POST',
+          '/auth/passkey/options',
+          json: {'purpose': 'register'},
+          cookies: [made.session],
+        ),
+      );
+      expect((options['rp']! as Map)['id'], 'localhost');
+      expect(base64UrlBytes(options['challenge']! as String), hasLength(32));
+      expect(options['attestation'], 'none');
+      final selection = options['authenticatorSelection']! as Map;
+      expect(selection['residentKey'], 'required');
+      expect(selection['userVerification'], 'required');
+      expect([
+        for (final p in options['pubKeyCredParams']! as List) (p as Map)['alg'],
+      ], containsAll([-7, -257]));
+      expect(
+        [
+          for (final c in options['excludeCredentials']! as List)
+            (c as Map)['id'],
+        ],
+        [base64UrlNoPad(made.key.credentialId)],
+      );
+    });
+
+    test('GH53-AC21 the page shows for a browser with a web session too, '
+        'and gives no code', () async {
+      final made = await newAccount();
+      final page = await send(
+        'GET',
+        Uri(
+          path: '/oauth/authorize',
+          queryParameters: {
+            'client_id': 'atode-chrome-extension',
+            'redirect_uri': extensionRedirect,
+            'state': 'state-1',
+            'response_type': 'code',
+            'code_challenge': challengeOf(verifier),
+            'code_challenge_method': 'S256',
+          },
+        ).toString(),
+        cookies: [made.session],
+      );
+      expect(page.status, HttpStatus.ok);
+      expect(page.location, isNull);
+    });
   });
 
   group('GitHub link', () {

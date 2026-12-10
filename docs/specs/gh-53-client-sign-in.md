@@ -422,7 +422,8 @@ Proof: integration.
 page shows the link one time. The database has only the SHA-256 of the
 code. The list shows the note, the created time, the end time (7 days),
 and the state, and never the code. The admin can cancel an unused invite.
-Proof: integration on the admin port.
+A cancel of a used or canceled invite gets `409`, changes nothing, and
+writes no log line. Proof: integration on the admin port.
 
 **GH53-AC13. An invite for an existing account.** Given the admin site and
 an account, when the admin makes a recovery invite for that account, then
@@ -520,8 +521,9 @@ works. Proof: integration with a fake clock.
 
 **GH53-AC26. A code works one time.** Given a code that was exchanged,
 when it is posted again, then the post fails with `invalid_grant`, and the
-server revokes the device that the first exchange made. Proof:
-integration.
+server revokes the device that the first exchange made. When that device
+signed in again after it (the same installation ID), the replay of the
+older code revokes nothing. Proof: integration.
 
 **GH53-AC27. One device, one row.** Given a client with installation ID X,
 when the same installation signs in again, then the server reuses the
@@ -538,6 +540,9 @@ the next call of that device fails at once. Proof: integration.
 wrong recovery or invite codes from one address, when they pass the M9
 failure limit, then the next request gets 429 with `Retry-After`. Given 5
 live pending requests from one address, then a sixth authorize gets 429.
+A new authorize of a browser ends the earlier request of that browser. An
+authorize that is not a page load (`Sec-Fetch-Dest` is not `document`)
+gets 400 and makes no request, so another site cannot use up the limit.
 Proof: integration with a fake clock.
 
 **GH53-AC30. Nothing secret is stored or logged.** Given a full sign-up,
@@ -826,7 +831,7 @@ Changes: `account` gets `userHandle` (unique) and `displayName`.
 `githubUserId` stays, and stays optional. `client` gets `kind`,
 `installationId`, and `method` (`passkey`, `github`, `token`, later
 `apple`, `google`, `password`). A cleanup step deletes old challenges,
-requests, and used invites after one day, in the same job as #54.
+requests, and used invites after one day, in the same job as #54. A challenge goes after one hour.
 
 Hashes: codes and challenges have 256 random bits, so one SHA-256 is
 enough, as for M8 tokens. The recovery code has 100 bits, so SHA-256 is
@@ -1028,6 +1033,11 @@ of each release.
   `Access-Control-Allow-Origin: *`. The extension has no host permission
   and must read the answer. The routes use no cookie.
 - **A made-up passkey answer** gets 403, and the smoke check accepts it.
+- **The passkey routes give no device session to an app.** The route table
+  says that `POST /auth/passkey/sign-in` gives an app a device session.
+  The build gives the web session cookie or a hand-off redirect only. The
+  app path comes with #22. The table also has no row for
+  `GET /oauth/consent`, the consent page of the GitHub path.
 - **The CLI** got `atode login --no-browser`. It prints the address and
   opens nothing. The E2E uses it, so no test opens a browser of the person.
 - **`atode logout`** revokes a device session on the server. The first text
@@ -1038,6 +1048,44 @@ of each release.
   which the admin site already uses.
 - **Tests first.** Most tests were written together with the code, not
   before it. The spike and the WebAuthn check had their tests first.
+
+### What the local review changed
+
+Six local reviews read the branch before the push. They found no defect of
+priority 0 or 1. These fixes came from them, each with a test:
+
+- A challenge that a web session got works only while that session lives.
+  The registration reads the session cookie again (GH53-AC15).
+- The pending-request limit: see GH53-AC29. The replay rule: see
+  GH53-AC26. The cancel answer: see GH53-AC12.
+- The start check of the passkey settings uses the real public origin when
+  the configuration has it. Before, a correct `ATODE_PASSKEY_ORIGINS` with
+  the public origin stopped the start, and a wrong relying party ID
+  passed the start and failed each request (GH53-AC10).
+- The cleanup deletes a challenge after one hour, not one day.
+- `atode login` keeps waiting after a callback with a wrong `state`: a
+  page or a program on the computer can send one. It starts the wait
+  before it opens the browser, and gives the opener 15 seconds.
+- The extension clears its settings before it calls `/oauth/revoke`, and
+  waits 10 seconds for that call at most.
+- The web app shows a new recovery code in every phase of the page.
+- New tests for rules that had none: two registrations with one invite
+  or one recovery code, a replayed sign-in answer, the 5-minute limit,
+  the purpose of a challenge, a user handle of another account, a
+  credential ID in use, the stored counter, and one code for one request.
+
+Known and not changed:
+
+- A client that still has the old server address
+  (`https://atode-hdd.exe.xyz/`) cannot sign in through the browser. The
+  old host redirects to the new one, and the answer then names the new
+  host as the issuer. The client refuses it. Set the new address first.
+  The token sign-in on the old address still works (#31).
+- When the person cancels at GitHub inside a hand-off window, the window
+  shows the web app with "sign-in failed". The client gets no redirect
+  and stops at its own time limit.
+- The 5 client IDs are in two lists: the server registry and
+  `HandoffClients` in `atode_client`. No test compares them.
 
 ### Not built
 

@@ -464,9 +464,13 @@ void main() {
         cookie: cookie,
         from: origin(),
       );
-      // A second cancel changes nothing.
-      expect(again.status, HttpStatus.ok);
+      // A second cancel changes nothing, and writes no log line.
+      expect(again.status, HttpStatus.conflict);
       expect(((again.json! as Map)['invite'] as Map)['state'], 'canceled');
+      expect(
+        adminLines.where((line) => line.contains('canceled invite')),
+        hasLength(1),
+      );
       final unknown = await send(
         'POST',
         '/admin/api/invites/${const Uuid().v4()}/cancel',

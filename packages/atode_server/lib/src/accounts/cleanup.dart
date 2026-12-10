@@ -76,8 +76,10 @@ Future<CleanupCount> cleanUp(Session session, {DateTime? now}) async {
       'UPDATE client c SET "revokedAt" = @now WHERE c."seedHash" IS NULL '
       'AND c."revokedAt" IS NULL AND $hasLink AND $noCredential',
     );
-    // The rows of ended sign-ins (GH-53): challenges, hand-off requests,
-    // and invites that are a day past their use or their end.
+    // The rows of ended sign-ins (GH-53): hand-off requests and invites
+    // that are a day past their use or their end. A challenge works for 10
+    // minutes at most, and a call without a sign-in makes one, so it goes
+    // after one hour.
     final dayAgo = time.subtract(const Duration(days: 1));
     Future<int> old(String sql) => session.db.unsafeExecute(
       sql,
@@ -85,7 +87,13 @@ Future<CleanupCount> cleanUp(Session session, {DateTime? now}) async {
       transaction: transaction,
     );
     final signIn =
-        await old('DELETE FROM auth_challenge WHERE "createdAt" <= @day') +
+        await session.db.unsafeExecute(
+          'DELETE FROM auth_challenge WHERE "createdAt" <= @hour',
+          parameters: QueryParameters.named({
+            'hour': time.subtract(const Duration(hours: 1)),
+          }),
+          transaction: transaction,
+        ) +
         await old(
           'DELETE FROM authorization_request WHERE "createdAt" <= @day',
         ) +

@@ -84,7 +84,8 @@ not a token, and trades the code with the server
 
 When the browser does not open, the command prints the address. Open it in
 a browser on the same computer. `atode login --no-browser` prints the
-address and opens nothing.
+address and opens nothing. It does not go with `--token`, `ATODE_TOKEN`, or
+`--json`: the command then ends with exit code 1.
 
 `--server <url>` selects another server. The URL must start with
 `https://`; plain `http://` works only for a server on the same computer.
@@ -140,8 +141,8 @@ to the server for 30 days is signed out; run `atode login` again.
 
 Each refresh token works one time. If somebody copies it and uses it, the
 second use, yours or theirs, signs the device out on the server, and the
-copy is of no use. Then `atode` says that the server refused the token. Make
-a new token in the web app and sign in again. A restored backup of the
+copy is of no use. Then `atode` says that the server refused the token. Run
+`atode login` again. A restored backup of the
 Keychain has the same effect.
 
 A profile from a version before 0.5.0 holds the pasted token. Its next
@@ -156,9 +157,11 @@ A sign-in also makes the next sync get every link again, because the
 token can belong to another account. Links that the profile already has
 stay in the local copy; use another profile for another account.
 
-`atode logout` deletes the tokens from the store. The device session on the
-server ends after 30 days with no use, or when you revoke the client in the
-web app. `atode whoami` shows the server of the profile and checks that the
+`atode logout` ends the device session on the server and deletes the tokens
+from the store. Two cases are different. With `ATODE_TOKEN`, the command
+ends nothing on the server. When the server does not answer, the command
+still deletes the tokens, and the device session ends after 30 days with no
+use, or when you revoke the device in the web app. `atode whoami` shows the server of the profile and checks that the
 server accepts the profile.
 
 ### No keyring
@@ -241,7 +244,7 @@ Conditions:
 
 - A Mac with GoodLinks for macOS 4.1 or later. GoodLinks must run, and
   Settings → API must be on.
-- `atode login --token` is done for the profile.
+- `atode login` is done for the profile.
 - The link limit of the account is above the size of the library. The
   default limit of a server is 250,000 links.
 
@@ -411,7 +414,7 @@ A link:
 | `sync` | `sync` |
 | `login`, `whoami` | `serverUrl`, `profile`, `vault` |
 | `import` | `source`, `dryRun`, `end`, `resumed`, `pages`, `read`, `new`, `alreadyStored` (or `toSend` and `duplicateUrls` in a dry run), `skipped`, `suspectDates`, `retries`, `serverCalls`, `warnings`, and `skippedIds` with `--show-skipped` |
-| `logout` | `profile`, `deleted` |
+| `logout` | `profile`, `deleted`, `revoked` |
 | `--version` | `version` (no `command`) |
 
 `sync` is `null` when the profile is not signed in or nothing changed.
@@ -452,8 +455,8 @@ Future<void> main() async {
 - `AtodeService` saves, lists, searches, changes, and syncs.
 - `TokenVault` is an interface. An app with its own secure storage gives
   its own vault to `AtodeService`.
-- `SignIn` is the seam for sign-in. `PastedTokenSignIn` is the one way
-  today.
+- `SignIn` is the seam for sign-in. `BrowserSignIn` opens the sign-in page
+  of the server, and `PastedTokenSignIn` takes a token.
 - `runAtode` runs a command line and returns the exit code.
 
 `lib/src/sync/` is pure Dart. It moves to the shared package of

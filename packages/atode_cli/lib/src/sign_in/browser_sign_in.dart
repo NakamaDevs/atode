@@ -49,6 +49,7 @@ final class BrowserSignIn implements SignIn {
     this.installationId,
     this.note,
     this.timeout = browserSignInTimeout,
+    this.openTimeout = const Duration(seconds: 15),
     this.random,
   });
 
@@ -73,6 +74,9 @@ final class BrowserSignIn implements SignIn {
   final void Function(String line)? note;
 
   final Duration timeout;
+
+  /// How long the opener may take. After it, the CLI prints the address.
+  final Duration openTimeout;
   final Random? random;
 
   @override
@@ -97,6 +101,12 @@ final class BrowserSignIn implements SignIn {
       );
       // The URL holds the state and the challenge, and no secret that
       // works alone. The person can open it by hand.
+      // The wait starts before the browser opens: an opener can stay in
+      // the foreground while the browser runs, and the redirect must get
+      // its answer then too.
+      final waiting = _code(listener, request);
+      // The error of a wait that this method leaves early has no reader.
+      unawaited(waiting.then<void>((_) {}, onError: (Object _) {}));
       final open = openUrl;
       if (open == null) {
         note?.call(
@@ -105,16 +115,28 @@ final class BrowserSignIn implements SignIn {
         );
       } else {
         note?.call('Opening the browser to sign in on $serverUrl');
+        var opened = true;
         try {
-          await open('${request.authorizeUrl}');
+          await open('${request.authorizeUrl}').timeout(openTimeout);
         } on Object {
-          note?.call(
+          opened = false;
+        }
+        if (!opened) {
+          final say = note;
+          if (say == null) {
+            // Nobody can read the address, so the wait has no use.
+            throw const SignInException(
+              'Sign-in failed: the browser did not open. Run '
+              '"atode login --no-browser".',
+            );
+          }
+          say(
             'The browser did not open. Open this address:\n'
             '${request.authorizeUrl}',
           );
         }
       }
-      final code = await _code(listener, request);
+      final code = await waiting;
       try {
         final result = await request.exchange(code, post);
         return SignedIn(serverUrl: serverUrl, credential: result.credential);
@@ -156,16 +178,50 @@ final class BrowserSignIn implements SignIn {
       }
     }
 
-    subscription = listener.requests.listen((incoming) async {
-      if (incoming.uri.path != '/callback' || answered) {
-        await answer(incoming, 404, 'Not found.');
-        return;
-      }
-      answered = true;
-      try {
-        final code = request.readRedirect(
-          Uri.parse(request.redirectUri).replace(query: incoming.uri.query),
-        );
+    subscription = listener.requests.listen(
+      (incoming) async {
+        if (incoming.uri.path != '/callback' || answered) {
+          await answer(incoming, 404, 'Not found.');
+          return;
+        }
+        // A request with another state is not the answer of this sign-in:
+        // a page or a program on this computer can send one. The wait
+        // goes on.
+        String? state;
+        try {
+          state = incoming.uri.queryParameters['state'];
+        } on Object {
+          // A query that is not valid text.
+        }
+        if (state == null || !_sameText(state, request.state)) {
+          await answer(incoming, 400, 'Atode: this is not the sign-in.');
+          return;
+        }
+        answered = true;
+        final String code;
+        try {
+          code = request.readRedirect(
+            Uri.parse(request.redirectUri).replace(query: incoming.uri.query),
+          );
+        } on Object catch (error) {
+          // Also a query that is not valid text: it is not an answer of
+          // the server.
+          await answer(
+            incoming,
+            400,
+            'Atode: the sign-in did not work. Go back to the terminal.',
+          );
+          if (!done.isCompleted) {
+            done.completeError(
+              _failure(
+                error is HandoffException
+                    ? error
+                    : const HandoffException(HandoffFailure.failed),
+              ),
+            );
+          }
+          return;
+        }
         await answer(
           incoming,
           200,
@@ -173,19 +229,29 @@ final class BrowserSignIn implements SignIn {
           'this window.',
         );
         if (!done.isCompleted) done.complete(code);
-      } on HandoffException catch (error) {
-        await answer(
-          incoming,
-          400,
-          'Atode: the sign-in did not work. Go back to the terminal.',
+      },
+      // The listener closed before an answer came.
+      onDone: () {
+        if (done.isCompleted) return;
+        done.completeError(
+          const SignInException('Sign-in stopped before the browser answered.'),
         );
-        if (!done.isCompleted) done.completeError(_failure(error));
-      }
-    });
+      },
+    );
     return done.future.whenComplete(() async {
       timer.cancel();
       await subscription.cancel();
     });
+  }
+
+  /// Compares in a time that does not depend on where the texts differ.
+  static bool _sameText(String a, String b) {
+    if (a.length != b.length) return false;
+    var difference = 0;
+    for (var i = 0; i < a.length; i++) {
+      difference |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return difference == 0;
   }
 
   SignInException _failure(HandoffException error) => switch (error.failure) {
@@ -194,7 +260,8 @@ final class BrowserSignIn implements SignIn {
     ),
     HandoffFailure.failed => const SignInException(
       'Sign-in failed: the answer of the browser was not valid. Run '
-      '"atode login" again.',
+      '"atode login" again. If the address of the server changed, give the '
+      'new one with --server.',
     ),
     HandoffFailure.network => const SignInException(
       'Sign-in failed: could not reach the server.',

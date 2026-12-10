@@ -6,6 +6,28 @@ import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('GH53-AC25 a redirect with a query that is not valid text is not '
+      'an answer', () {
+    final request = HandoffRequest.create(
+      serverUrl: 'https://atode.example/',
+      clientId: HandoffClients.cli,
+      redirectUri: 'http://127.0.0.1:49152/callback',
+      label: 'x',
+    );
+    expect(
+      () => request.readRedirect(
+        Uri.parse('http://127.0.0.1:49152/callback?state=%ff'),
+      ),
+      throwsA(
+        isA<HandoffException>().having(
+          (e) => e.failure,
+          'failure',
+          HandoffFailure.failed,
+        ),
+      ),
+    );
+  });
+
   const redirect = 'http://127.0.0.1:49152/callback';
   const issuer = 'https://atode.example';
 

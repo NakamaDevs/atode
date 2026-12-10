@@ -24,7 +24,7 @@ your computer, is not ready. It is
    On a computer with no browser, make a device in the Atode web app and
    paste its token: `atode login --token --profile mcp`.
 
-4. Add the server to your assistant. For Claude Code:
+3. Add the server to your assistant. For Claude Code:
 
    ```sh
    claude mcp add atode -- atode mcp serve
@@ -42,9 +42,6 @@ The Atode desktop app (#30) has a switch for the MCP server. The switch is
 the field `mcp_enabled` in the settings of the profile. When it is `false`,
 `atode mcp serve` stops at once with exit code 1 and a message on standard
 error. A missing field means on.
-
-Sign-in in the browser, with no token to copy, waits for
-[#27](https://github.com/NakamaDevs/atode/issues/27).
 
 ## Tools
 

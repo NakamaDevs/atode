@@ -124,15 +124,32 @@ class Handoff {
   ///
   /// Returns null when the address has [maxPendingRequests] requests that
   /// still wait (GH53-AC29).
+  ///
+  /// [replaces] is the cookie of an earlier request of the same browser.
+  /// That request ends, so a person who starts again does not reach the
+  /// limit.
   Future<PendingRequest?> begin(
     AuthorizeRequest request, {
     required String address,
+    String? replaces,
     DateTime? now,
   }) async {
     final time = now ?? DateTime.now().toUtc();
     final addressHash = hashToken('address:$address');
     final cookie = _randomText();
     return _session.db.transaction((transaction) async {
+      if (replaces != null && replaces.isNotEmpty) {
+        await _session.db.unsafeExecute(
+          'UPDATE authorization_request SET "closedAt" = @now '
+          'WHERE "cookieHash" = @cookie AND "closedAt" IS NULL '
+          'AND "codeHash" IS NULL',
+          parameters: QueryParameters.named({
+            'now': time,
+            'cookie': hashToken(replaces),
+          }),
+          transaction: transaction,
+        );
+      }
       final pending = await AuthorizationRequestRow.db.count(
         _session,
         where: (t) =>
@@ -369,6 +386,14 @@ class Handoff {
         _session,
         random: _random,
       ).issue(client.id!, now: time, transaction: transaction);
+      // An installation that signs in again keeps its client. An older
+      // code of it must not end this new sign-in when someone replays it.
+      await _session.db.unsafeExecute(
+        'UPDATE authorization_request SET "issuedClientId" = NULL '
+        'WHERE "issuedClientId" = @client::uuid',
+        parameters: QueryParameters.named({'client': client.id!.uuid}),
+        transaction: transaction,
+      );
       await AuthorizationRequestRow.db.updateRow(
         _session,
         row.copyWith(closedAt: time, issuedClientId: client.id),

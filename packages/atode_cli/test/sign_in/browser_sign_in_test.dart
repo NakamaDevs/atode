@@ -156,15 +156,75 @@ void main() {
     expect((await result).credential.token, refresh);
   });
 
-  test('GH34-AC4: a wrong state stores nothing', () async {
+  test('GH34-AC4: a wrong state stores nothing, and the CLI keeps '
+      'waiting', () async {
+    final (result, authorize) = await start();
+    final wrong = FakeRequest(
+      callback(authorize, {'code': 'c', 'state': 'other'}),
+    );
+    final none = FakeRequest('/callback');
+    // A query that is not valid text.
+    final broken = FakeRequest('/callback?state=%ff');
+    listener.controller
+      ..add(wrong)
+      ..add(none)
+      ..add(broken);
+    await pumpEventQueue();
+    expect([wrong.status, none.status, broken.status], [400, 400, 400]);
+    expect(posts, isEmpty);
+    expect(listener.closed, isFalse);
+    listener.controller.add(FakeRequest(callback(authorize, {'code': 'c'})));
+    expect((await result).credential.token, refresh);
+  });
+
+  test('GH34-AC4: the right state with another issuer stores '
+      'nothing', () async {
     final (result, authorize) = await start();
     final request = FakeRequest(
-      callback(authorize, {'code': 'c', 'state': 'other'}),
+      callback(authorize, {'code': 'c', 'iss': 'https://other.example'}),
     );
     listener.controller.add(request);
     await expectLater(result, refused('not valid'));
     expect(request.status, 400);
     expect(posts, isEmpty);
+    expect(listener.closed, isTrue);
+  });
+
+  test('GH34-AC3: an opener that does not return does not stop the '
+      'sign-in', () async {
+    final never = Completer<void>();
+    final method = BrowserSignIn(
+      listen: () async => listener,
+      openUrl: (url) {
+        opened.add(url);
+        return never.future;
+      },
+      post: (url, form) async => answer,
+      label: 'x',
+      note: notes.add,
+      openTimeout: const Duration(milliseconds: 20),
+    );
+    final result = method.signIn(server);
+    await pumpEventQueue();
+    final authorize = Uri.parse(opened.single);
+    // The redirect comes while the opener still runs.
+    final request = FakeRequest(callback(authorize, {'code': 'c'}));
+    listener.controller.add(request);
+    await pumpEventQueue();
+    expect(request.status, 200);
+    expect((await result).credential.token, refresh);
+    expect(notes.last, contains('$authorize'));
+  });
+
+  test('GH34-AC3: with nobody to read the address, a browser that does '
+      'not open ends the sign-in', () async {
+    final method = BrowserSignIn(
+      listen: () async => listener,
+      openUrl: (url) async => throw StateError('no browser'),
+      post: (url, form) async => answer,
+      label: 'x',
+    );
+    await expectLater(method.signIn(server), refused('--no-browser'));
     expect(listener.closed, isTrue);
   });
 

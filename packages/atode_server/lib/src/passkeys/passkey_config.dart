@@ -72,6 +72,37 @@ final _androidPackage = RegExp(
 final _fingerprint = RegExp(r'^[0-9A-F]{64}$');
 final _hostName = RegExp(r'^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$');
 
+/// Checks the passkey settings of [environment] before the server starts,
+/// so a bad one stops the start and not each sign-in (GH53-AC10).
+///
+/// With [publicOrigin], the check is the one of [readPasskeyConfig]. With
+/// null, the origin is not known yet: the relying party ID and the web
+/// origins wait for the first request, and the other entries are checked
+/// now.
+///
+/// Throws [StateError], naming the variable, on a bad entry.
+void checkPasskeySettings(
+  Map<String, String> environment, {
+  required Uri? publicOrigin,
+}) {
+  if (publicOrigin != null) {
+    readPasskeyConfig(environment, publicOrigin: publicOrigin);
+    return;
+  }
+  readPasskeyConfig(
+    {
+      ...environment,
+      passkeyOriginsVariable: _list(environment[passkeyOriginsVariable])
+          .where(
+            (entry) =>
+                !entry.startsWith('http://') && !entry.startsWith('https://'),
+          )
+          .join(','),
+    }..remove(passkeyRpIdVariable),
+    publicOrigin: Uri.parse('http://localhost'),
+  );
+}
+
 /// Reads the passkey settings from [environment] for the server at
 /// [publicOrigin].
 ///

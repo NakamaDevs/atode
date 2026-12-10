@@ -226,10 +226,15 @@ class Passkeys {
   ///
   /// Throws [PasskeyRefused]. Then nothing is stored, and the challenge no
   /// longer works.
+  ///
+  /// [sessionAccountId] is the account of the web session of the request.
+  /// A challenge that a session got works only for that account, while
+  /// the session lives.
   Future<Registered> register({
     required List<int> clientDataJson,
     required List<int> attestationObject,
     String? label,
+    UuidValue? sessionAccountId,
     DateTime? now,
   }) async {
     final time = now ?? DateTime.now().toUtc();
@@ -245,6 +250,10 @@ class Passkeys {
       final text = clientDataChallenge(clientDataJson);
       final found = await _takeChallenge(text, 'register', time);
       if (found == null) throw const WebAuthnRefused('unknown challenge');
+      if (found.grant == 'session' && found.accountId != sessionAccountId) {
+        // The end of a session ends what the session started.
+        throw const WebAuthnRefused('the web session ended');
+      }
       challenge = found;
       credential = verifyRegistration(
         relyingParty: _relyingParty,
@@ -572,10 +581,14 @@ class Passkeys {
     limit: limit,
   );
 
-  /// Cancels the unused invite [inviteId]. Returns the invite, or null
-  /// when it does not exist. A used invite stays as it is.
-  Future<InviteRow?> cancelInvite(UuidValue inviteId, {DateTime? now}) async {
-    await _session.db.unsafeExecute(
+  /// Cancels the unused invite [inviteId]. Returns the invite and if this
+  /// call canceled it, or null when it does not exist. A used invite and
+  /// a canceled invite stay as they are.
+  Future<({InviteRow invite, bool canceled})?> cancelInvite(
+    UuidValue inviteId, {
+    DateTime? now,
+  }) async {
+    final changed = await _session.db.unsafeExecute(
       'UPDATE invite SET "canceledAt" = @now WHERE id = @id::uuid '
       'AND "usedAt" IS NULL AND "canceledAt" IS NULL',
       parameters: QueryParameters.named({
@@ -583,7 +596,8 @@ class Passkeys {
         'id': inviteId.uuid,
       }),
     );
-    return InviteRow.db.findById(_session, inviteId);
+    final invite = await InviteRow.db.findById(_session, inviteId);
+    return invite == null ? null : (invite: invite, canceled: changed == 1);
   }
 
   Future<InviteRow?> _liveInvite(String codeHash, DateTime time) async {

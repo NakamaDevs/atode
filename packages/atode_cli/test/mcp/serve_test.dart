@@ -162,7 +162,7 @@ void main() {
     expect(result.isError, isTrue);
     expect(
       textOf(result),
-      'Atode is not signed in. Run "atode login --token --profile mcp" in '
+      'Atode is not signed in. Run "atode login --profile mcp" in '
       'a terminal, then try again.',
     );
     expect(h.opened, isEmpty);

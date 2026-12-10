@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -25,6 +26,7 @@ void main() {
   late List<(Uri, Map<String, String>)> posts;
   late ({int status, String body}) tokenAnswer;
   late int revokeStatus;
+  Completer<void>? hang;
   late SettingsCredentialStore credentials;
   late WorkerCommands commands;
 
@@ -34,6 +36,7 @@ void main() {
     changes = [];
     posts = [];
     revokeStatus = 200;
+    hang = null;
     tokenAnswer = (
       status: 200,
       body: jsonEncode({
@@ -54,6 +57,7 @@ void main() {
       local: local,
       post: (url, form) async {
         posts.add((url, form));
+        if (url.path == '/oauth/revoke') await hang?.future;
         return url.path == '/oauth/revoke'
             ? (status: revokeStatus, body: '{}')
             : tokenAnswer;
@@ -243,6 +247,20 @@ void main() {
       revokeStatus = 503;
       expect(await commands.handle({'type': 'clearSettings'}), {'ok': true});
       expect(await StorageAreaSyncSettings(local).read(), isNull);
+    });
+
+    test('clears the settings before a server that never answers', () async {
+      await signIn();
+      hang = Completer<void>();
+      changes.clear();
+      final cleared = commands.handle({'type': 'clearSettings'});
+      await pumpEventQueue();
+      // The revoke call still waits, and the sign-in is gone.
+      expect(posts.last.$1.path, '/oauth/revoke');
+      expect(await StorageAreaSyncSettings(local).read(), isNull);
+      expect(changes, [null]);
+      hang!.complete();
+      expect(await cleared, {'ok': true});
     });
 
     test('does not send a pasted token to revoke', () async {

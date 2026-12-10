@@ -88,8 +88,9 @@ Atode keeps only a hash of the code, so nobody can show you the code again.
 ## No passkey, no GitHub, and no recovery code
 
 Ask the owner of the server. The owner makes a recovery invite for your
-account in the admin site. Open that link and make a new passkey. Your
-links and devices stay.
+account in the admin site. Open that link, enter your name, and make a new
+passkey. The name on the account does not change. Your links and devices
+stay.
 
 Recovery by an email link is not built. It is
 [issue 55](https://github.com/NakamaDevs/atode/issues/55).

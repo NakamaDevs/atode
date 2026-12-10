@@ -15,13 +15,13 @@ under the new version. See `docs/releasing.md`.
 - An invite link from the admin site opens `/invite`: the person gives a
   name and makes a passkey, and the account is ready. The link works one
   time (#53).
-- Settings lists the passkeys of the account. The person can add a passkey,
-  give it a new name, and delete it. The last sign-in method cannot be
-  deleted (#53).
-- A recovery code: Settings makes one, shows it one time, and a new code
-  replaces the old one. `/recover` takes the code and then asks for a new
+- The "Sign-in" section lists the passkeys of the account. The person can
+  add a passkey, give it a new name, and delete it. The last sign-in method
+  cannot be deleted (#53).
+- A recovery code: the "Sign-in" section makes one and shows it one time.
+  A new code replaces the old one. `/recover` takes the code and then asks for a new
   passkey (#53).
-- "Link GitHub" in Settings adds GitHub as a second sign-in method (#53).
+- "Add GitHub sign-in" adds GitHub as a second sign-in method (#53).
 - The device list shows how each device signed in, and a device that
   signed in through the browser has no token to make again (#53).
 

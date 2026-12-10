@@ -12,7 +12,8 @@ under the new version. See `docs/releasing.md`.
 
 - The profile of the MCP server can sign in in the browser:
   `atode login --profile mcp` (#53). `atode mcp serve` still opens no
-  browser, and no tool changes.
+  browser, and no tool changes. The error of a profile that is not signed in
+  now names `atode login --profile <name>`.
 
 ## [0.2.0] - 2026-12-10
 

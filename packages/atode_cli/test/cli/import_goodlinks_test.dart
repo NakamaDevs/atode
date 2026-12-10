@@ -89,7 +89,7 @@ void main() {
       'goodlinks', () async {
     await h.run(['logout']);
     expect(await import(), 2);
-    expect('${h.err}', contains('atode login --token'));
+    expect('${h.err}', contains('Run "atode login"'));
     expect('${h.err}', contains('"atode login"'));
     expect(library.requests, isEmpty);
   });

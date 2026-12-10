@@ -223,7 +223,7 @@ void main() {
       expect(ids.first, ids.last);
     });
 
-    test('GH34-AC4: a denied sign-in and a wrong state store nothing, '
+    test('GH34-AC4: a denied sign-in and a wrong issuer store nothing, '
         'exit 2', () async {
       h.browser = (authorize) => Uri(
         path: '/callback',
@@ -235,8 +235,15 @@ void main() {
       ).toString();
       expect(await h.run(['login']), 2);
       expect('${h.err}', contains('denied'));
-      h.browser = (authorize) =>
-          '/callback?code=c&state=other&iss=${authorize.origin}';
+      // A wrong state does not end the wait: see browser_sign_in_test.
+      h.browser = (authorize) => Uri(
+        path: '/callback',
+        queryParameters: {
+          'code': 'c',
+          'state': authorize.queryParameters['state']!,
+          'iss': 'https://other.example',
+        },
+      ).toString();
       expect(await h.run(['login']), 2);
       expect(await h.vault.read('default'), isNull);
       expect(h.posts, isEmpty);
