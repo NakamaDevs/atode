@@ -105,6 +105,41 @@ Both are older than 7 days. Facts from the 0.6.0-beta.0 archive:
 So the SDK fits both transports, but only as a beta. Writing our own
 protocol layer is more work and more risk than a pinned beta with a spike.
 
+## Owner decisions and the spike (2026-12-09)
+
+The owner answered the three open questions on 2026-12-09 with "all
+recommended":
+
+1. Client registration: both, with Client ID Metadata Documents on by
+   default and strict fetch limits.
+2. SDK: pin `dart_mcp` 0.6.0-beta.0 if the spike passes.
+3. Scope: the local server first (`mcp-v0.1.0`), the remote server in a
+   later issue. That issue is
+   [#51](https://github.com/NakamaDevs/atode/issues/51).
+
+The spike (GH29-AC1) passed. The note is
+[2026-12-09-mcp-client-spike.md](../research/2026-12-09-mcp-client-spike.md).
+Claude Code 2.1.341 calls a tool on a `dart_mcp` 0.6.0-beta.0 server over
+stdio (revision 2025-11-25, after a `server/discover` probe) and over
+Streamable HTTP (revision 2026-07-28). The client registration of Claude
+Code is not measured, because the spike server had no authorization. #51
+measures it.
+
+So #29 ships GH29-AC1 to GH29-AC8 and GH29-AC10. These parts changed after
+the first version of this spec:
+
+- **Package direction.** `atode_cli` depends on `atode_mcp`, not the
+  reverse, because the `atode` binary holds `atode mcp serve`.
+  `packages/atode_mcp` has the tools over `LinkPort` and needs only
+  `atode_core` and `dart_mcp`, so the server can use it in #51 without the
+  CLI. The `LinkPort` over `AtodeService` is in `atode_cli`.
+- **Sign-in.** #27 is open, so the `mcp` profile signs in as the CLI does
+  today: `atode login --token --profile mcp`, with a token from the web
+  app. When #27 ships, the same command opens the browser.
+- **GH29-AC9** (the on and off switch of the desktop app) moves to #30. No
+  desktop app and no setting file exist yet.
+- **GH29-AC11 to GH29-AC19** (the remote server) move to #51.
+
 ## Acceptance criteria
 
 ### Spike
@@ -128,12 +163,19 @@ Proof: unit test with the `dart_mcp` client over an in-memory channel.
 link is saved through `AtodeService` (local) or the server link code
 (remote), and the result has the ref, the normalized URL, and whether it
 was new. A URL that is not `http` or `https` returns a tool error, not a
-protocol error. Proof: unit test.
+protocol error. The local server then syncs with one try, and the result
+says if the link is on the server (`sync`: `synced`, `waits`, `refused`, or
+`failed`). A sync that fails does not fail the tool: the link is in the
+local copy and its queue. Proof: unit test.
 
 **GH29-AC4.** Given `search_links` with a query and a limit (default 20, at
 most 100), then it returns the matches as GH34-AC14 defines them. Given
 `list_links` with a state filter, then it returns the newest links in that
-state. Proof: unit test.
+state: `saved` (the default: not archived), `unread`, `read`, or
+`archived`. `get_link` takes a ref or a URL and returns one link. The local
+server reads its local copy. Before a read it syncs with one try when the
+last sync is more than 30 s old, so the links of other devices are there.
+Proof: unit test.
 
 **GH29-AC5.** Given `set_link_state` with a ref or URL and a state (`read`,
 `unread`, `archived`), then the state changes and syncs as a normal change
@@ -142,29 +184,36 @@ matches. Proof: unit test.
 
 **GH29-AC6.** Given any tool error or bug, then the client gets an
 `RpcException` or a tool error with a short message, and never a stack
-trace, a token, or an SQL message. Proof: unit test that throws inside a
-handler.
+trace, a token, or an SQL message. An error that the code does not know
+gives only the name of its type. A title or a URL in a result has no
+control characters. Proof: unit test that throws inside a handler.
 
 ### Local server
 
 **GH29-AC7.** Given a signed-in `mcp` profile, when an MCP client starts
 `atode mcp serve`, then the server answers on stdio and writes logs only to
-standard error. Proof: integration test that runs the compiled binary.
+standard error. It uses the profile `mcp`, or the one that `--profile`
+names. It stops with exit code 0 when the client closes standard input. No
+output and no file holds the token. Proof: local E2E that runs the compiled
+binary.
 
 **GH29-AC8.** Given no token in the `mcp` profile, when a tool is called,
-then the tool returns an error that says to run `atode login --profile
-mcp`. The server never opens a browser on its own. Proof: unit test.
+then the tool returns an error that says to run `atode login --token
+--profile mcp`, with the name of the profile in use. The server never
+opens a browser on its own. Proof: unit test.
 
 **GH29-AC9.** Given the desktop app's MCP switch is off (#30), when
 `atode mcp serve` starts, then it exits with code 1 and a message on
 standard error. Proof: unit test with the setting file.
 
-**GH29-AC10.** Given the local stack, when the E2E test signs in the `mcp`
-profile with the stub GitHub, starts `atode mcp serve`, calls `save_link`
-through the `dart_mcp` client, then the extension shows the link. Proof:
-local E2E.
+**GH29-AC10.** Given the local stack, when the E2E test signs in a profile
+with a token of the local server, starts `atode mcp serve` from the
+compiled binary, and calls `save_link` through the `dart_mcp` client, then
+the server has the link and the extension shows it. A link that another
+client saved comes back from `search_links`. Proof: local E2E. A run with
+the real Claude Code against the same local stack is manual evidence.
 
-### Remote server
+### Remote server (moved to #51)
 
 **GH29-AC11.** Given `GET /.well-known/oauth-protected-resource/mcp`, then
 the server answers RFC 9728 metadata with `resource`
@@ -252,6 +301,10 @@ packages/atode_server/
   lib/src/mcp/               LinkPort over the server's link code, /mcp route
 ```
 
+The tree above is the first plan. The section "Owner decisions and the
+spike" gives the direction that shipped: the local port and the stdio
+entry are in `packages/atode_cli/lib/src/mcp/`.
+
 `LinkPort` is the small interface the tools need: save, search, list, get,
 and set state. The local port works on the CLI's local copy and syncs. The
 remote port calls the server's link code for the account of the token. The
@@ -305,7 +358,7 @@ the spike says so.
 - An assistant can call `set_link_state` on many links. The M9 limits cap
   it, and every change syncs and can be undone.
 
-## Open questions for the owner
+## Open questions for the owner (answered 2026-12-09, see above)
 
 1. **Client registration for the remote server.**
    (a) Client ID Metadata Documents, with the fetch limits above.
