@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
 ### Changed
 
 - The profile of the MCP server can sign in in the browser:
