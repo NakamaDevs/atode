@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-10
+
 ### Changed
 
 - The session of the web app now ends 30 days after its last use, not 7
