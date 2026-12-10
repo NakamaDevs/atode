@@ -13,7 +13,7 @@ your computer, is not ready. It is
 
 ## Set up
 
-1. Install `atode` 0.2.0 or later. See [Install](cli.md#install).
+1. Install `atode` 0.3.0 or later. See [Install](cli.md#install).
 2. In the Atode web app, make a client under Clients, for example "MCP on
    my laptop". The web app shows its token one time.
 3. Sign in the profile `mcp` and paste the token at the prompt:
