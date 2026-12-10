@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Changed
 
 - `atode mcp serve` uses the device session of the profile and refreshes
