@@ -377,7 +377,7 @@ void main() {
       // The sign-in goes to the vault of the system. The run uses the
       // login Keychain under a profile name of its own, as the GH-34
       // check does, and `atode logout` deletes the entry.
-      skip: Platform.isMacOS ? false : 'needs the Keychain of macOS',
+      skip: Platform.isMacOS ? null : 'needs the Keychain of macOS',
       () async {
         final temp = Directory.systemTemp.createTempSync('atode-gh53-cli-');
         addTearDown(() => temp.deleteSync(recursive: true));
