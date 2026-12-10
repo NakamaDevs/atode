@@ -14,7 +14,7 @@ Sources: the research note
 [`docs/research/2026-12-08-goodlinks-export.md`](../research/2026-12-08-goodlinks-export.md)
 (#32, called "the note" below), the specs
 [GH-34](gh-34-cli.md), [GH-38](gh-38-batch-changes.md),
-[GH-27](gh-27-client-sign-in.md), [M9](m9-rate-limiting.md), and
+[GH-53](gh-53-client-sign-in.md), [M9](m9-rate-limiting.md), and
 [M11](m11-sync-changes.md), and the server code on main on 2026-12-09.
 The GoodLinks facts come from the vendor pages
 [GoodLinks CLI](https://goodlinks.app/help/cli/) and
@@ -615,8 +615,8 @@ the rule needs no special case for a page border.
 
 The importer has no sign-in code. It asks the #34 `TokenVault` for the
 token of the profile and gives it to `atode_client`. Client sign-in is
-moving to WorkOS AuthKit (owner direction, relayed by the coordinator on
-2026-12-08), so [GH-27](gh-27-client-sign-in.md) can change. Any sign-in
+changing ([GH-53](gh-53-client-sign-in.md): passkeys on our own server;
+the owner rejected WorkOS AuthKit on 2026-12-10). Any sign-in
 that puts a token in the vault is sufficient. Until the new sign-in
 ships, the import works with the pasted token of GH34-AC5
 (`atode login --token`) or with `ATODE_TOKEN` (GH34-AC7). The tests use
@@ -729,7 +729,7 @@ always gives `--goodlinks-bin` with the path of the fake.
    wait for #40, with a limit above the library size.
 4. **#41**: no blocker. The import can run with the v1 mapping. See open
    question 1.
-5. **The client sign-in work** (GH-27, moving to WorkOS AuthKit): no
+5. **The client sign-in work** (GH-53): no
    blocker, because of the pasted token.
 6. **#15**: the release workflow.
 

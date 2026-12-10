@@ -1,9 +1,20 @@
 # ADR 0001: client sign-in, build or buy
 
-Status: accepted, 2026-12-08. The owner chose WorkOS AuthKit (option a).
-Issue: [#27](https://github.com/NakamaDevs/atode/issues/27).
-Replaces, if accepted: the custom authorization server in
-[gh-27-client-sign-in.md](../specs/gh-27-client-sign-in.md).
+Status: **rejected, 2026-12-10.** The owner chose WorkOS AuthKit (option a)
+on 2026-12-08 and reversed that on 2026-12-10:
+
+> I would never EVER want to use WorkOS AuthKit, let's cancel that ticket
+> and redo it.
+
+[ADR 0002](0002-sign-in-on-our-own-dart-server.md) replaces this record.
+Issue [#27](https://github.com/NakamaDevs/atode/issues/27) is closed as not
+planned, and [#53](https://github.com/NakamaDevs/atode/issues/53) replaces
+it. The spec is now
+[gh-53-client-sign-in.md](../specs/gh-53-client-sign-in.md).
+
+The text below is the record as it was on 2026-12-08. It stays for its
+comparison table and its sources. Its decision, its spike list, and its
+"What changes" section no longer apply.
 
 ## Context
 

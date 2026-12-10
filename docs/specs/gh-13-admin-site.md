@@ -312,7 +312,8 @@ Not automatic:
   look). Both are on main.
 - #31 moved the public host to `atode.nakamadevs.com`, so the admin port
   has its own sign-in (decision 3).
-- #27 (AuthKit) may replace the admin sign-in later.
+- The admin sign-in stays GitHub (owner, 2026-12-10). #53 adds an invite
+  screen to this site; see [GH-53](gh-53-client-sign-in.md).
 
 ## Risks
 

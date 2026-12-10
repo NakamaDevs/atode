@@ -93,7 +93,11 @@ run of each Linux binary in a container.
 
 ### Sign-in and token
 
-AC3 and AC4 wait for #27. Until then, `atode login` with no `--token`
+AC3 and AC4 waited for #27. The owner rejected WorkOS AuthKit on
+2026-12-10, and [GH-53](gh-53-client-sign-in.md) replaces #27. The
+criteria that name AuthKit (AC3, AC4, AC18, AC19) get new text when that
+work starts: the loopback hand-off of GH-53 and the tokens of #54. Until
+then, `atode login` with no `--token`
 reads a pasted token when standard input is a terminal, and the sign-in
 code sits behind one interface (see [Sign-in](#sign-in)).
 
@@ -346,6 +350,10 @@ credentials for a server URL, and `PastedTokenSignIn` is its one
 implementation today. The commands and `AtodeService` see only
 `TokenVault`.
 
+Note of 2026-12-10: this paragraph is out of date. See
+[GH-53](gh-53-client-sign-in.md). The CLI stays a public client with PKCE
+S256 and a loopback redirect, but against our own server.
+
 #27 moved client sign-in to WorkOS AuthKit. The CLI flow is then a public
 client with PKCE S256 and a loopback redirect
 ([RFC 8252 section 7.3](https://www.rfc-editor.org/rfc/rfc8252#section-7.3)):
@@ -394,7 +402,8 @@ See [GH-39](gh-39-goodlinks-import.md).
 1. #38 (batch calls and backoff) is on main. `cli-v0.1.0` builds on it.
 2. #17 (shared store) comes later. Another agent builds it; the CLI then
    swaps `lib/src/sync/` for the package.
-3. #27 (AuthKit sign-in) for AC3, AC4, AC18, and AC19.
+3. #53 (sign-in on our own server; it replaces #27) and #54 for AC3, AC4,
+   AC18, and AC19.
 4. #39 for the GoodLinks import.
 
 #28, #29, and #30 depend on this issue.
