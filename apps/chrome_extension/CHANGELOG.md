@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10
+
 ### Changed
 
 - Sign in once (#54): the extension trades the pasted token for a device
