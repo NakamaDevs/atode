@@ -130,6 +130,11 @@ mise run deploy
    you stop it (Control-C), it sets `error`: ssh has no terminal, so the
    install on the VM can go on. Check `readlink atode/current` on the VM, then
    run `mise run smoke`.
+7. After `success`, it sets each earlier production deployment whose latest
+   status is `success` to `inactive`, so the environment page shows one
+   active deployment (#42). GitHub's `auto_inactive` does this only for an
+   environment that is not production. No record is deleted. A rollback
+   does the same.
 
 `gh` records the deployment with its own login (`gh auth status`). No token
 goes into the record. When a status call fails, the deploy says so and exits
@@ -139,6 +144,10 @@ with an error. Set the status by hand then:
 gh api --method POST repos/NakamaDevs/atode/deployments/<id>/statuses \
   -f state=failure -f environment=production
 ```
+
+When step 7 cannot mark an earlier deployment, the deploy warns with its id
+and still succeeds. Mark it by hand with `-f state=inactive` in the same
+command.
 
 `install-exe.sh` loads the image and refuses an image with another digest. It
 backs up the running database to `shared/backups/before-<release>.dump`. A

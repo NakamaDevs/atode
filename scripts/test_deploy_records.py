@@ -25,7 +25,11 @@ IMAGE_ID = "sha256:" + "a" * 64
 
 FAKES = {
     # Logs each call and its stdin. `api .../commits/<sha>` fails when
-    # FAKE_GH_NO_COMMIT=1. A POST to deployments prints the id 4242.
+    # FAKE_GH_NO_COMMIT=1. A POST to deployments prints the id 4242. The
+    # list of production deployments prints FAKE_DEPLOYMENTS (default
+    # 4242), and the latest status of deployment <id> is the <id>=<state>
+    # entry of FAKE_LATEST. FAKE_GH_INACTIVE_FAILS=1 fails each inactive
+    # status.
     "gh": r"""#!/bin/sh
 input=
 case " $* " in *" --input - "*) input=$(cat) ;; esac
@@ -33,7 +37,15 @@ printf 'gh %s\n' "$*" >>"$FAKE_LOG"
 [ -n "$input" ] && printf 'stdin %s\n' "$input" >>"$FAKE_LOG"
 case "$*" in
   *"/commits/"*) [ "${FAKE_GH_NO_COMMIT:-0}" = 1 ] && { echo "HTTP 422: No commit found" >&2; exit 1; } ;;
-  *"/statuses"*) [ "${FAKE_GH_STATUS_FAILS:-0}" = 1 ] && exit 1 ;;
+  *"/statuses?"*)
+    id=$(printf '%s\n' "$*" | sed -n 's#.*/deployments/\([0-9]*\)/statuses.*#\1#p')
+    for entry in ${FAKE_LATEST:-}; do
+      [ "${entry%%=*}" = "$id" ] && echo "${entry#*=}"
+    done ;;
+  *"/statuses"*)
+    [ "${FAKE_GH_STATUS_FAILS:-0}" = 1 ] && exit 1
+    case "$input" in *'"inactive"'*) [ "${FAKE_GH_INACTIVE_FAILS:-0}" = 1 ] && exit 1 ;; esac ;;
+  *"/deployments?"*) for id in ${FAKE_DEPLOYMENTS:-4242}; do echo "$id"; done ;;
   *"/deployments"*) echo 4242 ;;
 esac
 exit 0
@@ -134,6 +146,22 @@ class Sandbox:
     def statuses(self) -> list[str]:
         return [body["state"] for body in self.gh_inputs() if "state" in body]
 
+    def inactive_ids(self) -> list[str]:
+        """The deployments that got an inactive status, in call order."""
+        calls = self.calls()
+        ids = []
+        for index, call in enumerate(calls):
+            if call.startswith("gh ") and "--method POST" in call and "/statuses" in call:
+                body = calls[index + 1] if index + 1 < len(calls) else ""
+                if '"inactive"' in body:
+                    ids.append(call.split("/deployments/")[1].split("/")[0])
+        return ids
+
+
+# Earlier production deployments, newest first: two are still active.
+EARLIER = {"FAKE_DEPLOYMENTS": "4242 4100 4000 3900 3800",
+           "FAKE_LATEST": "4242=success 4100=success 4000=inactive 3900=success 3800=failure"}
+
 
 class DeployRecordTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -197,6 +225,30 @@ class DeployRecordTest(unittest.TestCase):
         final = [b for b in self.box.gh_inputs() if b.get("state") == "error"][0]
         self.assertIn("unknown", final["description"])
 
+    def test_gh42_success_marks_the_earlier_active_deployments_inactive(self) -> None:
+        result = self.box.run("deploy.sh", **EARLIER)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.box.statuses(), ["in_progress", "success", "inactive", "inactive"])
+        self.assertEqual(self.box.inactive_ids(), ["4100", "3900"])
+        inactive = [b for b in self.box.gh_inputs() if b.get("state") == "inactive"]
+        for body in inactive:
+            self.assertEqual(body["environment"], "production")
+            self.assertIn("4242", body["description"])
+        # No record is deleted.
+        self.assertFalse([c for c in self.box.calls() if "DELETE" in c])
+
+    def test_gh42_a_failed_deploy_leaves_the_earlier_deployments_active(self) -> None:
+        result = self.box.run("deploy.sh", FAKE_INSTALL_FAILS="1", **EARLIER)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.box.inactive_ids(), [])
+        self.assertFalse([c for c in self.box.calls() if "/deployments?" in c])
+
+    def test_gh42_a_failed_inactive_call_warns_and_keeps_the_deploy_result(self) -> None:
+        result = self.box.run("deploy.sh", FAKE_GH_INACTIVE_FAILS="1", **EARLIER)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("could not mark deployment 4100 inactive", result.stderr)
+        self.assertIn("could not mark deployment 3900 inactive", result.stderr)
+
     def test_rel_ac16_no_token_in_any_gh_call(self) -> None:
         self.assertEqual(self.box.run("deploy.sh").returncode, 0)
         log = self.box.log.read_text(encoding="utf-8")
@@ -234,6 +286,11 @@ class RollbackRecordTest(unittest.TestCase):
         self.assertEqual(body["payload"]["release"], self.release)
         self.assertEqual(self.box.statuses(), ["in_progress", "success"])
         self.assertTrue([c for c in self.box.calls() if c.startswith("ssh") and "sh -s -- " + self.release in c])
+
+    def test_gh42_a_rollback_marks_the_earlier_active_deployments_inactive(self) -> None:
+        result = self.rollback(self.release, **EARLIER)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.box.inactive_ids(), ["4100", "3900"])
 
     def test_rel_ac15_an_interrupt_sets_error(self) -> None:
         result = self.rollback(self.release, FAKE_ROLLBACK_INTERRUPTS="1")
