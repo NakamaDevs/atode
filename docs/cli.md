@@ -30,7 +30,9 @@ Spec: [GH-34](specs/gh-34-cli.md). Code: `packages/atode_cli`.
 
 ### macOS (Apple Silicon)
 
-A release has no macOS binary yet. Build it from the repository:
+A release has no macOS binary yet
+([#50](https://github.com/NakamaDevs/atode/issues/50)). Build it from the
+repository:
 
 ```sh
 mise run cli:build

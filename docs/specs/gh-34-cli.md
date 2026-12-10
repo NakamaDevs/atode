@@ -6,8 +6,12 @@ Milestone: `CLI v1`. Release: `cli-v0.1.0`.
 All facts were read on 2026-12-08. The owner answered the open questions
 on 2026-12-09; see [Owner decisions](#owner-decisions).
 
-Status: `cli-v0.1.0` is in work. It ships sign-in with a pasted token.
-Sign-in in the browser waits for #27; see [Release plan](#release-plan).
+Status: [`cli-v0.1.0`](https://github.com/NakamaDevs/atode/releases/tag/cli-v0.1.0)
+is released (2026-12-10). It ships sign-in with a pasted token for Linux
+x64 and Linux arm64. Its evidence is in `evidence/cli-v0.1.0/`. The macOS
+release job is [#50](https://github.com/NakamaDevs/atode/issues/50). The
+sign-in in the browser (GH34-AC3, AC4, AC18, AC19) waits for #27, and the
+GoodLinks import is GH-39.
 
 ## Goal
 
