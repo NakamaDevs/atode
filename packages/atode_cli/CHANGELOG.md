@@ -8,6 +8,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- A release now has `atode-cli-<version>-macos-arm64.tar.gz`, the binary
+  for an Apple Silicon Mac, and `SHA256SUMS` has its line. The binary is
+  not signed with a Developer ID: after a download in a browser, run
+  `xattr -d com.apple.quarantine atode`. See `docs/cli.md` (#50).
+
 ## [0.4.0] - 2026-12-10
 
 ### Added
@@ -20,10 +27,6 @@ under the new version. See `docs/releasing.md`.
   Script Filter JSON of Alfred. The save takes a URL or the frontmost
   browser tab as JSON. The sync runs only when the last one started more
   than 10 minutes ago.
-- A release now has `atode-cli-<version>-macos-arm64.tar.gz`, the binary
-  for an Apple Silicon Mac, and `SHA256SUMS` has its line. The binary is
-  not signed with a Developer ID: after a download in a browser, run
-  `xattr -d com.apple.quarantine atode`. See `docs/cli.md` (#50).
 
 ## [0.3.0] - 2026-12-10
 

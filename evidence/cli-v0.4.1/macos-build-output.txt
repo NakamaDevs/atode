@@ -1,0 +1,39 @@
+The macOS arm64 archive of the Atode CLI, built on the owner's Mac (GH50-AC1, GH50-AC4)
+date:    2026-12-10T04:18:46Z
+commit:  dd106163bb761ab5db417802650cc598d647eaf7
+system:  macOS 27.0.1, arm64
+dart:    Dart SDK version: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64"
+
+$ mise run cli:build && mise run cli:build:macos   (ATODE_CLI_OUT is a temporary folder)
+Built the macOS arm64 CLI 0.4.1 in <out>
+
+$ python scripts/release.py sums --assets <out>
+Wrote SHA256SUMS.
+
+$ cat SHA256SUMS
+84be763d96104ec123ef2a9e1cbe0c3fbba359c29ef54900a3d043b55ff875fd  atode-cli-0.4.1-linux-arm64.tar.gz
+9b5e54acdba7d96d0489d5580519798ea26da43ee545f591e46addf7d4edb769  atode-cli-0.4.1-linux-x64.tar.gz
+c660c3e821cae4b35907de839bc032391cad4eb34e934e854a17f21f36167101  atode-cli-0.4.1-macos-arm64.tar.gz
+
+$ shasum -a 256 --check SHA256SUMS
+atode-cli-0.4.1-linux-arm64.tar.gz: OK
+atode-cli-0.4.1-linux-x64.tar.gz: OK
+atode-cli-0.4.1-macos-arm64.tar.gz: OK
+
+$ tar -tzvf atode-cli-0.4.1-macos-arm64.tar.gz
+-rwxr-xr-x 8013840 atode
+
+$ file atode
+atode: Mach-O 64-bit executable arm64
+
+$ atode --version
+atode 0.4.1
+
+$ codesign -dv atode
+Format=Mach-O thin (arm64)
+CodeDirectory v=20400 size=15847 flags=0x20002(adhoc,linker-signed) hashes=489+2 location=embedded
+Signature=adhoc
+TeamIdentifier=not set
+
+Note: these archives are a local build. The release archives come from the
+release workflow, so their checksums are not the ones above.
