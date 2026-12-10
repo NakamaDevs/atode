@@ -73,23 +73,44 @@ final class Profile {
   final Directory folder;
 }
 
-/// The settings of a profile that are not secret: the server URL. The token
-/// is in the vault, never here (GH34-AC5).
+/// The settings of a profile that are not secret: the server URL, and the
+/// MCP switch of the desktop app. The token is in the vault, never here
+/// (GH34-AC5).
 final class ProfileSettings {
   ProfileSettings(this.area);
 
   static const key = 'atode.config.v1';
 
+  /// The field of the MCP switch (GH30-AC14a). Only `false` turns the
+  /// server off.
+  static const mcpEnabledField = 'mcp_enabled';
+
   final StorageArea area;
+
+  Future<Map<String, Object?>> _read() async {
+    final value = await area.get(key);
+    return value is Map
+        ? {for (final entry in value.entries) '${entry.key}': entry.value}
+        : {};
+  }
 
   /// The server URL with a trailing slash, or null before a sign-in.
   Future<String?> serverUrl() async {
-    final value = await area.get(key);
-    final url = value is Map ? value['serverUrl'] : null;
+    final url = (await _read())['serverUrl'];
     return url is String && url.isNotEmpty ? url : null;
   }
 
-  Future<void> setServerUrl(String url) => area.set(key, {'serverUrl': url});
+  /// Stores [url] and keeps the other settings.
+  Future<void> setServerUrl(String url) async =>
+      area.set(key, {...await _read(), 'serverUrl': url});
+
+  /// Whether `atode mcp serve` may run for this profile. The desktop app
+  /// owns the switch; a missing field means on (GH30-AC14a).
+  Future<bool> mcpEnabled() async => (await _read())[mcpEnabledField] != false;
+
+  /// Stores the MCP switch and keeps the other settings.
+  Future<void> setMcpEnabled(bool enabled) async =>
+      area.set(key, {...await _read(), mcpEnabledField: enabled});
 
   Future<void> clear() => area.remove(key);
 }

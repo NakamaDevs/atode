@@ -27,7 +27,8 @@ part 'import_goodlinks.dart';
 abstract final class ExitCodes {
   static const success = 0;
 
-  /// The command line is not valid.
+  /// The command line is not valid, or the desktop app turned the MCP
+  /// server off (GH30-AC14b).
   static const usage = 1;
 
   /// No token, a refused token, or a vault that cannot store one.
@@ -693,6 +694,16 @@ final class _Run {
   Future<int> mcp() async {
     if (args.rest.length != 1 || args.rest.single != 'serve') {
       throw _usage('atode mcp takes one argument: serve.');
+    }
+    // The desktop app's switch (GH30-AC14b). It is checked before the
+    // protocol opens, so a client sees the server end at once.
+    if (!await service.settings.mcpEnabled()) {
+      throw const _Failure(
+        ExitCodes.usage,
+        'mcp_off',
+        'The Atode desktop app turned the MCP server off. Turn it on in the '
+            'settings of the app.',
+      );
     }
     final input = io.input;
     final output = io.output;

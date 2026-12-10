@@ -36,6 +36,11 @@ local copy of your links. You can revoke it in the web app and keep the
 token of your terminal. `atode mcp serve --profile <name>` uses another
 profile. `ATODE_PROFILE` does not change the profile of the MCP server.
 
+The Atode desktop app (#30) has a switch for the MCP server. The switch is
+the field `mcp_enabled` in the settings of the profile. When it is `false`,
+`atode mcp serve` stops at once with exit code 1 and a message on standard
+error. A missing field means on.
+
 Sign-in in the browser, with no token to copy, waits for
 [#27](https://github.com/NakamaDevs/atode/issues/27).
 

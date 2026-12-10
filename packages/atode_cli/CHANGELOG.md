@@ -8,6 +8,12 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `atode mcp serve` stops with exit code 1 when the Atode desktop app turned
+  the MCP server off: the field `mcp_enabled: false` in the settings of the
+  profile (#30). A missing field means on. A sign-in keeps the switch.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

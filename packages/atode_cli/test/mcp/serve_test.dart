@@ -195,4 +195,58 @@ void main() {
     expect(await h.run(['--help']), 0);
     expect('${h.out}', contains('  mcp '));
   });
+
+  group('GH30-AC14b: the switch of the desktop app', () {
+    const off =
+        'The Atode desktop app turned the MCP server off. Turn it on '
+        'in the settings of the app.\n';
+
+    test('off: atode mcp serve exits with 1 and opens no protocol', () async {
+      await signIn('mcp');
+      await ProfileSettings(h.area('mcp')).setMcpEnabled(false);
+      final run = start(['mcp', 'serve']);
+      final sent = <List<int>>[];
+      final listening = run.output.listen(sent.add);
+      expect(await run.code.timeout(const Duration(seconds: 5)), 1);
+      // Nothing reads the input of a server that did not start, so the
+      // close never completes.
+      unawaited(run.input.close());
+      await listening.cancel();
+      expect(sent, isEmpty);
+      expect('$out', isEmpty);
+      expect('$err', off);
+    });
+
+    test('off: --json gives the code mcp_off', () async {
+      await ProfileSettings(h.area('mcp')).setMcpEnabled(false);
+      expect(await h.run(['mcp', 'serve', '--json']), 1);
+      expect(h.errorJson['code'], 'mcp_off');
+    });
+
+    test('off in another profile does not stop the mcp profile', () async {
+      await ProfileSettings(h.area('default')).setMcpEnabled(false);
+      final run = start(['mcp', 'serve']);
+      final connection = await connect(run.input, run.output);
+      expect(
+        (await connection.listTools(ListToolsRequest())).tools,
+        isNotEmpty,
+      );
+      await run.input.close();
+      expect(await run.code.timeout(const Duration(seconds: 5)), 0);
+    });
+
+    test('on again: the server starts', () async {
+      final settings = ProfileSettings(h.area('mcp'));
+      await settings.setMcpEnabled(false);
+      await settings.setMcpEnabled(true);
+      final run = start(['mcp', 'serve']);
+      final connection = await connect(run.input, run.output);
+      expect(
+        (await connection.listTools(ListToolsRequest())).tools,
+        isNotEmpty,
+      );
+      await run.input.close();
+      expect(await run.code.timeout(const Duration(seconds: 5)), 0);
+    });
+  });
 }

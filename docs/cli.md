@@ -294,7 +294,7 @@ users of the computer out, but not other programs that you run.
 | Code | Meaning |
 |---|---|
 | 0 | Success. Also a save or a change that is queued for a later sync. |
-| 1 | The command line is not valid. |
+| 1 | The command line is not valid, or the Atode desktop app turned the MCP server off (`atode mcp serve`, error code `mcp_off`). |
 | 2 | Sign-in: no token, a token that the server refuses, or a token store that is not there. |
 | 3 | The network or the server failed, or the sync waits after "too many requests". |
 | 4 | No link, or more than one link, matches. |
