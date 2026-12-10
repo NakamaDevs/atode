@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-10
+
 ### Added
 
 - Device sessions (#54): the `device.start` call trades an `atode_` token
