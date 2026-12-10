@@ -8,6 +8,8 @@
 #                workspace packages in its pubspec `dependencies`, and any
 #                other path that ships with it
 # build, assets  an optional mise task, and the files it makes to attach
+# macos_build, macos_assets
+#                the same for a job on a macOS runner (#50)
 
 [components.chrome-extension]
 title = "Atode Chrome extension"
@@ -32,8 +34,10 @@ version_files = ["apps/web/pubspec.yaml"]
 tag_prefix = "web-v"
 watch = ["apps/web", "packages/atode_client", "scripts/web-build.sh"]
 
-# The archives hold the Linux binaries. The macOS binary needs a macOS
-# runner; it comes with its own job in the release workflow (#34).
+# The archives hold the Linux binaries. Dart cross-compiles only to Linux,
+# so the macOS arm64 archive comes from the macos job of the release
+# workflow: macos_build is its mise task, and macos_assets is what it makes
+# (#50).
 [components.cli]
 title = "Atode CLI"
 directory = "packages/atode_cli"
@@ -42,6 +46,8 @@ tag_prefix = "cli-v"
 watch = ["packages/atode_cli", "packages/atode_client", "packages/atode_core", "packages/atode_mcp", "packages/atode_sync", "scripts/cli-build.sh"]
 build = "cli:build"
 assets = ["build/cli/atode-cli-*-linux-*.tar.gz", "build/cli/SHA256SUMS"]
+macos_build = "cli:build:macos"
+macos_assets = ["build/cli/atode-cli-*-macos-arm64.tar.gz"]
 
 # The local MCP server is `atode mcp serve` in the CLI binary (#29), so the
 # release holds the same Linux archives as the cli release of that commit.
@@ -53,6 +59,8 @@ tag_prefix = "mcp-v"
 watch = ["packages/atode_mcp", "packages/atode_cli", "packages/atode_client", "packages/atode_core", "packages/atode_sync", "scripts/cli-build.sh"]
 build = "cli:build"
 assets = ["build/cli/atode-cli-*-linux-*.tar.gz", "build/cli/SHA256SUMS"]
+macos_build = "cli:build:macos"
+macos_assets = ["build/cli/atode-cli-*-macos-arm64.tar.gz"]
 
 # The workflow file holds no binary: it calls the installed `atode` CLI
 # (#28). So the build is a zip, and it needs no macOS runner.

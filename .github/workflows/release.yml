@@ -39,6 +39,8 @@ jobs:
       title: ${{ steps.prepare.outputs.title }}
       build: ${{ steps.prepare.outputs.build }}
       assets: ${{ steps.prepare.outputs.assets }}
+      macos_build: ${{ steps.prepare.outputs.macos_build }}
+      macos_assets: ${{ steps.prepare.outputs.macos_assets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,9 +96,48 @@ jobs:
           path: ${{ needs.prepare.outputs.assets }}
           if-no-files-found: error
 
+  # Dart cross-compiles only to Linux, so a component with a macos_build
+  # task in releases.toml (the CLI, #50) gets its macOS arm64 archive here.
+  # The owner decided on #34: a macOS job only in this workflow, which starts
+  # by hand on main, and never for a pull request. No self-hosted Mac runner
+  # is registered for this repository, so the job uses the hosted one.
+  macos:
+    name: Build on macOS
+    needs: prepare
+    if: needs.prepare.outputs.macos_build != ''
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: http:dart
+      - name: Show the system
+        run: |
+          sw_vers
+          uname -m
+          dart --version
+      - run: dart pub get --enforce-lockfile
+      - name: Build the macOS assets
+        env:
+          BUILD: ${{ needs.prepare.outputs.macos_build }}
+        run: mise run "$BUILD"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets-macos
+          path: ${{ needs.prepare.outputs.macos_assets }}
+          if-no-files-found: error
+
   publish:
     name: Tag and publish
-    needs: [prepare, verify]
+    needs: [prepare, verify, macos]
+    # A skipped job in `needs` skips this job too, so the rule is explicit:
+    # verify passed, and the macOS build passed or the component has none.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') }}
     runs-on: ubuntu-latest
     # The only job that writes: it pushes the changelog commit to main, pushes
     # the tag, and creates the release.
@@ -118,6 +159,15 @@ jobs:
         with:
           name: release-assets
           path: build/release-assets
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.prepare.outputs.macos_build != ''
+        with:
+          name: release-assets-macos
+          path: build/release-assets
+      # The Linux build wrote SHA256SUMS before the macOS archive was there.
+      - name: Write SHA256SUMS for every archive
+        if: needs.prepare.outputs.build != ''
+        run: python scripts/release.py sums --assets build/release-assets
       - name: Move Unreleased under the version and write the notes
         env:
           COMPONENT: ${{ inputs.component }}

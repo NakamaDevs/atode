@@ -91,6 +91,10 @@ run = "scripts/cli-build.sh"
 description = "Zip the Alfred workflow to build/alfred/Atode-<version>.alfredworkflow (#28)"
 run = "python scripts/alfred_build.py"
 
+[tasks."cli:build:macos"]
+description = "Compile the atode CLI on an Apple Silicon Mac into build/cli/atode-cli-<version>-macos-arm64.tar.gz; the release workflow runs it (#50)"
+run = "scripts/cli-build.sh macos"
+
 [tasks."cli:check:secret-service"]
 description = "Check the CLI's Linux token vault against GNOME Keyring in a container; writes build/evidence/cli-secret-service-output.txt (#34; local only, needs Docker)"
 run = "scripts/cli-secret-service-check.sh"

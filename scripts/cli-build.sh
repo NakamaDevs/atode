@@ -9,9 +9,24 @@
 # local use. That file is not a release asset: the macOS release binary
 # comes from a macOS runner.
 #
+# With the argument `macos` (GH50-AC1) it builds only the release archive for
+# Apple Silicon:
+#   build/cli/atode-cli-<version>-macos-arm64.tar.gz  (one file: atode)
+# It needs an Apple Silicon Mac, because Dart cross-compiles only to Linux.
+# It leaves SHA256SUMS alone: the release workflow adds the archive there
+# (scripts/release.py sums).
+#
 # ATODE_CLI_OUT replaces build/cli. The script runs the binary of this
 # computer and fails when `atode --version` is not the pubspec version.
 set -eu
+mode=${1:-linux}
+case $mode in
+  linux | macos) ;;
+  *)
+    echo "cli-build.sh: unknown argument '$mode'. Use no argument, or 'macos'." >&2
+    exit 2
+    ;;
+esac
 cd "$(git rev-parse --show-toplevel)"
 package=packages/atode_cli
 out=${ATODE_CLI_OUT:-build/cli}
@@ -23,6 +38,25 @@ case $version in
     exit 1
     ;;
 esac
+if [ "$mode" = macos ]; then
+  if [ "$(uname -s)-$(uname -m)" != Darwin-arm64 ]; then
+    echo "cli-build.sh: the macOS archive needs an Apple Silicon Mac." >&2
+    exit 1
+  fi
+  mkdir -p "$out"
+  rm -f "$out"/atode-cli-*-macos-arm64.tar.gz
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  dart compile exe --output "$work/atode" "$package/bin/atode.dart"
+  printed=$("$work/atode" --version)
+  if [ "$printed" != "atode $version" ]; then
+    echo "cli-build.sh: the binary prints '$printed', not 'atode $version'." >&2
+    exit 1
+  fi
+  COPYFILE_DISABLE=1 tar -czf "$out/atode-cli-$version-macos-arm64.tar.gz" -C "$work" atode
+  echo "Built the macOS arm64 CLI $version in $out"
+  exit 0
+fi
 # Remove only what an earlier run made, so an old archive of another
 # version is not a release asset. Never the folder: a wrong ATODE_CLI_OUT
 # must not delete other files.

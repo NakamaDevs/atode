@@ -30,20 +30,37 @@ Spec: [GH-34](specs/gh-34-cli.md). Code: `packages/atode_cli`.
 
 ### macOS (Apple Silicon)
 
-A release has no macOS binary yet
-([#50](https://github.com/NakamaDevs/atode/issues/50)). Build it from the
-repository:
+1. Download `atode-cli-<version>-macos-arm64.tar.gz` and `SHA256SUMS` from
+   the newest `cli-v` release on the
+   [releases page](https://github.com/NakamaDevs/atode/releases). Releases
+   from 0.3.1 have the macOS archive.
+2. Check the download, unpack it, and put `atode` on your `PATH`:
 
-```sh
-mise run cli:build
-install -m 755 build/cli/atode-macos-arm64 ~/.local/bin/atode
-```
+   ```sh
+   shasum -a 256 --check --ignore-missing SHA256SUMS
+   tar -xzf atode-cli-<version>-macos-arm64.tar.gz
+   xattr -d com.apple.quarantine atode 2>/dev/null
+   install -m 755 atode ~/.local/bin/atode
+   atode --version
+   ```
 
-The binary is not signed with a Developer ID. macOS ties a Keychain entry
-to the program that wrote it. So after you install a new build, macOS can
-ask for your login password one time when `atode` reads the token that the
-old build stored. Select "Always Allow", or run `atode login --token`
-again.
+The binary is not signed with a Developer ID, and Apple did not notarize
+it. It has only the ad hoc signature that the Dart compiler makes. Two
+things follow:
+
+- **Gatekeeper.** A browser marks a download with the quarantine flag, and
+  macOS then refuses to open the binary ("Apple could not verify..."). The
+  `xattr` line above removes the flag. Run it only after the checksum line
+  says `OK`. A download with `curl` or `gh` has no flag, and then `xattr`
+  prints nothing.
+- **Keychain.** macOS ties a Keychain entry to the program that wrote it.
+  So after you install a new version, macOS can ask for your login
+  password one time when `atode` reads the token that the old version
+  stored. Select "Always Allow", or run `atode login --token` again.
+
+There is no binary for an Intel Mac. To build from the repository on an
+Apple Silicon Mac, run `mise run cli:build:macos` and unpack
+`build/cli/atode-cli-<version>-macos-arm64.tar.gz`.
 
 ## Sign in
 
@@ -385,7 +402,8 @@ keep their format.
 
 ## Limits
 
-- No macOS binary in a release yet, and no Windows or Intel Mac binary.
+- The macOS binary is not signed with a Developer ID. No Windows or Intel
+  Mac binary.
 - No tags, no title edits, and no delete command.
 - No search in the text of a page.
 - No background sync: the CLI syncs when a command runs.

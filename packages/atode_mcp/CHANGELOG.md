@@ -12,6 +12,10 @@ under the new version. See `docs/releasing.md`.
 
 - `atode mcp serve` stops with exit code 1 when the Atode desktop app turned
   the MCP server off (`mcp_enabled: false` in the profile settings, #30).
+- A release now has the macOS arm64 archive of the `atode` binary, which
+  holds `atode mcp serve`. The binary is not signed with a Developer ID:
+  after a download in a browser, run `xattr -d com.apple.quarantine atode`.
+  See `docs/cli.md` (#50).
 
 ## [0.1.0] - 2026-12-10
 

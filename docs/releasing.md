@@ -15,7 +15,7 @@ directory.
 |---|---|---|---|
 | `chrome-extension` | `chrome-extension-v<version>` | `apps/chrome_extension/pubspec.yaml`, `apps/chrome_extension/web/manifest.json` | `atode-chrome-extension-<version>.zip` |
 | `server` | `server-v<version>` | `packages/atode_server/pubspec.yaml` | none: `mise run deploy` builds the image |
-| `cli` | `cli-v<version>` | `packages/atode_cli/pubspec.yaml` | `atode-cli-<version>-linux-x64.tar.gz`, `atode-cli-<version>-linux-arm64.tar.gz`, `SHA256SUMS` |
+| `cli` | `cli-v<version>` | `packages/atode_cli/pubspec.yaml` | `atode-cli-<version>-linux-x64.tar.gz`, `atode-cli-<version>-linux-arm64.tar.gz`, `atode-cli-<version>-macos-arm64.tar.gz`, `SHA256SUMS` |
 | `mcp` | `mcp-v<version>` | `packages/atode_mcp/pubspec.yaml` | the `cli` archives of the same commit: the local MCP server is `atode mcp serve` in the `atode` binary |
 | `alfred` | `alfred-v<version>` | `apps/alfred_workflow/workflow.json` (and the same version in `apps/alfred_workflow/info.plist`) | `Atode-<version>.alfredworkflow`, `SHA256SUMS` |
 | `web` | `web-v<version>` | `apps/web/pubspec.yaml` | none: the server image holds the built app, so `mise run deploy` ships it |
@@ -80,8 +80,17 @@ screenshot first.
    `Unreleased` has an entry, and the evidence folder.
 2. **Verify** (read only): `mise run verify` on the same commit, then the
    component's build task. It uploads the assets.
-3. **Publish** (`contents: write`): it moves the `Unreleased` lines under
-   `## [<version>] - <today>`, commits that, and pushes it to `main`. When
+3. **Build on macOS** (read only): only for a component with `macos_build`
+   in `releases.toml` (`cli` and `mcp`). Dart cross-compiles only to Linux,
+   so this job compiles the macOS arm64 archive on `macos-latest` and
+   uploads it. It runs beside Verify. The owner's rule (#34): a macOS job
+   runs only in this workflow, which starts by hand on `main`, and never
+   for a pull request. The binary is not signed with a Developer ID; that
+   is an owner step.
+4. **Publish** (`contents: write`): when the component has a build, it
+   first writes `SHA256SUMS` again, with one line for every archive. Then
+   it moves the `Unreleased` lines under `## [<version>] - <today>`,
+   commits that, and pushes it to `main`. When
    `main` moved during the run, it makes the same move on the new `main` and
    keeps any newer `Unreleased` line. Then it pushes the tag on the verified
    commit plus the changelog commit, and creates the release. The notes are
@@ -89,9 +98,9 @@ screenshot first.
    commit, and the run URL. The assets are the evidence files (not
    `NOTES.md`) and the built files.
 
-A failure in prepare or verify publishes nothing. If the push to `main` fails
-three times, or fails for another reason, the workflow stops before the tag.
-Start it again.
+A failure in prepare, verify, or the macOS build publishes nothing. If the
+push to `main` fails three times, or fails for another reason, the workflow
+stops before the tag. Start it again.
 
 When main moved during the run, `main` gets a merge commit with the same
 changelog move. Its second parent is the tagged commit, so the tag is in the
@@ -115,7 +124,8 @@ one commit:
 
 - its entry in `releases.toml`: `title`, `directory`, `version_files`,
   `tag_prefix` (`<component>-v`), `watch`, and `build` and `assets` when the
-  release ships a file;
+  release ships a file (`macos_build` and `macos_assets` for a file that
+  only a Mac can build);
 - `<directory>/CHANGELOG.md` with `## [Unreleased]` and a first line;
 - a row in the table above.
 

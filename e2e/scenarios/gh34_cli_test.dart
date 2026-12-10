@@ -118,15 +118,25 @@ void main() {
 
   setUpAll(() async {
     temp = Directory.systemTemp.createTempSync('atode-cli-e2e-');
-    binary = p.join(temp.path, 'atode');
-    final compiled = await Process.run(Platform.resolvedExecutable, [
-      'compile',
-      'exe',
-      '--output',
-      binary,
-      p.join(root, 'packages', 'atode_cli', 'bin', 'atode.dart'),
-    ]);
-    expect(compiled.exitCode, 0, reason: '${compiled.stderr}');
+    // ATODE_E2E_CLI_BINARY names a binary that is built already, such as
+    // the one of a release (GH50-AC7). Without it, the check compiles one.
+    final given = Platform.environment['ATODE_E2E_CLI_BINARY'] ?? '';
+    if (given.isNotEmpty) {
+      expect(p.isAbsolute(given), isTrue, reason: 'Give an absolute path.');
+      expect(File(given).existsSync(), isTrue, reason: 'No file at $given.');
+      binary = given;
+      print('binary: given by ATODE_E2E_CLI_BINARY');
+    } else {
+      binary = p.join(temp.path, 'atode');
+      final compiled = await Process.run(Platform.resolvedExecutable, [
+        'compile',
+        'exe',
+        '--output',
+        binary,
+        p.join(root, 'packages', 'atode_cli', 'bin', 'atode.dart'),
+      ]);
+      expect(compiled.exitCode, 0, reason: '${compiled.stderr}');
+    }
     if (Platform.isMacOS) {
       hasVault = true;
     } else {

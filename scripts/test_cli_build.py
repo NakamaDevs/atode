@@ -43,7 +43,11 @@ def pubspec_version() -> str:
 
 class CliBuildTest(unittest.TestCase):
     def run_build(
-        self, fake_version: str, old_files: tuple[str, ...] = ()
+        self,
+        fake_version: str,
+        old_files: tuple[str, ...] = (),
+        arguments: tuple[str, ...] = (),
+        host: tuple[str, str] | None = None,
     ) -> tuple[subprocess.CompletedProcess[str], Path, list[str]]:
         temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for name in old_files:
@@ -54,6 +58,13 @@ class CliBuildTest(unittest.TestCase):
         dart = bin_dir / "dart"
         dart.write_text(FAKE_DART, encoding="utf-8")
         dart.chmod(dart.stat().st_mode | stat.S_IXUSR)
+        if host is not None:
+            # A fake `uname`, so the test runs the same on every system.
+            uname = bin_dir / "uname"
+            uname.write_text(
+                f'#!/bin/sh\ncase $1 in -s) echo "{host[0]}" ;; -m) echo "{host[1]}" ;; esac\n', encoding="utf-8"
+            )
+            uname.chmod(uname.stat().st_mode | stat.S_IXUSR)
         out = temp / "out"
         log = temp / "dart.log"
         # Leave out every GIT_* variable, so a hook's git state never
@@ -66,7 +77,7 @@ class CliBuildTest(unittest.TestCase):
             FAKE_VERSION=fake_version,
         )
         result = subprocess.run(
-            ["sh", str(SCRIPT)], cwd=ROOT, env=env, capture_output=True, text=True, check=False, timeout=120
+            ["sh", str(SCRIPT), *arguments], cwd=ROOT, env=env, capture_output=True, text=True, check=False, timeout=120
         )
         calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
         return result, out, calls
@@ -112,6 +123,49 @@ class CliBuildTest(unittest.TestCase):
         self.assertEqual(cli["build"], "cli:build")
         self.assertEqual(cli["assets"], ["build/cli/atode-cli-*-linux-*.tar.gz", "build/cli/SHA256SUMS"])
         self.assertFalse(any("macos" in pattern for pattern in cli["assets"]))
+
+    def test_gh50_ac1_macos_writes_one_archive_with_one_executable(self) -> None:
+        version = pubspec_version()
+        result, out, calls = self.run_build(
+            version, old_files=("atode-cli-0.0.1-macos-arm64.tar.gz", "SHA256SUMS"), arguments=("macos",),
+            host=("Darwin", "arm64"),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        archive = f"atode-cli-{version}-macos-arm64.tar.gz"
+        # The Linux build owns SHA256SUMS, so the macOS build leaves it.
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["SHA256SUMS", archive])
+        self.assertEqual((out / "SHA256SUMS").read_text(encoding="utf-8"), "old")
+        with tarfile.open(out / archive) as tar:
+            members = tar.getmembers()
+            self.assertEqual([member.name for member in members], ["atode"])
+            self.assertTrue(members[0].mode & stat.S_IXUSR)
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn("--target-os", calls[0])
+        self.assertTrue(calls[0].endswith("packages/atode_cli/bin/atode.dart"), calls[0])
+
+    def test_gh50_ac1_macos_fails_on_another_system_and_writes_nothing(self) -> None:
+        for host in (("Linux", "x86_64"), ("Darwin", "x86_64")):
+            with self.subTest(host):
+                result, out, calls = self.run_build(pubspec_version(), arguments=("macos",), host=host)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("needs an Apple Silicon Mac", result.stderr)
+                self.assertEqual(calls, [])
+                self.assertFalse(out.exists() and any(out.iterdir()))
+
+    def test_gh50_ac1_macos_fails_when_the_binary_prints_another_version(self) -> None:
+        result, out, _ = self.run_build("9.9.9", arguments=("macos",), host=("Darwin", "arm64"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not 'atode " + pubspec_version() + "'", result.stderr)
+        self.assertEqual([p.name for p in out.iterdir()], [])
+
+    def test_gh50_ac1_an_unknown_argument_fails(self) -> None:
+        result, _, calls = self.run_build(pubspec_version(), arguments=("windows",))
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(calls, [])
+
+    def test_gh50_ac1_the_mise_task_is_thin(self) -> None:
+        mise = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))
+        self.assertEqual(mise["tasks"]["cli:build:macos"]["run"], "scripts/cli-build.sh macos")
 
     def test_gh34_ac2_fails_when_the_binary_prints_another_version(self) -> None:
         result, _, _ = self.run_build("9.9.9")

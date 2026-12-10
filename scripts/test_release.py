@@ -553,6 +553,39 @@ class PrepareTest(RepoTest):
         text = output.read_text(encoding="utf-8")
         self.assertIn("tag=app-v0.2.0\n", text)
         self.assertIn("build=\n", text)
+        # GH50-AC2: a component with no macOS build gets empty values.
+        self.assertIn("macos_build=\n", text)
+        self.assertIn("macos_assets=\n", text)
+
+    def test_gh50_ac2_writes_the_macos_build_and_assets(self) -> None:
+        toml = self.repo.path / "releases.toml"
+        toml.write_text(
+            toml.read_text(encoding="utf-8")
+            + 'macos_build = "app:build:macos"\nmacos_assets = ["build/app-*-macos-arm64.tar.gz"]\n',
+            encoding="utf-8",
+        )
+        self.repo.evidence()
+        self.repo.commit("evidence and macos")
+        output = self.repo.tmp / "gh-output"
+        env = dict(self.repo.env, GITHUB_OUTPUT=str(output))
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "release.py"), "prepare", "--component", "app",
+             "--version", "0.2.0", "--ref", "refs/heads/main"],
+            cwd=self.repo.path, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = output.read_text(encoding="utf-8")
+        self.assertIn("macos_build=app:build:macos\n", text)
+        self.assertIn("macos_assets=build/app-*-macos-arm64.tar.gz\n", text)
+
+    def test_gh50_ac2_cli_and_mcp_name_the_macos_build(self) -> None:
+        components = release.load_components(ROOT)
+        for name in ("cli", "mcp"):
+            with self.subTest(name):
+                self.assertEqual(components[name].macos_build, "cli:build:macos")
+                self.assertEqual(components[name].macos_assets, ["build/cli/atode-cli-*-macos-arm64.tar.gz"])
+        self.assertEqual(components["server"].macos_build, "")
+        self.assertEqual(components["server"].macos_assets, [])
 
 
 class CutTest(RepoTest):
@@ -697,6 +730,50 @@ class PushTest(RepoTest):
         self.assertNotEqual(result.returncode, 0)
 
 
+class SumsTest(unittest.TestCase):
+    """GH50-AC4."""
+
+    def setUp(self) -> None:
+        self.dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+    def write(self, name: str, data: bytes) -> None:
+        (self.dir / name).write_bytes(data)
+
+    def test_gh50_ac4_lists_every_archive_with_its_sha256(self) -> None:
+        import hashlib
+
+        archives = {
+            "atode-cli-1.2.3-linux-arm64.tar.gz": b"linux arm64",
+            "atode-cli-1.2.3-linux-x64.tar.gz": b"linux x64",
+            "atode-cli-1.2.3-macos-arm64.tar.gz": b"macos arm64",
+        }
+        for name, data in archives.items():
+            self.write(name, data)
+        self.write("SHA256SUMS", b"stale  atode-cli-1.2.3-linux-x64.tar.gz\n")
+        self.write("notes.txt", b"not an archive")
+        self.assertTrue(release.write_sums(self.dir))
+        lines = (self.dir / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(
+            lines,
+            [f"{hashlib.sha256(data).hexdigest()}  {name}" for name, data in sorted(archives.items())],
+        )
+
+    def test_gh50_ac4_changes_nothing_without_a_sums_file(self) -> None:
+        self.write("app.zip", b"zip")
+        self.assertFalse(release.write_sums(self.dir))
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["app.zip"])
+
+    def test_gh50_ac4_the_command_runs(self) -> None:
+        self.write("a.tar.gz", b"a")
+        self.write("SHA256SUMS", b"")
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "release.py"), "sums", "--assets", str(self.dir)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("  a.tar.gz", (self.dir / "SHA256SUMS").read_text(encoding="utf-8"))
+
+
 class WorkflowFileTest(unittest.TestCase):
     def setUp(self) -> None:
         self.release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
@@ -709,7 +786,8 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertRegex(self.release, r"(?m)^permissions:\n  contents: read\n")
         runs_on = re.findall(r"runs-on: (\S+)", self.release)
         self.assertTrue(runs_on)
-        self.assertEqual(set(runs_on), {"ubuntu-latest"})
+        # GH50-AC3: only the macos job leaves ubuntu-latest.
+        self.assertEqual(sorted(runs_on), ["macos-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest"])
         writes = re.findall(r"contents: write", self.release)
         self.assertEqual(len(writes), 1)
         publish = self.release[self.release.index("  publish:"):]
@@ -728,6 +806,55 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertIn("release.py cut", publish)
         self.assertIn("release.py push", publish)
         self.assertIn("gh release create", publish)
+
+    def job(self, name: str) -> str:
+        """The text of one job of the release workflow."""
+        match = re.search(rf"(?ms)^  {name}:\n(.*?)(?=^  [a-z]+:\n|\Z)", self.release)
+        self.assertIsNotNone(match, name)
+        return match.group(1)
+
+    def test_gh50_ac3_the_macos_job_builds_only_for_a_component_that_asks(self) -> None:
+        macos = self.job("macos")
+        self.assertIn("runs-on: macos-latest", macos)
+        self.assertIn("needs: prepare", macos)
+        self.assertIn("if: needs.prepare.outputs.macos_build != ''", macos)
+        self.assertNotIn("contents: write", macos)
+        self.assertIn('mise run "$BUILD"', macos)
+        self.assertIn("BUILD: ${{ needs.prepare.outputs.macos_build }}", macos)
+        self.assertIn("path: ${{ needs.prepare.outputs.macos_assets }}", macos)
+        self.assertIn("if-no-files-found: error", macos)
+        self.assertIn("persist-credentials: false", macos)
+        for name in ("prepare", "verify", "publish"):
+            self.assertIn("runs-on: ubuntu-latest", self.job(name), name)
+        prepare = self.job("prepare")
+        self.assertIn("macos_build: ${{ steps.prepare.outputs.macos_build }}", prepare)
+        self.assertIn("macos_assets: ${{ steps.prepare.outputs.macos_assets }}", prepare)
+
+    def test_gh50_ac3_publish_waits_for_the_macos_job(self) -> None:
+        publish = self.job("publish")
+        self.assertIn("needs: [prepare, verify, macos]", publish)
+        # A skipped job in `needs` skips the job, so publish states its rule.
+        self.assertIn(
+            "if: ${{ !cancelled() && needs.verify.result == 'success' && "
+            "(needs.macos.result == 'success' || needs.macos.result == 'skipped') }}",
+            publish,
+        )
+        self.assertIn("name: release-assets-macos", publish)
+        self.assertIn("release.py sums --assets build/release-assets", publish)
+        self.assertLess(publish.index("release.py sums"), publish.index("release.py cut"))
+
+    def test_gh50_ac5_no_pull_request_or_push_starts_a_macos_job(self) -> None:
+        workflows = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
+        self.assertTrue(workflows)
+        with_macos = []
+        for path in workflows:
+            text = path.read_text(encoding="utf-8")
+            if re.search(r"runs-on:.*macos", text) or "macos" in "".join(re.findall(r"runs-on:[^\n]*\n(?:\s+-[^\n]*\n)*", text)):
+                with_macos.append(path.name)
+                self.assertNotRegex(text, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_run):", path.name)
+                self.assertNotRegex(text, r"(?m)^on:\s*\[?[^\n]*(push|pull_request)", path.name)
+                self.assertRegex(text, r"(?m)^on:\n  workflow_dispatch:", path.name)
+        self.assertEqual(with_macos, ["release.yml"])
 
     def test_rel_ac12_ci_runs_by_hand_only(self) -> None:
         ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")

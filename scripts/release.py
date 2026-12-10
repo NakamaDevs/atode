@@ -11,6 +11,8 @@
         Moves Unreleased under the version and writes build/release/notes.md
         (REL-AC10). Prints the files to attach, one for each line, to
         build/release/files.txt.
+    python scripts/release.py sums --assets DIR
+        Writes SHA256SUMS in DIR again for every .tar.gz there (GH50-AC4).
     python scripts/release.py push --component C --version V --verified SHA
         Pushes HEAD (the changelog commit) to main, then the tag (REL-AC11).
 
@@ -22,6 +24,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import gzip
+import hashlib
 import io
 import ipaddress
 import json
@@ -58,6 +61,8 @@ class Component:
     watch: list[str]
     build: str = ""
     assets: list[str] = field(default_factory=list)
+    macos_build: str = ""
+    macos_assets: list[str] = field(default_factory=list)
 
     @property
     def changelog(self) -> str:
@@ -79,6 +84,8 @@ def load_components(root: Path = ROOT) -> dict[str, Component]:
             watch=list(entry["watch"]),
             build=entry.get("build", ""),
             assets=list(entry.get("assets", [])),
+            macos_build=entry.get("macos_build", ""),
+            macos_assets=list(entry.get("macos_assets", [])),
         )
         for name, entry in data.get("components", {}).items()
     }
@@ -483,6 +490,23 @@ def prepare(root: Path, name: str, version: str, ref: str, env: dict[str, str] |
     return errors
 
 
+def write_sums(assets: Path) -> bool:
+    """GH50-AC4. Write SHA256SUMS again for every .tar.gz next to it.
+
+    The Linux build writes SHA256SUMS before the macOS archive exists, so the
+    publish job runs this after it has every archive. Returns False, and
+    changes nothing, when the folder has no SHA256SUMS.
+    """
+    sums = sorted(assets.rglob("SHA256SUMS")) if assets.is_dir() else []
+    if not sums:
+        return False
+    for path in sums:
+        archives = sorted(p for p in path.parent.iterdir() if p.is_file() and p.name.endswith(".tar.gz"))
+        lines = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in archives]
+        path.write_text("".join(lines), encoding="utf-8")
+    return True
+
+
 def release_files(root: Path, tag: str, assets: Path | None) -> list[Path]:
     files = sorted(p for p in (root / "evidence" / tag).iterdir() if p.is_file() and p.name != "NOTES.md")
     if assets and assets.is_dir():
@@ -586,6 +610,8 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="release.py")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check")
+    sums = sub.add_parser("sums")
+    sums.add_argument("--assets", type=Path, required=True)
     for command in ("prepare", "cut", "push"):
         p = sub.add_parser(command)
         p.add_argument("--component", required=True)
@@ -620,8 +646,14 @@ def main(argv: list[str]) -> int:
                 "title": f"{component.title} {args.version}",
                 "build": component.build,
                 "assets": "\n".join(component.assets),
+                "macos_build": component.macos_build,
+                "macos_assets": "\n".join(component.macos_assets),
             })
             print(f"{component.tag(args.version)} is ready.")
+            return 0
+        if args.command == "sums":
+            wrote = write_sums(args.assets)
+            print("Wrote SHA256SUMS." if wrote else "No SHA256SUMS in the assets; nothing to do.")
             return 0
         if args.command == "cut":
             today = dt.datetime.now(dt.UTC).date().isoformat()

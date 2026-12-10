@@ -1,13 +1,16 @@
 # GH-50 spec: the macOS binary of the CLI in the release workflow
 
 Issue: [#50](https://github.com/NakamaDevs/atode/issues/50).
-Milestone: `CLI v1`. Release: the next `cli-v` patch.
+Milestone: `CLI v1`. Releases: `cli-v0.3.1` and `mcp-v0.1.1`.
 
 ## Goal
 
 A `cli-v` release has `atode-cli-<version>-macos-arm64.tar.gz`, so a person
-with an Apple Silicon Mac installs `atode` without the repository. The
-`mcp-v` release ships the same archives, so it gets the macOS archive too.
+with an Apple Silicon Mac installs `atode` without the repository. An
+`mcp-v` release ships the same archives, so the next one gets the macOS
+archive too. The release check counts `mcp` as changed when the binary
+changes, so this issue also cuts `mcp-v0.1.1`. The `atode_mcp` code does
+not change.
 
 ## Decisions
 
@@ -78,7 +81,7 @@ the login Keychain and every check passes. Proof: manual run of
   `release.py sums`.
 - `docs/cli.md` (install on macOS), `docs/releasing.md`, and a changelog
   line for `cli` and for `mcp`.
-- The next `cli-v` patch release with the macOS archive.
+- `cli-v0.3.1` and `mcp-v0.1.1`, each with the macOS archive.
 
 ## Validation plan
 
