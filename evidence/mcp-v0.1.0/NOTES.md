@@ -3,7 +3,7 @@
 First release of the Atode MCP server ([#29](https://github.com/NakamaDevs/atode/issues/29),
 spec `docs/specs/gh-29-mcp-server.md`). It is the local server:
 `atode mcp serve` in the `atode` binary, over standard input and output.
-The archives of this release are the Linux binaries of the Atode CLI 0.2.0.
+The archives of this release are the Linux binaries of the Atode CLI 0.3.0.
 Set-up: `docs/mcp.md`.
 
 ```sh
@@ -25,7 +25,7 @@ claude mcp add atode -- atode mcp serve
 
 Files:
 
-- `e2e-output.txt`: `mise run e2e` on the owner's Mac, 39 tests. The MCP
+- `e2e-output.txt`: `mise run e2e` on the owner's Mac, 46 tests. The MCP
   scenario runs the compiled binary with a `dart_mcp` client against a local
   server with a new database, a random token, and synthetic links. The
   extension popup then shows the link that `save_link` saved.
