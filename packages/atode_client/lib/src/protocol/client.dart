@@ -16,17 +16,18 @@ import 'package:serverpod_client/serverpod_client.dart' as _i1;
 import 'dart:async' as _i2;
 
 import 'package:atode_client/src/protocol/accounts/account_info.dart' as _i3;
-import 'package:atode_client/src/protocol/links/link_data.dart' as _i4;
-import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i5;
+import 'package:atode_client/src/protocol/passkeys/passkey_info.dart' as _i4;
+import 'package:atode_client/src/protocol/links/link_data.dart' as _i5;
+import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i6;
 import 'package:atode_client/src/protocol/accounts/new_client_token.dart'
-    as _i6;
-import 'package:atode_client/src/protocol/accounts/device_tokens.dart' as _i7;
-import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i8;
-import 'package:atode_client/src/protocol/links/link_page.dart' as _i9;
-import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i10;
-import 'package:atode_client/src/protocol/links/change_page.dart' as _i11;
+    as _i7;
+import 'package:atode_client/src/protocol/accounts/device_tokens.dart' as _i8;
+import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i9;
+import 'package:atode_client/src/protocol/links/link_page.dart' as _i10;
+import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i11;
+import 'package:atode_client/src/protocol/links/change_page.dart' as _i12;
 
-import 'protocol.dart' as _i12;
+import 'protocol.dart' as _i13;
 
 /// The web app's view of the signed-in account (M8-AC13 to AC16).
 ///
@@ -44,30 +45,61 @@ class EndpointAccount extends _i1.EndpointRef {
   _i2.Future<_i3.AccountInfo> me() =>
       caller.callServerEndpoint<_i3.AccountInfo>('account', 'me', {});
 
+  /// The account's passkeys, oldest first (GH53-AC15). Never a key or a
+  /// credential ID.
+  _i2.Future<List<_i4.PasskeyInfo>> listPasskeys() => caller
+      .callServerEndpoint<List<_i4.PasskeyInfo>>('account', 'listPasskeys', {});
+
+  /// Gives the passkey [passkeyId] the name [label].
+  ///
+  /// Throws [InvalidPasskeyRequest] for a bad label or a passkey of
+  /// another account.
+  _i2.Future<_i4.PasskeyInfo> renamePasskey(
+    _i1.UuidValue passkeyId,
+    String label,
+  ) => caller.callServerEndpoint<_i4.PasskeyInfo>('account', 'renamePasskey', {
+    'passkeyId': passkeyId,
+    'label': label,
+  });
+
+  /// Deletes the passkey [passkeyId].
+  ///
+  /// Throws [InvalidPasskeyRequest] for the last passkey of an account
+  /// that has no GitHub sign-in, or a passkey of another account.
+  _i2.Future<void> deletePasskey(_i1.UuidValue passkeyId) =>
+      caller.callServerEndpoint<void>('account', 'deletePasskey', {
+        'passkeyId': passkeyId,
+      });
+
+  /// Makes a new recovery code and ends the old one (GH53-AC17). The
+  /// server shows the code only here, once.
+  _i2.Future<String> newRecoveryCode() =>
+      caller.callServerEndpoint<String>('account', 'newRecoveryCode', {});
+
   /// The newest links of the account, archived ones included, newest
   /// `savedAt` first, at most [limit] (M10-AC6).
   ///
   /// Throws [InvalidListRequest] when [limit] is not between 1 and
   /// [LinkEndpoint.maxListLimit].
-  _i2.Future<List<_i4.LinkData>> recentLinks(int limit) =>
-      caller.callServerEndpoint<List<_i4.LinkData>>('account', 'recentLinks', {
+  _i2.Future<List<_i5.LinkData>> recentLinks(int limit) =>
+      caller.callServerEndpoint<List<_i5.LinkData>>('account', 'recentLinks', {
         'limit': limit,
       });
 
   /// The account's clients, oldest first. Never a token or a hash.
-  _i2.Future<List<_i5.ClientInfo>> listClients() => caller
-      .callServerEndpoint<List<_i5.ClientInfo>>('account', 'listClients', {});
+  _i2.Future<List<_i6.ClientInfo>> listClients() => caller
+      .callServerEndpoint<List<_i6.ClientInfo>>('account', 'listClients', {});
 
   /// Creates a client with [label] and returns its token, once.
-  _i2.Future<_i6.NewClientToken> createClient(String label) =>
-      caller.callServerEndpoint<_i6.NewClientToken>('account', 'createClient', {
+  _i2.Future<_i7.NewClientToken> createClient(String label) =>
+      caller.callServerEndpoint<_i7.NewClientToken>('account', 'createClient', {
         'label': label,
       });
 
   /// Revokes every token of the client [clientId] and returns a new one,
   /// once.
-  _i2.Future<_i6.NewClientToken> rotateToken(_i1.UuidValue clientId) =>
-      caller.callServerEndpoint<_i6.NewClientToken>('account', 'rotateToken', {
+  _i2.Future<_i7.NewClientToken> rotateToken(_i1.UuidValue clientId) =>
+      caller.callServerEndpoint<_i7.NewClientToken>('account', 'rotateToken', {
         'clientId': clientId,
       });
 
@@ -99,8 +131,8 @@ class EndpointDevice extends _i1.EndpointRef {
   ///
   /// Throws [NotAuthorizedException] (401) when the server refuses it, and
   /// [TokenNotTraded] for the server's own token, which the client keeps.
-  _i2.Future<_i7.DeviceTokens> start(String token) =>
-      caller.callServerEndpoint<_i7.DeviceTokens>('device', 'start', {
+  _i2.Future<_i8.DeviceTokens> start(String token) =>
+      caller.callServerEndpoint<_i8.DeviceTokens>('device', 'start', {
         'token': token,
       });
 
@@ -109,8 +141,8 @@ class EndpointDevice extends _i1.EndpointRef {
   /// device out.
   ///
   /// Throws [NotAuthorizedException] (401) when the server refuses it.
-  _i2.Future<_i7.DeviceTokens> refresh(String token) =>
-      caller.callServerEndpoint<_i7.DeviceTokens>('device', 'refresh', {
+  _i2.Future<_i8.DeviceTokens> refresh(String token) =>
+      caller.callServerEndpoint<_i8.DeviceTokens>('device', 'refresh', {
         'token': token,
       });
 }
@@ -130,8 +162,8 @@ class EndpointLink extends _i1.EndpointRef {
   /// than [maxSaveBatch] links or atode_core rejects one of them. Throws
   /// [LinkQuotaExceeded], and stores nothing, when the new links take the
   /// account above its link limit (GH40-AC3).
-  _i2.Future<List<_i8.SaveOutcome>> save(List<_i4.LinkData> links) =>
-      caller.callServerEndpoint<List<_i8.SaveOutcome>>('link', 'save', {
+  _i2.Future<List<_i9.SaveOutcome>> save(List<_i5.LinkData> links) =>
+      caller.callServerEndpoint<List<_i9.SaveOutcome>>('link', 'save', {
         'links': links,
       });
 
@@ -142,8 +174,8 @@ class EndpointLink extends _i1.EndpointRef {
   /// A null [cursor] starts at the beginning. Throws [InvalidListRequest]
   /// when [limit] is not between 1 and [maxListLimit], or when [cursor] is
   /// not one that [list] or [changes] returned.
-  _i2.Future<_i9.LinkPage> list(String? cursor, int limit) =>
-      caller.callServerEndpoint<_i9.LinkPage>('link', 'list', {
+  _i2.Future<_i10.LinkPage> list(String? cursor, int limit) =>
+      caller.callServerEndpoint<_i10.LinkPage>('link', 'list', {
         'cursor': cursor,
         'limit': limit,
       });
@@ -156,17 +188,17 @@ class EndpointLink extends _i1.EndpointRef {
   /// [LinkQuotaExceeded], and changes nothing, when the states add more
   /// live links than they delete and the account is then above its link
   /// limit (GH40-AC8).
-  _i2.Future<List<_i10.LinkStateData>> update(
-    List<_i10.LinkStateData> states,
-  ) => caller.callServerEndpoint<List<_i10.LinkStateData>>('link', 'update', {
+  _i2.Future<List<_i11.LinkStateData>> update(
+    List<_i11.LinkStateData> states,
+  ) => caller.callServerEndpoint<List<_i11.LinkStateData>>('link', 'update', {
     'states': states,
   });
 
   /// Returns the states that changed after [cursor], tombstones included,
   /// in change order, at most [limit] (M11-AC10). The cursor and limit
   /// rules are those of [list].
-  _i2.Future<_i11.ChangePage> changes(String? cursor, int limit) =>
-      caller.callServerEndpoint<_i11.ChangePage>('link', 'changes', {
+  _i2.Future<_i12.ChangePage> changes(String? cursor, int limit) =>
+      caller.callServerEndpoint<_i12.ChangePage>('link', 'changes', {
         'cursor': cursor,
         'limit': limit,
       });
@@ -187,7 +219,7 @@ class Client extends _i1.ServerpodClientShared {
     bool? disconnectStreamsOnLostInternetConnection,
   }) : super(
          host,
-         _i12.Protocol(),
+         _i13.Protocol(),
          securityContext: securityContext,
          streamingConnectionTimeout: streamingConnectionTimeout,
          connectionTimeout: connectionTimeout,

@@ -120,11 +120,16 @@ void main() {
     String path, {
     Cookie? cookie,
     String? from,
+    Object? body,
   }) async {
     final request = await http.openUrl(method, admin(path));
     request.followRedirects = false;
     if (cookie != null) request.cookies.add(cookie);
     if (from != null) request.headers.set('origin', from);
+    if (body != null) {
+      request.headers.contentType = ContentType.json;
+      request.add(utf8.encode(jsonEncode(body)));
+    }
     final response = await request.close();
     final text = await utf8.decoder.bind(response).join();
     return (
@@ -395,4 +400,140 @@ void main() {
       expect(await tokenStatus(laptop.token), HttpStatus.ok);
     },
   );
+
+  group('invites (GH-53)', () {
+    test('GH53-AC12 an admin makes an invite; the link shows one time and '
+        'only its hash is stored', () async {
+      final grace = await account(adminId, 'grace');
+      final cookie = await sessionOf(grace);
+      final reply = await send(
+        'POST',
+        '/admin/api/invites',
+        cookie: cookie,
+        from: origin(),
+        body: {'note': 'For Ada'},
+      );
+      expect(reply.status, HttpStatus.ok, reason: '${reply.json}');
+      final json = reply.json! as Map;
+      final link = Uri.parse(json['link'] as String);
+      expect(link.path, '/invite');
+      expect(link.port, pod.server.port);
+      expect(link.fragment, hasLength(43));
+      expect(link.hasQuery, isFalse);
+      final invite = json['invite'] as Map;
+      expect(invite['state'], 'open');
+      expect(invite['note'], 'For Ada');
+      final days = DateTime.parse(invite['expiresAt'] as String)
+          .difference(DateTime.parse(invite['createdAt'] as String));
+      expect(days, const Duration(days: 7));
+      expect(adminLines.single, startsWith('Admin grace made invite '));
+      expect(adminLines.single, isNot(contains(link.fragment)));
+
+      final list = await send('GET', '/admin/api/invites', cookie: cookie);
+      expect(list.status, HttpStatus.ok);
+      expect('${list.json}', isNot(contains(link.fragment)));
+      expect(((list.json! as Map)['invites'] as List).single, invite);
+      await withSession((s) async {
+        final row = (await InviteRow.db.find(s)).single;
+        expect(row.codeHash, isNot(link.fragment));
+        expect(row.createdBy, grace.id);
+      });
+    });
+
+    test('GH53-AC12 an admin cancels an invite', () async {
+      final cookie = await sessionOf(await account(adminId, 'grace'));
+      final made = await send(
+        'POST',
+        '/admin/api/invites',
+        cookie: cookie,
+        from: origin(),
+        body: {'note': ''},
+      );
+      final id = ((made.json! as Map)['invite'] as Map)['id'];
+      final reply = await send(
+        'POST',
+        '/admin/api/invites/$id/cancel',
+        cookie: cookie,
+        from: origin(),
+      );
+      expect(reply.status, HttpStatus.ok, reason: '${reply.json}');
+      expect(((reply.json! as Map)['invite'] as Map)['state'], 'canceled');
+      final again = await send(
+        'POST',
+        '/admin/api/invites/$id/cancel',
+        cookie: cookie,
+        from: origin(),
+      );
+      // A second cancel changes nothing.
+      expect(again.status, HttpStatus.ok);
+      expect(((again.json! as Map)['invite'] as Map)['state'], 'canceled');
+      final unknown = await send(
+        'POST',
+        '/admin/api/invites/${const Uuid().v4()}/cancel',
+        cookie: cookie,
+        from: origin(),
+      );
+      expect(unknown.status, HttpStatus.notFound);
+    });
+
+    test('GH53-AC13 a recovery invite names an account that exists', () async {
+      final cookie = await sessionOf(await account(adminId, 'grace'));
+      final ada = await account(otherId, 'ada');
+      final good = await send(
+        'POST',
+        '/admin/api/invites',
+        cookie: cookie,
+        from: origin(),
+        body: {'note': 'Lost phone', 'accountId': ada.id!.uuid},
+      );
+      expect(good.status, HttpStatus.ok, reason: '${good.json}');
+      expect(((good.json! as Map)['invite'] as Map)['accountId'], ada.id!.uuid);
+      final unknown = await send(
+        'POST',
+        '/admin/api/invites',
+        cookie: cookie,
+        from: origin(),
+        body: {'note': '', 'accountId': const Uuid().v4()},
+      );
+      expect(unknown.status, HttpStatus.notFound);
+      final bad = await send(
+        'POST',
+        '/admin/api/invites',
+        cookie: cookie,
+        from: origin(),
+        body: {'note': '', 'accountId': 'not-a-uuid'},
+      );
+      expect(bad.status, HttpStatus.badRequest);
+    });
+
+    test('GH53-AC12 the invite routes need an admin and the admin '
+        'Origin', () async {
+      final adminCookie = await sessionOf(await account(adminId, 'grace'));
+      final notAdmin = await sessionOf(await account(otherId, 'ada'));
+      final none = await send('GET', '/admin/api/invites');
+      expect(none.status, HttpStatus.unauthorized);
+      final other = await send(
+        'POST',
+        '/admin/api/invites',
+        cookie: notAdmin,
+        from: origin(),
+        body: {'note': ''},
+      );
+      expect(
+        other.status,
+        isIn([HttpStatus.unauthorized, HttpStatus.forbidden]),
+      );
+      for (final from in ['https://evil.example', null]) {
+        final reply = await send(
+          'POST',
+          '/admin/api/invites',
+          cookie: adminCookie,
+          from: from,
+          body: {'note': ''},
+        );
+        expect(reply.status, HttpStatus.forbidden, reason: '$from');
+      }
+      expect(await withSession(InviteRow.db.count), 0);
+    });
+  });
 }

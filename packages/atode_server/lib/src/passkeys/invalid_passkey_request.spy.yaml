@@ -1,0 +1,5 @@
+### A passkey call the server refuses: a bad label, a passkey that is not
+### one of the account's, or the last way to sign in.
+exception: InvalidPasskeyRequest
+fields:
+  message: String

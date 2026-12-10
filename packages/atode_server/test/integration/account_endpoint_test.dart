@@ -380,4 +380,121 @@ void main() {
       expect(response.statusCode, HttpStatus.methodNotAllowed);
     });
   });
+
+  group('passkeys of the account (GH-53)', () {
+    /// A passkey account with [count] passkeys, and its session.
+    Future<String> passkeyAccount(int count) => db((session) async {
+      final account = await server.AccountRow.db.insertRow(
+        session,
+        server.AccountRow(
+          createdAt: DateTime.now().toUtc(),
+          displayName: 'Ada',
+          userHandle: 'handle-${DateTime.now().microsecondsSinceEpoch}',
+        ),
+      );
+      for (var i = 0; i < count; i++) {
+        await server.PasskeyRow.db.insertRow(
+          session,
+          server.PasskeyRow(
+            accountId: account.id!,
+            credentialId: 'credential-$i-${account.id}',
+            publicKey: 'key',
+            algorithm: -7,
+            signCount: 0,
+            backupEligible: true,
+            backupState: i == 0,
+            label: 'Key $i',
+            createdAt: DateTime.utc(2026, 12, 1 + i),
+          ),
+        );
+      }
+      return WebSessions(session).create(account.id!);
+    });
+
+    test('GH53-AC15 me names a passkey account, and the list holds no '
+        'key', () async {
+      final client = await browser(await passkeyAccount(2));
+      final me = await client.account.me();
+      expect(me.displayName, 'Ada');
+      expect(me.hasGitHub, isFalse);
+      expect(me.githubLogin, '');
+      final passkeys = await client.account.listPasskeys();
+      expect(passkeys.map((p) => p.label), ['Key 0', 'Key 1']);
+      expect(passkeys.map((p) => p.synced), [true, false]);
+      expect(passkeys.first.toJson().keys, isNot(contains('publicKey')));
+      expect(passkeys.first.toJson().keys, isNot(contains('credentialId')));
+    });
+
+    test('GH53-AC15 a GitHub account has hasGitHub and no passkey', () async {
+      final client = await browser(await signIn(401));
+      final me = await client.account.me();
+      expect(me.hasGitHub, isTrue);
+      expect(await client.account.listPasskeys(), isEmpty);
+    });
+
+    test('GH53-AC15 rename and delete, but not the last passkey', () async {
+      final client = await browser(await passkeyAccount(2));
+      final passkeys = await client.account.listPasskeys();
+      final renamed = await client.account.renamePasskey(
+        passkeys.first.id,
+        '  Phone  ',
+      );
+      expect(renamed.label, 'Phone');
+      await expectLater(
+        client.account.renamePasskey(passkeys.first.id, ' '),
+        throwsA(isA<InvalidPasskeyRequest>()),
+      );
+      await client.account.deletePasskey(passkeys.first.id);
+      await expectLater(
+        client.account.deletePasskey(passkeys.last.id),
+        throwsA(
+          isA<InvalidPasskeyRequest>().having(
+            (e) => e.message,
+            'message',
+            contains('only way to sign in'),
+          ),
+        ),
+      );
+      expect(await client.account.listPasskeys(), hasLength(1));
+    });
+
+    test('GH53-AC15 a passkey of another account is not found', () async {
+      final mine = await browser(await passkeyAccount(2));
+      final other = await browser(await passkeyAccount(2));
+      final theirs = (await other.account.listPasskeys()).first.id;
+      await expectLater(
+        mine.account.deletePasskey(theirs),
+        throwsA(isA<InvalidPasskeyRequest>()),
+      );
+      await expectLater(
+        mine.account.renamePasskey(theirs, 'Mine'),
+        throwsA(isA<InvalidPasskeyRequest>()),
+      );
+      expect(await other.account.listPasskeys(), hasLength(2));
+    });
+
+    test('GH53-AC17 a new recovery code ends the old one', () async {
+      final client = await browser(await passkeyAccount(1));
+      final first = await client.account.newRecoveryCode();
+      final second = await client.account.newRecoveryCode();
+      expect(first, matches(r'^([A-Z2-9]{5}-){3}[A-Z2-9]{5}$'));
+      expect(second, isNot(first));
+      expect(await db(server.RecoveryCodeRow.db.count), 1);
+    });
+
+    test('GH53-AC15 the passkey calls need a session and the Origin', () async {
+      final session = await passkeyAccount(1);
+      await expectLater(
+        (await browser(null)).account.listPasskeys(),
+        unauthenticated,
+      );
+      await expectLater(
+        (await browser(
+          session,
+          from: 'https://evil.example',
+        )).account.newRecoveryCode(),
+        unauthenticated,
+      );
+    });
+  });
 }

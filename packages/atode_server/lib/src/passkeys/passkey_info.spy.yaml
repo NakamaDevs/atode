@@ -1,0 +1,11 @@
+### A passkey of the signed-in account, as the web app shows it (GH-53).
+### It never holds a key or a credential ID.
+class: PasskeyInfo
+fields:
+  id: UuidValue
+  label: String
+  createdAt: DateTime
+  lastUsedAt: DateTime?
+  ### True for a passkey that its provider syncs, false for one that stays
+  ### on one device.
+  synced: bool

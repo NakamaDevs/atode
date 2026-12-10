@@ -1,0 +1,27 @@
+### A WebAuthn challenge that the server issued (GH-53). Only the SHA-256
+### of the challenge is stored. It works one time, for a short time.
+class: AuthChallengeRow
+serverOnly: true
+table: auth_challenge
+fields:
+  ### The hex SHA-256 of the base64url challenge text.
+  challengeHash: String
+  ### `register` or `sign-in`.
+  purpose: String
+  ### What lets a registration happen: `session`, `invite`, or `recovery`.
+  grant: String?
+  ### The hash of the invite code or the recovery code of the grant.
+  grantHash: String?
+  ### The account that gets the passkey. Null for a new account.
+  accountId: UuidValue?
+  ### The user handle in the options, as base64url.
+  userHandle: String?
+  ### The display name of a new account.
+  displayName: String?
+  ### The pending hand-off that this sign-in allows.
+  requestId: UuidValue?
+  createdAt: DateTime
+indexes:
+  auth_challenge_hash_idx:
+    fields: challengeHash
+    unique: true

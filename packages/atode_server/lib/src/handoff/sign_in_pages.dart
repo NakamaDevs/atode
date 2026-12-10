@@ -1,0 +1,196 @@
+import 'dart:convert';
+
+/// The pages of the browser hand-off (GH-53): server-made HTML, one style
+/// sheet, and one script. They do not need the web app's build.
+///
+/// The Content-Security-Policy allows no inline script and no inline
+/// style, so both come from their own paths.
+
+const _escape = HtmlEscape();
+
+String _shell(String title, String body) =>
+    '<!doctype html>\n'
+    '<html lang="en"><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    '<meta name="robots" content="noindex">'
+    '<title>${_escape.convert(title)}</title>'
+    '<link rel="stylesheet" href="/oauth/page.css">'
+    '</head><body><main>$body</main>'
+    '<script src="/oauth/page.js"></script></body></html>\n';
+
+String _who(String client, String label, String target) =>
+    '<dl>'
+    '<dt>Client</dt><dd id="client">${_escape.convert(client)}</dd>'
+    '<dt>Name</dt><dd id="label">${_escape.convert(label)}</dd>'
+    '<dt>Returns to</dt><dd id="target">${_escape.convert(target)}</dd>'
+    '</dl>'
+    '<p class="note">Only continue if you started this sign-in on your own '
+    'computer.</p>';
+
+/// The page of `GET /oauth/authorize` (GH53-AC21): who asks, a passkey
+/// first, GitHub second, and Deny.
+String signInPage({
+  required String client,
+  required String label,
+  required String target,
+}) => _shell(
+  'Sign in to Atode',
+  '<h1>Connect to Atode</h1>'
+      '<p>This client asks to use your Atode account:</p>'
+      '${_who(client, label, target)}'
+      '<p><button id="passkey" class="primary" type="button">'
+      'Allow with a passkey</button></p>'
+      '<p><a id="github" class="button" href="/auth/github/start?for=handoff">'
+      'Sign in with GitHub</a></p>'
+      '<p><button id="deny" type="button">Deny</button></p>'
+      '<p id="status" role="status"></p>',
+);
+
+/// The page after a GitHub sign-in (GH53-AC23): Allow or Deny. [form] is
+/// the one-time value that Allow sends back.
+String consentPage({
+  required String client,
+  required String label,
+  required String target,
+  required String account,
+  required String form,
+}) => _shell(
+  'Allow this client?',
+  '<h1>Allow this client?</h1>'
+      '<p>You are signed in with GitHub as '
+      '<strong id="account">${_escape.convert(account)}</strong>. This '
+      'client asks to use your Atode account:</p>'
+      '${_who(client, label, target)}'
+      '<p><button id="allow" class="primary" type="button" '
+      'data-consent="${_escape.convert(form)}">Allow</button></p>'
+      '<p><button id="deny" type="button">Deny</button></p>'
+      '<p id="status" role="status"></p>',
+);
+
+/// A page for a sign-in that cannot go on.
+String errorPage(String title, String text) => _shell(
+  title,
+  '<h1>${_escape.convert(title)}</h1><p id="error">${_escape.convert(text)}</p>',
+);
+
+/// The style sheet of the pages, at `/oauth/page.css`.
+const signInStyle = '''
+:root { color-scheme: light dark; }
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 2rem 1rem; }
+main { max-width: 28rem; margin: 0 auto; }
+h1 { font-size: 1.5rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+dt { font-weight: 600; }
+dd { margin: 0; overflow-wrap: anywhere; }
+.note { font-size: 0.9rem; }
+button, .button {
+  display: block; width: 100%; box-sizing: border-box; padding: 0.75rem 1rem;
+  font: inherit; text-align: center; text-decoration: none; cursor: pointer;
+  border: 1px solid currentColor; border-radius: 0.5rem; background: none;
+  color: inherit;
+}
+button.primary { background: #1a5fb4; border-color: #1a5fb4; color: #fff; }
+button:disabled { opacity: 0.5; cursor: default; }
+#status { min-height: 1.5rem; }
+''';
+
+/// The script of the pages, at `/oauth/page.js`. It runs the passkey
+/// prompt, and sends Allow and Deny. The answers hold the redirect to the
+/// client, and the script goes there.
+const signInScript = r'''
+(() => {
+  'use strict';
+  const byId = (id) => document.getElementById(id);
+  const status = byId('status');
+  const say = (text) => { if (status) status.textContent = text; };
+  const b64 = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const raw = (text) => Uint8Array.from(
+    atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const post = async (path, body) => {
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+    let json = {};
+    try { json = await response.json(); } catch (_) { /* not JSON */ }
+    return {status: response.status, body: json};
+  };
+  const buttons = () => document.querySelectorAll('button');
+  const busy = (on) => buttons().forEach((b) => { b.disabled = on; });
+  const leave = (answer) => {
+    if (answer.status === 200 && answer.body.redirect) {
+      say('Done. You can close this window.');
+      location.assign(answer.body.redirect);
+      return true;
+    }
+    if (answer.status === 429) {
+      say('Too many tries. Wait a minute, then try again.');
+    } else if (answer.body.error === 'no_request') {
+      say('This sign-in has ended. Start it again from the client.');
+    }
+    return false;
+  };
+
+  const passkey = byId('passkey');
+  if (passkey) {
+    if (!window.PublicKeyCredential) {
+      passkey.disabled = true;
+      say('This browser has no passkeys. Use GitHub.');
+    }
+    passkey.addEventListener('click', async () => {
+      busy(true);
+      say('');
+      try {
+        const options = await post('/auth/passkey/options',
+          {purpose: 'sign-in', handoff: true});
+        if (options.status !== 200) {
+          if (!leave(options)) say(status.textContent || 'The sign-in did not start. Try again.');
+          busy(false);
+          return;
+        }
+        const credential = await navigator.credentials.get({publicKey: {
+          challenge: raw(options.body.challenge),
+          rpId: options.body.rpId,
+          userVerification: 'required',
+          timeout: options.body.timeout,
+        }});
+        const response = credential.response;
+        const answer = await post('/auth/passkey/sign-in', {
+          id: credential.id,
+          clientDataJSON: b64(response.clientDataJSON),
+          authenticatorData: b64(response.authenticatorData),
+          signature: b64(response.signature),
+          userHandle: response.userHandle ? b64(response.userHandle) : '',
+        });
+        if (leave(answer)) return;
+        if (!status.textContent) say('This passkey did not work.');
+      } catch (_) {
+        say('The sign-in did not finish. Try again.');
+      }
+      busy(false);
+    });
+  }
+
+  const decide = async (body) => {
+    busy(true);
+    say('');
+    try {
+      const answer = await post('/oauth/consent', body);
+      if (leave(answer)) return;
+      if (!status.textContent) say('This did not work. Start the sign-in again.');
+    } catch (_) {
+      say('This did not work. Try again.');
+    }
+    busy(false);
+  };
+  const allow = byId('allow');
+  if (allow) {
+    allow.addEventListener('click',
+      () => decide({allow: true, consent: allow.dataset.consent}));
+  }
+  const deny = byId('deny');
+  if (deny) deny.addEventListener('click', () => decide({allow: false}));
+})();
+''';

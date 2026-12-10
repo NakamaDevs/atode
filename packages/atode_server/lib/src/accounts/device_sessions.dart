@@ -99,6 +99,38 @@ class DeviceSessions {
     });
   }
 
+  /// Starts the session of the client [clientId] after a sign-in through
+  /// the browser hand-off (GH-53), and returns its first pair. A session
+  /// that the client has is deleted.
+  Future<IssuedTokens> issue(
+    UuidValue clientId, {
+    required Transaction transaction,
+    DateTime? now,
+  }) async {
+    final time = now ?? DateTime.now().toUtc();
+    await DeviceSessionRow.db.deleteWhere(
+      _session,
+      where: (t) => t.clientId.equals(clientId),
+      transaction: transaction,
+    );
+    final id = const Uuid().v4obj();
+    final tokens = _newPair(id);
+    await DeviceSessionRow.db.insertRow(
+      _session,
+      DeviceSessionRow(
+        id: id,
+        clientId: clientId,
+        refreshHash: hashToken(tokens.refreshToken),
+        accessHash: hashToken(tokens.accessToken),
+        accessIssuedAt: time,
+        createdAt: time,
+        lastUsedAt: time,
+      ),
+      transaction: transaction,
+    );
+    return tokens;
+  }
+
   /// Trades [refreshToken] for the next pair of its session (GH54-AC5).
   /// The pair before stops working.
   ///

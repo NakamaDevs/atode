@@ -567,6 +567,7 @@ void main() {
       final count = await db(cleanUp);
 
       expect(count, (
+        signIn: 0,
         deviceSessions: 1,
         apiTokens: 2,
         webSessions: 1,
@@ -590,6 +591,7 @@ void main() {
         unauthenticated,
       );
       expect(await db(cleanUp), (
+        signIn: 0,
         deviceSessions: 0,
         apiTokens: 0,
         webSessions: 0,
@@ -629,6 +631,7 @@ void main() {
       final count = await db(cleanUp);
 
       expect(count, (
+        signIn: 0,
         deviceSessions: 1,
         apiTokens: 0,
         webSessions: 0,

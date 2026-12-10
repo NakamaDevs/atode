@@ -15,6 +15,7 @@ typedef CleanupCount = ({
   int webSessions,
   int clients,
   int signedOut,
+  int signIn,
 });
 
 /// Deletes the rows that can never work again (GH54-AC15), so the tables
@@ -75,7 +76,25 @@ Future<CleanupCount> cleanUp(Session session, {DateTime? now}) async {
       'UPDATE client c SET "revokedAt" = @now WHERE c."seedHash" IS NULL '
       'AND c."revokedAt" IS NULL AND $hasLink AND $noCredential',
     );
+    // The rows of ended sign-ins (GH-53): challenges, hand-off requests,
+    // and invites that are a day past their use or their end.
+    final dayAgo = time.subtract(const Duration(days: 1));
+    Future<int> old(String sql) => session.db.unsafeExecute(
+      sql,
+      parameters: QueryParameters.named({'day': dayAgo}),
+      transaction: transaction,
+    );
+    final signIn =
+        await old('DELETE FROM auth_challenge WHERE "createdAt" <= @day') +
+        await old(
+          'DELETE FROM authorization_request WHERE "createdAt" <= @day',
+        ) +
+        await old(
+          'DELETE FROM invite WHERE "usedAt" <= @day '
+          'OR "canceledAt" <= @day OR "expiresAt" <= @day',
+        );
     return (
+      signIn: signIn,
       deviceSessions: deviceSessions,
       apiTokens: apiTokens,
       webSessions: webSessions,

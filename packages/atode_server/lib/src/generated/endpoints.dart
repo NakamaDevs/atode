@@ -38,6 +38,58 @@ class Endpoints extends _i1.EndpointDispatch {
           call: (_i1.Session session, Map<String, dynamic> params) async =>
               (endpoints['account'] as _i2.AccountEndpoint).me(session),
         ),
+        'listPasskeys': _i1.MethodConnector(
+          name: 'listPasskeys',
+          params: {},
+          call: (_i1.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _i2.AccountEndpoint).listPasskeys(
+                session,
+              ),
+        ),
+        'renamePasskey': _i1.MethodConnector(
+          name: 'renamePasskey',
+          params: {
+            'passkeyId': _i1.ParameterDescription(
+              name: 'passkeyId',
+              type: _i1.getType<_i1.UuidValue>(),
+              nullable: false,
+            ),
+            'label': _i1.ParameterDescription(
+              name: 'label',
+              type: _i1.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_i1.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _i2.AccountEndpoint).renamePasskey(
+                session,
+                params['passkeyId'],
+                params['label'],
+              ),
+        ),
+        'deletePasskey': _i1.MethodConnector(
+          name: 'deletePasskey',
+          params: {
+            'passkeyId': _i1.ParameterDescription(
+              name: 'passkeyId',
+              type: _i1.getType<_i1.UuidValue>(),
+              nullable: false,
+            ),
+          },
+          call: (_i1.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _i2.AccountEndpoint).deletePasskey(
+                session,
+                params['passkeyId'],
+              ),
+        ),
+        'newRecoveryCode': _i1.MethodConnector(
+          name: 'newRecoveryCode',
+          params: {},
+          call: (_i1.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _i2.AccountEndpoint).newRecoveryCode(
+                session,
+              ),
+        ),
         'recentLinks': _i1.MethodConnector(
           name: 'recentLinks',
           params: {

@@ -24,6 +24,8 @@ abstract class AccountRow
     this.githubLogin,
     required this.createdAt,
     this.maxLinks,
+    this.userHandle,
+    this.displayName,
   });
 
   factory AccountRow({
@@ -32,6 +34,8 @@ abstract class AccountRow
     String? githubLogin,
     required DateTime createdAt,
     int? maxLinks,
+    String? userHandle,
+    String? displayName,
   }) = _AccountRowImpl;
 
   factory AccountRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -45,6 +49,8 @@ abstract class AccountRow
         jsonSerialization['createdAt'],
       ),
       maxLinks: jsonSerialization['maxLinks'] as int?,
+      userHandle: jsonSerialization['userHandle'] as String?,
+      displayName: jsonSerialization['displayName'] as String?,
     );
   }
 
@@ -68,6 +74,15 @@ abstract class AccountRow
   /// `ATODE_MAX_LINKS_PER_ACCOUNT` (GH-40).
   int? maxLinks;
 
+  /// The WebAuthn user handle (GH-53): 32 random bytes as base64url. It is
+  /// not the account id and holds no personal data. Null until the account
+  /// gets its first passkey.
+  String? userHandle;
+
+  /// The name that the person typed at sign-up with a passkey (GH-53). It
+  /// is a label, not an identifier.
+  String? displayName;
+
   @override
   _i1.Table<_i1.UuidValue?> get table => t;
 
@@ -80,6 +95,8 @@ abstract class AccountRow
     String? githubLogin,
     DateTime? createdAt,
     int? maxLinks,
+    String? userHandle,
+    String? displayName,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -90,6 +107,8 @@ abstract class AccountRow
       if (githubLogin != null) 'githubLogin': githubLogin,
       'createdAt': createdAt.toJson(),
       if (maxLinks != null) 'maxLinks': maxLinks,
+      if (userHandle != null) 'userHandle': userHandle,
+      if (displayName != null) 'displayName': displayName,
     };
   }
 
@@ -137,12 +156,16 @@ class _AccountRowImpl extends AccountRow {
     String? githubLogin,
     required DateTime createdAt,
     int? maxLinks,
+    String? userHandle,
+    String? displayName,
   }) : super._(
          id: id,
          githubUserId: githubUserId,
          githubLogin: githubLogin,
          createdAt: createdAt,
          maxLinks: maxLinks,
+         userHandle: userHandle,
+         displayName: displayName,
        );
 
   /// Returns a shallow copy of this [AccountRow]
@@ -155,6 +178,8 @@ class _AccountRowImpl extends AccountRow {
     Object? githubLogin = _Undefined,
     DateTime? createdAt,
     Object? maxLinks = _Undefined,
+    Object? userHandle = _Undefined,
+    Object? displayName = _Undefined,
   }) {
     return AccountRow(
       id: id is _i1.UuidValue? ? id : this.id,
@@ -162,6 +187,8 @@ class _AccountRowImpl extends AccountRow {
       githubLogin: githubLogin is String? ? githubLogin : this.githubLogin,
       createdAt: createdAt ?? this.createdAt,
       maxLinks: maxLinks is int? ? maxLinks : this.maxLinks,
+      userHandle: userHandle is String? ? userHandle : this.userHandle,
+      displayName: displayName is String? ? displayName : this.displayName,
     );
   }
 }
@@ -180,6 +207,12 @@ class AccountRowUpdateTable extends _i1.UpdateTable<AccountRowTable> {
 
   _i1.ColumnValue<int, int> maxLinks(int? value) =>
       _i1.ColumnValue(table.maxLinks, value);
+
+  _i1.ColumnValue<String, String> userHandle(String? value) =>
+      _i1.ColumnValue(table.userHandle, value);
+
+  _i1.ColumnValue<String, String> displayName(String? value) =>
+      _i1.ColumnValue(table.displayName, value);
 }
 
 class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
@@ -189,6 +222,8 @@ class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
     githubLogin = _i1.ColumnString('githubLogin', this);
     createdAt = _i1.ColumnDateTime('createdAt', this);
     maxLinks = _i1.ColumnInt('maxLinks', this);
+    userHandle = _i1.ColumnString('userHandle', this);
+    displayName = _i1.ColumnString('displayName', this);
   }
 
   late final AccountRowUpdateTable updateTable;
@@ -206,6 +241,15 @@ class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
   /// `ATODE_MAX_LINKS_PER_ACCOUNT` (GH-40).
   late final _i1.ColumnInt maxLinks;
 
+  /// The WebAuthn user handle (GH-53): 32 random bytes as base64url. It is
+  /// not the account id and holds no personal data. Null until the account
+  /// gets its first passkey.
+  late final _i1.ColumnString userHandle;
+
+  /// The name that the person typed at sign-up with a passkey (GH-53). It
+  /// is a label, not an identifier.
+  late final _i1.ColumnString displayName;
+
   @override
   List<_i1.Column> get columns => [
     id,
@@ -213,6 +257,8 @@ class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
     githubLogin,
     createdAt,
     maxLinks,
+    userHandle,
+    displayName,
   ];
 }
 

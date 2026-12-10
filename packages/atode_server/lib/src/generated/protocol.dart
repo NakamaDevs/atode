@@ -25,21 +25,29 @@ import 'accounts/invalid_client_request.dart' as _i10;
 import 'accounts/new_client_token.dart' as _i11;
 import 'accounts/token_not_traded.dart' as _i12;
 import 'accounts/web_session_row.dart' as _i13;
-import 'links/change_page.dart' as _i14;
-import 'links/invalid_list_request.dart' as _i15;
-import 'links/invalid_save_request.dart' as _i16;
-import 'links/invalid_update_request.dart' as _i17;
-import 'links/link_data.dart' as _i18;
-import 'links/link_page.dart' as _i19;
-import 'links/link_quota_exceeded.dart' as _i20;
-import 'links/link_row.dart' as _i21;
-import 'links/link_state_data.dart' as _i22;
-import 'links/save_outcome.dart' as _i23;
+import 'handoff/authorization_request_row.dart' as _i14;
+import 'links/change_page.dart' as _i15;
+import 'links/invalid_list_request.dart' as _i16;
+import 'links/invalid_save_request.dart' as _i17;
+import 'links/invalid_update_request.dart' as _i18;
+import 'links/link_data.dart' as _i19;
+import 'links/link_page.dart' as _i20;
+import 'links/link_quota_exceeded.dart' as _i21;
+import 'links/link_row.dart' as _i22;
+import 'links/link_state_data.dart' as _i23;
+import 'links/save_outcome.dart' as _i24;
+import 'passkeys/auth_challenge_row.dart' as _i25;
+import 'passkeys/invalid_passkey_request.dart' as _i26;
+import 'passkeys/invite_row.dart' as _i27;
+import 'passkeys/passkey_info.dart' as _i28;
+import 'passkeys/passkey_row.dart' as _i29;
+import 'passkeys/recovery_code_row.dart' as _i30;
 
-import 'package:atode_server/src/generated/links/link_data.dart' as _i24;
-import 'package:atode_server/src/generated/accounts/client_info.dart' as _i25;
-import 'package:atode_server/src/generated/links/save_outcome.dart' as _i26;
-import 'package:atode_server/src/generated/links/link_state_data.dart' as _i27;
+import 'package:atode_server/src/generated/passkeys/passkey_info.dart' as _i31;
+import 'package:atode_server/src/generated/links/link_data.dart' as _i32;
+import 'package:atode_server/src/generated/accounts/client_info.dart' as _i33;
+import 'package:atode_server/src/generated/links/save_outcome.dart' as _i34;
+import 'package:atode_server/src/generated/links/link_state_data.dart' as _i35;
 
 export 'accounts/account_info.dart';
 export 'accounts/account_row.dart';
@@ -52,6 +60,7 @@ export 'accounts/invalid_client_request.dart';
 export 'accounts/new_client_token.dart';
 export 'accounts/token_not_traded.dart';
 export 'accounts/web_session_row.dart';
+export 'handoff/authorization_request_row.dart';
 export 'links/change_page.dart';
 export 'links/invalid_list_request.dart';
 export 'links/invalid_save_request.dart';
@@ -62,6 +71,12 @@ export 'links/link_quota_exceeded.dart';
 export 'links/link_row.dart';
 export 'links/link_state_data.dart';
 export 'links/save_outcome.dart';
+export 'passkeys/auth_challenge_row.dart';
+export 'passkeys/invalid_passkey_request.dart';
+export 'passkeys/invite_row.dart';
+export 'passkeys/passkey_info.dart';
+export 'passkeys/passkey_row.dart';
+export 'passkeys/recovery_code_row.dart';
 
 class Protocol extends _i1.SerializationManagerServer {
   Protocol._();
@@ -108,6 +123,18 @@ class Protocol extends _i1.SerializationManagerServer {
           isNullable: true,
           dartType: 'int?',
         ),
+        _i2.ColumnDefinition(
+          name: 'userHandle',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'displayName',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
       ],
       foreignKeys: [],
       indexes: [
@@ -131,6 +158,19 @@ class Protocol extends _i1.SerializationManagerServer {
             _i2.IndexElementDefinition(
               type: _i2.IndexElementDefinitionType.column,
               definition: 'githubUserId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'account_user_handle_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'userHandle',
             ),
           ],
           type: 'btree',
@@ -240,6 +280,259 @@ class Protocol extends _i1.SerializationManagerServer {
       managed: true,
     ),
     _i2.TableDefinition(
+      name: 'auth_challenge',
+      dartName: 'AuthChallengeRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'nextval(\'auth_challenge_id_seq\'::regclass)',
+        ),
+        _i2.ColumnDefinition(
+          name: 'challengeHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'purpose',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'grant',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'grantHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'accountId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'userHandle',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'displayName',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'requestId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'auth_challenge_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'auth_challenge_hash_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'challengeHash',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'authorization_request',
+      dartName: 'AuthorizationRequestRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'gen_random_uuid()',
+        ),
+        _i2.ColumnDefinition(
+          name: 'cookieHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'clientKind',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'redirectUri',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'state',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'codeChallenge',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'label',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'installationId',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'accountId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'method',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'formHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'codeHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'codeIssuedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'closedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'issuedClientId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'addressHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'authorization_request_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'authorization_request_cookie_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'cookieHash',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'authorization_request_code_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'codeHash',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
       name: 'client',
       dartName: 'ClientRow',
       schema: 'public',
@@ -278,6 +571,24 @@ class Protocol extends _i1.SerializationManagerServer {
         ),
         _i2.ColumnDefinition(
           name: 'seedHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'kind',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'installationId',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'method',
           columnType: _i2.ColumnType.text,
           isNullable: true,
           dartType: 'String?',
@@ -433,6 +744,99 @@ class Protocol extends _i1.SerializationManagerServer {
             _i2.IndexElementDefinition(
               type: _i2.IndexElementDefinitionType.column,
               definition: 'accessHash',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'invite',
+      dartName: 'InviteRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'gen_random_uuid()',
+        ),
+        _i2.ColumnDefinition(
+          name: 'codeHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'note',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'accountId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdBy',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'expiresAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'usedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'canceledAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'invite_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'invite_code_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'codeHash',
             ),
           ],
           type: 'btree',
@@ -632,6 +1036,222 @@ class Protocol extends _i1.SerializationManagerServer {
       managed: true,
     ),
     _i2.TableDefinition(
+      name: 'passkey',
+      dartName: 'PasskeyRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'gen_random_uuid()',
+        ),
+        _i2.ColumnDefinition(
+          name: 'accountId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _i2.ColumnDefinition(
+          name: 'credentialId',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'publicKey',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'algorithm',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _i2.ColumnDefinition(
+          name: 'signCount',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _i2.ColumnDefinition(
+          name: 'backupEligible',
+          columnType: _i2.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _i2.ColumnDefinition(
+          name: 'backupState',
+          columnType: _i2.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _i2.ColumnDefinition(
+          name: 'label',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'lastUsedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+      ],
+      foreignKeys: [
+        _i2.ForeignKeyDefinition(
+          constraintName: 'passkey_fk_0',
+          columns: ['accountId'],
+          referenceTable: 'account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _i2.ForeignKeyAction.noAction,
+          onDelete: _i2.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'passkey_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'passkey_credential_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'credentialId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'passkey_account_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'recovery_code',
+      dartName: 'RecoveryCodeRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'nextval(\'recovery_code_id_seq\'::regclass)',
+        ),
+        _i2.ColumnDefinition(
+          name: 'accountId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _i2.ColumnDefinition(
+          name: 'codeHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [
+        _i2.ForeignKeyDefinition(
+          constraintName: 'recovery_code_fk_0',
+          columns: ['accountId'],
+          referenceTable: 'account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _i2.ForeignKeyAction.noAction,
+          onDelete: _i2.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'recovery_code_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'recovery_code_account_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'recovery_code_hash_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'codeHash',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
       name: 'web_session',
       dartName: 'WebSessionRow',
       schema: 'public',
@@ -771,35 +1391,56 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i13.WebSessionRow) {
       return _i13.WebSessionRow.fromJson(data) as T;
     }
-    if (t == _i14.ChangePage) {
-      return _i14.ChangePage.fromJson(data) as T;
+    if (t == _i14.AuthorizationRequestRow) {
+      return _i14.AuthorizationRequestRow.fromJson(data) as T;
     }
-    if (t == _i15.InvalidListRequest) {
-      return _i15.InvalidListRequest.fromJson(data) as T;
+    if (t == _i15.ChangePage) {
+      return _i15.ChangePage.fromJson(data) as T;
     }
-    if (t == _i16.InvalidSaveRequest) {
-      return _i16.InvalidSaveRequest.fromJson(data) as T;
+    if (t == _i16.InvalidListRequest) {
+      return _i16.InvalidListRequest.fromJson(data) as T;
     }
-    if (t == _i17.InvalidUpdateRequest) {
-      return _i17.InvalidUpdateRequest.fromJson(data) as T;
+    if (t == _i17.InvalidSaveRequest) {
+      return _i17.InvalidSaveRequest.fromJson(data) as T;
     }
-    if (t == _i18.LinkData) {
-      return _i18.LinkData.fromJson(data) as T;
+    if (t == _i18.InvalidUpdateRequest) {
+      return _i18.InvalidUpdateRequest.fromJson(data) as T;
     }
-    if (t == _i19.LinkPage) {
-      return _i19.LinkPage.fromJson(data) as T;
+    if (t == _i19.LinkData) {
+      return _i19.LinkData.fromJson(data) as T;
     }
-    if (t == _i20.LinkQuotaExceeded) {
-      return _i20.LinkQuotaExceeded.fromJson(data) as T;
+    if (t == _i20.LinkPage) {
+      return _i20.LinkPage.fromJson(data) as T;
     }
-    if (t == _i21.LinkRow) {
-      return _i21.LinkRow.fromJson(data) as T;
+    if (t == _i21.LinkQuotaExceeded) {
+      return _i21.LinkQuotaExceeded.fromJson(data) as T;
     }
-    if (t == _i22.LinkStateData) {
-      return _i22.LinkStateData.fromJson(data) as T;
+    if (t == _i22.LinkRow) {
+      return _i22.LinkRow.fromJson(data) as T;
     }
-    if (t == _i23.SaveOutcome) {
-      return _i23.SaveOutcome.fromJson(data) as T;
+    if (t == _i23.LinkStateData) {
+      return _i23.LinkStateData.fromJson(data) as T;
+    }
+    if (t == _i24.SaveOutcome) {
+      return _i24.SaveOutcome.fromJson(data) as T;
+    }
+    if (t == _i25.AuthChallengeRow) {
+      return _i25.AuthChallengeRow.fromJson(data) as T;
+    }
+    if (t == _i26.InvalidPasskeyRequest) {
+      return _i26.InvalidPasskeyRequest.fromJson(data) as T;
+    }
+    if (t == _i27.InviteRow) {
+      return _i27.InviteRow.fromJson(data) as T;
+    }
+    if (t == _i28.PasskeyInfo) {
+      return _i28.PasskeyInfo.fromJson(data) as T;
+    }
+    if (t == _i29.PasskeyRow) {
+      return _i29.PasskeyRow.fromJson(data) as T;
+    }
+    if (t == _i30.RecoveryCodeRow) {
+      return _i30.RecoveryCodeRow.fromJson(data) as T;
     }
     if (t == _i1.getType<_i3.AccountInfo?>()) {
       return (data != null ? _i3.AccountInfo.fromJson(data) : null) as T;
@@ -835,69 +1476,98 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i1.getType<_i13.WebSessionRow?>()) {
       return (data != null ? _i13.WebSessionRow.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i14.ChangePage?>()) {
-      return (data != null ? _i14.ChangePage.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i15.InvalidListRequest?>()) {
-      return (data != null ? _i15.InvalidListRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i14.AuthorizationRequestRow?>()) {
+      return (data != null ? _i14.AuthorizationRequestRow.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i16.InvalidSaveRequest?>()) {
-      return (data != null ? _i16.InvalidSaveRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i15.ChangePage?>()) {
+      return (data != null ? _i15.ChangePage.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i16.InvalidListRequest?>()) {
+      return (data != null ? _i16.InvalidListRequest.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i17.InvalidUpdateRequest?>()) {
-      return (data != null ? _i17.InvalidUpdateRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i17.InvalidSaveRequest?>()) {
+      return (data != null ? _i17.InvalidSaveRequest.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i18.LinkData?>()) {
-      return (data != null ? _i18.LinkData.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i18.InvalidUpdateRequest?>()) {
+      return (data != null ? _i18.InvalidUpdateRequest.fromJson(data) : null)
+          as T;
     }
-    if (t == _i1.getType<_i19.LinkPage?>()) {
-      return (data != null ? _i19.LinkPage.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i19.LinkData?>()) {
+      return (data != null ? _i19.LinkData.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i20.LinkQuotaExceeded?>()) {
-      return (data != null ? _i20.LinkQuotaExceeded.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i20.LinkPage?>()) {
+      return (data != null ? _i20.LinkPage.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i21.LinkRow?>()) {
-      return (data != null ? _i21.LinkRow.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i21.LinkQuotaExceeded?>()) {
+      return (data != null ? _i21.LinkQuotaExceeded.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i22.LinkStateData?>()) {
-      return (data != null ? _i22.LinkStateData.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i22.LinkRow?>()) {
+      return (data != null ? _i22.LinkRow.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i23.SaveOutcome?>()) {
-      return (data != null ? _i23.SaveOutcome.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i23.LinkStateData?>()) {
+      return (data != null ? _i23.LinkStateData.fromJson(data) : null) as T;
     }
-    if (t == List<_i22.LinkStateData>) {
+    if (t == _i1.getType<_i24.SaveOutcome?>()) {
+      return (data != null ? _i24.SaveOutcome.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i25.AuthChallengeRow?>()) {
+      return (data != null ? _i25.AuthChallengeRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i26.InvalidPasskeyRequest?>()) {
+      return (data != null ? _i26.InvalidPasskeyRequest.fromJson(data) : null)
+          as T;
+    }
+    if (t == _i1.getType<_i27.InviteRow?>()) {
+      return (data != null ? _i27.InviteRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i28.PasskeyInfo?>()) {
+      return (data != null ? _i28.PasskeyInfo.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i29.PasskeyRow?>()) {
+      return (data != null ? _i29.PasskeyRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i30.RecoveryCodeRow?>()) {
+      return (data != null ? _i30.RecoveryCodeRow.fromJson(data) : null) as T;
+    }
+    if (t == List<_i23.LinkStateData>) {
       return (data as List)
-              .map((e) => deserialize<_i22.LinkStateData>(e))
+              .map((e) => deserialize<_i23.LinkStateData>(e))
               .toList()
           as T;
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
-    if (t == List<_i18.LinkData>) {
-      return (data as List).map((e) => deserialize<_i18.LinkData>(e)).toList()
+    if (t == List<_i19.LinkData>) {
+      return (data as List).map((e) => deserialize<_i19.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i24.LinkData>) {
-      return (data as List).map((e) => deserialize<_i24.LinkData>(e)).toList()
-          as T;
-    }
-    if (t == List<_i25.ClientInfo>) {
-      return (data as List).map((e) => deserialize<_i25.ClientInfo>(e)).toList()
-          as T;
-    }
-    if (t == List<_i26.SaveOutcome>) {
+    if (t == List<_i31.PasskeyInfo>) {
       return (data as List)
-              .map((e) => deserialize<_i26.SaveOutcome>(e))
+              .map((e) => deserialize<_i31.PasskeyInfo>(e))
               .toList()
           as T;
     }
-    if (t == List<_i27.LinkStateData>) {
+    if (t == List<_i32.LinkData>) {
+      return (data as List).map((e) => deserialize<_i32.LinkData>(e)).toList()
+          as T;
+    }
+    if (t == List<_i33.ClientInfo>) {
+      return (data as List).map((e) => deserialize<_i33.ClientInfo>(e)).toList()
+          as T;
+    }
+    if (t == List<_i34.SaveOutcome>) {
       return (data as List)
-              .map((e) => deserialize<_i27.LinkStateData>(e))
+              .map((e) => deserialize<_i34.SaveOutcome>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i35.LinkStateData>) {
+      return (data as List)
+              .map((e) => deserialize<_i35.LinkStateData>(e))
               .toList()
           as T;
     }
@@ -920,16 +1590,23 @@ class Protocol extends _i1.SerializationManagerServer {
       _i11.NewClientToken => 'NewClientToken',
       _i12.TokenNotTraded => 'TokenNotTraded',
       _i13.WebSessionRow => 'WebSessionRow',
-      _i14.ChangePage => 'ChangePage',
-      _i15.InvalidListRequest => 'InvalidListRequest',
-      _i16.InvalidSaveRequest => 'InvalidSaveRequest',
-      _i17.InvalidUpdateRequest => 'InvalidUpdateRequest',
-      _i18.LinkData => 'LinkData',
-      _i19.LinkPage => 'LinkPage',
-      _i20.LinkQuotaExceeded => 'LinkQuotaExceeded',
-      _i21.LinkRow => 'LinkRow',
-      _i22.LinkStateData => 'LinkStateData',
-      _i23.SaveOutcome => 'SaveOutcome',
+      _i14.AuthorizationRequestRow => 'AuthorizationRequestRow',
+      _i15.ChangePage => 'ChangePage',
+      _i16.InvalidListRequest => 'InvalidListRequest',
+      _i17.InvalidSaveRequest => 'InvalidSaveRequest',
+      _i18.InvalidUpdateRequest => 'InvalidUpdateRequest',
+      _i19.LinkData => 'LinkData',
+      _i20.LinkPage => 'LinkPage',
+      _i21.LinkQuotaExceeded => 'LinkQuotaExceeded',
+      _i22.LinkRow => 'LinkRow',
+      _i23.LinkStateData => 'LinkStateData',
+      _i24.SaveOutcome => 'SaveOutcome',
+      _i25.AuthChallengeRow => 'AuthChallengeRow',
+      _i26.InvalidPasskeyRequest => 'InvalidPasskeyRequest',
+      _i27.InviteRow => 'InviteRow',
+      _i28.PasskeyInfo => 'PasskeyInfo',
+      _i29.PasskeyRow => 'PasskeyRow',
+      _i30.RecoveryCodeRow => 'RecoveryCodeRow',
       _ => null,
     };
   }
@@ -966,26 +1643,40 @@ class Protocol extends _i1.SerializationManagerServer {
         return 'TokenNotTraded';
       case _i13.WebSessionRow():
         return 'WebSessionRow';
-      case _i14.ChangePage():
+      case _i14.AuthorizationRequestRow():
+        return 'AuthorizationRequestRow';
+      case _i15.ChangePage():
         return 'ChangePage';
-      case _i15.InvalidListRequest():
+      case _i16.InvalidListRequest():
         return 'InvalidListRequest';
-      case _i16.InvalidSaveRequest():
+      case _i17.InvalidSaveRequest():
         return 'InvalidSaveRequest';
-      case _i17.InvalidUpdateRequest():
+      case _i18.InvalidUpdateRequest():
         return 'InvalidUpdateRequest';
-      case _i18.LinkData():
+      case _i19.LinkData():
         return 'LinkData';
-      case _i19.LinkPage():
+      case _i20.LinkPage():
         return 'LinkPage';
-      case _i20.LinkQuotaExceeded():
+      case _i21.LinkQuotaExceeded():
         return 'LinkQuotaExceeded';
-      case _i21.LinkRow():
+      case _i22.LinkRow():
         return 'LinkRow';
-      case _i22.LinkStateData():
+      case _i23.LinkStateData():
         return 'LinkStateData';
-      case _i23.SaveOutcome():
+      case _i24.SaveOutcome():
         return 'SaveOutcome';
+      case _i25.AuthChallengeRow():
+        return 'AuthChallengeRow';
+      case _i26.InvalidPasskeyRequest():
+        return 'InvalidPasskeyRequest';
+      case _i27.InviteRow():
+        return 'InviteRow';
+      case _i28.PasskeyInfo():
+        return 'PasskeyInfo';
+      case _i29.PasskeyRow():
+        return 'PasskeyRow';
+      case _i30.RecoveryCodeRow():
+        return 'RecoveryCodeRow';
     }
     className = _i2.Protocol().getClassNameForObject(data);
     if (className != null) {
@@ -1033,35 +1724,56 @@ class Protocol extends _i1.SerializationManagerServer {
     if (dataClassName == 'WebSessionRow') {
       return deserialize<_i13.WebSessionRow>(data['data']);
     }
+    if (dataClassName == 'AuthorizationRequestRow') {
+      return deserialize<_i14.AuthorizationRequestRow>(data['data']);
+    }
     if (dataClassName == 'ChangePage') {
-      return deserialize<_i14.ChangePage>(data['data']);
+      return deserialize<_i15.ChangePage>(data['data']);
     }
     if (dataClassName == 'InvalidListRequest') {
-      return deserialize<_i15.InvalidListRequest>(data['data']);
+      return deserialize<_i16.InvalidListRequest>(data['data']);
     }
     if (dataClassName == 'InvalidSaveRequest') {
-      return deserialize<_i16.InvalidSaveRequest>(data['data']);
+      return deserialize<_i17.InvalidSaveRequest>(data['data']);
     }
     if (dataClassName == 'InvalidUpdateRequest') {
-      return deserialize<_i17.InvalidUpdateRequest>(data['data']);
+      return deserialize<_i18.InvalidUpdateRequest>(data['data']);
     }
     if (dataClassName == 'LinkData') {
-      return deserialize<_i18.LinkData>(data['data']);
+      return deserialize<_i19.LinkData>(data['data']);
     }
     if (dataClassName == 'LinkPage') {
-      return deserialize<_i19.LinkPage>(data['data']);
+      return deserialize<_i20.LinkPage>(data['data']);
     }
     if (dataClassName == 'LinkQuotaExceeded') {
-      return deserialize<_i20.LinkQuotaExceeded>(data['data']);
+      return deserialize<_i21.LinkQuotaExceeded>(data['data']);
     }
     if (dataClassName == 'LinkRow') {
-      return deserialize<_i21.LinkRow>(data['data']);
+      return deserialize<_i22.LinkRow>(data['data']);
     }
     if (dataClassName == 'LinkStateData') {
-      return deserialize<_i22.LinkStateData>(data['data']);
+      return deserialize<_i23.LinkStateData>(data['data']);
     }
     if (dataClassName == 'SaveOutcome') {
-      return deserialize<_i23.SaveOutcome>(data['data']);
+      return deserialize<_i24.SaveOutcome>(data['data']);
+    }
+    if (dataClassName == 'AuthChallengeRow') {
+      return deserialize<_i25.AuthChallengeRow>(data['data']);
+    }
+    if (dataClassName == 'InvalidPasskeyRequest') {
+      return deserialize<_i26.InvalidPasskeyRequest>(data['data']);
+    }
+    if (dataClassName == 'InviteRow') {
+      return deserialize<_i27.InviteRow>(data['data']);
+    }
+    if (dataClassName == 'PasskeyInfo') {
+      return deserialize<_i28.PasskeyInfo>(data['data']);
+    }
+    if (dataClassName == 'PasskeyRow') {
+      return deserialize<_i29.PasskeyRow>(data['data']);
+    }
+    if (dataClassName == 'RecoveryCodeRow') {
+      return deserialize<_i30.RecoveryCodeRow>(data['data']);
     }
     if (dataClassName.startsWith('serverpod.')) {
       data['className'] = dataClassName.substring(10);
@@ -1089,8 +1801,18 @@ class Protocol extends _i1.SerializationManagerServer {
         return _i8.DeviceSessionRow.t;
       case _i13.WebSessionRow:
         return _i13.WebSessionRow.t;
-      case _i21.LinkRow:
-        return _i21.LinkRow.t;
+      case _i14.AuthorizationRequestRow:
+        return _i14.AuthorizationRequestRow.t;
+      case _i22.LinkRow:
+        return _i22.LinkRow.t;
+      case _i25.AuthChallengeRow:
+        return _i25.AuthChallengeRow.t;
+      case _i27.InviteRow:
+        return _i27.InviteRow.t;
+      case _i29.PasskeyRow:
+        return _i29.PasskeyRow.t;
+      case _i30.RecoveryCodeRow:
+        return _i30.RecoveryCodeRow.t;
     }
     return null;
   }

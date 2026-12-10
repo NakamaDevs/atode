@@ -45,6 +45,13 @@ Uri? legacyRedirect({
       path != '/livez' &&
       path != '/websocket' &&
       path != '/v1/websocket';
+  // A passkey works only on the page of its own host, and Apple and
+  // Google read the two app files with no redirect (GH53-AC18).
+  if (path.startsWith('/auth/passkey/') ||
+      path == '/.well-known/apple-app-site-association' ||
+      path == '/.well-known/assetlinks.json') {
+    return null;
+  }
   final authPost = method == 'POST' && path.startsWith('/auth/');
   if (!browserRead && !authPost) return null;
   return origin.replace(path: path, query: query.isEmpty ? null : query);

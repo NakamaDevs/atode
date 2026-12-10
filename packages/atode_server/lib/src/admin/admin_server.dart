@@ -7,7 +7,10 @@ import 'package:serverpod/serverpod.dart';
 import '../accounts/accounts.dart';
 import '../accounts/web_sessions.dart';
 import '../auth/github_sign_in.dart';
+import '../auth/http_tools.dart' show readJson;
+import '../auth/public_origin.dart';
 import '../generated/protocol.dart';
+import '../passkeys/passkeys.dart';
 import '../web/web_files.dart';
 
 /// The cookie of an admin session on the admin port (#13, GH13-AC21).
@@ -156,6 +159,7 @@ const adminPageSize = 500;
 const _uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 final _clientsPath = RegExp('^/admin/api/accounts/($_uuid)/clients\$');
 final _revokePath = RegExp('^/admin/api/clients/($_uuid)/revoke\$');
+final _cancelInvitePath = RegExp('^/admin/api/invites/($_uuid)/cancel\$');
 
 Future<Response> _route(
   Serverpod pod,
@@ -189,7 +193,11 @@ Future<Response> _route(
       return _json(HttpStatus.notFound, {'error': 'not_found'});
     }
     return _json(HttpStatus.ok, {
-      'account': {'id': id.uuid, 'githubLogin': account.githubLogin},
+      'account': {
+        'id': id.uuid,
+        'githubLogin': account.githubLogin,
+        'displayName': account.displayName,
+      },
       'clients': await _clients(session, id),
     });
   }
@@ -213,8 +221,97 @@ Future<Response> _route(
     final rows = await _clients(session, client.accountId, only: id);
     return _json(HttpStatus.ok, {'client': rows.single});
   }
+  if (path == '/admin/api/invites') {
+    final passkeys = Passkeys(session);
+    if (get) {
+      final now = DateTime.now().toUtc();
+      return _json(HttpStatus.ok, {
+        'invites': [
+          for (final invite in await passkeys.listInvites())
+            _invite(invite, now),
+        ],
+      });
+    }
+    if (request.method != Method.post) return _notAllowed();
+    if (!_ownOrigin(pod, request)) {
+      return _json(HttpStatus.forbidden, {'error': 'bad_origin'});
+    }
+    final body = await readJson(request);
+    final note = body?['note'];
+    final account = body?['accountId'];
+    UuidValue? accountId;
+    if (account is String) {
+      try {
+        accountId = UuidValue.withValidation(account);
+      } on FormatException {
+        return _json(HttpStatus.badRequest, {'error': 'bad_request'});
+      }
+    }
+    if (note is! String || (account != null && accountId == null)) {
+      return _json(HttpStatus.badRequest, {'error': 'bad_request'});
+    }
+    try {
+      final created = await passkeys.createInvite(
+        note: note,
+        accountId: accountId,
+        createdBy: admin.id,
+      );
+      log(
+        'Admin ${admin.githubLogin} made invite ${created.invite.id!.uuid}'
+        '${accountId == null ? '' : ' for account ${accountId.uuid}'}',
+      );
+      // The code is in the fragment, so no server log holds it. The answer
+      // shows the link one time (GH53-AC12).
+      return _json(HttpStatus.ok, {
+        'invite': _invite(created.invite, DateTime.now().toUtc()),
+        'link': publicOrigin(pod)
+            .replace(path: '/invite', fragment: created.code)
+            .toString(),
+      });
+    } on ArgumentError {
+      return _json(HttpStatus.badRequest, {'error': 'bad_note'});
+    } on PasskeyRefused {
+      return _json(HttpStatus.notFound, {'error': 'not_found'});
+    }
+  }
+  final cancel = _cancelInvitePath.firstMatch(path);
+  if (cancel != null) {
+    if (request.method != Method.post) return _notAllowed();
+    if (!_ownOrigin(pod, request)) {
+      return _json(HttpStatus.forbidden, {'error': 'bad_origin'});
+    }
+    final invite = await Passkeys(session)
+        .cancelInvite(UuidValue.withValidation(cancel[1]!));
+    if (invite == null) {
+      return _json(HttpStatus.notFound, {'error': 'not_found'});
+    }
+    log('Admin ${admin.githubLogin} canceled invite ${invite.id!.uuid}');
+    return _json(HttpStatus.ok, {
+      'invite': _invite(invite, DateTime.now().toUtc()),
+    });
+  }
   return _json(HttpStatus.notFound, {'error': 'not_found'});
 }
+
+bool _ownOrigin(Serverpod pod, Request request) =>
+    request.headers['origin']?.firstOrNull == adminOrigin(pod).toString();
+
+/// An invite as the admin site shows it (GH53-AC12). Never the code or its
+/// hash.
+Map<String, Object?> _invite(InviteRow invite, DateTime now) => {
+  'id': invite.id!.uuid,
+  'note': invite.note,
+  'accountId': invite.accountId?.uuid,
+  'createdAt': _time(invite.createdAt),
+  'expiresAt': _time(invite.expiresAt),
+  'state': invite.usedAt != null
+      ? 'used'
+      : invite.canceledAt != null
+      ? 'canceled'
+      : invite.expiresAt.isAfter(now)
+      ? 'open'
+      : 'expired',
+};
 
 Response _notAllowed() =>
     _json(HttpStatus.methodNotAllowed, {'error': 'method_not_allowed'});
@@ -246,7 +343,7 @@ Future<Map<String, Object?>?> _accounts(
     '(SELECT count(*) FROM link l WHERE l."accountId" = a.id '
     'AND l."deletedAt" IS NULL), '
     '(SELECT count(*) FROM client c WHERE c."accountId" = a.id '
-    'AND c."revokedAt" IS NULL) '
+    'AND c."revokedAt" IS NULL), a."displayName" '
     'FROM account a '
     'WHERE @time::timestamp IS NULL '
     'OR (a."createdAt", a.id) > (@time::timestamp, @id::uuid) '
@@ -263,6 +360,7 @@ Future<Map<String, Object?>?> _accounts(
       {
         'id': row[0],
         'githubLogin': row[1],
+        'displayName': row[5],
         'createdAt': _time(row[2] as DateTime?),
         'links': row[3],
         'clients': row[4],

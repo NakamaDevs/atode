@@ -1,0 +1,30 @@
+### A passkey of an account (GH-53): the public half of a WebAuthn
+### credential. The server never has the private key.
+class: PasskeyRow
+serverOnly: true
+table: passkey
+fields:
+  id: UuidValue?, defaultPersist=random
+  account: AccountRow?, relation(onDelete=Cascade)
+  ### The credential ID, as base64url without padding.
+  credentialId: String
+  ### The COSE public key, as base64url without padding.
+  publicKey: String
+  ### The COSE algorithm: -7 (ES256) or -257 (RS256).
+  algorithm: int
+  ### The signature counter of the last sign-in. Synced passkeys send 0.
+  signCount: int
+  ### The BE flag: the passkey can be synced. It never changes.
+  backupEligible: bool
+  ### The BS flag at the last use: the passkey is synced.
+  backupState: bool
+  ### The name that the person gave it, such as "MacBook".
+  label: String
+  createdAt: DateTime
+  lastUsedAt: DateTime?
+indexes:
+  passkey_credential_idx:
+    fields: credentialId
+    unique: true
+  passkey_account_idx:
+    fields: accountId

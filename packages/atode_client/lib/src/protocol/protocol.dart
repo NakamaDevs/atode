@@ -28,11 +28,14 @@ import 'links/link_page.dart' as _i13;
 import 'links/link_quota_exceeded.dart' as _i14;
 import 'links/link_state_data.dart' as _i15;
 import 'links/save_outcome.dart' as _i16;
+import 'passkeys/invalid_passkey_request.dart' as _i17;
+import 'passkeys/passkey_info.dart' as _i18;
 
-import 'package:atode_client/src/protocol/links/link_data.dart' as _i17;
-import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i18;
-import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i19;
-import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i20;
+import 'package:atode_client/src/protocol/passkeys/passkey_info.dart' as _i19;
+import 'package:atode_client/src/protocol/links/link_data.dart' as _i20;
+import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i21;
+import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i22;
+import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i23;
 
 export 'accounts/account_info.dart';
 export 'accounts/client_info.dart';
@@ -49,6 +52,8 @@ export 'links/link_page.dart';
 export 'links/link_quota_exceeded.dart';
 export 'links/link_state_data.dart';
 export 'links/save_outcome.dart';
+export 'passkeys/invalid_passkey_request.dart';
+export 'passkeys/passkey_info.dart';
 export 'client.dart';
 
 class Protocol extends _i1.SerializationManager {
@@ -127,6 +132,12 @@ class Protocol extends _i1.SerializationManager {
     if (t == _i16.SaveOutcome) {
       return _i16.SaveOutcome.fromJson(data) as T;
     }
+    if (t == _i17.InvalidPasskeyRequest) {
+      return _i17.InvalidPasskeyRequest.fromJson(data) as T;
+    }
+    if (t == _i18.PasskeyInfo) {
+      return _i18.PasskeyInfo.fromJson(data) as T;
+    }
     if (t == _i1.getType<_i2.AccountInfo?>()) {
       return (data != null ? _i2.AccountInfo.fromJson(data) : null) as T;
     }
@@ -175,6 +186,13 @@ class Protocol extends _i1.SerializationManager {
     if (t == _i1.getType<_i16.SaveOutcome?>()) {
       return (data != null ? _i16.SaveOutcome.fromJson(data) : null) as T;
     }
+    if (t == _i1.getType<_i17.InvalidPasskeyRequest?>()) {
+      return (data != null ? _i17.InvalidPasskeyRequest.fromJson(data) : null)
+          as T;
+    }
+    if (t == _i1.getType<_i18.PasskeyInfo?>()) {
+      return (data != null ? _i18.PasskeyInfo.fromJson(data) : null) as T;
+    }
     if (t == List<_i15.LinkStateData>) {
       return (data as List)
               .map((e) => deserialize<_i15.LinkStateData>(e))
@@ -188,23 +206,29 @@ class Protocol extends _i1.SerializationManager {
       return (data as List).map((e) => deserialize<_i12.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i17.LinkData>) {
-      return (data as List).map((e) => deserialize<_i17.LinkData>(e)).toList()
-          as T;
-    }
-    if (t == List<_i18.ClientInfo>) {
-      return (data as List).map((e) => deserialize<_i18.ClientInfo>(e)).toList()
-          as T;
-    }
-    if (t == List<_i19.SaveOutcome>) {
+    if (t == List<_i19.PasskeyInfo>) {
       return (data as List)
-              .map((e) => deserialize<_i19.SaveOutcome>(e))
+              .map((e) => deserialize<_i19.PasskeyInfo>(e))
               .toList()
           as T;
     }
-    if (t == List<_i20.LinkStateData>) {
+    if (t == List<_i20.LinkData>) {
+      return (data as List).map((e) => deserialize<_i20.LinkData>(e)).toList()
+          as T;
+    }
+    if (t == List<_i21.ClientInfo>) {
+      return (data as List).map((e) => deserialize<_i21.ClientInfo>(e)).toList()
+          as T;
+    }
+    if (t == List<_i22.SaveOutcome>) {
       return (data as List)
-              .map((e) => deserialize<_i20.LinkStateData>(e))
+              .map((e) => deserialize<_i22.SaveOutcome>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i23.LinkStateData>) {
+      return (data as List)
+              .map((e) => deserialize<_i23.LinkStateData>(e))
               .toList()
           as T;
     }
@@ -228,6 +252,8 @@ class Protocol extends _i1.SerializationManager {
       _i14.LinkQuotaExceeded => 'LinkQuotaExceeded',
       _i15.LinkStateData => 'LinkStateData',
       _i16.SaveOutcome => 'SaveOutcome',
+      _i17.InvalidPasskeyRequest => 'InvalidPasskeyRequest',
+      _i18.PasskeyInfo => 'PasskeyInfo',
       _ => null,
     };
   }
@@ -272,6 +298,10 @@ class Protocol extends _i1.SerializationManager {
         return 'LinkStateData';
       case _i16.SaveOutcome():
         return 'SaveOutcome';
+      case _i17.InvalidPasskeyRequest():
+        return 'InvalidPasskeyRequest';
+      case _i18.PasskeyInfo():
+        return 'PasskeyInfo';
     }
     return null;
   }
@@ -326,6 +356,12 @@ class Protocol extends _i1.SerializationManager {
     }
     if (dataClassName == 'SaveOutcome') {
       return deserialize<_i16.SaveOutcome>(data['data']);
+    }
+    if (dataClassName == 'InvalidPasskeyRequest') {
+      return deserialize<_i17.InvalidPasskeyRequest>(data['data']);
+    }
+    if (dataClassName == 'PasskeyInfo') {
+      return deserialize<_i18.PasskeyInfo>(data['data']);
     }
     return super.deserializeByClassName(data);
   }

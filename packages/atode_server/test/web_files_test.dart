@@ -35,6 +35,19 @@ void main() {
       }
     });
 
+    test('GH53: /invite and /recover are index.html too', () {
+      write('index.html', '<title>Atode</title>');
+      write('main.dart.js', 'x');
+      final files = WebFiles.load(dir.path)!;
+      for (final path in ['/invite', '/recover']) {
+        final file = files.lookup(path)!;
+        expect(utf8.decode(file.bytes), '<title>Atode</title>');
+        expect(file.cacheControl, 'no-cache');
+      }
+      expect(files.lookup('/invite/x'), isNull);
+      expect(files.length, 2);
+    });
+
     test('each file has the content type of its extension', () {
       write('index.html', '');
       write('main.dart.js', 'x');

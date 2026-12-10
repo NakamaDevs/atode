@@ -1,5 +1,9 @@
 account:
   - me:
+  - listPasskeys:
+  - renamePasskey:
+  - deletePasskey:
+  - newRecoveryCode:
   - recentLinks:
   - listClients:
   - createClient:

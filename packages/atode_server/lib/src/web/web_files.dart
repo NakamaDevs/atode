@@ -24,6 +24,9 @@ const _mimeTypes = {
   'txt': MimeType.plainText,
 };
 
+/// The paths, other than `/`, that answer with the web app (GH-53).
+const appPages = ['/invite', '/recover'];
+
 /// One file of the web app, held in memory.
 class WebFile {
   WebFile._(this.bytes, this.mimeType);
@@ -68,14 +71,20 @@ class WebFiles {
     final index = files['/index.html'];
     if (index == null) return null;
     files['/'] = index;
+    // The pages of an invite link and of the recovery code are the app
+    // too (GH-53). The code of an invite is in the URL fragment.
+    for (final page in appPages) {
+      files[page] = index;
+    }
     return WebFiles._(files);
   }
 
   /// The file for the request path [path], or null.
   WebFile? lookup(String path) => _files[path];
 
-  /// The number of files, with `/` and `/index.html` counted once.
-  int get length => _files.length - 1;
+  /// The number of files, with `/`, `/index.html`, and [appPages] counted
+  /// once.
+  int get length => _files.length - 1 - appPages.length;
 }
 
 /// The line the server writes at start about the web app of [directory]

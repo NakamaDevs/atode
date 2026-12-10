@@ -13,6 +13,14 @@ fields:
   ### later start does not make the token again (GH-54). The cleanup keeps
   ### a client that has it.
   seedHash: String?
+  ### The `client_id` of the browser hand-off that made it, such as
+  ### `atode-cli` (GH-53). Null for a client from the web app.
+  kind: String?
+  ### The installation that signed in (GH-53). The same installation gets
+  ### the same row again.
+  installationId: String?
+  ### How the person signed in for it: `passkey`, `github`, or `token`.
+  method: String?
 indexes:
   client_account_idx:
     fields: accountId

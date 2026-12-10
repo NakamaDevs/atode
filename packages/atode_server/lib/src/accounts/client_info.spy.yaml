@@ -7,3 +7,7 @@ fields:
   ### The last use of any of its tokens, to the minute.
   lastUsedAt: DateTime?
   revokedAt: DateTime?
+  ### The kind of client, such as `atode-cli`, or null (GH-53).
+  kind: String?
+  ### How the person signed in for it: `passkey`, `github`, or `token`.
+  method: String?

@@ -1,0 +1,41 @@
+### One sign-in of a native client through the browser (GH-53): from the
+### authorize request to the exchange of the one-time code. Only SHA-256
+### hashes of the cookie key, the form value, and the code are stored.
+class: AuthorizationRequestRow
+serverOnly: true
+table: authorization_request
+fields:
+  id: UuidValue?, defaultPersist=random
+  ### The hex SHA-256 of the value of the flow cookie.
+  cookieHash: String
+  ### The `client_id`, such as `atode-cli`.
+  clientKind: String
+  redirectUri: String
+  state: String
+  ### The PKCE challenge, S256.
+  codeChallenge: String
+  label: String
+  installationId: String?
+  ### The account that signed in. Null until then.
+  accountId: UuidValue?
+  ### How the account signed in: `passkey` or `github`.
+  method: String?
+  ### The hash of the value in the consent form, after a GitHub sign-in.
+  formHash: String?
+  ### The hash of the one-time code, after Allow.
+  codeHash: String?
+  codeIssuedAt: DateTime?
+  ### When the code was exchanged, or the request ended.
+  closedAt: DateTime?
+  ### The client that the exchange made.
+  issuedClientId: UuidValue?
+  ### The hex SHA-256 of the client address, for the limit of pending
+  ### requests of one address.
+  addressHash: String?
+  createdAt: DateTime
+indexes:
+  authorization_request_cookie_idx:
+    fields: cookieHash
+    unique: true
+  authorization_request_code_idx:
+    fields: codeHash

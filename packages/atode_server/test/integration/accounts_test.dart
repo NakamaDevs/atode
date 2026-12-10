@@ -21,12 +21,14 @@ void main() {
         WHERE c.relname IN ('link', 'account', 'api_token', 'web_session')
           AND i.indisunique AND NOT i.indisprimary
         GROUP BY c.relname, i.indexrelid
-        ORDER BY c.relname
+        ORDER BY c.relname, 2
       ''');
       expect(
         [for (final row in result) '${row[0]}(${row[1]})'],
         [
           'account(githubUserId)',
+          // GH-53: the WebAuthn user handle of a passkey account.
+          'account(userHandle)',
           'api_token(tokenHash)',
           'link(accountId,normalizedUrl)',
           'web_session(sessionHash)',

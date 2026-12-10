@@ -17,15 +17,16 @@ import 'package:serverpod/serverpod.dart' as _i2;
 import 'dart:async' as _i3;
 
 import 'package:atode_server/src/generated/accounts/account_info.dart' as _i4;
-import 'package:atode_server/src/generated/links/link_data.dart' as _i5;
-import 'package:atode_server/src/generated/accounts/client_info.dart' as _i6;
+import 'package:atode_server/src/generated/passkeys/passkey_info.dart' as _i5;
+import 'package:atode_server/src/generated/links/link_data.dart' as _i6;
+import 'package:atode_server/src/generated/accounts/client_info.dart' as _i7;
 import 'package:atode_server/src/generated/accounts/new_client_token.dart'
-    as _i7;
-import 'package:atode_server/src/generated/accounts/device_tokens.dart' as _i8;
-import 'package:atode_server/src/generated/links/save_outcome.dart' as _i9;
-import 'package:atode_server/src/generated/links/link_page.dart' as _i10;
-import 'package:atode_server/src/generated/links/link_state_data.dart' as _i11;
-import 'package:atode_server/src/generated/links/change_page.dart' as _i12;
+    as _i8;
+import 'package:atode_server/src/generated/accounts/device_tokens.dart' as _i9;
+import 'package:atode_server/src/generated/links/save_outcome.dart' as _i10;
+import 'package:atode_server/src/generated/links/link_page.dart' as _i11;
+import 'package:atode_server/src/generated/links/link_state_data.dart' as _i12;
+import 'package:atode_server/src/generated/links/change_page.dart' as _i13;
 import 'package:atode_server/src/generated/protocol.dart';
 import 'package:atode_server/src/generated/endpoints.dart';
 export 'package:serverpod_test/serverpod_test_public_exports.dart';
@@ -193,7 +194,125 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<List<_i5.LinkData>> recentLinks(
+  _i3.Future<List<_i5.PasskeyInfo>> listPasskeys(
+    _i1.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'account',
+            method: 'listPasskeys',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'account',
+          methodName: 'listPasskeys',
+          parameters: _i1.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _i3.Future<List<_i5.PasskeyInfo>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _i3.Future<_i5.PasskeyInfo> renamePasskey(
+    _i1.TestSessionBuilder sessionBuilder,
+    _i2.UuidValue passkeyId,
+    String label,
+  ) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'account',
+            method: 'renamePasskey',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'account',
+          methodName: 'renamePasskey',
+          parameters: _i1.testObjectToJson({
+            'passkeyId': passkeyId,
+            'label': label,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _i3.Future<_i5.PasskeyInfo>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _i3.Future<void> deletePasskey(
+    _i1.TestSessionBuilder sessionBuilder,
+    _i2.UuidValue passkeyId,
+  ) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'account',
+            method: 'deletePasskey',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'account',
+          methodName: 'deletePasskey',
+          parameters: _i1.testObjectToJson({'passkeyId': passkeyId}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _i3.Future<void>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _i3.Future<String> newRecoveryCode(
+    _i1.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'account',
+            method: 'newRecoveryCode',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'account',
+          methodName: 'newRecoveryCode',
+          parameters: _i1.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _i3.Future<String>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _i3.Future<List<_i6.LinkData>> recentLinks(
     _i1.TestSessionBuilder sessionBuilder,
     int limit,
   ) async {
@@ -214,7 +333,7 @@ class _AccountEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i5.LinkData>>);
+        ) as _i3.Future<List<_i6.LinkData>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -222,7 +341,7 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<List<_i6.ClientInfo>> listClients(
+  _i3.Future<List<_i7.ClientInfo>> listClients(
     _i1.TestSessionBuilder sessionBuilder,
   ) async {
     return _i1.callAwaitableFunctionAndHandleExceptions(() async {
@@ -242,7 +361,7 @@ class _AccountEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i6.ClientInfo>>);
+        ) as _i3.Future<List<_i7.ClientInfo>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -250,7 +369,7 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<_i7.NewClientToken> createClient(
+  _i3.Future<_i8.NewClientToken> createClient(
     _i1.TestSessionBuilder sessionBuilder,
     String label,
   ) async {
@@ -271,7 +390,7 @@ class _AccountEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i7.NewClientToken>);
+        ) as _i3.Future<_i8.NewClientToken>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -279,7 +398,7 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<_i7.NewClientToken> rotateToken(
+  _i3.Future<_i8.NewClientToken> rotateToken(
     _i1.TestSessionBuilder sessionBuilder,
     _i2.UuidValue clientId,
   ) async {
@@ -300,7 +419,7 @@ class _AccountEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i7.NewClientToken>);
+        ) as _i3.Future<_i8.NewClientToken>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -371,7 +490,7 @@ class _DeviceEndpoint {
 
   final _i2.SerializationManager _serializationManager;
 
-  _i3.Future<_i8.DeviceTokens> start(
+  _i3.Future<_i9.DeviceTokens> start(
     _i1.TestSessionBuilder sessionBuilder,
     String token,
   ) async {
@@ -392,7 +511,7 @@ class _DeviceEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i8.DeviceTokens>);
+        ) as _i3.Future<_i9.DeviceTokens>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -400,7 +519,7 @@ class _DeviceEndpoint {
     });
   }
 
-  _i3.Future<_i8.DeviceTokens> refresh(
+  _i3.Future<_i9.DeviceTokens> refresh(
     _i1.TestSessionBuilder sessionBuilder,
     String token,
   ) async {
@@ -421,7 +540,7 @@ class _DeviceEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i8.DeviceTokens>);
+        ) as _i3.Future<_i9.DeviceTokens>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -437,9 +556,9 @@ class _LinkEndpoint {
 
   final _i2.SerializationManager _serializationManager;
 
-  _i3.Future<List<_i9.SaveOutcome>> save(
+  _i3.Future<List<_i10.SaveOutcome>> save(
     _i1.TestSessionBuilder sessionBuilder,
-    List<_i5.LinkData> links,
+    List<_i6.LinkData> links,
   ) async {
     return _i1.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
@@ -458,7 +577,7 @@ class _LinkEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i9.SaveOutcome>>);
+        ) as _i3.Future<List<_i10.SaveOutcome>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -466,7 +585,7 @@ class _LinkEndpoint {
     });
   }
 
-  _i3.Future<_i10.LinkPage> list(
+  _i3.Future<_i11.LinkPage> list(
     _i1.TestSessionBuilder sessionBuilder,
     String? cursor,
     int limit,
@@ -488,7 +607,7 @@ class _LinkEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i10.LinkPage>);
+        ) as _i3.Future<_i11.LinkPage>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -496,9 +615,9 @@ class _LinkEndpoint {
     });
   }
 
-  _i3.Future<List<_i11.LinkStateData>> update(
+  _i3.Future<List<_i12.LinkStateData>> update(
     _i1.TestSessionBuilder sessionBuilder,
-    List<_i11.LinkStateData> states,
+    List<_i12.LinkStateData> states,
   ) async {
     return _i1.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
@@ -517,7 +636,7 @@ class _LinkEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i11.LinkStateData>>);
+        ) as _i3.Future<List<_i12.LinkStateData>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -525,7 +644,7 @@ class _LinkEndpoint {
     });
   }
 
-  _i3.Future<_i12.ChangePage> changes(
+  _i3.Future<_i13.ChangePage> changes(
     _i1.TestSessionBuilder sessionBuilder,
     String? cursor,
     int limit,
@@ -547,7 +666,7 @@ class _LinkEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i12.ChangePage>);
+        ) as _i3.Future<_i13.ChangePage>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

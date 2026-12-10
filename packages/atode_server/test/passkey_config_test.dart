@@ -1,0 +1,299 @@
+import 'dart:convert';
+
+import 'package:atode_server/src/handoff/client_registry.dart';
+import 'package:atode_server/src/handoff/handoff.dart';
+import 'package:atode_server/src/passkeys/passkey_config.dart';
+import 'package:test/test.dart';
+
+void main() {
+  final origin = Uri.parse('https://atode.example');
+  final badSetting = throwsA(isA<StateError>());
+
+  PasskeyConfig read(Map<String, String> environment, {Uri? at}) =>
+      readPasskeyConfig(environment, publicOrigin: at ?? origin);
+
+  group('GH53-AC10 the relying party', () {
+    test('is the host of the public origin, and its origin is allowed', () {
+      final config = read(const {});
+      expect(config.relyingParty.id, 'atode.example');
+      expect(config.relyingParty.origins, {'https://atode.example'});
+      final local = read(
+        const {},
+        at: Uri.parse('http://localhost:8080'),
+      ).relyingParty;
+      expect(local.id, 'localhost');
+      expect(local.origins, {'http://localhost:8080'});
+    });
+
+    test('may be a parent domain, but no other host', () {
+      final at = Uri.parse('https://app.atode.example');
+      expect(
+        read({passkeyRpIdVariable: 'Atode.Example'}, at: at).relyingParty.id,
+        'atode.example',
+      );
+      for (final bad in ['other.example', 'tode.example', 'a b']) {
+        expect(
+          () => read({passkeyRpIdVariable: bad}, at: at),
+          badSetting,
+          reason: bad,
+        );
+      }
+    });
+
+    test('takes app and extension origins, and refuses a web origin', () {
+      final android = 'android:apk-key-hash:${'A' * 43}';
+      final extension = 'chrome-extension://${'a' * 32}';
+      final config = read({passkeyOriginsVariable: ' $android, $extension ,'});
+      expect(config.relyingParty.origins, {
+        'https://atode.example',
+        android,
+        extension,
+      });
+      for (final bad in [
+        'https://evil.example',
+        'https://atode.example/',
+        'android:apk-key-hash:short',
+        'chrome-extension://${'z' * 32}',
+        '*',
+      ]) {
+        expect(
+          () => read({passkeyOriginsVariable: bad}),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              contains(passkeyOriginsVariable),
+            ),
+          ),
+          reason: bad,
+        );
+      }
+    });
+  });
+
+  group('GH53-AC18 the app files', () {
+    test('are absent with no app', () {
+      final config = read(const {});
+      expect(config.appleAppSiteAssociation, isNull);
+      expect(config.assetLinks, isNull);
+    });
+
+    test('name the iOS apps', () {
+      final config = read({
+        iosAppIdsVariable: 'ABCDE12345.com.example.atode, ABCDE12345.dev.x',
+      });
+      expect(jsonDecode(config.appleAppSiteAssociation!), {
+        'webcredentials': {
+          'apps': ['ABCDE12345.com.example.atode', 'ABCDE12345.dev.x'],
+        },
+      });
+      expect(() => read({iosAppIdsVariable: 'com.example.atode'}), badSetting);
+    });
+
+    test('name the Android apps with fingerprints in colon form', () {
+      final first = 'ab' * 32;
+      final second = List.filled(32, 'CD').join(':');
+      final config = read({
+        androidAppsVariable: 'com.example.atode=$first+$second',
+      });
+      final links = jsonDecode(config.assetLinks!) as List;
+      final target = (links.single as Map)['target'] as Map;
+      expect(target['package_name'], 'com.example.atode');
+      expect(target['sha256_cert_fingerprints'], [
+        List.filled(32, 'AB').join(':'),
+        second,
+      ]);
+      expect((links.single as Map)['relation'], [
+        'delegate_permission/common.handle_all_urls',
+        'delegate_permission/common.get_login_creds',
+      ]);
+      for (final bad in ['com.example.atode', 'atode=$first', 'a.b=1234']) {
+        expect(() => read({androidAppsVariable: bad}), badSetting, reason: bad);
+      }
+    });
+  });
+
+  group('GH53-AC19 the client registry', () {
+    final id = 'abcdefghijklmnop' * 2;
+    final registry = ClientRegistry(extensionIds: [id]);
+    final extension = registry.kind('atode-chrome-extension')!;
+    final cli = registry.kind('atode-cli')!;
+
+    test('reads the extension IDs, and refuses a bad one', () {
+      expect(
+        ClientRegistry.fromEnvironment({extensionIdsVariable: ' $id ,'})
+            .extensionIds,
+        {id},
+      );
+      expect(ClientRegistry.fromEnvironment(const {}).extensionIds, isEmpty);
+      expect(
+        () => ClientRegistry.fromEnvironment({extensionIdsVariable: 'abc'}),
+        badSetting,
+      );
+    });
+
+    test('knows the five client kinds only', () {
+      for (final known in [
+        'atode-chrome-extension',
+        'atode-cli',
+        'atode-alfred',
+        'atode-desktop',
+        'atode-mcp-local',
+      ]) {
+        expect(registry.kind(known), isNotNull, reason: known);
+      }
+      expect(registry.kind('atode-web'), isNull);
+      expect(registry.kind(null), isNull);
+    });
+
+    test('allows the exact extension redirect of a listed ID', () {
+      expect(
+        registry.allows(extension, 'https://$id.chromiumapp.org/oauth'),
+        isTrue,
+      );
+      for (final bad in [
+        'https://${'b' * 32}.chromiumapp.org/oauth',
+        'http://$id.chromiumapp.org/oauth',
+        'https://$id.chromiumapp.org/oauth/',
+        'https://$id.chromiumapp.org/oauth?x=1',
+        'https://$id.chromiumapp.org/oauth#x',
+        'https://$id.chromiumapp.org/',
+        'https://$id.chromiumapp.org.evil.example/oauth',
+        'https://user@$id.chromiumapp.org/oauth',
+        'https://$id.chromiumapp.org/oauth\nx',
+        'http://127.0.0.1:5000/callback',
+      ]) {
+        expect(registry.allows(extension, bad), isFalse, reason: bad);
+      }
+    });
+
+    test('allows the loopback literals with any port, and nothing else', () {
+      for (final good in [
+        'http://127.0.0.1:1/callback',
+        'http://127.0.0.1:65535/callback',
+        'http://[::1]:49152/callback',
+      ]) {
+        expect(registry.allows(cli, good), isTrue, reason: good);
+      }
+      for (final bad in [
+        'http://localhost:49152/callback',
+        'https://127.0.0.1:49152/callback',
+        'http://127.0.0.1/callback',
+        'http://127.0.0.1:0/callback',
+        'http://127.0.0.1:65536/callback',
+        'http://127.0.0.1:049152/callback',
+        'http://127.0.0.1:49152/callback/',
+        'http://127.0.0.1:49152/callback?x=1',
+        'http://127.0.0.1:49152/',
+        'http://127.0.0.2:49152/callback',
+        'http://127.0.0.1.evil.example:49152/callback',
+        'http://user@127.0.0.1:49152/callback',
+        'http://0x7f.0.0.1:49152/callback',
+        'https://$id.chromiumapp.org/oauth',
+      ]) {
+        expect(registry.allows(cli, bad), isFalse, reason: bad);
+      }
+    });
+  });
+
+  group('GH53-AC20 the authorize query', () {
+    final id = 'abcdefghijklmnop' * 2;
+    final registry = ClientRegistry(extensionIds: [id]);
+    final good = {
+      'client_id': 'atode-cli',
+      'redirect_uri': 'http://127.0.0.1:49152/callback',
+      'response_type': 'code',
+      'state': 'state',
+      'code_challenge': 'A' * 43,
+      'code_challenge_method': 'S256',
+    };
+
+    Matcher refused(String error, {required bool redirect}) => throwsA(
+      isA<AuthorizeRefused>()
+          .having((e) => e.error, 'error', error)
+          .having((e) => e.redirect, 'redirect', redirect),
+    );
+
+    test('passes, with the kind name as the default label', () {
+      final request = readAuthorize(registry, good);
+      expect(request.kind.id, 'atode-cli');
+      expect(request.label, 'Command line');
+      expect(request.installationId, isNull);
+      expect(
+        readAuthorize(registry, {...good, 'label': '  Laptop '}).label,
+        'Laptop',
+      );
+    });
+
+    test('never redirects for an unknown client or redirect', () {
+      for (final change in [
+        {'client_id': 'other'},
+        {'redirect_uri': 'https://evil.example/callback'},
+        {'redirect_uri': 'https://$id.chromiumapp.org/oauth'},
+      ]) {
+        expect(
+          () => readAuthorize(registry, {...good, ...change}),
+          refused('invalid_request', redirect: false),
+          reason: '$change',
+        );
+      }
+      expect(
+        () => readAuthorize(registry, {...good}..remove('redirect_uri')),
+        refused('invalid_request', redirect: false),
+      );
+    });
+
+    test('sends the other errors to the client', () {
+      expect(
+        () => readAuthorize(registry, {...good, 'response_type': 'token'}),
+        refused('unsupported_response_type', redirect: true),
+      );
+      for (final change in [
+        {'code_challenge_method': 'plain'},
+        {'code_challenge': 'short'},
+        {'code_challenge': '${'A' * 42}='},
+        {'state': ''},
+        {'state': 'a\nb'},
+        {'state': 'x' * 513},
+        {'label': 'x' * 101},
+        {'label': 'a\u0007b'},
+        {'installation_id': 'short'},
+        {'installation_id': 'bad id!!'},
+      ]) {
+        expect(
+          () => readAuthorize(registry, {...good, ...change}),
+          refused('invalid_request', redirect: true),
+          reason: '$change',
+        );
+      }
+      for (final missing in [
+        'state',
+        'code_challenge',
+        'code_challenge_method',
+      ]) {
+        expect(
+          () => readAuthorize(registry, {...good}..remove(missing)),
+          refused('invalid_request', redirect: true),
+          reason: missing,
+        );
+      }
+    });
+
+    test('the client redirect keeps the redirect URI and adds the issuer', () {
+      final uri = clientRedirect(
+        'http://[::1]:49152/callback',
+        state: 'a b&c',
+        issuer: Uri.parse('https://atode.example/x'),
+        parameters: {'code': 'c'},
+      );
+      expect(uri.host, '::1');
+      expect(uri.port, 49152);
+      expect(uri.path, '/callback');
+      expect(uri.queryParameters, {
+        'code': 'c',
+        'state': 'a b&c',
+        'iss': 'https://atode.example',
+      });
+    });
+  });
+}

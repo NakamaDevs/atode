@@ -110,6 +110,55 @@ class Accounts {
         : body(transaction);
   }
 
+  /// The client of a sign-in through the browser hand-off (GH53-AC27): a
+  /// new client of [accountId], or, when the installation
+  /// [installationId] of the same [kind] signed in before, its client
+  /// again, with its older tokens and session deleted.
+  ///
+  /// It issues no token: the caller starts a device session for it.
+  Future<ClientRow> signInClient(
+    UuidValue accountId, {
+    required String kind,
+    required String label,
+    required String? installationId,
+    required String method,
+    required DateTime now,
+    required Transaction transaction,
+  }) async {
+    if (installationId != null) {
+      final known = await ClientRow.db.findFirstRow(
+        _session,
+        where: (t) =>
+            t.accountId.equals(accountId) &
+            t.kind.equals(kind) &
+            t.installationId.equals(installationId) &
+            t.revokedAt.equals(null),
+        transaction: transaction,
+      );
+      if (known != null) {
+        await _deleteCredentials(known.id!, transaction);
+        return ClientRow.db.updateRow(
+          _session,
+          known.copyWith(label: label, method: method),
+          columns: (t) => [t.label, t.method],
+          transaction: transaction,
+        );
+      }
+    }
+    return ClientRow.db.insertRow(
+      _session,
+      ClientRow(
+        accountId: accountId,
+        label: label,
+        createdAt: now,
+        kind: kind,
+        installationId: installationId,
+        method: method,
+      ),
+      transaction: transaction,
+    );
+  }
+
   /// Deletes every token and the device session of the client [clientId]
   /// of [accountId] and issues a new token. The old tokens stop working at
   /// once (GH54-AC13).

@@ -15,6 +15,9 @@ import 'src/auth/public_origin.dart';
 import 'src/auth/token.dart';
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
+import 'src/handoff/client_registry.dart';
+import 'src/handoff/sign_in_routes.dart';
+import 'src/passkeys/passkey_config.dart';
 import 'src/guard/guard_config.dart';
 import 'src/guard/guard_middleware.dart';
 import 'src/guard/request_guard.dart';
@@ -90,17 +93,41 @@ Future<Serverpod> startServer(
     runMode: pod.runMode,
     publicOrigin: Uri.parse('http://localhost'),
   );
+  // The passkey settings and the extension IDs too (GH53-AC10, AC19). The
+  // real origin is known at the first request.
+  readPasskeyConfig(
+    {...env}..remove(passkeyRpIdVariable),
+    publicOrigin: Uri.parse('http://localhost'),
+  );
+  final registry = ClientRegistry.fromEnvironment(env);
   pod.server.addMiddleware(
-    gitHubSignIn(pod, () {
-      final origin = publicOrigin(pod);
-      return signInConfig?.call(origin) ??
-          readSignInConfig(
-            pod.getPassword,
-            env,
-            runMode: pod.runMode,
-            publicOrigin: origin,
-          );
-    }, warn: signInWarning),
+    gitHubSignIn(
+      pod,
+      () {
+        final origin = publicOrigin(pod);
+        return signInConfig?.call(origin) ??
+            readSignInConfig(
+              pod.getPassword,
+              env,
+              runMode: pod.runMode,
+              publicOrigin: origin,
+            );
+      },
+      warn: signInWarning,
+      // A GitHub sign-in for a native client, and "Add GitHub sign-in" of
+      // a passkey account (GH53-AC16, AC23).
+      branches: {handoffBranch: handoffSignIn(pod), linkBranch: linkGitHub()},
+    ),
+  );
+  // Passkeys, the browser hand-off of native clients, and the well-known
+  // files (GH-53).
+  pod.server.addMiddleware(
+    signInRoutes(
+      pod,
+      config: () => readPasskeyConfig(env, publicOrigin: publicOrigin(pod)),
+      registry: registry,
+      warn: signInWarning,
+    ),
   );
   // The session cookie of a person who uses the web app goes out again
   // (GH54-AC21).

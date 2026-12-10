@@ -22,6 +22,8 @@ abstract class ClientInfo
     required this.createdAt,
     this.lastUsedAt,
     this.revokedAt,
+    this.kind,
+    this.method,
   });
 
   factory ClientInfo({
@@ -30,6 +32,8 @@ abstract class ClientInfo
     required DateTime createdAt,
     DateTime? lastUsedAt,
     DateTime? revokedAt,
+    String? kind,
+    String? method,
   }) = _ClientInfoImpl;
 
   factory ClientInfo.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -45,6 +49,8 @@ abstract class ClientInfo
       revokedAt: jsonSerialization['revokedAt'] == null
           ? null
           : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['revokedAt']),
+      kind: jsonSerialization['kind'] as String?,
+      method: jsonSerialization['method'] as String?,
     );
   }
 
@@ -59,6 +65,12 @@ abstract class ClientInfo
 
   DateTime? revokedAt;
 
+  /// The kind of client, such as `atode-cli`, or null (GH-53).
+  String? kind;
+
+  /// How the person signed in for it: `passkey`, `github`, or `token`.
+  String? method;
+
   /// Returns a shallow copy of this [ClientInfo]
   /// with some or all fields replaced by the given arguments.
   @_i1.useResult
@@ -68,6 +80,8 @@ abstract class ClientInfo
     DateTime? createdAt,
     DateTime? lastUsedAt,
     DateTime? revokedAt,
+    String? kind,
+    String? method,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -78,6 +92,8 @@ abstract class ClientInfo
       'createdAt': createdAt.toJson(),
       if (lastUsedAt != null) 'lastUsedAt': lastUsedAt?.toJson(),
       if (revokedAt != null) 'revokedAt': revokedAt?.toJson(),
+      if (kind != null) 'kind': kind,
+      if (method != null) 'method': method,
     };
   }
 
@@ -90,6 +106,8 @@ abstract class ClientInfo
       'createdAt': createdAt.toJson(),
       if (lastUsedAt != null) 'lastUsedAt': lastUsedAt?.toJson(),
       if (revokedAt != null) 'revokedAt': revokedAt?.toJson(),
+      if (kind != null) 'kind': kind,
+      if (method != null) 'method': method,
     };
   }
 
@@ -108,12 +126,16 @@ class _ClientInfoImpl extends ClientInfo {
     required DateTime createdAt,
     DateTime? lastUsedAt,
     DateTime? revokedAt,
+    String? kind,
+    String? method,
   }) : super._(
          id: id,
          label: label,
          createdAt: createdAt,
          lastUsedAt: lastUsedAt,
          revokedAt: revokedAt,
+         kind: kind,
+         method: method,
        );
 
   /// Returns a shallow copy of this [ClientInfo]
@@ -126,6 +148,8 @@ class _ClientInfoImpl extends ClientInfo {
     DateTime? createdAt,
     Object? lastUsedAt = _Undefined,
     Object? revokedAt = _Undefined,
+    Object? kind = _Undefined,
+    Object? method = _Undefined,
   }) {
     return ClientInfo(
       id: id ?? this.id,
@@ -133,6 +157,8 @@ class _ClientInfoImpl extends ClientInfo {
       createdAt: createdAt ?? this.createdAt,
       lastUsedAt: lastUsedAt is DateTime? ? lastUsedAt : this.lastUsedAt,
       revokedAt: revokedAt is DateTime? ? revokedAt : this.revokedAt,
+      kind: kind is String? ? kind : this.kind,
+      method: method is String? ? method : this.method,
     );
   }
 }

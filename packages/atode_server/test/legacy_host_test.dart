@@ -20,6 +20,31 @@ void main() {
     origin: origin,
   );
 
+  group('GH53-AC18: passkey paths on the old name', () {
+    test('the app files and the passkey calls do not redirect', () {
+      expect(
+        redirect('GET', '/.well-known/apple-app-site-association'),
+        isNull,
+      );
+      expect(redirect('GET', '/.well-known/assetlinks.json'), isNull);
+      expect(redirect('POST', '/auth/passkey/options'), isNull);
+      expect(redirect('POST', '/auth/passkey/sign-in'), isNull);
+    });
+
+    test('the hand-off page and the invite page go to the new name', () {
+      expect(
+        redirect('GET', '/oauth/authorize', query: 'client_id=atode-cli'),
+        Uri.parse(
+          'https://atode.nakamadevs.com/oauth/authorize?client_id=atode-cli',
+        ),
+      );
+      expect(
+        redirect('GET', '/invite'),
+        Uri.parse('https://atode.nakamadevs.com/invite'),
+      );
+    });
+  });
+
   group('GH31-AC2: browser paths on the old name', () {
     test('sign-in start keeps its path and query', () {
       expect(

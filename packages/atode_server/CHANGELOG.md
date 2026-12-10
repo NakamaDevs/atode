@@ -14,7 +14,43 @@ under the new version. See `docs/releasing.md`.
 
 - The WebAuthn check for passkeys (#53): registration and sign-in by
   WebAuthn Level 3 sections 7.1 and 7.2, for ES256 and RS256 keys with
-  `none` attestation. No route uses it yet.
+  `none` attestation.
+- Sign-in with a passkey (#53): `POST /auth/passkey/options`,
+  `/auth/passkey/register`, and `/auth/passkey/sign-in`. A passkey sign-in
+  in the web app sets the session cookie. An account can have 20 passkeys.
+- Invite links (#53): the admin site makes a link that works one time for
+  7 days (`GET` and `POST /admin/api/invites`, and
+  `POST /admin/api/invites/<id>/cancel`). A new person opens the link and
+  registers a passkey. A recovery invite adds one passkey to an account
+  that exists. The database holds only a hash of the code.
+- A recovery code (#53): a new account gets one code of 20 characters. The
+  code adds one new passkey, then a new code replaces it.
+- The browser hand-off for native clients (#53): `GET /oauth/authorize`,
+  `POST /oauth/token`, and `POST /oauth/revoke`, with PKCE S256 and a code
+  that works one time for 60 seconds. A client gets a device session and
+  never asks for a pasted token. The redirect goes only to
+  `https://<id>.chromiumapp.org/oauth` for an ID in `ATODE_EXTENSION_IDS`,
+  or to `http://127.0.0.1:<port>/callback` and `http://[::1]:<port>/callback`.
+  `GET /.well-known/oauth-authorization-server` names the endpoints.
+- GitHub as the second sign-in of the hand-off, with a consent page, and
+  "Add GitHub sign-in" for a passkey account
+  (`/auth/github/start?for=link`).
+- The account endpoint lists, renames, and deletes passkeys, and makes a
+  new recovery code. The device list shows the client kind and the sign-in
+  method.
+- `/.well-known/apple-app-site-association` and
+  `/.well-known/assetlinks.json` from `ATODE_IOS_APP_IDS` and
+  `ATODE_ANDROID_APPS`. Each answers 404 while its variable is empty.
+- The settings `ATODE_PASSKEY_RP_ID`, `ATODE_PASSKEY_ORIGINS`, and
+  `ATODE_EXTENSION_IDS`. A bad entry stops the server at start.
+- The daily cleanup deletes ended sign-in challenges, hand-off requests,
+  and invites after one day.
+
+### Changed
+
+- The web app answers on `/invite` and `/recover` too.
+- Wrong invite codes, recovery codes, passkey answers, and hand-off codes
+  count in the failure limit of the client address (`ATODE_RATE_AUTH_FAILURES`).
 
 ## [0.8.0] - 2026-12-10
 

@@ -6,6 +6,7 @@ import '../generated/protocol.dart';
 import '../links/link_endpoint.dart' show LinkEndpoint;
 import '../links/link_mapping.dart';
 import '../links/postgres_link_store.dart';
+import '../passkeys/passkeys.dart';
 import 'accounts.dart';
 import 'web_sessions.dart';
 
@@ -25,7 +26,58 @@ class AccountEndpoint extends Endpoint {
       session,
       await _accountId(session),
     );
-    return AccountInfo(githubLogin: account?.githubLogin ?? '');
+    return AccountInfo(
+      githubLogin: account?.githubLogin ?? '',
+      displayName: account?.displayName ?? '',
+      hasGitHub: account?.githubUserId != null,
+    );
+  }
+
+  /// The account's passkeys, oldest first (GH53-AC15). Never a key or a
+  /// credential ID.
+  Future<List<PasskeyInfo>> listPasskeys(Session session) async {
+    final accountId = await _accountId(session);
+    final passkeys = await Passkeys(session).list(accountId);
+    return [for (final passkey in passkeys) _passkeyInfo(passkey)];
+  }
+
+  /// Gives the passkey [passkeyId] the name [label].
+  ///
+  /// Throws [InvalidPasskeyRequest] for a bad label or a passkey of
+  /// another account.
+  Future<PasskeyInfo> renamePasskey(
+    Session session,
+    UuidValue passkeyId,
+    String label,
+  ) async {
+    final accountId = await _accountId(session);
+    try {
+      return _passkeyInfo(
+        await Passkeys(session).rename(accountId, passkeyId, label),
+      );
+    } on PasskeyRefused catch (error) {
+      throw InvalidPasskeyRequest(message: _passkeyMessage(error.code));
+    }
+  }
+
+  /// Deletes the passkey [passkeyId].
+  ///
+  /// Throws [InvalidPasskeyRequest] for the last passkey of an account
+  /// that has no GitHub sign-in, or a passkey of another account.
+  Future<void> deletePasskey(Session session, UuidValue passkeyId) async {
+    final accountId = await _accountId(session);
+    try {
+      await Passkeys(session).delete(accountId, passkeyId);
+    } on PasskeyRefused catch (error) {
+      throw InvalidPasskeyRequest(message: _passkeyMessage(error.code));
+    }
+  }
+
+  /// Makes a new recovery code and ends the old one (GH53-AC17). The
+  /// server shows the code only here, once.
+  Future<String> newRecoveryCode(Session session) async {
+    final accountId = await _accountId(session);
+    return Passkeys(session).newRecoveryCode(accountId);
   }
 
   /// The newest links of the account, archived ones included, newest
@@ -130,12 +182,29 @@ class AccountEndpoint extends Endpoint {
   }
 }
 
+PasskeyInfo _passkeyInfo(PasskeyRow passkey) => PasskeyInfo(
+  id: passkey.id!,
+  label: passkey.label,
+  createdAt: passkey.createdAt,
+  lastUsedAt: passkey.lastUsedAt,
+  synced: passkey.backupState,
+);
+
+String _passkeyMessage(String code) => switch (code) {
+  'bad_label' => 'A name needs 1 to $maxPasskeyLabelLength characters.',
+  'last_sign_in' =>
+    'This is the only way to sign in. Add another passkey or GitHub first.',
+  _ => 'Passkey not found.',
+};
+
 ClientInfo _info(ClientRow client, {DateTime? lastUsedAt}) => ClientInfo(
   id: client.id!,
   label: client.label,
   createdAt: client.createdAt,
   lastUsedAt: lastUsedAt,
   revokedAt: client.revokedAt,
+  kind: client.kind,
+  method: client.method,
 );
 
 String? _cookie(Session session) => session.request?.headers.cookie?.cookies

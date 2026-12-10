@@ -16,28 +16,63 @@ import 'package:serverpod/serverpod.dart' as _i1;
 /// The signed-in account, as the web app shows it (M8).
 abstract class AccountInfo
     implements _i1.SerializableModel, _i1.ProtocolSerialization {
-  AccountInfo._({required this.githubLogin});
+  AccountInfo._({
+    required this.githubLogin,
+    String? displayName,
+    bool? hasGitHub,
+  }) : displayName = displayName ?? '',
+       hasGitHub = hasGitHub ?? true;
 
-  factory AccountInfo({required String githubLogin}) = _AccountInfoImpl;
+  factory AccountInfo({
+    required String githubLogin,
+    String? displayName,
+    bool? hasGitHub,
+  }) = _AccountInfoImpl;
 
   factory AccountInfo.fromJson(Map<String, dynamic> jsonSerialization) {
-    return AccountInfo(githubLogin: jsonSerialization['githubLogin'] as String);
+    return AccountInfo(
+      githubLogin: jsonSerialization['githubLogin'] as String,
+      displayName: jsonSerialization['displayName'] as String?,
+      hasGitHub: jsonSerialization['hasGitHub'] == null
+          ? null
+          : _i1.BoolJsonExtension.fromJson(jsonSerialization['hasGitHub']),
+    );
   }
 
   String githubLogin;
 
+  /// The name of a passkey account, or the empty string (GH-53).
+  String displayName;
+
+  /// Whether the account has a GitHub sign-in.
+  bool hasGitHub;
+
   /// Returns a shallow copy of this [AccountInfo]
   /// with some or all fields replaced by the given arguments.
   @_i1.useResult
-  AccountInfo copyWith({String? githubLogin});
+  AccountInfo copyWith({
+    String? githubLogin,
+    String? displayName,
+    bool? hasGitHub,
+  });
   @override
   Map<String, dynamic> toJson() {
-    return {'__className__': 'AccountInfo', 'githubLogin': githubLogin};
+    return {
+      '__className__': 'AccountInfo',
+      'githubLogin': githubLogin,
+      'displayName': displayName,
+      'hasGitHub': hasGitHub,
+    };
   }
 
   @override
   Map<String, dynamic> toJsonForProtocol() {
-    return {'__className__': 'AccountInfo', 'githubLogin': githubLogin};
+    return {
+      '__className__': 'AccountInfo',
+      'githubLogin': githubLogin,
+      'displayName': displayName,
+      'hasGitHub': hasGitHub,
+    };
   }
 
   @override
@@ -47,14 +82,29 @@ abstract class AccountInfo
 }
 
 class _AccountInfoImpl extends AccountInfo {
-  _AccountInfoImpl({required String githubLogin})
-    : super._(githubLogin: githubLogin);
+  _AccountInfoImpl({
+    required String githubLogin,
+    String? displayName,
+    bool? hasGitHub,
+  }) : super._(
+         githubLogin: githubLogin,
+         displayName: displayName,
+         hasGitHub: hasGitHub,
+       );
 
   /// Returns a shallow copy of this [AccountInfo]
   /// with some or all fields replaced by the given arguments.
   @_i1.useResult
   @override
-  AccountInfo copyWith({String? githubLogin}) {
-    return AccountInfo(githubLogin: githubLogin ?? this.githubLogin);
+  AccountInfo copyWith({
+    String? githubLogin,
+    String? displayName,
+    bool? hasGitHub,
+  }) {
+    return AccountInfo(
+      githubLogin: githubLogin ?? this.githubLogin,
+      displayName: displayName ?? this.displayName,
+      hasGitHub: hasGitHub ?? this.hasGitHub,
+    );
   }
 }

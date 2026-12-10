@@ -28,6 +28,9 @@ abstract class ClientRow
     required this.createdAt,
     this.revokedAt,
     this.seedHash,
+    this.kind,
+    this.installationId,
+    this.method,
   });
 
   factory ClientRow({
@@ -38,6 +41,9 @@ abstract class ClientRow
     required DateTime createdAt,
     DateTime? revokedAt,
     String? seedHash,
+    String? kind,
+    String? installationId,
+    String? method,
   }) = _ClientRowImpl;
 
   factory ClientRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -61,6 +67,9 @@ abstract class ClientRow
           ? null
           : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['revokedAt']),
       seedHash: jsonSerialization['seedHash'] as String?,
+      kind: jsonSerialization['kind'] as String?,
+      installationId: jsonSerialization['installationId'] as String?,
+      method: jsonSerialization['method'] as String?,
     );
   }
 
@@ -87,6 +96,17 @@ abstract class ClientRow
   /// a client that has it.
   String? seedHash;
 
+  /// The `client_id` of the browser hand-off that made it, such as
+  /// `atode-cli` (GH-53). Null for a client from the web app.
+  String? kind;
+
+  /// The installation that signed in (GH-53). The same installation gets
+  /// the same row again.
+  String? installationId;
+
+  /// How the person signed in for it: `passkey`, `github`, or `token`.
+  String? method;
+
   @override
   _i1.Table<_i1.UuidValue?> get table => t;
 
@@ -101,6 +121,9 @@ abstract class ClientRow
     DateTime? createdAt,
     DateTime? revokedAt,
     String? seedHash,
+    String? kind,
+    String? installationId,
+    String? method,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -113,6 +136,9 @@ abstract class ClientRow
       'createdAt': createdAt.toJson(),
       if (revokedAt != null) 'revokedAt': revokedAt?.toJson(),
       if (seedHash != null) 'seedHash': seedHash,
+      if (kind != null) 'kind': kind,
+      if (installationId != null) 'installationId': installationId,
+      if (method != null) 'method': method,
     };
   }
 
@@ -162,6 +188,9 @@ class _ClientRowImpl extends ClientRow {
     required DateTime createdAt,
     DateTime? revokedAt,
     String? seedHash,
+    String? kind,
+    String? installationId,
+    String? method,
   }) : super._(
          id: id,
          accountId: accountId,
@@ -170,6 +199,9 @@ class _ClientRowImpl extends ClientRow {
          createdAt: createdAt,
          revokedAt: revokedAt,
          seedHash: seedHash,
+         kind: kind,
+         installationId: installationId,
+         method: method,
        );
 
   /// Returns a shallow copy of this [ClientRow]
@@ -184,6 +216,9 @@ class _ClientRowImpl extends ClientRow {
     DateTime? createdAt,
     Object? revokedAt = _Undefined,
     Object? seedHash = _Undefined,
+    Object? kind = _Undefined,
+    Object? installationId = _Undefined,
+    Object? method = _Undefined,
   }) {
     return ClientRow(
       id: id is _i1.UuidValue? ? id : this.id,
@@ -193,6 +228,11 @@ class _ClientRowImpl extends ClientRow {
       createdAt: createdAt ?? this.createdAt,
       revokedAt: revokedAt is DateTime? ? revokedAt : this.revokedAt,
       seedHash: seedHash is String? ? seedHash : this.seedHash,
+      kind: kind is String? ? kind : this.kind,
+      installationId: installationId is String?
+          ? installationId
+          : this.installationId,
+      method: method is String? ? method : this.method,
     );
   }
 }
@@ -215,6 +255,15 @@ class ClientRowUpdateTable extends _i1.UpdateTable<ClientRowTable> {
 
   _i1.ColumnValue<String, String> seedHash(String? value) =>
       _i1.ColumnValue(table.seedHash, value);
+
+  _i1.ColumnValue<String, String> kind(String? value) =>
+      _i1.ColumnValue(table.kind, value);
+
+  _i1.ColumnValue<String, String> installationId(String? value) =>
+      _i1.ColumnValue(table.installationId, value);
+
+  _i1.ColumnValue<String, String> method(String? value) =>
+      _i1.ColumnValue(table.method, value);
 }
 
 class ClientRowTable extends _i1.Table<_i1.UuidValue?> {
@@ -225,6 +274,9 @@ class ClientRowTable extends _i1.Table<_i1.UuidValue?> {
     createdAt = _i1.ColumnDateTime('createdAt', this);
     revokedAt = _i1.ColumnDateTime('revokedAt', this);
     seedHash = _i1.ColumnString('seedHash', this);
+    kind = _i1.ColumnString('kind', this);
+    installationId = _i1.ColumnString('installationId', this);
+    method = _i1.ColumnString('method', this);
   }
 
   late final ClientRowUpdateTable updateTable;
@@ -244,6 +296,17 @@ class ClientRowTable extends _i1.Table<_i1.UuidValue?> {
   /// later start does not make the token again (GH-54). The cleanup keeps
   /// a client that has it.
   late final _i1.ColumnString seedHash;
+
+  /// The `client_id` of the browser hand-off that made it, such as
+  /// `atode-cli` (GH-53). Null for a client from the web app.
+  late final _i1.ColumnString kind;
+
+  /// The installation that signed in (GH-53). The same installation gets
+  /// the same row again.
+  late final _i1.ColumnString installationId;
+
+  /// How the person signed in for it: `passkey`, `github`, or `token`.
+  late final _i1.ColumnString method;
 
   _i2.AccountRowTable get account {
     if (_account != null) return _account!;
@@ -266,6 +329,9 @@ class ClientRowTable extends _i1.Table<_i1.UuidValue?> {
     createdAt,
     revokedAt,
     seedHash,
+    kind,
+    installationId,
+    method,
   ];
 
   @override

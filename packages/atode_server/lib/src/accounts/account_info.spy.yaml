@@ -2,3 +2,7 @@
 class: AccountInfo
 fields:
   githubLogin: String
+  ### The name of a passkey account, or the empty string (GH-53).
+  displayName: String, default=''
+  ### Whether the account has a GitHub sign-in.
+  hasGitHub: bool, default=true

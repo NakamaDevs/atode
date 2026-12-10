@@ -154,6 +154,28 @@ Future<UuidValue?> publicAccount(
   return account.id;
 }
 
+/// A GitHub sign-in that does not end in a web session (GH-53): the
+/// sign-in of a pending hand-off, or "Add GitHub sign-in" of a passkey
+/// account. `/auth/github/start?for=<name>` starts it.
+///
+/// `start` returns a short text that the state cookie carries to the
+/// callback, or null to refuse the start. It has only base64url
+/// characters. `finish` gets the GitHub user and that text, and returns
+/// the location that the browser goes to.
+typedef SignInBranch = ({
+  Future<String?> Function(Session session, Request request) start,
+  Future<String> Function(
+    Session session,
+    Request request,
+    GitHubSignInConfig config,
+    ({int id, String login}) user,
+    String argument,
+  )
+  finish,
+});
+
+final _branchText = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
 const _oauthLifetime = Duration(minutes: 10);
 const _githubTimeout = Duration(seconds: 10);
 
@@ -179,6 +201,7 @@ Middleware gitHubSignIn(
   String refused = '/?signin=not-invited',
   Uri Function()? origin,
   String sessionScope = '',
+  Map<String, SignInBranch> branches = const {},
 }) {
   final source = random ?? Random.secure();
   final log = warn ?? (message) => stderr.writeln('WARNING $message');
@@ -209,9 +232,26 @@ Middleware gitHubSignIn(
       );
     }
     if (path == '/auth/github/start') {
-      return _start(settings, source, cookies);
+      final name = request.url.queryParameters['for'];
+      if (name == null) return _start(settings, source, cookies);
+      final branch = branches[name];
+      if (branch == null) return Response.notFound(headers: _noStore(const []));
+      final session = await pod.createSession(enableLogging: false);
+      try {
+        final argument = await branch.start(session, request);
+        if (argument == null || !_branchText.hasMatch(argument)) {
+          return Response.found(
+            Uri.parse('/?signin=failed'),
+            headers: _noStore(const []),
+          );
+        }
+        return _start(settings, source, cookies, branch: '$name.$argument');
+      } finally {
+        await session.close();
+      }
     }
     return _callback(
+      branches,
       pod,
       settings,
       request,
@@ -228,8 +268,9 @@ Middleware gitHubSignIn(
 Response _start(
   GitHubSignInConfig config,
   Random random,
-  SignInCookies cookies,
-) {
+  SignInCookies cookies, {
+  String? branch,
+}) {
   final state = _randomText(random);
   final verifier = _randomText(random);
   final challenge = base64Url
@@ -251,7 +292,7 @@ Response _start(
     headers: _noStore([
       _cookie(
         cookies.oauth,
-        '$state.$verifier',
+        branch == null ? '$state.$verifier' : '$state.$verifier.$branch',
         path: '/auth/github',
         sameSite: 'Lax',
         maxAge: _oauthLifetime,
@@ -261,6 +302,7 @@ Response _start(
 }
 
 Future<Response> _callback(
+  Map<String, SignInBranch> branches,
   Serverpod pod,
   GitHubSignInConfig config,
   Request request,
@@ -302,8 +344,10 @@ Future<Response> _callback(
     refused = 'GitHub sent error ${error == 'none' ? '(unknown)' : error}';
   } else if (state == null || code == null) {
     refused = 'no code or state in the callback';
-  } else if (parts == null || parts.length != 2) {
+  } else if (parts == null || (parts.length != 2 && parts.length != 4)) {
     refused = 'no state cookie';
+  } else if (parts.length == 4 && !branches.containsKey(parts[2])) {
+    refused = 'unknown sign-in branch';
   } else if (!_sameText(parts[0], state)) {
     refused = 'state mismatch';
   } else {
@@ -328,6 +372,17 @@ Future<Response> _callback(
 
   final session = await pod.createSession(enableLogging: false);
   try {
+    if (parts.length == 4) {
+      // No web session: the branch decides where the browser goes.
+      final location = await branches[parts[2]]!.finish(
+        session,
+        request,
+        config,
+        user,
+        parts[3],
+      );
+      return redirect(location);
+    }
     final accountId = await chooseAccount(session, config, user);
     if (accountId == null) return redirect(refusedLocation);
     final value = await WebSessions(

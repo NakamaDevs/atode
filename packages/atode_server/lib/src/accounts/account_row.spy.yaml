@@ -15,7 +15,17 @@ fields:
   ### The most live links of this account. Null means the server setting
   ### `ATODE_MAX_LINKS_PER_ACCOUNT` (GH-40).
   maxLinks: int?
+  ### The WebAuthn user handle (GH-53): 32 random bytes as base64url. It is
+  ### not the account id and holds no personal data. Null until the account
+  ### gets its first passkey.
+  userHandle: String?
+  ### The name that the person typed at sign-up with a passkey (GH-53). It
+  ### is a label, not an identifier.
+  displayName: String?
 indexes:
   account_github_user_id_idx:
     fields: githubUserId
+    unique: true
+  account_user_handle_idx:
+    fields: userHandle
     unique: true

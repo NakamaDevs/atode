@@ -1,0 +1,17 @@
+### The saved recovery code of an account (GH-53). Only the SHA-256 of
+### the code is stored. An account has at most one.
+class: RecoveryCodeRow
+serverOnly: true
+table: recovery_code
+fields:
+  account: AccountRow?, relation(onDelete=Cascade)
+  ### The hex SHA-256 of the code, without its hyphens, in upper case.
+  codeHash: String
+  createdAt: DateTime
+indexes:
+  recovery_code_account_idx:
+    fields: accountId
+    unique: true
+  recovery_code_hash_idx:
+    fields: codeHash
+    unique: true

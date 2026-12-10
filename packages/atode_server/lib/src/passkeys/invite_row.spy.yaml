@@ -1,0 +1,24 @@
+### An invite link (GH-53). Only the SHA-256 of the code is stored. It
+### works one time, until `expiresAt`.
+class: InviteRow
+serverOnly: true
+table: invite
+fields:
+  id: UuidValue?, defaultPersist=random
+  ### The hex SHA-256 of the code.
+  codeHash: String
+  ### A note for the admin, such as the name of the person.
+  note: String
+  ### The account that gets one new passkey: a recovery invite. Null for
+  ### an invite that makes a new account.
+  accountId: UuidValue?
+  ### The admin account that made it.
+  createdBy: UuidValue?
+  createdAt: DateTime
+  expiresAt: DateTime
+  usedAt: DateTime?
+  canceledAt: DateTime?
+indexes:
+  invite_code_idx:
+    fields: codeHash
+    unique: true
