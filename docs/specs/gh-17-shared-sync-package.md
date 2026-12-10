@@ -6,8 +6,10 @@ V2-AC2. This spec adds the detail that those two criteria leave open, and
 brings them up to date with #7 (M11) and #38.
 Release: a `chrome-extension-v` patch release. Milestone: Mobile app v1.
 
-Status: draft for the owner. Code follows after the owner answers the open
-questions, and after #38 lands, as the owner ordered on #38.
+Status: ready. #38 is closed and in `chrome-extension-v0.6.0`. On
+2026-12-09 the coordinator ordered the build to start. The owner gave no
+answer to the two open questions, so the build uses the recommended
+answers (see "Open questions for the owner").
 
 ## Goal
 
@@ -33,16 +35,25 @@ In scope, moved from `apps/chrome_extension/lib/src` to
 `packages/atode_local`:
 
 - `StorageArea`, the key-value interface.
+- `SerialLock`, because `LinkSyncer` uses it. The extension still gives the
+  same lock to the syncer and to its popup commands (M11-AC17).
 - `ChromeStorageLinkStore`, renamed `StorageAreaLinkStore`, because it
   depends only on `StorageArea`.
-- `LinkSyncer`, `SyncStateStore`, and their pending link and change queue.
-- `LinkSaver`, with a new save call that takes a URL and a title.
+- `LinkSyncer`, `SyncStateStore`, and their pending link and change queue,
+  with `readSyncView` and `describeSyncError`.
+- `LinkSaver`, with a new save call `save(url:, title:)` that returns a
+  `SaveOutcome`. The caller gives the `LinkSource`. `SaveOutcome` has no
+  badge text in the package.
 - `SyncSettingsStore` as an interface, plus `StorageAreaSyncSettings`, the
   implementation the extension uses today.
-- Their unit tests, and `FakeStorageArea` as a test helper.
+- Their unit tests, and `FakeStorageArea` as a test helper in
+  `package:atode_local/testing.dart`, so the extension tests can use it too.
 
 Stays in the extension: `chrome_api.dart`, the `chrome.storage` area, the
-`Badge`, `saveTab({tabId})`, Options, the popup, and the worker commands.
+`Badge`, Options, the popup, and the worker commands. A new extension class,
+`TabSaver`, holds `saveTab({tabId})` and `saveFromMenu`. It calls the
+package `LinkSaver` with `LinkSource.chromeExtension` and shows the badge.
+The badge text of each outcome stays the same.
 
 Non-goals:
 
@@ -162,9 +173,13 @@ saved links and the token are still there.
 
 ## Open questions for the owner
 
-1. **The package name.** Recommendation: `atode_local`, for "the local
+Neither question has an owner answer. The build uses both recommendations,
+because the coordinator ordered the start on 2026-12-09. Both names are
+internal, and a rename later changes no stored data.
+
+1. **The package name.** Used: `atode_local`. Recommendation: `atode_local`, for "the local
    store and sync loop of a client". Other options: `atode_client_sync`, or
    `atode_offline`.
-2. **Rename `ChromeStorageLinkStore` to `StorageAreaLinkStore`?**
-   Recommendation: yes. Nothing in it is Chrome-specific, and the mobile app
+2. **Rename `ChromeStorageLinkStore` to `StorageAreaLinkStore`?** Used:
+   yes. Recommendation: yes. Nothing in it is Chrome-specific, and the mobile app
    would use a "Chrome" class otherwise. The storage keys do not change.
