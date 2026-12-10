@@ -15,6 +15,8 @@ under the new version. See `docs/releasing.md`.
 - `mise run smoke` runs `ssh exe.dev share show atode-hdd`, writes
   `share-show-output.txt` to the evidence directory, and fails when a port
   other than 8080 is public, or when 8080 is not public (#13).
+- The image holds web app 0.1.2: a revoked device reads "last used never ·
+  revoked", not "neverrevoked" (#47).
 
 ## [0.7.0] - 2026-12-10
 
