@@ -7,6 +7,13 @@ apiServer:
   publicPort: 8190
   publicScheme: http
 
+# The admin site (#13).
+webServer:
+  port: 8191
+  publicHost: localhost
+  publicPort: 8191
+  publicScheme: http
+
 database:
   host: localhost
   port: 54390

@@ -81,10 +81,14 @@ class WebFiles {
 /// The line the server writes at start about the web app of [directory]
 /// (M10-AC5). A missing app is a warning: deploy health checks call only
 /// the API, so this line is the first sign of a bad image.
-String describeWebApp(String directory, WebFiles? files) => files == null
-    ? 'WARNING Web app: no index.html in $directory, so GET / goes on to '
+String describeWebApp(
+  String directory,
+  WebFiles? files, {
+  String name = 'Web app',
+}) => files == null
+    ? 'WARNING $name: no index.html in $directory, so GET / goes on to '
           'Serverpod.'
-    : 'Web app: ${files.length} files from $directory.';
+    : '$name: ${files.length} files from $directory.';
 
 /// The middleware that answers `GET` and `HEAD` for the files of [files]
 /// (M10-AC1 to AC5). Every other request goes on to the next handler.

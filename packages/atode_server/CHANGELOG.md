@@ -10,6 +10,17 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- The admin site starts on Serverpod's web server, port 8090 in
+  production (#13). It has its own GitHub sign-in with the "Atode Admin"
+  OAuth App (`githubAdminClientId`, `githubAdminClientSecret`) and its own
+  cookies, `atode_admin_oauth` and `atode_admin_session`. Only a GitHub id
+  on `ATODE_ADMIN_GITHUB_IDS` with an account gets a session. A bad entry
+  in that list stops the server at start. Admin routes under `/admin/api/`
+  answer 401 without an admin session. Until the owner writes
+  `shared/github-admin-oauth.env`, the admin sign-in answers 503.
+
 ### Changed
 
 - `mise run smoke` runs `ssh exe.dev share show atode-hdd`, writes

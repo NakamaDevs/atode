@@ -120,6 +120,38 @@ const oauthCookie = 'atode_oauth';
 /// The cookie of a signed-in web app session.
 const sessionCookie = 'atode_session';
 
+/// The two cookie names of one sign-in: the public web app's, or the admin
+/// site's (#13). Cookies are not isolated by port, so they must differ.
+typedef SignInCookies = ({String oauth, String session});
+
+/// The cookies of the public web app.
+const publicCookies = (oauth: oauthCookie, session: sessionCookie);
+
+/// Picks the account that a GitHub [user] signs in to, or returns null to
+/// refuse the sign-in. It may create the account.
+typedef AccountChooser = Future<UuidValue?> Function(
+  Session session,
+  GitHubSignInConfig config,
+  ({int id, String login}) user,
+);
+
+/// The public web app's rule (M8-AC9): a known account, or an allowlisted
+/// id that gets a new account.
+Future<UuidValue?> publicAccount(
+  Session session,
+  GitHubSignInConfig config,
+  ({int id, String login}) user,
+) async {
+  final known = await AccountRow.db.findFirstRow(
+    session,
+    where: (t) => t.githubUserId.equals(user.id),
+  );
+  if (known == null && !config.allowedIds.contains(user.id)) return null;
+  final account = await Accounts(session)
+      .findOrCreate(githubUserId: user.id, githubLogin: user.login);
+  return account.id;
+}
+
 const _oauthLifetime = Duration(minutes: 10);
 const _githubTimeout = Duration(seconds: 10);
 
@@ -131,18 +163,33 @@ const _githubTimeout = Duration(seconds: 10);
 /// that failed on the way, so the owner can see why in the server log. It
 /// defaults to standard error. The line never holds a code, a token, or the
 /// client secret.
+///
+/// The admin site (#13) passes its own [cookies], [chooseAccount],
+/// [refused] location, and [origin] for the sign-out check. The defaults
+/// are the public web app's.
 Middleware gitHubSignIn(
   Serverpod pod,
   GitHubSignInConfig Function() config, {
   Random? random,
   void Function(String message)? warn,
+  SignInCookies cookies = publicCookies,
+  AccountChooser chooseAccount = publicAccount,
+  String refused = '/?signin=not-invited',
+  Uri Function()? origin,
 }) {
   final source = random ?? Random.secure();
   final log = warn ?? (message) => stderr.writeln('WARNING $message');
   GitHubSignInConfig? resolved;
   return (next) => (request) async {
     final path = request.url.path;
-    if (path == signOutPath) return _signOut(pod, request);
+    if (path == signOutPath) {
+      return _signOut(
+        pod,
+        request,
+        cookies.session,
+        (origin ?? () => publicOrigin(pod))(),
+      );
+    }
     if (path != '/auth/github/start' && path != '/auth/github/callback') {
       return next(request);
     }
@@ -157,12 +204,27 @@ Middleware gitHubSignIn(
         headers: _noStore(const []),
       );
     }
-    if (path == '/auth/github/start') return _start(settings, source);
-    return _callback(pod, settings, request, source, log);
+    if (path == '/auth/github/start') {
+      return _start(settings, source, cookies);
+    }
+    return _callback(
+      pod,
+      settings,
+      request,
+      source,
+      log,
+      cookies,
+      chooseAccount,
+      refused,
+    );
   };
 }
 
-Response _start(GitHubSignInConfig config, Random random) {
+Response _start(
+  GitHubSignInConfig config,
+  Random random,
+  SignInCookies cookies,
+) {
   final state = _randomText(random);
   final verifier = _randomText(random);
   final challenge = base64Url
@@ -183,7 +245,7 @@ Response _start(GitHubSignInConfig config, Random random) {
     authorize,
     headers: _noStore([
       _cookie(
-        oauthCookie,
+        cookies.oauth,
         '$state.$verifier',
         path: '/auth/github',
         sameSite: 'Lax',
@@ -199,9 +261,12 @@ Future<Response> _callback(
   Request request,
   Random random,
   void Function(String message) warn,
+  SignInCookies cookies,
+  AccountChooser chooseAccount,
+  String refusedLocation,
 ) async {
   final clearOauth = _cookie(
-    oauthCookie,
+    cookies.oauth,
     '',
     path: '/auth/github',
     sameSite: 'Lax',
@@ -216,7 +281,7 @@ Future<Response> _callback(
 
   final query = request.url.queryParameters;
   final stored = request.headers.cookie?.cookies
-      .where((c) => c.name == oauthCookie)
+      .where((c) => c.name == cookies.oauth)
       .firstOrNull
       ?.value;
   final parts = stored?.split('.');
@@ -257,22 +322,12 @@ Future<Response> _callback(
 
   final session = await pod.createSession(enableLogging: false);
   try {
-    final known = await AccountRow.db.findFirstRow(
-      session,
-      where: (t) => t.githubUserId.equals(user.id),
-    );
-    if (known == null && !config.allowedIds.contains(user.id)) {
-      return redirect('/?signin=not-invited');
-    }
-    final account = await Accounts(session)
-        .findOrCreate(githubUserId: user.id, githubLogin: user.login);
-    final value = await WebSessions(
-      session,
-      random: random,
-    ).create(account.id!);
+    final accountId = await chooseAccount(session, config, user);
+    if (accountId == null) return redirect(refusedLocation);
+    final value = await WebSessions(session, random: random).create(accountId);
     return redirect('/', [
       _cookie(
-        sessionCookie,
+        cookies.session,
         value,
         path: '/',
         sameSite: 'Strict',
@@ -378,12 +433,17 @@ const signOutPath = '/auth/sign-out';
 /// Ends the session of the cookie and clears the cookie (M10-AC7). The
 /// request must come from the web app's own origin. Sign-out works with or
 /// without an OAuth App.
-Future<Response> _signOut(Serverpod pod, Request request) async {
+Future<Response> _signOut(
+  Serverpod pod,
+  Request request,
+  String cookieName,
+  Uri expectedOrigin,
+) async {
   if (request.method != Method.post) {
     return Response(HttpStatus.methodNotAllowed, headers: _noStore(const []));
   }
   final origin = request.headers['origin']?.firstOrNull;
-  if (origin != publicOrigin(pod).toString()) {
+  if (origin != expectedOrigin.toString()) {
     return Response(
       HttpStatus.forbidden,
       body: Body.fromString('Sign out from the Atode web app.'),
@@ -391,7 +451,7 @@ Future<Response> _signOut(Serverpod pod, Request request) async {
     );
   }
   final value = request.headers.cookie?.cookies
-      .where((c) => c.name == sessionCookie)
+      .where((c) => c.name == cookieName)
       .firstOrNull
       ?.value;
   if (value != null && value.isNotEmpty) {
@@ -406,7 +466,7 @@ Future<Response> _signOut(Serverpod pod, Request request) async {
     Uri.parse('/'),
     headers: _noStore([
       _cookie(
-        sessionCookie,
+        cookieName,
         '',
         path: '/',
         sameSite: 'Strict',

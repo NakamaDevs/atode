@@ -127,9 +127,19 @@ class ProductionConfigTest(unittest.TestCase):
         self.assertEqual(config["database.user"], "atode")
         self.assertEqual(config["redis.enabled"], "false")
         for key in config:
-            self.assertFalse(key.startswith(("insightsServer", "webServer")), key)
+            self.assertFalse(key.startswith("insightsServer"), key)
             self.assertNotIn("password", key.lower())
             self.assertNotIn("token", key.lower())
+
+    def test_GH13_the_web_server_is_the_private_admin_port(self) -> None:
+        config = yaml_scalars(SERVER / "config" / "production.yaml")
+        web = {k: v for k, v in config.items() if k.startswith("webServer.")}
+        self.assertEqual(web, {
+            "webServer.port": "8090",
+            "webServer.publicHost": "atode-hdd.exe.xyz",
+            "webServer.publicPort": "8090",
+            "webServer.publicScheme": "https",
+        })
 
     def test_M7_AC2_the_development_mode_matches_the_request_limit(self) -> None:
         dev = yaml_scalars(SERVER / "config" / "development.yaml")

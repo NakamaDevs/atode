@@ -15,6 +15,14 @@ apiServer:
   publicPort: 443
   publicScheme: https
 
+# The admin site (#13), on a private exe.dev port: only users with access
+# to the VM pass the exe.dev login in front of it (GH13-AC1 to AC4).
+webServer:
+  port: 8090
+  publicHost: atode-hdd.exe.xyz
+  publicPort: 8090
+  publicScheme: https
+
 database:
   host: postgres
   port: 5432

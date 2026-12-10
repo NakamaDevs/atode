@@ -22,3 +22,10 @@ redis:
 sessionLogs:
   persistentEnabled: false
   consoleEnabled: false
+
+# The admin site (#13). Port 0 lets each test server pick a free port.
+webServer:
+  port: 0
+  publicHost: localhost
+  publicPort: 0
+  publicScheme: http

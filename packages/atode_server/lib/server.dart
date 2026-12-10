@@ -5,6 +5,8 @@ import 'package:serverpod/serverpod.dart';
 
 import 'src/accounts/accounts.dart';
 import 'src/accounts/bootstrap.dart';
+import 'src/admin/admin_config.dart';
+import 'src/admin/admin_server.dart';
 import 'src/auth/api_token.dart';
 import 'src/auth/github_sign_in.dart';
 import 'src/auth/public_origin.dart';
@@ -37,6 +39,10 @@ Serverpod buildServer(List<String> args) =>
 /// (M8-AC12). Tests pass [signInConfig] to use a stub GitHub, and
 /// [signInWarning] to read the sign-in failure lines.
 ///
+/// With a `webServer` section in the config, the admin site runs on that
+/// port (#13). Its sign-in reads the "Atode Admin" OAuth App and the admin
+/// list (GH13-AC5, GH13-AC20). Tests pass [adminSignInConfig].
+///
 /// The M9 rate limits and bot score read their settings from [environment]
 /// too. They write one JSON line for each event to [guardLog], standard
 /// output by default.
@@ -58,6 +64,7 @@ Future<Serverpod> startServer(
   List<String> args, {
   Map<String, String>? environment,
   GitHubSignInConfig Function(Uri publicOrigin)? signInConfig,
+  GitHubSignInConfig Function(Uri adminOrigin)? adminSignInConfig,
   void Function(String message)? signInWarning,
   void Function(String line)? guardLog,
   void Function(String line)? quotaLog,
@@ -95,6 +102,30 @@ Future<Serverpod> startServer(
   final webFiles = WebFiles.load(webDir);
   stderr.writeln(describeWebApp(webDir, webFiles));
   pod.server.addMiddleware(webApp(webFiles));
+
+  // The admin site on the web server's port (#13). A bad admin list stops
+  // the server here (GH13-AC5).
+  if (pod.config.webServer != null) {
+    readAdminIds(env);
+    final adminDir = env[adminDirVariable] ?? 'admin';
+    final adminFiles = WebFiles.load(adminDir);
+    stderr.writeln(describeWebApp(adminDir, adminFiles, name: 'Admin app'));
+    addAdminServer(
+      pod,
+      signIn: () {
+        final origin = adminOrigin(pod);
+        return adminSignInConfig?.call(origin) ??
+            readAdminSignInConfig(
+              pod.getPassword,
+              env,
+              runMode: pod.runMode,
+              adminOrigin: origin,
+            );
+      },
+      files: adminFiles,
+      warn: signInWarning,
+    );
+  }
 
   await pod.start();
   final session = await pod.createSession(enableLogging: false);
