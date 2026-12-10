@@ -1,0 +1,10 @@
+Manual check of GH29-AC10 with the real Claude Code (e2e/tool/claude_code_mcp_check.dart)
+date:    2026-12-10
+commit:  714ec5fd42cebdaf36eba0e7b229e9cc80e165d2
+claude:  2.1.341 (Claude Code)
+atode:   atode 0.2.0
+server:  local (packages/atode_server), synthetic data
+prompt:  Use the atode tools. First save the URL https://atode-e2e.example/claude/6ec0772d with the title "Saved by Claude Code". Then search Atode for "claude code". Answer with one line: the ref of the link, its state, and the sync status of the save.
+answer:  Ref `28ee9950`, state `unread`, save sync status `synced`.
+server:  has https://atode-e2e.example/claude/6ec0772d with the title "Saved by Claude Code"
+result:  pass
