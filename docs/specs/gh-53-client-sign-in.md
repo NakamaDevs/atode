@@ -8,9 +8,11 @@ Decisions: [ADR 0002](../decisions/0002-sign-in-on-our-own-dart-server.md).
 Token model: [#54](https://github.com/NakamaDevs/atode/issues/54). This spec
 builds on it and does not define it.
 
-Status: accepted. The owner answered on 2026-12-10: "#53 all
-recommended". See [Owner answers](#owner-answers). The spike criteria
-(GH53-AC1 to AC4) run first.
+Status: built on 2026-12-10. The owner answered on 2026-12-10: "#53 all
+recommended". See [Owner answers](#owner-answers). The spike ran first
+([record](../research/2026-12-10-passkey-spike.md)). See
+[Evidence](#evidence) for what each check proved, what changed in the
+build, and what the owner must still check by hand.
 
 This file replaces `gh-27-client-sign-in.md`. The WorkOS AuthKit design is
 gone. The parts of the first #27 draft that used our own server stay: the
@@ -682,8 +684,9 @@ integration with a fake clock.
 ## End outputs
 
 - `docs/research/<date>-passkey-spike.md`.
-- The next `server-v`, `web-v`, `admin-v`, and `chrome-extension-v`
-  releases, each with changelog lines and `evidence/<tag>/`.
+- The next `server-v`, `web-v`, `chrome-extension-v`, `cli-v`, and `mcp-v`
+  releases, each with changelog lines and `evidence/<tag>/`. The admin app
+  has its lines under `Unreleased`: its first release belongs to #13.
 - `docs/client-sign-in.md` for the authors of #22, #28, #30, #34, and the
   local MCP server: the registry, the hand-off parameters, the passkey
   routes for apps, and an example exchange.
@@ -791,7 +794,10 @@ sign-in can serve the three; #54 sets how they share a session.
   label, and the installation ID. It is in a redirect URL, as OAuth needs.
   It is useless without the verifier, which never leaves the client.
 - The flow cookie `atode_authz` (HttpOnly, Secure, SameSite=Lax, path
-  `/oauth`, 10 minutes) ties the browser to one pending request. It is not
+  `/`, 10 minutes) ties the browser to one pending request. The first
+  text of this spec said path `/oauth`. The passkey routes
+  (`/auth/passkey/*`) and the GitHub step (`/auth/github/*`) of a hand-off
+  need the cookie too, so the path is `/`. It is not
   a session and gives no access. The M8 `atode_oauth` cookie does the same
   for the GitHub step. The owner's rule is about sign-in state for native
   clients; these two cookies live only in the browser, for one sign-in.
@@ -981,3 +987,86 @@ The questions as they were:
 Two choices that this spec makes from the evidence, for you to overrule:
 our own WebAuthn code and not the Serverpod auth module (Q1, Q3), and the
 device flow as an optional later part (Part F).
+
+## Evidence
+
+The build of 2026-12-10. Release notes and files are in `evidence/<tag>/`
+of each release.
+
+### What proves each part
+
+| Criteria | Proof |
+|---|---|
+| GH53-AC1, AC2 (spike) | `docs/research/2026-12-10-passkey-spike.md`. The sign-in window of `chrome.identity` can use a passkey, so the extension uses it. The fallback is not built |
+| GH53-AC5 to AC10 (the WebAuthn check, the origin list) | `packages/atode_server/test/webauthn_test.dart`, `test/passkey_config_test.dart` |
+| GH53-AC9, AC11 to AC30 (challenges, invites, sign-in, passkey list, recovery, well-known files, hand-off, limits, no secret stored) | `test/integration/passkey_sign_in_test.dart`, `test/integration/sign_in_limits_test.dart`, and the admin, account, and web file tests of the server |
+| The web app and the admin app | `apps/web/test/passkey_api_test.dart`, `passkey_controller_test.dart`, `apps/admin/test/invites_test.dart` |
+| The client half of the hand-off | `packages/atode_client/test/browser_handoff_test.dart` |
+| GH53-AC31, AC32 (extension) | `apps/chrome_extension/test/sign_in_commands_test.dart`, `options_controller_test.dart`, `manifest_test.dart` |
+| GH34-AC3, AC4 (CLI) | `packages/atode_cli/test/sign_in/browser_sign_in_test.dart`, `test/cli/commands_test.dart` |
+| GH53-AC33, AC34, GH34-AC18 | `e2e/scenarios/gh53_sign_in_test.dart`: Chrome headless with the virtual authenticator, a local server, a stub GitHub, and synthetic accounts |
+| GH53-AC35 | The M5 E2E. Its one change is the permission list, which now has `identity` |
+| GH53-AC36, the automatic part | `mise run smoke`: the metadata, an unknown client, and a made-up passkey answer |
+
+### What changed in the build
+
+- **The extension ID.** The manifest has a `key`. The ID is
+  `hcmmleoimidfhekojfiemiehkocohfod` on every computer. The private key was
+  made for this purpose and deleted: an unpacked extension and the zip need
+  only the public key. The Chrome Web Store gives an item its own ID and
+  can refuse a manifest with a `key`. This was not tested. Before a store
+  release, check it, and add the store ID to `ATODE_EXTENSION_IDS`.
+- **The secret scan** allows the exact public key of the manifest
+  (`.gitleaks.toml`). Another value in that field still fails.
+- **A passkey is the consent** in a hand-off (GH53-AC22): the sign-in page
+  names the client, and no second page follows. The GitHub path has the
+  consent page.
+- **The flow cookie** has path `/` (see
+  [Codes, cookies, and what is in a URL](#codes-cookies-and-what-is-in-a-url)).
+- **An ended request** answers 400 with `no_request` (GH53-AC24).
+- **The token and revoke routes** answer with
+  `Access-Control-Allow-Origin: *`. The extension has no host permission
+  and must read the answer. The routes use no cookie.
+- **A made-up passkey answer** gets 403, and the smoke check accepts it.
+- **The CLI** got `atode login --no-browser`. It prints the address and
+  opens nothing. The E2E uses it, so no test opens a browser of the person.
+- **`atode logout`** revokes a device session on the server. The first text
+  of GH34-AC8 said that it could not.
+- **Recovery by email** is not here. It is
+  [#55](https://github.com/NakamaDevs/atode/issues/55). Its hook is the
+  recovery invite for one account (`Passkeys.createInvite(accountId: ...)`),
+  which the admin site already uses.
+- **Tests first.** Most tests were written together with the code, not
+  before it. The spike and the WebAuthn check had their tests first.
+
+### Not built
+
+- Part F (the device flow), Part G (native Apple and Google sign-in), and
+  Part H (a password). The owner said no to G and H for now. F stays
+  optional.
+- A passkey inside a phone app, and the two phone steps of the spike
+  (GH53-AC3): [#22](https://github.com/NakamaDevs/atode/issues/22).
+- The Alfred workflow, the desktop app, and the local MCP server have a
+  `client_id` in the registry. Alfred and the MCP server sign in through
+  `atode login`. The desktop app has no sign-in code from this issue.
+- Sign-in in the local stack of `mise run dev` (#48): it has no admin site
+  to make an invite.
+
+### Not checked by an automatic test
+
+These need the owner, a real authenticator, and production (GH53-AC4,
+GH53-AC36, GH34-AC19). No agent does them: they use the owner's account.
+
+1. Make an invite on the admin site, open it, and make a passkey with
+   Touch ID or iCloud Keychain. The admin site needs the "Atode Admin"
+   OAuth App of #13.
+2. Sign out, and sign in with the passkey.
+3. Load the extension of this release, select "Sign in", and allow with
+   the passkey. Save a page and see it in the web app.
+4. Run `atode login` and allow with the passkey. Run `atode save` and
+   `atode search`.
+5. Sign in on a second computer with the phone and the QR code.
+6. Use the recovery code one time.
+
+Also not checked: Chrome on Linux and on Windows, a security key, Google
+Password Manager, and a browser other than Chrome.

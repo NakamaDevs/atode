@@ -14,13 +14,15 @@ your computer, is not ready. It is
 ## Set up
 
 1. Install `atode` 0.3.0 or later. See [Install](cli.md#install).
-2. In the Atode web app, make a client under Clients, for example "MCP on
-   my laptop". The web app shows its token one time.
-3. Sign in the profile `mcp` and paste the token at the prompt:
+2. Sign in the profile `mcp`. The command opens the sign-in page of the
+   server in your browser:
 
    ```sh
-   atode login --token --profile mcp
+   atode login --profile mcp
    ```
+
+   On a computer with no browser, make a device in the Atode web app and
+   paste its token: `atode login --token --profile mcp`.
 
 4. Add the server to your assistant. For Claude Code:
 
@@ -90,7 +92,7 @@ The server works on the local copy of the profile, as the CLI does.
 - Standard output carries only the protocol. The server writes one line to
   standard error when it starts.
 - With no sign-in, each tool returns an error that says to run
-  `atode login --token --profile mcp`. The server never opens a browser.
+  `atode login --profile mcp`. The server never opens a browser.
 - A tool error never holds a stack trace or the text of an error that the
   code does not know. It holds only the name of its type. A call that is
   not well formed gets "The tool call is not valid.".

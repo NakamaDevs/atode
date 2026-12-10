@@ -233,10 +233,28 @@ ssh atode-hdd.exe.xyz 'systemctl status atode-backup.service --no-pager; ls -lt 
 
 ## Accounts and sign-in
 
-Spec: [M8](specs/m8-accounts-tokens.md). An account is a GitHub user. Sign-in
-uses GitHub OAuth only, through `/auth/github/start`. Only a GitHub user id on
-the allowlist can create an account. The server matches numeric ids, not
-logins, because someone else can take a login after a rename.
+Specs: [M8](specs/m8-accounts-tokens.md) and
+[#53](specs/gh-53-client-sign-in.md). A person signs in with a passkey, or
+with GitHub as a second way. See [passkeys.md](passkeys.md).
+
+A new person makes an account in one of two ways:
+
+- With an invite link that an admin makes on the [admin site](#admin-site).
+  The link works one time, for 7 days. The person makes a passkey.
+- With GitHub, through `/auth/github/start`, when the GitHub user id is on
+  the allowlist. The server matches numeric ids, not logins, because
+  someone else can take a login after a rename.
+
+Passkeys need no secret on the server and no file on the VM. The relying
+party ID is the host of the public URL, `atode.nakamadevs.com`. Do not
+change the public host: every passkey belongs to that name, and no passkey
+works on another one. `ATODE_PASSKEY_RP_ID` and `ATODE_PASSKEY_ORIGINS`
+exist for a test server and for the phone apps (#22).
+
+The extension, the CLI, and the other clients sign in through the browser
+([client-sign-in.md](client-sign-in.md)). `deploy/compose.yaml` sets
+`ATODE_EXTENSION_IDS` to the ID of the Chrome extension. A bad entry stops
+the server at start.
 
 `shared/access.env` holds three values:
 
@@ -311,6 +329,11 @@ Spec: [#13](specs/gh-13-admin-site.md). The admin site is
    `atode_admin_session`. Only a GitHub id in `ATODE_ADMIN_GITHUB_IDS` (in
    `shared/access.env`) that already has an account gets a session. The
    admin sign-in never creates an account.
+
+An admin makes invite links for new people, with a note, and can cancel an
+open invite. The page shows a link one time. Send it in a private message:
+whoever opens it first gets the account. For a person who lost every way to
+sign in, the admin makes a recovery invite for that account.
 
 An admin sees every account with its live links and devices, the devices of
 one account, and can revoke a device. A revoke stops the device's tokens at

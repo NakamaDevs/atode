@@ -64,8 +64,41 @@ Apple Silicon Mac, run `mise run cli:build:macos` and unpack
 
 ## Sign in
 
-1. Open the Atode web app and sign in with GitHub.
-2. Under Clients, make a client, for example "CLI on my laptop". The web
+```console
+$ atode login
+Opening the browser to sign in on https://atode.nakamadevs.com/
+Signed in on https://atode.nakamadevs.com/. The sign-in is in the macOS Keychain.
+```
+
+1. `atode login` opens the sign-in page of the server in your browser. The
+   page names the client "Command line" and this computer.
+2. Select "Allow with a passkey", or "Sign in with GitHub" and then
+   "Allow". See [passkeys.md](passkeys.md).
+3. The browser shows "the sign-in continues in the terminal". Close the
+   window.
+
+You copy no token. The command listens on `127.0.0.1` on a free port for
+the answer of the browser, and waits 5 minutes. It gets a one-time code,
+not a token, and trades the code with the server
+([client-sign-in.md](client-sign-in.md)).
+
+When the browser does not open, the command prints the address. Open it in
+a browser on the same computer. `atode login --no-browser` prints the
+address and opens nothing.
+
+`--server <url>` selects another server. The URL must start with
+`https://`; plain `http://` works only for a server on the same computer.
+
+`atode logout` ends the sign-in on the server and deletes it from the
+store. The device then shows as revoked in the web app.
+
+### Sign in with a token
+
+Use a token on a computer with no browser, for example over SSH, or in a
+script.
+
+1. Open the Atode web app on another computer and sign in.
+2. Under Devices, make a device, for example "CLI on my server". The web
    app shows its token one time.
 3. Run `atode login --token` and paste the token at the prompt. The
    terminal does not show it.
@@ -80,12 +113,6 @@ A script sends the token on standard input:
 `pass show atode | atode login --token`. A token is never a command-line
 argument, because other programs can read the arguments of a process.
 
-`--server <url>` selects another server. The URL must start with
-`https://`; plain `http://` works only for a server on the same computer.
-
-Sign-in in the browser, with no token to copy, comes in a later release
-([#27](https://github.com/NakamaDevs/atode/issues/27)).
-
 ### Where the token is
 
 | System | Store |
@@ -97,9 +124,10 @@ No token is ever in a file, an argument, a log line, or the output.
 
 ### You sign in one time
 
-`atode login --token` trades the pasted token for a device session
-([#54](https://github.com/NakamaDevs/atode/issues/54)). The pasted token
-works one time: after the login it is of no use to anybody.
+`atode login` gets a device session
+([#54](https://github.com/NakamaDevs/atode/issues/54)). `atode login --token`
+trades the pasted token for one. The pasted token works one time: after the
+login it is of no use to anybody.
 
 The entry of the profile in the store then holds two tokens:
 
@@ -108,7 +136,7 @@ The entry of the profile in the store then holds two tokens:
   refresh token for a new pair and stores it. You see nothing of this.
 
 You stay signed in while you use the profile. A profile that makes no call
-to the server for 30 days is signed out; run `atode login --token` again.
+to the server for 30 days is signed out; run `atode login` again.
 
 Each refresh token works one time. If somebody copies it and uses it, the
 second use, yours or theirs, signs the device out on the server, and the

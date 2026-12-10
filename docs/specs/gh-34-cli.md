@@ -10,14 +10,16 @@ Status: [`cli-v0.1.0`](https://github.com/NakamaDevs/atode/releases/tag/cli-v0.1
 is released (2026-12-10). It ships sign-in with a pasted token for Linux
 x64 and Linux arm64. Its evidence is in `evidence/cli-v0.1.0/`. The macOS
 release job is [#50](https://github.com/NakamaDevs/atode/issues/50). The
-sign-in in the browser (GH34-AC3, AC4, AC18, AC19) waits for #27, and the
-GoodLinks import is GH-39.
+sign-in in the browser (GH34-AC3, AC4, AC18) came with
+[GH-53](gh-53-client-sign-in.md), on our own server. GH34-AC19 is a manual
+step of the owner. The GoodLinks import is GH-39.
 
 ## Goal
 
 A person saves, finds, and manages links from a terminal. `atode login`
-takes a token from the web app today. After #27 it opens the browser and
-the CLI gets its own per-device credentials with no copy and paste.
+opens the browser, and the CLI gets its own per-device credentials with no
+copy and paste. `atode login --token` takes a token from the web app, for a
+computer with no browser.
 `atode save <url>` works offline and syncs later.
 `atode search` answers at once from a local copy of the library. Every
 command has `--json` output for scripts. The same code runs inside the
@@ -65,7 +67,7 @@ The owner answered on 2026-12-09 ("all recommended", recorded on #34):
 |---|---|---|
 | `cli-v0.1.0` | Pasted-token sign-in, the vault, the local copy, sync, the commands, `--json`, and the Linux x64 and arm64 binaries. Criteria AC1, AC2, AC5 to AC17, and AC23. | Nothing |
 | `cli-v0.4.1` | The macOS arm64 binary from a macOS job in the release workflow ([GH-50](gh-50-macos-cli-binary.md)). | Nothing |
-| A later `cli-v` release | Sign-in in the browser. Criteria AC3, AC4, AC18, and AC19. | #27 |
+| The `cli-v` release of GH-53 | Sign-in in the browser. Criteria AC3, AC4, and AC18. AC19 is manual. | Nothing |
 | A later `cli-v` release | `atode import goodlinks`. | #39 |
 
 ## Acceptance criteria
@@ -94,26 +96,27 @@ run of each Linux binary in a container.
 ### Sign-in and token
 
 AC3 and AC4 waited for #27. The owner rejected WorkOS AuthKit on
-2026-12-10, and [GH-53](gh-53-client-sign-in.md) replaces #27. The
-criteria that name AuthKit (AC3, AC4, AC18, AC19) get new text when that
-work starts: the loopback hand-off of GH-53 and the tokens of #54. Until
-then, `atode login` with no `--token`
-reads a pasted token when standard input is a terminal, and the sign-in
-code sits behind one interface (see [Sign-in](#sign-in)).
+2026-12-10, and [GH-53](gh-53-client-sign-in.md) replaced #27. AC3, AC4,
+AC8, AC18, and AC19 got new text on 2026-12-10, with the build of GH-53:
+the loopback hand-off of GH-53 and the tokens of #54. The sign-in code sits
+behind one interface (see [Sign-in](#sign-in)).
 
-**GH34-AC3.** (After #27.) Given a fresh profile, when `atode login` runs,
-then the CLI listens on `127.0.0.1` on a free port, opens the AuthKit
-authorization URL from the #27 metadata with a PKCE S256 challenge, a
-random `state`, and the redirect `http://127.0.0.1:<port>/callback`,
-exchanges the code for tokens, and stores them in the vault. Proof:
-integration test against the local server with the #27 stub authorization
-server.
+**GH34-AC3.** Given a fresh profile, when `atode login` runs, then the CLI
+listens on `127.0.0.1` on a free port, opens `/oauth/authorize` of the
+server with the client `atode-cli`, a PKCE S256 challenge, a random
+`state`, and the redirect `http://127.0.0.1:<port>/callback`, exchanges the
+code at `/oauth/token` for a device session (#54), and stores it in the
+vault. The CLI prints the address when the browser does not open, and with
+`--no-browser` it prints the address and opens nothing. Proof: unit tests
+with a fake listener (`test/sign_in/browser_sign_in_test.dart`), and the
+E2E of GH34-AC18.
 
-**GH34-AC4.** Given a callback with a wrong `state`, a missing code, or an
-`error` parameter, then the CLI stores nothing, exits with code 2, and
-prints the reason. A callback on any path other than `/callback` gets `404`
-and the CLI keeps waiting. After 5 minutes with no callback, it stops the
-listener and exits with code 2. Proof: unit test with a fake clock.
+**GH34-AC4.** Given a callback with a wrong `state`, a wrong `iss`, a
+missing code, or an `error` parameter, then the CLI stores nothing, exits
+with code 2, and prints the reason. A callback on any path other than
+`/callback` gets `404` and the CLI keeps waiting. After 5 minutes with no
+callback, it stops the listener and exits with code 2. Proof: unit test.
+The wait uses a timer of 5 minutes; the test sets a short one.
 
 **GH34-AC5.** Given `atode login --token`, when the person pastes a token on
 standard input, then the CLI checks it with one `link.list` call of one
@@ -126,8 +129,8 @@ takes no value. Proof: unit test.
 
 The `account` endpoint of the server takes only the cookie of the web app,
 so a token cannot read the GitHub login of its account. `login` and
-`whoami` show the server URL and the profile. The login name comes with
-the client calls of #27.
+`whoami` show the server URL and the profile. The token answer of GH-53
+has the name of the account, and the CLI does not store it yet.
 
 **GH34-AC6.** Given macOS, then the vault keeps the token in the login
 Keychain as a generic password (service `dev.nakamadevs.atode`, account
@@ -147,8 +150,10 @@ Proof: unit test.
 keeps the local copy. A pasted token belongs to a client that the person
 made in the web app, and the server has no call that lets a token revoke
 its own client, so the command says that the token still works until the
-person revokes it in the web app. After #27, `logout` also revokes the
-AuthKit session through the server. Proof: unit test.
+person revokes it in the web app. A device session is different: `logout`
+posts it to `/oauth/revoke` (GH53-AC28), the server ends the device, and
+the command says so. When the server does not answer, the CLI still
+deletes the entry and says that the token still works. Proof: unit test.
 
 ### Local copy and sync
 
@@ -248,15 +253,20 @@ system ask for the login password. The test never uses production or the
 owner's account. Proof: local E2E
 (`e2e/scenarios/gh34_cli_test.dart`).
 
-**GH34-AC18.** (After #27.) Given the local stack (`mise run e2e`), when the
-E2E test runs `atode login` against the stub authorization server, saves a
-URL, searches for it, and then opens the extension, then the extension
-shows the link. Proof: local E2E.
+**GH34-AC18.** Given the local stack (`mise run e2e`), when the E2E test
+runs `atode login --no-browser` against the local server, opens the printed
+address in Chrome, and allows with a passkey of the virtual authenticator,
+then `atode save` and `atode sync` work, the web app shows the link and the
+device, and `atode logout` revokes the device. Proof: local E2E
+(`e2e/scenarios/gh53_sign_in_test.dart`). It runs on macOS only, because it
+needs the vault of the system. The first text of this criterion ended with
+the extension showing the link; the sync E2E of M5 and M11 covers that.
 
-**GH34-AC19.** (After #27.) Given production, when the owner runs `atode login` with the
-real GitHub once, then `atode save` and `atode search` work, and the link
-shows in the web app. Proof: manual, with redacted terminal output in
-`evidence/cli-v0.1.0/`.
+**GH34-AC19.** Given production, when the owner runs `atode login` once and
+signs in with a real passkey or the real GitHub, then `atode save` and
+`atode search` work, and the link shows in the web app. Proof: manual, by
+the owner, with redacted terminal output. An agent cannot do it: it needs
+the owner's account.
 
 ### GoodLinks import
 
@@ -283,7 +293,7 @@ Tests that fail first, in this order:
 1. Unit: argument parsing, exit codes, output format, ref matching, search
    match (AC13 to AC17).
 2. Unit: the vault with a fake command runner, and pasted-token sign-in
-   (AC5 to AC8). The loopback listener (AC3, AC4) comes with #27.
+   (AC5 to AC8), and the loopback listener (AC3, AC4).
 3. Contract: the `linkStoreContract` suite on the file store (AC9).
 4. Unit, through `ServerpodSyncBackend` and a counting endpoint: batch sync
    and backoff (AC10 to AC12).
@@ -304,7 +314,7 @@ packages/atode_cli/
   lib/atode_cli.dart        public API for Alfred, MCP, desktop
   lib/src/cli/              the argument parser, the commands, the output
   lib/src/atode_service.dart   save, list, search, setState, sync
-  lib/src/sign_in/          SignIn, PastedTokenSignIn; the #27 flow goes here
+  lib/src/sign_in/          SignIn, PastedTokenSignIn, BrowserSignIn (GH-53)
   lib/src/vault/            TokenVault, MacKeychainVault, SecretToolVault, EnvVault
   lib/src/store/file_storage_area.dart
   lib/src/sync/             pure Dart: StorageArea, the link store, the queue,
@@ -351,8 +361,10 @@ implementation today. The commands and `AtodeService` see only
 `TokenVault`.
 
 Note of 2026-12-10: this paragraph is out of date. See
-[GH-53](gh-53-client-sign-in.md). The CLI stays a public client with PKCE
-S256 and a loopback redirect, but against our own server.
+[GH-53](gh-53-client-sign-in.md) and
+[client-sign-in.md](../client-sign-in.md). The CLI is a public client with
+PKCE S256 and a loopback redirect, against our own server
+(`BrowserSignIn`). The device flow is not built.
 
 #27 moved client sign-in to WorkOS AuthKit. The CLI flow is then a public
 client with PKCE S256 and a loopback redirect
@@ -402,8 +414,8 @@ See [GH-39](gh-39-goodlinks-import.md).
 1. #38 (batch calls and backoff) is on main. `cli-v0.1.0` builds on it.
 2. #17 (shared store) comes later. Another agent builds it; the CLI then
    swaps `lib/src/sync/` for the package.
-3. #53 (sign-in on our own server; it replaces #27) and #54 for AC3, AC4,
-   AC18, and AC19.
+3. #53 (sign-in on our own server; it replaced #27) and #54 gave AC3, AC4,
+   and AC18. AC19 is the owner's manual step.
 4. #39 for the GoodLinks import.
 
 #28, #29, and #30 depend on this issue.

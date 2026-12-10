@@ -103,8 +103,12 @@ mode 600.
 The port changes at each start, so set the server URL again after a restart.
 The token stays the same.
 
-GitHub sign-in is not set up in the stack. The web app loads, but you cannot
-sign in to it. Use the token for API calls. Issue #48 tracks sign-in.
+GitHub sign-in is not set up in the stack, and the stack has no admin site
+to make an invite. So the web app loads, but you cannot sign in to it, and
+"Sign in" in the extension options has no account to use. Use the token.
+Issue #48 tracks sign-in in the stack. The E2E scenario
+`e2e/scenarios/gh53_sign_in_test.dart` runs the passkey sign-in against a
+local server with a stub GitHub and the admin site.
 
 ## Two worktrees at the same time
 
