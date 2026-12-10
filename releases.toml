@@ -25,7 +25,7 @@ title = "Atode server"
 directory = "packages/atode_server"
 version_files = ["packages/atode_server/pubspec.yaml"]
 tag_prefix = "server-v"
-watch = ["packages/atode_server", "packages/atode_core", "packages/atode_sync", "deploy", "apps/web", "packages/atode_client", "scripts/web-build.sh"]
+watch = ["packages/atode_server", "packages/atode_core", "packages/atode_sync", "deploy", "apps/web", "packages/atode_client", "scripts/web-build.sh", "apps/admin", "scripts/admin-build.sh"]
 
 [components.web]
 title = "Atode web app"
@@ -33,6 +33,14 @@ directory = "apps/web"
 version_files = ["apps/web/pubspec.yaml"]
 tag_prefix = "web-v"
 watch = ["apps/web", "packages/atode_client", "scripts/web-build.sh"]
+
+# The admin app ships in the server image, on the admin port (#13).
+[components.admin]
+title = "Atode admin app"
+directory = "apps/admin"
+version_files = ["apps/admin/pubspec.yaml"]
+tag_prefix = "admin-v"
+watch = ["apps/admin", "scripts/admin-build.sh"]
 
 # The archives hold the Linux binaries. Dart cross-compiles only to Linux,
 # so the macOS arm64 archive comes from the macos job of the release

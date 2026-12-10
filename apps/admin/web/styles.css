@@ -1,0 +1,54 @@
+:root {
+  color-scheme: light dark;
+  --accent: #2f6fde;
+  --muted: #6b7280;
+  --line: rgba(127, 127, 127, 0.25);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body { margin: 0; }
+
+.app { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+header h1 { font-size: 1.5rem; margin: 0; }
+header form { display: flex; align-items: center; gap: 0.75rem; }
+
+h2 { font-size: 1.1rem; margin: 2rem 0 0.75rem; }
+
+.notice { padding: 0.75rem 1rem; border-left: 4px solid var(--accent); background: rgba(47, 111, 222, 0.1); }
+
+.sign-in { margin-top: 3rem; text-align: center; }
+
+button, .button {
+  font: inherit; padding: 0.4rem 0.9rem; border-radius: 6px; border: 1px solid var(--line);
+  background: transparent; color: inherit; cursor: pointer; text-decoration: none; display: inline-block;
+}
+.button.primary { background: var(--accent); border-color: var(--accent); color: white; padding: 0.6rem 1.2rem; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+ul { list-style: none; padding: 0; margin: 0; }
+li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+
+.client .text, .link a { flex: 1 1 16rem; }
+.client .label { font-weight: 600; margin-right: 0.75rem; }
+.dates, .site, .saved, .state { color: var(--muted); font-size: 0.9rem; }
+.client.revoked .label { text-decoration: line-through; }
+.actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.link.archived a { color: var(--muted); }
+
+.add-client { display: flex; gap: 0.5rem; align-items: center; margin-top: 1rem; flex-wrap: wrap; }
+.add-client input { font: inherit; padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: inherit; }
+
+.token-panel { margin-top: 1.5rem; padding: 1rem 1.25rem; border: 2px solid var(--accent); border-radius: 8px; }
+.token-panel h2 { margin-top: 0; }
+.token-panel .warning { font-weight: 600; }
+.token-panel code { display: block; padding: 0.6rem; margin: 0.75rem 0; word-break: break-all; background: rgba(127, 127, 127, 0.12); border-radius: 4px; user-select: all; }
+
+/* The admin app (#13). */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.5rem 0.5rem 0.5rem 0; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; font-size: 0.9rem; }
+.number { text-align: right; padding-right: 1rem; }
+td.login { font-weight: 600; }
+.more { margin-top: 1rem; }

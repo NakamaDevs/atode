@@ -95,6 +95,13 @@ class DockerfileTest(unittest.TestCase):
         self.assertIn('ATODE_WEB_OUT="$context/web" scripts/web-build.sh', script)
         self.assertIn("*app/web/index.html*", script)
 
+    def test_GH13_the_image_holds_the_admin_app(self) -> None:
+        copies = [args for instruction, args in dockerfile_instructions() if instruction == "COPY"]
+        self.assertIn("--chown=0:0 admin /app/admin", copies)
+        script = (ROOT / "scripts" / "server-image.sh").read_text(encoding="utf-8")
+        self.assertIn('ATODE_ADMIN_OUT="$context/admin" scripts/admin-build.sh', script)
+        self.assertIn("*app/admin/index.html*", script)
+
     def test_M7_AC1_has_no_run_step_and_runs_as_non_root(self) -> None:
         instructions = dockerfile_instructions()
         self.assertNotIn("RUN", [instruction for instruction, _ in instructions])
@@ -183,12 +190,13 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual([e["path"] for e in postgres["env_file"]], [f"{SHARED}/postgres.env"])
         self.assertIn("healthcheck", postgres)
 
-    def test_M7_AC3_only_the_server_publishes_port_8080_on_loopback(self) -> None:
+    def test_M7_AC3_only_the_server_publishes_8080_and_8090_on_loopback(self) -> None:
         server = self.config["services"]["server"]
         self.assertEqual(server["image"], "atode-server:test")
+        # 8090 is the admin port (#13). exe.dev keeps it private.
         self.assertEqual(
             [(p.get("host_ip"), p["target"], p["published"]) for p in server["ports"]],
-            [("127.0.0.1", 8080, "8080")],
+            [("127.0.0.1", 8080, "8080"), ("127.0.0.1", 8090, "8090")],
         )
         self.assertEqual(
             [(e["path"], e.get("required", True)) for e in server["env_file"]],
@@ -198,6 +206,8 @@ class ComposeTest(unittest.TestCase):
                 (f"{SHARED}/github-oauth.env", False),
                 # The M9 limits; the owner writes it, an install keeps it.
                 (f"{SHARED}/guard.env", False),
+                # The "Atode Admin" OAuth App; the owner writes it (#13).
+                (f"{SHARED}/github-admin-oauth.env", False),
             ],
         )
         self.assertEqual(server["depends_on"]["postgres"]["condition"], "service_healthy")

@@ -74,6 +74,10 @@ run = "scripts/icons.sh"
 description = "Compile the web app into build/web/ (M10)"
 run = "scripts/web-build.sh"
 
+[tasks."admin:build"]
+description = "Compile the admin app into build/admin/ (#13)"
+run = "scripts/admin-build.sh"
+
 [tasks."extension:build"]
 description = "Compile the extension into apps/chrome_extension/build/ and check it"
 run = "python scripts/extension_build.py build"

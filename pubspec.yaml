@@ -19,3 +19,4 @@ workspace:
   - e2e
   - apps/chrome_extension
   - apps/web
+  - apps/admin

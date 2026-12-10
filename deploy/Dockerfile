@@ -23,7 +23,10 @@ COPY --chown=0:0 lib/src/generated/protocol.yaml /app/lib/src/generated/protocol
 # The built web app (M10). The server serves it from ATODE_WEB_DIR, which
 # defaults to web/ in the working directory.
 COPY --chown=0:0 web /app/web
+# The built admin app (#13). The server serves it on the admin port from
+# ATODE_ADMIN_DIR, which defaults to admin/ in the working directory.
+COPY --chown=0:0 admin /app/admin
 
 USER 65532:65532
-EXPOSE 8080
+EXPOSE 8080 8090
 ENTRYPOINT ["/app/atode_server", "--mode", "production", "--apply-migrations"]

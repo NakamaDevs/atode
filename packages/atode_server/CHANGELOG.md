@@ -27,6 +27,9 @@ under the new version. See `docs/releasing.md`.
   `Origin`, logs the admin's login and the client id, and is safe to
   repeat. Every admin answer has the web app's security headers, and JSON
   has `Cache-Control: no-store` (#13).
+- The image holds admin app 0.1.0 in `/app/admin`, served on port 8090.
+  Compose publishes `127.0.0.1:8090:8090` and reads the optional
+  `shared/github-admin-oauth.env` (#13).
 
 ### Changed
 

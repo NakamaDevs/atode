@@ -52,12 +52,19 @@ services:
       # install never rewrites it; without it the defaults apply.
       - path: /home/exedev/atode/shared/guard.env
         required: false
+      # The "Atode Admin" OAuth App's client id and secret, written by the
+      # owner (#13). The admin sign-in answers 503 until it exists.
+      - path: /home/exedev/atode/shared/github-admin-oauth.env
+        required: false
     # The old public name: browser paths there get 308 to
     # https://atode.nakamadevs.com, and API calls are answered (#31).
     environment:
       ATODE_LEGACY_HOSTS: atode-hdd.exe.xyz
+    # 8090 is the admin port (#13). Only loopback: exe.dev keeps the port
+    # private, so its login guards the admin site (GH13-AC1 to AC4).
     ports:
       - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8090:8090"
     depends_on:
       postgres:
         condition: service_healthy

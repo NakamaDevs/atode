@@ -36,6 +36,8 @@ cp -R "$server/migrations" "$context/migrations"
 cp "$server/lib/src/generated/protocol.yaml" "$context/lib/src/generated/protocol.yaml"
 # The web app ships in the image and deploys with the server (M10-AC16).
 ATODE_WEB_OUT="$context/web" scripts/web-build.sh
+# The admin app ships in the same image, on the admin port (#13).
+ATODE_ADMIN_OUT="$context/admin" scripts/admin-build.sh
 
 docker build --platform linux/amd64 --file deploy/Dockerfile --tag "$tag" "$context"
 image_id=$(docker image inspect --format '{{.Id}}' "$tag")
@@ -58,6 +60,10 @@ esac
 case $listing in
   *app/web/index.html*) ;;
   *) echo "server-image.sh: the image has no app/web/index.html." >&2; exit 1 ;;
+esac
+case $listing in
+  *app/admin/index.html*) ;;
+  *) echo "server-image.sh: the image has no app/admin/index.html." >&2; exit 1 ;;
 esac
 
 printf '%s\n' "$tag" >"$out/image-tag"

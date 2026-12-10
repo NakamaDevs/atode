@@ -16,7 +16,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scripts" / "web-build.sh"
 
 FAKE_DART = """#!/bin/sh
 echo "$*" >>"$FAKE_LOG"
@@ -42,17 +41,22 @@ def clean_environment(home: Path, bin_dir: Path) -> dict[str, str]:
 
 
 class WebBuildTest(unittest.TestCase):
+    # scripts/test_admin_build.py runs these tests for the admin app (#13).
+    script_name = "web-build.sh"
+    app = "web"
+    out_variable = "ATODE_WEB_OUT"
+
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
         self.repo = self.tmp / "repo"
-        web = self.repo / "apps" / "web" / "web"
+        web = self.repo / "apps" / self.app / "web"
         web.mkdir(parents=True)
         (web / "main.dart").write_text("void main() {}\n")
         (web / "index.html").write_text("<title>Atode</title>\n")
         (web / "styles.css").write_text("body {}\n")
         (self.repo / "scripts").mkdir()
-        shutil.copy(SCRIPT, self.repo / "scripts" / "web-build.sh")
+        shutil.copy(ROOT / "scripts" / self.script_name, self.repo / "scripts" / self.script_name)
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
         dart = bin_dir / "dart"
@@ -66,7 +70,7 @@ class WebBuildTest(unittest.TestCase):
 
     def run_script(self, **extra: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["sh", "scripts/web-build.sh"],
+            ["sh", f"scripts/{self.script_name}"],
             cwd=self.repo,
             env=self.env | extra,
             capture_output=True,
@@ -79,21 +83,21 @@ class WebBuildTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         call = self.log.read_text()
         self.assertIn("compile js -O2 --no-source-maps", call)
-        self.assertIn("apps/web/web/main.dart", call)
+        self.assertIn(f"apps/{self.app}/web/main.dart", call)
 
     def test_M10_AC15_the_output_holds_only_the_app_files(self) -> None:
-        stale = self.repo / "build" / "web"
+        stale = self.repo / "build" / self.app
         stale.mkdir(parents=True)
         (stale / "old.dart").write_text("stale")
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
-        files = sorted(p.name for p in (self.repo / "build" / "web").iterdir())
+        files = sorted(p.name for p in (self.repo / "build" / self.app).iterdir())
         self.assertEqual(files, ["index.html", "main.dart.js", "styles.css"])
 
     def test_M10_AC15_ATODE_WEB_OUT_names_the_output(self) -> None:
-        result = self.run_script(ATODE_WEB_OUT="context/web")
+        result = self.run_script(**{self.out_variable: f"context/{self.app}"})
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((self.repo / "context" / "web" / "index.html").is_file())
+        self.assertTrue((self.repo / "context" / self.app / "index.html").is_file())
 
     def test_M10_AC15_a_failed_compile_fails_the_build(self) -> None:
         result = self.run_script(FAKE_DART_FAILS="1")
