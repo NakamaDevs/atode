@@ -98,7 +98,10 @@ package unit test in `verify`. (V2-AC1)
 **GH17-AC3.** Given the moved `LinkSyncer`, when the M5, M11, and #38 sync
 tests run in the package, then they pass with no change to what they
 assert. Proof: package unit tests in `verify`; the diff of each moved test
-shows only import changes. (V2-AC1)
+shows only import changes and the new class names. One exception: a #38
+test checked the popup text through `PopupController`, which stays in the
+extension. In the package it checks the view fields, and
+`popup_controller_test.dart` still checks the text of that view. (V2-AC1)
 
 **GH17-AC4.** Given the package `LinkSaver`, when it saves a URL and a
 title, then it stores the link and tells the syncer, with no badge and no
@@ -120,7 +123,7 @@ runs, then every M3, M5, and M11 check passes unchanged. Proof: local E2E.
 
 **GH17-AC8.** Given the extension's `lib/src` after the move, then it holds
 no copy of the moved classes. Proof: a unit test that fails when a moved
-class name is declared in the extension.
+class, type, or top-level function name is declared in the extension.
 
 ## End outputs
 
