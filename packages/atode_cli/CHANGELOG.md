@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-10
+
 ### Added
 
 - `atode login` signs in in the browser (#53). The CLI listens on
