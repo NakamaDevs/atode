@@ -207,6 +207,40 @@ void main() {
     });
   });
 
+  group('GH54-AC24, AC27: the real client with DeviceAuth', () {
+    test('trades, then refreshes after the access token ran out', () async {
+      final device = await newDevice();
+      final store = MemoryCredentialStore(
+        DeviceCredential(token: device.created.token),
+      );
+      final url = serverUri(pod).toString();
+      final client = Client(url)
+        ..authKeyProvider = DeviceAuth(
+          store: store,
+          open: () => openDeviceCalls(url),
+        );
+      addTearDown(client.close);
+      await client.link.list(null, 1);
+      final first = (await store.read())!;
+      expect(first.rotates, isTrue);
+      // The server ends the access token; the client's clock does not know.
+      await sql('UPDATE device_session SET "accessIssuedAt" = @t', {
+        't': ago(const Duration(hours: 2)),
+      });
+      await client.link.list(null, 1);
+      final second = (await store.read())!;
+      expect(second.token, isNot(first.token));
+      expect(second.sessionId, first.sessionId);
+      // A revoke ends it: the refresh is refused, and the call gets 401.
+      await db(
+        (s) =>
+            Accounts(s)
+                .revokeClient(device.accountId, device.created.client.id!),
+      );
+      await expectLater(client.link.list(null, 1), unauthenticated);
+    });
+  });
+
   group('GH54-AC6: reuse of a rotated refresh token', () {
     test('after the grace time it signs the device out', () async {
       final device = await signedIn();
