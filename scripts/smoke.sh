@@ -110,6 +110,32 @@ code=$(call good "$save")
 [ "$code" = 200 ] && grep -q "\"url\":\"$smoke_url\"" "$work/body" && ok=yes || ok=no
 check "$ok" "save with the token works ($code)"
 
+# Device sessions (GH-54). A made-up refresh token is refused. The token of
+# this check is the server's own token: the server must not trade it, or
+# the next smoke check would have no token. The bodies come from files, so
+# no token is in an argument.
+device() { # device <body file>; prints the HTTP code, body in $work/body
+  curl --silent --show-error --output "$work/body" --write-out '%{http_code}' \
+    --header 'Content-Type: application/json' --data "@$work/$1" \
+    "$url/device" || true
+}
+printf '{"method":"refresh","token":"atode_rt_%s%s"}' \
+  "00000000000000000000000000000000" "${unknown#atode_}" >"$work/refresh"
+code=$(device refresh)
+refused "$code" && ok=yes || ok=no
+check "$ok" "device.refresh with an unknown refresh token is refused ($code)"
+printf '{"method":"start","token":"%s"}' "$token" >"$work/start"
+code=$(device start)
+if [ "$code" = 400 ] && grep -q 'TokenNotTraded' "$work/body"; then
+  check yes "device.start does not trade the token of this check ($code)"
+elif [ "$code" = 429 ]; then
+  # The M9 failure limit of this IP answers before the server looks.
+  check yes "device.start is rate limited, so the trade is not checked ($code)"
+else
+  check no "device.start answered $code, not 400 with TokenNotTraded"
+fi
+rm -f "$work/start"
+
 # Page through list until the smoke link shows or no page follows.
 found=no
 cursor=null

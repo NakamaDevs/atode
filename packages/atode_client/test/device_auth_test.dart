@@ -144,6 +144,26 @@ void main() {
     expect(server.calls, ['refresh atode_rt_0']);
   });
 
+  test('a 401 while another call reads the header still refreshes', () async {
+    await store.write(
+      DeviceCredential(
+        token: 'atode_rt_0',
+        accessToken: 'atode_at_0',
+        accessUntil: now.add(const Duration(minutes: 30)),
+      ),
+    );
+    final device = auth();
+    expect(await device.authHeaderValue, 'Bearer atode_at_0');
+    // A second call starts to read the header, and the first call's 401
+    // arrives before that read ends.
+    final reading = device.authHeaderValue;
+    final refreshed = device.refreshAuthKey();
+    expect(await reading, 'Bearer atode_at_0');
+    expect(await refreshed, RefreshAuthKeyResult.success);
+    expect(await device.authHeaderValue, 'Bearer atode_at_1');
+    expect(server.calls, ['refresh atode_rt_0']);
+  });
+
   test('GH54-AC29: a refused refresh fails with 401 and is not tried '
       'again', () async {
     await store.write(const DeviceCredential(token: 'atode_rt_0'));

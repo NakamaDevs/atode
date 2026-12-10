@@ -188,7 +188,10 @@ them. Nothing writes it any more.
   working after 7 days, and its row goes 30 days after sign-in), clients
   revoked 30 days ago or more, and clients that are not revoked and have no
   token and no session. It deletes nothing else. It keeps the client that
-  got the M7 token at start.
+  got the M7 token at start. It keeps a client that a link names, because
+  the `link` table refers to the client that saved each link; when such a
+  client has no token and no session, the cleanup marks it revoked, so the
+  device list shows it as signed out.
 - **AC16** After the cleanup deleted the session of a device, a refresh
   with an old refresh token of that device gets 401 and changes nothing.
 - **AC17** The server runs the cleanup at start and once each 24 hours. A
@@ -348,6 +351,12 @@ CLI. `web` only if a text changes.
   clients use the same `DeviceAuth` code.
 - A device session is one row, found by the session id in the refresh
   token. There are no retired rows to clean up.
+- The `client` table is not fully bounded: a client that saved a link
+  stays, because `link.clientId` refers to it. To remove those rows too,
+  `link.clientId` must become optional. That is a change of the link
+  schema and is not in this issue.
+- `mise run smoke` has two new checks: `device.refresh` refuses a made-up
+  refresh token, and `device.start` does not trade the token of the check.
 - The server tests were written after the first server code, because the
   generated classes had to exist. The tests of `DeviceAuth`, the stores,
   the CLI, and the extension were written first.
@@ -361,6 +370,10 @@ CLI. `web` only if a text changes.
   an old refresh token. Its use signs the device out.
 - The first deploy applies the 30-day idle rule to existing `atode_`
   tokens. The oldest production token is from 2026-12-07, so none is idle.
+- A rollback to a server before this change, after the migration ran,
+  breaks the web app sign-in: the old server writes `web_session.expiresAt`,
+  which the migration dropped. The link API still works. Roll forward
+  instead, or restore the database backup that the deploy makes.
 - The clocks: the server decides every time limit. The client's clock only
   chooses when to refresh early; a wrong clock costs one 401 and one
   refresh.

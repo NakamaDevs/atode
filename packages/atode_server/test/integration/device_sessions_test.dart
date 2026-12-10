@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:atode_client/atode_client.dart';
@@ -360,6 +361,36 @@ void main() {
     });
   });
 
+  test('the smoke check sees 401 for an unknown refresh token and 400 with '
+      'TokenNotTraded for the own token of the server', () async {
+    final device = await newDevice('Migrated client');
+    await sql('UPDATE client SET "seedHash" = @h', {
+      'h': hashToken(device.created.token),
+    });
+    final http = HttpClient();
+    addTearDown(() => http.close(force: true));
+    Future<(int, String)> post(Map<String, String> body) async {
+      final request = await http.postUrl(serverUri(pod, '/device'));
+      request.headers.set('content-type', 'application/json');
+      request.write(jsonEncode(body));
+      final response = await request.close();
+      return (response.statusCode, await utf8.decodeStream(response));
+    }
+
+    final (refused, _) = await post({
+      'method': 'refresh',
+      'token': 'atode_rt_${'0' * 32}${'a' * 43}',
+    });
+    expect(refused, 401);
+    final (kept, body) = await post({
+      'method': 'start',
+      'token': device.created.token,
+    });
+    expect(kept, 400);
+    expect(body, contains('TokenNotTraded'));
+    expect(body, isNot(contains('atode_')));
+  });
+
   group('GH54-AC9: the failure limit', () {
     late Serverpod limited;
     final lines = <String>[];
@@ -525,6 +556,7 @@ void main() {
         apiTokens: 2,
         webSessions: 1,
         clients: 4,
+        signedOut: 0,
       ));
       expect((await sessions()).single.clientId, live.clientId);
       final clients = await db((s) => server.ClientRow.db.find(s));
@@ -547,7 +579,51 @@ void main() {
         apiTokens: 0,
         webSessions: 0,
         clients: 0,
+        signedOut: 0,
       ));
+    });
+
+    test('a client that saved a link stays, signed out', () async {
+      final idle = await signedIn();
+      final revoked = await signedIn();
+      LinkData link(String path) => LinkData(
+        url: 'https://example.com/$path',
+        normalizedUrl: 'https://example.com/$path',
+        title: path,
+        savedAt: DateTime.utc(2026, 12, 10),
+        tags: [],
+        favorite: false,
+        source: 'chromeExtension',
+      );
+      await bearer(idle.tokens.accessToken).link.save([link('idle')]);
+      await bearer(revoked.tokens.accessToken).link.save([link('revoked')]);
+      final old = ago(const Duration(days: 30));
+      await sql(
+        'UPDATE device_session SET "lastUsedAt" = @t '
+        'WHERE "clientId" = @id::uuid',
+        {'t': old, 'id': idle.clientId.uuid},
+      );
+      await db(
+        (s) => Accounts(s).revokeClient(revoked.accountId, revoked.clientId),
+      );
+      await sql('UPDATE client SET "revokedAt" = @t WHERE id = @id::uuid', {
+        't': old,
+        'id': revoked.clientId.uuid,
+      });
+
+      final count = await db(cleanUp);
+
+      expect(count, (
+        deviceSessions: 1,
+        apiTokens: 0,
+        webSessions: 0,
+        clients: 0,
+        signedOut: 1,
+      ));
+      expect((await clientRow(idle.clientId))?.revokedAt, isNotNull);
+      expect(await clientRow(revoked.clientId), isNotNull);
+      expect(await db((s) => server.LinkRow.db.count(s)), 2);
+      expect((await db(cleanUp)).signedOut, 0);
     });
 
     test('keeps the own token of the server and its client', () async {

@@ -17,6 +17,12 @@ under the new version. See `docs/releasing.md`.
   rotates the pair. A second use of a refresh token signs the device out.
   One row holds one device, and only hashes are stored.
 - A cleanup at start and once a day deletes idle and revoked rows (#54).
+  A client that saved a link stays, marked revoked.
+- The server's own token (`atodeApiToken`) is not traded and has no idle
+  limit, because the deploy checks use it (#54).
+- `mise run smoke` checks that `device.refresh` refuses a made-up refresh
+  token and that `device.start` does not trade the token of the check
+  (#54).
 - The admin site starts on Serverpod's web server, port 8090 in
   production (#13). It has its own GitHub sign-in with the "Atode Admin"
   OAuth App (`githubAdminClientId`, `githubAdminClientSecret`) and its own

@@ -14,6 +14,7 @@ typedef CleanupCount = ({
   int apiTokens,
   int webSessions,
   int clients,
+  int signedOut,
 });
 
 /// Deletes the rows that can never work again (GH54-AC15), so the tables
@@ -26,16 +27,25 @@ typedef CleanupCount = ({
 /// - clients revoked [idleLimit] ago or more,
 /// - clients that are not revoked and have no token and no session.
 ///
+/// A link names the client that saved it, and the database does not delete
+/// a client that a link names. Such a client stays. When it has no token
+/// and no session, the cleanup marks it revoked, so the device list shows
+/// it as signed out (`signedOut` in the count).
+///
 /// A client that the server gave its own token at start stays
 /// (`seedHash`): it stops the server from making that token again at its
 /// next start. That token has no idle limit, so it stays too.
 Future<CleanupCount> cleanUp(Session session, {DateTime? now}) async {
-  final limit = (now ?? DateTime.now().toUtc()).subtract(idleLimit);
-  final parameters = QueryParameters.named({'limit': limit});
+  final time = now ?? DateTime.now().toUtc();
+  final limit = time.subtract(idleLimit);
   return session.db.transaction((transaction) async {
+    // The driver refuses a value that the statement does not name.
     Future<int> run(String sql) => session.db.unsafeExecute(
       sql,
-      parameters: parameters,
+      parameters: QueryParameters.named({
+        if (sql.contains('@limit')) 'limit': limit,
+        if (sql.contains('@now')) 'now': time,
+      }),
       transaction: transaction,
     );
     final deviceSessions = await run(
@@ -51,18 +61,26 @@ Future<CleanupCount> cleanUp(Session session, {DateTime? now}) async {
       'DELETE FROM web_session '
       'WHERE coalesce("lastUsedAt", "createdAt") <= @limit',
     );
+    const noCredential =
+        'NOT EXISTS (SELECT 1 FROM api_token t WHERE t."clientId" = c.id) '
+        'AND NOT EXISTS '
+        '(SELECT 1 FROM device_session d WHERE d."clientId" = c.id)';
+    const hasLink = 'EXISTS (SELECT 1 FROM link l WHERE l."clientId" = c.id)';
     final clients = await run(
-      'DELETE FROM client c WHERE c."seedHash" IS NULL AND ('
-      'c."revokedAt" <= @limit OR (c."revokedAt" IS NULL '
-      'AND NOT EXISTS (SELECT 1 FROM api_token t WHERE t."clientId" = c.id) '
-      'AND NOT EXISTS '
-      '(SELECT 1 FROM device_session d WHERE d."clientId" = c.id)))',
+      'DELETE FROM client c WHERE c."seedHash" IS NULL AND NOT $hasLink '
+      'AND (c."revokedAt" <= @limit '
+      'OR (c."revokedAt" IS NULL AND $noCredential))',
+    );
+    final signedOut = await run(
+      'UPDATE client c SET "revokedAt" = @now WHERE c."seedHash" IS NULL '
+      'AND c."revokedAt" IS NULL AND $hasLink AND $noCredential',
     );
     return (
       deviceSessions: deviceSessions,
       apiTokens: apiTokens,
       webSessions: webSessions,
       clients: clients,
+      signedOut: signedOut,
     );
   });
 }

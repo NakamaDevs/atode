@@ -205,6 +205,9 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
 
   Future<String?>? _running;
 
+  /// The access token that got the 401, while [refreshAuthKey] runs.
+  String? _failed;
+
   @override
   Future<String?> get authHeaderValue async {
     final token = await _bearer(force: false);
@@ -215,7 +218,7 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
   /// after [RefreshAuthKeyResult.success].
   @override
   Future<RefreshAuthKeyResult> refreshAuthKey({bool force = false}) async {
-    final before = _sent;
+    final before = _failed = _sent;
     try {
       final token = await _bearer(force: true);
       return token != null && token != before
@@ -227,31 +230,47 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
           : RefreshAuthKeyResult.failedOther;
     } on Object {
       return RefreshAuthKeyResult.failedOther;
+    } finally {
+      _failed = null;
     }
   }
 
-  /// One refresh at a time in this process (GH54-AC28).
-  Future<String?> _bearer({required bool force}) {
+  /// One refresh at a time in this process (GH54-AC28). A call after a 401
+  /// ([force]) first waits for the run in flight, then looks again: that
+  /// run can have started before the 401.
+  Future<String?> _bearer({required bool force}) async {
     final running = _running;
-    if (running != null) return running;
+    if (running != null) {
+      if (!force) return running;
+      try {
+        await running;
+      } on Object {
+        // This call makes its own try.
+      }
+      return _bearer(force: true);
+    }
     final next = _next(force: force);
     _running = next;
-    return next.whenComplete(() => _running = null);
+    try {
+      return await next;
+    } finally {
+      if (identical(_running, next)) _running = null;
+    }
   }
 
   Future<String?> _next({required bool force}) async {
-    final refusedBefore = _sent;
+    final refusedBefore = force ? (_failed ??= _sent) : null;
     final stored = await store.read();
     if (stored != null && stored.keep && !stored.rotates) {
       return _sent = stored.token;
     }
-    final quick = _usable(stored, force ? refusedBefore : null);
+    final quick = _usable(stored, refusedBefore);
     if (quick != null) return _sent = quick;
     return store.locked(() async {
       // Another process can have stored a new pair while this one waited.
       final current = await store.read();
       if (current == null) return _sent = null;
-      final usable = _usable(current, force ? refusedBefore : null);
+      final usable = _usable(current, refusedBefore);
       if (usable != null) return _sent = usable;
       if (!current.rotates && (current.keep || !store.canWrite)) {
         return _sent = current.token;

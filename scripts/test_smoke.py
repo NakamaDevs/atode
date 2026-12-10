@@ -69,6 +69,20 @@ case $url in
     printf '%s' "${FAKE_SIGNIN:-302 https://github.com/login/oauth/authorize?client_id=x}"
     exit 0 ;;
 esac
+case $url in
+  */device)
+    body=$(cat "${data#@}")
+    case $body in
+      *'"method":"refresh"'*)
+        echo "curl device refresh" >>"$FAKE_LOG"
+        printf '' >"$out"; printf '%s' "${FAKE_REFRESH_CODE:-401}"; exit 0 ;;
+      *'"method":"start"'*"$FAKE_TOKEN"*)
+        echo "curl device start" >>"$FAKE_LOG"
+        printf '%s' "${FAKE_START_BODY-{\"__className__\":\"TokenNotTraded\"\}}" >"$out"
+        printf '%s' "${FAKE_START_CODE:-400}"; exit 0 ;;
+    esac
+    printf '' >"$out"; printf '404'; exit 0 ;;
+esac
 echo "curl auth=$auth" >>"$FAKE_LOG"
 if [ "$auth" != good ]; then
   printf '' >"$out"; printf '%s' "${FAKE_NOAUTH_CODE:-401}"; exit 0
@@ -264,6 +278,46 @@ class SmokeTest(unittest.TestCase):
     def test_M8_AC20_fails_when_an_unknown_atode_token_works(self) -> None:
         result = self.smoke(FAKE_NOAUTH_CODE="200")
         self.assertIn("FAIL list with an unknown atode_ token", result.stdout)
+
+    def test_GH54_an_unknown_refresh_token_is_refused(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(
+            "PASS device.refresh with an unknown refresh token is refused (401)",
+            result.stdout,
+        )
+
+    def test_GH54_fails_when_the_server_has_no_device_endpoint(self) -> None:
+        result = self.smoke(FAKE_REFRESH_CODE="404")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("FAIL device.refresh with an unknown refresh token", result.stdout)
+
+    def test_GH54_the_token_of_the_check_is_not_traded(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(
+            "PASS device.start does not trade the token of this check (400)",
+            result.stdout,
+        )
+
+    def test_GH54_fails_when_the_server_trades_the_token_of_the_check(self) -> None:
+        result = self.smoke(FAKE_START_CODE="200", FAKE_START_BODY="{}")
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("FAIL device.start answered 200", result.stdout)
+
+    def test_GH54_a_rate_limited_start_passes_and_says_so(self) -> None:
+        result = self.smoke(FAKE_START_CODE="429", FAKE_START_BODY="")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS device.start is rate limited", result.stdout)
+
+    def test_GH54_the_token_is_in_no_argument_of_curl(self) -> None:
+        (self.bin / "curl").write_text(
+            FAKE_CURL.replace("#!/bin/sh\n", '#!/bin/sh\necho "argv $*" >>"$FAKE_LOG"\n', 1),
+            encoding="utf-8",
+        )
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn(TOKEN, self.log.read_text())
 
     def test_M8_AC20_sign_in_redirects_to_github(self) -> None:
         result = self.smoke()
