@@ -170,6 +170,8 @@ void main() {
         'alarms',
         'contextMenus',
         'activeTab',
+        // The sign-in window (GH53-AC31).
+        'identity',
       });
       expect(manifest.containsKey('host_permissions'), isFalse);
       expect((await browser.extensions).keys, contains(extensionId));
