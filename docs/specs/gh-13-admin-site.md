@@ -2,10 +2,10 @@
 
 Issue: [#13](https://github.com/NakamaDevs/atode/issues/13).
 Releases: `admin-v0.1.0` for `apps/admin`, and the next `server-v` release
-after `server-v0.5.0` for the server. Milestone: Web app v1.
+after `server-v0.7.0` for the server. Milestone: Web app v1.
 
-Status: draft for the owner. Code follows after the owner answers the open
-questions.
+Status: accepted. The owner decided on 2026-12-09: "#13 all recommended".
+See [Owner answers](#owner-answers).
 
 ## Goal
 
@@ -97,18 +97,32 @@ it.
    so the public port has no admin code path at all.
 2. **Lock 1 is the exe.dev login.** Nothing in Atode can turn it off.
    `share show` proves it, and the smoke check fails when 8090 is public.
-3. **Lock 2 is a GitHub sign-in plus the admin list.** The admin server
-   reads the same `atode_session` cookie as the web app, because cookies are
-   not isolated by port. It finds the session's account and checks its
-   GitHub user id against `ATODE_ADMIN_GITHUB_IDS`. It matches ids, not
-   logins, for the reason M8 gives: someone else can take a login after a
-   rename. The owner's decision names a "login list"; the ids are the logins
-   of the same people, and `gh api users/<login> --jq .id` finds them. Open
-   question 1 asks what happens after #31.
+3. **Lock 2 is a GitHub sign-in on the admin port, plus the admin list.**
+   Since #31 the public sign-in sets its cookie on `atode.nakamadevs.com`,
+   so port 8090 on `atode-hdd.exe.xyz` never gets it. The admin port has
+   its own sign-in with a second GitHub OAuth App, "Atode Admin", and the
+   callback `https://atode-hdd.exe.xyz:8090/auth/github/callback`. It uses
+   the same code as the public sign-in (`/auth/github/start` and
+   `/auth/github/callback`, state and PKCE, the #43 log lines), with its own
+   settings and its own cookies: `atode_admin_oauth` for the state and
+   `atode_admin_session` for the session. Cookies are not isolated by port,
+   so the names differ: the public server never reads an admin cookie, and
+   the admin server never reads `atode_session`. The admin sign-in creates
+   no account. It makes a session only when the GitHub id is on
+   `ATODE_ADMIN_GITHUB_IDS` and the account exists. Each admin route checks
+   the list again, so removing an id ends that admin's access at once. The
+   list holds numeric ids, not logins, for the reason M8 gives: someone else
+   can take a login after a rename. `gh api users/<login> --jq .id` finds
+   the id of a login.
 4. **A separate app, `apps/admin`.** The public web app never ships admin
    code or admin route names. The two apps share the look through a copy of
-   `styles.css`, not a package. Open question 3.
-5. **Revoke reuses M8.** The admin revoke calls the same `Accounts` method
+   `styles.css`, not a package.
+5. **The admin OAuth App secret is the owner's.** The owner creates the
+   OAuth App and writes `shared/github-admin-oauth.env` on the VM. Agents
+   never read it. Until it exists, the admin sign-in answers 503, as the
+   public sign-in did before M8's OAuth App existed. See
+   [Owner steps](#owner-steps).
+6. **Revoke reuses M8.** The admin revoke calls the same `Accounts` method
    as `account.revokeClient`. It logs who revoked what, without any token or
    hash.
 
@@ -143,14 +157,34 @@ of positive integers, then the server stops with a message that names the
 variable. Given no value, then it starts and every admin route answers 403.
 Proof: server unit test, and an integration test that starts the server.
 
-**GH13-AC6.** Given a request to an admin route with no session cookie, or
-with an unknown or expired session, then the answer is 401 with a JSON body
-`{"error":"signed_out","signIn":"<public origin>/auth/github/start"}`.
-Proof: server integration test.
+**GH13-AC6.** Given a request to an admin route with no `atode_admin_session`
+cookie, or with an unknown or expired session, then the answer is 401 with a
+JSON body `{"error":"signed_out","signIn":"/auth/github/start"}`, a path on
+the admin origin. A valid `atode_session` cookie of the public web app does
+not count. Proof: server integration test.
 
-**GH13-AC7.** Given a valid session of an account whose GitHub id is not on
-the admin list, when it calls any admin route, then the answer is 403 and the
+**GH13-AC7.** Given an admin session whose GitHub id is no longer on the
+admin list, when it calls any admin route, then the answer is 403 and the
 body names no account. Proof: server integration test.
+
+**GH13-AC20.** Given the admin port, when `/auth/github/start` is called,
+then it redirects to GitHub with the client id of the "Atode Admin" OAuth
+App, the callback `<admin origin>/auth/github/callback`, state, and PKCE,
+and sets the `atode_admin_oauth` cookie. Given no
+`shared/github-admin-oauth.env`, then it answers 503. Proof: server
+integration test with the stub GitHub.
+
+**GH13-AC21.** Given a callback for a GitHub id on the admin list with an
+account, then the admin server sets `atode_admin_session` (`HttpOnly`,
+`Secure`, `SameSite=Strict`, `Path=/`) and redirects to `/`. Given an id that
+is not on the list, or that has no account, then it sets no session,
+creates no account, and redirects to `/?signin=not-admin`. A failed callback
+redirects to `/?signin=failed` and logs one line, as in #43. Proof: server
+integration test with the stub GitHub.
+
+**GH13-AC22.** Given the public port, then it does not read
+`atode_admin_session`, and its sign-in never sets an admin cookie. Proof:
+server integration test.
 
 **GH13-AC8.** Given an admin session, when a write route gets an `Origin`
 other than the admin origin, then the answer is 403. Proof: server
@@ -184,13 +218,14 @@ integration test with a smaller page size set in the test.
 ### The app
 
 **GH13-AC14.** Given the admin app, when a signed-out admin opens it, then it
-shows "Sign in with GitHub", which goes to the public sign-in. After sign-in,
-the admin opens the admin URL again and sees the accounts. Proof: local E2E
-with the stub GitHub, in Chrome.
+shows "Sign in with GitHub", which goes to the admin sign-in on the admin
+port. After sign-in, the admin lands on the app and sees the accounts.
+Proof: local E2E with the stub GitHub, in Chrome.
 
-**GH13-AC15.** Given a signed-in user who is not an admin, when the user
-opens the admin app, then it shows "This account is not an admin." and no
-account data. Proof: local E2E with the stub GitHub.
+**GH13-AC15.** Given a GitHub user who is not an admin, when the user signs
+in on the admin port, then the app shows "This account is not an admin." and
+no account data, and removes the `signin` query from the address, as the web
+app does (#43). Proof: local E2E with the stub GitHub.
 
 **GH13-AC16.** Given an admin, when the admin opens an account and revokes
 a client after a confirmation on the page, then the row shows the revoked
@@ -218,8 +253,9 @@ accounts. Proof: manual, with a screenshot that the owner checks.
 
 - `apps/admin`: the Jaspr app, with `CHANGELOG.md`, in `releases.toml` as
   component `admin` with tag prefix `admin-v`.
-- Server changes: the admin routes, the admin list, the web server on 8090,
-  `deploy/compose.yaml` publishing `127.0.0.1:8090`, and the image holding
+- Server changes: the admin routes, the admin list, the admin sign-in, the
+  web server on 8090, `deploy/compose.yaml` publishing `127.0.0.1:8090` and
+  reading `shared/github-admin-oauth.env`, and the image holding
   `/app/admin`.
 - `scripts/smoke.sh`: the `share show` port check (GH13-AC1, AC2) and the
   401 check (GH13-AC3).
@@ -237,7 +273,8 @@ Tests that fail first:
 
 1. Server unit tests for the admin list parser (GH13-AC5).
 2. Server integration tests for each route and each refusal (GH13-AC6 to
-   AC13, AC17). The test server starts the web server on a free port.
+   AC13, AC17), and for the admin sign-in (GH13-AC20 to AC22). The test
+   server starts the web server on a free port.
 3. The smoke unit tests with a fake `ssh` and fake `curl` (GH13-AC2, AC3).
 4. The admin build script tests (GH13-AC18).
 5. The E2E scenario `e2e/scenarios/gh13_admin_test.dart` with the stub
@@ -251,8 +288,8 @@ Not automatic:
 - Real GitHub sign-in (GH13-AC19). The owner signs in by hand, as for M8.
 - A logged-in exe.dev user who is not an admin. The E2E cannot hold an
   exe.dev login, so the local E2E proves lock 2 behind a missing lock 1.
-- `ssh exe.dev` needs the owner's 1Password approval, so the owner runs the
-  deploy and the deployed checks.
+- The real "Atode Admin" OAuth App. Until the owner creates it, the
+  deployed admin sign-in answers 503, and only the local E2E proves it.
 
 ## Security
 
@@ -269,37 +306,58 @@ Not automatic:
 
 ## Dependencies and order
 
-- Needs #11 (accounts, sessions) and #12 (the web app look, the session
-  cookie reuse). Both are on main.
-- #31 moves the public host. See open question 1: after the move, the
-  session cookie lives on `atode.nakamadevs.com`, and port 8090 on
-  `atode-hdd.exe.xyz` no longer gets it.
-- #27 adds an authorization server. It does not change admin sign-in.
+- Needs #11 (accounts, sessions, the sign-in code) and #12 (the web app
+  look). Both are on main.
+- #31 moved the public host to `atode.nakamadevs.com`, so the admin port
+  has its own sign-in (decision 3).
+- #27 (AuthKit) may replace the admin sign-in later.
 
 ## Risks
 
-- **#31 breaks the shared cookie.** See open question 1.
+- **Two OAuth Apps to keep.** The admin app has its own client secret. A
+  leak of it lets nobody in alone: the id must be on the admin list, and
+  the exe.dev login stays in front.
 - **exe.dev changes its private port rules.** The smoke check catches a
   port that becomes public, and GH13-AC3 catches a port that answers with no
   login.
 - **Counts on a large table.** The link count is one grouped query. With
   few accounts it is cheap. GH13-AC13 pages the account list.
 
-## Open questions for the owner
+## Owner answers
 
-1. **How does the admin sign in after #31 moves the public host?** After the
-   move, the session cookie belongs to `atode.nakamadevs.com`, and the
-   admin port on `atode-hdd.exe.xyz` does not get it.
-   - a. A second GitHub OAuth App, "Atode Admin", with the callback
-     `https://atode-hdd.exe.xyz:8090/auth/github/callback`. The admin port
-     gets its own sign-in and its own cookie. One more owner step.
-   - b. Keep the old public host signing in only for the admin.
-   - c. Trust `X-ExeDev-Email` and match it against a list of emails.
-   - **Recommendation: a.** It does not depend on the public host, and it
-     keeps lock 2 a GitHub check, as you decided. Until #31 lands, the
-     shared cookie works, so the first release can ship without it.
-2. **Ids or logins in the admin list?** Recommendation: ids, in
-   `ATODE_ADMIN_GITHUB_IDS`, as the M8 allowlist does, because a login can
-   change owner after a rename.
-3. **One app or two?** Recommendation: a separate `apps/admin`, so the
-   public web app never ships admin code. The cost is a second small build.
+The owner decided on 2026-12-09: "#13 all recommended"
+([decision comment](https://github.com/NakamaDevs/atode/issues/13)).
+
+1. **Admin sign-in after #31:** a second GitHub OAuth App, "Atode Admin",
+   with its callback on port 8090 of `atode-hdd.exe.xyz`. The owner creates
+   it and stores its client secret. Agents never read the secret.
+2. **Admin list:** numeric GitHub ids in `ATODE_ADMIN_GITHUB_IDS`, not
+   logins.
+3. **Code layout:** a separate `apps/admin`.
+
+## Owner steps
+
+These are GitHub settings and a secret, so only the owner does them.
+
+1. Create a GitHub OAuth App at
+   <https://github.com/settings/applications/new>:
+   - Application name: `Atode Admin`
+   - Homepage URL: `https://atode-hdd.exe.xyz:8090/`
+   - Authorization callback URL:
+     `https://atode-hdd.exe.xyz:8090/auth/github/callback`
+   - Enable Device Flow: off
+2. Generate a client secret.
+3. On the VM, write the client id and secret to
+   `/home/exedev/atode/shared/github-admin-oauth.env`, mode 600, owned by
+   `exedev`:
+
+   ```sh
+   SERVERPOD_PASSWORD_githubAdminClientId=<client id>
+   SERVERPOD_PASSWORD_githubAdminClientSecret=<client secret>
+   ```
+
+   Never put them in the repository, an issue, or a chat.
+4. Add the admin ids to `/home/exedev/atode/shared/access.env`, for example
+   `ATODE_ADMIN_GITHUB_IDS=<your GitHub id>`. `gh api users/<login> --jq .id`
+   prints the id.
+5. Restart the server: `cd atode/current && docker compose up -d server`.
