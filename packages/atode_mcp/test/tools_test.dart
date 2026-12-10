@@ -165,6 +165,40 @@ List<String> urls(Map<String, Object?> document) => [
   for (final link in document['links'] as List) (link as Map)['url'] as String,
 ];
 
+/// Sends one raw `tools/call` with [params] to a new server, after the
+/// handshake, and returns the whole answer.
+Future<Map<String, Object?>> rawCall(Map<String, Object?> params) async {
+  final toServer = StreamController<Map<String, Object?>>();
+  final toClient = StreamController<Map<String, Object?>>();
+  final server = AtodeMcpServer(
+    StreamChannel.withCloseGuarantee(toServer.stream, toClient.sink),
+    port: port,
+  );
+  addTearDown(server.shutdown);
+  final answers = StreamIterator(toClient.stream);
+  toServer.add({
+    'jsonrpc': '2.0',
+    'id': 1,
+    'method': 'initialize',
+    'params': {
+      'protocolVersion': '2025-11-25',
+      'capabilities': <String, Object?>{},
+      'clientInfo': {'name': 'raw', 'version': '0'},
+    },
+  });
+  expect(await answers.moveNext(), isTrue);
+  toServer
+    ..add({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
+    ..add({
+      'jsonrpc': '2.0',
+      'id': 2,
+      'method': 'tools/call',
+      'params': params,
+    });
+  expect(await answers.moveNext(), isTrue);
+  return answers.current;
+}
+
 void main() {
   setUp(() async {
     port = FakePort();
@@ -245,15 +279,16 @@ void main() {
       expect(port.syncs, 1);
     });
 
-    test('save_link of a saved URL says that it is not new, and does not '
-        'sync', () async {
+    test('save_link of a saved URL says that it is not new, and still '
+        'syncs, because the first save can be in the queue', () async {
       port.add('a', 'Alpha');
       final document = ok(
         await call('save_link', {'url': 'https://atode-test.example/a'}),
       );
       expect(document['created'], isFalse);
       expect((document['link'] as Map)['title'], 'Alpha');
-      expect(port.syncs, 0);
+      expect(document['sync'], 'synced');
+      expect(port.syncs, 1);
     });
 
     test('a sync that does not finish does not fail save_link', () async {
@@ -307,7 +342,12 @@ void main() {
         urls(ok(await call('search_links', {'query': 'dart', 'limit': 100}))),
         hasLength(100),
       );
-      for (final limit in [0, 101, -1]) {
+      // A JSON client can send a whole number as 20.0.
+      expect(
+        urls(ok(await call('search_links', {'query': 'dart', 'limit': 20.0}))),
+        hasLength(20),
+      );
+      for (final limit in [0, 101, -1, 20.5]) {
         error(await call('search_links', {'query': 'dart', 'limit': limit}));
       }
     });
@@ -439,7 +479,7 @@ void main() {
   });
 
   group('GH29-AC6', () {
-    const secret = 'atode_SECRET-in-an-error-0000000000000000000000000';
+    const secret = 'SECRET-in-an-error';
 
     test('an error that the code does not know gives only the name of its '
         'type: no message, no stack trace', () async {
@@ -460,6 +500,59 @@ void main() {
       final result = await call('drop_links', {});
       expect(result.isError, isTrue);
       expect(textOf(result), isNot(contains('.dart')));
+    });
+
+    for (final MapEntry(key: what, value: params)
+        in <String, Map<String, Object?>>{
+          'arguments that are a text': {'name': 'list_links', 'arguments': 'x'},
+          'arguments that are a list': {
+            'name': 'list_links',
+            'arguments': [1, 2],
+          },
+          'no name': {'arguments': <String, Object?>{}},
+          'a name that is a number': {'name': 5},
+        }.entries) {
+      test('a call with $what gets a short error: no stack trace and no '
+          'text of a Dart error', () async {
+        final answer = jsonEncode(await rawCall(params));
+        expect(answer, contains('The tool call is not valid.'));
+        for (final leak in [
+          '.dart',
+          '#0',
+          'subtype',
+          'ArgumentError',
+          'stack',
+        ]) {
+          expect(answer, isNot(contains(leak)), reason: leak);
+        }
+      });
+    }
+
+    test('a title has no invisible characters: zero-width, direction '
+        'marks, or Unicode tags', () async {
+      port.add(
+        'a',
+        'Al\u200bp\u200fh\u2060a\ufeff\u061c\u{e0049}\u{e0067}\u{e007f}!',
+      );
+      final document = ok(await call('get_link', {'ref_or_url': 'ref-a'}));
+      expect(
+        ((document['link'] as Map)['title'] as String).replaceAll(' ', ''),
+        'Alpha!',
+      );
+    });
+
+    test('save_link refuses a URL with a control character, and a title '
+        'of more than 1,000 characters', () async {
+      error(
+        await call('save_link', {'url': 'https://atode-test.example/a\u0007b'}),
+      );
+      error(
+        await call('save_link', {
+          'url': 'https://atode-test.example/a',
+          'title': 'x' * 1001,
+        }),
+      );
+      expect(port.links, isEmpty);
     });
 
     test('a title or a URL in a result has no control characters', () async {

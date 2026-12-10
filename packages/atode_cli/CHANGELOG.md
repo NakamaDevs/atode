@@ -14,6 +14,7 @@ under the new version. See `docs/releasing.md`.
   so an AI assistant such as Claude Code can save, find, and change links.
   It uses the profile `mcp`, with its own token and local copy; sign it in
   with `atode login --token --profile mcp`. See `docs/mcp.md` (#29).
+- `atode` now ends within 2 seconds when standard output is closed.
 - `LocalLinkPort` and `serveMcp` in `package:atode_cli`, for the desktop
   app.
 

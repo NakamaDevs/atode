@@ -10,7 +10,14 @@ Future<void> main(List<String> arguments) async {
     io: systemIo(),
     services: openProfileService,
   );
-  await stdout.flush();
-  await stderr.flush();
+  // `atode mcp serve` closes standard output when the client goes away.
+  // A flush of a closed stream never ends, and a sync that still runs
+  // would then keep the process alive, so the flush has a time limit.
+  try {
+    await Future.wait([stdout.flush(), stderr.flush()])
+        .timeout(const Duration(seconds: 2));
+  } on Object {
+    // Nothing more can be written.
+  }
   exit(code);
 }

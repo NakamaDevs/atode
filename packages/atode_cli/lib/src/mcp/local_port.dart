@@ -26,8 +26,12 @@ final class LocalLinkPort implements LinkPort {
 
   final DateTime Function() _clock;
 
-  /// The time of the last sync that this port started.
+  /// The time when the last sync of this port ended, and its status.
   DateTime? _lastSync;
+  String? _lastStatus;
+
+  /// The sync that runs now, so calls that come together share it.
+  Future<String>? _running;
 
   @override
   Future<void> ready() async {
@@ -38,35 +42,66 @@ final class LocalLinkPort implements LinkPort {
       throw PortNotReadyException(error.message);
     }
     if (!signedIn) {
-      throw PortNotReadyException(
-        'Atode is not signed in. Run "atode login --token --profile '
-        '${service.profile}" in a terminal, then try again.',
-      );
+      throw PortNotReadyException('Atode is not signed in. $_signInAgain');
     }
   }
 
   @override
   String refOf(Link link) => linkRef(link);
 
+  String get _signInAgain =>
+      'Run "atode login --token --profile ${service.profile}" in a '
+      'terminal, then try again.';
+
+  /// Gets the changes of other devices when the last sync is older than
+  /// [refreshAfter]. Calls that come together wait for the same sync. After
+  /// a refused token, each call asks the server again.
+  ///
+  /// Throws [PortNotReadyException] when the server refuses the token: the
+  /// person must know that the local copy gets no more changes.
   @override
   Future<void> refresh() async {
     final last = _lastSync;
-    if (last != null && _clock().difference(last) <= refreshAfter) return;
-    await syncAfterWrite();
+    final fresh =
+        _running == null &&
+        last != null &&
+        _lastStatus != SyncStatus.refused.name &&
+        _clock().difference(last) <= refreshAfter;
+    if (fresh) return;
+    if (await _sync() == SyncStatus.refused.name) {
+      throw PortNotReadyException(
+        'The server refused the token of Atode. $_signInAgain',
+      );
+    }
   }
 
   @override
   Future<String?> syncAfterWrite() async {
-    _lastSync = _clock();
+    // A sync that runs now started before this write, so it does not send
+    // it. Wait for it, then run a new one.
+    for (var running = _running; running != null; running = _running) {
+      await running;
+    }
+    return _sync();
+  }
+
+  /// Runs one sync with one try, or joins the one that runs, and returns
+  /// the name of its status. It never throws.
+  Future<String> _sync() => _running ??= () async {
+    var status = SyncStatus.failed.name;
     try {
       final outcome = await service.sync(tries: 1);
-      return (outcome?.status ?? SyncStatus.failed).name;
+      status = (outcome?.status ?? SyncStatus.failed).name;
     } on Object {
       // The change is in the local copy and its queue, so no error of the
       // sync fails the tool.
-      return SyncStatus.failed.name;
+    } finally {
+      _lastSync = _clock();
+      _lastStatus = status;
+      _running = null;
     }
-  }
+    return status;
+  }();
 
   @override
   Future<PortSaved> save(String url, {String title = ''}) async {

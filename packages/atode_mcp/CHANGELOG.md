@@ -20,6 +20,8 @@ under the new version. See `docs/releasing.md`.
   change syncs at once, and a read first gets the changes of other devices
   when the last sync is more than 30 seconds old.
 - A tool error is one short text. It never holds a stack trace or a token.
+  A title in a result has no control characters and no invisible
+  characters.
   With no sign-in, each tool says to run
   `atode login --token --profile mcp`.
 - The remote server (`/mcp` over Streamable HTTP) is not in this release.

@@ -160,6 +160,41 @@ void main() {
       expect(await port.list(LinkFilter.saved, limit: 20), hasLength(2));
     });
 
+    test('reads that come together all wait for the one first sync', () async {
+      h.server.put(LinkState.created(remote('a', 'Alpha')));
+      final counts = await Future.wait([
+        for (var i = 0; i < 3; i++)
+          () async {
+            await port.refresh();
+            return (await port.list(LinkFilter.saved, limit: 20)).length;
+          }(),
+      ]);
+      expect(counts, [1, 1, 1]);
+      expect(h.server.pulls, hasLength(1), reason: 'one sync for the three');
+    });
+
+    test('when the server refuses the token, a read is not ready and says '
+        'to sign in again; after a sign-in it works', () async {
+      h.server.put(LinkState.created(remote('a', 'Alpha')));
+      await port.refresh();
+      await h.vault.write('mcp', 'another-synthetic-token-000000000000');
+      h.now = h.now.add(const Duration(minutes: 1));
+      final refused = throwsA(
+        isA<PortNotReadyException>().having(
+          (error) => error.message,
+          'message',
+          'The server refused the token of Atode. Run "atode login --token '
+              '--profile mcp" in a terminal, then try again.',
+        ),
+      );
+      await expectLater(port.refresh(), refused);
+      // The next read asks the server again at once, not after 30 s.
+      await expectLater(port.refresh(), refused);
+      await h.vault.write('mcp', token);
+      await port.refresh();
+      expect(await port.list(LinkFilter.saved, limit: 20), hasLength(1));
+    });
+
     test('refresh with no network does not throw, and the local copy '
         'answers', () async {
       h.server.put(LinkState.created(remote('a', 'Alpha')));

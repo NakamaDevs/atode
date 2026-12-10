@@ -113,6 +113,41 @@ Future<Map<String, LinkState>> serverStates() async {
   }
 }
 
+/// A TCP relay in front of the local server. When [silent], it takes a new
+/// connection and never answers, as a server that hangs does.
+final class Relay {
+  late final ServerSocket _listener;
+  final _open = <Socket>[];
+  var silent = false;
+
+  String get url => 'http://127.0.0.1:${_listener.port}/';
+
+  Future<void> start(int targetPort) async {
+    _listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    _listener.listen((client) async {
+      _open.add(client);
+      if (silent) {
+        client.listen((_) {}, onError: (_) {});
+        return;
+      }
+      final target = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        targetPort,
+      );
+      _open.add(target);
+      client.listen(target.add, onDone: target.destroy, onError: (_) {});
+      target.listen(client.add, onDone: client.destroy, onError: (_) {});
+    });
+  }
+
+  Future<void> stop() async {
+    await _listener.close();
+    for (final socket in _open) {
+      socket.destroy();
+    }
+  }
+}
+
 void main() {
   if (server.deployed != null) {
     test(
@@ -381,5 +416,69 @@ void main() {
       Directory(p.join(temp.path, 'home', 'not-the-mcp-profile')).existsSync(),
       isFalse,
     );
+  });
+
+  test('GH29-AC7: the server stops within 5 seconds when the client closes '
+      'while a sync waits for a server that does not answer', () async {
+    final relay = Relay();
+    await relay.start(Uri.parse(server.url).port);
+    final slow = '$profile-s';
+    addTearDown(() async {
+      if (hasVault) await atode(['logout', '--profile', slow]);
+      await relay.stop();
+    });
+    final login = await atode([
+      'login',
+      '--token',
+      '--profile',
+      slow,
+      '--server',
+      relay.url,
+    ], input: '${server.token}\n');
+    expect(login.code, 0, reason: login.err);
+
+    final process = await Process.start(
+      binary,
+      ['mcp', 'serve', '--profile', slow],
+      environment: environment,
+      includeParentEnvironment: false,
+    );
+    final lines = StreamIterator(
+      process.stdout.transform(utf8.decoder).transform(const LineSplitter()),
+    );
+    unawaited(process.stderr.drain<void>());
+    void send(Map<String, Object?> message) =>
+        process.stdin.writeln(jsonEncode({'jsonrpc': '2.0', ...message}));
+    send({
+      'id': 1,
+      'method': 'initialize',
+      'params': {
+        'protocolVersion': '2025-11-25',
+        'capabilities': <String, Object?>{},
+        'clientInfo': {'name': 'atode-e2e', 'version': '0'},
+      },
+    });
+    expect(await lines.moveNext(), isTrue);
+    send({'method': 'notifications/initialized'});
+
+    relay.silent = true;
+    send({
+      'id': 2,
+      'method': 'tools/call',
+      'params': {
+        'name': 'save_link',
+        'arguments': {'url': '$base/while-the-server-hangs'},
+      },
+    });
+    // The save is local and fast; its sync now waits for the relay.
+    await Future<void>.delayed(const Duration(seconds: 2));
+    final watch = Stopwatch()..start();
+    await process.stdin.close();
+    expect(await process.exitCode.timeout(const Duration(seconds: 5)), 0);
+    print('exit after ${watch.elapsedMilliseconds} ms with a sync in flight');
+
+    // The link is in the local copy, for the next sync.
+    final list = await atode(['list', '--profile', slow]);
+    expect(list.out, contains('$base/while-the-server-hangs'));
   });
 }

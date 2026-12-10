@@ -64,25 +64,33 @@ The server works on the local copy of the profile, as the CLI does.
 - `save_link` and `set_link_state` write to the local copy, then sync with
   one try. The result has `sync`: `synced`, `waits` (the server answered
   "too many requests"), `refused` (the server refused the token), or
-  `failed` (no network). In each case the change is saved, and it goes to
-  the server at the next sync.
+  `failed` (no network, a server error, or an account that is full). In
+  each case the change is in the local copy, and the next sync sends it.
+  `save_link` of a URL that is saved already also syncs.
 - `search_links`, `list_links`, and `get_link` read the local copy. First
   they get the changes of your other devices, when the last sync is more
-  than 30 seconds old. With no network they answer from the local copy.
+  than 30 seconds old. Calls that come together share one sync. With no
+  network they answer from the local copy, and try again after 30 seconds.
+  When the server refuses the token, they return an error that says to
+  sign in again.
 
 ## Security rules
 
 - The token is in the macOS Keychain or the Secret Service, as for the
-  CLI. It is never in a file, an argument, a log line, a tool result, or
-  an error. The MCP client never gets it.
+  CLI. Atode never writes it to a file, an argument, a log line, a tool
+  result, or an error. The MCP client never gets it.
+- `ATODE_TOKEN` works as for the CLI: when the MCP client starts the server
+  with that variable set, the server uses it and not the stored token. Do
+  not put a token in the configuration file of an MCP client.
 - Standard output carries only the protocol. The server writes one line to
   standard error when it starts.
 - With no sign-in, each tool returns an error that says to run
   `atode login --token --profile mcp`. The server never opens a browser.
 - A tool error never holds a stack trace or the text of an error that the
-  code does not know. It holds only the name of its type.
+  code does not know. It holds only the name of its type. A call that is
+  not well formed gets "The tool call is not valid.".
 - Titles and URLs come from web pages. The server replaces their control
-  characters with spaces, and its instructions tell the assistant that
+  and invisible characters with spaces, and its instructions tell the assistant that
   they are data. An assistant can still read a title as an instruction, so
   give the assistant only the permissions that you accept for that risk.
 - An assistant can change many links. Each change syncs as a normal change,
