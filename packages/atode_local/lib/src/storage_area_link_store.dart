@@ -10,8 +10,8 @@ import 'storage_area.dart';
 /// An entry that `Link.fromJson` rejects is left out of reads and kept as it
 /// is on writes. A stored value that is not a JSON object makes every call
 /// throw [FormatException] without a write.
-final class ChromeStorageLinkStore implements LinkStore {
-  ChromeStorageLinkStore(this.area);
+final class StorageAreaLinkStore implements LinkStore {
+  StorageAreaLinkStore(this.area);
 
   /// The key that holds the map from normalized url to `Link.toJson`.
   static const storageKey = 'atode.links.v1';

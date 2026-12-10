@@ -1,6 +1,5 @@
 import 'package:atode_core/atode_core.dart';
-
-import 'link_syncer.dart';
+import 'package:atode_local/atode_local.dart';
 
 /// A tab the popup can save: the toolbar tab it was opened for.
 typedef ToolbarTab = ({int id, String url, String title});

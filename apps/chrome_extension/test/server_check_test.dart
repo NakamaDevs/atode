@@ -1,4 +1,5 @@
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
+import 'package:atode_local/atode_local.dart';
 import 'package:test/test.dart';
 
 void main() {

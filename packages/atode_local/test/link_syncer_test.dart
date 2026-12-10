@@ -2,13 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_local/atode_local.dart';
+import 'package:atode_local/testing.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
-
-import 'fake_storage_area.dart';
 
 const token = 'a-token-that-has-thirty-two-char';
 final noon = DateTime.utc(2026, 12, 7, 12);
@@ -245,7 +244,7 @@ void main() {
   Future<SyncState> state() => SyncStateStore(area).read();
 
   Future<void> configure([String url = 'http://localhost:8190']) =>
-      SyncSettingsStore(area)
+      StorageAreaSyncSettings(area)
           .write(SyncSettings.parse(serverUrl: url, token: token));
 
   setUp(() {
@@ -256,7 +255,7 @@ void main() {
     closed = 0;
     syncer = LinkSyncer(
       store: store,
-      settings: SyncSettingsStore(area),
+      settings: StorageAreaSyncSettings(area),
       state: SyncStateStore(area),
       open: (settings) {
         opened++;
@@ -327,7 +326,7 @@ void main() {
 
       server = FakeServer();
       await configure('http://other.example');
-      await syncer.settingsChanged(await SyncSettingsStore(area).read());
+      await syncer.settingsChanged(await StorageAreaSyncSettings(area).read());
       expect(server.links.map((l) => l.url).toSet(), {
         link('a').url,
         link('b').url,
@@ -428,7 +427,7 @@ void main() {
       };
       final switching = LinkSyncer(
         store: store,
-        settings: SyncSettingsStore(area),
+        settings: StorageAreaSyncSettings(area),
         state: SyncStateStore(area),
         open: (settings) =>
             (backend: servers[settings.serverUrl]!, close: () {}),
@@ -443,7 +442,7 @@ void main() {
 
       await configure('http://b.example');
       final changed = switching.settingsChanged(
-        await SyncSettingsStore(area).read(),
+        await StorageAreaSyncSettings(area).read(),
       );
       servers['http://a.example/']!
         ..add(link('only-on-a'))
@@ -485,12 +484,12 @@ void main() {
       await syncer.requestSync();
       server.clear();
 
-      await SyncSettingsStore(area).clear();
+      await StorageAreaSyncSettings(area).clear();
       await syncer.settingsChanged(null);
       expect(await area.get(SyncStateStore.key), isNull);
 
       await configure();
-      await syncer.settingsChanged(await SyncSettingsStore(area).read());
+      await syncer.settingsChanged(await StorageAreaSyncSettings(area).read());
       expect(server.links.map((l) => l.url), [link('a').url]);
     });
   });
@@ -698,7 +697,7 @@ void main() {
       final lock = SerialLock();
       final locked = LinkSyncer(
         store: store,
-        settings: SyncSettingsStore(area),
+        settings: StorageAreaSyncSettings(area),
         state: SyncStateStore(area),
         open: (settings) => (backend: server, close: () {}),
         clock: () => noon,
@@ -753,7 +752,7 @@ void main() {
         ..add(a)
         ..put(LinkState.created(a).copyWith(deletedAt: at(1)));
       await configure();
-      await syncer.settingsChanged(await SyncSettingsStore(area).read());
+      await syncer.settingsChanged(await StorageAreaSyncSettings(area).read());
       expect(server.stateOf(a.normalizedUrl)!.isDeleted, isTrue);
       expect(await store.find(a.normalizedUrl), isNull);
       expect(await store.find(link('b').normalizedUrl), isNotNull);
@@ -898,7 +897,7 @@ void main() {
       now = noon;
       debounced = LinkSyncer(
         store: store,
-        settings: SyncSettingsStore(area),
+        settings: StorageAreaSyncSettings(area),
         state: SyncStateStore(area),
         open: (settings) => (backend: server, close: () {}),
         clock: () => now,
@@ -1001,7 +1000,7 @@ void main() {
       alarms = [];
       backoff = LinkSyncer(
         store: store,
-        settings: SyncSettingsStore(area),
+        settings: StorageAreaSyncSettings(area),
         state: SyncStateStore(area),
         open: (settings) => (backend: server, close: () {}),
         clock: () => now,
@@ -1105,11 +1104,12 @@ void main() {
       expect(s.retryAt, isNull);
       expect(s.retries, 0);
       expect(s.error, 'could not reach the server');
+      // The extension's popup shows this view as "Sync failed: could not
+      // reach the server." (popup_controller_test.dart).
       final view = await backoff.view();
-      expect(
-        PopupController.syncStatusText(view),
-        'Sync failed: could not reach the server.',
-      );
+      expect(view.on, isTrue);
+      expect(view.error, 'could not reach the server');
+      expect(view.retryAt, isNull);
     });
 
     test('GH38-AC8: a stored retry time more than 5 minutes ahead does not '
@@ -1141,7 +1141,7 @@ void main() {
       final newAlarms = <Duration>[];
       final restarted = LinkSyncer(
         store: store,
-        settings: SyncSettingsStore(area),
+        settings: StorageAreaSyncSettings(area),
         state: SyncStateStore(area),
         open: (settings) => (backend: server, close: () {}),
         clock: () => now,
@@ -1179,7 +1179,7 @@ void main() {
       link = CountingLink(client);
       batched = LinkSyncer(
         store: store,
-        settings: SyncSettingsStore(area),
+        settings: StorageAreaSyncSettings(area),
         state: SyncStateStore(area),
         open: (settings) => (backend: ServerpodSyncBackend(link), close: () {}),
         clock: () => noon,
@@ -1245,7 +1245,7 @@ void main() {
       link = CountingLink(client);
       splitting = LinkSyncer(
         store: store,
-        settings: SyncSettingsStore(area),
+        settings: StorageAreaSyncSettings(area),
         state: SyncStateStore(area),
         open: (settings) => (backend: ServerpodSyncBackend(link), close: () {}),
         clock: () => noon,
@@ -1395,7 +1395,9 @@ void main() {
 
       link.refuse.clear();
       await configure('http://localhost:8191');
-      await splitting.settingsChanged(await SyncSettingsStore(area).read());
+      await splitting.settingsChanged(
+        await StorageAreaSyncSettings(area).read(),
+      );
       await splitting.requestSync();
 
       expect((await state()).unsynced, isEmpty);
@@ -1429,4 +1431,58 @@ void main() {
       expect(s.error, 'the server answered with error 502');
     });
   });
+
+  group('GH17-AC5: the settings come only through SyncSettingsStore', () {
+    test(
+      'a settings store that is not a StorageArea drives the sync',
+      () async {
+        final settings = MemorySyncSettings();
+        final seen = <SyncSettings>[];
+        final memory = LinkSyncer(
+          store: store,
+          settings: settings,
+          state: SyncStateStore(area),
+          open: (given) {
+            seen.add(given);
+            return (backend: server, close: () {});
+          },
+          clock: () => noon,
+          syncDelay: Duration.zero,
+        );
+
+        await memory.requestSync();
+        expect(seen, isEmpty, reason: 'no settings, no sync');
+
+        settings.value = SyncSettings.parse(
+          serverUrl: 'http://localhost:8190',
+          token: token,
+        );
+        await store.save(link('a'));
+        await memory.requestSync();
+        expect(seen.single.serverUrl, 'http://localhost:8190/');
+        expect(seen.single.token, token);
+        expect(server.links, [link('a')]);
+        expect(settings.reads, greaterThan(0));
+        expect(area.values.keys, isNot(contains(StorageAreaSyncSettings.key)));
+      },
+    );
+  });
+}
+
+/// Settings in memory, as a client that keeps its token apart would give.
+final class MemorySyncSettings implements SyncSettingsStore {
+  SyncSettings? value;
+  var reads = 0;
+
+  @override
+  Future<SyncSettings?> read() async {
+    reads++;
+    return value;
+  }
+
+  @override
+  Future<void> write(SyncSettings settings) async => value = settings;
+
+  @override
+  Future<void> clear() async => value = null;
 }

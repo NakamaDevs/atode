@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_local/atode_local.dart';
 import 'package:atode_sync/atode_sync.dart';
 
-import 'link_saver.dart';
-import 'serial_lock.dart';
 import 'settings_commands.dart';
+import 'tab_saver.dart';
 
 /// Handles the messages the popup sends to the worker.
 ///
@@ -44,7 +44,7 @@ final class WorkerCommands {
   final FutureOr<void> Function(Link link, DateTime at)? onDeleted;
 
   final LinkStore store;
-  final LinkSaver saver;
+  final TabSaver saver;
 
   /// Handles the options page messages. Null refuses them.
   final SettingsCommands? settings;

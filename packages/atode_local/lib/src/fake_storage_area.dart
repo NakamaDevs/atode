@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:atode_chrome_extension/atode_chrome_extension.dart';
+import 'storage_area.dart';
 
 /// A [StorageArea] in memory that behaves like `chrome.storage.local`.
 ///

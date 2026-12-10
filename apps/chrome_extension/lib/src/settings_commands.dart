@@ -1,5 +1,6 @@
+import 'package:atode_local/atode_local.dart';
+
 import 'server_check.dart';
-import 'sync_settings.dart';
 
 /// The worker's side of the options page (M5-AC2).
 ///

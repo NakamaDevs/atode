@@ -4,15 +4,16 @@ library;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:atode_local/atode_local.dart';
+
 import 'chrome_api.dart';
 import 'options_controller.dart';
-import 'sync_settings.dart';
 
 @JS('chrome')
 external JSObject get _chrome;
 
 final class ChromeOptionsBackend implements OptionsBackend {
-  final _store = SyncSettingsStore(ChromeLocalStorage());
+  final _store = StorageAreaSyncSettings(ChromeLocalStorage());
 
   @override
   Future<SyncSettings?> settings() => _store.read();

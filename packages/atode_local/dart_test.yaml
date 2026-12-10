@@ -1,0 +1,2 @@
+# Shared packages must run on the VM and in a browser.
+platforms: [vm, chrome]

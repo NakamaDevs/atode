@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_local/atode_local.dart';
+import 'package:atode_local/testing.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
-
-import 'fake_storage_area.dart';
 
 final class SilentBadge implements Badge {
   @override
@@ -23,7 +23,7 @@ void main() {
     store = InMemoryLinkStore();
     commands = WorkerCommands(
       store,
-      LinkSaver(store, SilentBadge(), clock: () => saved),
+      TabSaver(store, SilentBadge(), clock: () => saved),
       clock: () => later,
     );
   });
@@ -32,10 +32,10 @@ void main() {
 
   group('WorkerCommands', () {
     test('M3-AC10: overlapping changes to one link keep every write', () async {
-      final chromeStore = ChromeStorageLinkStore(FakeStorageArea());
+      final chromeStore = StorageAreaLinkStore(FakeStorageArea());
       final worker = WorkerCommands(
         chromeStore,
-        LinkSaver(chromeStore, SilentBadge(), clock: () => saved),
+        TabSaver(chromeStore, SilentBadge(), clock: () => saved),
         clock: () => later,
       );
       await worker.handle({
@@ -128,7 +128,7 @@ void main() {
         final deleted = <(Link, DateTime)>[];
         final worker = WorkerCommands(
           store,
-          LinkSaver(store, SilentBadge(), clock: () => saved),
+          TabSaver(store, SilentBadge(), clock: () => saved),
           clock: () => later,
           onChanged: (before, after, at) => changed.add((before, after, at)),
           onDeleted: (link, at) => deleted.add((link, at)),
@@ -155,7 +155,7 @@ void main() {
       final recorded = Completer<void>();
       final worker = WorkerCommands(
         store,
-        LinkSaver(store, SilentBadge(), clock: () => saved),
+        TabSaver(store, SilentBadge(), clock: () => saved),
         clock: () => later,
         lock: lock,
         onChanged: (before, after, at) async {

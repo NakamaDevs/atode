@@ -1,7 +1,5 @@
 import 'package:atode_client/atode_client.dart';
-
-import 'link_syncer.dart';
-import 'sync_settings.dart';
+import 'package:atode_local/atode_local.dart';
 
 /// What one check of the Atode server found (M5-AC2).
 enum ServerCheck {

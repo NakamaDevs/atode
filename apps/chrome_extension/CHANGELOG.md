@@ -8,6 +8,14 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The link store, the sync loop, the saver, and the sync settings are now in
+  the shared package `packages/atode_local`, for the mobile app (#17). The
+  extension keeps the badge and the tab code. The storage keys and the
+  stored JSON do not change, so an installed extension keeps its links, its
+  queue, and its token. No behavior changes.
+
 ## [0.6.0] - 2026-12-10
 
 ### Changed

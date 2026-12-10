@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to `atode_local` are recorded here. The format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). The package
+does not ship on its own: it ships inside the clients that use it, so each
+change also needs a line in the changelog of each client.
+
+## [Unreleased]
+
+### Added
+
+- The local link store (`StorageAreaLinkStore`), the sync loop
+  (`LinkSyncer`), the saver (`LinkSaver.save(url:, title:)`), the settings
+  interface (`SyncSettingsStore`) with `StorageAreaSyncSettings`, and
+  `StorageArea`. They moved from the Chrome extension, with no change in
+  behavior (#17).

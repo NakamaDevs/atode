@@ -7,24 +7,25 @@ library;
 
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_chrome_extension/src/chrome_api.dart';
+import 'package:atode_local/atode_local.dart';
 
 const _menuId = 'atode-save';
 const _retryAlarm = 'atode-sync-retry';
 
 void main() {
   final local = ChromeLocalStorage();
-  final store = ChromeStorageLinkStore(local);
+  final store = StorageAreaLinkStore(local);
   // The popup commands and the sync share one lock on the store (M11-AC17).
   final storeLock = SerialLock();
   final syncer = LinkSyncer(
     store: store,
-    settings: SyncSettingsStore(local),
+    settings: StorageAreaSyncSettings(local),
     state: SyncStateStore(local),
     open: openServerpodBackend,
     storeLock: storeLock,
     retryAlarm: (after) => createAlarm(_retryAlarm, after),
   );
-  final saver = LinkSaver(
+  final saver = TabSaver(
     store,
     ChromeBadge(),
     onCreated: (link) => syncer.linkCreated(link.normalizedUrl),
@@ -33,7 +34,7 @@ void main() {
     store,
     saver,
     settings: SettingsCommands(
-      SyncSettingsStore(local),
+      StorageAreaSyncSettings(local),
       checkServerpod,
       onChanged: syncer.settingsChanged,
     ),

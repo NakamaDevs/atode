@@ -1,5 +1,6 @@
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_local/atode_local.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
 
@@ -36,16 +37,16 @@ final class FailingStore implements LinkStore {
 void main() {
   late InMemoryLinkStore store;
   late RecordingBadge badge;
-  late LinkSaver saver;
+  late TabSaver saver;
   final now = DateTime.utc(2026, 12, 7, 10);
 
   setUp(() {
     store = InMemoryLinkStore();
     badge = RecordingBadge();
-    saver = LinkSaver(store, badge, clock: () => now);
+    saver = TabSaver(store, badge, clock: () => now);
   });
 
-  group('LinkSaver', () {
+  group('TabSaver', () {
     test('M3-AC4: saves a new page and shows ✓', () async {
       final outcome = await saver.saveTab(
         tabId: 7,
@@ -122,7 +123,7 @@ void main() {
     );
 
     test('M3-AC6: a store failure shows ! and reports failed', () async {
-      final failing = LinkSaver(FailingStore(), badge, clock: () => now);
+      final failing = TabSaver(FailingStore(), badge, clock: () => now);
       final outcome = await failing.saveTab(
         tabId: 5,
         url: 'https://example.com/a',
@@ -145,7 +146,7 @@ void main() {
 
     test('M3-AC4: a badge error does not change the outcome', () async {
       final store = InMemoryLinkStore();
-      final saver = LinkSaver(store, ThrowingBadge());
+      final saver = TabSaver(store, ThrowingBadge());
       expect(
         await saver.saveTab(tabId: 3, url: 'https://example.com/b', title: 'B'),
         SaveOutcome.created,
@@ -154,11 +155,11 @@ void main() {
     });
   });
 
-  group('M5-AC6: LinkSaver.onCreated', () {
+  group('M5-AC6: TabSaver onCreated', () {
     test('runs for a created link only', () async {
       final store = InMemoryLinkStore();
       final created = <String>[];
-      final saver = LinkSaver(
+      final saver = TabSaver(
         store,
         RecordingBadge(),
         onCreated: (link) => created.add(link.normalizedUrl),
@@ -170,7 +171,7 @@ void main() {
     });
 
     test('an error in onCreated does not change the outcome', () async {
-      final saver = LinkSaver(
+      final saver = TabSaver(
         InMemoryLinkStore(),
         RecordingBadge(),
         onCreated: (_) => throw StateError('sync is broken'),

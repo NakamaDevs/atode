@@ -1,6 +1,6 @@
 import 'storage_area.dart';
 
-/// Where the extension syncs: the Atode server URL and its API token.
+/// Where a client syncs: the Atode server URL and its API token.
 final class SyncSettings {
   const SyncSettings._(this.serverUrl, this.token);
 
@@ -60,22 +60,38 @@ final class SyncSettings {
   }
 }
 
+/// Where a client keeps its [SyncSettings] (GH17-AC5).
+///
+/// Each client gives its own: the extension keeps them in
+/// `chrome.storage.local`, and a mobile app can keep the token in its secure
+/// storage, apart from the links.
+abstract interface class SyncSettingsStore {
+  /// The stored settings, or null when there are none or they are not valid.
+  Future<SyncSettings?> read();
+
+  Future<void> write(SyncSettings settings);
+
+  Future<void> clear();
+}
+
 /// Keeps [SyncSettings] under one key of a [StorageArea] (M5-AC1).
 ///
 /// The extension gives it `chrome.storage.local`, never
 /// `chrome.storage.sync`, so the token stays on this computer.
-final class SyncSettingsStore {
-  SyncSettingsStore(this.area);
+final class StorageAreaSyncSettings implements SyncSettingsStore {
+  StorageAreaSyncSettings(this.area);
 
   static const key = 'atode.settings.v1';
 
   final StorageArea area;
 
-  /// The stored settings, or null when there are none or they are not valid.
+  @override
   Future<SyncSettings?> read() async =>
       SyncSettings.fromJson(await area.get(key));
 
+  @override
   Future<void> write(SyncSettings settings) => area.set(key, settings.toJson());
 
+  @override
   Future<void> clear() => area.remove(key);
 }

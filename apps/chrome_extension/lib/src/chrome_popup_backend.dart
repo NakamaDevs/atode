@@ -5,12 +5,10 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_local/atode_local.dart';
 
 import 'chrome_api.dart';
-import 'chrome_storage_link_store.dart';
-import 'link_syncer.dart';
 import 'popup_controller.dart';
-import 'sync_settings.dart';
 
 @JS('chrome')
 external JSObject get _chrome;
@@ -24,7 +22,7 @@ Future<JSAny?> _call(String api, String method, [JSAny? argument]) =>
         .toDart;
 
 final class ChromePopupBackend implements PopupBackend {
-  final _store = ChromeStorageLinkStore(ChromeLocalStorage());
+  final _store = StorageAreaLinkStore(ChromeLocalStorage());
 
   @override
   Future<ToolbarTab?> toolbarTab() async {
@@ -69,7 +67,7 @@ final class ChromePopupBackend implements PopupBackend {
 
   @override
   Future<SyncView> syncView() => readSyncView(
-    SyncSettingsStore(ChromeLocalStorage()),
+    StorageAreaSyncSettings(ChromeLocalStorage()),
     SyncStateStore(ChromeLocalStorage()),
   );
 }

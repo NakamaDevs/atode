@@ -1,9 +1,9 @@
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_client/atode_client.dart';
+import 'package:atode_local/atode_local.dart';
+import 'package:atode_local/testing.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
-
-import 'fake_storage_area.dart';
 
 const token = 'a-token-that-has-thirty-two-char';
 
@@ -25,9 +25,9 @@ void main() {
     final store = InMemoryLinkStore();
     commands = WorkerCommands(
       store,
-      LinkSaver(store, SilentBadge()),
+      TabSaver(store, SilentBadge()),
       settings: SettingsCommands(
-        SyncSettingsStore(area),
+        StorageAreaSyncSettings(area),
         (settings) async => answer,
         onChanged: changes.add,
       ),
@@ -45,7 +45,7 @@ void main() {
         });
         expect(reply, {'check': check.name});
       }
-      final stored = await SyncSettingsStore(area).read();
+      final stored = await StorageAreaSyncSettings(area).read();
       expect(stored!.serverUrl, 'http://localhost:8190/');
       expect(changes, hasLength(3));
     });
@@ -74,7 +74,7 @@ void main() {
 
     test('a worker without settings support refuses the messages', () async {
       final store = InMemoryLinkStore();
-      final plain = WorkerCommands(store, LinkSaver(store, SilentBadge()));
+      final plain = WorkerCommands(store, TabSaver(store, SilentBadge()));
       expect((await plain.handle({'type': 'clearSettings'})).keys, ['error']);
     });
   });
@@ -105,7 +105,7 @@ void main() {
       var syncs = 0;
       final worker = WorkerCommands(
         store,
-        LinkSaver(store, SilentBadge()),
+        TabSaver(store, SilentBadge()),
         sync: () async => syncs++,
       );
       expect(await worker.handle({'type': 'sync'}), {'ok': true});

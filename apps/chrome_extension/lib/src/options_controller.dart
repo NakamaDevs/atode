@@ -1,4 +1,4 @@
-import 'sync_settings.dart';
+import 'package:atode_local/atode_local.dart';
 
 /// What the options page needs from the browser.
 abstract interface class OptionsBackend {

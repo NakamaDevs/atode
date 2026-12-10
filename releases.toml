@@ -14,7 +14,7 @@ title = "Atode Chrome extension"
 directory = "apps/chrome_extension"
 version_files = ["apps/chrome_extension/pubspec.yaml", "apps/chrome_extension/web/manifest.json"]
 tag_prefix = "chrome-extension-v"
-watch = ["apps/chrome_extension", "packages/atode_client", "packages/atode_core", "packages/atode_sync"]
+watch = ["apps/chrome_extension", "packages/atode_client", "packages/atode_core", "packages/atode_local", "packages/atode_sync"]
 build = "extension:zip"
 assets = ["build/atode-chrome-extension-*.zip"]
 

@@ -13,6 +13,7 @@ workspace:
   - packages/atode_sync_testing
   - packages/atode_server
   - packages/atode_client
+  - packages/atode_local
   - packages/atode_cli
   - packages/atode_mcp
   - e2e

@@ -36,9 +36,9 @@ sequenceDiagram
     actor User
     participant Popup as Popup or context menu
     participant Commands as WorkerCommands
-    participant Saver as LinkSaver
+    participant Saver as TabSaver and LinkSaver
     participant Core as Link.capture (atode_core)
-    participant Store as ChromeStorageLinkStore
+    participant Store as StorageAreaLinkStore
     participant Syncer as LinkSyncer
 
     User->>Popup: Save this page
@@ -52,14 +52,17 @@ sequenceDiagram
     Saver-)Syncer: linkCreated, only for a new link
 ```
 
-- A context-menu click calls `LinkSaver.saveFromMenu` directly, without
+- A context-menu click calls `TabSaver.saveFromMenu` directly, without
   `WorkerCommands`.
+- `TabSaver` is in the extension and shows the badge. `LinkSaver` and
+  `StorageAreaLinkStore` are in the shared package `atode_local` (#17).
 - A URL that `Link.capture` refuses gives the outcome `refused`. Nothing is
   stored.
 - An error in the sync step does not change the outcome of the save.
 
 Code: `apps/chrome_extension/web/background.dart`,
-`apps/chrome_extension/lib/src/link_saver.dart`,
+`apps/chrome_extension/lib/src/tab_saver.dart`,
+`packages/atode_local/lib/src/link_saver.dart`,
 `packages/atode_core/lib/src/link.dart`.
 
 ## Sync links
@@ -103,7 +106,7 @@ sequenceDiagram
 - The server refuses a write that puts an account over its link limit.
 - `mergeLinkStates` in `atode_sync` decides the merged state of a link.
 
-Code: `apps/chrome_extension/lib/src/link_syncer.dart`,
+Code: `packages/atode_local/lib/src/link_syncer.dart`,
 `packages/atode_client/lib/src/serverpod_sync_backend.dart`,
 `packages/atode_server/lib/src/guard/request_guard.dart`,
 `packages/atode_server/lib/src/links/link_endpoint.dart`,

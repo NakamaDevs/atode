@@ -11,8 +11,9 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'link_saver.dart';
-import 'storage_area.dart';
+import 'package:atode_local/atode_local.dart';
+
+import 'tab_saver.dart';
 
 @JS('chrome')
 external JSObject get _chrome;
