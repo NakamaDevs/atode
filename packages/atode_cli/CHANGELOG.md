@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
 ### Changed
 
 - Sign in once (#54): `atode login` trades the pasted token for a device
