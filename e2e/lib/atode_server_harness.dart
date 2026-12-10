@@ -373,6 +373,29 @@ final class AtodeServerHarness {
     }
   }
 
+  /// Runs the SQL [command] in the database of this local run and returns
+  /// the output of `psql`: one line a row, with `|` between the columns.
+  /// A scenario uses it to move the time of a row, in place of a wait of
+  /// days (GH54-AC43). Never give it a token: a failure prints [command].
+  Future<String> sql(String command) async {
+    if (deployed != null) {
+      throw StateError('A scenario never changes a deployed database.');
+    }
+    final output = await _docker([
+      'psql',
+      '--dbname',
+      database,
+      '--tuples-only',
+      '--no-align',
+      '--quiet',
+      '--set',
+      'ON_ERROR_STOP=1',
+      '--command',
+      command,
+    ]);
+    return output.trim();
+  }
+
   /// Runs a Postgres tool in [container] and returns its output.
   Future<String> _docker(List<String> command) async {
     final result = await _run('docker', [

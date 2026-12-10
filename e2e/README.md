@@ -78,6 +78,17 @@ have the link that `save_link` saved. `tool/claude_code_mcp_check.dart` does
 the same with the real Claude Code; it is a manual check, because it uses the
 Claude account of the person. See [the MCP guide](../docs/mcp.md).
 
+The device session check (`scenarios/gh54_device_session_test.dart`,
+GH54-AC43 to AC45) makes its own devices and synthetic tokens, and gives the
+server only their hashes. It shows the trade of a pasted token, the
+rotation, reuse detection, a silent refresh in the CLI and in the extension,
+the 30-day idle rule, a revoke through the web app's call, the trade of a
+token that an earlier extension stored, and that the server's own token is
+not traded. It moves time by changing the times of rows in its own
+database, so it runs against a local server only. The CLI part needs the
+macOS Keychain. The last test fails when an output or the server log holds
+a token.
+
 `mise run screenshots` makes the screenshot gallery in `docs/screenshots/`
 (#46). It runs `capture/screenshots_test.dart`, which is not a check: it
 drives the extension and the web app through each state of

@@ -1,7 +1,7 @@
 # GH-54 spec: sign in once per device
 
-Issue: [#54](https://github.com/NakamaDevs/atode/issues/54). Status: in
-work.
+Issue: [#54](https://github.com/NakamaDevs/atode/issues/54). Status: built.
+See [What the build changed](#what-the-build-changed).
 
 ## Goal
 
@@ -81,6 +81,27 @@ MCP server) trades the pasted token one time. The trade deletes the
 `atode_` token. So for these clients the pasted token is a one-time sign-in
 code. Risk that stays: a token in a script works while the script uses it.
 The person can revoke it in the web app.
+
+### The server's own token is not traded
+
+The token in the `atodeApiToken` password is the server's own token. The
+smoke check, `mise run e2e:deployed`, and the rate limit checks read it from
+the VM and use it at each deploy. If a client traded it, the server would
+delete it and every deploy check would fail. If the idle rule ended it after
+a quiet month, the operator would be locked out.
+
+So for this one token, which the server marks on its client (`seedHash`):
+
+- `device.start` answers `TokenNotTraded`. The client keeps the token and
+  sends it as it is.
+- The idle rule and the cleanup do not apply.
+- A revoke in the web app still deletes it, and the server does not make
+  it again at its next start.
+
+This is an exception to the owner's 30-day rule. The operator set the
+token in the server's configuration and can change it there. A person who
+uses this token in a client gets no rotation: make a token for each device
+in the web app.
 
 ### Where a client keeps the tokens
 
@@ -249,10 +270,12 @@ them. Nothing writes it any more.
 - **AC43** One scenario shows, with the compiled CLI and the real server:
   the trade of a pasted token, a silent refresh after the access token ran
   out, the rotation, reuse detection (the device is revoked), the idle
-  rule, revoke in the web app's API, and the migration of an old profile.
-  The scenario moves time by changing the row times in its own database.
-- **AC44** One scenario shows the extension in Chrome: trade at save, a
-  sync after the access token ran out, and the options page with no token.
+  rule, revoke through the web app's call, no trade with `ATODE_TOKEN`, and
+  that the server's own token is not traded. The scenario moves time by
+  changing the row times in its own database.
+- **AC44** One scenario shows the extension in Chrome: the trade of a token
+  that an earlier version stored (the migration), trade at save, a sync
+  after the access token ran out, and the options page with no token.
 - **AC45** No token is in any output, log, file, URL, or evidence file of
   the scenarios. The scenarios check their own output for `atode_`.
 
@@ -311,6 +334,23 @@ that client.
 `server` (next minor above `origin/main`, agreed with the #13 agent),
 `chrome-extension`, `cli`. `alfred` and `mcp` need no change: they call the
 CLI. `web` only if a text changes.
+
+## What the build changed
+
+- The server's own token is not traded and has no idle limit. See the
+  decision above. The first design would have broken the deploy checks.
+- `client.seedHash` is new. Before, a revoked token row stopped the server
+  from making the M7 token again at each start. Rows are now deleted, so
+  the mark moved to the client.
+- The E2E shows the migration with the extension, not with the CLI. A
+  check cannot put an old entry in the macOS Keychain without a prompt on
+  the screen. Unit tests cover the CLI migration (GH54-AC33), and both
+  clients use the same `DeviceAuth` code.
+- A device session is one row, found by the session id in the refresh
+  token. There are no retired rows to clean up.
+- The server tests were written after the first server code, because the
+  generated classes had to exist. The tests of `DeviceAuth`, the stores,
+  the CLI, and the extension were written first.
 
 ## Risks
 

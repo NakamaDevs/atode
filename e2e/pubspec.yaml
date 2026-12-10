@@ -11,6 +11,8 @@ dependencies:
   atode_client: any
   atode_core: any
   atode_sync: any
+  # The same pin as the server: 3.0.8 was published on 2026-10-26.
+  crypto: 3.0.8
   dart_mcp: 0.6.0-beta.0
   path: 1.9.1
   puppeteer: 3.29.0

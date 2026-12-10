@@ -93,15 +93,45 @@ Sign-in in the browser, with no token to copy, comes in a later release
 | macOS | The login Keychain: a generic password with the service `dev.nakamadevs.atode` and the profile name as the account |
 | Linux | The Secret Service (GNOME Keyring, KWallet), through `secret-tool`, with the same service and account |
 
-The token is never in a file, an argument, a log line, or the output.
+No token is ever in a file, an argument, a log line, or the output.
+
+### You sign in one time
+
+`atode login --token` trades the pasted token for a device session
+([#54](https://github.com/NakamaDevs/atode/issues/54)). The pasted token
+works one time: after the login it is of no use to anybody.
+
+The entry of the profile in the store then holds two tokens:
+
+- An access token, which the commands send. It works for 1 hour.
+- A refresh token. When the access token ends, the command trades the
+  refresh token for a new pair and stores it. You see nothing of this.
+
+You stay signed in while you use the profile. A profile that makes no call
+to the server for 30 days is signed out; run `atode login --token` again.
+
+Each refresh token works one time. If somebody copies it and uses it, the
+second use, yours or theirs, signs the device out on the server, and the
+copy is of no use. Then `atode` says that the server refused the token. Make
+a new token in the web app and sign in again. A restored backup of the
+Keychain has the same effect.
+
+A profile from a version before 0.5.0 holds the pasted token. Its next
+command that calls the server trades it. After that, the checkpoint of a
+GoodLinks import that was made with the pasted token is for other
+credentials: run the import with `--restart`.
+
+Two commands of one profile at the same time make one refresh. The refresh
+holds the lock file `auth.lock` in the folder of the profile.
 
 A sign-in also makes the next sync get every link again, because the
 token can belong to another account. Links that the profile already has
 stay in the local copy; use another profile for another account.
 
-`atode logout` deletes the token from the store. The token still works
-until you revoke its client in the web app. `atode whoami` shows the server
-of the profile and checks that the server accepts the token.
+`atode logout` deletes the tokens from the store. The device session on the
+server ends after 30 days with no use, or when you revoke the client in the
+web app. `atode whoami` shows the server of the profile and checks that the
+server accepts the profile.
 
 ### No keyring
 
@@ -115,9 +145,11 @@ atode login        # checks the token and stores the server URL only
 atode sync
 ```
 
-When `ATODE_TOKEN` is set, every command uses it and stores no token. An
-environment variable is weaker than a keyring: other processes of the same
-user can read it.
+When `ATODE_TOKEN` is set, every command uses it and stores no token. The
+token is sent as it is: there is no trade and no refresh, because the
+command cannot write a new token to the variable. The token works while a
+command uses it at least once in 30 days. An environment variable is weaker
+than a keyring: other processes of the same user can read it.
 
 ## Commands
 
