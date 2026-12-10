@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-10
+
 ### Changed
 
 - When the server refuses one change in a sync, the other changes still
