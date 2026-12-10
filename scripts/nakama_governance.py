@@ -418,8 +418,30 @@ def command_secrets(args: argparse.Namespace) -> None:
     command = [gitleaks, "git"]
     if args.mode == "staged":
         command.append("--staged")
+    else:
+        command.extend(["--log-opts", history_log_opts(root)])
     command.extend(["--config", config, "--redact=100", "--no-banner", str(root)])
     raise SystemExit(subprocess.run(command, check=False).returncode)
+
+
+# Local exception to Kaicho governance 2.2.0 (atode #49): the owner decided on
+# 2026-12-09 that the history scan reads only published history. Without
+# --log-opts, gitleaks reads `--all`, so also refs/entire/* (agent session
+# transcripts) and other local-only refs. Keep this scope on a refresh.
+HISTORY_REFS = ("HEAD", "refs/heads/main", "refs/remotes/origin/main")
+
+
+def history_log_opts(root: Path) -> str:
+    refs = [
+        ref
+        for ref in HISTORY_REFS
+        if run_git(
+            "-C", str(root), "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}",
+            check=False,
+        ).returncode
+        == 0
+    ]
+    return " ".join(["--full-history", *refs, "--tags"])
 
 
 def workflow_files(root: Path) -> list[Path]:
