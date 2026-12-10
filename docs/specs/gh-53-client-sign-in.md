@@ -8,8 +8,9 @@ Decisions: [ADR 0002](../decisions/0002-sign-in-on-our-own-dart-server.md).
 Token model: [#54](https://github.com/NakamaDevs/atode/issues/54). This spec
 builds on it and does not define it.
 
-Status: spec for the owner. No product code yet. The spike criteria
-(GH53-AC1 to AC4) run first. The open questions are at the end.
+Status: accepted. The owner answered on 2026-12-10: "#53 all
+recommended". See [Owner answers](#owner-answers). The spike criteria
+(GH53-AC1 to AC4) run first.
 
 This file replaces `gh-27-client-sign-in.md`. The WorkOS AuthKit design is
 gone. The parts of the first #27 draft that used our own server stay: the
@@ -32,8 +33,9 @@ All from 2026-12-10, on #27, #53, and #54, unless a date says otherwise.
 | The extension ID: a manifest `key`, plus a list of extra IDs | #27, 2026-12-08, question 1 |
 | People who are not on a list get in with an invite link that binds their identity at the first sign-in | #27, 2026-12-09, question 2. It was for Google and Apple. This spec uses the same rule for passkeys (open question 3) |
 
-Still open: the password fallback and recovery (Q2), and native Apple and
-Google sign-in on mobile (Q4).
+The password fallback (Q2) and native Apple and Google sign-in on mobile
+(Q4) are decided: no password, and not now. See
+[Owner answers](#owner-answers).
 
 ## Goal
 
@@ -935,7 +937,25 @@ server.
 - **Two screens with GitHub.** GitHub, then Allow. With a passkey it is
   one.
 
-## Open questions for the owner
+## Owner answers
+
+The owner answered on 2026-12-10, on #53: "#53 all recommended".
+
+1. Fallback and recovery: (a). No password. Part H is out.
+2. Native Apple and Google sign-in on mobile: (a). Not now. Part G stays
+   in this spec for a later yes.
+3. Account creation with a passkey: (a). An invite link from the admin
+   site, for one use and 7 days.
+
+Also from the owner on that date: passkeys ship only on the final host,
+and the two phone steps of the spike (GH53-AC3) move to
+[#22](https://github.com/NakamaDevs/atode/issues/22).
+
+The host is final. #31 is closed, and the server answers at
+`https://atode.nakamadevs.com`. So the relying party ID is
+`atode.nakamadevs.com`.
+
+The questions as they were:
 
 1. **Fallback and recovery (Q2).**
    (a) No password. Recovery is a second passkey, the GitHub link, one

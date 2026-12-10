@@ -1,8 +1,9 @@
 # ADR 0002: sign-in on our own Dart server, with passkeys first
 
-Status: accepted by the owner, 2026-12-10, for the parts under "Decided".
-The parts under "Proposed" wait for the owner's answers on
-[#53](https://github.com/NakamaDevs/atode/issues/53).
+Status: accepted by the owner, 2026-12-10. The owner decided the parts
+under "Decided" in the words below, and accepted the parts under
+"Proposed" on [#53](https://github.com/NakamaDevs/atode/issues/53) with
+"#53 all recommended".
 Replaces: [ADR 0001](0001-client-sign-in-build-or-buy.md) (WorkOS AuthKit),
 which the owner rejected.
 Spec: [gh-53-client-sign-in.md](../specs/gh-53-client-sign-in.md).
@@ -38,7 +39,7 @@ reversed it and set new rules. The owner's words, from #27, #53, and #54:
 5. **A person signs in one time for each device.** #54 owns that model:
    opaque tokens in our own tables, no JWT, and an idle rule.
 
-## Proposed (in the #53 spec, for the owner to confirm)
+## Proposed in the #53 spec, and accepted (owner, 2026-12-10)
 
 1. The WebAuthn relying-party code is our own, in the server, on `cbor`
    and `pointycastle`. It is not the Serverpod passkey provider.

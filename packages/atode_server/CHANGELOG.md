@@ -10,6 +10,12 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- The WebAuthn check for passkeys (#53): registration and sign-in by
+  WebAuthn Level 3 sections 7.1 and 7.2, for ES256 and RS256 keys with
+  `none` attestation. No route uses it yet.
+
 ## [0.8.0] - 2026-12-10
 
 ### Added

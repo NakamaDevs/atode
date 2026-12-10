@@ -11,8 +11,13 @@ environment:
 dependencies:
   atode_core: any
   atode_sync: any
+  # 6.5.4 was published on 2026-11-27. It reads the passkey data (GH-53).
+  cbor: 6.5.4
   # 3.0.8 was published on 2026-10-26, outside the 7-day quarantine.
   crypto: 3.0.8
+  # 4.0.0 was published on 2025-02-19. It checks the ES256 and RS256
+  # signatures of passkeys in pure Dart (GH-53).
+  pointycastle: 4.0.0
   # 3.4.14 (2026-12-05) is inside the 7-day supply-chain quarantine.
   serverpod: 3.4.13
 
