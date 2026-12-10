@@ -1,0 +1,6 @@
+### The answer of `device.start` for the server's own token, the one in the
+### `atodeApiToken` password (GH-54). The deploy checks use it, so it is not
+### traded. The client keeps it and sends it as a bearer token.
+exception: TokenNotTraded
+fields:
+  message: String

@@ -26,8 +26,9 @@ typedef CleanupCount = ({
 /// - clients revoked [idleLimit] ago or more,
 /// - clients that are not revoked and have no token and no session.
 ///
-/// A client that the server gave the M7 token at start stays (`seedHash`):
-/// it stops the server from making that token again at its next start.
+/// A client that the server gave its own token at start stays
+/// (`seedHash`): it stops the server from making that token again at its
+/// next start. That token has no idle limit, so it stays too.
 Future<CleanupCount> cleanUp(Session session, {DateTime? now}) async {
   final limit = (now ?? DateTime.now().toUtc()).subtract(idleLimit);
   final parameters = QueryParameters.named({'limit': limit});
@@ -41,8 +42,10 @@ Future<CleanupCount> cleanUp(Session session, {DateTime? now}) async {
       'DELETE FROM device_session WHERE "lastUsedAt" <= @limit',
     );
     final apiTokens = await run(
-      'DELETE FROM api_token WHERE "revokedAt" IS NOT NULL '
-      'OR coalesce("lastUsedAt", "createdAt") <= @limit',
+      'DELETE FROM api_token t WHERE t."revokedAt" IS NOT NULL '
+      'OR (coalesce(t."lastUsedAt", t."createdAt") <= @limit '
+      'AND NOT EXISTS (SELECT 1 FROM client c '
+      'WHERE c.id = t."clientId" AND c."seedHash" = t."tokenHash"))',
     );
     final webSessions = await run(
       'DELETE FROM web_session '

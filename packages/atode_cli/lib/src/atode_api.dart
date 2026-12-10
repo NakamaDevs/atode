@@ -28,23 +28,27 @@ abstract interface class AtodeApi {
   void close();
 }
 
-/// Opens an [AtodeApi] for a server URL and a token. Tests pass a fake.
-///
-/// This is the seam for #27: an AuthKit sign-in gives another function,
-/// which refreshes its access token.
-typedef OpenApi = AtodeApi Function(String serverUrl, String token);
+/// Opens an [AtodeApi] for a server URL and the credentials of a profile.
+/// Tests pass a fake.
+typedef OpenApi = AtodeApi Function(
+  String serverUrl,
+  CredentialStore credentials,
+);
 
-/// The [AtodeApi] on the Serverpod client, with the token as a bearer
-/// token. A long sync is paced by [CallPacer] (GH38-AC9).
-AtodeApi openServerpodApi(String serverUrl, String token) =>
-    _ServerpodApi(serverUrl, token);
+/// The [AtodeApi] on the Serverpod client. [DeviceAuth] sends the access
+/// token of the device session, and trades and refreshes it (GH-54). A
+/// long sync is paced by [CallPacer] (GH38-AC9).
+AtodeApi openServerpodApi(String serverUrl, CredentialStore credentials) =>
+    _ServerpodApi(serverUrl, credentials);
 
 final class _ServerpodApi implements AtodeApi {
-  _ServerpodApi(String serverUrl, String token)
-    : _client = Client(
-        serverUrl,
-        connectionTimeout: const Duration(seconds: 30),
-      )..authKeyProvider = ApiTokenAuth(token);
+  _ServerpodApi(String serverUrl, CredentialStore credentials)
+    : _client =
+          Client(serverUrl, connectionTimeout: const Duration(seconds: 30))
+            ..authKeyProvider = DeviceAuth(
+              store: credentials,
+              open: () => openDeviceCalls(serverUrl),
+            );
 
   final Client _client;
 

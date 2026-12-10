@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:io' show Directory;
 import 'dart:math';
 
-import 'package:atode_client/atode_client.dart' show ServerpodClientException;
+import 'package:atode_client/atode_client.dart'
+    show DeviceCredential, ServerpodClientException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:crypto/crypto.dart';
@@ -15,6 +16,7 @@ import 'sync/storage_area.dart';
 import 'sync/storage_area_link_store.dart';
 import 'sync/sync_state.dart';
 import 'vault/token_vault.dart';
+import 'vault/vault_credential_store.dart';
 
 /// The short name of a link in the terminal: the first 8 hexadecimal
 /// characters of the SHA-256 of its normalized URL (GH34-AC13). It is the
@@ -148,7 +150,7 @@ final class AtodeService {
   /// is stored.
   Future<SignedIn> signIn(SignIn method, String serverUrl) async {
     final signedIn = await method.signIn(serverUrl);
-    if (!tokenFromEnvironment) await vault.write(profile, signedIn.token);
+    if (!tokenFromEnvironment) await credentials.write(signedIn.credential);
     await links.lock.run(() async {
       await settings.setServerUrl(signedIn.serverUrl);
       // The token can belong to another account on the same server.
@@ -161,22 +163,31 @@ final class AtodeService {
   /// server URL (GH34-AC8). Returns whether a token was stored.
   Future<bool> signOut() => vault.delete(profile);
 
-  /// The server URL and the token, or null when one is missing.
-  Future<({String serverUrl, String token})?> _session() async {
+  /// The credentials of the profile in the vault (GH54-AC32).
+  late final VaultCredentialStore credentials = VaultCredentialStore(
+    vault,
+    profile,
+    folder: folder,
+  );
+
+  /// The server URL and the credential, or null when one is missing.
+  Future<({String serverUrl, DeviceCredential credential})?> _session() async {
     final serverUrl = await settings.serverUrl();
     if (serverUrl == null) return null;
-    final token = await vault.read(profile);
-    if (token == null || token.isEmpty) return null;
-    return (serverUrl: serverUrl, token: token);
+    final credential = await credentials.read();
+    if (credential == null) return null;
+    return (serverUrl: serverUrl, credential: credential);
   }
 
   /// Opens a connection with the credentials of the profile, for work that
   /// talks to the server directly, such as an import. The caller closes
   /// [AtodeApi].
   ///
-  /// `credential` is a short mark of the token: the first 8 hexadecimal
-  /// characters of its SHA-256. It tells two tokens apart in a file, and
-  /// the token cannot be made from it.
+  /// `credential` is a short mark of the credentials, 8 hexadecimal
+  /// characters: the start of the device session id, which stays the same
+  /// after each rotation (GH54-AC36), or for a token that does not rotate
+  /// the start of its SHA-256. It tells two credentials apart in a file,
+  /// and no token can be made from it.
   ///
   /// Throws [NotSignedInException].
   Future<({String serverUrl, String credential, AtodeApi api})>
@@ -185,11 +196,8 @@ final class AtodeService {
     if (session == null) throw const NotSignedInException();
     return (
       serverUrl: session.serverUrl,
-      credential: sha256
-          .convert(utf8.encode(session.token))
-          .toString()
-          .substring(0, 8),
-      api: open(session.serverUrl, session.token),
+      credential: credentialMark(session.credential),
+      api: open(session.serverUrl, credentials),
     );
   }
 
@@ -206,7 +214,7 @@ final class AtodeService {
   Future<String> checkSignIn() async {
     final session = await _session();
     if (session == null) throw const NotSignedInException();
-    final api = open(session.serverUrl, session.token);
+    final api = open(session.serverUrl, credentials);
     try {
       await api.check();
       return session.serverUrl;
@@ -335,7 +343,7 @@ final class AtodeService {
   Future<SyncOutcome?> sync({int tries = 3}) async {
     final session = await _session();
     if (session == null) return null;
-    final api = open(session.serverUrl, session.token);
+    final api = open(session.serverUrl, credentials);
     try {
       return await links.run(
         serverUrl: session.serverUrl,
@@ -347,3 +355,8 @@ final class AtodeService {
     }
   }
 }
+
+/// A short mark of [credential] for a file: see [AtodeService.openApi].
+String credentialMark(DeviceCredential credential) =>
+    credential.sessionId?.substring(0, 8) ??
+    sha256.convert(utf8.encode(credential.token)).toString().substring(0, 8);

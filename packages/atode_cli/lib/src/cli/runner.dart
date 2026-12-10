@@ -531,6 +531,7 @@ final class _Run {
                 'token here: ',
               ),
         open: service.open,
+        trade: !fromEnvironment,
       ),
       serverUrl,
     );

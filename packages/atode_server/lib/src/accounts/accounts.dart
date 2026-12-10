@@ -160,6 +160,8 @@ class Accounts {
   /// Returns the owner of [token], or null when the token is unknown,
   /// revoked, on a revoked client, or not used for the idle limit
   /// (GH54-AC14). A token that was never used counts from its creation.
+  /// The server's own token (`seedHash`) has no idle limit: the operator
+  /// set it, and the deploy checks need it after a quiet month.
   ///
   /// Records the use in `lastUsedAt`, at most once each
   /// [lastUsedPrecision].
@@ -174,7 +176,8 @@ class Accounts {
     if (row.revokedAt != null || client.revokedAt != null) return null;
     final time = now ?? DateTime.now().toUtc();
     final last = row.lastUsedAt;
-    if (isIdle(last ?? row.createdAt, time)) return null;
+    final own = client.seedHash == row.tokenHash;
+    if (!own && isIdle(last ?? row.createdAt, time)) return null;
     if (last == null || time.difference(last) >= lastUsedPrecision) {
       await ApiTokenRow.db.updateRow(
         _session,

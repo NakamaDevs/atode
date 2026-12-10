@@ -17,9 +17,18 @@ class DeviceEndpoint extends Endpoint {
   /// Trades the `atode_` token [token] of a client for its first pair, one
   /// time. The `atode_` token stops working.
   ///
-  /// Throws [NotAuthorizedException] (401) when the server refuses it.
+  /// Throws [NotAuthorizedException] (401) when the server refuses it, and
+  /// [TokenNotTraded] for the server's own token, which the client keeps.
   Future<DeviceTokens> start(Session session, String token) =>
-      _guarded(token, () => DeviceSessions(session).start(token));
+      _guarded(token, () async {
+        final result = await DeviceSessions(session).start(token);
+        if (result.keep) {
+          throw TokenNotTraded(
+            message: 'This token is not traded. Send it as it is.',
+          );
+        }
+        return result.tokens;
+      });
 
   /// Trades the refresh token [token] for the next pair. The pair before
   /// stops working. A refresh token works one time: a second use signs the
@@ -43,6 +52,10 @@ Future<DeviceTokens> _guarded(
   final IssuedTokens? tokens;
   try {
     tokens = await trade();
+  } on TokenNotTraded {
+    // A good token: not a failure of the client IP.
+    if (ticket != null) guard!.endAuth(ticket, authenticated: true);
+    rethrow;
   } catch (_) {
     if (ticket != null) guard!.abortAuth(ticket);
     rethrow;

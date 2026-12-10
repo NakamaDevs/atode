@@ -71,13 +71,13 @@ void main() {
   Future<({UuidValue accountId, UuidValue clientId, IssuedTokens tokens})>
   signedIn({DateTime? now}) async {
     final device = await newDevice();
-    final tokens = await db(
+    final result = await db(
       (s) => DeviceSessions(s).start(device.created.token, now: now),
     );
     return (
       accountId: device.accountId,
       clientId: device.created.client.id!,
-      tokens: tokens!,
+      tokens: result.tokens!,
     );
   }
 
@@ -550,23 +550,22 @@ void main() {
       ));
     });
 
-    test('keeps the client that got the M7 token at start', () async {
-      final seeded = await db(
-        (s) => server.ClientRow.db.find(
-          s,
-          where: (t) => t.seedHash.notEquals(null),
-        ),
-      );
-      // setUp deleted every account; make the state of a traded M7 token.
-      expect(seeded, isEmpty);
+    test('keeps the own token of the server and its client', () async {
       final device = await newDevice('Migrated client');
       await sql('UPDATE client SET "seedHash" = @h', {
         'h': hashToken(device.created.token),
       });
-      await db((s) => DeviceSessions(s).start(device.created.token));
-      await sql('DELETE FROM device_session');
+      await sql('UPDATE api_token SET "createdAt" = @t', {
+        't': ago(const Duration(days: 90)),
+      });
       await db(cleanUp);
-      expect(await clientRow(device.created.client.id!), isNotNull);
+      await works(device.created.token);
+      await expectLater(
+        bearer(null).device.start(device.created.token),
+        throwsA(isA<TokenNotTraded>()),
+      );
+      await works(device.created.token);
+      expect(await sessions(), isEmpty);
     });
   });
 

@@ -97,7 +97,8 @@ class EndpointDevice extends _i1.EndpointRef {
   /// Trades the `atode_` token [token] of a client for its first pair, one
   /// time. The `atode_` token stops working.
   ///
-  /// Throws [NotAuthorizedException] (401) when the server refuses it.
+  /// Throws [NotAuthorizedException] (401) when the server refuses it, and
+  /// [TokenNotTraded] for the server's own token, which the client keeps.
   _i2.Future<_i7.DeviceTokens> start(String token) =>
       caller.callServerEndpoint<_i7.DeviceTokens>('device', 'start', {
         'token': token,

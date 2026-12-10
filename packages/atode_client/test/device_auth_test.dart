@@ -197,6 +197,24 @@ void main() {
     expect(server.calls, isEmpty);
   });
 
+  test('a token that the server does not trade is kept and not asked '
+      'again', () async {
+    await store.write(const DeviceCredential(token: _pasted));
+    server.failure = TokenNotTraded(message: 'kept');
+    final device = auth();
+    expect(await device.authHeaderValue, 'Bearer $_pasted');
+    expect(await device.authHeaderValue, 'Bearer $_pasted');
+    expect(await auth().authHeaderValue, 'Bearer $_pasted');
+    expect(server.calls, ['start $_pasted']);
+    final stored = (await store.read())!;
+    expect(stored.keep, isTrue);
+    expect(DeviceCredential.decode(stored.encode())!.keep, isTrue);
+    expect(
+      await device.refreshAuthKey(),
+      RefreshAuthKeyResult.failedUnauthorized,
+    );
+  });
+
   test('the refresh runs inside the lock of the store', () async {
     final locked = _LockedStore();
     await locked.write(const DeviceCredential(token: 'atode_rt_0'));

@@ -21,6 +21,11 @@ const refreshGrace = Duration(seconds: 60);
 /// A new token pair. Show it once: only the hashes are stored.
 typedef IssuedTokens = ({String accessToken, String refreshToken});
 
+/// What [DeviceSessions.start] did with an `atode_` token: a new pair, or
+/// [keep] for the server's own token, which is not traded, or neither for a
+/// token the server refuses.
+typedef StartResult = ({IssuedTokens? tokens, bool keep});
+
 /// Whether a credential with the last use [lastUsedAt] is idle at [now].
 bool isIdle(DateTime lastUsedAt, DateTime now) =>
     now.difference(lastUsedAt) >= idleLimit;
@@ -41,27 +46,35 @@ class DeviceSessions {
   /// Trades the `atode_` token [deviceToken] for the first pair of its
   /// client (GH54-AC1). The `atode_` token is deleted (GH54-AC2).
   ///
-  /// Returns null when the token is unknown, revoked, idle, or on a revoked
-  /// client.
-  Future<IssuedTokens?> start(String deviceToken, {DateTime? now}) {
+  /// The server's own token, which a client got at start (`seedHash`), is
+  /// not traded: the deploy checks use it. Then `keep` is true.
+  ///
+  /// Both are null and false when the token is unknown, revoked, idle, or
+  /// on a revoked client.
+  Future<StartResult> start(String deviceToken, {DateTime? now}) {
     final time = now ?? DateTime.now().toUtc();
+    const refused = (tokens: null, keep: false);
+    final hash = hashToken(deviceToken);
     return _session.db.transaction((transaction) async {
+      final row = await ApiTokenRow.db.findFirstRow(
+        _session,
+        where: (t) => t.tokenHash.equals(hash),
+        include: ApiTokenRow.include(client: ClientRow.include()),
+        transaction: transaction,
+      );
+      final client = row?.client;
+      if (row == null || client == null) return refused;
+      if (row.revokedAt != null || client.revokedAt != null) return refused;
+      if (client.seedHash == hash) return (tokens: null, keep: true);
+      if (isIdle(row.lastUsedAt ?? row.createdAt, time)) return refused;
       // The delete takes the row, so two trades of one token cannot both
       // get a pair.
       final taken = await ApiTokenRow.db.deleteWhere(
         _session,
-        where: (t) => t.tokenHash.equals(hashToken(deviceToken)),
+        where: (t) => t.id.equals(row.id) & t.tokenHash.equals(hash),
         transaction: transaction,
       );
-      final row = taken.firstOrNull;
-      if (row == null || row.revokedAt != null) return null;
-      if (isIdle(row.lastUsedAt ?? row.createdAt, time)) return null;
-      final client = await ClientRow.db.findById(
-        _session,
-        row.clientId,
-        transaction: transaction,
-      );
-      if (client == null || client.revokedAt != null) return null;
+      if (taken.isEmpty) return refused;
       await DeviceSessionRow.db.deleteWhere(
         _session,
         where: (t) => t.clientId.equals(row.clientId),
@@ -82,7 +95,7 @@ class DeviceSessions {
         ),
         transaction: transaction,
       );
-      return tokens;
+      return (tokens: tokens, keep: false);
     });
   }
 

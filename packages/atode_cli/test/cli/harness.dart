@@ -5,7 +5,12 @@ import 'dart:math';
 
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart'
-    show InvalidSaveRequest, LinkQuotaExceeded, ServerpodClientException;
+    show
+        CredentialStore,
+        DeviceCredential,
+        InvalidSaveRequest,
+        LinkQuotaExceeded,
+        ServerpodClientException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
@@ -18,22 +23,22 @@ const token = 'atode_synthetic-test-token-0123456789abcdef';
 
 /// The fake server behind a token check and a network switch.
 final class _GatedBackend implements SyncBackend {
-  _GatedBackend(this._harness, this._token);
+  _GatedBackend(this._harness, this._store);
 
   final Harness _harness;
-  final String _token;
+  final CredentialStore _store;
 
-  void _gate() => _harness.gate(_token);
+  Future<void> _gate() => _harness.gateStore(_store);
 
   @override
   Future<List<LinkState>> pushStates(Iterable<LinkState> states) async {
-    _gate();
+    await _gate();
     return _harness.server.pushStates(states);
   }
 
   @override
   Future<StatePage> pullChanges(String? cursor) async {
-    _gate();
+    await _gate();
     return _harness.server.pullChanges(cursor);
   }
 
@@ -45,21 +50,21 @@ final class _GatedBackend implements SyncBackend {
 }
 
 final class _FakeApi implements AtodeApi {
-  _FakeApi(this._harness, this._token);
+  _FakeApi(this._harness, this._store);
 
   final Harness _harness;
-  final String _token;
+  final CredentialStore _store;
 
   @override
-  late final SyncBackend backend = _GatedBackend(_harness, _token);
+  late final SyncBackend backend = _GatedBackend(_harness, _store);
 
   @override
-  Future<void> check() async => _harness.gate(_token);
+  Future<void> check() => _harness.gateStore(_store);
 
   @override
   Future<List<bool>> saveLinks(List<Link> links) async {
     _harness.saveCalls.add(links.length);
-    _harness.gate(_token);
+    await _harness.gateStore(_store);
     if (_harness.saveFailures.isNotEmpty) {
       throw _harness.saveFailures.removeAt(0);
     }
@@ -211,14 +216,45 @@ final class Harness {
     }
   }
 
+  /// Whether the fake server trades a pasted token for a device session,
+  /// as the real one does through `DeviceAuth` (GH-54). Off by default, so
+  /// the vault keeps the pasted token.
+  bool trades = false;
+
+  /// The refresh tokens that the fake server gave, newest last.
+  final tradedTokens = <String>[];
+
+  /// The check of the fake server for the credential in [store]. With
+  /// [trades], a pasted token in a store that can write becomes a pair
+  /// first.
+  Future<void> gateStore(CredentialStore store) async {
+    final credential = await store.read();
+    final sent = credential?.token ?? '';
+    if (!reachable) throw StateError('no network');
+    if (tradedTokens.isNotEmpty && sent == tradedTokens.last) return;
+    gate(sent);
+    if (trades && store.canWrite) {
+      final refresh =
+          'atode_rt_${'0' * 31}${tradedTokens.length + 1}${'r' * 43}';
+      tradedTokens.add(refresh);
+      await store.write(
+        DeviceCredential(
+          token: refresh,
+          accessToken: 'atode_at_${'a' * 43}',
+          accessUntil: now.add(const Duration(hours: 1)),
+        ),
+      );
+    }
+  }
+
   AtodeService service(String profile) => AtodeService(
     profile: profile,
     area: area(profile),
     vault: EnvironmentVault(environment, _HarnessVault(this)),
     folder: folder(profile),
-    open: (serverUrl, token) {
+    open: (serverUrl, credentials) {
       opens.add(serverUrl);
-      return _FakeApi(this, token);
+      return _FakeApi(this, credentials);
     },
     clock: () => now,
     random: Random(34),

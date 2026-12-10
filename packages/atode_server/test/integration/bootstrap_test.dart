@@ -84,17 +84,18 @@ void main() {
       Future<void> bootstrap() =>
           bootstrapOwner(session(), legacyToken: _legacyToken, owner: owner);
 
-      test('after a trade and a cleanup', () async {
+      test('the own token of the server is not traded and has no idle '
+          'limit', () async {
         await bootstrap();
-        expect(await DeviceSessions(session()).start(_legacyToken), isNotNull);
-        await cleanUp(session());
-        await bootstrap();
+        final result = await DeviceSessions(session()).start(_legacyToken);
+        expect(result, (tokens: null, keep: true));
+        final later = DateTime.now().toUtc().add(const Duration(days: 400));
+        await cleanUp(session(), now: later);
         expect(
-          await Accounts(session()).authenticateToken(_legacyToken),
-          isNull,
+          await Accounts(session()).authenticateToken(_legacyToken, now: later),
+          isNotNull,
         );
-        expect((await counts())['api_token'], 0);
-        expect((await counts())['client'], 1);
+        expect((await counts())['api_token'], 1);
       });
 
       test('after a revoke and a cleanup 30 days later', () async {

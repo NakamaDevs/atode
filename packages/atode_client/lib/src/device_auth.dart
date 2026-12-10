@@ -14,6 +14,7 @@ final class DeviceCredential {
     required this.token,
     this.accessToken,
     this.accessUntil,
+    this.keep = false,
   });
 
   /// The prefix of a refresh token.
@@ -32,6 +33,10 @@ final class DeviceCredential {
   /// When this client stops using [accessToken], by its own clock.
   final DateTime? accessUntil;
 
+  /// True after the server said that it does not trade [token]: it is the
+  /// server's own token. The client sends it as it is and asks no more.
+  final bool keep;
+
   /// Whether [token] is a refresh token, which changes at each refresh.
   bool get rotates => token.startsWith(refreshPrefix);
 
@@ -41,12 +46,14 @@ final class DeviceCredential {
 
   /// The text for a secret store. A credential with no access token is the
   /// bare token, as the versions before GH-54 stored it.
-  String encode() => accessToken == null
+  String encode() => accessToken == null && !keep
       ? token
       : jsonEncode({
           'token': token,
-          'access': accessToken,
-          'until': accessUntil?.toUtc().toIso8601String(),
+          if (accessToken != null) 'access': accessToken,
+          if (accessUntil != null)
+            'until': accessUntil!.toUtc().toIso8601String(),
+          if (keep) 'keep': true,
         });
 
   /// Reads the text of a secret store: a bare token, or what [encode]
@@ -66,6 +73,7 @@ final class DeviceCredential {
         token: token,
         accessToken: access is String ? access : null,
         accessUntil: until is String ? DateTime.tryParse(until)?.toUtc() : null,
+        keep: json['keep'] == true,
       );
     } on FormatException {
       return null;
@@ -233,7 +241,11 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
 
   Future<String?> _next({required bool force}) async {
     final refusedBefore = _sent;
-    final quick = _usable(await store.read(), force ? refusedBefore : null);
+    final stored = await store.read();
+    if (stored != null && stored.keep && !stored.rotates) {
+      return _sent = stored.token;
+    }
+    final quick = _usable(stored, force ? refusedBefore : null);
     if (quick != null) return _sent = quick;
     return store.locked(() async {
       // Another process can have stored a new pair while this one waited.
@@ -241,7 +253,7 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
       if (current == null) return _sent = null;
       final usable = _usable(current, force ? refusedBefore : null);
       if (usable != null) return _sent = usable;
-      if (!current.rotates && !store.canWrite) {
+      if (!current.rotates && (current.keep || !store.canWrite)) {
         return _sent = current.token;
       }
       if (current.token == _refused) throw ServerpodClientUnauthorized();
@@ -251,6 +263,10 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
         pair = await (current.rotates ? calls.refresh : calls.start)(
           current.token,
         );
+      } on TokenNotTraded {
+        // The server's own token. Keep it, and do not ask again.
+        await store.write(DeviceCredential(token: current.token, keep: true));
+        return _sent = current.token;
       } on ServerpodClientException catch (error) {
         if (error.statusCode == 401) _refused = current.token;
         rethrow;
