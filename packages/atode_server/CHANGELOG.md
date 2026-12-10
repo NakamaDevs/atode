@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-10
+
 ### Added
 
 - In the development run mode, with `OTEL_EXPORTER_OTLP_ENDPOINT` set to a
