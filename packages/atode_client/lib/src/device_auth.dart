@@ -38,7 +38,14 @@ final class DeviceCredential {
   final bool keep;
 
   /// Whether [token] is a refresh token, which changes at each refresh.
-  bool get rotates => token.startsWith(refreshPrefix);
+  ///
+  /// A pasted token has [pastedLength] characters and can start with the
+  /// prefix by chance, so the length decides too.
+  bool get rotates =>
+      token.startsWith(refreshPrefix) && token.length != pastedLength;
+
+  /// The length of an `atode_` token: the prefix and 43 characters.
+  static const pastedLength = 49;
 
   /// The id of the device session in a refresh token, or null. It is not
   /// a secret, and it stays the same after a rotation.
@@ -208,6 +215,19 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
   /// The access token that got the 401, while [refreshAuthKey] runs.
   String? _failed;
 
+  /// When this object last stored a new pair.
+  DateTime? _rotatedAt;
+
+  /// For this long after a rotation, a 401 is for the token before it: a
+  /// call that went out with the old token gets its answer late. Such a
+  /// 401 gets the new token and no second rotation.
+  static const settle = Duration(seconds: 5);
+
+  bool get _settling {
+    final at = _rotatedAt;
+    return at != null && _clock().difference(at).abs() < settle;
+  }
+
   @override
   Future<String?> get authHeaderValue async {
     final token = await _bearer(force: false);
@@ -221,7 +241,7 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
     final before = _failed = _sent;
     try {
       final token = await _bearer(force: true);
-      return token != null && token != before
+      return token != null && (token != before || _settling)
           ? RefreshAuthKeyResult.success
           : RefreshAuthKeyResult.failedUnauthorized;
     } on ServerpodClientException catch (error) {
@@ -259,7 +279,7 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
   }
 
   Future<String?> _next({required bool force}) async {
-    final refusedBefore = force ? (_failed ??= _sent) : null;
+    final refusedBefore = force && !_settling ? (_failed ??= _sent) : null;
     final stored = await store.read();
     if (stored != null && stored.keep && !stored.rotates) {
       return _sent = stored.token;
@@ -301,6 +321,7 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
           ),
         ),
       );
+      _rotatedAt = _clock();
       return _sent = pair.accessToken;
     });
   }

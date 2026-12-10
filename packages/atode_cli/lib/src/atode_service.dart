@@ -150,7 +150,11 @@ final class AtodeService {
   /// is stored.
   Future<SignedIn> signIn(SignIn method, String serverUrl) async {
     final signedIn = await method.signIn(serverUrl);
-    if (!tokenFromEnvironment) await credentials.write(signedIn.credential);
+    if (!tokenFromEnvironment) {
+      // A refresh of another process can be in flight. Its pair must not
+      // replace this sign-in.
+      await credentials.locked(() => credentials.write(signedIn.credential));
+    }
     await links.lock.run(() async {
       await settings.setServerUrl(signedIn.serverUrl);
       // The token can belong to another account on the same server.
@@ -161,7 +165,10 @@ final class AtodeService {
 
   /// Deletes the token from the vault, and keeps the local copy and the
   /// server URL (GH34-AC8). Returns whether a token was stored.
-  Future<bool> signOut() => vault.delete(profile);
+  ///
+  /// It waits for a refresh of another process, which would store its new
+  /// pair after the delete.
+  Future<bool> signOut() => credentials.locked(() => vault.delete(profile));
 
   /// The credentials of the profile in the vault (GH54-AC32).
   late final VaultCredentialStore credentials = VaultCredentialStore(

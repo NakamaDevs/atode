@@ -35,6 +35,27 @@ void main() {
     });
   });
 
+  test('a login whose check fails after the trade keeps the pair', () async {
+    h.failsAfterTrade = 503;
+    expect(await h.run(['login']), 0, reason: '${h.err}');
+    expect((await stored())!.token, h.tradedTokens.single);
+    expect(await h.run(['whoami']), 0, reason: '${h.err}');
+  });
+
+  test('logout waits for the lock of the credentials', () async {
+    await h.run(['login']);
+    final service = h.service('default');
+    final order = <String>[];
+    final held = service.credentials.locked(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      order.add('refresh done');
+    });
+    final out = service.signOut().then((_) => order.add('signed out'));
+    await Future.wait([held, out]);
+    expect(order, ['refresh done', 'signed out']);
+    expect(await stored(), isNull);
+  });
+
   test('GH54-AC33: a profile with a token from an earlier version trades at '
       'its next call', () async {
     h.trades = false;

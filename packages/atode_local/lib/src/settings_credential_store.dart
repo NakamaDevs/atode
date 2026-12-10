@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:atode_client/atode_client.dart';
 
 import 'serial_lock.dart';
@@ -20,9 +22,19 @@ final class SettingsCredentialStore implements CredentialStore {
   final StorageArea access;
   final _serial = SerialLock();
 
-  /// The token of the settings at the last [read]. A [write] is for these
-  /// settings only.
+  /// The token of the settings at the last [read] inside [locked]. A
+  /// [write] is for these settings only. A read outside the lock, for
+  /// example of a check that waits for the lock, does not change it.
   String? _seen;
+
+  static final _held = Object();
+
+  /// How many [locked] bodies run or wait.
+  var _holders = 0;
+
+  /// Whether this read or write is of the holder of the lock, or no body
+  /// holds the lock.
+  bool get _mine => Zone.current[_held] == true || _holders == 0;
 
   @override
   bool get canWrite => true;
@@ -30,7 +42,7 @@ final class SettingsCredentialStore implements CredentialStore {
   @override
   Future<DeviceCredential?> read() async {
     final current = await settings.read();
-    _seen = current?.token;
+    if (_mine) _seen = current?.token;
     if (current == null) return null;
     final entry = await access.get(accessKey);
     if (entry is! Map || entry['for'] != _name(current.token)) {
@@ -46,9 +58,9 @@ final class SettingsCredentialStore implements CredentialStore {
     );
   }
 
-  /// Stores [credential] when the settings still hold the token of the
-  /// last [read]. When the person saved other settings in between, the
-  /// pair belongs to the old ones and is dropped.
+  /// Stores [credential] when the settings still hold the token that the
+  /// holder of the lock read. When the person saved other settings in
+  /// between, the pair belongs to the old ones and is dropped.
   @override
   Future<void> write(DeviceCredential credential) async {
     final current = await settings.read();
@@ -71,7 +83,12 @@ final class SettingsCredentialStore implements CredentialStore {
 
   /// One program uses this store, so a lock in memory is enough.
   @override
-  Future<T> locked<T>(Future<T> Function() body) => _serial.run(body);
+  Future<T> locked<T>(Future<T> Function() body) {
+    _holders++;
+    return _serial
+        .run(() => runZoned(body, zoneValues: {_held: true}))
+        .whenComplete(() => _holders--);
+  }
 
   /// A name for [token] that is not the token: the session id of a
   /// refresh token, or a small checksum (FNV-1a) of any other token. It

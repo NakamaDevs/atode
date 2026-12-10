@@ -215,16 +215,20 @@ void main() {
         DeviceCredential(token: device.created.token),
       );
       final url = serverUri(pod).toString();
+      // Each step of this test is some time after the one before.
+      var time = DateTime.now().toUtc();
       final client = Client(url)
         ..authKeyProvider = DeviceAuth(
           store: store,
           open: () => openDeviceCalls(url),
+          clock: () => time,
         );
       addTearDown(client.close);
       await client.link.list(null, 1);
       final first = (await store.read())!;
       expect(first.rotates, isTrue);
       // The server ends the access token; the client's clock does not know.
+      time = time.add(const Duration(minutes: 1));
       await sql('UPDATE device_session SET "accessIssuedAt" = @t', {
         't': ago(const Duration(hours: 2)),
       });
@@ -389,6 +393,17 @@ void main() {
     expect(kept, 400);
     expect(body, contains('TokenNotTraded'));
     expect(body, isNot(contains('atode_')));
+  });
+
+  test('an atode_ token from before GH-54 that starts like an access token '
+      'still works', () async {
+    final device = await newDevice('Old client');
+    final old = 'atode_at_${'k' * 40}';
+    await sql(
+      'UPDATE api_token SET "tokenHash" = @h WHERE "clientId" = @id::uuid',
+      {'h': hashToken(old), 'id': device.created.client.id!.uuid},
+    );
+    expect(await bearer(old).link.list(null, 10), isNotNull);
   });
 
   group('GH54-AC9: the failure limit', () {

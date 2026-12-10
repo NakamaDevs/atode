@@ -15,10 +15,18 @@ final _tokenFormat = RegExp(r'^atode_[A-Za-z0-9_-]{43}$');
 /// encode [tokenBytes] bytes from [random], a secure generator by default.
 ///
 /// Show the token once and store only [hashToken] of it.
+///
+/// It never starts with [accessTokenPrefix] or [refreshTokenPrefix]
+/// (GH-54): about 1 of 131072 random tokens would.
 String generateToken({Random? random}) {
-  final source = random ?? Random.secure();
-  final bytes = [for (var i = 0; i < tokenBytes; i++) source.nextInt(256)];
-  return '$tokenPrefix${base64Url.encode(bytes).replaceAll('=', '')}';
+  while (true) {
+    final token = '$tokenPrefix${_secret(random)}';
+    if (token.startsWith(accessTokenPrefix) ||
+        token.startsWith(refreshTokenPrefix)) {
+      continue;
+    }
+    return token;
+  }
 }
 
 /// The value the server stores for [token]: the hex SHA-256 of the whole

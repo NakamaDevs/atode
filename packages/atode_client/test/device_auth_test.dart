@@ -164,6 +164,42 @@ void main() {
     expect(server.calls, ['refresh atode_rt_0']);
   });
 
+  test('a late 401 for the token before a rotation makes no second '
+      'rotation', () async {
+    await store.write(
+      DeviceCredential(
+        token: 'atode_rt_0',
+        accessToken: 'atode_at_0',
+        accessUntil: now.add(const Duration(minutes: 30)),
+      ),
+    );
+    final device = auth();
+    // Two calls go out with the same access token.
+    expect(await device.authHeaderValue, 'Bearer atode_at_0');
+    expect(await device.authHeaderValue, 'Bearer atode_at_0');
+    // The first 401 rotates, and its call goes out again.
+    expect(await device.refreshAuthKey(), RefreshAuthKeyResult.success);
+    expect(await device.authHeaderValue, 'Bearer atode_at_1');
+    // The 401 of the second call arrives after that.
+    now = now.add(const Duration(seconds: 2));
+    expect(await device.refreshAuthKey(), RefreshAuthKeyResult.success);
+    expect(await device.authHeaderValue, 'Bearer atode_at_1');
+    expect(server.calls, ['refresh atode_rt_0']);
+    // Later, a 401 for the new token is a real one.
+    now = now.add(const Duration(seconds: 10));
+    expect(await device.refreshAuthKey(), RefreshAuthKeyResult.success);
+    expect(server.calls, ['refresh atode_rt_0', 'refresh atode_rt_1']);
+  });
+
+  test('a pasted token that starts with the prefix of a refresh token is '
+      'traded, not refreshed', () async {
+    final pasted = 'atode_rt_${'x' * 40}';
+    expect(DeviceCredential(token: pasted).rotates, isFalse);
+    await store.write(DeviceCredential(token: pasted));
+    expect(await auth().authHeaderValue, 'Bearer atode_at_1');
+    expect(server.calls, ['start $pasted']);
+  });
+
   test('GH54-AC29: a refused refresh fails with 401 and is not tried '
       'again', () async {
     await store.write(const DeviceCredential(token: 'atode_rt_0'));

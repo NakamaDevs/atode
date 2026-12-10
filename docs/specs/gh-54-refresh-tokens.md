@@ -355,6 +355,18 @@ CLI. `web` only if a text changes.
   stays, because `link.clientId` refers to it. To remove those rows too,
   `link.clientId` must become optional. That is a change of the link
   schema and is not in this issue.
+- A local review found five client defects, which are fixed with a test
+  each. A save in the extension during a refresh could lose the new
+  token. `atode logout` and `atode login` did not wait for a refresh in
+  flight. A login whose check failed after the trade lost the pair. A
+  pasted token that starts with `atode_at_` or `atode_rt_` (about 1 of
+  131072) did not work; the server now makes no such token and both sides
+  decide by the whole format. A late 401 for the token before a rotation
+  made a second rotation; now a 401 in the 5 seconds after a rotation gets
+  the new token.
+- Known limit: when `atode login` trades the token and the secret store
+  then refuses the write, the pair is lost. Rotate the token in the web
+  app and sign in again.
 - `mise run smoke` has two new checks: `device.refresh` refuses a made-up
   refresh token, and `device.start` does not trade the token of the check.
 - The server tests were written after the first server code, because the

@@ -114,6 +114,13 @@ final class PastedTokenSignIn implements SignIn {
       await api.check();
       return SignedIn(serverUrl: serverUrl, credential: (await store.read())!);
     } on ServerpodClientException catch (error) {
+      // The trade is done, so the server took the token and the pasted
+      // one works no more. Keep the pair, or the person is locked out
+      // because a later call failed.
+      final traded = await store.read();
+      if (trade && traded != null && traded.rotates) {
+        return SignedIn(serverUrl: serverUrl, credential: traded);
+      }
       if (error.statusCode == 401) {
         throw const SignInException('The server refused the token.');
       }

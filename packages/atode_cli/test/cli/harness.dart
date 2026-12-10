@@ -224,6 +224,9 @@ final class Harness {
   /// The refresh tokens that the fake server gave, newest last.
   final tradedTokens = <String>[];
 
+  /// The call after the next trade fails with this HTTP status, one time.
+  int? failsAfterTrade;
+
   /// The check of the fake server for the credential in [store]. With
   /// [trades], a pasted token in a store that can write becomes a pair
   /// first.
@@ -244,6 +247,11 @@ final class Harness {
           accessUntil: now.add(const Duration(hours: 1)),
         ),
       );
+      final status = failsAfterTrade;
+      if (status != null) {
+        failsAfterTrade = null;
+        throw ServerpodClientException('failed', status);
+      }
     }
   }
 

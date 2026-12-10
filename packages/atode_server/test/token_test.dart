@@ -21,6 +21,18 @@ void main() {
       expect(body, [for (var i = 0; i < 32; i++) i]);
     });
 
+    test('a token never starts like an access or a refresh token', () {
+      // The bytes 0x6a 0xdf 0xff encode "at__", and 0xae 0xdf 0xff "rt__".
+      for (final first in [0x6a, 0xae]) {
+        final random = _ListRandom([first, 0xdf, 0xff]);
+        final token = generateToken(random: random);
+        expect(token, isNot(startsWith('atode_at_')));
+        expect(token, isNot(startsWith('atode_rt_')));
+        expect(looksLikeToken(token), isTrue);
+        expect(random.calls, 64);
+      }
+    });
+
     test('two tokens differ', () {
       final tokens = {for (var i = 0; i < 100; i++) generateToken()};
       expect(tokens, hasLength(100));
@@ -41,6 +53,27 @@ void main() {
       expect(looksLikeToken('atode_${'!' * 43}'), isFalse);
     });
   });
+}
+
+/// Returns [first], then zeros for the rest of the first token, then 1s.
+final class _ListRandom implements Random {
+  _ListRandom(this.first);
+
+  final List<int> first;
+  var calls = 0;
+
+  @override
+  int nextInt(int max) {
+    final n = calls++;
+    if (n < first.length) return first[n];
+    return n < 32 ? 0 : 1;
+  }
+
+  @override
+  bool nextBool() => throw UnimplementedError();
+
+  @override
+  double nextDouble() => throw UnimplementedError();
 }
 
 /// Returns 0, 1, 2, ... so a test can check which bytes became the token.

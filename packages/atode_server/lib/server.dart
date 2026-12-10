@@ -277,7 +277,9 @@ Future<AuthenticationInfo?> _guardedAuthenticate(
 Future<AuthenticationInfo?> _authenticate(Session session, String token) async {
   // An access token of a device session, or an `atode_` token (GH54-AC3).
   // A refresh token is in neither table, so it is never a bearer token.
-  final owner = token.startsWith(accessTokenPrefix)
+  // The whole format decides: a token from before GH-54 can start with
+  // the prefix of an access token.
+  final owner = looksLikeAccessToken(token)
       ? await DeviceSessions(session).authenticate(token)
       : await Accounts(session).authenticateToken(token);
   if (owner == null) return null;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:atode_client/atode_client.dart' show DeviceCredential;
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_local/testing.dart';
@@ -66,6 +68,34 @@ void main() {
     expect(back.token, _refresh1);
     expect(back.accessToken, 'atode_at_1');
     expect(back.accessUntil, until);
+  });
+
+  test('a read outside the lock does not let an old pair replace new '
+      'settings', () async {
+    await save(_refresh1);
+    final read = Completer<void>();
+    final saved = Completer<void>();
+    final refresh = store.locked(() async {
+      await store.read();
+      read.complete();
+      await saved.future;
+      await store.write(
+        DeviceCredential(
+          token: _refresh2,
+          accessToken: 'atode_at_2',
+          accessUntil: DateTime.utc(2026, 12, 10, 13),
+        ),
+      );
+    });
+    // The person saves another token, and a check of it reads the store
+    // before it waits for the lock.
+    await read.future;
+    await save(_pasted);
+    expect((await store.read())!.token, _pasted);
+    saved.complete();
+    await refresh;
+    expect((await settings.read())!.token, _pasted);
+    expect(await session.get(SettingsCredentialStore.accessKey), isNull);
   });
 
   test('an access token of an earlier refresh token is not used', () async {
