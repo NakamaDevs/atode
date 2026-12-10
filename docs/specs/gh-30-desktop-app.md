@@ -3,7 +3,17 @@
 Issue: [#30](https://github.com/NakamaDevs/atode/issues/30).
 Milestone: `Desktop app v1`. Release: `desktop-v0.1.0`.
 
-All facts were read on 2026-12-08.
+All facts were read on 2026-12-08. The owner answered the open questions
+on 2026-12-09 ("all recommended"): macOS and Linux only, `.deb` plus
+`.tar.gz`, and the MCP switch on by default. Apple signing is still an
+owner step, so the first builds are unsigned.
+
+Build order (2026-12-10): Flutter 3.50.2 leaves the 7-day quarantine at
+2026-12-11 23:43 UTC (the arm64 macOS archive is from 2026-12-04 23:43
+UTC). Flutter 3.50.1 has Dart 3.14.0, and the workspace packages need Dart
+`^3.14.1`, so no older Flutter can use them. So the parts that need no
+Flutter come first: the MCP switch in `atode mcp serve` (GH30-AC14). The
+Flutter app starts after the quarantine ends.
 
 ## Goal
 
@@ -109,6 +119,21 @@ button that runs its sign-in. Proof: widget test.
 `mcp_enabled: false` to the `mcp` profile settings, and `atode mcp serve`
 refuses to start (GH29-AC9). Proof: integration test that runs the bundled
 binary.
+
+The parts of AC14 that need no Flutter, with unit tests in
+`packages/atode_cli`:
+
+- **GH30-AC14a.** The switch is the field `mcp_enabled` in the profile
+  settings (`atode.config.v1` in the profile's links file). A missing field
+  means on. `ProfileSettings.setMcpEnabled` writes it, and a later sign-in
+  that writes the server URL keeps it. The other way round, a change of
+  the switch keeps the server URL.
+- **GH30-AC14b.** Given `mcp_enabled: false` in the profile that `atode mcp
+  serve` uses, when it starts, then it exits with code 1 before it opens
+  the protocol, and standard error says that the Atode desktop app turned
+  the MCP server off. `--json` gives the error code
+  `mcp_off`. With the field missing or `true`, the server starts as
+  before (GH29-AC7).
 
 ### End to end
 
