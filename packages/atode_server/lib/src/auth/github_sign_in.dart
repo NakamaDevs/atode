@@ -53,11 +53,17 @@ final _githubApi = Uri.parse('https://api.github.com');
 /// `ATODE_ALLOWED_GITHUB_IDS` is the allowlist. `ATODE_GITHUB_WEB_URL` and
 /// `ATODE_GITHUB_API_URL` point at a stub GitHub, and only the test and
 /// development run modes take them. Throws [StateError] on a bad setting.
+///
+/// The admin sign-in (#13) passes its own password names and its own id
+/// list.
 GitHubSignInConfig readSignInConfig(
   String? Function(String name) getPassword,
   Map<String, String> environment, {
   required String runMode,
   required Uri publicOrigin,
+  String clientIdPassword = 'githubClientId',
+  String clientSecretPassword = 'githubClientSecret',
+  String allowedIdsVariable = 'ATODE_ALLOWED_GITHUB_IDS',
 }) {
   Uri base(String name, Uri real) {
     final value = environment[name];
@@ -72,13 +78,13 @@ GitHubSignInConfig readSignInConfig(
   }
 
   return GitHubSignInConfig(
-    clientId: getPassword('githubClientId'),
-    clientSecret: getPassword('githubClientSecret'),
+    clientId: getPassword(clientIdPassword),
+    clientSecret: getPassword(clientSecretPassword),
     webBase: base('ATODE_GITHUB_WEB_URL', _github),
     apiBase: base('ATODE_GITHUB_API_URL', _githubApi),
     allowedIds: parseGitHubIds(
-      environment['ATODE_ALLOWED_GITHUB_IDS'],
-      name: 'ATODE_ALLOWED_GITHUB_IDS',
+      environment[allowedIdsVariable],
+      name: allowedIdsVariable,
     ),
     publicOrigin: publicOrigin,
   );
