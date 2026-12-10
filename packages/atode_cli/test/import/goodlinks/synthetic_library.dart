@@ -1,0 +1,197 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:atode_cli/src/import/goodlinks/goodlinks_cli.dart';
+
+/// A synthetic GoodLinks library. Every URL is under `example.com`,
+/// `example.org`, or `example.net`, and every title is "Synthetic link
+/// 000123". No value comes from a real library.
+final class SyntheticLibrary {
+  SyntheticLibrary(this.links);
+
+  /// Makes [count] links, oldest first, one minute apart from 2012-01-01.
+  ///
+  /// Each entry of [sameSecond] is the size of a group of links that share
+  /// one saved time. [notHttp], [read], [starred], and [tagged] say how
+  /// many links have a URL that is not http, a read time, a star, or
+  /// tags; they are spread over the library. [marker] goes into each URL,
+  /// title, and tag, so a test can search output for it.
+  factory SyntheticLibrary.generate({
+    required int count,
+    List<int> sameSecond = const [],
+    int notHttp = 0,
+    int read = 0,
+    int starred = 0,
+    int tagged = 0,
+    int duplicates = 0,
+    String marker = 'synthetic',
+  }) {
+    Set<int> spread(int n, int shift) => n == 0
+        ? const {}
+        : {for (var k = 0; k < n; k++) (shift + k * (count ~/ n)) % count};
+    final notHttpAt = spread(notHttp, 3);
+    final readAt = spread(read, 5);
+    final starredAt = spread(starred, 7);
+    final taggedAt = spread(tagged, 11);
+    final duplicateAt = spread(duplicates, 13);
+
+    // The groups start at even steps through the library.
+    final groupOf = <int, int>{};
+    for (var g = 0; g < sameSecond.length; g++) {
+      final start = (g + 1) * count ~/ (sameSecond.length + 2);
+      for (var i = start; i < start + sameSecond[g] && i < count; i++) {
+        groupOf[i] = start;
+      }
+    }
+    final base = DateTime.utc(2012);
+    const hosts = ['example.com', 'example.org', 'example.net'];
+    final links = <GoodLinksLink>[];
+    for (var i = 0; i < count; i++) {
+      final number = i.toString().padLeft(6, '0');
+      final at = base.add(Duration(minutes: groupOf[i] ?? i));
+      final host = hosts[i % hosts.length];
+      final path = duplicateAt.contains(i) && i > 0
+          // The same page as the link before, with another fragment.
+          ? '$marker/${(i - 1).toString().padLeft(6, '0')}#again'
+          : '$marker/$number';
+      final dupHost = duplicateAt.contains(i) && i > 0
+          ? hosts[(i - 1) % hosts.length]
+          : host;
+      links.add(
+        GoodLinksLink(
+          id: i.toRadixString(16).padLeft(32, '0'),
+          url: notHttpAt.contains(i)
+              ? 'ftp://$host/$path'
+              : 'https://$dupHost/$path',
+          addedAt: at,
+          title: i % 7 == 3 ? null : 'Synthetic link $number $marker',
+          tags: taggedAt.contains(i) ? ['$marker-tag', 'path/$marker'] : null,
+          starred: starredAt.contains(i),
+          readAt: readAt.contains(i) ? at.add(const Duration(days: 1)) : null,
+        ),
+      );
+    }
+    return SyntheticLibrary(links);
+  }
+
+  /// The links, oldest first.
+  final List<GoodLinksLink> links;
+
+  /// For how many of the next requests the links that share one saved
+  /// time come in another order, as GoodLinks can give them.
+  int unstableNext = 0;
+
+  /// How many of the next requests fail.
+  int failNext = 0;
+
+  /// The argument lists of the requests.
+  final requests = <List<String>>[];
+
+  final _random = Random(39);
+
+  static Map<String, Object?> _json(GoodLinksLink link) => {
+    'id': link.id,
+    'deeplink': 'goodlinks://x-callback-url/open?id=${link.id}',
+    'url': link.url,
+    // GoodLinks leaves a null field out.
+    if (link.title != null) 'title': link.title,
+    if (link.tags != null) 'tags': link.tags,
+    'starred': link.starred,
+    'highlighted': false,
+    'addedAt': goodLinksTime(link.addedAt),
+    'modifiedAt': goodLinksTime(link.addedAt),
+    if (link.readAt != null) 'readAt': goodLinksTime(link.readAt!),
+  };
+
+  /// Answers one command line as the `goodlinks` CLI of GoodLinks 4.1.2
+  /// does: `link search` with `--sort oldest-saved`, `--limit` from 1 to
+  /// 1,000, `--offset`, and a strict `--added-after` and `--added-before`.
+  /// Any other subcommand is an error, and so is any other option.
+  GoodLinksOutput answer(List<String> arguments) {
+    requests.add(arguments);
+    if (arguments.length < 2 ||
+        arguments[0] != 'link' ||
+        arguments[1] != 'search') {
+      return const GoodLinksOutput(
+        64,
+        '',
+        'Error: the fake allows only "link search".',
+      );
+    }
+    if (failNext > 0) {
+      failNext--;
+      return const GoodLinksOutput(
+        1,
+        '',
+        'Error: Unable to reach the GoodLinks API. Make sure GoodLinks for '
+            'macOS is running and API access is turned on in Settings → API.',
+      );
+    }
+    var limit = 20;
+    var offset = 0;
+    DateTime? after;
+    DateTime? before;
+    String? sort;
+    for (var i = 2; i < arguments.length; i += 2) {
+      final value = i + 1 < arguments.length ? arguments[i + 1] : null;
+      if (value == null) {
+        return const GoodLinksOutput(64, '', 'Error: Missing value.');
+      }
+      switch (arguments[i]) {
+        case '--limit':
+          limit = int.parse(value);
+        case '--offset':
+          offset = int.parse(value);
+        case '--sort':
+          sort = value;
+        case '--added-after':
+          after = DateTime.parse(value);
+        case '--added-before':
+          before = DateTime.parse(value);
+        default:
+          return const GoodLinksOutput(64, '', 'Error: Unknown option.');
+      }
+    }
+    if (sort != 'oldest-saved' || limit < 1 || limit > 1000) {
+      return const GoodLinksOutput(64, '', 'Error: Invalid value.');
+    }
+    var matches = [
+      for (final link in links)
+        if ((after == null || link.addedAt.isAfter(after)) &&
+            (before == null || link.addedAt.isBefore(before)))
+          link,
+    ];
+    if (unstableNext > 0) {
+      unstableNext--;
+      matches = _shuffleEqualTimes(matches);
+    }
+    final page = matches.skip(offset).take(limit).toList();
+    return GoodLinksOutput(
+      0,
+      jsonEncode({
+        'data': [for (final link in page) _json(link)],
+        'hasMore': offset + page.length < matches.length,
+      }),
+      '',
+    );
+  }
+
+  List<GoodLinksLink> _shuffleEqualTimes(List<GoodLinksLink> sorted) {
+    final result = <GoodLinksLink>[];
+    var start = 0;
+    while (start < sorted.length) {
+      var end = start + 1;
+      while (end < sorted.length &&
+          sorted[end].addedAt == sorted[start].addedAt) {
+        end++;
+      }
+      result.addAll(sorted.sublist(start, end)..shuffle(_random));
+      start = end;
+    }
+    return result;
+  }
+
+  /// A process runner on this library.
+  Future<GoodLinksOutput> run(List<String> arguments, Duration timeout) async =>
+      answer(arguments);
+}

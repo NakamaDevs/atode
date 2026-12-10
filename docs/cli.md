@@ -114,6 +114,7 @@ user can read it.
 | `atode unread <ref-or-url>` | Marks the link as not read, then syncs. |
 | `atode archive <ref-or-url>` | Archives the link, then syncs. |
 | `atode sync` | Sends local changes and gets the changes of other devices. |
+| `atode import goodlinks` | Copies a GoodLinks library to the account. See [Import from GoodLinks](#import-from-goodlinks). |
 | `atode login`, `logout`, `whoami` | See [Sign in](#sign-in). |
 
 `list` and `search` print 50 links at most. `--limit <n>` changes that,
@@ -150,6 +151,118 @@ prints `Sync waits: too many requests. Next try at HH:MM:SS.` and exits
 with code 3. A command that you run before that time does not call the
 server.
 
+## Import from GoodLinks
+
+`atode import goodlinks` copies every link of a GoodLinks library to your
+Atode account: the URL, the title, the saved time, the read time, the
+star (as favorite), and the tags. It never changes GoodLinks: it starts
+the `goodlinks` CLI only with `link search`.
+
+Conditions:
+
+- A Mac with GoodLinks for macOS 4.1 or later. GoodLinks must run, and
+  Settings → API must be on.
+- `atode login --token` is done for the profile.
+- The link limit of the account is above the size of the library. The
+  default limit of a server is 250,000 links.
+
+Steps:
+
+1. Count first. This sends nothing:
+
+   ```sh
+   atode import goodlinks --dry-run
+   ```
+
+2. Import. The command shows the server, the profile, and the count of
+   the dry run, and waits for `yes`:
+
+   ```sh
+   caffeinate -i atode import goodlinks
+   ```
+
+   `caffeinate -i` keeps the Mac awake. A library of 150,000 links takes
+   about 80 to 90 minutes, and GoodLinks sets that time.
+
+3. Get the links into the local copy of the CLI: `atode sync`.
+
+```console
+$ atode import goodlinks --dry-run
+Dry run: reading GoodLinks, sending nothing.
+page 1: 250 read, 248 to send, reached 2012-01-01
+...
+GoodLinks import, dry run, finished. Nothing was sent.
+  read:           1000
+  to send:        995
+  skipped:        5 (not-http 5, invalid 0)
+  suspect dates:  0
+  URLs that another link of the library already has: 0
+```
+
+### If it stops
+
+The import writes a checkpoint after each page that the server accepted.
+After a failure, a closed terminal, or Ctrl-C, run the same command again:
+it goes on from the checkpoint. The server ignores a link that the account
+already holds, so a repeated page changes nothing, and a second full run
+adds no link.
+
+| Message | What to do |
+|---|---|
+| `GoodLinks gave no answer in 10 tries` | Check that GoodLinks runs and that Settings → API is on. Then run the same command. GoodLinks is sometimes slow for a minute; the import already waits and tries again. |
+| `The account is at its limit of N links` | Raise the limit of the account on the server (`ATODE_MAX_LINKS_PER_ACCOUNT`), then run the same command. |
+| `The server answered "too many requests"` | Wait some minutes, then run the same command. |
+| `The checkpoint of this import is for another server` (or token) | The profile has new credentials. Run the command with `--restart`. |
+| `An import already runs for this profile` | Wait for the other import. |
+
+Ctrl-C stops the import after the request that runs. The exit code is
+then 130.
+
+### Options
+
+| Option | Meaning |
+|---|---|
+| `--dry-run` | Read and count the library, and send nothing. A dry run has its own checkpoint. |
+| `--yes` | Start a real import with no question. `--json` needs it. |
+| `--restart` | Forget the checkpoint and read from the first link. |
+| `--show-skipped` | Print the GoodLinks ID and the reason of each skipped link. |
+| `--quiet` | Print no progress. |
+| `--batch-size <1-100>` | The most links in one call to the server. Default: 100. |
+| `--page-size <1-1000>` | The links in one GoodLinks request. Default: 250. Do not go above 250: GoodLinks times out on larger pages. |
+| `--goodlinks-bin <path>` | The `goodlinks` CLI. Default: the one in `/Applications/GoodLinks.app`, then `PATH`. |
+| `--goodlinks-retries <n>` | The tries for one GoodLinks request. Default: 10. |
+| `--goodlinks-pause <seconds>` | The wait between two tries. Default: 15. |
+
+### What the summary counts
+
+| Line | Meaning |
+|---|---|
+| `read` | Links read from GoodLinks, each one time. `read` = `new` + `already stored` + `skipped`. |
+| `new` | Links that the server stored. |
+| `already stored` | Links whose URL the account already held. The stored link stays as it is. Two GoodLinks links that differ only in case, a last `/`, or a fragment are one link in Atode: the older one is stored. |
+| `skipped`, `not-http` | The URL is not `http` or `https`. |
+| `skipped`, `invalid` | Atode cannot use the URL. |
+| `skipped`, `refused` | The server refused the link. |
+| `suspect dates` | Links with a saved time before 2000. They are imported with that time. |
+
+### What the import does not keep
+
+- The summary, the author, the word count, the highlights, and the text of
+  an article ([#41](https://github.com/NakamaDevs/atode/issues/41)).
+- The read time, the star, and the tags of a link that the account
+  already holds.
+- A link that you deleted in Atode after its saved time in GoodLinks. It
+  stays deleted.
+
+### Privacy
+
+The output and the files of the import hold counts, GoodLinks IDs, and
+times. They hold no URL, title, or tag. The checkpoint is
+`import/goodlinks.json` in the profile folder, with mode `0600`.
+
+Exit codes: 0 success, 1 a wrong option or an import that did not start,
+2 sign-in, 3 GoodLinks, the server, or the link limit, 130 Ctrl-C.
+
 ## Profiles and files
 
 A profile is one token, one server URL, and one local copy. The Alfred
@@ -170,6 +283,7 @@ revoke by itself.
 | `atode.sync.v1.json` | The queue of unsent changes and the sync position |
 | `atode.config.v1.json` | The server URL |
 | `lock` | Empty. Two `atode` processes use it to take turns. |
+| `import/` | The checkpoint, the lock, and the dry run counts of an import. No link data. |
 
 These files hold your reading list in plain text. The modes keep other
 users of the computer out, but not other programs that you run.
@@ -217,6 +331,7 @@ A link:
 | `open` | `link` |
 | `sync` | `sync` |
 | `login`, `whoami` | `serverUrl`, `profile`, `vault` |
+| `import` | `source`, `dryRun`, `end`, `resumed`, `pages`, `read`, `new`, `alreadyStored` (or `toSend` and `duplicateUrls` in a dry run), `skipped`, `suspectDates`, `retries`, `serverCalls`, `warnings`, and `skippedIds` with `--show-skipped` |
 | `logout` | `profile`, `deleted` |
 | `--version` | `version` (no `command`) |
 
@@ -227,7 +342,10 @@ Otherwise it has `status` (`synced`, `waits`, `refused`, or `failed`),
 Error codes: `usage`, `not_signed_in`, `token_refused`, `sign_in_failed`,
 `vault_failed`, `server_failed`, `sync_failed`, `sync_waits`, `not_found`,
 `not_unique` (with `matches`, a list of links), `open_failed`, `no_folder`,
-and `internal`.
+and `internal`. The import adds `no_goodlinks`, `goodlinks_failed`,
+`link_quota_exceeded`, `interrupted`, `import_running`, `not_confirmed`,
+`checkpoint_mismatch`, `checkpoint_unknown`, and `checkpoint_damaged`; an
+import that stops before its end has its counts in `summary`.
 
 Text output replaces each control character and each character that
 changes the direction of text with a space. JSON output writes them as

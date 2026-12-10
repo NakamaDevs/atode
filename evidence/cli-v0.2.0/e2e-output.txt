@@ -1,0 +1,35 @@
+$ cd e2e && dart test scenarios/gh39_goodlinks_import_test.dart --reporter expanded
+00:00 +0: loading scenarios/gh39_goodlinks_import_test.dart
+00:00 +0: (setUpAll)
+00:07 +0: GH39-AC35: the dry run counts the library and sends nothing
+dry run: {"schema":"atode.cli.v1","command":"import","source":"goodlinks","dryRun":true,"end":"finished","resumed":false,"pages":5,"read":1000,"toSend":995,"skipped":{"notHttp":5,"invalid":0},"suspectDates":0,"duplicateUrls":0,"retries":{"goodlinks":0,"server":0},"serverCalls":0,"warnings":[]}
+00:08 +1: a real import asks first, and "no" sends nothing
+00:08 +2: GH39-AC24: the import stops at the link limit of the account, with the code link_quota_exceeded
+at the limit of 150: exit 3: {"schema":"atode.cli.v1","code":"link_quota_exceeded","message":"The account is at its limit of 150 links: it held 100 before the last call. This run stored 100 new links. After the limit is raised, run the same command to go on.","summary":{"source":"goodlinks","dryRun":false,"end":"failed","resumed":false,"pages":0,"read":0,"new":0,"alreadyStored":0,"skipped":{"notHttp":0,"invalid":0,"refused":0},"suspectDates":0,"retries":{"goodlinks":0,"server":0},"serverCalls":2,"warnings":[]}}
+00:08 +3: GH39-AC25, GH39-AC42: after the limit is raised, the same command goes on, and the server holds the 995 links with their saved times, read times, favorites, and tags
+Importing to http://localhost:59401/ with the token of profile "e2e-00e06c3b".
+page 1: 250 read, 248 sent, reached 2012-01-01
+page 2: 499 read, 496 sent, reached 2012-01-01
+GoodLinks import finished.
+  read:           1000
+  new:            895
+  already stored: 100
+  skipped:        5 (not-http 5, invalid 0, refused 0)
+  suspect dates:  0
+server: 995 links, 10 read, 10 favorites, 20 with tags
+00:17 +4: GH39-AC42: a second run stores no new link
+second run: {"schema":"atode.cli.v1","command":"import","source":"goodlinks","dryRun":false,"end":"finished","resumed":false,"pages":1,"read":0,"new":0,"alreadyStored":0,"skipped":{"notHttp":0,"invalid":0,"refused":0},"suspectDates":0,"retries":{"goodlinks":0,"server":0},"serverCalls":0,"warnings":[]}
+second run with --restart: {"schema":"atode.cli.v1","command":"import","source":"goodlinks","dryRun":false,"end":"finished","resumed":false,"pages":5,"read":1000,"new":0,"alreadyStored":995,"skipped":{"notHttp":5,"invalid":0,"refused":0},"suspectDates":0,"retries":{"goodlinks":0,"server":0},"serverCalls":13,"warnings":[]}
+00:21 +5: GH39-AC33: Ctrl-C stops the import after the request that runs, with exit code 130, and the same command goes on
+after Ctrl-C: exit 130
+GoodLinks import stopped before the end.
+  read:           250
+  new:            0
+  already stored: 248
+  skipped:        2 (not-http 2, invalid 0, refused 0)
+  suspect dates:  0
+The import stopped on a signal. The checkpoint is correct. Run the same command to go on.
+00:23 +6: GH39-AC39: no URL, title, tag, or token is in the output of any run, or in a file that stays
+00:24 +7: (tearDownAll)
+00:24 +7: All tests passed!
+exit 0

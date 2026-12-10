@@ -1,0 +1,160 @@
+import 'goodlinks_cli.dart';
+
+/// Where the import is in the GoodLinks library.
+///
+/// After a normal page it is the saved time [at] of the last link and the
+/// [ids] read at that second: the next request asks for links after
+/// [at] minus one second, and the pager drops [ids] (GH39-AC3, GH39-AC4).
+/// After a full read of one second it is [exclusive]: every link of [at]
+/// is read, so the next request asks for links after [at] (GH39-AC7).
+final class ImportCursor {
+  const ImportCursor({this.at, this.ids = const {}, this.exclusive = false});
+
+  /// The start of the library.
+  static const start = ImportCursor();
+
+  final DateTime? at;
+  final Set<String> ids;
+  final bool exclusive;
+}
+
+/// What one step of the pager read.
+final class PagerStep {
+  const PagerStep({required this.cursor, required this.hasMore, this.warning});
+
+  /// The cursor after this step.
+  final ImportCursor cursor;
+  final bool hasMore;
+
+  /// A note for the person, with no value from the library but a time and
+  /// a count (GH39-AC9).
+  final String? warning;
+}
+
+/// Reads a GoodLinks library oldest first, by date and not by offset: a
+/// deep offset times out in GoodLinks 4.1.2.
+final class GoodLinksPager {
+  GoodLinksPager(this._cli, {this.pageSize = 250, this.secondPasses = 3}) {
+    RangeError.checkValueInInterval(pageSize, 1, 1000, 'pageSize');
+  }
+
+  final GoodLinksCli _cli;
+  final int pageSize;
+
+  /// How many times a second is read when its order changes (GH39-AC9).
+  final int secondPasses;
+
+  static const _second = Duration(seconds: 1);
+
+  /// Reads the next step after [cursor] and gives its new links to
+  /// [onLinks], in one call or, for a second with more links than a page,
+  /// in one call for each request. A link comes one time.
+  Future<PagerStep> next(
+    ImportCursor cursor,
+    Future<void> Function(List<GoodLinksLink> links) onLinks,
+  ) async {
+    final at = cursor.at;
+    final page = await _cli.search(
+      GoodLinksQuery(
+        limit: pageSize,
+        addedAfter: at == null
+            ? null
+            : (cursor.exclusive ? at : at.subtract(_second)),
+      ),
+    );
+    if (page.links.isEmpty) {
+      return PagerStep(cursor: cursor, hasMore: false);
+    }
+    final last = page.links.last.addedAt;
+    if (cursor.exclusive && at != null && !last.isAfter(at)) {
+      // The import asked for links after `at`. A loop would follow.
+      throw const GoodLinksException(
+        'goodlinks gave links of a second again after a request for later '
+        'links',
+        tries: 1,
+        firstRequest: false,
+      );
+    }
+    final oneSecond = page.links.every((link) => link.addedAt == last);
+    if (oneSecond && page.hasMore) return _readSecond(last, cursor, onLinks);
+
+    final fresh = [
+      for (final link in page.links)
+        if (!cursor.ids.contains(link.id)) link,
+    ];
+    if (fresh.isNotEmpty) await onLinks(fresh);
+    return PagerStep(
+      cursor: ImportCursor(
+        at: last,
+        ids: {
+          // A page that ends in the second where it started keeps the IDs
+          // of the pages before.
+          if (at == last) ...cursor.ids,
+          for (final link in page.links)
+            if (link.addedAt == last) link.id,
+        },
+      ),
+      hasMore: page.hasMore,
+    );
+  }
+
+  /// Reads every link of the second [at] with offsets. The order of links
+  /// with one time is not stable in GoodLinks, so a pass that gives an ID
+  /// two times can also leave a link out. Then the second is read again,
+  /// and only links that no pass gave before go to [onLinks].
+  Future<PagerStep> _readSecond(
+    DateTime at,
+    ImportCursor cursor,
+    Future<void> Function(List<GoodLinksLink> links) onLinks,
+  ) async {
+    final given = <String>{if (cursor.at == at) ...cursor.ids};
+    var repeated = false;
+    for (var pass = 1; pass <= secondPasses; pass++) {
+      repeated = false;
+      final inPass = <String>{};
+      for (var offset = 0; ; offset += pageSize) {
+        final page = await _cli.search(
+          GoodLinksQuery(
+            limit: pageSize,
+            addedAfter: at.subtract(_second),
+            addedBefore: at.add(_second),
+            offset: offset,
+          ),
+        );
+        final fresh = <GoodLinksLink>[];
+        var newInPass = 0;
+        for (final link in page.links) {
+          if (link.addedAt != at) continue;
+          if (inPass.add(link.id)) {
+            newInPass++;
+          } else {
+            repeated = true;
+          }
+          if (given.add(link.id)) fresh.add(link);
+        }
+        if (offset > 0 && page.links.isNotEmpty && newInPass == 0) {
+          // An offset that changes nothing would never reach the end.
+          throw const GoodLinksException(
+            'goodlinks gave the same links for another --offset',
+            tries: 1,
+            firstRequest: false,
+          );
+        }
+        if (fresh.isNotEmpty) await onLinks(fresh);
+        if (!page.hasMore || page.links.isEmpty) break;
+      }
+      if (!repeated) break;
+    }
+    return PagerStep(
+      cursor: ImportCursor(at: at, exclusive: true),
+      // The next request tells: it is empty at the end of the library.
+      hasMore: true,
+      warning: repeated
+          ? 'The order of the links saved at ${goodLinksTime(at)} changed '
+                'in each of $secondPasses reads. The import read '
+                '${given.length} different links of that second, and one '
+                'can be missing.'
+          : null,
+    );
+  }
+}

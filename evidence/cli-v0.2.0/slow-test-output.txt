@@ -1,0 +1,3 @@
+$ cd packages/atode_cli && dart test --run-skipped --tags slow test/import/goodlinks/goodlinks_import_test.dart
+read 150000, new 149945, skipped 55, pages 596, server calls 1809, 4 s, max RSS 302 MB (grew 55 MB; the synthetic library is in this process too)
+00:04 +1: All tests passed!

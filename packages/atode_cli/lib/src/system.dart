@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'atode_service.dart';
 import 'cli/cli_io.dart';
+import 'import/goodlinks/goodlinks_cli.dart' show GoodLinksOutput;
 import 'store/file_storage_area.dart';
 import 'store/profile.dart';
 import 'vault/token_vault.dart';
@@ -28,6 +31,7 @@ AtodeService openProfileService(
   return AtodeService(
     profile: profile.name,
     area: FileStorageArea(profile.folder),
+    folder: profile.folder,
     vault: EnvironmentVault(
       variables,
       vault ?? _vaultOrNone(Platform.operatingSystem),
@@ -72,7 +76,59 @@ CliIo systemIo() => CliIo(
   readSecret: _readSecret,
   environment: Platform.environment,
   openUrl: _openUrl,
+  readLine: _readLine,
+  runProgram: runProgram,
+  fileExists: (path) => File(path).existsSync(),
+  operatingSystem: Platform.operatingSystem,
+  watchInterrupts: () => ProcessSignal.sigint.watch().map((_) {}),
 );
+
+Future<String?> _readLine(String prompt) async {
+  stderr.write(prompt);
+  return stdin.readLineSync(encoding: utf8);
+}
+
+/// Starts [executable] with [arguments] as a list, with no shell, and
+/// returns its output. It kills the process and throws [TimeoutException]
+/// when the process does not end in [timeout].
+Future<GoodLinksOutput> runProgram(
+  String executable,
+  List<String> arguments,
+  Duration timeout,
+) async {
+  final process = await Process.start(executable, arguments);
+  // Nothing is sent, and a program that waits for input must not hang.
+  unawaited(process.stdin.close().catchError((Object _) {}));
+  // Bytes are collected at once, so a full pipe never blocks the program,
+  // and they are decoded only after the exit, so text that is not UTF-8
+  // is an answer that cannot be read and not an error with no handler.
+  Future<List<int>> collect(Stream<List<int>> stream) => stream
+      .fold(BytesBuilder(copy: false), (builder, chunk) => builder..add(chunk))
+      .then((builder) => builder.takeBytes());
+  final out = collect(process.stdout);
+  final err = collect(process.stderr);
+  // A helper that the program started can keep a pipe open after the
+  // program ends. The wait for the rest of the output has its own limit.
+  const drain = Duration(seconds: 5);
+  Future<List<int>> rest(Future<List<int>> bytes) => bytes
+      .timeout(drain, onTimeout: () => const [])
+      .catchError((Object _) => const <int>[]);
+  final int exitCode;
+  try {
+    exitCode = await process.exitCode.timeout(timeout);
+  } on TimeoutException {
+    process.kill(ProcessSignal.sigkill);
+    await Future.wait([rest(out), rest(err)]);
+    rethrow;
+  }
+  final errors = const Utf8Decoder(allowMalformed: true)
+      .convert(await rest(err));
+  try {
+    return GoodLinksOutput(exitCode, utf8.decode(await rest(out)), errors);
+  } on FormatException {
+    return GoodLinksOutput(exitCode, '', errors);
+  }
+}
 
 /// Reads one line. At a terminal it turns the echo off, so the token does
 /// not stay on the screen, and prints [prompt] on standard error.

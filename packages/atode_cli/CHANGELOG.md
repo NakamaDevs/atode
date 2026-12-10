@@ -8,6 +8,22 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `atode import goodlinks` copies a GoodLinks library to the account, on
+  the Mac where GoodLinks runs. It reads with the `goodlinks` CLI and
+  `link search` only, so it never changes GoodLinks. It keeps the saved
+  time, the read time, the favorite state, and the tags (#39).
+- `--dry-run` reads and counts the library and sends nothing. A real
+  import shows the server and the count of the last dry run, and waits
+  for `yes`; `--yes` skips the question.
+- The import keeps a checkpoint with no link data. After a stop, a
+  failure, or Ctrl-C, the same command goes on. A second run adds no link.
+- The import stops with a clear message at the link limit of the account,
+  and goes on after the limit is raised.
+- `package:atode_cli` exports the import (`GoodLinksImport`,
+  `ImportSink`) for the desktop app.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

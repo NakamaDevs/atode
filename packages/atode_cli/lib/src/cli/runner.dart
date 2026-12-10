@@ -1,15 +1,26 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:args/args.dart';
+import 'package:atode_client/atode_client.dart' show ServerpodClientException;
 import 'package:atode_core/atode_core.dart';
 
+import '../atode_api.dart';
 import '../atode_service.dart';
+import '../import/goodlinks/goodlinks_cli.dart';
+import '../import/goodlinks/goodlinks_import.dart';
+import '../import/goodlinks/goodlinks_pager.dart';
+import '../import/goodlinks/import_checkpoint.dart';
+import '../import/goodlinks/import_sender.dart';
+import '../import/goodlinks/import_sink.dart';
 import '../sign_in/sign_in.dart';
 import '../store/profile.dart';
 import '../sync/link_sync.dart';
 import '../vault/token_vault.dart';
 import '../version.dart';
 import 'cli_io.dart';
+
+part 'import_goodlinks.dart';
 
 /// The exit codes of `atode` (GH34-AC17).
 abstract final class ExitCodes {
@@ -135,6 +146,12 @@ final _commands = <_Command>[
     '',
     'Send local changes and get the changes of other devices.',
     _none,
+  ),
+  const _Command(
+    'import',
+    'goodlinks [--dry-run] [--restart] [--yes]',
+    'Copy a GoodLinks library to the account (macOS).',
+    _importOptions,
   ),
 ];
 
@@ -438,6 +455,7 @@ final class _Run {
     'unread' => change('Marked unread', service.markUnread),
     'archive' => change('Archived', service.archive),
     'sync' => sync(),
+    'import' => importGoodLinks(),
     _ => throw StateError('No code for the command $name.'),
   };
 

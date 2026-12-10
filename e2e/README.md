@@ -38,6 +38,14 @@ removes it at the end. Only the `atode` binary reads that entry: when
 another program reads it, macOS asks for the login password, and that
 prompt blocks the run. A deployed run skips this check.
 
+The GoodLinks import check (`scenarios/gh39_goodlinks_import_test.dart`,
+GH39-AC42) compiles `atode` and the fake `goodlinks` of the CLI package,
+which serves 1,000 synthetic links. It never starts the real GoodLinks:
+each command gets `--goodlinks-bin` with the path of the fake. It starts
+its server with a link limit of 150, sees the import stop there, starts
+the server again with a higher limit, and sees the import go on. A
+deployed run skips this check.
+
 The M10 web app check (`scenarios/m10_web_app_test.dart`) uses the same stub.
 It needs `mise run web:build` first; `mise run e2e` does that. In Chrome it
 signs in, sees a saved link, adds a device, copies its token, rotates and

@@ -1,4 +1,5 @@
 import 'package:atode_client/atode_client.dart';
+import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 /// One connection to an Atode server, with the credentials of one profile.
@@ -13,6 +14,15 @@ abstract interface class AtodeApi {
   /// Throws `ServerpodClientException` with status 401 when the server
   /// refuses them.
   Future<void> check();
+
+  /// Saves at most 100 [links] with the `save` call, and returns for each
+  /// one, in order, whether the server stored it as a new link. The server
+  /// does not change a link that the account already holds.
+  ///
+  /// This call has no pacing and no retry: the import has its own. Throws
+  /// what the Serverpod client throws: `InvalidSaveRequest`,
+  /// `LinkQuotaExceeded`, or `ServerpodClientException`.
+  Future<List<bool>> saveLinks(List<Link> links);
 
   /// Releases the connection.
   void close();
@@ -46,6 +56,14 @@ final class _ServerpodApi implements AtodeApi {
 
   @override
   Future<void> check() => _client.link.list(null, 1);
+
+  @override
+  Future<List<bool>> saveLinks(List<Link> links) async => [
+    for (final outcome in await _client.link.save([
+      for (final link in links) link.toData(),
+    ]))
+      outcome.created,
+  ];
 
   @override
   void close() => _client.close();

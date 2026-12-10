@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:atode_cli/atode_cli.dart';
-import 'package:atode_client/atode_client.dart' show ServerpodClientException;
+import 'package:atode_client/atode_client.dart'
+    show InvalidSaveRequest, LinkQuotaExceeded, ServerpodClientException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
@@ -54,6 +57,39 @@ final class _FakeApi implements AtodeApi {
   Future<void> check() async => _harness.gate(_token);
 
   @override
+  Future<List<bool>> saveLinks(List<Link> links) async {
+    _harness.saveCalls.add(links.length);
+    _harness.gate(_token);
+    if (_harness.saveFailures.isNotEmpty) {
+      throw _harness.saveFailures.removeAt(0);
+    }
+    if (links.any((link) => _harness.refusedUrls.contains(link.url))) {
+      throw InvalidSaveRequest(message: 'Link 0: refused');
+    }
+    final states = _harness.server.states;
+    final fresh = {
+      for (final link in links)
+        if (!states.containsKey(link.normalizedUrl)) link.normalizedUrl,
+    };
+    final limit = _harness.linkLimit;
+    if (limit != null && states.length + fresh.length > limit) {
+      throw LinkQuotaExceeded(
+        message: 'text that the import must not read',
+        limit: limit,
+        liveLinks: states.length,
+      );
+    }
+    return [
+      for (final link in links)
+        () {
+          if (states.containsKey(link.normalizedUrl)) return false;
+          _harness.server.put(LinkState.created(link));
+          return true;
+        }(),
+    ];
+  }
+
+  @override
   void close() => _harness.closed++;
 }
 
@@ -94,6 +130,11 @@ final class _HarnessVault implements TokenVault {
 }
 
 final class Harness {
+  /// Call it in `setUp` or in a test: it deletes its folders at the end.
+  Harness() {
+    addTearDown(dispose);
+  }
+
   final server = FakeServer();
   final vault = MemoryVault();
   final areas = <String, FakeStorageArea>{};
@@ -115,6 +156,51 @@ final class Harness {
   /// When true, the token store throws, as a locked keyring does.
   var vaultFails = false;
 
+  /// The sizes of the `save` calls of an import.
+  final saveCalls = <int>[];
+
+  /// What the next `save` calls throw.
+  final saveFailures = <Object>[];
+
+  /// A `save` call with one of these URLs is refused.
+  final refusedUrls = <String>{};
+
+  /// The link limit of the account, or null for none.
+  int? linkLimit;
+
+  /// The name of the operating system that a command sees.
+  var operatingSystem = 'macos';
+
+  /// The files that a command finds.
+  final files = <String>{};
+
+  /// What starts when a command runs a program.
+  RunProgram? program;
+
+  /// The lines that the person types at a question.
+  final answers = <String>[];
+
+  /// The questions that a command asked.
+  final questions = <String>[];
+
+  /// Each event is one Ctrl-C.
+  final interrupts = StreamController<void>.broadcast(sync: true);
+
+  /// The folders of the profiles. [dispose] deletes them.
+  late final Directory home = Directory.systemTemp.createTempSync(
+    'atode-harness-',
+  );
+  var _hasHome = false;
+
+  Directory folder(String profile) {
+    _hasHome = true;
+    return Directory('${home.path}/$profile');
+  }
+
+  void dispose() {
+    if (_hasHome) home.deleteSync(recursive: true);
+  }
+
   FakeStorageArea area([String profile = 'default']) =>
       areas.putIfAbsent(profile, FakeStorageArea.new);
 
@@ -129,6 +215,7 @@ final class Harness {
     profile: profile,
     area: area(profile),
     vault: EnvironmentVault(environment, _HarnessVault(this)),
+    folder: folder(profile),
     open: (serverUrl, token) {
       opens.add(serverUrl);
       return _FakeApi(this, token);
@@ -152,6 +239,20 @@ final class Harness {
         environment: environment,
         openUrl: (url) async => opened.add(url),
         clock: () => now,
+        readLine: (prompt) async {
+          questions.add(prompt);
+          return answers.isEmpty ? null : answers.removeAt(0);
+        },
+        runProgram: (executable, arguments, timeout) =>
+            program!(executable, arguments, timeout),
+        fileExists: files.contains,
+        operatingSystem: operatingSystem,
+        delay: (wait) async {
+          waits.add(wait);
+          now = now.add(wait);
+        },
+        random: Random(39),
+        watchInterrupts: () => interrupts.stream,
       ),
       services: service,
     );

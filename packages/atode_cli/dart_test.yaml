@@ -5,3 +5,7 @@ tags:
   # dart test --run-skipped --tags keychain
   keychain:
     skip: "Needs a logged-in macOS session. Run with --run-skipped --tags keychain."
+  # A library of 150,000 synthetic links (GH39-AC43). Run before a release:
+  # dart test --run-skipped --tags slow
+  slow:
+    skip: "Takes minutes. Run with --run-skipped --tags slow."

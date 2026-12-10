@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Directory;
 import 'dart:math';
 
 import 'package:atode_client/atode_client.dart' show ServerpodClientException;
@@ -84,6 +85,7 @@ final class AtodeService {
     required this.profile,
     required StorageArea area,
     required this.vault,
+    this.folder,
     this.open = openServerpodApi,
     StepLock? lock,
     DateTime Function()? clock,
@@ -106,6 +108,11 @@ final class AtodeService {
   final String profile;
 
   final TokenVault vault;
+
+  /// The folder of the profile on disk, for the files that are not in the
+  /// storage area, such as the checkpoint of an import. Null when the
+  /// profile has no folder, as in a test.
+  final Directory? folder;
 
   /// Opens the connection to the server.
   final OpenApi open;
@@ -161,6 +168,29 @@ final class AtodeService {
     final token = await vault.read(profile);
     if (token == null || token.isEmpty) return null;
     return (serverUrl: serverUrl, token: token);
+  }
+
+  /// Opens a connection with the credentials of the profile, for work that
+  /// talks to the server directly, such as an import. The caller closes
+  /// [AtodeApi].
+  ///
+  /// `credential` is a short mark of the token: the first 8 hexadecimal
+  /// characters of its SHA-256. It tells two tokens apart in a file, and
+  /// the token cannot be made from it.
+  ///
+  /// Throws [NotSignedInException].
+  Future<({String serverUrl, String credential, AtodeApi api})>
+  openApi() async {
+    final session = await _session();
+    if (session == null) throw const NotSignedInException();
+    return (
+      serverUrl: session.serverUrl,
+      credential: sha256
+          .convert(utf8.encode(session.token))
+          .toString()
+          .substring(0, 8),
+      api: open(session.serverUrl, session.token),
+    );
   }
 
   /// Asks the server if it accepts the token, and returns the server URL.

@@ -1,11 +1,12 @@
 # GH-39 spec: `atode import goodlinks`
 
 Issue: [#39](https://github.com/NakamaDevs/atode/issues/39).
-Milestone: `CLI v1`. Release: the `cli-v` release that follows `cli-v0.1.0`
-(#34), or `cli-v0.1.0` itself if this lands first.
+Milestone: `CLI v1`. Release: `cli-v0.2.0`.
 
-Status: draft for the owner. Code follows after #34 lands and the owner
-answers the open questions.
+Status: built, and in `cli-v0.2.0`. The owner answered the open questions
+on 2026-12-09 (see [Owner decisions](#owner-decisions)). The dry run and
+the real import on the owner's library (GH39-AC44, GH39-AC45) are owner
+steps and are not done.
 
 Sources: the research note
 [`docs/research/2026-12-08-goodlinks-export.md`](../research/2026-12-08-goodlinks-export.md)
@@ -52,13 +53,57 @@ Non-goals:
 - A progress screen in the desktop app or in Alfred.
 - A sync back to GoodLinks. The importer never writes to GoodLinks.
 
+## Owner decisions
+
+The owner answered on 2026-12-09: "all recommended".
+
+1. Import now with the v1 fields. A later pass reads GoodLinks again for
+   new fields (#41).
+2. A link that Atode already holds stays as it is, and the summary counts
+   it as "already stored".
+3. Before the first write, the command shows where it writes and the
+   number of links, and waits for `yes` (GH39-AC46). The real import on
+   production also waits until #40 is deployed with a limit above the
+   library size. That second part is a rule for the person who runs the
+   import: a token cannot read the limit of its account.
+
+## What the build changed
+
+- **The account has no name for a token.** The `account` endpoint of the
+  server takes only the cookie of the web app (found in #34). So the
+  command shows the server URL and the profile, not a GitHub login, and
+  the checkpoint keeps a short mark of the token in place of an account
+  id: the first 8 hexadecimal characters of its SHA-256. A rotated token
+  therefore needs `--restart`, which is safe.
+- **The option names are confirmed** from `goodlinks link search --help`
+  of GoodLinks 4.1.2 on 2026-12-09: `--sort oldest-saved`, `--limit`
+  (1 to 1,000), `--offset`, `--added-after`, and `--added-before` (ISO
+  8601). The help names no output option, so JSON is the output.
+- **The JSON shape is not confirmed again.** One read-only request on
+  2026-12-09 got "Unable to reach the GoodLinks API", and the builder
+  changed no GoodLinks setting. The parser follows the shape in the note.
+- **A second with more links than a page is not held in memory.** Each
+  request of the same-second read sends its links, and the importer keeps
+  the IDs of that second to send each link one time.
+
+- **The pager stops when GoodLinks does not go forward.** If a request
+  for links after `T` gives links of `T` again, or if another `--offset`
+  gives the same links, the import stops with exit code 3. A loop would
+  follow, and the real same-second query is not tested.
+- **Ctrl-C ends a wait.** A wait for GoodLinks or for the server ends at
+  once on Ctrl-C. A `goodlinks` request that Ctrl-C ended is a stop, not a
+  failure. Before the question, Ctrl-C ends the program in the usual way.
+- **`--restart` deletes the checkpoint under the lock, after `yes`.** An
+  answer of "no" loses nothing.
+- **A mix of `429` and failures** has at most 10 tries for one batch.
+
 ## Decisions
 
 1. **Send to the server directly, not through the local queue.** #34 keeps
    a local copy and a push queue. A queue of 148,120 links adds disk use
    and a second resume state, and it adds no safety, because `save` is
-   idempotent. The importer sends each batch through `AtodeService`, and
-   the next `atode sync` pulls the links into the local copy.
+   idempotent. The importer sends each batch through `AtodeApi.saveLinks`,
+   and the next `atode sync` pulls the links into the local copy.
 2. **The batch call is behind one interface.** `ImportSink.saveBatch`
    takes at most 100 links and returns one outcome for each. Today it calls
    `link.save` (GH-38 Decision 1). If the owner selects `link.push` in
@@ -95,8 +140,9 @@ the fake, which exits with an error on any other subcommand.
 `/Applications/GoodLinks.app/Contents/MacOS/CLI/goodlinks`, and if that
 file is absent, the first `goodlinks` on `PATH`. Given no executable, or an
 operating system that is not macOS, then the command exits with code 1 and
-a message that names GoodLinks for macOS 4.1 and Settings → API. Proof:
-unit test.
+a message that names GoodLinks for macOS 4.1 and Settings → API. A path
+given with `--goodlinks-bin` is used on any system; the tests give their
+fake that way. Proof: unit test.
 
 **GH39-AC3.** Given a library of 1,000 links with different `addedAt`
 times, when the import runs, then the first request is
@@ -137,10 +183,11 @@ integration test against the local server.
 **GH39-AC9.** Given a same-second read in which one pass returns an `id`
 two times (the order of equal times is not stable), then the importer
 reads the second again from offset 0, at most 3 passes, until a pass has
-no repeated `id`. It sends each link one time. If the third pass still has
-a repeat, it goes on and prints a warning with the second and the number
-of distinct links. Proof: unit test with a fake that changes the order
-between requests.
+no repeated `id`. It sends each link one time: a later pass sends only the
+links that no pass gave before. If the third pass still has a repeat, it
+goes on and prints a warning with the second and the number of distinct
+links. Proof: unit test with a fake that changes the order between
+requests.
 
 ### Retries on the GoodLinks side
 
@@ -215,8 +262,9 @@ with a seeded random source and a fake clock.
 
 **GH39-AC20.** Given a call that fails with a network error or a `5xx`
 status, then the importer does the same as GH39-AC19 with at most 5 tries.
-Given a `401`, then it stops at once with exit code 2 and no retry. Proof:
-unit test.
+Given a `401` or a `403`, then it stops at once with exit code 2 and no
+retry. A real import also checks the token with one read call before the
+question and before the first `goodlinks` request. Proof: unit test.
 
 **GH39-AC21.** Given one import run that makes more than 10 calls, then
 the importer waits until 1 second has passed since the start of the call
@@ -241,15 +289,15 @@ would pass its link limit, then the importer stops at once, with no retry
 and no halving. It does not move the checkpoint past the last complete
 page. It exits with code 3, and with `--json` the error `code` is
 `link_quota_exceeded`. The message states the limit, the number of links
-stored in this run, and that the same command resumes after the limit is
-raised. The importer finds this error by its type, not by its text.
-Proof: unit test with a sink that throws the #40 error; integration test
-against the local server with a limit of 150, once #40 is on main.
+that this run stored (with those of the page that did not finish), and
+that the same command resumes after the limit is raised. The importer finds this error by its type, not by its text.
+Proof: unit test with a sink that throws the #40 error; local E2E against
+a server with a limit of 150.
 
 **GH39-AC25.** Given a quota stop and then a higher limit, when the same
 command runs, then it resumes from the checkpoint and finishes, and the
-server holds each link one time. Proof: integration test, once #40 is on
-main.
+server holds each link one time. Proof: local E2E, which starts the
+server again with a higher limit.
 
 ### Checkpoint and resume
 
@@ -257,9 +305,10 @@ main.
 the server accepted, the importer writes
 `<profile data folder>/import/goodlinks.json` with a write to a temporary
 file and a rename. The file has mode `0600`. It holds only: a schema
-number, the server origin, the account id, the last `addedAt`, the
-GoodLinks IDs read at that second, the counts, and the start, update, and
-end times. It holds no URL, title, tag, or token. Proof: unit test that
+number, the server URL, the mark of the token (see
+[What the build changed](#what-the-build-changed)), the last `addedAt`,
+the GoodLinks IDs read at that second, the counts, and the start, update,
+and end times. It holds no URL, title, tag, or token. Proof: unit test that
 reads the file after a run with synthetic links and searches it for each
 URL, title, and tag.
 
@@ -280,22 +329,24 @@ integration test.
 is the one from before that second, and the next run reads the full second
 again. Proof: unit test.
 
-**GH39-AC30.** Given a checkpoint for another server origin or another
-account, then the command stops with exit code 1 and names `--restart`.
+**GH39-AC30.** Given a checkpoint for another server or another token,
+then the command stops with exit code 1 and names `--restart`.
 Given `--restart`, then the importer deletes the checkpoint and reads from
 the first link. Given a checkpoint with a schema number it does not know,
 then it stops with exit code 1. Proof: unit test.
 
 **GH39-AC31.** Given a checkpoint of a run that finished, when the command
 runs again with no option, then it reads only the links added at or after
-the last `addedAt`, and reports 0 new links if GoodLinks has none. Given
+the last `addedAt`, and reports 0 new links if GoodLinks has none. The
+counts of that run start at 0. Given
 `--restart` after a full import, then it reads the full library and
 reports 0 new links. Proof: integration test for both.
 
 **GH39-AC32.** Given a second `atode import goodlinks` for the same
 profile while one runs, then the second one exits with code 1 and says
 that an import runs. A lock that a dead process left does not block a new
-run. Proof: unit test.
+run: the lock is a lock of the operating system on the file
+`import/goodlinks.lock`. Proof: unit test with a second process.
 
 **GH39-AC33.** Given Ctrl-C (SIGINT), then the importer starts no new
 request, leaves the last written checkpoint in place, prints the summary
@@ -312,12 +363,15 @@ test with a sink that fails on any call.
 links to send, skipped by reason, suspect dates, and the number of links
 whose normalized URL another link of the library already has. It marks
 the output as a dry run. It does not show "new" or "already stored".
-Proof: unit test with golden output.
+After a dry run that went on from a checkpoint, that last number covers
+only the links of the last run, and the summary says so. Proof: unit test
+with golden output.
 
 **GH39-AC36.** Given `--dry-run`, then the checkpoint is
 `import/goodlinks.dry-run.json`, a stopped dry run resumes from it, and
 the file of a real import does not change. A finished dry run deletes its
-checkpoint. Proof: unit test.
+checkpoint, and writes its counts, with no link data, to
+`import/goodlinks.dry-run-result.json` for GH39-AC46. Proof: unit test.
 
 ### Output and privacy
 
@@ -325,13 +379,24 @@ checkpoint. Proof: unit test.
 read, new, already stored, skipped by reason (`not-http`, `invalid`,
 `refused`), and suspect dates, and `read = new + already stored +
 skipped`. With `--json` it is one document with `schema: atode.cli.v1`.
-Proof: unit test with golden output and a schema check.
+A run that stops before the end prints the same summary with the counts
+of the checkpoint; with `--json` the summary is the `summary` field of
+the error document on standard error. Proof: unit test with golden output
+and a schema check.
 
 **GH39-AC38.** Given a run, then progress goes to standard error, one
 line for each page: pages read, links read, the `addedAt` date that the
 run reached, and links sent. Before the first write, one line shows the
-server and the GitHub login of the account. With `--json` or `--quiet`
-there is no progress. Proof: unit test.
+server and the profile. With `--json` or `--quiet` there is no progress.
+Proof: unit test.
+
+**GH39-AC46.** Given a real import with no `--yes`, then before the first
+`goodlinks` request the command shows the server, the profile, and the
+number of links to send from the last finished dry run for that server
+and token (or that no dry run is on record), and waits for one line. Only
+`yes` starts the import. Any other answer, or no input, exits with code 1
+and sends nothing. With `--json`, a real import needs `--yes`. A dry run
+asks nothing. Proof: unit test; local E2E.
 
 **GH39-AC39.** Given any run, with any failure, then no URL, title, tag,
 summary, or token is in standard output, standard error, the `--json`
@@ -364,9 +429,10 @@ E2E (`mise run e2e`).
 
 **GH39-AC43.** Given a synthetic library of 150,000 links with a
 same-second group of 2,100, when the import runs against a counting sink,
-then it finishes, sends each link one time, and uses less than 300 MB of
-memory. Proof: integration test with the tag `slow`, run before the
-release and not in each `verify`.
+then it finishes, sends each link one time, and adds less than 300 MB to
+the memory of the test process, which also holds the test runner and the
+synthetic library. Proof: integration test with the tag `slow`, run
+before the release and not in each `verify`.
 
 **GH39-AC44.** Given the owner's go-ahead, when the owner runs
 `atode import goodlinks --dry-run` on the real library, then it reads at
@@ -434,7 +500,7 @@ What no automatic test proves:
 ### Command
 
 ```text
-atode import goodlinks [--dry-run] [--restart] [--show-skipped]
+atode import goodlinks [--dry-run] [--restart] [--yes] [--show-skipped]
                        [--batch-size <1-100>] [--page-size <1-1000>]
                        [--goodlinks-bin <path>]
                        [--goodlinks-retries <n>] [--goodlinks-pause <s>]
@@ -465,7 +531,7 @@ lib/src/import/goodlinks/
   import_sender.dart       batches, backoff, pacing, halving, quota
   import_checkpoint.dart   read, write, lock
   goodlinks_import.dart    the loop; counts; the summary
-lib/src/commands/import_goodlinks_command.dart
+lib/src/cli/import_goodlinks.dart   the command: options, question, output
 ```
 
 `GoodLinksImport` takes its process runner, sink, clock, random source,
@@ -541,8 +607,8 @@ that would pass the limit, stores nothing from it, and throws the typed
 exception `LinkQuotaExceeded` with `message`, `limit`, and `liveLinks`
 (the count before the call), with status 400 (GH40-AC13). The importer
 catches that type and shows `limit` and `liveLinks` from its fields. It
-does not read the message text. AC24 and AC25 get their integration tests
-when #40 is on main. Until #40 ships, the server has no limit.
+does not read the message text. #40 is on main, and the local E2E proves
+AC24 and AC25 against a real server.
 
 A call that adds no new link is never refused (GH-40 Decision 3). So a
 run over a library that is already stored finishes also when the account
