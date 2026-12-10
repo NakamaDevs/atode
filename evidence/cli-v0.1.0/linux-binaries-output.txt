@@ -1,0 +1,24 @@
+Atode CLI Linux binaries from mise run cli:build
+date:   2026-12-10T01:50:01Z
+commit: 6519254395bfbd4337e2a6dfe6b05b07e77e7150
+host:   macOS arm64; linux/amd64 runs under emulation
+
+SHA256SUMS:
+555fd06c5eeb4d65811646efca5969303bb4d173e2dcdd2e2b1c65a82d07de38  atode-cli-0.1.0-linux-arm64.tar.gz
+36f5f18493b4a6eb9de7e80e7eeb4c5cd99d52c7646119c4248049db2c14f29c  atode-cli-0.1.0-linux-x64.tar.gz
+
+linux/amd64 (debian:trixie-slim):
+x86_64
+atode 0.1.0
+{"schema":"atode.cli.v1","version":"0.1.0"}
+list exit 0
+Not signed in. Run "atode login".
+sync exit 2
+
+linux/arm64 (debian@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab):
+aarch64
+atode 0.1.0
+{"schema":"atode.cli.v1","version":"0.1.0"}
+list exit 0
+Not signed in. Run "atode login".
+sync exit 2
