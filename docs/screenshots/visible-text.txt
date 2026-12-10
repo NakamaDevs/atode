@@ -13,7 +13,7 @@ No links saved yet.
 
 Atode
 
-Synced at 14:43.
+Synced at 21:42.
 
 Night trains across Europe: a route map
 travel.example.net
@@ -50,7 +50,7 @@ Delete
 
 Atode
 
-Sync waits: too many requests. Next try at 14:43.
+Sync waits: too many requests. Next try at 21:42.
 
 Why the sky is dark at night
 science.example.net
@@ -213,7 +213,7 @@ Devices
 Migrated clientAdded 2026-12-09 · last used 2026-12-09
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used neverrevoked
+Old phoneAdded 2026-12-09 · last used never · revoked
 New device
 Add device
 Saved links
@@ -252,7 +252,7 @@ Devices
 Migrated clientAdded 2026-12-09 · last used 2026-12-09
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used neverrevoked
+Old phoneAdded 2026-12-09 · last used never · revoked
 New device
 Add device
 Saved links
@@ -298,7 +298,7 @@ Devices
 Migrated clientAdded 2026-12-09 · last used 2026-12-09
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used neverrevoked
+Old phoneAdded 2026-12-09 · last used never · revoked
 Work laptopAdded 2026-12-09 · last used never
 Rotate token
 Revoke
@@ -347,7 +347,7 @@ Devices
 Migrated clientAdded 2026-12-09 · last used 2026-12-09
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used neverrevoked
+Old phoneAdded 2026-12-09 · last used never · revoked
 Work laptopAdded 2026-12-09 · last used never
 Rotate token
 Revoke
@@ -389,7 +389,7 @@ Devices
 Migrated clientAdded 2026-12-09 · last used 2026-12-09
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used neverrevoked
+Old phoneAdded 2026-12-09 · last used never · revoked
 Work laptopAdded 2026-12-09 · last used never
 This device stops syncing at once.
 Revoke now
@@ -435,7 +435,7 @@ Devices
 Migrated clientAdded 2026-12-09 · last used 2026-12-09
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used neverrevoked
+Old phoneAdded 2026-12-09 · last used never · revoked
 Work laptopAdded 2026-12-09 · last used never
 Rotate token
 Revoke

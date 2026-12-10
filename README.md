@@ -9,26 +9,26 @@ You capture a link, and you read it later on any device.
 ## Screenshots
 
 <!-- generated:screenshots:start -->
-These images show the Chrome extension 0.5.0 and the web app
-0.1.1, with the server 0.6.1. A script makes them from synthetic data:
+These images show the Chrome extension 0.6.1 and the web app
+0.1.2, with the server 0.7.0. A script makes them from synthetic data:
 the account, the links, and the token are not real.
 [The gallery](docs/screenshots/README.md) has every screen and state.
 
 ![The popup of the Chrome extension, with saved links](docs/screenshots/extension-popup-links.png)
 
-The popup of the Chrome extension, with saved links. Chrome extension 0.5.0.
+The popup of the Chrome extension, with saved links. Chrome extension 0.6.1.
 
 ![The options page of the Chrome extension, connected to a server](docs/screenshots/extension-options-connected.png)
 
-The options page of the Chrome extension, connected to a server. Chrome extension 0.5.0.
+The options page of the Chrome extension, connected to a server. Chrome extension 0.6.1.
 
 ![The web app, with the devices and the saved links of an account](docs/screenshots/web-signed-in-light.png)
 
-The web app, with the devices and the saved links of an account. Web app 0.1.1.
+The web app, with the devices and the saved links of an account. Web app 0.1.2.
 
 ![The web app in the dark color scheme, with the token of a new device (a placeholder)](docs/screenshots/web-add-device-dark.png)
 
-The web app in the dark color scheme, with the token of a new device (a placeholder). Web app 0.1.1.
+The web app in the dark color scheme, with the token of a new device (a placeholder). Web app 0.1.2.
 <!-- generated:screenshots:end -->
 
 ## Architecture

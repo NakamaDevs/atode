@@ -12,11 +12,11 @@ placeholder. `visible-text.txt` records the text of each image, and
 `mise run verify` scans it.
 
 <!-- made-from:start -->
-Made on 2026-12-09 from commit `d89e8a9`:
+Made on 2026-12-10 from commit `002ce47`:
 
-- Chrome extension 0.5.0
-- Web app 0.1.1
-- Server 0.6.1
+- Chrome extension 0.6.1
+- Web app 0.1.2
+- Server 0.7.0
 - Chrome/158.0.8127.108
 <!-- made-from:end -->
 
