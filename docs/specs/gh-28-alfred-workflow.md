@@ -6,7 +6,9 @@ Milestone: `Alfred workflow v1`. Release: `alfred-v0.1.0`, with
 
 The research facts were read on 2026-12-08. The build is of 2026-12-10.
 
-Status: built and tested without Alfred. No agent ran the workflow in
+Status: [`alfred-v0.1.0`](https://github.com/NakamaDevs/atode/releases/tag/alfred-v0.1.0)
+and [`cli-v0.4.0`](https://github.com/NakamaDevs/atode/releases/tag/cli-v0.4.0)
+are released (2026-12-10). Built and tested without Alfred. No agent ran the workflow in
 Alfred: that is an owner step (see [Owner steps](#owner-steps)). So
 GH28-AC7, GH28-AC11, and the Alfred side of GH28-AC8 and GH28-AC9 are not
 checked.
@@ -76,6 +78,12 @@ The owner answered on 2026-12-09: "all recommended".
   the save, the tab JSON, and the sync rule stay in Dart.
 - **The commands are `atode alfred search`, `atode alfred save`, and
   `atode alfred sync`,** in `cli-v0.4.0`.
+- **The background sync is one detached process.** The first release run
+  found that under dash, the `/bin/sh` of Linux, the sync held the output
+  of the script open, and the caller waited. The script now starts the CLI
+  directly in a background subshell, and the test runs under `sh`, `bash`,
+  and `dash`. macOS has bash as `/bin/sh`, and Alfred runs the script with
+  `/bin/bash`.
 - **The release name is `alfred-v0.1.0`,** the component `alfred` in
   `releases.toml`. The version is in `apps/alfred_workflow/workflow.json`,
   because the release script reads JSON, and in `info.plist`.
