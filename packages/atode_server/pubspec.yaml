@@ -1,7 +1,7 @@
 name: atode_server
 description: The Atode Serverpod server. It stores links in Postgres.
 # The server release is server-v<version> (M7). scripts/deploy.sh reads it.
-version: 0.6.1
+version: 0.7.0
 publish_to: none
 resolution: workspace
 
