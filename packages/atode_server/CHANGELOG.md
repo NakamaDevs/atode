@@ -20,6 +20,9 @@ under the new version. See `docs/releasing.md`.
   in that list stops the server at start. Admin routes under `/admin/api/`
   answer 401 without an admin session. Until the owner writes
   `shared/github-admin-oauth.env`, the admin sign-in answers 503.
+- Admin sessions have their own scope in the session table, so a public
+  `atode_session` value never opens the admin site, and an admin session
+  never opens the public app (#13).
 - Admin JSON routes: `GET /admin/api/me`, `GET /admin/api/accounts` (login,
   created time, live links, live clients; pages of 500 with a cursor),
   `GET /admin/api/accounts/<id>/clients` (no token, hash, or link), and

@@ -31,10 +31,12 @@ final class GitHubSignInConfig {
   final Uri webBase;
   final Uri apiBase;
 
-  /// The GitHub user ids that may create an account.
+  /// The GitHub user ids that may create an account. For the admin
+  /// sign-in (#13), the admin list: ids that may get an admin session.
   final Set<int> allowedIds;
 
-  /// The server's public origin, such as `https://atode-hdd.exe.xyz`.
+  /// The origin of the sign-in: the server's public origin, such as
+  /// `https://atode.nakamadevs.com`, or the admin origin (#13).
   final Uri publicOrigin;
 
   bool get configured =>
@@ -176,6 +178,7 @@ Middleware gitHubSignIn(
   AccountChooser chooseAccount = publicAccount,
   String refused = '/?signin=not-invited',
   Uri Function()? origin,
+  String sessionScope = '',
 }) {
   final source = random ?? Random.secure();
   final log = warn ?? (message) => stderr.writeln('WARNING $message');
@@ -188,6 +191,7 @@ Middleware gitHubSignIn(
         request,
         cookies.session,
         (origin ?? () => publicOrigin(pod))(),
+        sessionScope,
       );
     }
     if (path != '/auth/github/start' && path != '/auth/github/callback') {
@@ -216,6 +220,7 @@ Middleware gitHubSignIn(
       cookies,
       chooseAccount,
       refused,
+      sessionScope,
     );
   };
 }
@@ -264,6 +269,7 @@ Future<Response> _callback(
   SignInCookies cookies,
   AccountChooser chooseAccount,
   String refusedLocation,
+  String sessionScope,
 ) async {
   final clearOauth = _cookie(
     cookies.oauth,
@@ -324,7 +330,11 @@ Future<Response> _callback(
   try {
     final accountId = await chooseAccount(session, config, user);
     if (accountId == null) return redirect(refusedLocation);
-    final value = await WebSessions(session, random: random).create(accountId);
+    final value = await WebSessions(
+      session,
+      random: random,
+      scope: sessionScope,
+    ).create(accountId);
     return redirect('/', [
       _cookie(
         cookies.session,
@@ -438,6 +448,7 @@ Future<Response> _signOut(
   Request request,
   String cookieName,
   Uri expectedOrigin,
+  String sessionScope,
 ) async {
   if (request.method != Method.post) {
     return Response(HttpStatus.methodNotAllowed, headers: _noStore(const []));
@@ -457,7 +468,7 @@ Future<Response> _signOut(
   if (value != null && value.isNotEmpty) {
     final session = await pod.createSession(enableLogging: false);
     try {
-      await WebSessions(session).delete(value);
+      await WebSessions(session, scope: sessionScope).delete(value);
     } finally {
       await session.close();
     }

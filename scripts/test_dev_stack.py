@@ -197,6 +197,15 @@ class AppHostTest(unittest.TestCase):
         self.assertIn('OTLP_HTTP_VARIABLE = "ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL"', source)
         self.assertIn('{OTLP_HTTP_VARIABLE: f"https://localhost:{free_port()}"}', source)
 
+    def test_gh13_the_admin_port_is_free_for_each_stack(self) -> None:
+        # Development mode names 8191; two stacks must not share it (GH35-AC5).
+        self.assertIn(
+            ".withHttpEndpoint({ name: 'admin', env: 'SERVERPOD_WEB_SERVER_PORT', isProxied: false })",
+            self.apphost,
+        )
+        self.assertIn("server.getEndpoint('admin')", self.apphost)
+        self.assertIn("'SERVERPOD_WEB_SERVER_PUBLIC_PORT'", self.apphost)
+
     def test_gh35_the_apphost_holds_no_token(self) -> None:
         self.assertIn("required('ATODE_DEV_API_TOKEN'", self.apphost)
         self.assertNotRegex(self.apphost, r"['\"][A-Za-z0-9_-]{40,}['\"](?<!73')")
@@ -266,6 +275,16 @@ class DescribeTest(unittest.TestCase):
         self.assertEqual(summary["postgres"]["port"], 59314)
         self.assertNotIn("secret-token", json.dumps(summary))
         self.assertEqual(dev_stack.stack_problems(summary), [])
+
+    def test_gh13_summarize_takes_the_api_url_not_the_admin_url(self) -> None:
+        resources = json.loads(json.dumps(self.RESOURCES))
+        resources[3]["urls"] = [
+            {"name": "admin", "url": "http://localhost:30660"},
+            {"name": "http", "url": "http://localhost:30659"},
+        ]
+        summary = dev_stack.summarize(resources)
+        self.assertEqual(summary["server"]["url"], "http://localhost:30659")
+        self.assertEqual(summary["server"]["port"], 30659)
 
     def test_gh35_ac2_stack_problems_names_each_bad_resource(self) -> None:
         resources = json.loads(json.dumps(self.RESOURCES))

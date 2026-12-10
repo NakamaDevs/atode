@@ -202,4 +202,36 @@ void main() {
       });
     },
   );
+
+  group(
+    'GH13 admin port, deployed',
+    skip: deployedRun ? false : 'needs the deployed server',
+    () {
+      test('GH13-AC4: with no exe.dev login, a browser gets the exe.dev '
+          'login, not the admin app', () async {
+        final host =
+            Platform.environment['ATODE_E2E_SSH_HOST'] ?? 'atode-hdd.exe.xyz';
+        final browser = await puppeteer.launch(
+          executablePath: ExtensionHarness.chromePath(),
+          headless: true,
+          defaultViewport: const DeviceViewport(width: 1000, height: 800),
+        );
+        addTearDown(browser.close);
+        final context = await browser.createIncognitoBrowserContext();
+        final page = await context.newPage();
+        await page.goto('https://$host:8090/', wait: Until.networkIdle);
+        final html = await page.content ?? '';
+        expect(html, isNot(contains('Atode admin')));
+        expect(await page.$$('[data-test="sign-in"]'), isEmpty);
+        expect(await page.$$('[data-test="accounts"]'), isEmpty);
+        // The final address goes to the evidence; the screenshot shows the
+        // exe.dev login page for review.
+        final landed = Uri.parse(page.url!).replace(query: '');
+        print('GH13-AC4 landed on $landed');
+        Directory(evidence).createSync(recursive: true);
+        File(p.join(evidence, 'gh13-exe-login.png'))
+            .writeAsBytesSync(await page.screenshot(fullPage: true));
+      });
+    },
+  );
 }

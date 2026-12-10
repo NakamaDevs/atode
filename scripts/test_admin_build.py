@@ -17,7 +17,7 @@ class AdminBuildTest(test_web_build.WebBuildTest):
     app = "admin"
     out_variable = "ATODE_ADMIN_OUT"
 
-    def test_GH13_compiles_the_admin_app(self) -> None:
+    def test_GH13_AC18_compiles_the_admin_app(self) -> None:
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("apps/admin/web/main.dart", self.log.read_text())

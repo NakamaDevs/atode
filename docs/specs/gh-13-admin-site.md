@@ -142,8 +142,9 @@ port. Proof: unit test of `scripts/smoke.sh` with a fake `ssh`.
 
 **GH13-AC3.** Given no exe.dev login, when curl requests
 `https://atode-hdd.exe.xyz:8090/` with `Accept: */*`, then the answer is 401
-with `WWW-Authenticate: Basic realm="exe.dev"`, and the server logs no
-request. Proof: deployed smoke check.
+with `WWW-Authenticate: Basic realm="exe.dev"`. Proof: deployed smoke check.
+The smoke check does not read the server log, so it does not prove that the
+request never reached the server.
 
 **GH13-AC4.** Given no exe.dev login, when a browser opens the admin URL,
 then it lands on the exe.dev login page. Proof: deployed E2E in headless
@@ -154,7 +155,8 @@ Chrome, with a screenshot.
 **GH13-AC5.** Given `ATODE_ADMIN_GITHUB_IDS` with ids separated by commas,
 when the server starts, then it reads them. Given a value that is not a list
 of positive integers, then the server stops with a message that names the
-variable. Given no value, then it starts and every admin route answers 403.
+variable. Given no value, then it starts, nobody can get an admin session,
+and an admin session from before answers 403.
 Proof: server unit test, and an integration test that starts the server.
 
 **GH13-AC6.** Given a request to an admin route with no `atode_admin_session`

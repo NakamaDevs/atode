@@ -245,6 +245,9 @@ logins, because someone else can take a login after a rename.
   "Migrated client" of the owner's account.
 - `ATODE_ALLOWED_GITHUB_IDS`: the allowlist, ids separated by commas.
 
+It can also hold `ATODE_ADMIN_GITHUB_IDS`, the admin list (see
+[Admin site](#admin-site)).
+
 To find an id, run `gh api users/<login> --jq .id`. To change the allowlist,
 edit the file on the VM, then recreate the server container:
 
@@ -319,7 +322,8 @@ client id. The admin site never shows a token, a hash, or a link.
 and rolls back with the server.
 
 A bad entry in `ATODE_ADMIN_GITHUB_IDS` stops the server at start, and the
-message names the variable. With no value, every admin route answers 403.
+message names the variable. With no value, nobody can sign in to the admin
+site, and an admin session from before gets 403.
 
 ### Owner step: the Atode Admin OAuth App
 

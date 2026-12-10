@@ -10,12 +10,22 @@ import '../generated/protocol.dart';
 const sessionLifetime = Duration(days: 7);
 
 /// Web app sessions. Only the SHA-256 of the cookie value is stored (M8).
+///
+/// A [scope] keeps two kinds of session apart in one table. The admin site
+/// (#13) uses `admin`: its rows hold the hash of `admin:<value>`, so a
+/// public session value never opens the admin site, and the reverse
+/// (GH13-AC6). The public web app has the empty scope, whose hash is the
+/// plain value's, as before.
 class WebSessions {
-  WebSessions(this._session, {Random? random})
+  WebSessions(this._session, {Random? random, this.scope = ''})
     : _random = random ?? Random.secure();
 
   final Session _session;
   final Random _random;
+  final String scope;
+
+  String _hash(String value) =>
+      hashToken(scope.isEmpty ? value : '$scope:$value');
 
   /// Starts a session for [accountId] and returns the cookie value: 32
   /// random bytes as 43 base64url characters.
@@ -33,7 +43,7 @@ class WebSessions {
     await WebSessionRow.db.insertRow(
       _session,
       WebSessionRow(
-        sessionHash: hashToken(value),
+        sessionHash: _hash(value),
         accountId: accountId,
         createdAt: start,
         expiresAt: start.add(sessionLifetime),
@@ -47,7 +57,7 @@ class WebSessions {
   Future<WebSessionRow?> find(String value, {DateTime? now}) async {
     final row = await WebSessionRow.db.findFirstRow(
       _session,
-      where: (t) => t.sessionHash.equals(hashToken(value)),
+      where: (t) => t.sessionHash.equals(_hash(value)),
     );
     if (row == null) return null;
     if (!row.expiresAt.isAfter(now ?? DateTime.now().toUtc())) return null;
@@ -58,7 +68,7 @@ class WebSessions {
   Future<void> delete(String value) async {
     await WebSessionRow.db.deleteWhere(
       _session,
-      where: (t) => t.sessionHash.equals(hashToken(value)),
+      where: (t) => t.sessionHash.equals(_hash(value)),
     );
   }
 }

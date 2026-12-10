@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:atode_server/server.dart';
 import 'package:atode_server/src/accounts/accounts.dart';
+import 'package:atode_server/src/accounts/web_sessions.dart';
 import 'package:atode_server/src/admin/admin_server.dart';
 import 'package:atode_server/src/auth/github_sign_in.dart';
 import 'package:serverpod/serverpod.dart' show Serverpod;
@@ -207,6 +208,52 @@ void main() {
       expect(unknown.status, HttpStatus.unauthorized);
     },
   );
+
+  /// Runs the public sign-in for [id] and returns its atode_session value.
+  Future<String> publicSignIn(int id, String login) async {
+    github
+      ..userId = id
+      ..login = login;
+    final start = await send('GET', serverUri(pod, '/auth/github/start'));
+    final oauth = cookie(start, oauthCookie)!;
+    final authorize = start.location!;
+    github
+      ..expectedChallenge = authorize.queryParameters['code_challenge']
+      ..expectedRedirectUri = authorize.queryParameters['redirect_uri'];
+    final state = authorize.queryParameters['state']!;
+    final reply = await send(
+      'GET',
+      serverUri(pod, '/auth/github/callback?code=${github.code}&state=$state'),
+      cookies: [Cookie(oauth.name, oauth.value)],
+    );
+    return cookie(reply, sessionCookie)!.value;
+  }
+
+  test('GH13-AC6: a real public session does not open the admin port, and '
+      'an admin session does not open the public app', () async {
+    await makeAccount(adminId, 'grace');
+    final public = await publicSignIn(adminId, 'grace');
+    final reply = await send(
+      'GET',
+      admin('/admin/api/accounts'),
+      cookies: [Cookie(adminSessionCookie, public)],
+    );
+    expect(reply.status, HttpStatus.unauthorized);
+
+    final signedIn = await signIn(adminId, 'grace');
+    final adminValue = cookie(signedIn, adminSessionCookie)!.value;
+    final session = await pod.createSession();
+    try {
+      expect(await WebSessions(session).find(adminValue), isNull);
+      expect(await WebSessions(session).find(public), isNotNull);
+      expect(
+        await WebSessions(session, scope: adminSessionScope).find(adminValue),
+        isNotNull,
+      );
+    } finally {
+      await session.close();
+    }
+  });
 
   test(
     'GH13-AC22: the public port has no admin sign-in or admin route',

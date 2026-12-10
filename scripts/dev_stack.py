@@ -199,7 +199,11 @@ def summarize(resources: list[dict]) -> dict[str, dict]:
     """State, health, URL, port, and pid for each resource, with no secret."""
     summary: dict[str, dict] = {}
     for resource in resources:
-        urls = [u.get("url", "") for u in resource.get("urls") or []]
+        # The server also has the `admin` endpoint (#13); the `http` one is
+        # the API and the web app.
+        entries = resource.get("urls") or []
+        named = [u.get("url", "") for u in entries if u.get("name") == "http"]
+        urls = named or [u.get("url", "") for u in entries]
         url = urls[0] if urls else None
         port = None
         if url:

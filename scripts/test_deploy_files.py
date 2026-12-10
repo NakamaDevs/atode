@@ -95,7 +95,7 @@ class DockerfileTest(unittest.TestCase):
         self.assertIn('ATODE_WEB_OUT="$context/web" scripts/web-build.sh', script)
         self.assertIn("*app/web/index.html*", script)
 
-    def test_GH13_the_image_holds_the_admin_app(self) -> None:
+    def test_GH13_AC18_the_image_holds_the_admin_app(self) -> None:
         copies = [args for instruction, args in dockerfile_instructions() if instruction == "COPY"]
         self.assertIn("--chown=0:0 admin /app/admin", copies)
         script = (ROOT / "scripts" / "server-image.sh").read_text(encoding="utf-8")

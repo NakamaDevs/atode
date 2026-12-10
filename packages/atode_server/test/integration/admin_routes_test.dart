@@ -77,8 +77,10 @@ void main() {
 
   /// An admin session cookie for the account of [githubId].
   Future<Cookie> sessionOf(AccountRow row) => withSession(
-    (s) async =>
-        Cookie(adminSessionCookie, await WebSessions(s).create(row.id!)),
+    (s) async => Cookie(
+      adminSessionCookie,
+      await WebSessions(s, scope: adminSessionScope).create(row.id!),
+    ),
   );
 
   Future<NewClient> client(AccountRow row, String label) =>
@@ -127,7 +129,9 @@ void main() {
     final text = await utf8.decoder.bind(response).join();
     return (
       status: response.statusCode,
-      json: text.isEmpty ? null : jsonDecode(text),
+      json: text.isEmpty || !text.startsWith(RegExp(r"[{\[]"))
+          ? text
+          : jsonDecode(text),
       headers: response.headers,
     );
   }
@@ -328,4 +332,67 @@ void main() {
     expect(signedOut.headers.value('cache-control'), 'no-store');
     expect(signedOut.headers.value('x-content-type-options'), 'nosniff');
   });
+
+  test('GH13-AC20, GH13-AC17: without the Atode Admin app, the admin '
+      'sign-in answers 503 with the admin headers', () async {
+    final reply = await send('GET', '/auth/github/start');
+    expect(reply.status, HttpStatus.serviceUnavailable);
+    expect(
+      reply.headers.value('content-security-policy'),
+      contains("default-src 'none'"),
+    );
+    expect(reply.headers.value('x-content-type-options'), 'nosniff');
+    expect(reply.headers.value('referrer-policy'), 'same-origin');
+    expect(reply.headers.value('cache-control'), 'no-store');
+  });
+
+  test('a malformed id in an admin path is 404, not 500', () async {
+    final grace = await account(adminId, 'grace');
+    final cookie = await sessionOf(grace);
+    final dashes = '-' * 36;
+    final clients = await send(
+      'GET',
+      '/admin/api/accounts/$dashes/clients',
+      cookie: cookie,
+    );
+    expect(clients.status, HttpStatus.notFound);
+    final revoke = await send(
+      'POST',
+      '/admin/api/clients/$dashes/revoke',
+      cookie: cookie,
+      from: origin(),
+    );
+    expect(revoke.status, HttpStatus.notFound);
+  });
+
+  test(
+    'GH13-AC9: the public port answers no admin path as an admin route',
+    () async {
+      final grace = await account(adminId, 'grace');
+      final ada = await account(otherId, 'ada');
+      final laptop = await client(ada, 'Laptop');
+      final cookie = await sessionOf(grace);
+      final paths = [
+        ('GET', '/admin/api/me'),
+        ('GET', '/admin/api/accounts'),
+        ('GET', '/admin/api/accounts/${ada.id!.uuid}/clients'),
+        ('POST', '/admin/api/clients/${laptop.client.id!.uuid}/revoke'),
+      ];
+      for (final (method, path) in paths) {
+        final request = await http.openUrl(
+          method,
+          Uri.parse('http://[::1]:${pod.server.port}$path'),
+        );
+        request.followRedirects = false;
+        request.cookies.add(cookie);
+        request.headers.set('origin', 'http://localhost:${pod.server.port}');
+        final response = await request.close();
+        final body = await utf8.decoder.bind(response).join();
+        expect(response.statusCode, isNot(HttpStatus.ok), reason: path);
+        expect(body, isNot(contains('grace')), reason: path);
+        expect(body, isNot(contains('Laptop')), reason: path);
+      }
+      expect(await tokenStatus(laptop.token), HttpStatus.ok);
+    },
+  );
 }

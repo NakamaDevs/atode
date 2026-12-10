@@ -82,6 +82,9 @@ const server = await builder
   // Aspire picks a free port and gives it to Serverpod. No proxy: the
   // server's public port is the port it listens on.
   .withHttpEndpoint({ env: 'SERVERPOD_API_SERVER_PORT', isProxied: false })
+  // The admin site (#13) on Serverpod's web server. Development mode names
+  // 8191, so each stack gets a free port here instead (GH35-AC5).
+  .withHttpEndpoint({ name: 'admin', env: 'SERVERPOD_WEB_SERVER_PORT', isProxied: false })
   .withEnvironment('SERVERPOD_DATABASE_HOST', postgres.host())
   .withEnvironment('SERVERPOD_DATABASE_PORT', postgres.port())
   .withEnvironment('SERVERPOD_DATABASE_NAME', await database.databaseName())
@@ -103,6 +106,12 @@ const http = await server.getEndpoint('http');
 await server.withEnvironment(
   'SERVERPOD_API_SERVER_PUBLIC_PORT',
   await http.property(EndpointProperty.Port),
+);
+
+const adminEndpoint = await server.getEndpoint('admin');
+await server.withEnvironment(
+  'SERVERPOD_WEB_SERVER_PUBLIC_PORT',
+  await adminEndpoint.property(EndpointProperty.Port),
 );
 
 await builder.build().run();

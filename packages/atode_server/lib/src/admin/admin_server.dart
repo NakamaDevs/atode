@@ -22,6 +22,9 @@ const adminDirVariable = 'ATODE_ADMIN_DIR';
 
 const _adminCookies = (oauth: adminOauthCookie, session: adminSessionCookie);
 
+/// The [WebSessions] scope of admin sessions (GH13-AC6).
+const adminSessionScope = 'admin';
+
 /// The admin origin, such as `https://atode-hdd.exe.xyz:8090`. A public
 /// port of 0 (tests) means the port the web server listens on.
 Uri adminOrigin(Serverpod pod) {
@@ -77,14 +80,36 @@ void addAdminServer(
     chooseAccount: adminAccount,
     refused: '/?signin=not-admin',
     origin: () => adminOrigin(pod),
+    sessionScope: adminSessionScope,
   );
   final handler = signInMiddleware(
     _adminApi(pod, settings, pageSize, log ?? stderr.writeln)(
       webApp(files)(_notFound),
     ),
   );
-  pod.webServer.addRoute(_AdminRoute(handler), '/**');
+  pod.webServer.addRoute(_AdminRoute(_withHeaders(handler)), '/**');
 }
+
+/// Adds the GH13-AC17 headers to every admin answer that lacks them, such
+/// as the sign-in redirects and the 503 before the Atode Admin app exists.
+/// Answers without `Cache-Control` get `no-store`.
+Handler _withHeaders(Handler inner) => (request) async {
+  final result = await inner(request);
+  if (result is! Response) return result;
+  final missing = _headers(json: true);
+  return result.copyWith(
+    headers: result.headers.transform((h) {
+      for (final name in [
+        'content-security-policy',
+        'x-content-type-options',
+        'referrer-policy',
+        'cache-control',
+      ]) {
+        if (h[name] == null) h[name] = missing[name]!;
+      }
+    }),
+  );
+};
 
 Future<Response> _notFound(Request request) async =>
     Response.notFound(headers: _headers(json: false));
@@ -128,8 +153,9 @@ Middleware _adminApi(
 /// The most accounts in one page of the account list (GH13-AC13).
 const adminPageSize = 500;
 
-final _clientsPath = RegExp(r'^/admin/api/accounts/([0-9a-f-]{36})/clients$');
-final _revokePath = RegExp(r'^/admin/api/clients/([0-9a-f-]{36})/revoke$');
+const _uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+final _clientsPath = RegExp('^/admin/api/accounts/($_uuid)/clients\$');
+final _revokePath = RegExp('^/admin/api/clients/($_uuid)/revoke\$');
 
 Future<Response> _route(
   Serverpod pod,
@@ -303,7 +329,7 @@ Future<({AccountRow account, bool allowed})?> _admin(
       .firstOrNull
       ?.value;
   if (value == null || value.isEmpty) return null;
-  final row = await WebSessions(session).find(value);
+  final row = await WebSessions(session, scope: adminSessionScope).find(value);
   if (row == null) return null;
   final account = await AccountRow.db.findById(session, row.accountId);
   if (account == null) return null;
