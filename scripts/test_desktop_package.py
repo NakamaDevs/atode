@@ -123,6 +123,10 @@ class LinuxPackageTest(unittest.TestCase):
         depends = next(line for line in text.splitlines() if line.startswith("Depends:"))
         self.assertIn("libgtk-3-0", depends)
         self.assertIn("libsecret-tools", depends)
+        # Flutter opens libEGL.so.1 and libGLESv2.so.2 at start; GTK does
+        # not pull them in.
+        self.assertIn("libegl1", depends)
+        self.assertIn("libgles2", depends)
         self.assertTrue(text.endswith("\n"))
         with tarfile.open(fileobj=io.BytesIO(members["data.tar.gz"])) as data:
             names = data.getnames()

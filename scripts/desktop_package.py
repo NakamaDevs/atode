@@ -33,7 +33,9 @@ PACKAGE = "atode-desktop"
 INSTALL_DIR = f"/opt/{PACKAGE}"
 # GTK 3 is libgtk-3-0t64 on Ubuntu 24.04 and libgtk-3-0 before it. The
 # token vault runs secret-tool (GH30-AC5).
-DEPENDS = "libgtk-3-0t64 | libgtk-3-0, libsecret-tools"
+# Flutter opens libEGL.so.1 and libGLESv2.so.2 when it starts (the
+# GH30-AC19 install check found them missing).
+DEPENDS = "libgtk-3-0t64 | libgtk-3-0, libegl1, libgles2, libsecret-tools"
 
 
 class PackageError(Exception):

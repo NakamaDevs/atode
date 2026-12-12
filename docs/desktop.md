@@ -37,10 +37,10 @@ atode-desktop
 
 The package puts the app in `/opt/atode-desktop`, adds `atode-desktop` to
 `/usr/bin`, and adds Atode to the application menu. It depends on
-`libgtk-3-0t64` (or `libgtk-3-0`) and `libsecret-tools`.
+`libgtk-3-0t64` (or `libgtk-3-0`), `libegl1`, `libgles2`, and `libsecret-tools`.
 
 On another distribution, unpack `atode-desktop-<version>-linux-x64.tar.gz`
-and run `atode-desktop` in it. Install GTK 3 and `secret-tool` (package
+and run `atode-desktop` in it. Install GTK 3, EGL and GLES 2 (`libegl1` and `libgles2`, or `libglvnd`), and `secret-tool` (package
 `libsecret` or `libsecret-tools`) yourself.
 
 `atode-desktop --self-check` opens the window, reads the profile, runs the

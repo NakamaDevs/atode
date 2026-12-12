@@ -188,8 +188,8 @@ Proof: task output and `spctl` output.
 
 **GH30-AC19.** Given `mise run desktop:package` on Linux, then it writes
 `atode-desktop_<version>_amd64.deb` and
-`atode-desktop-<version>-linux-x64.tar.gz`. The `.deb` depends on GTK 3
-and `libsecret-tools`, installs the bundle in `/opt/atode-desktop`, and adds
+`atode-desktop-<version>-linux-x64.tar.gz`. The `.deb` depends on GTK 3,
+`libegl1`, `libgles2`, and `libsecret-tools`, installs the bundle in `/opt/atode-desktop`, and adds
 a `.desktop` file. A fresh Ubuntu 24.04 container installs the `.deb` with
 `apt` and passes the `--self-check` of AC16. Proof: package test and an
 install test in a container.
