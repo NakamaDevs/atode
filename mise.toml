@@ -93,6 +93,11 @@ run = "python scripts/sentry_local.py serve"
 description = "Prove that sentry local sends nothing out: two runs in a container with no network; writes build/evidence/sentry-local-egress.txt (#36; Docker; not in verify)"
 run = "python scripts/sentry_local.py egress"
 
+[tasks."acceptance:sentry-local"]
+description = "GH36-AC4 to AC6: force an error in the server, the web app, and the extension, and see each in a real sentry local; writes build/evidence/sentry-local-check.txt (#36; local only)"
+depends = ["web:build:dev", "extension:build:dev", "server:db:up"]
+run = "cd e2e && dart test acceptance/sentry_local_test.dart --reporter expanded"
+
 [tasks."web:build:dev"]
 description = "Compile a development web app that reports errors to sentry local into build/web-dev/ (#36; not for release)"
 run = "scripts/web-build.sh"

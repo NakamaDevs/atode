@@ -119,3 +119,10 @@ drives the extension and the web app through each state of
 takes an image of each. It refuses a page whose text names a host that is not
 a placeholder, a token, or an IP address. It never uses a deployed server.
 Read each image before you commit it.
+
+`mise run acceptance:sentry-local` (#36) runs `acceptance/sentry_local_test.dart`.
+It is not a scenario, so `mise run e2e` does not run it. It starts the pinned
+`sentry local` on 127.0.0.1:8969, a development server, and headless Chrome
+with `build/extension-dev`. It forces one error in the server, the web app,
+the extension's service worker, and its popup, and waits for each event.
+Port 8969 must be free. See [docs/local-debugging.md](../docs/local-debugging.md).

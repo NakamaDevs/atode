@@ -9,12 +9,16 @@ import 'package:puppeteer/protocol/target.dart' show TargetInfo;
 import 'package:puppeteer/puppeteer.dart';
 
 final class ExtensionHarness {
-  ExtensionHarness(this.root);
+  /// [buildDir] defaults to the release build. The GH-36 check passes the
+  /// development build, `build/extension-dev`.
+  ExtensionHarness(this.root, {String? buildDir})
+    : buildDir = buildDir ?? p.join(root, 'apps', 'chrome_extension', 'build');
 
   /// The repository root.
   final String root;
 
-  String get buildDir => p.join(root, 'apps', 'chrome_extension', 'build');
+  /// The unpacked extension that Chrome loads.
+  final String buildDir;
 
   late final Browser browser;
   late final String extensionId;
