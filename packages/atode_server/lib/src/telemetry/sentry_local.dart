@@ -95,6 +95,9 @@ final class SentryLocalReporter implements DiagnosticEventHandler {
     required DiagnosticEventContext context,
   }) {
     if (event is! ExceptionEvent) return;
+    // A refused token or session is normal (401 or 403), not an error. The
+    // M9 guard already logs failed authentication.
+    if (event.exception is NotAuthorizedException) return;
     final tags = <String, String>{
       if (context is MethodCallOpContext) ...{
         'endpoint': context.endpoint,

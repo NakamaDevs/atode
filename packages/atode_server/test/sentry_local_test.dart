@@ -123,6 +123,21 @@ void main() {
       expect(event(posts.single.$2)['tags'], {'space': 'framework'});
     });
 
+    test('a refused authentication is not an error to report', () async {
+      reporter.handleEvent(
+        ExceptionEvent(
+          NotAuthorizedException(
+            reason: AuthenticationFailureReason.unauthenticated,
+          ),
+          StackTrace.current,
+        ),
+        space: OriginSpace.framework,
+        context: context,
+      );
+      await reporter.flush();
+      expect(posts, isEmpty);
+    });
+
     test('a failed post is reported once and then ignored', () async {
       final warnings = <String>[];
       final failing = SentryLocalReporter(
