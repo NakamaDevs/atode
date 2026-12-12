@@ -177,6 +177,16 @@ class StackTest(RepositoryCopy):
         self.assertEqual([row[2] for row in overview._dev_stack_rows(self.root)], ["6.5.4", "9.8.7"])
         self.assertIn("No part that ships uses it.", overview.stack_block(self.root))
 
+    def test_gh36_the_stack_lists_the_sentry_cli_of_local_debugging(self) -> None:
+        rows = {(part, technology): version for part, technology, version, _ in overview.stack_rows(ROOT)}
+        self.assertEqual(rows[("Local debugging", "Sentry CLI, for `sentry local`")], "4.0.0")
+        tools = self.root / "mise.toml"
+        text = tools.read_text(encoding="utf-8")
+        start = text.index('[tools."github:getsentry/toolkit"]')
+        end = text.index("\n[", start + 1)
+        tools.write_text(text[:start] + text[end + 1 :], encoding="utf-8")
+        self.assertEqual(overview._debugging_rows(self.root), [])
+
     def test_gh46_ac15_each_row_names_a_source_that_exists(self) -> None:
         for part, _, version, source in overview.stack_rows(ROOT):
             with self.subTest(part=part):

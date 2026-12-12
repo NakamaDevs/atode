@@ -244,6 +244,14 @@ def _dev_stack_rows(root: Path) -> list[tuple[str, str, str, str]]:
     ]
 
 
+def _debugging_rows(root: Path) -> list[tuple[str, str, str, str]]:
+    """The Sentry CLI of `mise run sentry-local` (#36), when mise.toml pins it."""
+    tool = _tools(root).get("github:getsentry/toolkit")
+    if not isinstance(tool, dict) or not isinstance(tool.get("version"), str):
+        return []
+    return [("Local debugging", "Sentry CLI, for `sentry local`", tool["version"], "`mise.toml`")]
+
+
 def _dart_sdk(root: Path) -> str:
     """The version of the `http:dart[...]` tool in mise.toml."""
     tools = _tools(root)
@@ -277,6 +285,7 @@ def stack_rows(root: Path) -> list[tuple[str, str, str, str]]:
         ("Server image", "Base image", f"`{_short_digest(base)}`", "`deploy/Dockerfile`"),
         ("E2E checks", "[puppeteer](https://pub.dev/packages/puppeteer) with the local Google Chrome", _locked(root, "puppeteer"), "`pubspec.lock`"),
         *_dev_stack_rows(root),
+        *_debugging_rows(root),
     ]
 
 

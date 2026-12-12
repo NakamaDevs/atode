@@ -226,6 +226,7 @@ current.
 | E2E checks | [puppeteer](https://pub.dev/packages/puppeteer) with the local Google Chrome | 3.29.0 | `pubspec.lock` |
 | Local development stack | Aspire CLI | 17.0.0 | `mise.toml` |
 | Local development stack | Node.js, for the TypeScript AppHost of Aspire | 24.23.0 | `mise.toml` |
+| Local debugging | Sentry CLI, for `sentry local` | 4.0.0 | `mise.toml` |
 
 An image that is pinned by digest shows the first 12 characters of the digest.
 The deployed Postgres image has no version tag in the repository. The
