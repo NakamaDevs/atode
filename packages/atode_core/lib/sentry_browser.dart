@@ -65,7 +65,18 @@ void Function() installSentryLocal({
     send: send,
   );
   reporter?.call(errors);
-  void onError(JSObject event) {
+  // Reading an error can run page code, such as a getter that throws. A
+  // throw here would come back as a new error event, so it is caught and
+  // reported as one fixed message.
+  void guarded(void Function() read) {
+    try {
+      read();
+    } on Object {
+      errors.reportJs('Error', 'The error could not be read.', null);
+    }
+  }
+
+  void onError(JSObject event) => guarded(() {
     final error = event['error'];
     final message = event['message'];
     if (error.isA<JSObject>()) {
@@ -73,16 +84,16 @@ void Function() installSentryLocal({
     } else {
       errors.reportJs('Error', _text(message), null);
     }
-  }
+  });
 
-  void onRejection(JSObject event) {
+  void onRejection(JSObject event) => guarded(() {
     final reason = event['reason'];
     if (reason.isA<JSObject>()) {
       _reportJs(errors, reason! as JSObject, fallback: 'Unhandled rejection');
     } else {
       errors.reportJs('UnhandledRejection', _text(reason), null);
     }
-  }
+  });
 
   final errorListener = onError.toJS;
   final rejectionListener = onRejection.toJS;

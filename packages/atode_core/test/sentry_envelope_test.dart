@@ -274,6 +274,72 @@ void main() {
       },
     );
 
+    test('GH36-AC8: fragments, bare queries, and URL credentials go', () {
+      final cases = {
+        'http://127.0.0.1:8080/invite#code=frag-secret':
+            'http://127.0.0.1:8080/invite#[fragment]',
+        'GET /signin/callback?code=path-secret&state=abc failed':
+            'GET /signin/callback?[query] failed',
+        'https://user:url-pass@example.test/x':
+            'https://[redacted]@example.test/x',
+        'see https://example.test/a#top.':
+            'see https://example.test/a#[fragment]',
+      };
+      cases.forEach((input, expected) {
+        expect(scrub(input), expected, reason: input);
+      });
+    });
+
+    test('GH36-AC8: quoted cookies, any authorization, and codes go', () {
+      final recovery = 'ABCDEFGHJKMNPQRSTUVW';
+      final inputs = [
+        "{'cookie': 'other=c-secret; atode_session=s-secret'}",
+        '{"authorization": "Token t-secret"}',
+        'authorization: Digest d-secret',
+        '{"recoveryCode": "$recovery", "x": 1}',
+        'code ABCDE-FGHJK-MNPQR-STUVW used',
+      ];
+      for (final input in inputs) {
+        final out = scrub(input);
+        for (final secret in [
+          'c-secret',
+          's-secret',
+          't-secret',
+          'd-secret',
+          recovery,
+          'ABCDE-FGHJK-MNPQR-STUVW',
+        ]) {
+          expect(out, isNot(contains(secret)), reason: '$input -> $out');
+        }
+      }
+      expect(scrub("{'cookie': 'a=b'}"), "{'cookie': '[redacted]'}");
+    });
+
+    test('GH36-AC8: a given type is scrubbed and cut too', () {
+      final envelope = errorEnvelope(
+        error: 'x',
+        stackTrace: null,
+        platform: 'javascript',
+        logger: 'atode_web',
+        port: 8969,
+        type: 'Error ${fakeToken()} ${'y' * 500}',
+      );
+      final type = exceptionOf(envelope)['type']! as String;
+      expect(type, isNot(contains(fakeToken())));
+      expect(type.length, lessThanOrEqualTo(200));
+    });
+
+    test('GH36-AC8: ordinary text stays', () {
+      for (final text in [
+        'StateError: Bad state: list is empty',
+        'The limit must be between 1 and 500, not 0.',
+        'https://example.test/v1/link',
+        'Is CONFIGURATION_INVALID set?',
+      ]) {
+        expect(scrub(text), text);
+      }
+    });
+
     test('GH36-AC8: a long message is cut to 2000 characters', () {
       final value =
           exceptionOf(envelopeFor(StateError('x' * 5000)))['value']! as String;

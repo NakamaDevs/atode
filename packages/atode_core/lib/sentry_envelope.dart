@@ -67,7 +67,7 @@ String errorEnvelope({
       ? const <Map<String, Object>>[]
       : parseFrames('$stackTrace');
   final exception = <String, Object>{
-    'type': type ?? _typeName(error),
+    'type': _cut(scrub(type ?? _typeName(error)), 200),
     'value': _cut(scrub('$error')),
     if (frames.isNotEmpty) 'stacktrace': {'frames': frames},
   };
@@ -97,28 +97,56 @@ String errorEnvelope({
   return '$header\n$itemHeader\n$event\n';
 }
 
-/// Removes Atode tokens, legacy 64-character hex tokens, bearer values,
-/// cookie values, and URL queries from [text] (GH36-AC8).
+/// Removes secrets from [text] (GH36-AC8): Atode tokens, legacy
+/// 64-character hex tokens, recovery codes, authorization and cookie
+/// values (also quoted, as in a map or JSON), URL credentials, URL queries,
+/// and URL fragments, which hold invite codes.
 String scrub(String text) => text
+    .replaceAllMapped(_userInfo, (m) => '${m[1]}[redacted]@')
+    .replaceAllMapped(_quotedSecret, (m) => '${m[1]}${m[2]}[redacted]${m[2]}')
     .replaceAll(_cookie, r'Cookie: [redacted]')
     .replaceAll(_sessionCookie, 'atode_session=[redacted]')
+    .replaceAllMapped(_authorization, (m) => '${m[1]}${m[2]} [redacted]')
     .replaceAllMapped(_bearer, (m) => '${m[1]} [redacted]')
     .replaceAll(_atodeToken, '[token]')
     .replaceAll(_hexToken, '[token]')
-    .replaceAllMapped(_query, (m) => '${m[1]}?[query]');
+    .replaceAll(_recoveryCode, '[code]')
+    .replaceAllMapped(_query, (m) => '${m[1]}?[query]')
+    .replaceAllMapped(_pathQuery, (m) => '${m[1]}?[query]')
+    .replaceAllMapped(_fragment, (m) => '${m[1]}#[fragment]');
 
+final _userInfo = RegExp(r'''([a-z][a-z0-9+.-]*://)[^\s/@"'<>()]+@''');
+// `'cookie': '...'`, `"authorization": "..."`, and the like.
+final _quotedSecret = RegExp(
+  r'''((?:(?:set-)?cookie|authorization)["']?\s*[:=]\s*)(["'])[^"']*\2''',
+  caseSensitive: false,
+);
 final _cookie = RegExp(
   r'(?:set-)?cookie:\s*(?:[^=\s;]+=[^;\s]*;?\s?)+',
   caseSensitive: false,
 );
 final _sessionCookie = RegExp(r'atode_session=[^;\s]*');
+// Any scheme, such as `Authorization: Token x` or `Digest x`.
+final _authorization = RegExp(
+  r'(authorization\s*:\s*)([A-Za-z-]+)\s+[^\s,;]+',
+  caseSensitive: false,
+);
 final _bearer = RegExp(r'\b(bearer|basic)\s+[^\s,;]+', caseSensitive: false);
 final _atodeToken = RegExp(r'atode_(?:at_|rt_)?[A-Za-z0-9_-]{20,}');
 final _hexToken = RegExp(r'\b[0-9a-fA-F]{64}\b');
-// A URL up to its query. The query ends at a space, a quote, or a bracket,
-// or at a `:line:column` suffix of a stack frame.
+// 20 characters of the recovery alphabet, with or without dashes.
+final _recoveryCode = RegExp(r'\b(?:[A-HJ-NP-Z2-9]-?){19}[A-HJ-NP-Z2-9]\b');
+// A URL up to its query. The query ends at a space, a quote, a bracket, a
+// fragment, or a `:line:column` suffix of a stack frame.
 final _query = RegExp(
   r'''([a-z][a-z0-9+.-]*://[^\s?#"'<>()]+)\?[^\s#"'<>()]*?(?=:\d+(?::\d+)?\)?(?:\s|$)|[\s#"'<>()]|$)''',
+);
+// A path with no scheme and a `key=value` query, as in a request line.
+final _pathQuery = RegExp(
+  r'''((?:^|[\s"'(])/[^\s?#"'<>()]*)\?[^\s=#"'<>()]+=[^\s#"'<>()]*''',
+);
+final _fragment = RegExp(
+  r'''([a-z][a-z0-9+.-]*://[^\s#"'<>()]*)#[^\s"'<>()]+''',
 );
 
 /// Parses the frames of a Dart VM or V8 stack trace, oldest first, as
@@ -180,9 +208,8 @@ String _typeName(Object error) {
   return name.isEmpty ? 'Error' : name;
 }
 
-String _cut(String text) => text.length <= maxMessageLength
-    ? text
-    : text.substring(0, maxMessageLength);
+String _cut(String text, [int max = maxMessageLength]) =>
+    text.length <= max ? text : text.substring(0, max);
 
 final _random = Random();
 
