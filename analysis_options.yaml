@@ -1,0 +1,8 @@
+# The root `dart analyze` of verify (mise run dart:analyze). Each workspace
+# member has its own analysis_options.yaml with its lints.
+#
+# apps/desktop is a Flutter app outside the pub workspace, and verify has no
+# Flutter (GH30-AC2). `mise run desktop:check` analyzes it with Flutter.
+analyzer:
+  exclude:
+    - apps/desktop/**

@@ -1,0 +1,55 @@
+# The Atode desktop app for macOS and Linux (#30). It is not a member of
+# the pub workspace: verify and CI have no Flutter (GH30-AC2). So it has
+# its own pubspec.lock, and the workspace packages come by path.
+name: atode_desktop
+description: The Atode desktop app for macOS and Linux.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.1
+  flutter: 3.50.2
+
+dependencies:
+  atode_cli: any
+  atode_client: any
+  atode_core: any
+  atode_sync: any
+  flutter:
+    sdk: flutter
+  # Flutter 3.47 moved the Material widgets out of the SDK into this
+  # package of the flutter.dev publisher. 1.12.0 is from 2026-11-30; 1.13.0
+  # (2026-12-07) is still inside the 7-day quarantine.
+  material_ui: 1.12.0
+  path: 1.9.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  lints: 6.1.0
+
+# The workspace packages name each other with `any`, so every one of them
+# comes from its folder here. The other overrides keep the versions of the
+# root pubspec.lock, which passed the 7-day quarantine.
+dependency_overrides:
+  # material_ui needs it. 1.1.8 (2026-12-07) is inside the quarantine.
+  cupertino_ui: 1.1.7
+  http: 1.6.0
+  http_parser: 4.1.2
+  uuid: 4.6.0
+  web: 1.1.1
+  atode_cli:
+    path: ../../packages/atode_cli
+  atode_client:
+    path: ../../packages/atode_client
+  atode_core:
+    path: ../../packages/atode_core
+  atode_mcp:
+    path: ../../packages/atode_mcp
+  atode_sync:
+    path: ../../packages/atode_sync
+
+flutter:
+  uses-material-design: true

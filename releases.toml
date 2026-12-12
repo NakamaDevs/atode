@@ -80,3 +80,18 @@ tag_prefix = "alfred-v"
 watch = ["apps/alfred_workflow", "scripts/alfred_build.py", "apps/chrome_extension/web/icons/atode-128.png"]
 build = "alfred:build"
 assets = ["build/alfred/Atode-*.alfredworkflow", "build/alfred/SHA256SUMS"]
+
+# The desktop app (#30) is a Flutter app outside the pub workspace. The
+# Linux job builds the .deb and the tarball and starts the app with
+# --self-check; the macOS job builds the unsigned .dmg. Both run the
+# widget tests first (scripts/desktop-check.sh).
+[components.desktop]
+title = "Atode desktop app"
+directory = "apps/desktop"
+version_files = ["apps/desktop/pubspec.yaml"]
+tag_prefix = "desktop-v"
+watch = ["apps/desktop", "packages/atode_cli", "packages/atode_client", "packages/atode_core", "packages/atode_mcp", "packages/atode_sync", "scripts/desktop-build.sh", "scripts/desktop-check.sh", "scripts/desktop_package.py"]
+build = "desktop:package"
+assets = ["build/desktop/atode-desktop_*_amd64.deb", "build/desktop/atode-desktop-*-linux-x64.tar.gz", "build/desktop/SHA256SUMS"]
+macos_build = "desktop:package:macos"
+macos_assets = ["build/desktop/Atode-*-macos-arm64.dmg"]

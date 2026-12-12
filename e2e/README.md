@@ -54,6 +54,19 @@ frontmost tab. On macOS the token is in the login Keychain under a profile
 name made for the run, and the logout of the workflow deletes it. A
 deployed run skips this check.
 
+The desktop app check (`scenarios/gh30_desktop_test.dart`, GH30-AC15) runs
+only from `mise run desktop:e2e` on an Apple Silicon Mac; `mise run e2e`
+skips it. It builds the app, then runs `flutter test integration_test -d
+macos` against the local server: the app signs in with a token, saves three
+synthetic links, marks one read, archives one, syncs, turns the MCP switch
+off, and signs out. Then the check reads the server, and runs the `atode`
+binary of the release build: `atode mcp serve` stops with `mcp_off`, and
+after the switch is on, `search_links` finds a link of the app. The app and
+the binary keep their tokens in the login Keychain under profile names of
+the run, and both sign out at the end. The output goes to
+`build/evidence/desktop-e2e-output.txt`, and the screenshots to
+`build/evidence/desktop/`.
+
 The M10 web app check (`scenarios/m10_web_app_test.dart`) uses the same stub.
 It needs `mise run web:build` first; `mise run e2e` does that. In Chrome it
 signs in, sees a saved link, adds a device, copies its token, rotates and

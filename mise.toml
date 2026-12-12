@@ -99,6 +99,22 @@ run = "python scripts/alfred_build.py"
 description = "Compile the atode CLI on an Apple Silicon Mac into build/cli/atode-cli-<version>-macos-arm64.tar.gz; the release workflow runs it (#50)"
 run = "scripts/cli-build.sh macos"
 
+[tasks."desktop:check"]
+description = "Analyze, format-check, and test the desktop app with the Flutter pin of apps/desktop/mise.toml (#30; not in verify)"
+run = "scripts/desktop-check.sh"
+
+[tasks."desktop:package"]
+description = "On Linux x64: build the desktop app into build/desktop/ (.deb, .tar.gz, SHA256SUMS) and run its self-check; the release workflow runs it (#30)"
+run = "scripts/desktop-build.sh linux"
+
+[tasks."desktop:package:macos"]
+description = "On an Apple Silicon Mac: build the unsigned desktop app into build/desktop/Atode-<version>-macos-arm64.dmg; the release workflow runs it (#30)"
+run = "scripts/desktop-build.sh macos"
+
+[tasks."desktop:e2e"]
+description = "GH30-AC15 on an Apple Silicon Mac: build the app, drive it against a local server, and check the bundled MCP server; writes build/evidence/desktop-e2e-output.txt (#30; local only)"
+run = "scripts/desktop-e2e.sh"
+
 [tasks."cli:check:secret-service"]
 description = "Check the CLI's Linux token vault against GNOME Keyring in a container; writes build/evidence/cli-secret-service-output.txt (#34; local only, needs Docker)"
 run = "scripts/cli-secret-service-check.sh"

@@ -84,6 +84,17 @@ jobs:
           "$chrome" --version
           echo "CHROME_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
       - run: mise run verify
+      # The desktop app (#30) builds with Flutter from apps/desktop/mise.toml,
+      # and the Linux build needs the GTK 3 tool chain. Xvfb runs the
+      # self-check of the built app (GH30-AC16). The packages come from the
+      # Ubuntu archive of the runner image.
+      - name: Prepare the desktop build
+        if: inputs.component == 'desktop'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev xvfb xauth
+          mise trust apps/desktop/mise.toml
       - name: Build the release assets
         if: needs.prepare.outputs.build != ''
         env:
@@ -122,6 +133,9 @@ jobs:
           uname -m
           dart --version
       - run: dart pub get --enforce-lockfile
+      - name: Trust the desktop app's Flutter pin
+        if: inputs.component == 'desktop'
+        run: mise trust apps/desktop/mise.toml
       - name: Build the macOS assets
         env:
           BUILD: ${{ needs.prepare.outputs.macos_build }}

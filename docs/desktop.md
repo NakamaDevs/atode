@@ -1,0 +1,143 @@
+# The Atode desktop app
+
+The desktop app (#30) reads and manages your saved links in a window on
+macOS or Linux. It works offline, and it syncs when the network is back.
+It also holds the local MCP server, so an assistant on the same computer
+can search your links. The spec is
+[specs/gh-30-desktop-app.md](specs/gh-30-desktop-app.md).
+
+Windows is not supported in v0.1. It is the milestone `Desktop app v2`.
+
+## Install on macOS
+
+1. Download `Atode-<version>-macos-arm64.dmg` from the `desktop-v<version>`
+   release. It is for Apple Silicon only.
+2. Open the `.dmg`, and drag `Atode` to `Applications`.
+3. The app is **not signed with a Developer ID and not notarized**. So
+   Gatekeeper blocks the downloaded copy. Remove the quarantine mark one
+   time, then open the app:
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/Atode.app
+   ```
+
+Check the download with `SHA256SUMS` of the release first.
+
+## Install on Linux
+
+The packages are for Linux x64. The app needs GTK 3, and a Secret Service
+(GNOME Keyring or KWallet) for the token.
+
+On Debian or Ubuntu:
+
+```sh
+sudo apt install ./atode-desktop_<version>_amd64.deb
+atode-desktop
+```
+
+The package puts the app in `/opt/atode-desktop`, adds `atode-desktop` to
+`/usr/bin`, and adds Atode to the application menu. It depends on
+`libgtk-3-0t64` (or `libgtk-3-0`) and `libsecret-tools`.
+
+On another distribution, unpack `atode-desktop-<version>-linux-x64.tar.gz`
+and run `atode-desktop` in it. Install GTK 3 and `secret-tool` (package
+`libsecret` or `libsecret-tools`) yourself.
+
+`atode-desktop --self-check` opens the window, reads the profile, runs the
+bundled `atode --version`, and exits with 0 when all of it works.
+
+## Sign in
+
+Select **Sign in**. Your browser opens the sign-in page of the server, as
+for the CLI ([client-sign-in.md](client-sign-in.md)). The app is the client
+`atode-desktop`, and the device list shows it as "Desktop on macOS" or
+"Desktop on Linux". On a computer with no browser, select **Use a token
+instead**, and paste a token that you made in the web app.
+
+The app keeps its sign-in in the login Keychain on macOS, and in the Secret
+Service on Linux. It never writes a token to a file or a log. With no
+Secret Service on Linux, the sign-in fails with a message that names it,
+and the app keeps no token.
+
+The app is the profile `desktop` of the CLI: its links are in
+`~/Library/Application Support/atode/desktop` on macOS and in
+`~/.local/share/atode/desktop` on Linux. `ATODE_HOME` moves the folder.
+Sign out keeps the links on the computer.
+
+## Sync
+
+The app syncs at start, when its window gets focus, 2 seconds after a
+change, and every 5 minutes. A link that the server does not have yet shows
+"Not synced". The status line at the bottom shows the last sync result.
+
+## The local MCP server
+
+The app holds the `atode` binary of the CLI: at
+`Atode.app/Contents/Resources/bin/atode` on macOS, and at
+`/opt/atode-desktop/bin/atode` on Linux. **Settings** shows:
+
+- the switch **Let assistants on this computer use Atode**. Off writes
+  `mcp_enabled: false` into the settings of the profile `mcp`, and then
+  `atode mcp serve` stops at once with exit code 1 ([mcp.md](mcp.md)).
+- the line that adds the server to Claude Code, with a copy button. On
+  macOS:
+
+  ```sh
+  claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve
+  ```
+
+- whether the profile `mcp` is signed in, and a button that runs its
+  sign-in in the browser. The MCP server has its own sign-in: the app never
+  reads its token.
+
+## Build it
+
+Flutter 3.50.2 comes from the pin in `apps/desktop/mise.toml`. The root
+`mise run verify` does not use it.
+
+```sh
+mise run desktop:check            # analyze, format, widget tests
+mise run desktop:package:macos    # build/desktop/Atode-<version>-macos-arm64.dmg
+mise run desktop:package          # on Linux x64: .deb, .tar.gz, SHA256SUMS
+```
+
+The release workflow runs both package tasks: the Linux one on
+`ubuntu-latest`, the macOS one on `macos-latest`.
+
+## Sign the macOS app (owner step)
+
+Signing needs your Apple Developer Program membership. Nothing in the
+repository holds a certificate or a key. When you are ready:
+
+1. In the Apple Developer site, make a **Developer ID Application**
+   certificate. Export it with its private key from Keychain Access as a
+   `.p12` file with a password.
+2. In App Store Connect, make an API key for notarization (Users and
+   Access, Integrations, Team Keys, role Developer). Keep the `.p8` file,
+   the key ID, and the issuer ID.
+3. Add these secrets to the repository (Settings, Secrets and variables,
+   Actions): `APPLE_DEVELOPER_ID_P12` (the `.p12` as base64),
+   `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_TEAM_ID`,
+   `APPLE_NOTARY_KEY_P8` (the `.p8` as base64), `APPLE_NOTARY_KEY_ID`,
+   and `APPLE_NOTARY_ISSUER_ID`.
+4. Tell the agents that the secrets are there. Then the macOS job can sign
+   the bundled binary and the app with the hardened runtime, notarize the
+   `.dmg` with `xcrun notarytool submit --wait`, staple it with
+   `xcrun stapler staple`, and check it with `spctl -a -vv`. The same
+   secrets then sign the CLI and the Alfred binary.
+
+To sign one build by hand on your Mac, with the certificate in your
+login Keychain:
+
+```sh
+codesign --force --options runtime --timestamp \
+  --sign "Developer ID Application: <name> (<team id>)" \
+  Atode.app/Contents/Resources/bin/atode
+codesign --force --options runtime --timestamp \
+  --sign "Developer ID Application: <name> (<team id>)" Atode.app
+hdiutil create -volname Atode -srcfolder Atode.app -format UDZO Atode.dmg
+xcrun notarytool submit Atode.dmg --key AuthKey_<key id>.p8 \
+  --key-id <key id> --issuer <issuer id> --wait
+xcrun stapler staple Atode.dmg
+spctl -a -vv Atode.app
+```

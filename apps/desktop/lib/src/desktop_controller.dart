@@ -1,0 +1,289 @@
+import 'dart:async';
+
+import 'package:atode_cli/atode_cli.dart';
+import 'package:atode_core/atode_core.dart';
+import 'package:flutter/foundation.dart';
+
+import 'mcp_control.dart';
+import 'sync_scheduler.dart';
+
+/// The three lists of the main screen.
+enum LinkFilter { unread, read, archived }
+
+/// The state of the app and every action of its screens.
+///
+/// The links and the queue are those of [service], the `desktop` profile of
+/// `atode_cli`. A change goes to the local copy first, so it works with no
+/// network (GH30-AC8), and [SyncScheduler] sends it (GH30-AC11).
+final class DesktopController extends ChangeNotifier {
+  DesktopController({
+    required this.service,
+    required this.browserSignIn,
+    required this.tokenSignIn,
+    required this.mcp,
+    required String defaultServerUrl,
+    SyncScheduler Function(Future<void> Function() sync)? scheduler,
+  }) : serverUrl = defaultServerUrl {
+    _scheduler = (scheduler ?? (sync) => SyncScheduler(sync: sync))(syncNow);
+  }
+
+  final AtodeService service;
+  final SignIn Function() browserSignIn;
+  final SignIn Function(String token) tokenSignIn;
+  final McpControl mcp;
+  late final SyncScheduler _scheduler;
+
+  /// Null until [load] knows.
+  bool? signedIn;
+
+  /// The server of the profile, or the default before a sign-in.
+  String serverUrl;
+
+  LinkFilter filter = LinkFilter.unread;
+  String query = '';
+
+  /// The links of [filter] that match [query], newest first.
+  List<Link> links = const [];
+
+  /// The normalized URLs that the server does not have yet.
+  Set<String> unsynced = const {};
+
+  /// The normalized URL of the link in the details pane.
+  String? selected;
+
+  var busy = false;
+
+  /// Whether a sync runs. The timers and the sync button can start one
+  /// each; the sync lock of the service runs them one after the other.
+  bool get syncing => _syncs > 0;
+  var _syncs = 0;
+  var _refreshes = 0;
+
+  /// The last error for the person. Never holds a token.
+  String? message;
+
+  /// The result of the last sync, for the status line.
+  String? syncStatus;
+
+  bool mcpEnabled = true;
+  McpStatus? mcpStatus;
+
+  Link? get selectedLink {
+    final key = selected;
+    if (key == null) return null;
+    for (final link in links) {
+      if (link.normalizedUrl == key) return link;
+    }
+    return null;
+  }
+
+  /// Reads the profile, and starts the sync timers when it is signed in.
+  Future<void> load() async {
+    try {
+      serverUrl = await service.settings.serverUrl() ?? serverUrl;
+      signedIn = await service.hasCredentials();
+    } on VaultException catch (error) {
+      signedIn = false;
+      message = error.message;
+    }
+    mcpEnabled = await mcp.enabled();
+    await refresh();
+    if (signedIn == true) _scheduler.start();
+  }
+
+  /// Reads the links of [filter] and [query] from the local copy.
+  Future<void> refresh() async {
+    // Two reads can overlap, as a sync ends while the person types. Only the
+    // newest one may set the state, or an older read shows old links.
+    final generation = ++_refreshes;
+    final words = query.trim();
+    final all = words.isEmpty
+        ? await service.list(includeArchived: true)
+        : await service.search(words, includeArchived: true);
+    final matches = [
+      for (final link in all)
+        if (switch (filter) {
+          LinkFilter.unread => !link.isArchived && !link.isRead,
+          LinkFilter.read => !link.isArchived && link.isRead,
+          LinkFilter.archived => link.isArchived,
+        })
+          link,
+    ];
+    final state = await SyncStateStore(service.settings.area).read();
+    if (generation != _refreshes) return;
+    links = matches;
+    unsynced = {...state.pending, ...state.changes.keys};
+    notifyListeners();
+  }
+
+  /// Signs in in the browser (GH30-AC4). Returns whether it worked.
+  Future<bool> signInWithBrowser(String server) =>
+      _signIn(browserSignIn(), server);
+
+  /// Signs in with a token from the web app (GH30-AC4).
+  Future<bool> signInWithToken(String token, String server) =>
+      _signIn(tokenSignIn(token.trim()), server);
+
+  Future<bool> _signIn(SignIn method, String server) async {
+    final String url;
+    try {
+      url = checkServerUrl(server);
+    } on FormatException catch (error) {
+      return _fail(error.message);
+    }
+    busy = true;
+    message = null;
+    notifyListeners();
+    try {
+      await service.signIn(method, url);
+      serverUrl = url;
+      signedIn = true;
+      _scheduler.start();
+      return true;
+    } on SignInException catch (error) {
+      return _fail(error.message);
+    } on VaultException catch (error) {
+      // GH30-AC6: the message names the store that is missing.
+      return _fail(error.message);
+    } finally {
+      busy = false;
+      await refresh();
+    }
+  }
+
+  bool _fail(String text) {
+    message = text;
+    notifyListeners();
+    return false;
+  }
+
+  /// Signs out: deletes the token, and keeps the links (GH34-AC8).
+  Future<void> signOut() async {
+    _scheduler.stop();
+    try {
+      await service.signOut();
+    } on VaultException catch (error) {
+      message = error.message;
+    }
+    signedIn = false;
+    selected = null;
+    await refresh();
+  }
+
+  /// Saves [url] in the local copy. Returns null, or a message for the
+  /// person.
+  Future<String?> save(String url) async {
+    message = null;
+    try {
+      final result = await service.save(url.trim());
+      selected = result.link.normalizedUrl;
+      if (filter == LinkFilter.archived) filter = LinkFilter.unread;
+      _scheduler.changed();
+      await refresh();
+      return null;
+    } on FormatException catch (error) {
+      return error.message;
+    }
+  }
+
+  Future<void> setRead(Link link, bool read) => _change(
+    () => read
+        ? service.markRead(link.normalizedUrl)
+        : service.markUnread(link.normalizedUrl),
+  );
+
+  Future<void> archive(Link link) =>
+      _change(() => service.archive(link.normalizedUrl));
+
+  Future<void> _change(Future<Link> Function() change) async {
+    message = null;
+    try {
+      await change();
+    } on NoSuchLinkException {
+      message = 'That link is not saved any more.';
+    }
+    _scheduler.changed();
+    await refresh();
+  }
+
+  void select(Link? link) {
+    selected = link?.normalizedUrl;
+    notifyListeners();
+  }
+
+  Future<void> setFilter(LinkFilter value) async {
+    filter = value;
+    await refresh();
+  }
+
+  Future<void> setQuery(String value) async {
+    query = value;
+    await refresh();
+  }
+
+  /// The window got focus.
+  void focused() => _scheduler.focused();
+
+  /// Syncs one time, as the sync button and the timers do.
+  Future<void> syncNow() async {
+    if (signedIn != true) return;
+    _syncs++;
+    notifyListeners();
+    try {
+      final outcome = await service.sync();
+      // A sync that ran replaces an older error with its own result.
+      if (outcome != null) message = null;
+      syncStatus = switch (outcome?.status) {
+        null => null,
+        SyncStatus.synced => 'Synced.',
+        SyncStatus.waits =>
+          'The server asked to wait. Atode tries again later.',
+        SyncStatus.refused =>
+          'The server refused the sign-in. Sign out, and sign in again.',
+        SyncStatus.failed => 'Sync failed: ${outcome!.error}',
+      };
+    } on VaultException catch (error) {
+      // A locked Keychain or a stopped Secret Service: the service throws
+      // before it calls the server.
+      message = error.message;
+      syncStatus = null;
+    } on Object catch (error) {
+      message = null;
+      syncStatus = 'Sync failed: ${error.runtimeType}.';
+    } finally {
+      _syncs--;
+      await refresh();
+    }
+  }
+
+  Future<void> setMcpEnabled(bool on) async {
+    await mcp.setEnabled(on);
+    mcpEnabled = await mcp.enabled();
+    notifyListeners();
+  }
+
+  Future<void> checkMcp() async {
+    mcpStatus = await mcp.status();
+    notifyListeners();
+  }
+
+  Future<void> signInMcp() async {
+    message = null;
+    busy = true;
+    notifyListeners();
+    try {
+      final failure = await mcp.signIn(serverUrl);
+      if (failure != null) message = failure;
+      mcpStatus = await mcp.status();
+    } finally {
+      busy = false;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scheduler.stop();
+    super.dispose();
+  }
+}

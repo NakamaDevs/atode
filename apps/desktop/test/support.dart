@@ -1,0 +1,227 @@
+import 'dart:io';
+
+import 'package:atode_cli/atode_cli.dart';
+import 'package:atode_client/atode_client.dart';
+import 'package:atode_core/atode_core.dart';
+import 'package:atode_desktop/src/desktop_controller.dart';
+import 'package:atode_desktop/src/mcp_control.dart';
+import 'package:atode_desktop/src/sync_scheduler.dart';
+import 'package:atode_sync/atode_sync.dart';
+
+import 'fake_timers.dart';
+
+const fakeToken = 'atode_test_fake-token-0123456789abcdefghij';
+const serverUrl = 'https://atode.example/';
+
+/// A [StorageArea] in memory that keeps values as JSON text, as the file
+/// area does, so a test can read every byte the app stored.
+final class MemoryArea implements StorageArea {
+  final values = <String, Object?>{};
+
+  @override
+  Future<Object?> get(String key) async => values[key];
+
+  @override
+  Future<void> set(String key, Object? value) async => values[key] = value;
+
+  @override
+  Future<void> remove(String key) async => values.remove(key);
+}
+
+/// A vault in memory. With [missing], it acts as a Linux system with no
+/// Secret Service.
+final class TestVault implements TokenVault {
+  TestVault({this.missing = false});
+
+  final bool missing;
+  final tokens = <String, String>{};
+
+  @override
+  String get description => 'the test vault';
+
+  /// When true, a read fails as a locked Keychain does.
+  var locked = false;
+
+  @override
+  Future<String?> read(String profile) async {
+    if (locked) {
+      throw const VaultException('The macOS Keychain is locked.');
+    }
+    return tokens[profile];
+  }
+
+  @override
+  Future<void> write(String profile, String token) async {
+    if (missing) {
+      throw const VaultException(
+        'Cannot store the token: no Secret Service answered. Start a '
+        'keyring, such as GNOME Keyring.',
+      );
+    }
+    tokens[profile] = token;
+  }
+
+  @override
+  Future<bool> delete(String profile) async => tokens.remove(profile) != null;
+}
+
+/// A server in memory that merges states as the real one does. With
+/// [offline], every call fails as with no network.
+final class FakeServer implements SyncBackend {
+  final states = <String, LinkState>{};
+  final log = <String>[];
+  var offline = false;
+  var calls = 0;
+
+  void put(LinkState state) {
+    final stored = states[state.key];
+    states[state.key] = stored == null ? state : mergeLinkStates(stored, state);
+    log.add(state.key);
+  }
+
+  @override
+  Future<List<LinkState>> pushStates(Iterable<LinkState> incoming) async {
+    calls++;
+    if (offline) throw const SocketException('offline');
+    return [
+      for (final state in incoming.toList())
+        () {
+          put(state);
+          return states[state.key]!;
+        }(),
+    ];
+  }
+
+  @override
+  Future<StatePage> pullChanges(String? cursor) async {
+    calls++;
+    if (offline) throw const SocketException('offline');
+    final from = cursor == null ? 0 : int.parse(cursor);
+    return StatePage(
+      states: [
+        for (final key in <String>{...log.skip(from)}) states[key]!,
+      ],
+      cursor: '${log.length}',
+      hasMore: false,
+    );
+  }
+
+  @override
+  Future<void> push(Iterable<Object?> links) => throw UnsupportedError('push');
+
+  @override
+  Future<SyncPage> pull(String? cursor) => throw UnsupportedError('pull');
+}
+
+final class FakeApi implements AtodeApi {
+  FakeApi(this.server);
+
+  final FakeServer server;
+
+  @override
+  SyncBackend get backend => server;
+
+  @override
+  Future<void> check() async {
+    if (server.offline) throw const SocketException('offline');
+  }
+
+  @override
+  Future<List<bool>> saveLinks(List<Link> links) =>
+      throw UnsupportedError('save');
+
+  @override
+  void close() {}
+}
+
+/// A sign-in that gives a fixed credential, or fails with [failure].
+final class FakeSignIn implements SignIn {
+  FakeSignIn({this.failure});
+
+  final SignInException? failure;
+  final servers = <String>[];
+
+  @override
+  Future<SignedIn> signIn(String serverUrl) async {
+    servers.add(serverUrl);
+    final failure = this.failure;
+    if (failure != null) throw failure;
+    return SignedIn(
+      serverUrl: serverUrl,
+      credential: DeviceCredential(token: fakeToken),
+    );
+  }
+}
+
+/// The MCP control of a test: the switch in a memory area, and a fake
+/// bundled binary.
+final class FakeMcp implements McpControl {
+  final area = MemoryArea();
+  var signedIn = false;
+  var signIns = 0;
+
+  @override
+  String get setupLine =>
+      'claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve';
+
+  @override
+  Future<bool> enabled() => ProfileSettings(area).mcpEnabled();
+
+  @override
+  Future<void> setEnabled(bool on) => ProfileSettings(area).setMcpEnabled(on);
+
+  @override
+  Future<McpStatus> status() async => McpStatus(
+    available: true,
+    signedIn: signedIn,
+    serverUrl: signedIn ? serverUrl : null,
+  );
+
+  @override
+  Future<String?> signIn(String serverUrl) async {
+    signIns++;
+    signedIn = true;
+    return null;
+  }
+}
+
+/// Everything one test needs: a service on memory, a fake server, and the
+/// controller on fake timers.
+final class TestApp {
+  TestApp({TestVault? vault, this.signIn}) : vault = vault ?? TestVault() {
+    service = AtodeService(
+      profile: 'desktop',
+      area: area,
+      vault: this.vault,
+      open: (url, credentials) => FakeApi(server),
+      clock: () => DateTime.utc(2026, 12, 12, 9),
+    );
+    controller = DesktopController(
+      service: service,
+      browserSignIn: () => signIn ?? FakeSignIn(),
+      tokenSignIn: (token) {
+        tokenSignIns.add(token);
+        return FakeSignIn();
+      },
+      mcp: mcp,
+      scheduler: (sync) => SyncScheduler(sync: sync, startTimer: timers.start),
+      defaultServerUrl: serverUrl,
+    );
+  }
+
+  final area = MemoryArea();
+  final TestVault vault;
+  final server = FakeServer();
+  final timers = FakeTimers();
+  final mcp = FakeMcp();
+  final SignIn? signIn;
+  final tokenSignIns = <String>[];
+  late final AtodeService service;
+  late final DesktopController controller;
+
+  /// Signs the profile in, as an earlier start of the app did.
+  Future<void> signInBefore() async {
+    vault.tokens['desktop'] = DeviceCredential(token: fakeToken).encode();
+    await service.settings.setServerUrl(serverUrl);
+  }
+}

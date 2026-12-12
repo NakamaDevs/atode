@@ -1,0 +1,76 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:atode_cli/atode_cli.dart';
+import 'package:atode_client/atode_client.dart' show HandoffClients;
+
+import 'desktop_controller.dart';
+import 'mcp_control.dart';
+
+/// The profile of the app, and of the MCP server. The E2E check names
+/// others, so it never touches the profiles of the person.
+const appProfileVariable = 'ATODE_DESKTOP_PROFILE';
+const mcpProfileVariable = 'ATODE_DESKTOP_MCP_PROFILE';
+
+/// The name of this device in the device list (GH30-AC4).
+String desktopLabel(String operatingSystem) => switch (operatingSystem) {
+  'macos' => 'Desktop on macOS',
+  'linux' => 'Desktop on Linux',
+  _ => 'Desktop on $operatingSystem',
+};
+
+/// The environment of the app and of the bundled binary, without
+/// `ATODE_TOKEN`: the app always keeps its sign-in in the vault.
+Map<String, String> desktopEnvironment(Map<String, String> environment) => {
+  for (final entry in environment.entries)
+    if (entry.key != EnvironmentVault.variable) entry.key: entry.value,
+};
+
+/// Opens [url] in the browser of the person.
+Future<void> openInBrowser(String url) async {
+  final opener = Platform.isMacOS ? 'open' : 'xdg-open';
+  await Process.run(opener, [url]);
+}
+
+/// The controller of the installed app on this computer. [vault] replaces
+/// the vault of the system, and [binary] the bundled `atode`, for a test.
+Future<DesktopController> openDesktop({
+  required Map<String, String> environment,
+  required String executable,
+  required String operatingSystem,
+  TokenVault? vault,
+  String? binary,
+}) async {
+  final variables = desktopEnvironment(environment);
+  final name = variables[appProfileVariable] ?? 'desktop';
+  final service = openProfileService(
+    name,
+    environment: variables,
+    vault: vault,
+  );
+  final mcpProfile = Profile.resolve(
+    name: variables[mcpProfileVariable] ?? 'mcp',
+    environment: variables,
+    operatingSystem: operatingSystem,
+  );
+  final installationId = await service.settings.installationId(Random.secure());
+  return DesktopController(
+    service: service,
+    defaultServerUrl: defaultServerUrl,
+    browserSignIn: () => BrowserSignIn(
+      listen: listenLoopback,
+      openUrl: openInBrowser,
+      post: postForm,
+      label: desktopLabel(operatingSystem),
+      clientId: HandoffClients.desktop,
+      installationId: installationId,
+    ),
+    tokenSignIn: (token) =>
+        PastedTokenSignIn(readToken: () async => token, open: service.open),
+    mcp: BundledMcp(
+      binary: binary ?? bundledBinaryPath(executable, operatingSystem),
+      profile: mcpProfile,
+      environment: variables,
+    ),
+  );
+}

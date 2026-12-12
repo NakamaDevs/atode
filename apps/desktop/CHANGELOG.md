@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to the Atode desktop app are recorded here. The format
+follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and
+the versions follow [Semantic Versioning](https://semver.org/). Each change
+adds a `- ` line under `[Unreleased]`. The release workflow moves those
+lines under the new version. See `docs/releasing.md`.
+
+## [Unreleased]
+
+- The first desktop app for macOS and Linux (#30): sign in in the browser or
+  with a token, read, search, save, mark read or unread, and archive links,
+  offline too. It syncs at start, on focus, 2 s after a change, and every 5
+  minutes.
+- The token stays in the login Keychain on macOS and in the Secret Service
+  on Linux.
+- The settings show the local MCP server: the bundled `atode` binary, its
+  set-up line for Claude Code, its sign-in, and the switch that turns it off.
+- Packages: an unsigned `.dmg` for Apple Silicon, and a `.deb` and a
+  `.tar.gz` for Linux x64.
