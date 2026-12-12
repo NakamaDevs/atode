@@ -89,7 +89,8 @@ Atode keeps only a hash of the code, so nobody can show you the code again.
 
 Under "Recovery email" on the account page, enter your address and select
 "Save". Atode sends a message to the address. Open the link in the message
-in 60 minutes or less. The address counts only after that. "Remove" deletes
+in 60 minutes or less, in a browser where you are signed in to Atode. The
+address counts only after that. "Remove" deletes
 the address.
 
 When you have no passkey left:

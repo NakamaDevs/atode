@@ -238,18 +238,44 @@ void main() {
       await emailWorkDone();
       final code = codeOf(sender.messages.single, '/verify-email');
 
-      final wrong = await post('/auth/email/verify', {'code': 'x' * 43});
+      final wrong = await post(
+        '/auth/email/verify',
+        {'code': 'x' * 43},
+        cookies: [account.session],
+      );
       expect(wrong.status, HttpStatus.forbidden);
       expect(jsonOf(wrong)['error'], 'email_invalid');
 
-      final reply = await post('/auth/email/verify', {'code': code});
+      // The link needs the session of the account that asked for it.
+      final noSession = await post('/auth/email/verify', {'code': code});
+      expect(noSession.status, HttpStatus.unauthorized);
+      final other = await newAccount(seed: 2);
+      final stranger = await post(
+        '/auth/email/verify',
+        {'code': code},
+        cookies: [other.session],
+      );
+      expect(stranger.status, HttpStatus.forbidden);
+      expect(jsonOf(stranger)['error'], 'email_invalid');
+      expect((await row(other.id)).email, isNull);
+      expect((await row(account.id)).email, isNull);
+
+      final reply = await post(
+        '/auth/email/verify',
+        {'code': code},
+        cookies: [account.session],
+      );
       expect(reply.status, HttpStatus.ok, reason: reply.body);
       final after = await row(account.id);
       expect(after.email, ada);
       expect(after.emailVerifiedAt, isNotNull);
       expect(await withSession(EmailVerificationRow.db.find), isEmpty);
 
-      final again = await post('/auth/email/verify', {'code': code});
+      final again = await post(
+        '/auth/email/verify',
+        {'code': code},
+        cookies: [account.session],
+      );
       expect(again.status, HttpStatus.forbidden);
       expect(jsonOf(again)['error'], 'email_invalid');
     });
@@ -261,7 +287,7 @@ void main() {
         final email = AccountEmail(s, dailyMax: 100);
         final code = await email.startCheck(account.id, ada, now: start);
         await expectLater(
-          email.verify(code, now: start.add(checkLifetime)),
+          email.verify(account.id, code, now: start.add(checkLifetime)),
           throwsA(isA<EmailRefused>()),
         );
       });
@@ -274,10 +300,47 @@ void main() {
       await post('/auth/email/set', {'email': ada}, cookies: [second.session]);
       await emailWorkDone();
       final code = codeOf(sender.messages.single, '/verify-email');
-      final reply = await post('/auth/email/verify', {'code': code});
+      final reply = await post(
+        '/auth/email/verify',
+        {'code': code},
+        cookies: [second.session],
+      );
       expect(reply.status, HttpStatus.forbidden);
       expect(jsonOf(reply)['error'], 'email_invalid');
       expect((await row(second.id)).email, isNull);
+    });
+
+    test('GH55-AC4 two accounts verify one address at the same time', () async {
+      final first = await newAccount();
+      final second = await newAccount(seed: 2);
+      final codes = await withSession((s) async {
+        final email = AccountEmail(s, dailyMax: 100);
+        return [
+          await email.startCheck(first.id, ada),
+          await email.startCheck(second.id, ada),
+        ];
+      });
+      final replies = await Future.wait([
+        post(
+          '/auth/email/verify',
+          {'code': codes[0]},
+          cookies: [first.session],
+        ),
+        post(
+          '/auth/email/verify',
+          {'code': codes[1]},
+          cookies: [second.session],
+        ),
+      ]);
+      expect([for (final reply in replies) reply.status]..sort(), [
+        HttpStatus.ok,
+        HttpStatus.forbidden,
+      ]);
+      final owners = [
+        for (final id in [first.id, second.id])
+          if ((await row(id)).email == ada) id,
+      ];
+      expect(owners, hasLength(1));
     });
 
     test('GH55-AC5 remove deletes the address and the pending one', () async {
@@ -303,6 +366,16 @@ void main() {
       expect(sender.messages, isEmpty);
     });
 
+    test('GH55-AC5 remove ends a recovery link that is not used', () async {
+      final account = await verified();
+      await recover(ada);
+      final code = codeOf(sender.messages.single, '/recover-email');
+      await post('/auth/email/remove', {}, cookies: [account.session]);
+      final reply = await register(device(7), code);
+      expect(reply.status, HttpStatus.forbidden);
+      expect(jsonOf(reply)['error'], 'invite_invalid');
+    });
+
     test('GH55-AC6 status, and 401 with no session', () async {
       final account = await verified();
       await post(
@@ -320,7 +393,7 @@ void main() {
         'email': ada,
         'pending': 'new@example.test',
       });
-      for (final path in ['status', 'set', 'remove']) {
+      for (final path in ['status', 'set', 'remove', 'verify']) {
         final reply = await post('/auth/email/$path', {'email': ada});
         expect(reply.status, HttpStatus.unauthorized, reason: path);
       }
@@ -431,6 +504,28 @@ void main() {
     });
   });
 
+  test('GH55-AC10 two requests at the same time leave one link', () async {
+    await verified();
+    await Future.wait([
+      post('/auth/email/recover', {'email': ada}),
+      post('/auth/email/recover', {'email': ada}),
+      post('/auth/email/recover', {'email': ada}),
+    ]);
+    await emailWorkDone();
+    expect(sender.messages, hasLength(3));
+    final live = (await recoveryInvites()).where((i) => i.canceledAt == null);
+    expect(live, hasLength(1));
+    var worked = 0;
+    for (final (index, message) in sender.messages.indexed) {
+      final reply = await register(
+        device(10 + index),
+        codeOf(message, '/recover-email'),
+      );
+      if (reply.status == HttpStatus.ok) worked++;
+    }
+    expect(worked, 1);
+  });
+
   group('limits', () {
     test('GH55-AC11 three messages for one account in an hour', () async {
       final account = await verified();
@@ -508,7 +603,31 @@ void main() {
         }
       }
       expect(sender.messages, hasLength(8));
-      expect(warnings.where((w) => w.contains('daily limit')), isNotEmpty);
+      expect(warnings, hasLength(1));
+      expect(warnings.single, contains('daily limit of 8 messages'));
+    });
+
+    test('GH55-AC13 address checks use half of the limit at most', () async {
+      // Half of 8 is 4: the first account sends 3 checks, the second 1.
+      final first = await newAccount();
+      final second = await newAccount(seed: 2);
+      Future<int> set(Cookie session, int n) async => (await post(
+        '/auth/email/set',
+        {'email': 'c$n@example.test'},
+        cookies: [session],
+      )).status;
+      for (var n = 0; n < 3; n++) {
+        expect(await set(first.session, n), HttpStatus.ok);
+      }
+      expect(await set(second.session, 3), HttpStatus.ok);
+      expect(await set(second.session, 4), HttpStatus.tooManyRequests);
+      await emailWorkDone();
+      expect(sender.messages, hasLength(4));
+      // A recovery message still goes out.
+      await verified(email: ada, seed: 3);
+      await recover(ada);
+      expect(sender.messages, hasLength(5));
+      expect(sender.messages.last.to, ada);
     });
   });
 
@@ -526,8 +645,16 @@ void main() {
     await post('/auth/email/set', {'email': ada}, cookies: [account.session]);
     await emailWorkDone();
     final check = codeOf(sender.messages.single, '/verify-email');
-    await post('/auth/email/verify', {'code': 'y' * 43});
-    await post('/auth/email/verify', {'code': check});
+    await post(
+      '/auth/email/verify',
+      {'code': 'y' * 43},
+      cookies: [account.session],
+    );
+    await post(
+      '/auth/email/verify',
+      {'code': check},
+      cookies: [account.session],
+    );
     await recover(ada);
     final code = codeOf(sender.messages.last, '/recover-email');
     await register(device(7), code);
@@ -555,6 +682,15 @@ void main() {
       await cleanUp(s, now: now);
       expect(await EmailSendRow.db.find(s), isEmpty);
       expect(await EmailVerificationRow.db.find(s), isEmpty);
+      // A new row and a live check stay.
+      await email.startCheck(
+        account.id,
+        ada,
+        now: now.subtract(const Duration(minutes: 30)),
+      );
+      await cleanUp(s, now: now);
+      expect(await EmailSendRow.db.find(s), hasLength(1));
+      expect(await EmailVerificationRow.db.find(s), hasLength(1));
     });
   });
 }

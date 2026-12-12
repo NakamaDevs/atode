@@ -205,6 +205,11 @@ final class _Routes {
   }
 
   Future<Response> _verify(Session session, Request request) async {
+    // The link works only in a browser that is signed in to the account
+    // that asked for it. A person who only opens a link in a message
+    // cannot give the address to the account of another person.
+    final accountId = await _account(session, request);
+    if (accountId == null) return refused('signed_out', 401);
     if (sender == null) return _off();
     final code = (await readJson(request))?['code'];
     if (code is! String || code.isEmpty) {
@@ -212,7 +217,7 @@ final class _Routes {
     }
     return countedAttempt(() async {
       try {
-        await _email(session).verify(code);
+        await _email(session).verify(accountId, code);
       } on EmailRefused catch (error) {
         throw FailedAttempt(refused(error.code));
       }

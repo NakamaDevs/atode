@@ -189,6 +189,11 @@ void main() {
 
       await app.start(path: '/verify-email');
       expect(app.notice, contains('does not work'));
+
+      email.error = const SessionEnded();
+      await app.start(path: '/verify-email', fragment: '#CODE');
+      expect(app.phase, Phase.signedOut);
+      expect(app.notice, 'Sign in, then open the link in the message again.');
     });
 
     test('GH55-AC19 the recovery link makes a passkey', () async {

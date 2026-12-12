@@ -1,6 +1,6 @@
 # GH-55 spec: account recovery by a one-use email link
 
-Issue: [#55](https://github.com/NakamaDevs/atode/issues/55). Status: spec.
+Issue: [#55](https://github.com/NakamaDevs/atode/issues/55). Status: built. The deployed validation (GH55-AC22) waits for the owner steps.
 
 ## Goal
 
@@ -89,7 +89,7 @@ All are `POST` with a JSON body, on the public API port. Every answer has
 | `/auth/email/status` | web session | The address of the account, the address that waits, and if email is on |
 | `/auth/email/set` | web session | Stores the address that waits and sends the check link |
 | `/auth/email/remove` | web session | Deletes the address and the address that waits |
-| `/auth/email/verify` | the code | Makes the address that waits the address of the account |
+| `/auth/email/verify` | web session and the code | Makes the address that waits the address of the account |
 | `/auth/email/recover` | nothing | Sends a recovery link when a verified account has the address |
 
 ### The sender
@@ -135,23 +135,31 @@ code, and the sender gets one message to that address with a link
 longer than 254 characters, then the answer is 400 `bad_email`, and nothing
 is stored or sent.
 
-**GH55-AC3. Verify.** Given a row of GH55-AC1, when a page posts its code to
-`/auth/email/verify` before 60 minutes pass, then the account has the
-address in lower case and `emailVerifiedAt`, and the row is gone. A second
-post of the code, an unknown code, and a late code get 403 `email_invalid`
-and change nothing. Each such failure counts in the M9 failure limit.
+**GH55-AC3. Verify.** Given a row of GH55-AC1, when a page with the web
+session of the same account posts its code to `/auth/email/verify` before
+60 minutes pass, then the account has the address in lower case and
+`emailVerifiedAt`, and the row is gone. A second post of the code, an
+unknown code, a late code, and a code of another account get 403
+`email_invalid` and change nothing. Each such failure counts in the M9
+failure limit. With no session the answer is 401, and the code still
+works. So a person who only opens a link in a message cannot give the
+address to the account of another person.
 
 **GH55-AC4. One address, one account.** Given an account with a verified
 address, when a second account verifies the same address, then the answer
-is 403 `email_invalid` and the second account gets no address.
+is 403 `email_invalid` and the second account gets no address. Two
+accounts that verify one address at the same time get one 200 and one 403.
 
 **GH55-AC5. Remove.** Given a web session, when the page posts to
 `/auth/email/remove`, then the account has no address and no address that
-waits. A recovery request for the old address then sends nothing.
+waits. A recovery request for the old address then sends nothing, and an
+unused recovery link of the account gets 403 `invite_invalid`. A new
+verified address ends the unused links too.
 
 **GH55-AC6. Status.** Given a web session, then `/auth/email/status`
 answers `{"available": bool, "email": string or null, "pending": string or
-null}`. With no session, each of `status`, `set`, and `remove` answers 401.
+null}`. With no session, each of `status`, `set`, `remove`, and `verify`
+answers 401.
 
 **GH55-AC7. Ask for a link.** Given an account with a verified address and
 at least one free slot in each limit, when anyone posts the address to
@@ -173,7 +181,8 @@ A second registration with the code gets 403 `invite_invalid`. A code older
 than 20 minutes gets 403 `invite_invalid`.
 
 **GH55-AC10. The newest link.** Given two recovery requests for one
-account, then the code of the first link gets 403 `invite_invalid`.
+account, then the code of the first link gets 403 `invite_invalid`. Requests
+at the same time leave one link that works.
 
 **GH55-AC11. The limit of an account.** Given 3 messages for one account in
 the last hour, when a fourth is due, then the sender gets nothing and no
@@ -186,7 +195,9 @@ address.
 
 **GH55-AC13. The limit of the server.** Given `ATODE_EMAIL_DAILY_MAX`
 messages in the last 24 hours, when one more is due, then the sender gets
-nothing and the log gets one warning line with no address.
+nothing and the log gets one warning line with no address. Address checks
+can use half of the limit at most. So `set` at this limit answers 429
+`too_many_emails`, and that answer does not depend on recovery requests.
 
 **GH55-AC14. Email off.** Given none of the three sender values, then
 `status` answers `available: false`, and `set`, `verify`, and `recover`
@@ -219,7 +230,8 @@ an hour, then try again."
 **GH55-AC19. The web app: the two link pages.** Given `/verify-email#<code>`
 then the page takes the code out of the address, posts it, and shows "Your
 recovery email is set." or "This link does not work. Set the address again
-on the account page." Given `/recover-email#<code>`, then the page takes
+on the account page." With no session it shows "Sign in, then open the link
+in the message again." Given `/recover-email#<code>`, then the page takes
 the code out of the address and shows "Make a new passkey". After the
 passkey, the page is `/` with the notice of step 4 and the two lists. A
 used or late code shows "This link does not work. Ask for a new one."
@@ -259,6 +271,20 @@ Cloudflare and `shared/email.env`.
 - A recovery link is a secret for 20 minutes. It is in the fragment, so no
   server log has it.
 - The message has no tracking and no remote content.
+
+## What the local review changed
+
+- The address check needs the web session of the account that asked for
+  it. Before, the code alone was enough. Then an attacker could set the
+  address of another person on the attacker's account, and that person
+  could confirm it by opening the link.
+- The recovery invite is made in the transaction that takes the slot and
+  ends the older links, under the lock of the account.
+- Two accounts that verify one address at the same time wait on an
+  advisory lock. Before, the second got a database error whose text holds
+  the address.
+- Remove, and a new verified address, end the unused recovery links.
+- Address checks can use half of the daily limit at most.
 
 ## Validation plan
 

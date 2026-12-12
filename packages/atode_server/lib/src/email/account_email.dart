@@ -111,27 +111,39 @@ class AccountEmail {
     return code;
   }
 
-  /// Makes the address of the check [code] the address of its account
-  /// (GH55-AC3). The code works one time.
+  /// Makes the address of the check [code] the address of [accountId]
+  /// (GH55-AC3). The code works one time, and only for the account that
+  /// asked for it: a person who opens a link in a message did not
+  /// necessarily ask for it.
   ///
   /// Throws [EmailRefused] with `email_invalid` for an unknown, used, or
-  /// late code, and for an address that another account has (GH55-AC4).
-  Future<void> verify(String code, {DateTime? now}) async {
+  /// late code, for a code of another account, and for an address that
+  /// another account has (GH55-AC4).
+  Future<void> verify(UuidValue accountId, String code, {DateTime? now}) async {
     final time = now ?? DateTime.now().toUtc();
     // A refusal must not roll back the delete of the code, so the
     // transaction ends in the normal way and the refusal comes after it.
     final done = await _session.db.transaction((transaction) async {
       final rows = await EmailVerificationRow.db.deleteWhere(
         _session,
-        where: (t) => t.codeHash.equals(hashToken(code)),
+        where: (t) =>
+            t.codeHash.equals(hashToken(code)) & t.accountId.equals(accountId),
         transaction: transaction,
       );
       final row = rows.firstOrNull;
       if (row == null || !row.expiresAt.isAfter(time)) return false;
-      // The unique index stops a race: then the transaction fails.
+      // Two accounts that verify one address at the same time wait for
+      // each other here, so the second sees the first. Without the lock,
+      // the unique index would fail the second with an error text that
+      // holds the address.
+      await _session.db.unsafeExecute(
+        'SELECT pg_advisory_xact_lock(hashtext(@email))',
+        parameters: QueryParameters.named({'email': row.email}),
+        transaction: transaction,
+      );
       final taken = await AccountRow.db.findFirstRow(
         _session,
-        where: (t) => t.email.equals(row.email) & t.id.notEquals(row.accountId),
+        where: (t) => t.email.equals(row.email) & t.id.notEquals(accountId),
         transaction: transaction,
       );
       if (taken != null) return false;
@@ -141,18 +153,20 @@ class AccountEmail {
         parameters: QueryParameters.named({
           'email': row.email,
           'now': time,
-          'id': row.accountId.uuid,
+          'id': accountId.uuid,
         }),
         transaction: transaction,
       );
+      // A link to the address before this one must not work any more.
+      await _cancelLinks(accountId, time, transaction);
       return changed == 1;
     });
     if (!done) throw const EmailRefused('email_invalid');
   }
 
   /// Deletes the address of [accountId] and the address that waits
-  /// (GH55-AC5).
-  Future<void> remove(UuidValue accountId) =>
+  /// (GH55-AC5). The unused recovery links of the account stop working.
+  Future<void> remove(UuidValue accountId, {DateTime? now}) =>
       _session.db.transaction((transaction) async {
         await _session.db.unsafeExecute(
           'UPDATE account SET email = NULL, "emailVerifiedAt" = NULL '
@@ -165,7 +179,29 @@ class AccountEmail {
           where: (t) => t.accountId.equals(accountId),
           transaction: transaction,
         );
+        await _cancelLinks(
+          accountId,
+          now ?? DateTime.now().toUtc(),
+          transaction,
+        );
       });
+
+  /// Cancels the unused recovery links of [accountId] (GH55-AC10).
+  Future<void> _cancelLinks(
+    UuidValue accountId,
+    DateTime time,
+    Transaction transaction,
+  ) => _session.db.unsafeExecute(
+    'UPDATE invite SET "canceledAt" = @now '
+    'WHERE "accountId" = @id::uuid AND note = @note '
+    'AND "usedAt" IS NULL AND "canceledAt" IS NULL',
+    parameters: QueryParameters.named({
+      'now': time,
+      'id': accountId.uuid,
+      'note': recoveryNote,
+    }),
+    transaction: transaction,
+  );
 
   /// Makes a recovery link for the account with the verified address
   /// [typed], and returns its address and the code of the link
@@ -192,31 +228,24 @@ class AccountEmail {
     );
     final accountId = account?.id;
     if (accountId == null) return null;
-    final allowed = await _session.db.transaction((transaction) async {
+    // The slot, the end of the older links, and the new link are one
+    // transaction under the lock of the account. So two requests at the
+    // same time leave one link, and a failure leaves the older link.
+    final code = await _session.db.transaction((transaction) async {
       if (!await _takeSlot(accountId, 'recover', time, transaction)) {
-        return false;
+        return null;
       }
-      await _session.db.unsafeExecute(
-        'UPDATE invite SET "canceledAt" = @now '
-        'WHERE "accountId" = @id::uuid AND note = @note '
-        'AND "usedAt" IS NULL AND "canceledAt" IS NULL',
-        parameters: QueryParameters.named({
-          'now': time,
-          'id': accountId.uuid,
-          'note': recoveryNote,
-        }),
+      await _cancelLinks(accountId, time, transaction);
+      final made = await Passkeys(_session, random: _random).createInvite(
+        note: recoveryNote,
+        accountId: accountId,
+        lifetime: recoveryLifetime,
+        now: time,
         transaction: transaction,
       );
-      return true;
+      return made.code;
     });
-    if (!allowed) return null;
-    final made = await Passkeys(_session, random: _random).createInvite(
-      note: recoveryNote,
-      accountId: accountId,
-      lifetime: recoveryLifetime,
-      now: time,
-    );
-    return (email: email, code: made.code);
+    return code == null ? null : (email: email, code: code);
   }
 
   /// Counts one message of [kind] for [accountId], or returns false at a
@@ -242,15 +271,23 @@ class AccountEmail {
       transaction: transaction,
     );
     if (recent >= accountEmailLimit) return false;
+    // Address checks can use half of the daily limit at most. So a person
+    // with some accounts cannot stop every recovery message, and the
+    // answer of `set` does not show if a recovery request sent a message.
+    final dayAgo = time.subtract(const Duration(hours: 24));
+    final checkOnly = kind == 'verify';
     final day = await EmailSendRow.db.count(
       _session,
-      where: (t) => t.createdAt > time.subtract(const Duration(hours: 24)),
+      where: (t) => checkOnly
+          ? (t.createdAt > dayAgo) & t.kind.equals('verify')
+          : t.createdAt > dayAgo,
       transaction: transaction,
     );
-    if (day >= dailyMax) {
+    final most = checkOnly ? (dailyMax + 1) ~/ 2 : dailyMax;
+    if (day >= most) {
       _warn?.call(
-        'Email not sent: the server is at its daily limit of $dailyMax '
-        'messages.',
+        'Email not sent: the server is at its daily limit of $most '
+        '${checkOnly ? 'address check ' : ''}messages.',
       );
       return false;
     }

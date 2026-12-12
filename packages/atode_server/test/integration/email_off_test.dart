@@ -72,11 +72,11 @@ void main() {
     }, session: cookie);
     expect(set.status, HttpStatus.serviceUnavailable);
     expect(set.body, {'error': 'email_off'});
-    for (final (path, body) in [
-      ('/auth/email/verify', {'code': 'x' * 43}),
-      ('/auth/email/recover', {'email': 'ada@example.test'}),
+    for (final (path, body, session) in [
+      ('/auth/email/verify', {'code': 'x' * 43}, cookie),
+      ('/auth/email/recover', {'email': 'ada@example.test'}, null),
     ]) {
-      final reply = await post(path, body);
+      final reply = await post(path, body, session: session);
       expect(reply.status, HttpStatus.serviceUnavailable, reason: path);
       expect(reply.body, {'error': 'email_off'});
     }

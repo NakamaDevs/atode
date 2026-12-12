@@ -275,6 +275,9 @@ class AppController {
         result = 'Your recovery email is set.';
       } on ApiRefused catch (e) {
         result = e.message;
+      } on SessionEnded {
+        // The link works only where the person is signed in (GH55-AC3).
+        result = 'Sign in, then open the link in the message again.';
       } catch (_) {
         result = 'The server did not answer. Open the link again.';
       }

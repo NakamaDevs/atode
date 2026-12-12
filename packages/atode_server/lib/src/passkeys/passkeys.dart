@@ -536,6 +536,8 @@ class Passkeys {
   /// recovery invite: it adds one passkey to that account and to no other
   /// (GH53-AC13). Recovery by email (#55) makes its link with this.
   ///
+  /// With [transaction], the invite is part of that transaction.
+  ///
   /// Throws [ArgumentError] for a note over 200 characters, and
   /// [PasskeyRefused] with `not_found` for an account that does not exist.
   Future<NewInvite> createInvite({
@@ -544,6 +546,7 @@ class Passkeys {
     UuidValue? createdBy,
     Duration lifetime = inviteLifetime,
     DateTime? now,
+    Transaction? transaction,
   }) async {
     final clean = note.trim();
     if (clean.length > 200) {
@@ -554,7 +557,12 @@ class Passkeys {
       );
     }
     if (accountId != null &&
-        await AccountRow.db.findById(_session, accountId) == null) {
+        await AccountRow.db.findById(
+              _session,
+              accountId,
+              transaction: transaction,
+            ) ==
+            null) {
       throw const PasskeyRefused('not_found', failure: false);
     }
     final time = now ?? DateTime.now().toUtc();
@@ -569,6 +577,7 @@ class Passkeys {
         createdAt: time,
         expiresAt: time.add(lifetime),
       ),
+      transaction: transaction,
     );
     return (invite: invite, code: code);
   }
