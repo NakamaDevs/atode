@@ -14,6 +14,19 @@ with the criterion ID. The local E2E (`mise run e2e`) runs against a real
 Serverpod server and Postgres in Docker. The agent-desktop v1.3.1 acceptance
 proves the real options page on macOS. Neither runs in `verify` or CI.
 
+## One library per Chrome profile
+
+The extension keeps one local library and at most one active Atode session
+per Chrome profile ([#57](https://github.com/NakamaDevs/atode/issues/57)).
+Each installation is for one Atode account. The extension does not keep
+separate libraries for different accounts in the same profile.
+
+"Sign out" and "Turn off sync" clear the sync settings and sync state.
+The extension keeps your local links. You can save more links while
+signed out. When you reconnect, the extension queues all local links for
+upload (M5-AC4 and M5-AC5). If you reconnect with another account, the
+extension sends those links to that account.
+
 ## What syncs
 
 M4 has `save` and `list` only. So M5 syncs new links in both directions, and
@@ -73,14 +86,17 @@ state, and the links it pulls after the change join the links to push.
 Proof: unit test. Since M11, the reset pushes link states and keeps unsent
 changes and deletes ([M11-AC18](m11-sync-changes.md)).
 
-**M5-AC5.** Given no settings, when a sync would run, then it opens no backend
-and stores no result; the popup shows "Sync is off." (M5-AC7). "Turn off
-sync" also removes the sync state, so saving the same URL again starts over. Given a server that is down, or a wrong token, when a
-sync runs, then the local save that started it still returns its own result,
-the links to push stay, the cursor does not change, and the last result
-records the error. The next sync tries again. When the server refuses the
-stored cursor, as after a database reset (M4-AC11), the run pulls everything
-again. Proof: unit test, and E2E with the server stopped and started again.
+**M5-AC5.** Given no settings, when sync starts, then the worker opens no
+backend and stores no result. The popup shows "Sync is off." (M5-AC7).
+When you turn sync off and reconnect to the same server, the extension
+queues all local links again (M5-AC4).
+
+If the server is down or the token is wrong, the local save still returns
+its own result. The worker keeps the queue and cursor and records the
+error in the last sync result. The next sync tries again. If the server
+rejects the stored cursor, the worker pulls everything again. A database
+reset can cause this (M4-AC11). Unit tests cover these cases. The E2E
+test stops and restarts the server.
 
 **M5-AC6.** The worker starts a sync after a save that creates a link, when
 the popup opens (a `sync` message), after the options page stores settings,

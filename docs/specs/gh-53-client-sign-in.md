@@ -555,6 +555,10 @@ URLs.
 
 ### Part D. The Chrome extension
 
+Whether you sign in through the browser or paste a token, the extension
+keeps [one library per Chrome profile](m5-extension-sync.md#one-library-per-chrome-profile).
+Signing out keeps the local links.
+
 **GH53-AC31. Sign in.** Given Options with no settings, then "Sign in" is
 the first action and "Use a token instead" the second. "Sign in" makes a
 verifier and a `state`, and starts the hand-off in the way that GH53-AC1
