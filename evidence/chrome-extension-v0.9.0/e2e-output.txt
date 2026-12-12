@@ -1,0 +1,193 @@
+Atode E2E run
+date:   2026-12-12T06:49:22Z
+commit: 8d21ad01582fba92093a247c6a3866d2772fcae3
+dart:   Dart SDK version: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64"
+chrome: Google Chrome 158.0.8127.108 
+server: local (packages/atode_server)
+
+00:00 +0: loading scenarios/gh39_goodlinks_import_test.dart
+00:00 +0: scenarios/gh39_goodlinks_import_test.dart: (setUpAll)
+00:08 +0: scenarios/gh39_goodlinks_import_test.dart: GH39-AC35: the dry run counts the library and sends nothing
+dry run: {"schema":"atode.cli.v1","command":"import","source":"goodlinks","dryRun":true,"end":"finished","resumed":false,"pages":5,"read":1000,"toSend":995,"skipped":{"notHttp":5,"invalid":0},"suspectDates":0,"duplicateUrls":0,"retries":{"goodlinks":0,"server":0},"serverCalls":0,"warnings":[]}
+00:09 +1: scenarios/gh39_goodlinks_import_test.dart: a real import asks first, and "no" sends nothing
+00:09 +2: scenarios/gh39_goodlinks_import_test.dart: GH39-AC24: the import stops at the link limit of the account, with the code link_quota_exceeded
+at the limit of 150: exit 3: {"schema":"atode.cli.v1","code":"link_quota_exceeded","message":"The account is at its limit of 150 links: it held 100 before the last call. This run stored 100 new links. After the limit is raised, run the same command to go on.","summary":{"source":"goodlinks","dryRun":false,"end":"failed","resumed":false,"pages":0,"read":0,"new":0,"alreadyStored":0,"skipped":{"notHttp":0,"invalid":0,"refused":0},"suspectDates":0,"retries":{"goodlinks":0,"server":0},"serverCalls":2,"warnings":[]}}
+00:10 +3: scenarios/gh39_goodlinks_import_test.dart: GH39-AC25, GH39-AC42: after the limit is raised, the same command goes on, and the server holds the 995 links with their saved times, read times, favorites, and tags
+Importing to http://localhost:57345/ with the token of profile "e2e-e9e47cbb".
+page 1: 250 read, 248 sent, reached 2012-01-01
+page 2: 499 read, 496 sent, reached 2012-01-01
+GoodLinks import finished.
+  read:           1000
+  new:            895
+  already stored: 100
+  skipped:        5 (not-http 5, invalid 0, refused 0)
+  suspect dates:  0
+server: 995 links, 10 read, 10 favorites, 20 with tags
+00:19 +4: scenarios/gh39_goodlinks_import_test.dart: GH39-AC42: a second run stores no new link
+second run: {"schema":"atode.cli.v1","command":"import","source":"goodlinks","dryRun":false,"end":"finished","resumed":false,"pages":1,"read":0,"new":0,"alreadyStored":0,"skipped":{"notHttp":0,"invalid":0,"refused":0},"suspectDates":0,"retries":{"goodlinks":0,"server":0},"serverCalls":0,"warnings":[]}
+second run with --restart: {"schema":"atode.cli.v1","command":"import","source":"goodlinks","dryRun":false,"end":"finished","resumed":false,"pages":5,"read":1000,"new":0,"alreadyStored":995,"skipped":{"notHttp":5,"invalid":0,"refused":0},"suspectDates":0,"retries":{"goodlinks":0,"server":0},"serverCalls":13,"warnings":[]}
+00:23 +5: scenarios/gh39_goodlinks_import_test.dart: GH39-AC33: Ctrl-C stops the import after the request that runs, with exit code 130, and the same command goes on
+after Ctrl-C: exit 130
+GoodLinks import stopped before the end.
+  read:           250
+  new:            0
+  already stored: 248
+  skipped:        2 (not-http 2, invalid 0, refused 0)
+  suspect dates:  0
+The import stopped on a signal. The checkpoint is correct. Run the same command to go on.
+00:25 +6: scenarios/gh39_goodlinks_import_test.dart: GH39-AC39: no URL, title, tag, or token is in the output of any run, or in a file that stays
+00:26 +7: scenarios/gh39_goodlinks_import_test.dart: (tearDownAll)
+00:26 +7: loading scenarios/m5_sync_test.dart
+00:27 +7: scenarios/m5_sync_test.dart: (setUpAll)
+00:32 +7: scenarios/m5_sync_test.dart: M5-AC8: the manifest has the options page and no host permissions
+00:32 +8: scenarios/m5_sync_test.dart: M5-AC2 and M5-AC6: the options page checks the token, stores the settings, and starts a sync
+00:33 +9: scenarios/m5_sync_test.dart: M5-AC9 (1) and M5-AC6: a link saved in the extension reaches the server
+00:36 +10: scenarios/m5_sync_test.dart: M5-AC9 (2) and M5-AC7: a link saved by another client shows in the popup
+00:36 +11: scenarios/m5_sync_test.dart: M5-AC9 (3) and M5-AC5: with the server down a save works and syncs later
+00:41 +12: scenarios/m5_sync_test.dart: M5-AC2: turning sync off removes the settings
+00:41 +13: scenarios/m5_sync_test.dart: (tearDownAll)
+00:41 +13: loading scenarios/gh34_cli_test.dart
+00:42 +13: scenarios/gh34_cli_test.dart: (setUpAll)
+atode: atode 0.6.0
+vault: of the system
+00:50 +13: scenarios/gh34_cli_test.dart: GH34-AC23: login --token stores the token in the vault of the system, and in no file
+Signed in on http://localhost:57587/. The token is in the macOS Keychain.
+00:50 +14: scenarios/gh34_cli_test.dart: GH34-AC23: save stores two links and the server gets both
+Saved 07d1a984 and synced.
+00:50 +15: scenarios/gh34_cli_test.dart: GH34-AC23: sync brings down a link of another client, and list --json is valid atode.cli.v1
+Synced: 0 sent, 1 received.
+00:50 +16: scenarios/gh34_cli_test.dart: GH34-AC14: with 10,000 links in the local copy, search answers in under 200 ms
+sync of 10,000 links: 10902 ms
+search of 10,003 links, 5 runs, ms: [96, 99, 101, 101, 105]
+01:15 +17: scenarios/gh34_cli_test.dart: GH34-AC23: with the server stopped, search reads the local copy, and save keeps the link for later
+Saved 308e5682; will sync later (could not reach the server).
+01:19 +18: scenarios/gh34_cli_test.dart: GH34-AC23: read changes a link, and the server gets the change and the link that was saved offline
+Marked read: 07d1a984  Alpha page. Synced.
+01:21 +19: scenarios/gh34_cli_test.dart: GH34-AC23: logout removes the token from the vault and keeps the local copy
+Signed out: the token of profile "e2e-77b8622f" is deleted from the macOS Keychain. The local copy stays. The token still works until you revoke its client in the web app.
+01:21 +20: scenarios/gh34_cli_test.dart: (tearDownAll)
+01:21 +20: loading scenarios/gh28_alfred_workflow_test.dart
+01:21 +20: scenarios/gh28_alfred_workflow_test.dart: (setUpAll)
+workflow file: Atode-0.1.0.alfredworkflow
+vault: of the system
+01:29 +20: scenarios/gh28_alfred_workflow_test.dart: GH28-AC4: before the sign-in, the search gives the one item that signs in
+01:29 +21: scenarios/gh28_alfred_workflow_test.dart: GH28-AC9: Enter on that item asks for a token and signs in; a wrong token is refused
+login: Signed in to Atode
+01:29 +22: scenarios/gh28_alfred_workflow_test.dart: GH28-AC8, GH28-AC10: asave with a URL, and asave with the frontmost tab, store the links on the server
+asave <url>: Saved
+asave: Saved
+01:30 +23: scenarios/gh28_alfred_workflow_test.dart: GH28-AC3, GH28-AC6, GH28-AC10: the search finds a link of another client after its background sync
+search item: {"title":"Quokka from the extension","subtitle":"https://atode-e2e.example/alfred/a030491d/other","arg":"https://atode-e2e.example/alfred/a030491d/other","quicklookurl":"https://atode-e2e.example/alfred/a030491d/other","valid":true,"text":{"copy":"https://atode-e2e.example/alfred/a030491d/other","largetype":"https://atode-e2e.example/alfred/a030491d/other"},"variables":{"action":"open"},"mods":{"cmd":{"subtitle":"Mark as read","arg":"https://atode-e2e.example/alfred/a030491d/other","valid":true,"variables":{"action":"read"}},"alt":{"subtitle":"Archive","arg":"https://atode-e2e.example/alfred/a030491d/other","valid":true,"variables":{"action":"archive"}}}}
+01:30 +24: scenarios/gh28_alfred_workflow_test.dart: GH28-AC3, GH28-AC10: Cmd+Enter marks the link as read, and Alt+Enter archives it, on the server too
+01:30 +25: scenarios/gh28_alfred_workflow_test.dart: GH28-AC5: with 10,000 links in the local copy, the search of the workflow answers in under 200 ms
+search of 10,003 links through atode.sh, 7 runs, ms: [130, 135, 137, 141, 142, 143, 144]
+01:55 +26: scenarios/gh28_alfred_workflow_test.dart: GH28-AC12: no output and no file of the workflow holds the token
+01:55 +27: scenarios/gh28_alfred_workflow_test.dart: atode-logout deletes the token, and the search asks for a sign-in again
+01:55 +28: scenarios/gh28_alfred_workflow_test.dart: (tearDownAll)
+01:55 +28: loading scenarios/gh38_backoff_test.dart
+01:55 +28: scenarios/gh38_backoff_test.dart: (setUpAll)
+02:01 +28: scenarios/gh38_backoff_test.dart: GH38-AC11: a saved link waits through the proxy 429 with "Sync waits", and reaches the server after the backoff
+02:05 +29: scenarios/gh38_backoff_test.dart: (tearDownAll)
+02:05 +29: loading scenarios/m6_icon_test.dart
+02:05 +29: scenarios/m6_icon_test.dart: (setUpAll)
+02:06 +29: scenarios/m6_icon_test.dart: M6-AC6: each icon loads in Chrome with its size
+02:06 +30: scenarios/m6_icon_test.dart: (tearDownAll)
+02:06 +30: loading scenarios/gh55_email_recovery_test.dart
+02:06 +30: scenarios/gh55_email_recovery_test.dart: GH55 recovery by email (setUpAll)
+02:11 +30: scenarios/gh55_email_recovery_test.dart: GH55 recovery by email GH55-AC21: set the address, lose the passkeys, and get back in with the link, one time
+02:23 +31: scenarios/gh55_email_recovery_test.dart: GH55 recovery by email (tearDownAll)
+02:23 +31: loading scenarios/m3_extension_test.dart
+02:23 +31: scenarios/m3_extension_test.dart: (setUpAll)
+02:24 +31: scenarios/m3_extension_test.dart: M3-AC11: Chrome installs the build and its manifest is minimal
+02:24 +32: scenarios/m3_extension_test.dart: M3-AC9: the popup shows the empty state
+02:24 +33: scenarios/m3_extension_test.dart: M3-AC4 and M3-AC8: a save through the worker stores the page
+02:24 +34: scenarios/m3_extension_test.dart: M3-AC13: two saves of one page leave one popup entry
+02:24 +35: scenarios/m3_extension_test.dart: M3-AC6: a chrome:// tab is refused
+02:24 +36: scenarios/m3_extension_test.dart: M3-AC7: a message wakes a stopped worker with its listeners
+02:24 +37: scenarios/m3_extension_test.dart: M3-AC10: open, mark read, archive, and delete from the popup
+02:24 +38: scenarios/m3_extension_test.dart: (tearDownAll)
+02:24 +38: loading scenarios/gh29_mcp_test.dart
+02:25 +38: scenarios/gh29_mcp_test.dart: (setUpAll)
+atode: atode 0.6.0
+vault: of the system
+02:33 +38: scenarios/gh29_mcp_test.dart: GH29-AC8: before the sign-in, the server starts and a tool says how to sign in
+tool error before the sign-in: Atode is not signed in. Run "atode login --profile e2e-mcp-3e45f423" in a terminal, then try again.
+02:35 +39: scenarios/gh29_mcp_test.dart: GH29-AC7: with a signed-in profile, atode mcp serve answers a dart_mcp client on stdio
+server: atode 0.3.0, MCP revision 2025-11-25
+tools: save_link, search_links, list_links, get_link, set_link_state
+02:35 +40: scenarios/gh29_mcp_test.dart: GH29-AC10: search_links finds a link that another client saved
+search_links "gamma CLIENT": bda5fd43 Gamma from another client
+02:35 +41: scenarios/gh29_mcp_test.dart: GH29-AC10: save_link saves a link, the server has it, and the extension shows it
+save_link: 6c430187 created, sync synced
+the extension popup shows: Saved by an assistant
+02:36 +42: scenarios/gh29_mcp_test.dart: GH29-AC10: set_link_state marks the link read, and the server gets the change
+set_link_state read: sync synced
+02:36 +43: scenarios/gh29_mcp_test.dart: GH29-AC7: the server stops with 0 when the client closes, wrote only the protocol on standard output, and no token anywhere
+standard error of the server: atode mcp: serving the profile "e2e-mcp-3e45f423".
+02:38 +44: scenarios/gh29_mcp_test.dart: GH29-AC7: the server stops within 5 seconds when the client closes while a sync waits for a server that does not answer
+exit after 2007 ms with a sync in flight
+02:42 +45: scenarios/gh29_mcp_test.dart: (tearDownAll)
+02:43 +45: loading scenarios/m10_web_app_test.dart
+02:43 +45: scenarios/m10_web_app_test.dart: M10 web app (setUpAll)
+02:48 +45: scenarios/m10_web_app_test.dart: M10 web app M10-AC18: sign in, see links, add, rotate, revoke, sign out
+02:52 +46: scenarios/m10_web_app_test.dart: M10 web app GH43-AC3 and AC4: a stale callback leaves no signin query
+02:57 +47: scenarios/m10_web_app_test.dart: M10 web app (tearDownAll)
+02:57 +47: loading scenarios/gh54_device_session_test.dart
+02:57 +47: scenarios/gh54_device_session_test.dart: (setUpAll)
+03:04 +47: scenarios/gh54_device_session_test.dart: the server alone GH54-AC43: rotation, and reuse detection signs the device out
+rotation: the old access token gets 401, the new one 200, and the device has 1 session row
+reuse: the second use of a refresh token got 401, deleted the session row, and revoked the device; its newest tokens get 401
+03:05 +48: scenarios/gh54_device_session_test.dart: the server alone GH54-AC43: the own token of the server is not traded
+own token: device.start answers TokenNotTraded, and the token still works
+03:05 +49: scenarios/gh54_device_session_test.dart: the CLI GH54-AC43: login trades the pasted token, a later command refreshes silently, and 30 idle days sign the profile out
+login: exit 0; the atode_ token row is gone and the device has a session row
+silent refresh: after the access token ran out, "atode sync" exits 0, the refresh hash changed, and there is still 1 row
+idle: after 30 days with no use, "atode whoami" exits 2 with "The server refused the token. Run "atode login"."; the device is not revoked
+03:06 +50: scenarios/gh54_device_session_test.dart: the CLI GH54-AC43: with ATODE_TOKEN there is no trade, and a revoke in the web app ends a device session at once
+ATODE_TOKEN: login and sync exit 0 and make no trade; the atode_ token row stays
+revoke: the web app call answers 200 and deletes the session row; the next "atode whoami" exits 2 with "The server refused the token. Run "atode login"."
+03:07 +51: scenarios/gh54_device_session_test.dart: the extension (setUpAll)
+03:07 +51: scenarios/gh54_device_session_test.dart: the extension GH54-AC44: an installed extension trades its stored token, a save trades a pasted token, the options page shows no token, and a sync after the access token ran out works
+extension migration: an extension with a stored atode_ token synced a saved page; the atode_ token row is gone and the device has a session row
+extension save: "Connected."; the refresh token is in chrome.storage.local and the access token only in chrome.storage.session
+options page: the token field is empty, the page says that the browser is signed in, and a save with the empty field keeps the sign-in
+extension silent refresh: after the access token ran out, a saved page reached the server, and the refresh hash changed
+03:13 +52: scenarios/gh54_device_session_test.dart: the extension (tearDownAll)
+03:13 +52: scenarios/gh54_device_session_test.dart: GH54-AC45: no output of this check holds a token
+no token: the outputs of the programs and the server log (169 lines) hold no token
+03:13 +53: scenarios/gh54_device_session_test.dart: (tearDownAll)
+03:13 +53: loading scenarios/gh13_admin_test.dart
+03:13 +53: scenarios/gh13_admin_test.dart: GH13 admin app (setUpAll)
+03:19 +53: scenarios/gh13_admin_test.dart: GH13 admin app GH13-AC14 to AC16: a non-admin is refused; an admin sees the accounts and revokes a device
+03:23 +54: scenarios/gh13_admin_test.dart: GH13 admin app (tearDownAll)
+03:23 +54: scenarios/gh13_admin_test.dart: GH13 admin port, deployed GH13-AC4: with no exe.dev login, a browser gets the exe.dev login, not the admin app
+  Skip: needs the deployed server
+03:23 +54 ~1: loading scenarios/gh53_sign_in_test.dart
+03:24 +54 ~1: scenarios/gh53_sign_in_test.dart: GH53 sign-in (setUpAll)
+03:29 +54 ~1: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC33: a new person opens an invite, makes a passkey, and signs in with it
+03:36 +55 ~1: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: the extension signs in with a passkey, saves, syncs, and signs out
+03:41 +56 ~1: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: the extension signs in with GitHub
+03:43 +57 ~1: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH34-AC3 and GH34-AC18: atode login signs in through the browser, and logout ends the device
+03:58 +58 ~1: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: no URL of the run holds a token
+03:58 +59 ~1: scenarios/gh53_sign_in_test.dart: GH53 sign-in (tearDownAll)
+03:59 +59 ~1: loading scenarios/gh30_desktop_test.dart
+03:59 +59 ~1: scenarios/gh30_desktop_test.dart: GH30-AC15
+  Skip: Runs from mise run desktop:e2e only, never against a deployed server.
+03:59 +59 ~2: loading scenarios/m8_sign_in_test.dart
+03:59 +59 ~2: scenarios/m8_sign_in_test.dart: M8 sign-in (setUpAll)
+04:05 +59 ~2: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: a user who is not invited gets "not invited"
+04:05 +60 ~2: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: the owner signs in and gets the session cookie
+04:06 +61 ~2: scenarios/m8_sign_in_test.dart: M8 sign-in (tearDownAll)
+04:06 +61 ~2: loading scenarios/gh40_link_quota_test.dart
+04:06 +61 ~2: scenarios/gh40_link_quota_test.dart: (setUpAll)
+04:14 +61 ~2: scenarios/gh40_link_quota_test.dart: GH40-AC19: the fourth link stays in the extension with the "account is full" status, and reaches the server after a delete makes room
+04:24 +62 ~2: scenarios/gh40_link_quota_test.dart: (tearDownAll)
+04:24 +62 ~2: loading scenarios/m11_sync_changes_test.dart
+04:24 +62 ~2: scenarios/m11_sync_changes_test.dart: (setUpAll)
+04:30 +62 ~2: scenarios/m11_sync_changes_test.dart: M11-AC20 (1): read and archive in the popup reach the server
+04:37 +63 ~2: scenarios/m11_sync_changes_test.dart: M11-AC20 (2): read, tags, and favorite from another client reach the popup and the local store
+04:40 +64 ~2: scenarios/m11_sync_changes_test.dart: M11-AC20 (3): a delete in the popup is a tombstone on the server
+04:44 +65 ~2: scenarios/m11_sync_changes_test.dart: M11-AC20 (4): a delete from another client leaves the popup
+04:47 +66 ~2: scenarios/m11_sync_changes_test.dart: M11-AC20 (5): after a reset the deleted links stay deleted, also when the extension still had them
+04:47 +67 ~2: scenarios/m11_sync_changes_test.dart: (tearDownAll)
+04:48 +67 ~2: All tests passed!

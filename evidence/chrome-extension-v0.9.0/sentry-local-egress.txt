@@ -1,0 +1,40 @@
+Atode sentry local egress check (GH36-AC1)
+date:     2026-12-12T07:02:28+00:00
+commit:   8d21ad01582fba92093a247c6a3866d2772fcae3
+cli:      sentry 4.0.0 linux-x64 sha256:c7b98a6de3fbe85fc3ed7cda85f9f4cc72e2ddeee386679bd9a437cdb834f3dd
+image:    python:3.14.6-trixie@sha256:7655aadf4ac71023baa42d7e1430a61d2ca80798af2ffb71c3533baafe68695b
+control:  90 s, no opt-out: {"connects": ["127.0.0.2:443"], "names": ["api.github.com", "o1.ingest.us.sentry.io", "release-registry.services.sentry.io"], "received": true}
+checked:  360 s, opt-outs ['DO_NOT_TRACK', 'SENTRY_CLI_NO_TELEMETRY', 'SENTRY_CLI_NO_UPDATE_CHECK']: {"connects": [], "names": [], "received": true}
+result:   PASS
+
+--- control run output ---
+ℹ Sentry Local Dev Server
+ℹ View events at https://local.sentry.dev/?url=http%3A%2F%2F127.0.0.1%3A8969%2Fstream
+ℹ   Ingest: http://127.0.0.1:8969/stream
+ℹ   Events: http://127.0.0.1:8969/stream (SSE)
+ℹ
+ℹ   Set SENTRY_SPOTLIGHT=http://127.0.0.1:8969/stream in your app
+ℹ   Or run: sentry local run -p 8969 -- <your-command>
+ℹ
+ℹ Press Ctrl-C to stop.
+06:54:51 [ERROR]   [SERVER]  ProbeError: GH36 egress probe [logger:gh36_egress]
+Received SIGINT, shutting down...
+Server stopped.
+
+PROBE-RESULT {"connects": ["127.0.0.2:443"], "names": ["api.github.com", "o1.ingest.us.sentry.io", "release-registry.services.sentry.io"], "received": true}
+
+--- checked run output ---
+ℹ Sentry Local Dev Server
+ℹ View events at https://local.sentry.dev/?url=http%3A%2F%2F127.0.0.1%3A8969%2Fstream
+ℹ   Ingest: http://127.0.0.1:8969/stream
+ℹ   Events: http://127.0.0.1:8969/stream (SSE)
+ℹ
+ℹ   Set SENTRY_SPOTLIGHT=http://127.0.0.1:8969/stream in your app
+ℹ   Or run: sentry local run -p 8969 -- <your-command>
+ℹ
+ℹ Press Ctrl-C to stop.
+06:56:26 [ERROR]   [SERVER]  ProbeError: GH36 egress probe [logger:gh36_egress]
+Received SIGINT, shutting down...
+Server stopped.
+
+PROBE-RESULT {"connects": [], "names": [], "received": true}
