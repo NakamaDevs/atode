@@ -26,6 +26,8 @@ void main() {
       expect(
         [for (final row in result) '${row[0]}(${row[1]})'],
         [
+          // GH-55: one verified recovery email, one account.
+          'account(email)',
           'account(githubUserId)',
           // GH-53: the WebAuthn user handle of a passkey account.
           'account(userHandle)',
