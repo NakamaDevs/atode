@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:atode_core/sentry_envelope.dart';
@@ -79,10 +80,16 @@ final class SentryLocalReporter implements DiagnosticEventHandler {
     this.config, {
     EnvelopePost? post,
     void Function(String message)? warn,
+    this.maxReports = 100,
   }) : _post = post ?? postEnvelope,
        _warn = warn ?? stderr.writeln;
 
   final SentryLocalConfig config;
+
+  /// The most envelopes one server process sends. An error storm must not
+  /// start an unbounded number of posts.
+  final int maxReports;
+  var _reports = 0;
   final EnvelopePost _post;
   final void Function(String message) _warn;
   final _pending = <Future<void>>{};
@@ -98,6 +105,27 @@ final class SentryLocalReporter implements DiagnosticEventHandler {
     // A refused token or session is normal (401 or 403), not an error. The
     // M9 guard already logs failed authentication.
     if (event.exception is NotAuthorizedException) return;
+    if (_reports >= maxReports) return;
+    _reports++;
+    // The reporter must never throw into Serverpod's error path, also when
+    // an error's own text throws.
+    final String envelope;
+    try {
+      envelope = _envelope(event, space, context);
+    } on Object catch (error) {
+      _warnOnce('could not write an envelope (${error.runtimeType})');
+      return;
+    }
+    late final Future<void> sent;
+    sent = _send(envelope).whenComplete(() => _pending.remove(sent));
+    _pending.add(sent);
+  }
+
+  String _envelope(
+    ExceptionEvent event,
+    OriginSpace space,
+    DiagnosticEventContext context,
+  ) {
     final tags = <String, String>{
       if (context is MethodCallOpContext) ...{
         'endpoint': context.endpoint,
@@ -106,7 +134,7 @@ final class SentryLocalReporter implements DiagnosticEventHandler {
       if (context is ClientCallOpContext) 'path': context.uri.path,
       'space': space.name,
     };
-    final envelope = errorEnvelope(
+    return errorEnvelope(
       error: event.exception,
       stackTrace: event.stackTrace,
       platform: 'dart',
@@ -114,50 +142,62 @@ final class SentryLocalReporter implements DiagnosticEventHandler {
       tags: tags,
       port: config.port,
     );
-    late final Future<void> sent;
-    sent = _send(envelope).whenComplete(() => _pending.remove(sent));
-    _pending.add(sent);
   }
 
   Future<void> _send(String envelope) async {
     try {
       await _post(config.receiver, envelope);
     } on Object catch (error) {
-      if (_warned) return;
-      _warned = true;
-      _warn(
-        'WARNING Could not send an error to sentry local at '
-        '${config.origin} (${error.runtimeType}). Start it with '
-        '`mise run sentry-local`. Later failures are not reported.',
-      );
+      _warnOnce('could not send an error (${error.runtimeType})');
     }
+  }
+
+  void _warnOnce(String problem) {
+    if (_warned) return;
+    _warned = true;
+    _warn(
+      'WARNING sentry local at ${config.origin}: $problem. Start it with '
+      '`mise run sentry-local`. Later failures are not reported.',
+    );
   }
 
   /// Waits for the posts in flight. For tests and shutdown.
   Future<void> flush() => Future.wait(_pending.toList());
 }
 
-/// Posts an envelope with `dart:io`, with a 2-second limit. Refuses a
-/// receiver that is not on this machine (GH36-AC9).
-Future<void> postEnvelope(Uri uri, String body) async {
+/// Posts an envelope as UTF-8 with `dart:io`. The whole exchange has the
+/// [timeout] limit. Refuses a receiver that is not on this machine
+/// (GH36-AC9).
+Future<void> postEnvelope(
+  Uri uri,
+  String body, {
+  Duration timeout = const Duration(seconds: 2),
+}) async {
   if (!isLoopbackReceiver(uri)) {
     throw ArgumentError.value(uri, 'uri', 'is not a loopback receiver');
   }
   final client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 2)
     ..findProxy = (_) => 'DIRECT';
-  try {
+  Future<void> exchange() async {
     final request = await client.postUrl(uri);
+    // The envelope item length counts UTF-8 bytes, so the body must be
+    // UTF-8. `write` would use ISO-8859-1 here.
     request.headers.contentType = ContentType(
       'application',
       'x-sentry-envelope',
+      charset: 'utf-8',
     );
-    request.write(body);
-    final response = await request.close().timeout(const Duration(seconds: 2));
+    request.add(utf8.encode(body));
+    final response = await request.close();
     await response.drain<void>();
     if (response.statusCode >= 300) {
       throw HttpException('sentry local answered ${response.statusCode}');
     }
+  }
+
+  try {
+    await exchange().timeout(timeout);
   } finally {
     client.close(force: true);
   }

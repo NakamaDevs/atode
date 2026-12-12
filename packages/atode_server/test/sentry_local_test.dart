@@ -138,6 +138,35 @@ void main() {
       expect(posts, isEmpty);
     });
 
+    test('an error whose text throws does not escape the handler', () async {
+      expect(
+        () => reporter.handleEvent(
+          ExceptionEvent(_BadText(), StackTrace.current),
+          space: OriginSpace.application,
+          context: context,
+        ),
+        returnsNormally,
+      );
+      await reporter.flush();
+    });
+
+    test('it sends at most maxReports envelopes', () async {
+      final capped = SentryLocalReporter(
+        const SentryLocalConfig(port: 8969),
+        post: (uri, body) async => posts.add((uri, body)),
+        maxReports: 3,
+      );
+      for (var i = 0; i < 5; i++) {
+        capped.handleEvent(
+          ExceptionEvent(StateError('boom $i'), StackTrace.current),
+          space: OriginSpace.application,
+          context: context,
+        );
+      }
+      await capped.flush();
+      expect(posts, hasLength(3));
+    });
+
     test('a failed post is reported once and then ignored', () async {
       final warnings = <String>[];
       final failing = SentryLocalReporter(
@@ -175,6 +204,12 @@ void main() {
       );
     });
   });
+}
+
+/// An error whose `toString` throws.
+class _BadText implements Exception {
+  @override
+  String toString() => throw StateError('no text');
 }
 
 /// A stand-in for `dart:io`'s OSError that needs no import of `dart:io`.
