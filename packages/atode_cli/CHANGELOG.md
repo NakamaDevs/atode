@@ -8,6 +8,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- `atode_core` has a new reporter for `sentry local`, for development
+  builds only (#36). The CLI does not import it, so the CLI does not change.
+
 ## [0.6.0] - 2026-12-10
 
 ### Added
