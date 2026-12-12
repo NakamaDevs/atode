@@ -1,0 +1,97 @@
+Atode E2E run
+date:   2026-12-12T06:47:57Z
+commit: 8b74d813723687f5b95ac3af364c411ccd3e54a5
+dart:   Dart SDK version: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64"
+chrome: Google Chrome 158.0.8127.108 
+server: https://atode.nakamadevs.com/
+
+00:00 +0: loading scenarios/gh39_goodlinks_import_test.dart
+00:00 +0: scenarios/gh39_goodlinks_import_test.dart: GH39-AC42: the GoodLinks import E2E
+  Skip: It runs against a local server only, never a deployed one.
+00:00 +0 ~1: loading scenarios/m5_sync_test.dart
+00:00 +0 ~1: scenarios/m5_sync_test.dart: (setUpAll)
+00:01 +0 ~1: scenarios/m5_sync_test.dart: M5-AC8: the manifest has the options page and no host permissions
+00:01 +1 ~1: scenarios/m5_sync_test.dart: M5-AC2 and M5-AC6: the options page checks the token, stores the settings, and starts a sync
+00:02 +2 ~1: scenarios/m5_sync_test.dart: M5-AC9 (1) and M5-AC6: a link saved in the extension reaches the server
+00:05 +3 ~1: scenarios/m5_sync_test.dart: M5-AC9 (2) and M5-AC7: a link saved by another client shows in the popup
+00:05 +4 ~1: scenarios/m5_sync_test.dart: M5-AC9 (3) and M5-AC5: with the server down a save works and syncs later
+00:10 +5 ~1: scenarios/m5_sync_test.dart: M5-AC2: turning sync off removes the settings
+00:10 +6 ~1: scenarios/m5_sync_test.dart: (tearDownAll)
+00:12 +6 ~1: loading scenarios/gh34_cli_test.dart
+00:12 +6 ~1: scenarios/gh34_cli_test.dart: GH34-AC23: the CLI E2E
+  Skip: It runs against a local server only, never a deployed one.
+00:12 +6 ~2: loading scenarios/gh28_alfred_workflow_test.dart
+00:12 +6 ~2: scenarios/gh28_alfred_workflow_test.dart: GH28-AC10: the Alfred workflow E2E
+  Skip: It runs against a local server only, never a deployed one.
+00:12 +6 ~3: loading scenarios/gh38_backoff_test.dart
+00:12 +6 ~3: scenarios/gh38_backoff_test.dart: (setUpAll)
+00:12 +6 ~3: scenarios/gh38_backoff_test.dart: GH38-AC11: a saved link waits through the proxy 429 with "Sync waits", and reaches the server after the backoff
+  Skip: needs the local test proxy
+00:12 +6 ~4: scenarios/gh38_backoff_test.dart: (tearDownAll)
+00:12 +6 ~4: loading scenarios/m6_icon_test.dart
+00:12 +6 ~4: scenarios/m6_icon_test.dart: (setUpAll)
+00:13 +6 ~4: scenarios/m6_icon_test.dart: M6-AC6: each icon loads in Chrome with its size
+00:13 +7 ~4: scenarios/m6_icon_test.dart: (tearDownAll)
+00:13 +7 ~4: loading scenarios/gh55_email_recovery_test.dart
+00:13 +7 ~4: scenarios/gh55_email_recovery_test.dart: GH55 recovery by email GH55-AC21: set the address, lose the passkeys, and get back in with the link, one time
+  Skip: needs the local stub mailbox
+00:13 +7 ~5: loading scenarios/m3_extension_test.dart
+00:13 +7 ~5: scenarios/m3_extension_test.dart: (setUpAll)
+00:13 +7 ~5: scenarios/m3_extension_test.dart: M3-AC11: Chrome installs the build and its manifest is minimal
+00:13 +8 ~5: scenarios/m3_extension_test.dart: M3-AC9: the popup shows the empty state
+00:14 +9 ~5: scenarios/m3_extension_test.dart: M3-AC4 and M3-AC8: a save through the worker stores the page
+00:14 +10 ~5: scenarios/m3_extension_test.dart: M3-AC13: two saves of one page leave one popup entry
+00:14 +11 ~5: scenarios/m3_extension_test.dart: M3-AC6: a chrome:// tab is refused
+00:14 +12 ~5: scenarios/m3_extension_test.dart: M3-AC7: a message wakes a stopped worker with its listeners
+00:14 +13 ~5: scenarios/m3_extension_test.dart: M3-AC10: open, mark read, archive, and delete from the popup
+00:14 +14 ~5: scenarios/m3_extension_test.dart: (tearDownAll)
+00:14 +14 ~5: loading scenarios/gh29_mcp_test.dart
+00:15 +14 ~5: scenarios/gh29_mcp_test.dart: GH29-AC10: the MCP E2E
+  Skip: It runs against a local server only, never a deployed one.
+00:15 +14 ~6: loading scenarios/m10_web_app_test.dart
+00:15 +14 ~6: scenarios/m10_web_app_test.dart: M10 web app M10-AC18: sign in, see links, add, rotate, revoke, sign out
+  Skip: needs the local stub GitHub
+00:15 +14 ~7: scenarios/m10_web_app_test.dart: M10 web app GH43-AC3 and AC4: a stale callback leaves no signin query
+  Skip: needs the local stub GitHub
+00:15 +14 ~8: loading scenarios/gh54_device_session_test.dart
+00:15 +14 ~8: scenarios/gh54_device_session_test.dart: GH54-AC43: device sessions
+  Skip: It changes row times in its own database: local server only.
+00:15 +14 ~9: loading scenarios/gh13_admin_test.dart
+00:15 +14 ~9: scenarios/gh13_admin_test.dart: GH13 admin app GH13-AC14 to AC16: a non-admin is refused; an admin sees the accounts and revokes a device
+  Skip: needs the local stub GitHub
+00:15 +14 ~10: scenarios/gh13_admin_test.dart: GH13 admin port, deployed GH13-AC4: with no exe.dev login, a browser gets the exe.dev login, not the admin app
+GH13-AC4 landed on https://exe.dev/auth?
+00:17 +15 ~10: loading scenarios/gh53_sign_in_test.dart
+00:17 +15 ~10: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC33: a new person opens an invite, makes a passkey, and signs in with it
+  Skip: needs the local stub GitHub
+00:17 +15 ~11: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: the extension signs in with a passkey, saves, syncs, and signs out
+  Skip: needs the local stub GitHub
+00:17 +15 ~12: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: the extension signs in with GitHub
+  Skip: needs the local stub GitHub
+00:17 +15 ~13: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH34-AC3 and GH34-AC18: atode login signs in through the browser, and logout ends the device
+  Skip: needs the local stub GitHub
+00:17 +15 ~14: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: no URL of the run holds a token
+  Skip: needs the local stub GitHub
+00:17 +15 ~15: loading scenarios/gh30_desktop_test.dart
+00:17 +15 ~15: scenarios/gh30_desktop_test.dart: GH30-AC15
+  Skip: Runs from mise run desktop:e2e only, never against a deployed server.
+00:17 +15 ~16: loading scenarios/m8_sign_in_test.dart
+00:17 +15 ~16: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: a user who is not invited gets "not invited"
+  Skip: needs the local stub GitHub
+00:17 +15 ~17: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: the owner signs in and gets the session cookie
+  Skip: needs the local stub GitHub
+00:17 +15 ~18: loading scenarios/gh40_link_quota_test.dart
+00:18 +15 ~18: scenarios/gh40_link_quota_test.dart: (setUpAll)
+00:18 +15 ~18: scenarios/gh40_link_quota_test.dart: GH40-AC19: the fourth link stays in the extension with the "account is full" status, and reaches the server after a delete makes room
+  Skip: needs a local server with a limit of 3
+00:18 +15 ~19: scenarios/gh40_link_quota_test.dart: (tearDownAll)
+00:18 +15 ~19: loading scenarios/m11_sync_changes_test.dart
+00:18 +15 ~19: scenarios/m11_sync_changes_test.dart: (setUpAll)
+00:19 +15 ~19: scenarios/m11_sync_changes_test.dart: M11-AC20 (1): read and archive in the popup reach the server
+00:27 +16 ~19: scenarios/m11_sync_changes_test.dart: M11-AC20 (2): read, tags, and favorite from another client reach the popup and the local store
+00:30 +17 ~19: scenarios/m11_sync_changes_test.dart: M11-AC20 (3): a delete in the popup is a tombstone on the server
+00:35 +18 ~19: scenarios/m11_sync_changes_test.dart: M11-AC20 (4): a delete from another client leaves the popup
+00:39 +19 ~19: scenarios/m11_sync_changes_test.dart: M11-AC20 (5): after a reset the deleted links stay deleted, also when the extension still had them
+00:40 +20 ~19: scenarios/m11_sync_changes_test.dart: (tearDownAll)
+00:41 +20 ~19: All tests passed!
+PASS no evidence file holds the token

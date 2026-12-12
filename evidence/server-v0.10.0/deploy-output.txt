@@ -1,0 +1,69 @@
+[deploy] $ scripts/deploy.sh
+Generated: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-36-sentry-local/build/server/context/atode_server
+Compiled 15,690,568 input bytes (10,190,456 characters source) to 356,453 characters JavaScript in 2.04 seconds
+Built the web app in build/server/context/web
+Compiled 14,352,810 input bytes (8,852,698 characters source) to 173,568 characters JavaScript in 1.20 seconds
+Built the admin app in build/server/context/admin
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.75kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956f570a5ebe603c65a7d44ed936f25bed1e392456fbeb74a5ab53a
+#2 DONE 0.9s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [1/8] FROM cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956f570a5ebe603c65a7d44ed936f25bed1e392456fbeb74a5ab53a
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 15.21MB 0.1s done
+#5 DONE 0.1s
+
+#6 [2/8] WORKDIR /app
+#6 CACHED
+
+#7 [3/8] COPY --chown=0:0 --chmod=0755 atode_server /app/atode_server
+#7 DONE 0.1s
+
+#8 [4/8] COPY --chown=0:0 config/production.yaml /app/config/production.yaml
+#8 DONE 0.1s
+
+#9 [5/8] COPY --chown=0:0 migrations /app/migrations
+#9 DONE 0.1s
+
+#10 [6/8] COPY --chown=0:0 lib/src/generated/protocol.yaml /app/lib/src/generated/protocol.yaml
+#10 DONE 0.1s
+
+#11 [7/8] COPY --chown=0:0 web /app/web
+#11 DONE 0.1s
+
+#12 [8/8] COPY --chown=0:0 admin /app/admin
+#12 DONE 0.1s
+
+#13 exporting to image
+#13 exporting layers
+#13 exporting layers 0.2s done
+#13 writing image sha256:fffcc74532461787df64d1f64c6c1550fc37bf4be365b477e1f2dd1bf257efe7 done
+#13 naming to docker.io/library/atode-server:0.10.0-8b74d8137236 done
+#13 DONE 0.2s
+
+View build details: docker-desktop://dashboard/build/orbstack/orbstack/eruhqo0q0i2ff803om46xmn4u
+Built atode-server:0.10.0-8b74d8137236
+Image ID: sha256:fffcc74532461787df64d1f64c6c1550fc37bf4be365b477e1f2dd1bf257efe7
+Uploading 0.10.0-8b74d8137236 to atode-hdd.exe.xyz
+Backup written: /home/exedev/atode/shared/backups/before-0.10.0-8b74d8137236.dump
+ Container atode-postgres-1  Running
+ Container atode-server-1  Recreate
+ Container atode-server-1  Recreated
+ Container atode-postgres-1  Waiting
+ Container atode-postgres-1  Healthy
+ Container atode-server-1  Starting
+ Container atode-server-1  Started
+Installed 0.10.0-8b74d8137236 (sha256:63920833bd08553283ad50829fb8f9d7d999ed25dca92227fb1b2c8547611090).
+Deployed 0.10.0-8b74d8137236 to https://atode.nakamadevs.com (image sha256:63920833bd08553283ad50829fb8f9d7d999ed25dca92227fb1b2c8547611090, GitHub deployment 8491317028).
+DEPLOY exit 0

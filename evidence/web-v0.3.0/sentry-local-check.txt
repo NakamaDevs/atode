@@ -1,0 +1,15 @@
+ℹ Sentry Local Dev Server
+ℹ   Ingest: http://127.0.0.1:8969/stream
+ℹ   Events: http://127.0.0.1:8969/stream (SSE)
+ℹ
+ℹ   Set SENTRY_SPOTLIGHT=http://127.0.0.1:8969/stream in your app
+ℹ   Or run: sentry local run -p 8969 -- <your-command>
+ℹ   Output: JSON (NDJSON)
+ℹ
+ℹ Press Ctrl-C to stop.
+{"schema_version":1,"envelope_id":"01a26908-1ce4-7e7e-9f5d-d8dc03d07346","event_id":"0cd3f4662cb1e108a9a1d4041b42628f","type":"error","timestamp":1797058469.076523,"level":"error","error_type":"InvalidListRequest","message":"InvalidListRequest(message: The limit must be between 1 and 500, not 0.)","logger":"atode_server","filename":"package:atode_server/src/links/link_endpoint.dart","lineno":155,"colno":7,"function":"LinkEndpoint._checkFeedRequest","source":"server"}
+{"schema_version":1,"envelope_id":"01a26908-1d51-7258-853a-3ee0bd229a31","event_id":"48655ea4f43571e297c221dbd945a7a6","type":"error","timestamp":1797058469.198,"level":"error","error_type":"Error","message":"GH36 web check","logger":"atode_web","filename":"__puppeteer_evaluation_script__","lineno":1,"colno":61,"source":"browser"}
+{"schema_version":1,"envelope_id":"01a26908-1d61-7193-b13d-f47a587a9d7f","event_id":"28a65f52f42ff8cc2f0074410f26edc2","type":"error","timestamp":1797058469.214,"level":"error","error_type":"Error","message":"GH36 worker check","logger":"atode_extension_worker","filename":"<anonymous>","lineno":1,"colno":35,"source":"browser"}
+{"schema_version":1,"envelope_id":"01a26908-1d9c-777a-83d6-8b7d3d9548e8","event_id":"d07d4332ced1737eab5930c5c083d513","type":"error","timestamp":1797058469.272,"level":"error","error_type":"Error","message":"GH36 popup check","logger":"atode_extension_popup","filename":"__puppeteer_evaluation_script__","lineno":1,"colno":61,"source":"browser"}
+Received SIGINT, shutting down...
+Server stopped.
