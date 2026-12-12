@@ -1,0 +1,39 @@
+Atode desktop E2E run (GH30-AC15)
+date:    2026-12-12T05:13:08Z
+commit:  b6e6c7284e14c3b44a722bda6a3e088aa694f026
+macOS:   27.0.1 arm64
+flutter: Flutter 3.50.2 • channel stable • https://github.com/flutter/flutter.git
+server:  local (packages/atode_server)
+
+00:00 +0: loading scenarios/gh30_desktop_test.dart
+00:00 +0: (setUpAll)
+bundled binary: atode 0.6.0
+00:05 +0: GH30-AC15 the app signs in, saves, changes, and syncs links on the local server
+  app: 00:00 +0: loading apps/desktop/integration_test/desktop_e2e_test.dart
+  app: 00:00 +0: GH30-AC15 sign in with a token, save, read, archive, and sync with the local server
+  app: screenshot: build/evidence/desktop/desktop-sign-in.png
+  app: signed in on http://localhost:51569/ as profile e2e-desktop-7078033b
+  app: saved https://atode-e2e.example/desktop/7078033b/dart-desktop (Synthetic: Dart on the desktop)
+  app: saved https://atode-e2e.example/desktop/7078033b/flutter-linux (Synthetic: Flutter on Linux)
+  app: saved https://atode-e2e.example/desktop/7078033b/offline-first (Synthetic: Offline first)
+  app: screenshot: build/evidence/desktop/desktop-not-synced.png
+  app: sync: unsynced 0, status Synced.
+  app: sync: Synced.
+  app: screenshot: build/evidence/desktop/desktop-search-details.png
+  app: screenshot: build/evidence/desktop/desktop-unread.png
+  app: marked https://atode-e2e.example/desktop/7078033b/dart-desktop read, archived https://atode-e2e.example/desktop/7078033b/offline-first
+  app: screenshot: build/evidence/desktop/desktop-settings.png
+  app: MCP switch: off
+  app: signed out; the vault entry of e2e-desktop-7078033b is deleted
+  app: 00:10 +1: (tearDownAll)
+  app: 00:10 +1: All tests passed!
+server has https://atode-e2e.example/desktop/7078033b/flutter-linux read=false archived=false source=manual
+server has https://atode-e2e.example/desktop/7078033b/dart-desktop read=true archived=false source=manual
+server has https://atode-e2e.example/desktop/7078033b/offline-first read=false archived=true source=manual
+00:38 +1: GH30-AC14 with the switch off, the bundled atode mcp serve exits with mcp_off
+bundled atode login --profile e2e-desktop-mcp-7078033b: exit 0
+atode mcp serve with the switch off: exit 1, mcp_off
+00:38 +2: GH30-AC15 with the switch on, the bundled MCP server finds a link that the app saved
+search_links "flutter-linux 7078033b": cfefeabc https://atode-e2e.example/desktop/7078033b/flutter-linux
+00:41 +3: (tearDownAll)
+00:41 +3: All tests passed!
