@@ -13,6 +13,9 @@ import 'src/auth/api_token.dart';
 import 'src/auth/github_sign_in.dart';
 import 'src/auth/public_origin.dart';
 import 'src/auth/token.dart';
+import 'src/email/email_config.dart';
+import 'src/email/email_routes.dart';
+import 'src/email/email_sender.dart';
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
 import 'src/handoff/client_registry.dart';
@@ -62,6 +65,10 @@ Serverpod buildServer(List<String> args) =>
 /// The web app comes from the directory in `ATODE_WEB_DIR`, by default `web`
 /// in the working directory (M10-AC16).
 ///
+/// The recovery email reads its sender from the passwords and
+/// [environment] (GH55-AC14). With no sender settings, email is off. Tests
+/// pass [emailSender] to read the messages.
+///
 /// In the development run mode, with an OTLP endpoint on this machine in
 /// [environment], the server sends one trace span for each request
 /// (GH35-AC6). In every other case it does not trace (GH35-AC10). Tests
@@ -76,6 +83,7 @@ Future<Serverpod> startServer(
   void Function(String message)? signInWarning,
   void Function(String line)? guardLog,
   void Function(String line)? quotaLog,
+  EmailSender? emailSender,
   Tracer? tracer,
 }) async {
   final env = environment ?? Platform.environment;
@@ -102,6 +110,18 @@ Future<Serverpod> startServer(
         : publicOrigin(pod),
   );
   final registry = ClientRegistry.fromEnvironment(env);
+  // The email settings too: a half-set sender stops the server (GH55-AC14).
+  final emailConfig = readEmailConfig(
+    pod.getPassword,
+    env,
+    runMode: pod.runMode,
+  );
+  final emailDailyMax = readEmailDailyMax(env);
+  stderr.writeln(
+    emailSender != null || emailConfig != null
+        ? 'Recovery email: on.'
+        : 'Recovery email: off. The sender settings are not set.',
+  );
   pod.server.addMiddleware(
     gitHubSignIn(
       pod,
@@ -128,6 +148,17 @@ Future<Serverpod> startServer(
       pod,
       config: () => readPasskeyConfig(env, publicOrigin: publicOrigin(pod)),
       registry: registry,
+      warn: signInWarning,
+    ),
+  );
+  // The recovery email of an account and the two links (GH-55).
+  pod.server.addMiddleware(
+    emailRoutes(
+      pod,
+      sender: () =>
+          emailSender ??
+          (emailConfig == null ? null : CloudflareEmailSender(emailConfig)),
+      dailyMax: emailDailyMax,
       warn: signInWarning,
     ),
   );

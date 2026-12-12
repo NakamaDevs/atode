@@ -22,10 +22,17 @@ fields:
   ### The name that the person typed at sign-up with a passkey (GH-53). It
   ### is a label, not an identifier.
   displayName: String?
+  ### The verified email address for recovery (GH-55), in lower case. Null
+  ### until the person opens the link of the address check.
+  email: String?
+  emailVerifiedAt: DateTime?
 indexes:
   account_github_user_id_idx:
     fields: githubUserId
     unique: true
   account_user_handle_idx:
     fields: userHandle
+    unique: true
+  account_email_idx:
+    fields: email
     unique: true

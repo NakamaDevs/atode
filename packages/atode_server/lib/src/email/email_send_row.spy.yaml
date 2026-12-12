@@ -1,0 +1,15 @@
+### One message that the server sent (GH-55). It holds no address. The
+### limits count these rows, and the cleanup deletes them after one day.
+class: EmailSendRow
+serverOnly: true
+table: email_send
+fields:
+  account: AccountRow?, relation(onDelete=Cascade)
+  ### `verify` or `recover`.
+  kind: String
+  createdAt: DateTime
+indexes:
+  email_send_account_idx:
+    fields: accountId, createdAt
+  email_send_created_idx:
+    fields: createdAt

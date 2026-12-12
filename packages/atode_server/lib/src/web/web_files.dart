@@ -25,7 +25,7 @@ const _mimeTypes = {
 };
 
 /// The paths, other than `/`, that answer with the web app (GH-53).
-const appPages = ['/invite', '/recover'];
+const appPages = ['/invite', '/recover', '/verify-email', '/recover-email'];
 
 /// One file of the web app, held in memory.
 class WebFile {

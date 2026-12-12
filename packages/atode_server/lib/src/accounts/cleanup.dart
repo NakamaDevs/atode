@@ -101,6 +101,14 @@ Future<CleanupCount> cleanUp(Session session, {DateTime? now}) async {
           'DELETE FROM invite WHERE "usedAt" <= @day '
           'OR "canceledAt" <= @day OR "expiresAt" <= @day',
         );
+    // The rows of the recovery email (GH55-AC20): the count of sent
+    // messages, and address checks past their end.
+    await old('DELETE FROM email_send WHERE "createdAt" <= @day');
+    await session.db.unsafeExecute(
+      'DELETE FROM email_verification WHERE "expiresAt" <= @now',
+      parameters: QueryParameters.named({'now': time}),
+      transaction: transaction,
+    );
     return (
       signIn: signIn,
       deviceSessions: deviceSessions,

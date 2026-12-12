@@ -10,6 +10,21 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- Account recovery by a one-use email link (#55). An account can have a
+  verified recovery email: `POST /auth/email/status`, `/auth/email/set`,
+  `/auth/email/remove`, and `/auth/email/verify`. `POST /auth/email/recover`
+  sends a link that works one time, for 20 minutes, and adds one passkey.
+  The answer is the same for every address.
+- The email sender is Cloudflare Email Service (#55). It reads
+  `ATODE_EMAIL_FROM`, `ATODE_CLOUDFLARE_ACCOUNT_ID`, and the password
+  `cloudflareEmailToken` from `shared/email.env`. With none of them, email
+  is off.
+- Email limits (#55): 3 messages for one account in one hour, 5 recovery
+  requests from one IP in one hour, and `ATODE_EMAIL_DAILY_MAX` messages in
+  24 hours (default 200).
+
 ## [0.9.0] - 2026-12-10
 
 ### Added

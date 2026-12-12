@@ -25,29 +25,31 @@ import 'accounts/invalid_client_request.dart' as _i10;
 import 'accounts/new_client_token.dart' as _i11;
 import 'accounts/token_not_traded.dart' as _i12;
 import 'accounts/web_session_row.dart' as _i13;
-import 'handoff/authorization_request_row.dart' as _i14;
-import 'links/change_page.dart' as _i15;
-import 'links/invalid_list_request.dart' as _i16;
-import 'links/invalid_save_request.dart' as _i17;
-import 'links/invalid_update_request.dart' as _i18;
-import 'links/link_data.dart' as _i19;
-import 'links/link_page.dart' as _i20;
-import 'links/link_quota_exceeded.dart' as _i21;
-import 'links/link_row.dart' as _i22;
-import 'links/link_state_data.dart' as _i23;
-import 'links/save_outcome.dart' as _i24;
-import 'passkeys/auth_challenge_row.dart' as _i25;
-import 'passkeys/invalid_passkey_request.dart' as _i26;
-import 'passkeys/invite_row.dart' as _i27;
-import 'passkeys/passkey_info.dart' as _i28;
-import 'passkeys/passkey_row.dart' as _i29;
-import 'passkeys/recovery_code_row.dart' as _i30;
+import 'email/email_send_row.dart' as _i14;
+import 'email/email_verification_row.dart' as _i15;
+import 'handoff/authorization_request_row.dart' as _i16;
+import 'links/change_page.dart' as _i17;
+import 'links/invalid_list_request.dart' as _i18;
+import 'links/invalid_save_request.dart' as _i19;
+import 'links/invalid_update_request.dart' as _i20;
+import 'links/link_data.dart' as _i21;
+import 'links/link_page.dart' as _i22;
+import 'links/link_quota_exceeded.dart' as _i23;
+import 'links/link_row.dart' as _i24;
+import 'links/link_state_data.dart' as _i25;
+import 'links/save_outcome.dart' as _i26;
+import 'passkeys/auth_challenge_row.dart' as _i27;
+import 'passkeys/invalid_passkey_request.dart' as _i28;
+import 'passkeys/invite_row.dart' as _i29;
+import 'passkeys/passkey_info.dart' as _i30;
+import 'passkeys/passkey_row.dart' as _i31;
+import 'passkeys/recovery_code_row.dart' as _i32;
 
-import 'package:atode_server/src/generated/passkeys/passkey_info.dart' as _i31;
-import 'package:atode_server/src/generated/links/link_data.dart' as _i32;
-import 'package:atode_server/src/generated/accounts/client_info.dart' as _i33;
-import 'package:atode_server/src/generated/links/save_outcome.dart' as _i34;
-import 'package:atode_server/src/generated/links/link_state_data.dart' as _i35;
+import 'package:atode_server/src/generated/passkeys/passkey_info.dart' as _i33;
+import 'package:atode_server/src/generated/links/link_data.dart' as _i34;
+import 'package:atode_server/src/generated/accounts/client_info.dart' as _i35;
+import 'package:atode_server/src/generated/links/save_outcome.dart' as _i36;
+import 'package:atode_server/src/generated/links/link_state_data.dart' as _i37;
 
 export 'accounts/account_info.dart';
 export 'accounts/account_row.dart';
@@ -60,6 +62,8 @@ export 'accounts/invalid_client_request.dart';
 export 'accounts/new_client_token.dart';
 export 'accounts/token_not_traded.dart';
 export 'accounts/web_session_row.dart';
+export 'email/email_send_row.dart';
+export 'email/email_verification_row.dart';
 export 'handoff/authorization_request_row.dart';
 export 'links/change_page.dart';
 export 'links/invalid_list_request.dart';
@@ -135,6 +139,18 @@ class Protocol extends _i1.SerializationManagerServer {
           isNullable: true,
           dartType: 'String?',
         ),
+        _i2.ColumnDefinition(
+          name: 'email',
+          columnType: _i2.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _i2.ColumnDefinition(
+          name: 'emailVerifiedAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
       ],
       foreignKeys: [],
       indexes: [
@@ -171,6 +187,19 @@ class Protocol extends _i1.SerializationManagerServer {
             _i2.IndexElementDefinition(
               type: _i2.IndexElementDefinitionType.column,
               definition: 'userHandle',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'account_email_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'email',
             ),
           ],
           type: 'btree',
@@ -744,6 +773,196 @@ class Protocol extends _i1.SerializationManagerServer {
             _i2.IndexElementDefinition(
               type: _i2.IndexElementDefinitionType.column,
               definition: 'accessHash',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'email_send',
+      dartName: 'EmailSendRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'nextval(\'email_send_id_seq\'::regclass)',
+        ),
+        _i2.ColumnDefinition(
+          name: 'accountId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _i2.ColumnDefinition(
+          name: 'kind',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [
+        _i2.ForeignKeyDefinition(
+          constraintName: 'email_send_fk_0',
+          columns: ['accountId'],
+          referenceTable: 'account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _i2.ForeignKeyAction.noAction,
+          onDelete: _i2.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'email_send_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'email_send_account_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'createdAt',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'email_send_created_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'createdAt',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _i2.TableDefinition(
+      name: 'email_verification',
+      dartName: 'EmailVerificationRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _i2.ColumnDefinition(
+          name: 'id',
+          columnType: _i2.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'nextval(\'email_verification_id_seq\'::regclass)',
+        ),
+        _i2.ColumnDefinition(
+          name: 'accountId',
+          columnType: _i2.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _i2.ColumnDefinition(
+          name: 'email',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'codeHash',
+          columnType: _i2.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _i2.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _i2.ColumnDefinition(
+          name: 'expiresAt',
+          columnType: _i2.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [
+        _i2.ForeignKeyDefinition(
+          constraintName: 'email_verification_fk_0',
+          columns: ['accountId'],
+          referenceTable: 'account',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _i2.ForeignKeyAction.noAction,
+          onDelete: _i2.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _i2.IndexDefinition(
+          indexName: 'email_verification_pkey',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: true,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'email_verification_account_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'accountId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _i2.IndexDefinition(
+          indexName: 'email_verification_hash_idx',
+          tableSpace: null,
+          elements: [
+            _i2.IndexElementDefinition(
+              type: _i2.IndexElementDefinitionType.column,
+              definition: 'codeHash',
             ),
           ],
           type: 'btree',
@@ -1391,56 +1610,62 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i13.WebSessionRow) {
       return _i13.WebSessionRow.fromJson(data) as T;
     }
-    if (t == _i14.AuthorizationRequestRow) {
-      return _i14.AuthorizationRequestRow.fromJson(data) as T;
+    if (t == _i14.EmailSendRow) {
+      return _i14.EmailSendRow.fromJson(data) as T;
     }
-    if (t == _i15.ChangePage) {
-      return _i15.ChangePage.fromJson(data) as T;
+    if (t == _i15.EmailVerificationRow) {
+      return _i15.EmailVerificationRow.fromJson(data) as T;
     }
-    if (t == _i16.InvalidListRequest) {
-      return _i16.InvalidListRequest.fromJson(data) as T;
+    if (t == _i16.AuthorizationRequestRow) {
+      return _i16.AuthorizationRequestRow.fromJson(data) as T;
     }
-    if (t == _i17.InvalidSaveRequest) {
-      return _i17.InvalidSaveRequest.fromJson(data) as T;
+    if (t == _i17.ChangePage) {
+      return _i17.ChangePage.fromJson(data) as T;
     }
-    if (t == _i18.InvalidUpdateRequest) {
-      return _i18.InvalidUpdateRequest.fromJson(data) as T;
+    if (t == _i18.InvalidListRequest) {
+      return _i18.InvalidListRequest.fromJson(data) as T;
     }
-    if (t == _i19.LinkData) {
-      return _i19.LinkData.fromJson(data) as T;
+    if (t == _i19.InvalidSaveRequest) {
+      return _i19.InvalidSaveRequest.fromJson(data) as T;
     }
-    if (t == _i20.LinkPage) {
-      return _i20.LinkPage.fromJson(data) as T;
+    if (t == _i20.InvalidUpdateRequest) {
+      return _i20.InvalidUpdateRequest.fromJson(data) as T;
     }
-    if (t == _i21.LinkQuotaExceeded) {
-      return _i21.LinkQuotaExceeded.fromJson(data) as T;
+    if (t == _i21.LinkData) {
+      return _i21.LinkData.fromJson(data) as T;
     }
-    if (t == _i22.LinkRow) {
-      return _i22.LinkRow.fromJson(data) as T;
+    if (t == _i22.LinkPage) {
+      return _i22.LinkPage.fromJson(data) as T;
     }
-    if (t == _i23.LinkStateData) {
-      return _i23.LinkStateData.fromJson(data) as T;
+    if (t == _i23.LinkQuotaExceeded) {
+      return _i23.LinkQuotaExceeded.fromJson(data) as T;
     }
-    if (t == _i24.SaveOutcome) {
-      return _i24.SaveOutcome.fromJson(data) as T;
+    if (t == _i24.LinkRow) {
+      return _i24.LinkRow.fromJson(data) as T;
     }
-    if (t == _i25.AuthChallengeRow) {
-      return _i25.AuthChallengeRow.fromJson(data) as T;
+    if (t == _i25.LinkStateData) {
+      return _i25.LinkStateData.fromJson(data) as T;
     }
-    if (t == _i26.InvalidPasskeyRequest) {
-      return _i26.InvalidPasskeyRequest.fromJson(data) as T;
+    if (t == _i26.SaveOutcome) {
+      return _i26.SaveOutcome.fromJson(data) as T;
     }
-    if (t == _i27.InviteRow) {
-      return _i27.InviteRow.fromJson(data) as T;
+    if (t == _i27.AuthChallengeRow) {
+      return _i27.AuthChallengeRow.fromJson(data) as T;
     }
-    if (t == _i28.PasskeyInfo) {
-      return _i28.PasskeyInfo.fromJson(data) as T;
+    if (t == _i28.InvalidPasskeyRequest) {
+      return _i28.InvalidPasskeyRequest.fromJson(data) as T;
     }
-    if (t == _i29.PasskeyRow) {
-      return _i29.PasskeyRow.fromJson(data) as T;
+    if (t == _i29.InviteRow) {
+      return _i29.InviteRow.fromJson(data) as T;
     }
-    if (t == _i30.RecoveryCodeRow) {
-      return _i30.RecoveryCodeRow.fromJson(data) as T;
+    if (t == _i30.PasskeyInfo) {
+      return _i30.PasskeyInfo.fromJson(data) as T;
+    }
+    if (t == _i31.PasskeyRow) {
+      return _i31.PasskeyRow.fromJson(data) as T;
+    }
+    if (t == _i32.RecoveryCodeRow) {
+      return _i32.RecoveryCodeRow.fromJson(data) as T;
     }
     if (t == _i1.getType<_i3.AccountInfo?>()) {
       return (data != null ? _i3.AccountInfo.fromJson(data) : null) as T;
@@ -1476,98 +1701,105 @@ class Protocol extends _i1.SerializationManagerServer {
     if (t == _i1.getType<_i13.WebSessionRow?>()) {
       return (data != null ? _i13.WebSessionRow.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i14.AuthorizationRequestRow?>()) {
-      return (data != null ? _i14.AuthorizationRequestRow.fromJson(data) : null)
+    if (t == _i1.getType<_i14.EmailSendRow?>()) {
+      return (data != null ? _i14.EmailSendRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i15.EmailVerificationRow?>()) {
+      return (data != null ? _i15.EmailVerificationRow.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i15.ChangePage?>()) {
-      return (data != null ? _i15.ChangePage.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i16.InvalidListRequest?>()) {
-      return (data != null ? _i16.InvalidListRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i16.AuthorizationRequestRow?>()) {
+      return (data != null ? _i16.AuthorizationRequestRow.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i17.InvalidSaveRequest?>()) {
-      return (data != null ? _i17.InvalidSaveRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i17.ChangePage?>()) {
+      return (data != null ? _i17.ChangePage.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i18.InvalidListRequest?>()) {
+      return (data != null ? _i18.InvalidListRequest.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i18.InvalidUpdateRequest?>()) {
-      return (data != null ? _i18.InvalidUpdateRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i19.InvalidSaveRequest?>()) {
+      return (data != null ? _i19.InvalidSaveRequest.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i19.LinkData?>()) {
-      return (data != null ? _i19.LinkData.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i20.LinkPage?>()) {
-      return (data != null ? _i20.LinkPage.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i21.LinkQuotaExceeded?>()) {
-      return (data != null ? _i21.LinkQuotaExceeded.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i22.LinkRow?>()) {
-      return (data != null ? _i22.LinkRow.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i23.LinkStateData?>()) {
-      return (data != null ? _i23.LinkStateData.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i24.SaveOutcome?>()) {
-      return (data != null ? _i24.SaveOutcome.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i25.AuthChallengeRow?>()) {
-      return (data != null ? _i25.AuthChallengeRow.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i26.InvalidPasskeyRequest?>()) {
-      return (data != null ? _i26.InvalidPasskeyRequest.fromJson(data) : null)
+    if (t == _i1.getType<_i20.InvalidUpdateRequest?>()) {
+      return (data != null ? _i20.InvalidUpdateRequest.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i27.InviteRow?>()) {
-      return (data != null ? _i27.InviteRow.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i21.LinkData?>()) {
+      return (data != null ? _i21.LinkData.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i28.PasskeyInfo?>()) {
-      return (data != null ? _i28.PasskeyInfo.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i22.LinkPage?>()) {
+      return (data != null ? _i22.LinkPage.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i29.PasskeyRow?>()) {
-      return (data != null ? _i29.PasskeyRow.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i23.LinkQuotaExceeded?>()) {
+      return (data != null ? _i23.LinkQuotaExceeded.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i30.RecoveryCodeRow?>()) {
-      return (data != null ? _i30.RecoveryCodeRow.fromJson(data) : null) as T;
+    if (t == _i1.getType<_i24.LinkRow?>()) {
+      return (data != null ? _i24.LinkRow.fromJson(data) : null) as T;
     }
-    if (t == List<_i23.LinkStateData>) {
+    if (t == _i1.getType<_i25.LinkStateData?>()) {
+      return (data != null ? _i25.LinkStateData.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i26.SaveOutcome?>()) {
+      return (data != null ? _i26.SaveOutcome.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i27.AuthChallengeRow?>()) {
+      return (data != null ? _i27.AuthChallengeRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i28.InvalidPasskeyRequest?>()) {
+      return (data != null ? _i28.InvalidPasskeyRequest.fromJson(data) : null)
+          as T;
+    }
+    if (t == _i1.getType<_i29.InviteRow?>()) {
+      return (data != null ? _i29.InviteRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i30.PasskeyInfo?>()) {
+      return (data != null ? _i30.PasskeyInfo.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i31.PasskeyRow?>()) {
+      return (data != null ? _i31.PasskeyRow.fromJson(data) : null) as T;
+    }
+    if (t == _i1.getType<_i32.RecoveryCodeRow?>()) {
+      return (data != null ? _i32.RecoveryCodeRow.fromJson(data) : null) as T;
+    }
+    if (t == List<_i25.LinkStateData>) {
       return (data as List)
-              .map((e) => deserialize<_i23.LinkStateData>(e))
+              .map((e) => deserialize<_i25.LinkStateData>(e))
               .toList()
           as T;
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
-    if (t == List<_i19.LinkData>) {
-      return (data as List).map((e) => deserialize<_i19.LinkData>(e)).toList()
+    if (t == List<_i21.LinkData>) {
+      return (data as List).map((e) => deserialize<_i21.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i31.PasskeyInfo>) {
+    if (t == List<_i33.PasskeyInfo>) {
       return (data as List)
-              .map((e) => deserialize<_i31.PasskeyInfo>(e))
+              .map((e) => deserialize<_i33.PasskeyInfo>(e))
               .toList()
           as T;
     }
-    if (t == List<_i32.LinkData>) {
-      return (data as List).map((e) => deserialize<_i32.LinkData>(e)).toList()
+    if (t == List<_i34.LinkData>) {
+      return (data as List).map((e) => deserialize<_i34.LinkData>(e)).toList()
           as T;
     }
-    if (t == List<_i33.ClientInfo>) {
-      return (data as List).map((e) => deserialize<_i33.ClientInfo>(e)).toList()
+    if (t == List<_i35.ClientInfo>) {
+      return (data as List).map((e) => deserialize<_i35.ClientInfo>(e)).toList()
           as T;
     }
-    if (t == List<_i34.SaveOutcome>) {
+    if (t == List<_i36.SaveOutcome>) {
       return (data as List)
-              .map((e) => deserialize<_i34.SaveOutcome>(e))
+              .map((e) => deserialize<_i36.SaveOutcome>(e))
               .toList()
           as T;
     }
-    if (t == List<_i35.LinkStateData>) {
+    if (t == List<_i37.LinkStateData>) {
       return (data as List)
-              .map((e) => deserialize<_i35.LinkStateData>(e))
+              .map((e) => deserialize<_i37.LinkStateData>(e))
               .toList()
           as T;
     }
@@ -1590,23 +1822,25 @@ class Protocol extends _i1.SerializationManagerServer {
       _i11.NewClientToken => 'NewClientToken',
       _i12.TokenNotTraded => 'TokenNotTraded',
       _i13.WebSessionRow => 'WebSessionRow',
-      _i14.AuthorizationRequestRow => 'AuthorizationRequestRow',
-      _i15.ChangePage => 'ChangePage',
-      _i16.InvalidListRequest => 'InvalidListRequest',
-      _i17.InvalidSaveRequest => 'InvalidSaveRequest',
-      _i18.InvalidUpdateRequest => 'InvalidUpdateRequest',
-      _i19.LinkData => 'LinkData',
-      _i20.LinkPage => 'LinkPage',
-      _i21.LinkQuotaExceeded => 'LinkQuotaExceeded',
-      _i22.LinkRow => 'LinkRow',
-      _i23.LinkStateData => 'LinkStateData',
-      _i24.SaveOutcome => 'SaveOutcome',
-      _i25.AuthChallengeRow => 'AuthChallengeRow',
-      _i26.InvalidPasskeyRequest => 'InvalidPasskeyRequest',
-      _i27.InviteRow => 'InviteRow',
-      _i28.PasskeyInfo => 'PasskeyInfo',
-      _i29.PasskeyRow => 'PasskeyRow',
-      _i30.RecoveryCodeRow => 'RecoveryCodeRow',
+      _i14.EmailSendRow => 'EmailSendRow',
+      _i15.EmailVerificationRow => 'EmailVerificationRow',
+      _i16.AuthorizationRequestRow => 'AuthorizationRequestRow',
+      _i17.ChangePage => 'ChangePage',
+      _i18.InvalidListRequest => 'InvalidListRequest',
+      _i19.InvalidSaveRequest => 'InvalidSaveRequest',
+      _i20.InvalidUpdateRequest => 'InvalidUpdateRequest',
+      _i21.LinkData => 'LinkData',
+      _i22.LinkPage => 'LinkPage',
+      _i23.LinkQuotaExceeded => 'LinkQuotaExceeded',
+      _i24.LinkRow => 'LinkRow',
+      _i25.LinkStateData => 'LinkStateData',
+      _i26.SaveOutcome => 'SaveOutcome',
+      _i27.AuthChallengeRow => 'AuthChallengeRow',
+      _i28.InvalidPasskeyRequest => 'InvalidPasskeyRequest',
+      _i29.InviteRow => 'InviteRow',
+      _i30.PasskeyInfo => 'PasskeyInfo',
+      _i31.PasskeyRow => 'PasskeyRow',
+      _i32.RecoveryCodeRow => 'RecoveryCodeRow',
       _ => null,
     };
   }
@@ -1643,39 +1877,43 @@ class Protocol extends _i1.SerializationManagerServer {
         return 'TokenNotTraded';
       case _i13.WebSessionRow():
         return 'WebSessionRow';
-      case _i14.AuthorizationRequestRow():
+      case _i14.EmailSendRow():
+        return 'EmailSendRow';
+      case _i15.EmailVerificationRow():
+        return 'EmailVerificationRow';
+      case _i16.AuthorizationRequestRow():
         return 'AuthorizationRequestRow';
-      case _i15.ChangePage():
+      case _i17.ChangePage():
         return 'ChangePage';
-      case _i16.InvalidListRequest():
+      case _i18.InvalidListRequest():
         return 'InvalidListRequest';
-      case _i17.InvalidSaveRequest():
+      case _i19.InvalidSaveRequest():
         return 'InvalidSaveRequest';
-      case _i18.InvalidUpdateRequest():
+      case _i20.InvalidUpdateRequest():
         return 'InvalidUpdateRequest';
-      case _i19.LinkData():
+      case _i21.LinkData():
         return 'LinkData';
-      case _i20.LinkPage():
+      case _i22.LinkPage():
         return 'LinkPage';
-      case _i21.LinkQuotaExceeded():
+      case _i23.LinkQuotaExceeded():
         return 'LinkQuotaExceeded';
-      case _i22.LinkRow():
+      case _i24.LinkRow():
         return 'LinkRow';
-      case _i23.LinkStateData():
+      case _i25.LinkStateData():
         return 'LinkStateData';
-      case _i24.SaveOutcome():
+      case _i26.SaveOutcome():
         return 'SaveOutcome';
-      case _i25.AuthChallengeRow():
+      case _i27.AuthChallengeRow():
         return 'AuthChallengeRow';
-      case _i26.InvalidPasskeyRequest():
+      case _i28.InvalidPasskeyRequest():
         return 'InvalidPasskeyRequest';
-      case _i27.InviteRow():
+      case _i29.InviteRow():
         return 'InviteRow';
-      case _i28.PasskeyInfo():
+      case _i30.PasskeyInfo():
         return 'PasskeyInfo';
-      case _i29.PasskeyRow():
+      case _i31.PasskeyRow():
         return 'PasskeyRow';
-      case _i30.RecoveryCodeRow():
+      case _i32.RecoveryCodeRow():
         return 'RecoveryCodeRow';
     }
     className = _i2.Protocol().getClassNameForObject(data);
@@ -1724,56 +1962,62 @@ class Protocol extends _i1.SerializationManagerServer {
     if (dataClassName == 'WebSessionRow') {
       return deserialize<_i13.WebSessionRow>(data['data']);
     }
+    if (dataClassName == 'EmailSendRow') {
+      return deserialize<_i14.EmailSendRow>(data['data']);
+    }
+    if (dataClassName == 'EmailVerificationRow') {
+      return deserialize<_i15.EmailVerificationRow>(data['data']);
+    }
     if (dataClassName == 'AuthorizationRequestRow') {
-      return deserialize<_i14.AuthorizationRequestRow>(data['data']);
+      return deserialize<_i16.AuthorizationRequestRow>(data['data']);
     }
     if (dataClassName == 'ChangePage') {
-      return deserialize<_i15.ChangePage>(data['data']);
+      return deserialize<_i17.ChangePage>(data['data']);
     }
     if (dataClassName == 'InvalidListRequest') {
-      return deserialize<_i16.InvalidListRequest>(data['data']);
+      return deserialize<_i18.InvalidListRequest>(data['data']);
     }
     if (dataClassName == 'InvalidSaveRequest') {
-      return deserialize<_i17.InvalidSaveRequest>(data['data']);
+      return deserialize<_i19.InvalidSaveRequest>(data['data']);
     }
     if (dataClassName == 'InvalidUpdateRequest') {
-      return deserialize<_i18.InvalidUpdateRequest>(data['data']);
+      return deserialize<_i20.InvalidUpdateRequest>(data['data']);
     }
     if (dataClassName == 'LinkData') {
-      return deserialize<_i19.LinkData>(data['data']);
+      return deserialize<_i21.LinkData>(data['data']);
     }
     if (dataClassName == 'LinkPage') {
-      return deserialize<_i20.LinkPage>(data['data']);
+      return deserialize<_i22.LinkPage>(data['data']);
     }
     if (dataClassName == 'LinkQuotaExceeded') {
-      return deserialize<_i21.LinkQuotaExceeded>(data['data']);
+      return deserialize<_i23.LinkQuotaExceeded>(data['data']);
     }
     if (dataClassName == 'LinkRow') {
-      return deserialize<_i22.LinkRow>(data['data']);
+      return deserialize<_i24.LinkRow>(data['data']);
     }
     if (dataClassName == 'LinkStateData') {
-      return deserialize<_i23.LinkStateData>(data['data']);
+      return deserialize<_i25.LinkStateData>(data['data']);
     }
     if (dataClassName == 'SaveOutcome') {
-      return deserialize<_i24.SaveOutcome>(data['data']);
+      return deserialize<_i26.SaveOutcome>(data['data']);
     }
     if (dataClassName == 'AuthChallengeRow') {
-      return deserialize<_i25.AuthChallengeRow>(data['data']);
+      return deserialize<_i27.AuthChallengeRow>(data['data']);
     }
     if (dataClassName == 'InvalidPasskeyRequest') {
-      return deserialize<_i26.InvalidPasskeyRequest>(data['data']);
+      return deserialize<_i28.InvalidPasskeyRequest>(data['data']);
     }
     if (dataClassName == 'InviteRow') {
-      return deserialize<_i27.InviteRow>(data['data']);
+      return deserialize<_i29.InviteRow>(data['data']);
     }
     if (dataClassName == 'PasskeyInfo') {
-      return deserialize<_i28.PasskeyInfo>(data['data']);
+      return deserialize<_i30.PasskeyInfo>(data['data']);
     }
     if (dataClassName == 'PasskeyRow') {
-      return deserialize<_i29.PasskeyRow>(data['data']);
+      return deserialize<_i31.PasskeyRow>(data['data']);
     }
     if (dataClassName == 'RecoveryCodeRow') {
-      return deserialize<_i30.RecoveryCodeRow>(data['data']);
+      return deserialize<_i32.RecoveryCodeRow>(data['data']);
     }
     if (dataClassName.startsWith('serverpod.')) {
       data['className'] = dataClassName.substring(10);
@@ -1801,18 +2045,22 @@ class Protocol extends _i1.SerializationManagerServer {
         return _i8.DeviceSessionRow.t;
       case _i13.WebSessionRow:
         return _i13.WebSessionRow.t;
-      case _i14.AuthorizationRequestRow:
-        return _i14.AuthorizationRequestRow.t;
-      case _i22.LinkRow:
-        return _i22.LinkRow.t;
-      case _i25.AuthChallengeRow:
-        return _i25.AuthChallengeRow.t;
-      case _i27.InviteRow:
-        return _i27.InviteRow.t;
-      case _i29.PasskeyRow:
-        return _i29.PasskeyRow.t;
-      case _i30.RecoveryCodeRow:
-        return _i30.RecoveryCodeRow.t;
+      case _i14.EmailSendRow:
+        return _i14.EmailSendRow.t;
+      case _i15.EmailVerificationRow:
+        return _i15.EmailVerificationRow.t;
+      case _i16.AuthorizationRequestRow:
+        return _i16.AuthorizationRequestRow.t;
+      case _i24.LinkRow:
+        return _i24.LinkRow.t;
+      case _i27.AuthChallengeRow:
+        return _i27.AuthChallengeRow.t;
+      case _i29.InviteRow:
+        return _i29.InviteRow.t;
+      case _i31.PasskeyRow:
+        return _i31.PasskeyRow.t;
+      case _i32.RecoveryCodeRow:
+        return _i32.RecoveryCodeRow.t;
     }
     return null;
   }

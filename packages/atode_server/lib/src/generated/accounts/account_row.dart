@@ -26,6 +26,8 @@ abstract class AccountRow
     this.maxLinks,
     this.userHandle,
     this.displayName,
+    this.email,
+    this.emailVerifiedAt,
   });
 
   factory AccountRow({
@@ -36,6 +38,8 @@ abstract class AccountRow
     int? maxLinks,
     String? userHandle,
     String? displayName,
+    String? email,
+    DateTime? emailVerifiedAt,
   }) = _AccountRowImpl;
 
   factory AccountRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -51,6 +55,12 @@ abstract class AccountRow
       maxLinks: jsonSerialization['maxLinks'] as int?,
       userHandle: jsonSerialization['userHandle'] as String?,
       displayName: jsonSerialization['displayName'] as String?,
+      email: jsonSerialization['email'] as String?,
+      emailVerifiedAt: jsonSerialization['emailVerifiedAt'] == null
+          ? null
+          : _i1.DateTimeJsonExtension.fromJson(
+              jsonSerialization['emailVerifiedAt'],
+            ),
     );
   }
 
@@ -83,6 +93,12 @@ abstract class AccountRow
   /// is a label, not an identifier.
   String? displayName;
 
+  /// The verified email address for recovery (GH-55), in lower case. Null
+  /// until the person opens the link of the address check.
+  String? email;
+
+  DateTime? emailVerifiedAt;
+
   @override
   _i1.Table<_i1.UuidValue?> get table => t;
 
@@ -97,6 +113,8 @@ abstract class AccountRow
     int? maxLinks,
     String? userHandle,
     String? displayName,
+    String? email,
+    DateTime? emailVerifiedAt,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -109,6 +127,8 @@ abstract class AccountRow
       if (maxLinks != null) 'maxLinks': maxLinks,
       if (userHandle != null) 'userHandle': userHandle,
       if (displayName != null) 'displayName': displayName,
+      if (email != null) 'email': email,
+      if (emailVerifiedAt != null) 'emailVerifiedAt': emailVerifiedAt?.toJson(),
     };
   }
 
@@ -158,6 +178,8 @@ class _AccountRowImpl extends AccountRow {
     int? maxLinks,
     String? userHandle,
     String? displayName,
+    String? email,
+    DateTime? emailVerifiedAt,
   }) : super._(
          id: id,
          githubUserId: githubUserId,
@@ -166,6 +188,8 @@ class _AccountRowImpl extends AccountRow {
          maxLinks: maxLinks,
          userHandle: userHandle,
          displayName: displayName,
+         email: email,
+         emailVerifiedAt: emailVerifiedAt,
        );
 
   /// Returns a shallow copy of this [AccountRow]
@@ -180,6 +204,8 @@ class _AccountRowImpl extends AccountRow {
     Object? maxLinks = _Undefined,
     Object? userHandle = _Undefined,
     Object? displayName = _Undefined,
+    Object? email = _Undefined,
+    Object? emailVerifiedAt = _Undefined,
   }) {
     return AccountRow(
       id: id is _i1.UuidValue? ? id : this.id,
@@ -189,6 +215,10 @@ class _AccountRowImpl extends AccountRow {
       maxLinks: maxLinks is int? ? maxLinks : this.maxLinks,
       userHandle: userHandle is String? ? userHandle : this.userHandle,
       displayName: displayName is String? ? displayName : this.displayName,
+      email: email is String? ? email : this.email,
+      emailVerifiedAt: emailVerifiedAt is DateTime?
+          ? emailVerifiedAt
+          : this.emailVerifiedAt,
     );
   }
 }
@@ -213,6 +243,12 @@ class AccountRowUpdateTable extends _i1.UpdateTable<AccountRowTable> {
 
   _i1.ColumnValue<String, String> displayName(String? value) =>
       _i1.ColumnValue(table.displayName, value);
+
+  _i1.ColumnValue<String, String> email(String? value) =>
+      _i1.ColumnValue(table.email, value);
+
+  _i1.ColumnValue<DateTime, DateTime> emailVerifiedAt(DateTime? value) =>
+      _i1.ColumnValue(table.emailVerifiedAt, value);
 }
 
 class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
@@ -224,6 +260,8 @@ class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
     maxLinks = _i1.ColumnInt('maxLinks', this);
     userHandle = _i1.ColumnString('userHandle', this);
     displayName = _i1.ColumnString('displayName', this);
+    email = _i1.ColumnString('email', this);
+    emailVerifiedAt = _i1.ColumnDateTime('emailVerifiedAt', this);
   }
 
   late final AccountRowUpdateTable updateTable;
@@ -250,6 +288,12 @@ class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
   /// is a label, not an identifier.
   late final _i1.ColumnString displayName;
 
+  /// The verified email address for recovery (GH-55), in lower case. Null
+  /// until the person opens the link of the address check.
+  late final _i1.ColumnString email;
+
+  late final _i1.ColumnDateTime emailVerifiedAt;
+
   @override
   List<_i1.Column> get columns => [
     id,
@@ -259,6 +303,8 @@ class AccountRowTable extends _i1.Table<_i1.UuidValue?> {
     maxLinks,
     userHandle,
     displayName,
+    email,
+    emailVerifiedAt,
   ];
 }
 

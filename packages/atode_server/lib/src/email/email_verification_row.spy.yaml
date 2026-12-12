@@ -1,0 +1,20 @@
+### An email address that waits for its check (GH-55). Only the SHA-256
+### of the code of the link is stored. An account has at most one.
+class: EmailVerificationRow
+serverOnly: true
+table: email_verification
+fields:
+  account: AccountRow?, relation(onDelete=Cascade)
+  ### The address, in lower case.
+  email: String
+  ### The hex SHA-256 of the code.
+  codeHash: String
+  createdAt: DateTime
+  expiresAt: DateTime
+indexes:
+  email_verification_account_idx:
+    fields: accountId
+    unique: true
+  email_verification_hash_idx:
+    fields: codeHash
+    unique: true

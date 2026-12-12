@@ -12,7 +12,7 @@ Future<void> resetLinks(Serverpod pod) async {
 }
 
 /// Deletes every link and account, with their clients, tokens, sessions,
-/// passkeys, invites, and pending sign-ins.
+/// passkeys, invites, email rows, and pending sign-ins.
 Future<void> resetAccounts(Serverpod pod) async {
   await resetLinks(pod);
   final session = await pod.createSession();
