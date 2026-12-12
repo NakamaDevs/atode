@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
 ### Added
 
 - A development build for `sentry local` (#36):
