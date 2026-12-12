@@ -8,6 +8,15 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- "Recovery email" on the account page (#55): set, change, and remove the
+  address. The address counts after the person opens the link in the
+  message.
+- "Or get a link by email" on `/recover` (#55), and the pages of the two
+  links: `/verify-email` and `/recover-email`. After a recovery link, the
+  person makes a new passkey and sees the lists of passkeys and devices.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

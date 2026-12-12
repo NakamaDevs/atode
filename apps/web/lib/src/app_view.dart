@@ -36,6 +36,8 @@ class _AppViewState extends State<AppView> {
   String _name = '';
   String _code = '';
   String _passkeyLabel = '';
+  String _email = '';
+  String _recoveryEmail = '';
 
   AppController get _c => component.controller;
 
@@ -88,10 +90,12 @@ class _AppViewState extends State<AppView> {
       ],
       Phase.signedOut => [_signIn()],
       Phase.invite => [_invite()],
-      Phase.recover => [_recover()],
+      Phase.recover => [_recover(), if (_c.emailOffered) _recoverByEmail()],
+      Phase.recoverEmail => [_recoverEmail()],
       Phase.signedIn => [
         if (_c.shownToken != null) _tokenPanel(),
         if (_c.passkeysOffered) _passkeys(),
+        if (_c.emailOffered) _emailSection(),
         _clients(),
         _links(),
       ],
@@ -129,7 +133,14 @@ class _AppViewState extends State<AppView> {
           a(
             href: '/recover',
             attributes: {'data-action': 'recover'},
-            [Component.text('Lost your passkey? Use your recovery code.')],
+            [
+              Component.text(
+                _c.emailOffered
+                    ? 'Lost your passkey? Use your recovery code or your '
+                          'email.'
+                    : 'Lost your passkey? Use your recovery code.',
+              ),
+            ],
           ),
         ]),
       ],
@@ -227,9 +238,168 @@ class _AppViewState extends State<AppView> {
           ),
         ],
       ),
+      if (!_c.emailOffered)
+        p(classes: 'help', [
+          a(href: '/', [Component.text('Back to sign-in')]),
+        ]),
+    ],
+  );
+
+  /// The form that asks for a recovery link (GH55-AC18).
+  Component _recoverByEmail() => section(
+    classes: 'sign-in',
+    attributes: {'data-test': 'recover-by-email'},
+    [
+      h2([Component.text('Or get a link by email')]),
+      if (_c.recoverySent)
+        p(
+          attributes: {'data-test': 'recovery-sent', 'role': 'status'},
+          [
+            Component.text(
+              'If an account has this address, we sent a link to it. The '
+              'link works for 20 minutes.',
+            ),
+          ],
+        )
+      else ...[
+        p([
+          Component.text(
+            'Enter the recovery email of your account. We send a link that '
+            'lets you make a new passkey.',
+          ),
+        ]),
+        form(
+          classes: 'add-client',
+          events: {
+            'submit': (event) {
+              event.preventDefault();
+              _c.sendRecoveryLink(_recoveryEmail);
+            },
+          },
+          [
+            label(htmlFor: 'recovery-email', [Component.text('Email')]),
+            input<String>(
+              id: 'recovery-email',
+              type: InputType.email,
+              attributes: {
+                'maxlength': '254',
+                'autocomplete': 'email',
+                'data-test': 'recovery-email-input',
+              },
+              onInput: (value) => _recoveryEmail = value,
+            ),
+            button(
+              type: ButtonType.submit,
+              classes: 'button',
+              disabled: _c.busy,
+              attributes: {'data-action': 'send-recovery-link'},
+              [Component.text('Send link')],
+            ),
+          ],
+        ),
+      ],
       p(classes: 'help', [
         a(href: '/', [Component.text('Back to sign-in')]),
       ]),
+    ],
+  );
+
+  /// The page of a recovery link from an email (GH55-AC19).
+  Component _recoverEmail() => section(
+    classes: 'sign-in',
+    attributes: {'data-test': 'recover-email'},
+    [
+      h2([Component.text('Get back into your account')]),
+      p([
+        Component.text(
+          'Make a new passkey for your account. The link that you opened '
+          'works one time.',
+        ),
+      ]),
+      button(
+        type: ButtonType.button,
+        classes: 'button primary',
+        disabled: _c.busy || !_c.passkeysSupported,
+        attributes: {'data-action': 'recover-by-email'},
+        onClick: _c.recoverByEmail,
+        [Component.text('Make a new passkey')],
+      ),
+      if (!_c.passkeysSupported)
+        p(
+          attributes: {'data-test': 'no-passkeys'},
+          [Component.text('This browser does not have passkeys.')],
+        ),
+      p(classes: 'help', [
+        a(href: '/recover', [Component.text('Ask for a new link')]),
+      ]),
+    ],
+  );
+
+  /// The recovery email on the account page (GH55-AC17).
+  Component _emailSection() => section(
+    classes: 'clients',
+    attributes: {'data-test': 'email'},
+    [
+      h2([Component.text('Recovery email')]),
+      if (!_c.emailAvailable)
+        p(
+          attributes: {'data-test': 'email-off'},
+          [Component.text('This server sends no email.')],
+        )
+      else ...[
+        p(
+          attributes: {'data-test': 'email-address'},
+          [Component.text(_c.email ?? 'No address.')],
+        ),
+        if (_c.pendingEmail != null)
+          p(
+            attributes: {'data-test': 'email-pending'},
+            [
+              Component.text(
+                '${_c.pendingEmail} waits. Open the link in the message '
+                'that we sent to it.',
+              ),
+            ],
+          ),
+        form(
+          classes: 'add-client',
+          events: {
+            'submit': (event) {
+              event.preventDefault();
+              _c.saveEmail(_email);
+            },
+          },
+          [
+            label(htmlFor: 'email-input', [
+              Component.text(_c.email == null ? 'Address' : 'New address'),
+            ]),
+            input<String>(
+              id: 'email-input',
+              type: InputType.email,
+              attributes: {
+                'maxlength': '254',
+                'autocomplete': 'email',
+                'data-test': 'email-input',
+              },
+              onInput: (value) => _email = value,
+            ),
+            button(
+              type: ButtonType.submit,
+              disabled: _c.busy,
+              attributes: {'data-action': 'save-email'},
+              [Component.text('Save')],
+            ),
+            if (_c.email != null || _c.pendingEmail != null)
+              _button('remove-email', 'Remove', _c.removeEmail),
+          ],
+        ),
+        p(classes: 'help', [
+          Component.text(
+            'If you lose every passkey, Atode sends a link to this address. '
+            'The link lets you make a new passkey.',
+          ),
+        ]),
+      ],
     ],
   );
 

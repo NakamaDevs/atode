@@ -9,6 +9,7 @@ import 'package:atode_web/src/address.dart';
 import 'package:atode_web/src/app_controller.dart';
 import 'package:atode_web/src/app_view.dart';
 import 'package:atode_web/src/browser_passkeys.dart';
+import 'package:atode_web/src/email_api.dart';
 import 'package:atode_web/src/passkey_api.dart';
 import 'package:jaspr/client.dart';
 
@@ -53,6 +54,7 @@ void main() {
           client,
           PasskeyFlow(const BrowserAuthenticator(), postJson),
         ),
+        email: ServerEmailApi(postJson),
         // Replaces the address, so the code of an invite link is not in
         // the address bar or the history (GH53-AC11).
         go: (to) => _replaceState(null, '', to),

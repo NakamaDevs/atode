@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:atode_client/atode_client.dart';
 
 import 'account_api.dart';
+import 'email_api.dart';
 import 'passkey_api.dart';
 
 /// How many links the app shows: the newest ones (M10-AC6).
@@ -11,8 +12,9 @@ const shownLinks = 500;
 /// Where the app is.
 ///
 /// [invite] is the page of an invite link, and [recover] the page of the
-/// recovery code (GH-53). Both are for a person who is not signed in.
-enum Phase { loading, signedOut, signedIn, invite, recover }
+/// recovery code (GH-53). [recoverEmail] is the page of a recovery link
+/// from an email (GH-55). The three are for a person who is not signed in.
+enum Phase { loading, signedOut, signedIn, invite, recover, recoverEmail }
 
 /// What the user asked to do with a client, before they confirm it.
 enum ClientAction { rotate, revoke }
@@ -118,11 +120,39 @@ String? gitHubNotice(String? github) => switch (github) {
   _ => null,
 };
 
+const _badRecoveryLink = 'This link does not work. Ask for a new one.';
+const _badCheckLink =
+    'This link does not work. Set the address again on the account page.';
+
 /// The state and the actions of the web app. The view renders [phase] and
 /// the fields, and calls the actions. [onChange] runs after each change.
 class AppController {
-  AppController(this._api, {this.copyText, PasskeyApi? passkeys, this.go})
-    : _passkeys = passkeys; // ignore: prefer_initializing_formals
+  AppController(
+    this._api, {
+    this.copyText,
+    PasskeyApi? passkeys,
+    EmailApi? email,
+    this.go,
+  }) : _passkeys = passkeys, // ignore: prefer_initializing_formals
+       _email = email; // ignore: prefer_initializing_formals
+
+  /// The calls of the recovery email, or null in a build with none.
+  final EmailApi? _email;
+
+  /// True when the account page shows the recovery email.
+  bool get emailOffered => _email != null;
+
+  /// False on a server that sends no email (GH55-AC14).
+  bool emailAvailable = false;
+
+  /// The verified recovery email of the account, or null.
+  String? email;
+
+  /// The address that waits for its check, or null.
+  String? pendingEmail;
+
+  /// True after the page asked for a recovery link (GH55-AC18).
+  bool recoverySent = false;
 
   final AccountApi _api;
 
@@ -217,6 +247,41 @@ class AppController {
     }
     if (_passkeys != null && path == '/recover') {
       phase = Phase.recover;
+      recoverySent = false;
+      _changed();
+      return;
+    }
+    final code = fragment.startsWith('#') ? fragment.substring(1) : fragment;
+    if (_passkeys != null && path == '/recover-email') {
+      if (code.isEmpty) {
+        phase = Phase.signedOut;
+        notice = _badRecoveryLink;
+      } else {
+        // The code leaves the address bar and the history at once.
+        _invite = code;
+        go?.call('/recover-email');
+        phase = Phase.recoverEmail;
+      }
+      _changed();
+      return;
+    }
+    final emailApi = _email;
+    if (emailApi != null && path == '/verify-email') {
+      go?.call('/verify-email');
+      String result;
+      try {
+        if (code.isEmpty) throw const ApiRefused(_badCheckLink);
+        await emailApi.verify(code);
+        result = 'Your recovery email is set.';
+      } on ApiRefused catch (e) {
+        result = e.message;
+      } catch (_) {
+        result = 'The server did not answer. Open the link again.';
+      }
+      go?.call('/');
+      // The person can be signed in or not. The result shows in both.
+      await _run(_load);
+      notice = result;
       _changed();
       return;
     }
@@ -283,6 +348,87 @@ class AppController {
       go?.call('/');
       await _load();
     });
+  }
+
+  /// Makes a passkey with the code of a recovery link from an email, and
+  /// shows the account page with its lists (GH55-AC19).
+  Future<void> recoverByEmail() async {
+    final passkeys = _passkeys;
+    final invite = _invite;
+    if (passkeys == null || invite == null) return;
+    await _run(() async {
+      try {
+        await passkeys.register(invite: invite);
+      } on PasskeyFailed catch (e) {
+        throw PasskeyFailed(
+          e.message == 'This invite does not work.'
+              ? _badRecoveryLink
+              : e.message,
+        );
+      }
+      _invite = null;
+      go?.call('/');
+      await _load();
+      notice =
+          'You are signed in with a new passkey. Check the lists below, and '
+          'remove each passkey and device that you lost.';
+    });
+  }
+
+  /// Asks for a recovery link to [address] (GH55-AC18). The page shows
+  /// the same text for every address.
+  Future<void> sendRecoveryLink(String address) async {
+    final email = _email;
+    if (email == null) return;
+    final trimmed = address.trim();
+    if (trimmed.isEmpty) {
+      notice = 'Enter your email address.';
+      _changed();
+      return;
+    }
+    await _run(() async {
+      await email.recover(trimmed);
+      recoverySent = true;
+    });
+  }
+
+  /// Sets [address] as the recovery email. It counts after the person
+  /// opens the link in the message (GH55-AC17).
+  Future<void> saveEmail(String address) async {
+    final email = _email;
+    if (email == null) return;
+    final trimmed = address.trim();
+    if (trimmed.isEmpty) {
+      notice = 'Enter your email address.';
+      _changed();
+      return;
+    }
+    await _run(() async {
+      await email.set(trimmed);
+      await _loadEmail();
+      notice =
+          'We sent a message to this address. Open the link in the message '
+          'to set the address.';
+    });
+  }
+
+  /// Deletes the recovery email and the address that waits (GH55-AC17).
+  Future<void> removeEmail() async {
+    final email = _email;
+    if (email == null) return;
+    await _run(() async {
+      await email.remove();
+      await _loadEmail();
+    });
+  }
+
+  Future<void> _loadEmail() async {
+    final api = _email;
+    if (api == null) return;
+    final status = await api.status();
+    emailAvailable = status.available;
+    email = status.email;
+    pendingEmail = status.pending;
   }
 
   /// Adds a passkey of this device to the account (GH53-AC15).
@@ -460,6 +606,7 @@ class AppController {
         for (final passkey in await passkeyApi.list()) PasskeyRow(passkey),
       ];
     }
+    await _loadEmail();
   }
 
   Future<void> _run(
@@ -509,6 +656,8 @@ class AppController {
     shownRecoveryCode = null;
     renaming = null;
     deleting = null;
+    email = null;
+    pendingEmail = null;
   }
 
   void _changed() => onChange?.call();
