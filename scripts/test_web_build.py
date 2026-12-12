@@ -68,9 +68,9 @@ class WebBuildTest(unittest.TestCase):
         self.env = clean_environment(home, bin_dir) | {"FAKE_LOG": str(self.log)}
         subprocess.run(["git", "init", "-q", str(self.repo)], check=True, env=self.env)
 
-    def run_script(self, **extra: str) -> subprocess.CompletedProcess[str]:
+    def run_script(self, *args: str, **extra: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            ["sh", f"scripts/{self.script_name}"],
+            ["sh", f"scripts/{self.script_name}", *args],
             cwd=self.repo,
             env=self.env | extra,
             capture_output=True,
@@ -111,7 +111,7 @@ class WebBuildTest(unittest.TestCase):
 
     def test_GH36_AC5_the_dev_build_passes_the_defines(self) -> None:
         self.web_only()
-        result = self.run_script(ATODE_SENTRY_LOCAL="1", ATODE_SENTRY_LOCAL_PORT="9100")
+        result = self.run_script("--dev", ATODE_SENTRY_LOCAL_PORT="9100")
         self.assertEqual(result.returncode, 0, result.stderr)
         call = self.log.read_text()
         self.assertIn("-DATODE_SENTRY_LOCAL=true", call)
@@ -121,7 +121,7 @@ class WebBuildTest(unittest.TestCase):
 
     def test_GH36_AC5_a_bad_port_fails_the_dev_build(self) -> None:
         self.web_only()
-        result = self.run_script(ATODE_SENTRY_LOCAL="1", ATODE_SENTRY_LOCAL_PORT="80; rm -rf /")
+        result = self.run_script("--dev", ATODE_SENTRY_LOCAL_PORT="80; rm -rf /")
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.log.exists())
 
@@ -141,8 +141,34 @@ class WebBuildTest(unittest.TestCase):
 
     def test_GH36_AC7_a_dev_build_may_hold_the_reporter(self) -> None:
         self.web_only()
-        result = self.run_script(ATODE_SENTRY_LOCAL="1", FAKE_DART_JS="main();'/api/0/envelope/'")
+        result = self.run_script("--dev", FAKE_DART_JS="main();'/api/0/envelope/'")
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_GH36_AC7_the_server_variable_does_not_make_a_dev_build(self) -> None:
+        # ATODE_SENTRY_LOCAL=1 turns on the server reporter. A shell that
+        # exports it must still get a checked release build, for example in
+        # scripts/server-image.sh.
+        self.web_only()
+        result = self.run_script(
+            ATODE_SENTRY_LOCAL="1",
+            ATODE_WEB_OUT="context/web",
+            FAKE_DART_JS="main();'/api/0/envelope/'",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("sentry local", result.stderr)
+        self.assertNotIn("-D", self.log.read_text())
+
+    def test_GH36_AC7_a_dev_build_cannot_write_to_ATODE_WEB_OUT(self) -> None:
+        self.web_only()
+        result = self.run_script("--dev", ATODE_WEB_OUT="context/web")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.log.exists())
+
+    def test_GH36_an_unknown_argument_fails(self) -> None:
+        self.web_only()
+        result = self.run_script("--devel")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.log.exists())
 
 
 if __name__ == "__main__":

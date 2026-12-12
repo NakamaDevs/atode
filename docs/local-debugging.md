@@ -60,7 +60,9 @@ development build works the same when `sentry local` is not running.
 The defines `ATODE_SENTRY_LOCAL` and `ATODE_SENTRY_LOCAL_PORT` are compile-time
 constants. A release build has them off, so dart2js leaves the reporter out.
 `scripts/web-build.sh` and `scripts/extension_build.py check` fail a release
-build that holds the reporter. In production the server's CSP keeps
+build that holds the reporter. Only `scripts/web-build.sh --dev` makes a dev web
+build: the server's `ATODE_SENTRY_LOCAL=1` does not, so a shell that
+exports it still makes a checked release build. In production the server's CSP keeps
 `connect-src 'self'`, and the server sends nothing.
 
 ## Checks

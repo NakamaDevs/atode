@@ -100,8 +100,7 @@ run = "cd e2e && dart test acceptance/sentry_local_test.dart --reporter expanded
 
 [tasks."web:build:dev"]
 description = "Compile a development web app that reports errors to sentry local into build/web-dev/ (#36; not for release)"
-run = "scripts/web-build.sh"
-env = { ATODE_SENTRY_LOCAL = "1" }
+run = "scripts/web-build.sh --dev"
 
 [tasks."admin:build"]
 description = "Compile the admin app into build/admin/ (#13)"
