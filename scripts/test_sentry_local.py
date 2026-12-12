@@ -35,22 +35,26 @@ def dns_query(name: str, qtype: int = 1, ident: int = 0x1234) -> bytes:
 class PinTest(unittest.TestCase):
     def test_gh36_ac2_the_cli_is_v4_from_getsentry_toolkit(self) -> None:
         tools = load("mise.toml")["tools"]
-        entry = tools[TOOL]
-        self.assertEqual(entry["version"], sl.PINNED_VERSION)
+        names = [name for name in tools if name.startswith(f"{TOOL}[")]
+        self.assertEqual(len(names), 1, names)
+        # A plain string: the governance check needs an exact version.
+        self.assertEqual(tools[names[0]], sl.PINNED_VERSION)
         self.assertEqual(sl.PINNED_VERSION, "4.0.0")
-        self.assertEqual(entry["version_prefix"], "cli@")
-        self.assertEqual(entry["bin"], "sentry")
-        self.assertEqual(
-            entry["platforms"],
-            {
-                "linux-x64": {"asset_pattern": "sentry-linux-x64"},
-                "macos-arm64": {"asset_pattern": "sentry-darwin-arm64"},
-            },
-        )
+        options = dict(o.split("=", 1) for o in names[0][len(TOOL) + 1 : -1].split(","))
+        self.assertEqual(options["version_prefix"], "cli@")
+        self.assertEqual(options["bin"], "sentry")
+        self.assertEqual(options["asset_pattern"], "sentry-{{os(macos='darwin')}}-{{arch()}}")
         # The mise registry's `sentry` is the v3 Rust tool (aqua getsentry/sentry-cli).
         for name in tools:
             self.assertNotIn("sentry-cli", name)
             self.assertNotEqual(name, "sentry")
+
+    def test_gh36_the_pin_passes_the_governance_version_check(self) -> None:
+        import nakama_governance
+
+        for name, value in load("mise.toml")["tools"].items():
+            with self.subTest(tool=name):
+                self.assertTrue(nakama_governance.exact_tool_version(name, value))
 
     def test_gh36_ac2_the_lock_names_the_two_binaries(self) -> None:
         entries = [e for e in load("mise.lock")["tools"][TOOL] if e["version"] == sl.PINNED_VERSION]

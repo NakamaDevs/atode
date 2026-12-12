@@ -246,10 +246,8 @@ def _dev_stack_rows(root: Path) -> list[tuple[str, str, str, str]]:
 
 def _debugging_rows(root: Path) -> list[tuple[str, str, str, str]]:
     """The Sentry CLI of `mise run sentry-local` (#36), when mise.toml pins it."""
-    tool = _tools(root).get("github:getsentry/toolkit")
-    if not isinstance(tool, dict) or not isinstance(tool.get("version"), str):
-        return []
-    return [("Local debugging", "Sentry CLI, for `sentry local`", tool["version"], "`mise.toml`")]
+    versions = [v for k, v in _tools(root).items() if k.startswith("github:getsentry/toolkit[") and isinstance(v, str)]
+    return [("Local debugging", "Sentry CLI, for `sentry local`", v, "`mise.toml`") for v in versions]
 
 
 def _dart_sdk(root: Path) -> str:

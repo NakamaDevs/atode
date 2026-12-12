@@ -40,13 +40,11 @@ shellcheck = "0.11.0"
 # sentry-local`, #36). It comes from getsentry/toolkit, not from the mise
 # registry's `sentry` (aqua getsentry/sentry-cli, the v3 tool). 4.0.0 is the
 # first v4 release that was 7 days old (npm publish 2026-12-04). The release
-# names each binary by platform, so each platform has its own asset pattern.
-# verify and CI do not use it.
-[tools."github:getsentry/toolkit"]
-version = "4.0.0"
-version_prefix = "cli@"
-bin = "sentry"
-platforms = { linux-x64 = { asset_pattern = "sentry-linux-x64" }, macos-arm64 = { asset_pattern = "sentry-darwin-arm64" } }
+# names each binary by platform (`sentry-darwin-arm64`, `sentry-linux-x64`),
+# so the asset pattern names the platform. The options are in the name, as
+# for Dart, so that the version stays an exact string. verify and CI do not
+# use it.
+"github:getsentry/toolkit[version_prefix=cli@,bin=sentry,asset_pattern=sentry-{{os(macos='darwin')}}-{{arch()}}]" = "4.0.0"
 
 [tasks."security:secrets"]
 run = "python scripts/nakama_governance.py secrets history"

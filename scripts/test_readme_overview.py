@@ -182,9 +182,8 @@ class StackTest(RepositoryCopy):
         self.assertEqual(rows[("Local debugging", "Sentry CLI, for `sentry local`")], "4.0.0")
         tools = self.root / "mise.toml"
         text = tools.read_text(encoding="utf-8")
-        start = text.index('[tools."github:getsentry/toolkit"]')
-        end = text.index("\n[", start + 1)
-        tools.write_text(text[:start] + text[end + 1 :], encoding="utf-8")
+        text = "\n".join(line for line in text.splitlines() if not line.startswith('"github:getsentry/toolkit['))
+        tools.write_text(text + "\n", encoding="utf-8")
         self.assertEqual(overview._debugging_rows(self.root), [])
 
     def test_gh46_ac15_each_row_names_a_source_that_exists(self) -> None:
