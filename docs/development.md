@@ -4,6 +4,10 @@
 the server. [Aspire](https://aspire.dev) runs the parts and shows them in one
 dashboard. The spec is [specs/gh-35-aspire-dev-stack.md](specs/gh-35-aspire-dev-stack.md).
 
+To see the uncaught errors of the server, the web app, and the extension in
+a terminal, see [local-debugging.md](local-debugging.md) (`sentry local`,
+#36).
+
 The stack is for development only. `mise run verify`, `mise run e2e`, CI, and
 production do not use Aspire. Production stays Docker Compose
 ([deployment.md](deployment.md)).
