@@ -129,7 +129,7 @@ class EgressLogicTest(unittest.TestCase):
         self.assertTrue(any("did not print the test event" in p for p in problems), problems)
 
     def test_gh36_ac1_the_container_has_no_network_and_a_pinned_image(self) -> None:
-        self.assertRegex(sl.EGRESS_IMAGE, r"^python:3\.14\.6-slim-trixie@sha256:[0-9a-f]{64}$")
+        self.assertRegex(sl.EGRESS_IMAGE, r"^python:3\.14\.6-trixie@sha256:[0-9a-f]{64}$")
         command = sl.container_command(Path("/cache/sentry"), Path("/repo/scripts"), seconds=360, opt_out=True)
         joined = " ".join(command)
         self.assertIn("--network none", joined)

@@ -50,9 +50,10 @@ DEFAULT_PORT = 8969
 OPT_OUTS = {"SENTRY_CLI_NO_TELEMETRY": "1", "DO_NOT_TRACK": "1", "SENTRY_CLI_NO_UPDATE_CHECK": "1"}
 HOSTED_VIEWER = "local.sentry.dev"
 
-# python:3.14.6-slim-trixie, pushed 2026-08-05 (outside the 7-day quarantine).
-# The same Python as mise.toml. The index digest covers linux/amd64.
-EGRESS_IMAGE = "python:3.14.6-slim-trixie@sha256:7bec7ddcddeff7975d6ba9b4be7dd6f6b2f55e7491539145e2978f7f97ce9144"
+# python:3.14.6-trixie, pushed 2026-08-05 (outside the 7-day quarantine).
+# The same Python as mise.toml. The index digest covers linux/amd64. Not
+# the slim image: the CLI binary needs libatomic.so.1, which slim lacks.
+EGRESS_IMAGE = "python:3.14.6-trixie@sha256:7655aadf4ac71023baa42d7e1430a61d2ca80798af2ffb71c3533baafe68695b"
 FAKE_ADDRESS = "127.0.0.2"
 PROBE_MESSAGE = "GH36 egress probe"
 RESULT_PREFIX = "PROBE-RESULT "

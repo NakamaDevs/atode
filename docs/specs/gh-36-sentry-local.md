@@ -139,7 +139,8 @@ with the criterion ID.
 connection to any host other than loopback. A second run **without** the
 opt-out variables must show a lookup, which proves that the test can see
 egress. Proof: `mise run sentry-local:egress` runs the linux-x64 binary in a
-`python:3.14.6-slim-trixie` container (pinned by digest) with
+`python:3.14.6-trixie` container (pinned by digest; the slim image lacks
+`libatomic.so.1`, which the binary needs) with
 `--network none`. A logging DNS server on loopback answers every name with a
 loopback address and records it, and a TCP listener records every connect.
 Its pure logic has script tests in `verify`. The container run is evidence
