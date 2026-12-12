@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
 - The first desktop app for macOS and Linux (#30): sign in in the browser or
   with a token, read, search, save, mark read or unread, and archive links,
   offline too. It syncs at start, on focus, 2 s after a change, and every 5
