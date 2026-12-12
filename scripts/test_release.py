@@ -772,6 +772,29 @@ class SumsTest(unittest.TestCase):
             f"{hashlib.sha256(b'workflow').hexdigest()}  Atode-0.1.0.alfredworkflow\n",
         )
 
+    def test_gh30_adds_the_macos_dmg_of_the_desktop_app(self) -> None:
+        import hashlib
+
+        # The Linux job lists the .deb and the tarball; the macOS job adds
+        # the .dmg after it.
+        assets = {
+            "Atode-0.1.0-macos-arm64.dmg": b"dmg",
+            "atode-desktop-0.1.0-linux-x64.tar.gz": b"tarball",
+            "atode-desktop_0.1.0_amd64.deb": b"deb",
+        }
+        for name, data in assets.items():
+            self.write(name, data)
+        self.write(
+            "SHA256SUMS",
+            b"stale  atode-desktop_0.1.0_amd64.deb\nstale  atode-desktop-0.1.0-linux-x64.tar.gz\n",
+        )
+        self.assertTrue(release.write_sums(self.dir))
+        lines = (self.dir / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(
+            lines,
+            [f"{hashlib.sha256(data).hexdigest()}  {name}" for name, data in sorted(assets.items())],
+        )
+
     def test_gh50_ac4_fails_when_a_listed_file_is_missing(self) -> None:
         self.write("a.tar.gz", b"a")
         for name in ("gone.tar.gz", "../outside.tar.gz"):
