@@ -1,6 +1,7 @@
 """Build, check, and zip the Atode Chrome extension.
 
     python scripts/extension_build.py build   # apps/chrome_extension/build/
+    python scripts/extension_build.py build-dev  # build/extension-dev/ (GH-36)
     python scripts/extension_build.py check   # M3-AC11 checks on the build
     python scripts/extension_build.py zip     # build/atode-chrome-extension-<version>.zip
     python scripts/extension_build.py version # the pubspec version, for the tag check
@@ -11,6 +12,7 @@ The script uses only the standard library. `build` needs `dart` on PATH.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import struct
@@ -22,6 +24,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "apps" / "chrome_extension"
+# The development build reports errors to `sentry local` (GH-36). It goes to
+# its own directory, so the release zip never holds it.
+DEV_BUILD = ROOT / "build" / "extension-dev"
+# Text that only the sentry local reporter puts in compiled code (GH36-AC7).
+REPORTER_MARKERS = ("api/0/envelope", "atode@127.0.0.1")
 # `identity` opens the sign-in window of the server (#53).
 PERMISSIONS = {"storage", "alarms", "contextMenus", "activeTab", "identity"}
 
@@ -129,7 +136,25 @@ def check_icons(build: Path, manifest: dict) -> list[str]:
     return errors
 
 
-def check_build(build: Path, version: str) -> list[str]:
+def sentry_port(environment: dict[str, str]) -> int:
+    """The `sentry local` port of a development build, from the environment."""
+    raw = environment.get("ATODE_SENTRY_LOCAL_PORT", "8969")
+    if not raw.isdigit() or not 1 <= int(raw) <= 65535:
+        raise ValueError(f"ATODE_SENTRY_LOCAL_PORT must be from 1 to 65535, not {raw!r}.")
+    return int(raw)
+
+
+def compile_command(entry: Path, output: Path, sentry_port: int | None = None) -> list[str]:
+    """The dart2js command of one entry point. A port makes a development build."""
+    defines = (
+        []
+        if sentry_port is None
+        else ["-DATODE_SENTRY_LOCAL=true", f"-DATODE_SENTRY_LOCAL_PORT={sentry_port}"]
+    )
+    return ["dart", "compile", "js", "-O2", *defines, "-o", str(output), str(entry)]
+
+
+def check_build(build: Path, version: str, dev: bool = False) -> list[str]:
     """Return the M3-AC11, M5-AC8, and M6-AC4 problems of the build in [build]; empty means good."""
     manifest_file = build / "manifest.json"
     if not manifest_file.is_file():
@@ -168,6 +193,13 @@ def check_build(build: Path, version: str) -> list[str]:
                 errors.append(f"{relative} loads {source}, which is not in the build.")
     for leftover in sorted([*build.rglob("*.map"), *build.rglob("*.deps")]):
         errors.append(f"Compiler leftover in the build: {leftover.relative_to(build)}")
+    if not dev:
+        for script in sorted(build.rglob("*.js")):
+            text = script.read_text(encoding="utf-8", errors="replace")
+            if any(marker in text for marker in REPORTER_MARKERS):
+                errors.append(
+                    f"{script.relative_to(build)} holds the sentry local reporter (GH36-AC7)."
+                )
     return errors
 
 
@@ -187,9 +219,13 @@ _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 _ENTRY_POINTS = ("background.dart", "options.dart", "popup.dart")
 
 
-def build_extension(app: Path = APP) -> Path:
-    """Compile the Dart entry points and copy the static web files."""
-    web, build = app / "web", app / "build"
+def build_extension(app: Path = APP, build: Path | None = None, port: int | None = None) -> Path:
+    """Compile the Dart entry points and copy the static web files.
+
+    With [port], a development build for `sentry local` (GH36-AC6).
+    """
+    web = app / "web"
+    build = build or app / "build"
     shutil.rmtree(build, ignore_errors=True)
     build.mkdir(parents=True)
     for path in sorted(web.iterdir()):
@@ -199,28 +235,32 @@ def build_extension(app: Path = APP) -> Path:
             shutil.copytree(path, build / path.name)
     for entry in _ENTRY_POINTS:
         output = build / f"{entry}.js"
-        subprocess.run(
-            ["dart", "compile", "js", "-O2", "-o", str(output), str(web / entry)],
-            cwd=app,
-            check=True,
-        )
+        subprocess.run(compile_command(web / entry, output, port), cwd=app, check=True)
     for leftover in [*build.rglob("*.map"), *build.rglob("*.deps")]:
         leftover.unlink()
     return build
 
 
 def main(argv: list[str]) -> int:
-    if argv not in (["build"], ["check"], ["zip"], ["version"]):
-        print("Usage: extension_build.py build|check|zip|version", file=sys.stderr)
+    if argv not in (["build"], ["build-dev"], ["check"], ["zip"], ["version"]):
+        print("Usage: extension_build.py build|build-dev|check|zip|version", file=sys.stderr)
         return 2
     version = pubspec_version((APP / "pubspec.yaml").read_text(encoding="utf-8"))
     if argv == ["version"]:
         print(version)
         return 0
     build = APP / "build"
+    dev = argv == ["build-dev"]
     if argv == ["build"]:
         build = build_extension()
-    errors = check_build(build, version)
+    elif dev:
+        try:
+            port = sentry_port(dict(os.environ))
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 1
+        build = build_extension(build=DEV_BUILD, port=port)
+    errors = check_build(build, version, dev=dev)
     for error in errors:
         print(error, file=sys.stderr)
     if errors:

@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ "${FAKE_DART_FAILS:-}" = 1 ] && exit 1
-printf 'main();' >"$out"
+printf '%s' "${FAKE_DART_JS:-main();}" >"$out"
 printf 'deps' >"$out.deps"
 printf 'map' >"$out.map"
 """
@@ -102,6 +102,47 @@ class WebBuildTest(unittest.TestCase):
     def test_M10_AC15_a_failed_compile_fails_the_build(self) -> None:
         result = self.run_script(FAKE_DART_FAILS="1")
         self.assertNotEqual(result.returncode, 0)
+
+    # GH-36: the dev build of the web app reports errors to sentry local.
+    # The admin app has no dev build, so these tests run for the web app only.
+    def web_only(self) -> None:
+        if self.script_name != "web-build.sh":
+            self.skipTest("the dev build is for the web app only")
+
+    def test_GH36_AC5_the_dev_build_passes_the_defines(self) -> None:
+        self.web_only()
+        result = self.run_script(ATODE_SENTRY_LOCAL="1", ATODE_SENTRY_LOCAL_PORT="9100")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        call = self.log.read_text()
+        self.assertIn("-DATODE_SENTRY_LOCAL=true", call)
+        self.assertIn("-DATODE_SENTRY_LOCAL_PORT=9100", call)
+        self.assertTrue((self.repo / "build" / "web-dev" / "main.dart.js").is_file())
+        self.assertFalse((self.repo / "build" / "web").exists())
+
+    def test_GH36_AC5_a_bad_port_fails_the_dev_build(self) -> None:
+        self.web_only()
+        result = self.run_script(ATODE_SENTRY_LOCAL="1", ATODE_SENTRY_LOCAL_PORT="80; rm -rf /")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.log.exists())
+
+    def test_GH36_AC7_the_release_build_has_no_define(self) -> None:
+        self.web_only()
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("-D", self.log.read_text())
+
+    def test_GH36_AC7_a_release_build_with_a_reporter_fails(self) -> None:
+        self.web_only()
+        for marker in ("x/api/0/envelope/", "http://atode@127.0.0.1:8969/0"):
+            with self.subTest(marker=marker):
+                result = self.run_script(FAKE_DART_JS=f"main();'{marker}'")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("sentry local", result.stderr)
+
+    def test_GH36_AC7_a_dev_build_may_hold_the_reporter(self) -> None:
+        self.web_only()
+        result = self.run_script(ATODE_SENTRY_LOCAL="1", FAKE_DART_JS="main();'/api/0/envelope/'")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":

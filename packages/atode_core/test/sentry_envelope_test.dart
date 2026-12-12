@@ -188,6 +188,58 @@ void main() {
     expect(exceptionOf(envelope)['type'], 'InvalidListRequest');
   });
 
+  group('reporter', () {
+    test('GH36-AC5: report posts one envelope to the loopback receiver', () {
+      final sent = <(Uri, String)>[];
+      final reporter = ErrorReporter(
+        logger: 'atode_web',
+        platform: 'javascript',
+        port: 9200,
+        send: (uri, body) => sent.add((uri, body)),
+      );
+      reporter.report(StateError('web boom'), StackTrace.fromString(v8Trace));
+      final (uri, body) = sent.single;
+      expect(uri.toString(), 'http://127.0.0.1:9200/api/0/envelope/');
+      expect(eventOf(body)['logger'], 'atode_web');
+      expect(exceptionOf(body)['value'], 'Bad state: web boom');
+    });
+
+    test('GH36-AC6: reportJs keeps the JavaScript error name as the type', () {
+      final sent = <String>[];
+      ErrorReporter(
+        logger: 'atode_extension',
+        platform: 'javascript',
+        send: (uri, body) => sent.add(body),
+      ).reportJs('TypeError', 'x is not a function', v8Trace);
+      final exception = exceptionOf(sent.single);
+      expect(exception['type'], 'TypeError');
+      expect(exception['value'], 'x is not a function');
+      expect(exception.containsKey('stacktrace'), isTrue);
+    });
+
+    test('GH36-AC5: a failing send never throws', () {
+      final reporter = ErrorReporter(
+        logger: 'atode_web',
+        platform: 'javascript',
+        send: (uri, body) => throw StateError('offline'),
+      );
+      expect(() => reporter.report('x', null), returnsNormally);
+    });
+
+    test('GH36-AC5: at most 100 reports, so an error loop cannot flood', () {
+      var count = 0;
+      final reporter = ErrorReporter(
+        logger: 'atode_web',
+        platform: 'javascript',
+        send: (uri, body) => count++,
+      );
+      for (var i = 0; i < 150; i++) {
+        reporter.report('x', null);
+      }
+      expect(count, 100);
+    });
+  });
+
   group('scrubbing', () {
     test(
       'GH36-AC8: tokens, bearer values, cookies, and queries are removed',

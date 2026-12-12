@@ -74,6 +74,11 @@ run = "scripts/icons.sh"
 description = "Compile the web app into build/web/ (M10)"
 run = "scripts/web-build.sh"
 
+[tasks."web:build:dev"]
+description = "Compile a development web app that reports errors to sentry local into build/web-dev/ (#36; not for release)"
+run = "scripts/web-build.sh"
+env = { ATODE_SENTRY_LOCAL = "1" }
+
 [tasks."admin:build"]
 description = "Compile the admin app into build/admin/ (#13)"
 run = "scripts/admin-build.sh"
@@ -81,6 +86,10 @@ run = "scripts/admin-build.sh"
 [tasks."extension:build"]
 description = "Compile the extension into apps/chrome_extension/build/ and check it"
 run = "python scripts/extension_build.py build"
+
+[tasks."extension:build:dev"]
+description = "Compile a development extension that reports errors to sentry local into build/extension-dev/ (#36; not for release)"
+run = "python scripts/extension_build.py build-dev"
 
 [tasks."extension:zip"]
 description = "Build the extension and zip it to build/atode-chrome-extension-<version>.zip"

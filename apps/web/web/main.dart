@@ -4,6 +4,7 @@ library;
 import 'dart:js_interop';
 
 import 'package:atode_client/atode_client.dart';
+import 'package:atode_core/sentry_browser.dart';
 import 'package:atode_web/src/account_api.dart';
 import 'package:atode_web/src/address.dart';
 import 'package:atode_web/src/app_controller.dart';
@@ -31,7 +32,24 @@ external String get _hash;
 @JS('history.replaceState')
 external void _replaceState(JSAny? data, String unused, String url);
 
+// GH-36: a development build (`-DATODE_SENTRY_LOCAL=true`) reports
+// uncaught errors to `sentry local` on 127.0.0.1. A release build has the
+// constant false, so dart2js drops the reporter (GH36-AC7).
+const _sentryLocal = bool.fromEnvironment('ATODE_SENTRY_LOCAL');
+const _sentryLocalPort = int.fromEnvironment(
+  'ATODE_SENTRY_LOCAL_PORT',
+  defaultValue: 8969,
+);
+
 void main() {
+  if (_sentryLocal) {
+    runWithSentryLocal('atode_web', _sentryLocalPort, _start);
+  } else {
+    _start();
+  }
+}
+
+void _start() {
   // Same origin as the page, so the browser sends the session cookie and
   // the Origin header that the account endpoint checks.
   final client = Client('$_origin/');

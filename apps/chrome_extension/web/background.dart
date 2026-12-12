@@ -9,12 +9,30 @@ import 'dart:async';
 
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_chrome_extension/src/chrome_api.dart';
+import 'package:atode_core/sentry_browser.dart';
 import 'package:atode_local/atode_local.dart';
 
 const _menuId = 'atode-save';
 const _retryAlarm = 'atode-sync-retry';
 
+// GH-36: a development build (`-DATODE_SENTRY_LOCAL=true`) reports
+// uncaught errors to `sentry local` on 127.0.0.1. A release build has the
+// constant false, so dart2js drops the reporter (GH36-AC7).
+const _sentryLocal = bool.fromEnvironment('ATODE_SENTRY_LOCAL');
+const _sentryLocalPort = int.fromEnvironment(
+  'ATODE_SENTRY_LOCAL_PORT',
+  defaultValue: 8969,
+);
+
 void main() {
+  if (_sentryLocal) {
+    runWithSentryLocal('atode_extension_worker', _sentryLocalPort, _start);
+  } else {
+    _start();
+  }
+}
+
+void _start() {
   final local = ChromeLocalStorage();
   final store = StorageAreaLinkStore(local);
   // The refresh token stays in chrome.storage.local, and the access token

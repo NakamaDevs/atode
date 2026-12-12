@@ -47,7 +47,8 @@ bool isLoopbackReceiver(Uri uri) =>
 ///
 /// [platform] is `dart` for the server and `javascript` for compiled
 /// browser code. [logger] names the part, such as `atode_server`. [tags]
-/// are short context values, such as the endpoint name. [now] and
+/// are short context values, such as the endpoint name. [type] replaces
+/// the Dart type name, for a JavaScript error. [now] and
 /// [eventId] are for tests.
 String errorEnvelope({
   required Object error,
@@ -56,6 +57,7 @@ String errorEnvelope({
   required String logger,
   required int port,
   Map<String, String> tags = const {},
+  String? type,
   DateTime? now,
   String? eventId,
 }) {
@@ -65,7 +67,7 @@ String errorEnvelope({
       ? const <Map<String, Object>>[]
       : parseFrames('$stackTrace');
   final exception = <String, Object>{
-    'type': _typeName(error),
+    'type': type ?? _typeName(error),
     'value': _cut(scrub('$error')),
     if (frames.isNotEmpty) 'stacktrace': {'frames': frames},
   };
@@ -188,3 +190,70 @@ String _newEventId() => [
   for (var i = 0; i < 16; i++)
     _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
 ].join();
+
+/// Sends one envelope [body] to [receiver].
+typedef EnvelopeSend = void Function(Uri receiver, String body);
+
+/// Reports errors of a browser part (the web app, the extension) to
+/// `sentry local` (GH36-AC5, AC6). It never throws, and it sends at most
+/// [maxReports] envelopes, so an error loop cannot flood the receiver.
+final class ErrorReporter {
+  ErrorReporter({
+    required this.logger,
+    required this.platform,
+    required this._send,
+    this.port = sentryLocalDefaultPort,
+    this.maxReports = 100,
+  }) : receiver = sentryLocalReceiver(port: port);
+
+  /// The part that reports, such as `atode_web`.
+  final String logger;
+
+  /// `javascript` for compiled browser code.
+  final String platform;
+
+  /// The receiver's port.
+  final int port;
+
+  /// The most envelopes this reporter sends.
+  final int maxReports;
+
+  /// The receiver's envelope URL.
+  final Uri receiver;
+
+  final EnvelopeSend _send;
+  var _count = 0;
+
+  /// Reports a Dart [error] with its [stackTrace].
+  void report(Object error, StackTrace? stackTrace) => _post(
+    () => errorEnvelope(
+      error: error,
+      stackTrace: stackTrace,
+      platform: platform,
+      logger: logger,
+      port: port,
+    ),
+  );
+
+  /// Reports a JavaScript error with its [name], [message], and [stack].
+  void reportJs(String name, String message, String? stack) => _post(
+    () => errorEnvelope(
+      error: message,
+      stackTrace: stack == null ? null : StackTrace.fromString(stack),
+      platform: platform,
+      logger: logger,
+      port: port,
+      type: name.isEmpty ? 'Error' : name,
+    ),
+  );
+
+  void _post(String Function() envelope) {
+    if (_count >= maxReports) return;
+    _count++;
+    try {
+      _send(receiver, envelope());
+    } on Object {
+      // The developer may not run sentry local. Drop the report.
+    }
+  }
+}

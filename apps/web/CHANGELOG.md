@@ -16,6 +16,10 @@ under the new version. See `docs/releasing.md`.
 - "Or get a link by email" on `/recover` (#55), and the pages of the two
   links: `/verify-email` and `/recover-email`. After a recovery link, the
   person makes a new passkey and sees the lists of passkeys and devices.
+- A development build for `sentry local` (#36): `mise run web:build:dev`
+  writes `build/web-dev/`, which reports uncaught errors to
+  `http://127.0.0.1:8969`. The release build does not change, and the
+  build fails if it holds the reporter.
 
 ## [0.2.0] - 2026-12-10
 

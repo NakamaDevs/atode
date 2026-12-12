@@ -9,6 +9,7 @@ environment:
 
 dependencies:
   atode_client: any
+  atode_core: any
   jaspr: 0.23.5
 
 dev_dependencies:

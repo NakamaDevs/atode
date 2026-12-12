@@ -8,6 +8,14 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+### Added
+
+- A development build for `sentry local` (#36):
+  `mise run extension:build:dev` writes `build/extension-dev/`, which
+  reports uncaught errors of the service worker, the popup, and the options
+  page to `http://127.0.0.1:8969`. It needs no new permission. The release
+  build does not change, and its check fails if it holds the reporter.
+
 ## [0.8.0] - 2026-12-10
 
 ### Added

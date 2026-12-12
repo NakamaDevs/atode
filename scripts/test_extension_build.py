@@ -145,6 +145,20 @@ class CheckBuildTest(unittest.TestCase):
             errors = eb.check_build(make_build(Path(tmp), manifest=manifest), "0.1.0")
         self.assertTrue(any("open_in_tab" in e for e in errors), errors)
 
+    def test_GH36_AC7_a_release_build_with_a_reporter_fails(self) -> None:
+        for marker in ("/api/0/envelope/", "http://atode@127.0.0.1:8969/0"):
+            with self.subTest(marker=marker), tempfile.TemporaryDirectory() as tmp:
+                build = make_build(Path(tmp))
+                (build / "background.dart.js").write_text(f"main();'{marker}'")
+                errors = eb.check_build(build, "0.1.0")
+                self.assertTrue(any("sentry local" in e for e in errors), errors)
+
+    def test_GH36_AC7_a_dev_build_may_hold_the_reporter(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            build = make_build(Path(tmp))
+            (build / "background.dart.js").write_text("main();'/api/0/envelope/'")
+            self.assertEqual(eb.check_build(build, "0.1.0", dev=True), [])
+
     def test_missing_build_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             errors = eb.check_build(Path(tmp) / "nothing", "0.1.0")
@@ -287,6 +301,28 @@ class IconSourceTest(unittest.TestCase):
     def test_png_info_refuses_other_data(self) -> None:
         self.assertIsNone(eb.png_info(b"GIF89a"))
         self.assertEqual(eb.png_info(png(3, 2, 2)), (3, 2, 2))
+
+
+class DevBuildTest(unittest.TestCase):
+    def test_GH36_AC6_the_release_compile_has_no_define(self) -> None:
+        command = eb.compile_command(Path("in.dart"), Path("out.js"))
+        self.assertEqual(command, ["dart", "compile", "js", "-O2", "-o", "out.js", "in.dart"])
+
+    def test_GH36_AC6_the_dev_compile_passes_the_defines(self) -> None:
+        command = eb.compile_command(Path("in.dart"), Path("out.js"), sentry_port=9100)
+        self.assertIn("-DATODE_SENTRY_LOCAL=true", command)
+        self.assertIn("-DATODE_SENTRY_LOCAL_PORT=9100", command)
+
+    def test_GH36_AC6_the_dev_build_goes_to_its_own_directory(self) -> None:
+        self.assertEqual(eb.DEV_BUILD, eb.ROOT / "build" / "extension-dev")
+        self.assertNotEqual(eb.DEV_BUILD, eb.APP / "build")
+
+    def test_GH36_AC6_the_dev_port_comes_from_the_environment(self) -> None:
+        self.assertEqual(eb.sentry_port({}), 8969)
+        self.assertEqual(eb.sentry_port({"ATODE_SENTRY_LOCAL_PORT": "9100"}), 9100)
+        for bad in ("0", "70000", "x"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                eb.sentry_port({"ATODE_SENTRY_LOCAL_PORT": bad})
 
 
 if __name__ == "__main__":
