@@ -218,6 +218,21 @@ class InstallAccessTest(unittest.TestCase):
         self.assertNotIn(SECRET, result.stdout + result.stderr)
         self.assertNotIn(SECRET, self.box.calls())
 
+    def test_GH55_AC14_the_email_file_is_optional_and_kept_private(self) -> None:
+        result = self.box.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.shared / "email.env").exists())
+
+        email = self.shared / "email.env"
+        email.write_text(f"SERVERPOD_PASSWORD_cloudflareEmailToken={SECRET}\n")
+        email.chmod(0o644)
+        self.box.upload(release="0.1.1-0123456789ab")
+        result = self.box.install(release="0.1.1-0123456789ab")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(mode(email), 0o600)
+        self.assertNotIn(SECRET, result.stdout + result.stderr)
+        self.assertNotIn(SECRET, self.box.calls())
+
 
 class InstallReleaseTest(unittest.TestCase):
     def setUp(self) -> None:

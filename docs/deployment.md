@@ -83,13 +83,16 @@ Everything is under `/home/exedev/atode`:
   - `github-admin-oauth.env`: the "Atode Admin" OAuth App's client id and
     secret (#13). The owner writes it. Until it exists, the admin sign-in
     answers 503.
+  - `email.env`: the sender of the recovery email (#55): the sender
+    address, the Cloudflare account ID, and the API token. The owner writes
+    it. Until it exists, the server sends no email.
   - `backups/`: the database backups.
 - The Postgres data is in the Docker volume `atode_pgdata`.
 
 The first install generates the token and the database password with
 `openssl rand -hex 32`, and copies `deploy/owner.env` to `access.env`. Later
-installs keep these files, and set `access.env` and `github-oauth.env` to mode
-600.
+installs keep these files, and set `access.env`, `github-oauth.env`, and
+`email.env` to mode 600.
 
 ## Read the API token
 
@@ -315,6 +318,90 @@ ssh -t atode-hdd.exe.xyz 'umask 077 && stty -echo && cat >atode/shared/github-oa
 
 Then recreate the server container with the command above. The secret never
 goes into the repository, a chat, a log, or an issue.
+
+## Recovery email
+
+An account can have a recovery email
+([spec](specs/gh-55-email-recovery.md), [privacy note](privacy.md)). The
+server sends two kinds of message: the check of a new address, and the
+one-use recovery link. The sender is
+[Cloudflare Email Service](https://developers.cloudflare.com/email-service/),
+through its REST API. The server uses no Worker.
+
+Cost, from the Cloudflare pages on 2026-12-11: Workers Paid, 5 USD each
+month for the account. It includes 3,000 messages each month. More cost
+0.35 USD for each 1,000.
+
+The limits of the server:
+
+| Limit | Value |
+|---|---|
+| Messages for one account | 3 in one hour |
+| Recovery requests from one IP | 5 in one hour |
+| Messages of the server | `ATODE_EMAIL_DAILY_MAX` in 24 hours, default 200 |
+| Recovery link | 20 minutes, one use |
+| Address check link | 60 minutes, one use |
+
+To change the daily limit, add `ATODE_EMAIL_DAILY_MAX=<number>` to
+`shared/email.env` and recreate the server container.
+
+The server never writes an email address or a link to a log. A message that
+Cloudflare refuses gives one line with the HTTP status and the Cloudflare
+error codes, for example `WARNING Email not sent: status 403, codes 10203.`
+The [API reference](https://developers.cloudflare.com/email-service/api/send-emails/rest-api/)
+has the meaning of each code.
+
+`mise run smoke` shows which state the server is in:
+`a recovery request gets the one answer for every address (200)`, or
+`recovery email is off: the owner did not write shared/email.env (503)`.
+
+### Owner step: Cloudflare Email Service
+
+These are Cloudflare account changes and DNS changes, so the owner does
+them:
+
+1. In the Cloudflare account of the `nakamadevs.com` zone, change the
+   Workers plan to Workers Paid.
+2. Open Compute > Email Service > Email Sending, select "Onboard Domain",
+   and select the sending domain. Cloudflare adds these DNS records, with
+   `<D>` as the sending domain, and keeps them locked:
+
+   | Type | Name | Value |
+   |---|---|---|
+   | MX | `cf-bounce.<D>` | `route1.mx.cloudflare.net`, `route2.mx.cloudflare.net`, `route3.mx.cloudflare.net` |
+   | TXT | `cf-bounce.<D>` | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
+   | TXT | `cf-bounce._domainkey.<D>` | `v=DKIM1; h=sha256; k=rsa; p=<key from Cloudflare>` |
+   | TXT | `_dmarc.<D>` | `v=DMARC1; p=reject;`, only when `<D>` has no DMARC record |
+
+3. For the sending domain, turn "Email preview" off. With it on, Cloudflare
+   keeps each sent message, with its link, for about seven days.
+4. Make an API token with the one permission `Email Sending Write`, for
+   this account only.
+5. Write the three values to `/home/exedev/atode/shared/email.env` on the
+   VM:
+
+   ```text
+   ATODE_EMAIL_FROM=recovery@<D>
+   ATODE_CLOUDFLARE_ACCOUNT_ID=<32 hexadecimal characters>
+   SERVERPOD_PASSWORD_cloudflareEmailToken=<API token>
+   ```
+
+   Use this command, so the token does not show on the screen or in the
+   scrollback. Paste the three lines, press Enter, then press Ctrl-D:
+
+   ```sh
+   ssh -t atode-hdd.exe.xyz 'umask 077 && stty -echo && cat >atode/shared/email.env; stty echo'
+   ```
+
+6. Recreate the server container:
+
+   ```sh
+   ssh atode-hdd.exe.xyz 'cd atode/current && docker compose up --detach --force-recreate server'
+   ```
+
+The server does not start with only some of the three values. The error
+names the missing setting and no value. To turn email off, delete the file
+and recreate the container.
 
 ## Admin site
 

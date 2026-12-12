@@ -97,6 +97,10 @@ chmod 600 "$shared/access.env"
 if [ -e "$shared/github-oauth.env" ]; then
   chmod 600 "$shared/github-oauth.env"
 fi
+# The email sender file is the owner's too (#55). It holds an API token.
+if [ -e "$shared/email.env" ]; then
+  chmod 600 "$shared/email.env"
+fi
 
 # 2. The release and its image. From here on, a failed install removes the
 # new release directory, unless current points at it.

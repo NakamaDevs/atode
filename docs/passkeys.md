@@ -77,23 +77,43 @@ Atode account only.
 The recovery code has 20 characters in 4 groups. It lets you make one new
 passkey when you have no passkey left:
 
-1. Open `<server>/recover`, or select "Lost your passkey? Use your
-   recovery code." on the sign-in page.
+1. Open `<server>/recover`, or select "Lost your passkey?" on the sign-in
+   page.
 2. Enter the code, then make a new passkey.
 3. The page shows a new recovery code. The old one does not work any more.
 
 "Make a new recovery code" under "Sign-in" replaces the code at any time.
 Atode keeps only a hash of the code, so nobody can show you the code again.
 
-## No passkey, no GitHub, and no recovery code
+## The recovery email
+
+Under "Recovery email" on the account page, enter your address and select
+"Save". Atode sends a message to the address. Open the link in the message
+in 60 minutes or less. The address counts only after that. "Remove" deletes
+the address.
+
+When you have no passkey left:
+
+1. Open `<server>/recover`, enter the address, and select "Send link". The
+   page shows the same text for every address.
+2. Open the link in the message in 20 minutes or less. It works one time.
+   A new link ends the links before it.
+3. Select "Make a new passkey". You are then signed in.
+4. Look at the lists of passkeys and devices. Remove each one that you
+   lost.
+
+A person who can read your mailbox can get into your account this way. Use
+an address that only you read. [The privacy note](privacy.md) says what
+Atode keeps.
+
+Some servers send no email. Then the account page says so.
+
+## No passkey, no GitHub, no recovery code, and no recovery email
 
 Ask the owner of the server. The owner makes a recovery invite for your
 account in the admin site. Open that link, enter your name, and make a new
 passkey. The name on the account does not change. Your links and devices
 stay.
-
-Recovery by an email link is not built. It is
-[issue 55](https://github.com/NakamaDevs/atode/issues/55).
 
 ## Limits
 

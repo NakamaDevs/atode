@@ -210,6 +210,8 @@ class ComposeTest(unittest.TestCase):
                 (f"{SHARED}/guard.env", False),
                 # The "Atode Admin" OAuth App; the owner writes it (#13).
                 (f"{SHARED}/github-admin-oauth.env", False),
+                # The email sender of recovery; the owner writes it (#55).
+                (f"{SHARED}/email.env", False),
             ],
         )
         self.assertEqual(server["depends_on"]["postgres"]["condition"], "service_healthy")

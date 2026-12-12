@@ -56,6 +56,11 @@ services:
       # owner (#13). The admin sign-in answers 503 until it exists.
       - path: /home/exedev/atode/shared/github-admin-oauth.env
         required: false
+      # The email sender of account recovery, written by the owner (#55):
+      # the sender address, the Cloudflare account ID, and the API token.
+      # Without it the server sends no email.
+      - path: /home/exedev/atode/shared/email.env
+        required: false
     # The old public name: browser paths there get 308 to
     # https://atode.nakamadevs.com, and API calls are answered (#31).
     # ATODE_EXTENSION_IDS: the ID of the Chrome extension, which the `key`

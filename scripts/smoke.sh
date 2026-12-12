@@ -138,6 +138,27 @@ code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
 { [ "$code" = 403 ] || refused "$code"; } && ok=yes || ok=no
 check "$ok" "a passkey sign-in with a made-up answer is refused ($code)"
 
+# Recovery by email (GH55-AC22). The address check needs a web session. A
+# recovery request for an address of no account gets the same answer as
+# for a real one, and sends nothing. The address is in a reserved domain.
+code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' --header 'Content-Type: application/json' \
+  --data '{}' "$url/auth/email/status" || true)
+refused "$code" && ok=yes || ok=no
+check "$ok" "the recovery email of an account needs a session ($code)"
+code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' --header 'Content-Type: application/json' \
+  --data '{"email":"atode-smoke@example.invalid"}' "$url/auth/email/recover" || true)
+if [ "$code" = 200 ] && grep -q '^{"ok":true}$' "$work/body"; then
+  check yes "a recovery request gets the one answer for every address ($code)"
+elif [ "$code" = 503 ] && grep -q '"email_off"' "$work/body"; then
+  check yes "recovery email is off: the owner did not write shared/email.env ($code)"
+elif [ "$code" = 429 ]; then
+  check yes "a recovery request is rate limited, so it is not checked ($code)"
+else
+  check no "a recovery request answered $code, not 200 with ok or 503 email_off"
+fi
+
 save='{"links":[{"url":"'$smoke_url'","normalizedUrl":"'$smoke_url'","title":"Atode smoke check","savedAt":"'$now'","tags":[],"favorite":false,"source":"manual"}],"method":"save"}'
 code=$(call good "$save")
 [ "$code" = 200 ] && grep -q "\"url\":\"$smoke_url\"" "$work/body" && ok=yes || ok=no

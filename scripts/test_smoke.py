@@ -80,6 +80,14 @@ case $url in
   */auth/passkey/sign-in)
     echo "curl passkey" >>"$FAKE_LOG"
     printf '' >"$out"; printf '%s' "${FAKE_PASSKEY_CODE:-403}"; exit 0 ;;
+  */auth/email/status)
+    echo "curl email status" >>"$FAKE_LOG"
+    printf '' >"$out"; printf '%s' "${FAKE_EMAIL_STATUS_CODE:-401}"; exit 0 ;;
+  */auth/email/recover)
+    echo "curl email recover $data" >>"$FAKE_LOG"
+    ok_body='{"ok":true}'
+    printf '%s\n' "${FAKE_RECOVER_BODY-$ok_body}" >"$out"
+    printf '%s' "${FAKE_RECOVER_CODE:-200}"; exit 0 ;;
 esac
 case $url in
   */device)
@@ -303,6 +311,33 @@ class SmokeTest(unittest.TestCase):
         result = self.smoke(FAKE_PASSKEY_CODE="200")
         self.assertEqual(result.returncode, 1)
         self.assertIn("FAIL a passkey sign-in with a made-up answer is refused (200)", result.stdout)
+
+    def test_GH55_AC22_the_recovery_email_routes_answer(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for line in (
+            "PASS the recovery email of an account needs a session (401)",
+            "PASS a recovery request gets the one answer for every address (200)",
+        ):
+            self.assertIn(line, result.stdout)
+        # The address of the check is in a reserved domain.
+        self.assertIn('curl email recover {"email":"atode-smoke@example.invalid"}', self.log.read_text())
+
+    def test_GH55_AC22_email_off_and_a_rate_limit_do_not_fail(self) -> None:
+        result = self.smoke(FAKE_RECOVER_CODE="503", FAKE_RECOVER_BODY='{"error":"email_off"}')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS recovery email is off: the owner did not write shared/email.env (503)", result.stdout)
+        result = self.smoke(FAKE_RECOVER_CODE="429", FAKE_RECOVER_BODY="", FAKE_EMAIL_STATUS_CODE="429")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS a recovery request is rate limited, so it is not checked (429)", result.stdout)
+
+    def test_GH55_AC22_fails_on_another_answer(self) -> None:
+        result = self.smoke(FAKE_RECOVER_BODY='{"ok":true,"account":true}')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL a recovery request answered 200", result.stdout)
+        result = self.smoke(FAKE_EMAIL_STATUS_CODE="200")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL the recovery email of an account needs a session (200)", result.stdout)
 
     def test_M8_AC20_an_unknown_atode_token_is_refused(self) -> None:
         result = self.smoke()
