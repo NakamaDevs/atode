@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Atode",
   "description": "Save the page you are on and read it later.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn5yyYhR7vLkIgyR09Aw/hpPG4XGarwyALh/qGIgDF8/Uzx6lNxta3ZhRYiAWidqNI2kJWzoyUziG0+6qEIE3wbEfa38gTUlZxBmfpbuNutxX+Fb2X7SQSD9PFtxIrDWUCGkJBCsXV560nxk+JcvEKW2XQghMQ31D5Od8i9O+BR5fzyXftLQZtcjAfbZw1iCVoz+ft1xUkizht8mKdG6PWeEcuwbkYAaBYVddbQ4tp7DRkD8mzDRBmZdvUGs8LgLYmtnW2eD86cLwvVISqisLIpFpteBcfAWmNUwpYtkm/IcKCcS8J9yMvJSV0OaajUGZZZMnk9my1yP1+RlUzK2C4wIDAQAB",
   "icons": {
