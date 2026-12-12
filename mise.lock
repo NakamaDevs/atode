@@ -36,6 +36,36 @@ url = "https://github.com/microsoft/aspire/releases/download/v17.0.0/aspire-cli-
 url_api = "https://api.github.com/repos/microsoft/aspire/releases/assets/761955459"
 provenance = "github-attestations"
 
+[[tools."github:getsentry/toolkit"]]
+version = "4.0.0"
+backend = "github:getsentry/toolkit"
+specifiers = ["4.0.0"]
+
+[tools."github:getsentry/toolkit".options]
+asset_pattern = "sentry-darwin-arm64"
+version_prefix = "cli@"
+
+[tools."github:getsentry/toolkit"."platforms.macos-arm64"]
+checksum = "sha256:16464bfc613972efe2048d6e00b3449460536bc21a9042c1325e3deb837371b2"
+url = "https://github.com/getsentry/toolkit/releases/download/cli%404.0.0/sentry-darwin-arm64"
+url_api = "https://api.github.com/repos/getsentry/toolkit/releases/assets/830831965"
+provenance = "github-attestations"
+
+[[tools."github:getsentry/toolkit"]]
+version = "4.0.0"
+backend = "github:getsentry/toolkit"
+specifiers = ["4.0.0"]
+
+[tools."github:getsentry/toolkit".options]
+asset_pattern = "sentry-linux-x64"
+version_prefix = "cli@"
+
+[tools."github:getsentry/toolkit"."platforms.linux-x64"]
+checksum = "sha256:c7b98a6de3fbe85fc3ed7cda85f9f4cc72e2ddeee386679bd9a437cdb834f3dd"
+url = "https://github.com/getsentry/toolkit/releases/download/cli%404.0.0/sentry-linux-x64"
+url_api = "https://api.github.com/repos/getsentry/toolkit/releases/assets/830831968"
+provenance = "github-attestations"
+
 [[tools.gitleaks]]
 version = "8.30.0"
 backend = "aqua:gitleaks/gitleaks"

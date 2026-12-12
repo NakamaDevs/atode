@@ -38,13 +38,26 @@ class MiseLockTest(unittest.TestCase):
                 return entry
         self.fail(f"mise.lock has no entry for {lock_key(tool)}@{version}")
 
+    def entries(self, tool: str, version: str) -> list[dict]:
+        found = [e for e in self.lock.get("tools", {}).get(lock_key(tool), []) if e.get("version") == version]
+        if not found:
+            self.fail(f"mise.lock has no entry for {lock_key(tool)}@{version}")
+        return found
+
     def test_gh4_ac1_every_tool_is_locked_for_every_platform(self) -> None:
         self.assertEqual(sorted(self.platforms), ["linux-x64", "macos-arm64"])
-        for tool, version in self.config["tools"].items():
-            entry = self.entry(tool, version)
+        for tool, value in self.config["tools"].items():
+            # A tool with options is a table with a `version` key (#36).
+            version = value["version"] if isinstance(value, dict) else value
+            entries = self.entries(tool, version)
             for platform in self.platforms:
                 with self.subTest(tool=lock_key(tool), platform=platform):
-                    locked = entry.get(f"platforms.{platform}")
+                    # A tool with an option for each platform has one entry
+                    # for each platform (#36).
+                    locked = next(
+                        (e[f"platforms.{platform}"] for e in entries if f"platforms.{platform}" in e),
+                        None,
+                    )
                     self.assertIsNotNone(locked, "no platform entry")
                     self.assertRegex(locked.get("checksum", ""), CHECKSUM)
                     self.assertTrue(locked.get("url", "").startswith("https://"))

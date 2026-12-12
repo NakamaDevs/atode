@@ -36,6 +36,17 @@ python = "3.14.6"
 # was released on 2026-11-11, outside the 7-day quarantine.
 resvg = "0.50.0"
 shellcheck = "0.11.0"
+# Sentry CLI v4 runs `sentry local`, the local error view (`mise run
+# sentry-local`, #36). It comes from getsentry/toolkit, not from the mise
+# registry's `sentry` (aqua getsentry/sentry-cli, the v3 tool). 4.0.0 is the
+# first v4 release that was 7 days old (npm publish 2026-12-04). The release
+# names each binary by platform, so each platform has its own asset pattern.
+# verify and CI do not use it.
+[tools."github:getsentry/toolkit"]
+version = "4.0.0"
+version_prefix = "cli@"
+bin = "sentry"
+platforms = { linux-x64 = { asset_pattern = "sentry-linux-x64" }, macos-arm64 = { asset_pattern = "sentry-darwin-arm64" } }
 
 [tasks."security:secrets"]
 run = "python scripts/nakama_governance.py secrets history"
@@ -73,6 +84,14 @@ run = "scripts/icons.sh"
 [tasks."web:build"]
 description = "Compile the web app into build/web/ (M10)"
 run = "scripts/web-build.sh"
+
+[tasks.sentry-local]
+description = "Start sentry local on 127.0.0.1:8969 with telemetry and update checks off; events print in the terminal (#36; not in verify)"
+run = "python scripts/sentry_local.py serve"
+
+[tasks."sentry-local:egress"]
+description = "Prove that sentry local sends nothing out: two runs in a container with no network; writes build/evidence/sentry-local-egress.txt (#36; Docker; not in verify)"
+run = "python scripts/sentry_local.py egress"
 
 [tasks."web:build:dev"]
 description = "Compile a development web app that reports errors to sentry local into build/web-dev/ (#36; not for release)"

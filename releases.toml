@@ -32,7 +32,7 @@ title = "Atode web app"
 directory = "apps/web"
 version_files = ["apps/web/pubspec.yaml"]
 tag_prefix = "web-v"
-watch = ["apps/web", "packages/atode_client", "scripts/web-build.sh"]
+watch = ["apps/web", "packages/atode_client", "packages/atode_core", "scripts/web-build.sh"]
 
 # The admin app ships in the server image, on the admin port (#13).
 [components.admin]
