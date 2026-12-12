@@ -1,6 +1,6 @@
 name: atode_web
 description: The Atode web app, written in Dart with Jaspr (M10, issue #12).
-version: 0.2.0
+version: 0.3.0
 publish_to: none
 resolution: workspace
 
