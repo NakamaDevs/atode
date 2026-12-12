@@ -15,6 +15,24 @@ UTC). Flutter 3.50.1 has Dart 3.14.0, and the workspace packages need Dart
 Flutter come first: the MCP switch in `atode mcp serve` (GH30-AC14). The
 Flutter app starts after the quarantine ends.
 
+Update 2026-12-12: the quarantine ended (the Linux x64 archive is from
+2026-12-05 00:07 UTC). The MCP switch shipped in `cli-v0.4.0` and the
+`mcp` release of the same day. Since the first draft, main changed the
+sign-in: clients now use the browser hand-off of #53 and the device
+sessions of #54, and the server already knows the client `atode-desktop`.
+The criteria below follow that. The decisions of this update:
+
+- The app keeps its credentials with the vaults of `atode_cli`
+  (`MacKeychainVault` and `SecretToolVault`), not with
+  `flutter_secure_storage`. They are tested, they never put a token in a
+  process argument, and they need no plugin. On macOS,
+  `flutter_secure_storage` uses the data protection keychain, which needs a
+  `keychain-access-groups` entitlement and a signed app, and v0.1.0 is
+  unsigned. So the app has no plugin and no Pigeon code.
+- The app is the profile `desktop` of `atode_cli`, in the same data folder
+  as the CLI profiles. It writes the switch into the settings of the
+  profile `mcp`.
+
 ## Goal
 
 A person on macOS or Linux reads and manages saved links in a desktop
@@ -57,27 +75,29 @@ at the root, then it passes and does not resolve, analyze, or format
 `apps/desktop`. Proof: `verify` with Flutter removed from `PATH`.
 
 **GH30-AC3.** Given `apps/desktop`, when the desktop check task runs, then
-`flutter analyze --fatal-infos`, the format check, and `flutter test` pass,
-and the committed Pigeon output equals a fresh generation. Proof: task
-output.
+`flutter analyze --fatal-infos`, the format check, and `flutter test` pass.
+v0.1.0 has no Pigeon code (see the update above). Proof: task output.
 
 ### Sign-in and token
 
-**GH30-AC4.** Given a fresh install, when the person clicks "Sign in with
-GitHub", then the app runs the #27 loopback flow with the `atode_cli`
-sign-in code, as client `Desktop on macOS` or `Desktop on Linux`, and
-shows the list. "Use a token instead" is a secondary option. Proof: widget
-test with a fake sign-in; integration test against the local stack.
+**GH30-AC4.** Given a fresh install, when the person clicks "Sign in",
+then the app runs the #53 browser hand-off with `BrowserSignIn` of
+`atode_cli`, as client `atode-desktop` with the label `Desktop on macOS`
+or `Desktop on Linux` and the installation ID of the profile, and shows
+the list. "Use a token instead" is a secondary option that takes a token
+from the web app (`PastedTokenSignIn`). Proof: widget test with a fake
+sign-in; integration test against the local stack with a token.
 
-**GH30-AC5.** Given a token, then the app keeps it with
-`flutter_secure_storage` 11.2.0: the Keychain on macOS, and libsecret on
-Linux. The token is never in the links file, a log, or a crash report.
-Proof: unit test with a fake vault; manual check of Keychain Access and
-`secret-tool search`.
+**GH30-AC5.** Given a sign-in, then the app keeps the device session
+(#54) in the vault of `atode_cli` for the profile `desktop`: the login
+Keychain on macOS, and the Secret Service through `secret-tool` on Linux.
+The token is never in the links file, the settings, a log, or the
+screen. Proof: unit test with a fake vault that reads every file of the
+profile; manual check with Keychain Access.
 
-**GH30-AC6.** Given Linux with no Secret Service, then sign-in shows an
-error that names the missing service, and the app keeps no token. Proof:
-widget test.
+**GH30-AC6.** Given Linux with no Secret Service, then sign-in shows the
+`VaultException` message, which names the Secret Service, and the app
+keeps no token. Proof: widget test with a vault that throws.
 
 ### Links
 
@@ -137,15 +157,20 @@ The parts of AC14 that need no Flutter, with unit tests in
 
 ### End to end
 
-**GH30-AC15.** Given the local stack, when the macOS integration test signs
-in with the stub GitHub, saves a URL, and syncs, then the extension shows
-the link, and a `dart_mcp` client that starts the bundled `atode mcp serve`
-finds it with `search_links`. Proof: `flutter test integration_test` on
-macOS, local E2E.
+**GH30-AC15.** Given the local server of the E2E harness, when the macOS
+integration test signs in with a token of that server ("Use a token
+instead"), saves a URL, and syncs, then the server has the link, and the
+bundled `atode mcp serve` of the `mcp` profile finds it with `search_links`
+after its own sign-in. With the switch off, the bundled binary exits with
+`mcp_off`. Proof: `mise run desktop:e2e` on macOS, local E2E. The browser
+sign-in is not automated: the #53 checks cover the hand-off, and AC4 the
+call from the app.
 
-**GH30-AC16.** Given the same test on Linux x64, then it passes in an Ubuntu
-container with `xvfb-run` and a Secret Service from `gnome-keyring`.
-Proof: integration test in OrbStack, output in the evidence.
+**GH30-AC16.** Given Linux x64, then the release job runs the widget tests
+on Linux, builds the bundle, and starts the built app under `xvfb-run` with
+`--self-check`: it opens its window, reads its profile, runs the bundled
+`atode --version`, and exits with 0. Proof: release job output. The full
+integration test on Linux with a Secret Service is not in v0.1.0.
 
 **GH30-AC17.** Given production, when the owner installs the release on
 macOS, signs in with the real GitHub, saves a link, and adds the MCP server
@@ -161,10 +186,13 @@ hardened runtime, notarized, and stapled, and `spctl -a -vv` accepts the
 app. Without them, the build is unsigned and the release notes say so.
 Proof: task output and `spctl` output.
 
-**GH30-AC19.** Given `mise run desktop:package` on Linux, then it writes the
-package format that open question 2 picks, for x64 (and arm64 if the
-runner allows), and a fresh Ubuntu LTS container installs and starts it.
-Proof: install test in a container.
+**GH30-AC19.** Given `mise run desktop:package` on Linux, then it writes
+`atode-desktop_<version>_amd64.deb` and
+`atode-desktop-<version>-linux-x64.tar.gz`. The `.deb` depends on GTK 3
+and `libsecret-tools`, installs the bundle in `/opt/atode-desktop`, and adds
+a `.desktop` file. A fresh Ubuntu 24.04 container installs the `.deb` with
+`apt` and passes the `--self-check` of AC16. Proof: package test and an
+install test in a container.
 
 ## End outputs
 
@@ -211,13 +239,13 @@ apps/desktop/
 | Store, sync, settings interface | #17 package |
 | File `StorageArea` | #17 package (GH34-AC9, V2-AC6) |
 | Loopback sign-in, `AtodeService`, search | `atode_cli` (#34) |
-| Token vault | `flutter_secure_storage`, behind `atode_cli`'s `TokenVault` |
+| Token vault | `MacKeychainVault` and `SecretToolVault` of `atode_cli` |
 | MCP server | the `atode` binary from #34 and #29 |
 
 ### Platform calls and Pigeon
 
 The issue asks for Pigeon "like the mobile app". The v1 screens need no
-platform code of our own: `flutter_secure_storage` covers the vault, the
+platform code of our own: the `atode_cli` vaults cover the token, the
 `atode_cli` code opens the browser, and Flutter's `Clipboard` reads the
 clipboard. So v1 adds Pigeon only if a criterion needs a platform call
 that no pinned plugin covers. Any such call uses Pigeon 30.0.4 in
@@ -226,11 +254,14 @@ platform-channel mode, as the mobile spec decided. No hand-written
 
 ### Token storage
 
-- macOS: `flutter_secure_storage` uses the Keychain. The app is not
+- macOS: `MacKeychainVault` calls `Security.framework` over `dart:ffi` and
+  uses the login Keychain, which needs no entitlement. The app is not
   sandboxed in v1. A Developer ID build does not need the App Sandbox,
-  only the hardened runtime for notarization.
-- Linux: `flutter_secure_storage_linux` 3.0.3 (2026-09-11) uses libsecret,
-  so `libsecret-1-0` is a package dependency.
+  only the hardened runtime for notarization. macOS ties an entry to the
+  program that wrote it, so a new unsigned build can ask for the login
+  password one time.
+- Linux: `SecretToolVault` gives the token to `secret-tool` on standard
+  input, so `libsecret-tools` is a package dependency.
 - The app and the MCP server use different profiles and tokens. The app's
   token is in the app's Keychain entry. The `atode` binary reads the `mcp`
   profile entry (GH34-AC6). This avoids a Keychain prompt when one program
