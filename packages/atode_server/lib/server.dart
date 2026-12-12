@@ -25,6 +25,7 @@ import 'src/guard/guard_config.dart';
 import 'src/guard/guard_middleware.dart';
 import 'src/guard/request_guard.dart';
 import 'src/links/link_quota.dart';
+import 'src/telemetry/sentry_local.dart';
 import 'src/telemetry/tracing.dart';
 import 'src/web/legacy_host.dart';
 import 'src/web/web_files.dart';
@@ -73,6 +74,11 @@ Serverpod buildServer(List<String> args) =>
 /// [environment], the server sends one trace span for each request
 /// (GH35-AC6). In every other case it does not trace (GH35-AC10). Tests
 /// pass [tracer] to read the spans.
+///
+/// In the development run mode, with `ATODE_SENTRY_LOCAL=1` in
+/// [environment], the server posts each exception to `sentry local` on this
+/// machine, and the web app may connect to it (GH36-AC4, AC10). Tests pass
+/// [sentryLocal] to turn this on in the test run mode.
 Future<Serverpod> startServer(
   List<String> args, {
   Map<String, String>? environment,
@@ -85,14 +91,16 @@ Future<Serverpod> startServer(
   void Function(String line)? quotaLog,
   EmailSender? emailSender,
   Tracer? tracer,
+  SentryLocalConfig? sentryLocal,
 }) async {
   final env = environment ?? Platform.environment;
-  final (:pod, :legacyToken, :owner) = _build(
+  final (:pod, :legacyToken, :owner, :errors) = _build(
     args,
     env,
     guardLog: guardLog,
     quotaLog: quotaLog,
     tracer: tracer,
+    sentryLocal: sentryLocal,
   );
   // Read the settings now, so a bad one stops the server at start.
   readSignInConfig(
@@ -169,7 +177,7 @@ Future<Serverpod> startServer(
   final webDir = env[webDirVariable] ?? 'web';
   final webFiles = WebFiles.load(webDir);
   stderr.writeln(describeWebApp(webDir, webFiles));
-  pod.server.addMiddleware(webApp(webFiles));
+  pod.server.addMiddleware(webApp(webFiles, policy: webAppPolicy(errors)));
 
   // The admin site on the web server's port (#13). A bad admin list stops
   // the server here (GH13-AC5).
@@ -248,12 +256,14 @@ Future<void> _logLinkCounts(Serverpod pod, LinkQuota quota) async {
   }
 }
 
-({Serverpod pod, String? legacyToken, Owner? owner}) _build(
+({Serverpod pod, String? legacyToken, Owner? owner, SentryLocalConfig? errors})
+_build(
   List<String> args,
   Map<String, String> environment, {
   void Function(String line)? guardLog,
   void Function(String line)? quotaLog,
   Tracer? tracer,
+  SentryLocalConfig? sentryLocal,
 }) {
   // Read the limit first, so a bad one stops the server at start.
   LinkQuota.current = LinkQuota(
@@ -264,13 +274,31 @@ Future<void> _logLinkCounts(Serverpod pod, LinkQuota quota) async {
     GuardConfig.fromEnvironment(environment),
     log: guardLog,
   );
+  final errorHandler = _ForwardingHandler();
   final pod = Serverpod(
     args,
     Protocol(),
     Endpoints(),
     authenticationHandler: (session, token) =>
         _guardedAuthenticate(guard, session, token),
+    experimentalFeatures: ExperimentalFeatures(
+      diagnosticEventHandlers: [errorHandler],
+    ),
   );
+  // Development errors for sentry local (GH36-AC4). The run mode is known
+  // only now, so the handler gets its reporter after the pod exists.
+  // Production and the tests get no reporter.
+  final errors =
+      sentryLocal ??
+      SentryLocalConfig.fromEnvironment(
+        environment,
+        runMode: pod.runMode,
+        warn: stderr.writeln,
+      );
+  if (errors != null) {
+    errorHandler.target = SentryLocalReporter(errors);
+    stderr.writeln('Errors: Sentry envelopes to ${errors.origin}.');
+  }
   // Development traces sit outside every other middleware, so a span also
   // covers a redirect and a refusal of the guard (GH35-AC6). Production and
   // the tests get no tracer and no middleware (GH35-AC10).
@@ -305,7 +333,19 @@ Future<void> _logLinkCounts(Serverpod pod, LinkQuota quota) async {
     legacyToken: legacyToken,
     runMode: pod.runMode,
   );
-  return (pod: pod, legacyToken: legacyToken, owner: owner);
+  return (pod: pod, legacyToken: legacyToken, owner: owner, errors: errors);
+}
+
+/// A diagnostic handler that passes each event to [target], if it is set.
+final class _ForwardingHandler implements DiagnosticEventHandler {
+  DiagnosticEventHandler? target;
+
+  @override
+  void handleEvent(
+    DiagnosticEvent event, {
+    required OriginSpace space,
+    required DiagnosticEventContext context,
+  }) => target?.handleEvent(event, space: space, context: context);
 }
 
 /// Looks up [token] inside the M9 failure limit (M9-AC10, AC11). Every token

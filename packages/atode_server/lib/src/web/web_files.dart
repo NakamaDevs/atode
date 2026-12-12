@@ -101,8 +101,12 @@ String describeWebApp(
 
 /// The middleware that answers `GET` and `HEAD` for the files of [files]
 /// (M10-AC1 to AC5). Every other request goes on to the next handler.
-/// dart:io sends no body for `HEAD`.
-Middleware webApp(WebFiles? files) =>
+/// dart:io sends no body for `HEAD`. [policy] is the CSP of each answer,
+/// by default [webContentSecurityPolicy] (GH36-AC10).
+Middleware webApp(
+  WebFiles? files, {
+  String policy = webContentSecurityPolicy,
+}) =>
     (next) => (request) async {
       if (files == null) return next(request);
       final method = request.method;
@@ -113,7 +117,7 @@ Middleware webApp(WebFiles? files) =>
         body: Body.fromData(file.bytes, mimeType: file.mimeType),
         headers: Headers.build((h) {
           h['cache-control'] = [file.cacheControl];
-          h['content-security-policy'] = [webContentSecurityPolicy];
+          h['content-security-policy'] = [policy];
           h['x-content-type-options'] = ['nosniff'];
           h['referrer-policy'] = ['same-origin'];
         }),

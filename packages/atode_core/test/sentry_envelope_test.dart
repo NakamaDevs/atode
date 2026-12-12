@@ -183,6 +183,11 @@ void main() {
     });
   });
 
+  test('GH36-AC4: a generated _NameImpl type shows as Name', () {
+    final envelope = envelopeFor(_InvalidListRequestImpl());
+    expect(exceptionOf(envelope)['type'], 'InvalidListRequest');
+  });
+
   group('scrubbing', () {
     test(
       'GH36-AC8: tokens, bearer values, cookies, and queries are removed',
@@ -236,3 +241,6 @@ void main() {
     });
   });
 }
+
+// ignore: camel_case_types
+class _InvalidListRequestImpl implements Exception {}

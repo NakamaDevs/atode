@@ -24,6 +24,11 @@ under the new version. See `docs/releasing.md`.
 - Email limits (#55): 3 messages for one account in one hour, 5 recovery
   requests from one IP in one hour, and `ATODE_EMAIL_DAILY_MAX` messages in
   24 hours (default 200).
+- Development errors for `sentry local` (#36): in the development run mode
+  with `ATODE_SENTRY_LOCAL=1`, the server posts each exception as a Sentry
+  envelope to `http://127.0.0.1:8969` (or `ATODE_SENTRY_LOCAL_PORT`). The
+  envelope holds no header, cookie, query, or token. The web app's CSP then
+  allows that one origin in `connect-src`. Production does not change.
 
 ## [0.9.0] - 2026-12-10
 

@@ -169,9 +169,12 @@ Map<String, Object> _frame(
 }
 
 String _typeName(Object error) {
-  final name = '${error.runtimeType}';
-  // dart2js minifies type names. Keep the minified name; it is still useful
-  // next to the message.
+  var name = '${error.runtimeType}';
+  // Serverpod's generated exceptions are private `_<Name>Impl` classes.
+  final generated = RegExp(r'^_(\w+)Impl$').firstMatch(name);
+  if (generated != null) name = generated[1]!;
+  // dart2js can minify type names. Keep the minified name; it is still
+  // useful next to the message.
   return name.isEmpty ? 'Error' : name;
 }
 
