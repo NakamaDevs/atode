@@ -16,7 +16,7 @@ Read this before you install:
 
 | Check | Result | File |
 |---|---|---|
-| Emulator E2E (`mise run mobile:e2e`, commit `f2a0d25`, Pixel_9_API_35, Android 15, arm64, Chrome 124) with the release APK | all checks passed | `mobile-e2e-output.txt` |
+| Emulator E2E (`mise run mobile:e2e`, local commit `f2a0d25`, which became `b2741a9` on main with no change to the app files, Pixel_9_API_35, Android 15, arm64, Chrome 124) with the release APK | all checks passed | `mobile-e2e-output.txt` |
 | GH18-AC1, V2-AC9: a cold `ACTION_SEND` from `adb` saves the link once | one row, "Saved", one cold-start share in the log | `mobile-cold.png` |
 | GH18-AC2, V2-AC10: a warm `ACTION_SEND` arrives through `onNewIntent` and saves once | two rows, "Saved", one `onNewIntent` share in the log | `mobile-warm.png` |
 | GH18-AC2: a rotation saves nothing more | two rows, "Saved" | `mobile-rotated.png` |
