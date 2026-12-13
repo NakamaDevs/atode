@@ -16,10 +16,15 @@ final class StubGitHub {
     _server.listen(_handle);
   }
 
-  static Future<StubGitHub> start() async =>
-      StubGitHub._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
+  /// Starts the stub on [port] of the loopback interface; 0 picks a free
+  /// port.
+  static Future<StubGitHub> start({int port = 0}) async =>
+      StubGitHub._(await HttpServer.bind(InternetAddress.loopbackIPv4, port));
 
   final HttpServer _server;
+
+  /// The address that the stub listens on.
+  InternetAddress get address => _server.address;
 
   /// The base URL of both stub hosts.
   String get url => 'http://127.0.0.1:${_server.port}';

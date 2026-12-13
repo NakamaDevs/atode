@@ -9,11 +9,17 @@
     python scripts/dev_stack.py package-ages    # after a change of the npm lockfile
 
 `start` runs the AppHost in apphost/ in the background with
-`aspire start --isolated`: Postgres, the web build, and the server, each on a
-free port. `stop --reset` also removes the data volume of this worktree.
+`aspire start --isolated`: Postgres, the web and admin builds, a stub GitHub,
+and the server. The server listens on the fixed ports 8190 (API and web app)
+and 8191 (admin site), or on `ATODE_DEV_PORT` and `ATODE_DEV_ADMIN_PORT`
+(GH-48). `start` stops with a message when one of them is in use. The other
+parts get free ports. `stop --reset` also removes the data volume of this
+worktree.
 `aspire` runs one Aspire CLI command for this stack with the telemetry off.
-`check` proves the GH-35 criteria on two temporary worktrees and writes
-build/evidence/dev-check-output.txt. With `--extension` it also builds the
+`check` proves the GH-35 and GH-48 criteria on two temporary worktrees and
+writes build/evidence/dev-check-output.txt. It signs in to the admin site
+through the stub GitHub, and signs in to the web app with a passkey in a
+headless Chrome. With `--extension` it also builds the
 extension and saves a link through it in a headless Chrome. `package-ages` asks the npm registry for
 the publish date of each package in apphost/package-lock.json and writes
 apphost/package-ages.json; it fails when a package is younger than 7 days.
@@ -45,6 +51,7 @@ import tempfile
 import time
 import tomllib
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -67,7 +74,11 @@ OTLP_HTTP_VARIABLE = "ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL"
 MUST_READ = ("aspire", "aspire-managed", "dcp", "Aspire.Dashboard")
 
 OWNER_LOGIN = "atode-dev-owner"
-RESOURCES = ("postgres", "atode", "web-build", "server")
+RESOURCES = ("postgres", "atode", "web-build", "admin-build", "github", "server")
+# The resources that run once and end (GH48-AC1).
+BUILDS = ("web-build", "admin-build")
+# The fixed ports of the server, those of config/development.yaml (GH48-AC5).
+PORT_VARIABLES = (("ATODE_DEV_PORT", 8190), ("ATODE_DEV_ADMIN_PORT", 8191))
 LOOPBACK = re.compile(r"^(127\.\d+\.\d+\.\d+|\[::1\]|localhost|\[::ffff:127\.\d+\.\d+\.\d+\])$")
 SECRET_URL = re.compile(r"([?&]t=)[^&\s\"']+")
 
@@ -205,6 +216,7 @@ def summarize(resources: list[dict]) -> dict[str, dict]:
         named = [u.get("url", "") for u in entries if u.get("name") == "http"]
         urls = named or [u.get("url", "") for u in entries]
         url = urls[0] if urls else None
+        admin = next((u.get("url") for u in entries if u.get("name") == "admin"), None)
         port = None
         if url:
             match = re.search(r":(\d+)(?:/|$)", url)
@@ -215,6 +227,7 @@ def summarize(resources: list[dict]) -> dict[str, dict]:
             "url": url,
             "port": port,
             "pid": (resource.get("properties") or {}).get("executable.pid"),
+            "admin": admin,
         }
     return summary
 
@@ -226,9 +239,9 @@ def stack_problems(summary: dict[str, dict]) -> list[str]:
         entry = summary.get(name)
         if entry is None:
             problems.append(f"{name} is missing")
-        elif name == "web-build":
+        elif name in BUILDS:
             if entry["state"] != "Finished":
-                problems.append(f"web-build is {entry['state']}, not Finished")
+                problems.append(f"{name} is {entry['state']}, not Finished")
         elif entry["state"] != "Running" or entry["health"] != "Healthy":
             problems.append(f"{name} is {entry['state']}/{entry['health']}, not Running/Healthy")
     return problems
@@ -275,18 +288,63 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
+def stack_ports(env: dict[str, str]) -> tuple[int, int]:
+    """The server port and the admin port of [env] (GH48-AC5)."""
+    ports = []
+    for name, default in PORT_VARIABLES:
+        value = env.get(name, "").strip() or str(default)
+        if not value.isdigit() or not 1024 <= int(value) <= 65535:
+            raise StackError(f"{name} must be a port from 1024 to 65535, not {value!r}.")
+        ports.append(int(value))
+    if ports[0] == ports[1]:
+        raise StackError(f"ATODE_DEV_ADMIN_PORT must differ from ATODE_DEV_PORT ({ports[0]}).")
+    return ports[0], ports[1]
+
+
+def port_in_use(port: int) -> bool:
+    """True when a program accepts connections on [port] of the loopback interface."""
+    for family, host in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+        with socket.socket(family, socket.SOCK_STREAM) as probe:
+            probe.settimeout(1)
+            try:
+                if probe.connect_ex((host, port)) == 0:
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+def check_ports_free(ports: tuple[int, int]) -> None:
+    """Stops the start when a port of the server is in use (GH48-AC6)."""
+    busy = [(name, port) for (name, _), port in zip(PORT_VARIABLES, ports) if port_in_use(port)]
+    if busy:
+        named = "; ".join(f"Port {port} ({name}) is in use" for name, port in busy)
+        raise StackError(
+            f"{named}. Another worktree's stack or another program uses it. "
+            "Stop that stack with `mise run dev:stop` in its worktree, or choose "
+            "free ports: `ATODE_DEV_PORT=<port> ATODE_DEV_ADMIN_PORT=<port> mise run dev`."
+        )
+
+
 def start(root: Path) -> None:
     prepare(root)
     if running(root) is None:
+        ports = stack_ports(dict(os.environ))
+        # Before Aspire starts, so nothing is left to stop (GH48-AC6). A stack
+        # that runs already keeps its ports (GH48-AC7).
+        check_ports_free(ports)
         print(f"Starting the stack {stack_name(root)} ...", flush=True)
-        otlp = {OTLP_HTTP_VARIABLE: f"https://localhost:{free_port()}"}
-        aspire(root, "start", "--isolated", "--non-interactive", "--format", "json", with_token=True, extra=otlp)
+        extra = {
+            OTLP_HTTP_VARIABLE: f"https://localhost:{free_port()}",
+            **{name: str(port) for (name, _), port in zip(PORT_VARIABLES, ports)},
+        }
+        aspire(root, "start", "--isolated", "--non-interactive", "--format", "json", with_token=True, extra=extra)
     else:
         print("The stack of this worktree already runs.")
     waited = aspire(root, "wait", "server", "--timeout", "300", check=False)
     if waited.returncode != 0:
         tail = ""
-        for name in ("web-build", "server"):
+        for name in (*BUILDS, "github", "server"):
             logs = aspire(root, "logs", name, "--tail", "25", check=False).stdout
             tail += f"\n--- {name} ---\n{redact(logs, (api_token(root),)).strip()}"
         raise StackError(f"The server did not become healthy.{tail}\nStop the stack with `mise run dev:stop`.")
@@ -298,19 +356,29 @@ def status(root: Path) -> None:
     if entry is None:
         print(f"The stack {stack_name(root)} does not run. Start it with `mise run dev`.")
         return
-    summary = summarize(describe(root))
-    print(f"Stack {stack_name(root)}")
-    for name in RESOURCES:
-        item = summary.get(name, {})
+    print("\n".join(status_lines(stack_name(root), entry, summarize(describe(root)))))
+
+
+def status_lines(name: str, entry: dict, summary: dict[str, dict]) -> list[str]:
+    """What `status` prints (GH48-AC11). It holds the dashboard login token."""
+    lines = [f"Stack {name}"]
+    for resource in RESOURCES:
+        item = summary.get(resource, {})
         health = f" ({item['health']})" if item.get("health") else ""
         url = f"  {item['url']}" if item.get("url") else ""
-        print(f"  {name:<10} {item.get('state', 'missing')}{health}{url}")
-    print(f"Server and web app: {summary.get('server', {}).get('url')}")
-    print("API token (extension options): build/dev/api-token")
-    print(f"Data volume: {volume_name(root)}")
-    # The login token in this URL opens the dashboard. Terminal only.
-    print(f"Dashboard: {entry.get('dashboardUrl')}")
-    print("Stop with `mise run dev:stop`.")
+        lines.append(f"  {resource:<11} {item.get('state', 'missing')}{health}{url}")
+    server = summary.get("server", {})
+    lines += [
+        f"Server and web app: {server.get('url')}",
+        f"Admin site: {server.get('admin')}",
+        "Sign in to the admin site: the stub GitHub signs you in as atode-dev-owner.",
+        "API token (extension options): build/dev/api-token",
+        f"Data volume: {name}-postgres",
+        # The login token in this URL opens the dashboard. Terminal only.
+        f"Dashboard: {entry.get('dashboardUrl')}",
+        "Stop with `mise run dev:stop`.",
+    ]
+    return lines
 
 
 def stop(root: Path, reset: bool = False) -> None:
@@ -526,12 +594,77 @@ class Report:
         self.path.write_text("\n".join(self.lines) + "\n", encoding="utf-8")
 
 
-def script(worktree: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def script(worktree: Path, *args: str, ports: tuple[int, int] | None = None) -> subprocess.CompletedProcess[str]:
     """Runs this script's copy in [worktree], as `mise run dev` does there."""
+    env = stack_environment(worktree)
+    if ports:
+        env.update({name: str(port) for (name, _), port in zip(PORT_VARIABLES, ports)})
     return subprocess.run(
         [sys.executable, "scripts/dev_stack.py", *args],
-        cwd=worktree, env=stack_environment(worktree), capture_output=True, text=True, timeout=900, check=False,
+        cwd=worktree, env=env, capture_output=True, text=True, timeout=900, check=False,
     )
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):  # noqa: ANN002, ANN003 - the urllib signature
+        return None
+
+
+def admin_sign_in(admin_url: str) -> tuple[int, str, list[str]]:
+    """Signs in to the admin site through the stub GitHub (GH48-AC9).
+
+    Follows the redirects by hand, because the cookies are `Secure` and
+    Python's cookie jar does not send them over http. Returns the status and
+    the body of `GET /admin/api/me`, and the cookie values, which are
+    secrets.
+    """
+    opener = urllib.request.build_opener(_NoRedirect)
+    cookies: dict[str, str] = {}
+    url = f"{admin_url}/auth/github/start"
+    for _ in range(8):
+        request = urllib.request.Request(url, headers={"Cookie": "; ".join(f"{k}={v}" for k, v in cookies.items())})
+        try:
+            response = opener.open(request, timeout=20)
+        except urllib.error.HTTPError as error:
+            response = error
+        for header in response.headers.get_all("Set-Cookie") or []:
+            name, _, rest = header.partition("=")
+            value = rest.split(";", 1)[0]
+            if value:
+                cookies[name.strip()] = value
+            else:
+                cookies.pop(name.strip(), None)
+        location = response.headers.get("Location")
+        response.read()
+        if response.status not in (301, 302, 303, 307, 308) or not location:
+            break
+        url = urllib.parse.urljoin(url, location)
+    request = urllib.request.Request(f"{admin_url}/admin/api/me", headers={"Cookie": "; ".join(f"{k}={v}" for k, v in cookies.items())})
+    try:
+        with opener.open(request, timeout=20) as response:
+            return response.status, response.read().decode(), list(cookies.values())
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode(errors="replace"), list(cookies.values())
+
+
+def browser_sign_in(tree: Path, url: str, admin_url: str) -> subprocess.CompletedProcess[str]:
+    """Signs in to the admin site and the web app in Chrome (GH48-AC10)."""
+    env = stack_environment(tree)
+    env.update(ATODE_DEV_SERVER_URL=url, ATODE_DEV_ADMIN_URL=admin_url)
+    return subprocess.run(
+        ["dart", "test", "acceptance/dev_stack_sign_in_test.dart", "--reporter", "expanded"],
+        cwd=tree / "e2e", env=env, capture_output=True, text=True, timeout=600, check=False,
+    )
+
+
+def distinct_free_ports(count: int) -> list[int]:
+    """[count] free loopback ports, none of them equal."""
+    ports: list[int] = []
+    while len(ports) < count:
+        port = free_port()
+        if port not in ports:
+            ports.append(port)
+    return ports
 
 
 def docker_lines(*args: str) -> list[str]:
@@ -619,7 +752,7 @@ def extension_save(tree: Path, url: str) -> subprocess.CompletedProcess[str]:
 
 
 def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linear scenario
-    """Proves GH35-AC2, AC3, AC5, AC6 (logs), and AC9 on two worktrees.
+    """Proves GH35-AC2, AC3, AC5, AC6, AC9, and GH48-AC1 to AC10 on two worktrees.
 
     With [extension], also GH35-AC7.
     """
@@ -649,9 +782,20 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
         names = [stack_name(tree) for tree in trees]
         report.check(names[0] != names[1], f"two worktrees with the same directory name get two stack names ({names[0]}, {names[1]})")
 
+        # Each stack gets its own fixed ports (GH48-AC5).
+        free = distinct_free_ports(4)
+        ports = [(free[0], free[1]), (free[2], free[3])]
         tokens, summaries, entries = [], [], []
         for index, tree in enumerate(trees):
-            started = script(tree, "start")
+            if index == 1:
+                # GH48-AC6: the ports of stack 1 are in use, so stack 2 does not start.
+                refused = script(tree, "start", ports=ports[0])
+                said = refused.stderr.strip().splitlines()[-1:] or ["(no message)"]
+                report.check(
+                    refused.returncode == 1 and f"Port {ports[0][0]} (ATODE_DEV_PORT) is in use" in refused.stderr and running(tree) is None,
+                    f"GH48-AC6 stack 2 on the ports of stack 1 ends with {refused.returncode}, starts nothing, and says: {said[0][:300]}",
+                )
+            started = script(tree, "start", ports=ports[index])
             token = api_token(tree)
             tokens.append(token)
             report.secrets.append(token)
@@ -666,6 +810,23 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
             report.check(not problems, f"GH35-AC2 stack {index + 1}: {states}" + (f" ({'; '.join(problems)})" if problems else ""))
 
         urls = [s["server"]["url"] for s in summaries]
+        admin_urls = [s["server"]["admin"] for s in summaries]
+        for index, summary in enumerate(summaries):
+            want = (f"http://localhost:{ports[index][0]}", f"http://localhost:{ports[index][1]}")
+            report.check((urls[index], admin_urls[index]) == want, f"GH48-AC5 stack {index + 1}: the server is at {urls[index]} and the admin site at {admin_urls[index]}, the ports that the check chose")
+            builds = ", ".join(f"{n} {summary.get(n, {}).get('state')}" for n in ("admin-build", "github"))
+            report.check(summary.get("admin-build", {}).get("state") == "Finished" and summary.get("github", {}).get("state") == "Running", f"GH48-AC1 GH48-AC2 stack {index + 1}: {builds}")
+        again = script(first, "start", ports=ports[0])
+        report.check(again.returncode == 0 and "already runs" in again.stdout, f"GH48-AC7 stack 1: a second `dev_stack.py start` ends with {again.returncode} and does not refuse its own ports")
+        for index, admin_url in enumerate(admin_urls):
+            code, body, cookie_values = admin_sign_in(admin_url)
+            report.secrets.extend(cookie_values)
+            login = (json.loads(body).get("githubLogin") if code == 200 else None)
+            report.check(code == 200 and login == OWNER_LOGIN, f"GH48-AC9 stack {index + 1}: a sign-in through the stub GitHub opens the admin site ({code}, {login})")
+        ran = browser_sign_in(first, urls[0], admin_urls[0])
+        lines = [line.strip() for line in ran.stdout.splitlines() if line.startswith("GH48-AC10") or "tests passed" in line]
+        report.check(ran.returncode == 0, "GH48-AC10 stack 1: Chrome signs in to the admin site, makes an invite, and signs in to the web app with a passkey")
+        report.say("\n".join(f"  {line}" for line in (lines if ran.returncode == 0 else (ran.stdout + ran.stderr).splitlines()[-40:])))
         for index, url in enumerate(urls):
             with urllib.request.urlopen(f"{url}/", timeout=20) as page:
                 body = page.read().decode(errors="replace")
@@ -759,9 +920,11 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
         )
         report.check(volumes[0] in docker_lines("volume", "ls", "--format", "{{.Name}}"), "GH35-AC9 stack 1: its data volume stays")
         report.check(running(second) is not None and has_link(urls[1], tokens[1], links[1]) is True, "GH35-AC5 stack 2 still runs and holds its link")
-        again = script(first, "start")
+        again = script(first, "start", ports=ports[0])
         if report.check(again.returncode == 0, "GH35-AC5 stack 1 starts again"):
-            url = summarize(describe(first))["server"]["url"]
+            server = summarize(describe(first))["server"]
+            url = server["url"]
+            report.check((url, server["admin"]) == (urls[0], admin_urls[0]), f"GH48-AC8 stack 1 keeps its URLs after the restart ({url}, {server['admin']})")
             report.check(has_link(url, tokens[0], links[0]) is True, f"GH35-AC5 stack 1 still holds its link after the restart (now at {url})")
         count, readable, findings = telemetry_findings(trees)
         report.check(not findings, f"GH35-AC3 second sample, {count} processes ({readable} readable): no telemetry finding" + (f" ({'; '.join(findings)})" if findings else ""))

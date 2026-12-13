@@ -192,11 +192,11 @@ description = "Run organization gates; append repository-specific tests"
 run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run scripts:test", "mise run release:check", "mise run server:db:up", "mise run dart"]
 
 [tasks.dev]
-description = "Start the local development stack with Aspire: Postgres, the web build, the server, and the dashboard (#35; needs Docker)"
+description = "Start the local development stack with Aspire: Postgres, the web and admin builds, a stub GitHub, the server on 8190 and 8191, and the dashboard (#35, #48; needs Docker)"
 run = "python scripts/dev_stack.py start"
 
 [tasks."dev:status"]
-description = "Show the resources, the server URL, and the dashboard URL of this worktree's development stack (#35)"
+description = "Show the resources, the server and admin URLs, and the dashboard URL of this worktree's development stack (#35, #48)"
 run = "python scripts/dev_stack.py status"
 
 [tasks."dev:stop"]

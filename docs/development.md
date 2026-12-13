@@ -1,7 +1,7 @@
 # Local development stack
 
-`mise run dev` starts Atode on your machine: Postgres, the web app build, and
-the server. [Aspire](https://aspire.dev) runs the parts and shows them in one
+`mise run dev` starts Atode on your machine: Postgres, the web app and admin
+app builds, a stub GitHub, and the server. [Aspire](https://aspire.dev) runs the parts and shows them in one
 dashboard. The spec is [specs/gh-35-aspire-dev-stack.md](specs/gh-35-aspire-dev-stack.md).
 
 To see the uncaught errors of the server, the web app, and the extension in
@@ -29,7 +29,7 @@ You do not need a .NET SDK. The Aspire CLI has its own runtime.
 | `mise run dev:stop` | Stops the stack. The data stays. |
 | `mise run dev:stop -- --reset` | Stops the stack and removes its data volume |
 | `mise run dev:aspire -- <arguments>` | Runs one Aspire CLI command for this stack, with the telemetry off |
-| `mise run dev:check` | Proves the stack on two temporary worktrees (about 3 minutes) |
+| `mise run dev:check` | Proves the stack on two temporary worktrees, with the admin and passkey sign-in in a headless Chrome (about 4 minutes) |
 | `mise run dev:check -- --extension` | The same, and saves a link through the extension in a headless Chrome |
 
 The first start takes longer: Aspire downloads its hosting packages, npm
@@ -45,13 +45,37 @@ telemetry, and the AppHost refuses to start without the task's settings.
 | `postgres` | Postgres 17.12 in Docker, the same image as `mise run server:db:up` |
 | `atode` | The development database |
 | `web-build` | `scripts/web-build.sh`. It compiles the web app into `build/web` and ends. |
+| `admin-build` | `scripts/admin-build.sh`. It compiles the admin app into `build/admin` and ends. |
+| `github` | The stub GitHub, `e2e/bin/dev_github_stub.dart`, on `127.0.0.1` |
 | `server` | `dart run bin/main.dart --mode development --apply-migrations` in `packages/atode_server` |
 
-The server waits for the database and the web build. It serves the API and
-the web app on one port, as in production.
+The server waits for the database, the stub GitHub, and the two builds. It
+serves the API and the web app on one port, as in production, and the admin
+site on a second port.
 
-Aspire picks a free port for each part at every start. `mise run dev:status`
-prints the server URL.
+## Ports
+
+The server always uses the same two ports, so the URLs stay the same after a
+restart:
+
+| Port | What | Variable |
+| --- | --- | --- |
+| 8190 | The API and the web app: `http://localhost:8190` | `ATODE_DEV_PORT` |
+| 8191 | The admin site: `http://localhost:8191` | `ATODE_DEV_ADMIN_PORT` |
+
+These are the ports of `packages/atode_server/config/development.yaml`.
+Aspire picks free ports for Postgres, the stub GitHub, and the dashboard.
+
+When a port is in use, `mise run dev` stops before it starts anything. The
+message names the port. Usually the stack of another worktree uses it. Stop
+that stack with `mise run dev:stop` in its worktree, or choose other ports:
+
+```sh
+ATODE_DEV_PORT=8290 ATODE_DEV_ADMIN_PORT=8291 mise run dev
+```
+
+Give the same variables at each start of that worktree, or the stack goes
+back to 8190 and 8191. A passkey works on every port of `localhost`.
 
 ## The dashboard
 
@@ -104,15 +128,52 @@ The token belongs to the account `atode-dev-owner` of this stack. The script
 makes it once for each worktree. `build/` is not tracked, and the file has
 mode 600.
 
-The port changes at each start, so set the server URL again after a restart.
-The token stays the same.
+The server URL and the token stay the same after a restart.
 
-GitHub sign-in is not set up in the stack, and the stack has no admin site
-to make an invite. So the web app loads, but you cannot sign in to it, and
-"Sign in" in the extension options has no account to use. Use the token.
-Issue #48 tracks sign-in in the stack. The E2E scenario
-`e2e/scenarios/gh53_sign_in_test.dart` runs the passkey sign-in against a
-local server with a stub GitHub and the admin site.
+You can also select "Sign in" in the extension options with a passkey of the
+stack. See [Sign in to the stack](#sign-in-to-the-stack).
+
+## Sign in to the stack
+
+The stack has no real GitHub sign-in and needs no OAuth App and no secret
+(#48). The `github` resource is the stub GitHub of the E2E tests. Every
+sign-in through it returns the GitHub user `1`, `atode-dev-owner`, with no
+page to approve. That user owns the stack and is on the admin list of the
+stack.
+
+To use the web app as a new person:
+
+1. Open the admin site, `http://localhost:8191`, and select "Sign in with
+   GitHub". The stub signs you in as `atode-dev-owner`.
+2. Select "Make an invite link". Copy the link.
+3. Open the link in Chrome. Type a name and select "Make a passkey". Chrome
+   makes a passkey for `localhost`. The web app shows the recovery code one
+   time.
+4. Later, select "Sign in with a passkey" on `http://localhost:8190`.
+
+"Sign in with GitHub" in the web app also goes through the stub, so it signs
+you in as `atode-dev-owner`.
+
+A passkey belongs to `localhost`, so it works for each stack on this
+computer. The account of the passkey exists only in the database of the stack
+that made it. After `mise run dev:stop -- --reset`, the account is gone, but
+the passkey stays in Chrome or in your password manager. Remove it there.
+
+`mise run dev:check` proves the sign-in: it signs in to the admin site over
+HTTP, and a headless Chrome with a virtual authenticator makes an invite,
+makes a passkey, signs out, and signs in with the passkey. No automated check
+uses a real authenticator, such as Touch ID.
+
+Limits:
+
+- Anybody who can open the admin port signs in as the owner of the stack.
+  The server listens on every network interface. If the macOS firewall
+  lets them, other computers on your network can reach ports 8190 and 8191.
+  Keep the firewall on, and do not put real data in the stack.
+- The stub client ID and secret are fixed test values from
+  `e2e/lib/stub_github.dart`. They are not secrets.
+- The server accepts the stub URLs only in the `development` and `test` run
+  modes, so a production server cannot use the stub.
 
 ## Two worktrees at the same time
 
@@ -122,7 +183,11 @@ Each worktree has its own stack:
   path of the worktree.
 - The data is in the Docker volume `<stack name>-postgres`. A link that you
   save in one worktree does not show in another one.
-- `aspire start --isolated` gives each stack its own ports.
+- `aspire start --isolated` gives each stack its own ports for Postgres,
+  the stub GitHub, and the dashboard.
+- The server ports are fixed. The second worktree must set
+  `ATODE_DEV_PORT` and `ATODE_DEV_ADMIN_PORT` at each start. See
+  [Ports](#ports).
 
 `mise run dev:stop -- --reset` removes the volume of the current worktree
 only. When you delete a worktree, run it first. If you forgot, find the
@@ -202,8 +267,9 @@ release does not change the result.
 | Symptom | Cause and fix |
 | --- | --- |
 | "`aspire` on PATH is ..., not the pinned ..." | You did not use mise. Run `mise run dev`. |
+| "Port 8190 (ATODE_DEV_PORT) is in use" | Another stack or program uses the port. See [Ports](#ports). |
 | "Docker is not running" | Start OrbStack or another Docker engine. |
-| "The server did not become healthy" | The message shows the end of the `web-build` and `server` logs. Fix the error, then run `mise run dev:stop` and `mise run dev`. |
-| The extension cannot reach the server after a restart | The port changed. Set the new server URL in the options. |
+| "The server did not become healthy" | The message shows the end of the `web-build`, `admin-build`, `github`, and `server` logs. Fix the error, then run `mise run dev:stop` and `mise run dev`. |
+| The extension cannot reach the server | Check the server URL in the options. It is `http://localhost:8190`, or the port of `ATODE_DEV_PORT`. |
 | The AppHost says a variable "is not set or has a bad form" | You used a bare `aspire` command. Use the mise tasks. |
 | `dev:check` warns that "the cleanup left" something | A run was killed. Remove each named volume with `docker volume rm`, and each named directory with `git worktree remove --force <directory>`. |

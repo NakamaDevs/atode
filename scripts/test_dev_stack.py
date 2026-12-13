@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import socket
 import stat
 import sys
 import tempfile
@@ -195,20 +196,89 @@ class AppHostTest(unittest.TestCase):
         self.assertIn(".withOtlpExporter({ protocol: OtlpProtocol.HttpJson })", self.apphost)
         source = (ROOT / "scripts" / "dev_stack.py").read_text(encoding="utf-8")
         self.assertIn('OTLP_HTTP_VARIABLE = "ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL"', source)
-        self.assertIn('{OTLP_HTTP_VARIABLE: f"https://localhost:{free_port()}"}', source)
+        self.assertIn('OTLP_HTTP_VARIABLE: f"https://localhost:{free_port()}"', source)
 
-    def test_gh13_the_admin_port_is_free_for_each_stack(self) -> None:
-        # Development mode names 8191; two stacks must not share it (GH35-AC5).
-        self.assertIn(
-            ".withHttpEndpoint({ name: 'admin', env: 'SERVERPOD_WEB_SERVER_PORT', isProxied: false })",
-            self.apphost,
-        )
+    def test_gh48_ac5_the_server_ports_come_from_the_script(self) -> None:
+        # Fixed ports (GH48-AC5); scripts/dev_stack.py chooses them, and
+        # each stack of `dev:check` gets its own (GH35-AC5).
+        self.assertIn("required('ATODE_DEV_PORT', /^[0-9]+$/)", self.apphost)
+        self.assertIn("required('ATODE_DEV_ADMIN_PORT', /^[0-9]+$/)", self.apphost)
+        self.assertIn("env: 'SERVERPOD_API_SERVER_PORT', isProxied: false", self.apphost)
+        self.assertIn("name: 'admin', env: 'SERVERPOD_WEB_SERVER_PORT', isProxied: false", self.apphost)
         self.assertIn("server.getEndpoint('admin')", self.apphost)
         self.assertIn("'SERVERPOD_WEB_SERVER_PUBLIC_PORT'", self.apphost)
 
+    def test_gh48_ac1_the_stack_builds_and_serves_the_admin_app(self) -> None:
+        self.assertIn("addExecutable('admin-build', 'sh', root, [", self.apphost)
+        self.assertIn("'scripts/admin-build.sh'", self.apphost)
+        self.assertIn(".waitForCompletion(adminBuild)", self.apphost)
+        self.assertIn("'ATODE_ADMIN_DIR', path.join(root, 'build', 'admin')", self.apphost)
+
+    def test_gh48_ac2_the_server_signs_in_through_the_stub_github(self) -> None:
+        self.assertIn("addExecutable('github', 'dart', path.join(root, 'e2e')", self.apphost)
+        self.assertIn("'bin/dev_github_stub.dart'", self.apphost)
+        self.assertIn(".waitFor(github)", self.apphost)
+        for name in ("ATODE_GITHUB_WEB_URL", "ATODE_GITHUB_API_URL"):
+            self.assertIn(f"'{name}', githubUrl", self.apphost)
+        stub = (ROOT / "e2e" / "lib" / "stub_github.dart").read_text(encoding="utf-8")
+        client_id = re.search(r"clientId = '([^']+)'", stub).group(1)
+        client_secret = re.search(r"clientSecret = '([^']+)'", stub).group(1)
+        for kind in ("", "Admin"):
+            self.assertIn(f"'SERVERPOD_PASSWORD_github{kind}ClientId', '{client_id}'", self.apphost)
+            self.assertIn(f"'SERVERPOD_PASSWORD_github{kind}ClientSecret', '{client_secret}'", self.apphost)
+
+    def test_gh48_ac3_the_stack_owner_is_the_admin(self) -> None:
+        self.assertIn(".withEnvironment('ATODE_OWNER_GITHUB_ID', '1')", self.apphost)
+        self.assertIn(".withEnvironment('ATODE_ADMIN_GITHUB_IDS', '1')", self.apphost)
+
     def test_gh35_the_apphost_holds_no_token(self) -> None:
         self.assertIn("required('ATODE_DEV_API_TOKEN'", self.apphost)
-        self.assertNotRegex(self.apphost, r"['\"][A-Za-z0-9_-]{40,}['\"](?<!73')")
+        # Variable names such as SERVERPOD_PASSWORD_githubAdminClientSecret
+        # are long too; they are not values.
+        values = re.sub(r"'SERVERPOD_[A-Za-z_]+'", "''", self.apphost)
+        self.assertNotRegex(values, r"['\"][A-Za-z0-9_-]{40,}['\"](?<!73')")
+
+
+class PortsTest(unittest.TestCase):
+    def test_gh48_ac5_the_default_ports_are_those_of_development_yaml(self) -> None:
+        self.assertEqual(dev_stack.stack_ports({}), (8190, 8191))
+        config = (ROOT / "packages" / "atode_server" / "config" / "development.yaml").read_text(encoding="utf-8")
+        self.assertIn("port: 8190", config)
+        self.assertIn("port: 8191", config)
+
+    def test_gh48_ac5_the_variables_choose_other_ports(self) -> None:
+        self.assertEqual(dev_stack.stack_ports({"ATODE_DEV_PORT": "9100", "ATODE_DEV_ADMIN_PORT": "9101"}), (9100, 9101))
+
+    def test_gh48_ac5_a_bad_port_names_its_variable(self) -> None:
+        for env, name in (
+            ({"ATODE_DEV_PORT": "80"}, "ATODE_DEV_PORT"),
+            ({"ATODE_DEV_PORT": "x"}, "ATODE_DEV_PORT"),
+            ({"ATODE_DEV_ADMIN_PORT": "70000"}, "ATODE_DEV_ADMIN_PORT"),
+            ({"ATODE_DEV_PORT": "9100", "ATODE_DEV_ADMIN_PORT": "9100"}, "ATODE_DEV_ADMIN_PORT"),
+        ):
+            with self.subTest(env=env), self.assertRaises(dev_stack.StackError) as raised:
+                dev_stack.stack_ports(env)
+            self.assertIn(name, str(raised.exception))
+
+    def test_gh48_ac6_a_port_in_use_names_the_port_and_its_variable(self) -> None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy:
+            busy.bind(("127.0.0.1", 0))
+            busy.listen()
+            taken = busy.getsockname()[1]
+            free = dev_stack.free_port()
+            with self.assertRaises(dev_stack.StackError) as raised:
+                dev_stack.check_ports_free((free, taken))
+            message = str(raised.exception)
+            self.assertIn(f"Port {taken}", message)
+            self.assertIn("ATODE_DEV_ADMIN_PORT", message)
+            self.assertIn("mise run dev:stop", message)
+            self.assertNotIn(f"Port {free}", message)
+            dev_stack.check_ports_free((free, dev_stack.free_port()))
+
+    def test_gh48_ac6_the_port_check_comes_before_aspire_starts(self) -> None:
+        source = (ROOT / "scripts" / "dev_stack.py").read_text(encoding="utf-8")
+        start = source[source.index("def start(root: Path)"):source.index("def status(root: Path)")]
+        self.assertLess(start.index("check_ports_free("), start.index('aspire(root, "start"'))
 
 
 class StackNameTest(unittest.TestCase):
@@ -264,6 +334,9 @@ class DescribeTest(unittest.TestCase):
          "urls": [{"name": "tcp", "url": "tcp://localhost:59314"}], "environment": {"POSTGRES_PASSWORD": "p"}},
         {"name": "atode", "displayName": "atode", "state": "Running", "healthStatus": "Healthy", "urls": []},
         {"name": "web-build-x", "displayName": "web-build", "state": "Finished", "healthStatus": None, "urls": []},
+        {"name": "admin-build-x", "displayName": "admin-build", "state": "Finished", "healthStatus": None, "urls": []},
+        {"name": "github-z", "displayName": "github", "state": "Running", "healthStatus": "Healthy",
+         "urls": [{"name": "http", "url": "http://localhost:30661"}]},
         {"name": "server-y", "displayName": "server", "state": "Running", "healthStatus": "Healthy",
          "urls": [{"name": "http", "url": "http://localhost:30659"}],
          "properties": {"executable.pid": 17531}, "environment": {"SERVERPOD_PASSWORD_atodeApiToken": "secret-token"}},
@@ -271,14 +344,14 @@ class DescribeTest(unittest.TestCase):
 
     def test_gh35_ac2_summarize_keeps_state_and_port_and_drops_secrets(self) -> None:
         summary = dev_stack.summarize(self.RESOURCES)
-        self.assertEqual(summary["server"], {"state": "Running", "health": "Healthy", "url": "http://localhost:30659", "port": 30659, "pid": 17531})
+        self.assertEqual(summary["server"], {"state": "Running", "health": "Healthy", "url": "http://localhost:30659", "port": 30659, "pid": 17531, "admin": None})
         self.assertEqual(summary["postgres"]["port"], 59314)
         self.assertNotIn("secret-token", json.dumps(summary))
         self.assertEqual(dev_stack.stack_problems(summary), [])
 
     def test_gh13_summarize_takes_the_api_url_not_the_admin_url(self) -> None:
         resources = json.loads(json.dumps(self.RESOURCES))
-        resources[3]["urls"] = [
+        resources[5]["urls"] = [
             {"name": "admin", "url": "http://localhost:30660"},
             {"name": "http", "url": "http://localhost:30659"},
         ]
@@ -286,10 +359,24 @@ class DescribeTest(unittest.TestCase):
         self.assertEqual(summary["server"]["url"], "http://localhost:30659")
         self.assertEqual(summary["server"]["port"], 30659)
 
+    def test_gh48_ac11_summarize_keeps_the_admin_url_and_status_prints_it(self) -> None:
+        resources = json.loads(json.dumps(self.RESOURCES))
+        resources[5]["urls"].append({"name": "admin", "url": "http://localhost:8191"})
+        summary = dev_stack.summarize(resources)
+        self.assertEqual(summary["server"]["admin"], "http://localhost:8191")
+        lines = dev_stack.status_lines("atode-dev-x-12345678", {"dashboardUrl": "https://localhost:1/login?t=abc"}, summary)
+        self.assertIn("Admin site: http://localhost:8191", lines)
+        self.assertIn("Server and web app: http://localhost:30659", lines)
+
+    def test_gh48_ac1_an_admin_build_that_failed_is_a_problem(self) -> None:
+        resources = json.loads(json.dumps(self.RESOURCES))
+        resources[3]["state"] = "Finished (exit code: 1)"
+        self.assertEqual(dev_stack.stack_problems(dev_stack.summarize(resources)), ["admin-build is Finished (exit code: 1), not Finished"])
+
     def test_gh35_ac2_stack_problems_names_each_bad_resource(self) -> None:
         resources = json.loads(json.dumps(self.RESOURCES))
         resources[2]["state"] = "Finished (exit code: 1)"
-        resources[3]["state"] = "FailedToStart"
+        resources[5]["state"] = "FailedToStart"
         del resources[1]
         problems = dev_stack.stack_problems(dev_stack.summarize(resources))
         self.assertEqual(len(problems), 3)
