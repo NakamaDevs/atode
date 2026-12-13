@@ -24,6 +24,11 @@ permissions:
 env:
   MISE_LOCKED: "1"
   MISE_TASK_RUN_AUTO_INSTALL: "false"
+  # mise checks GitHub artifact attestations when it installs a tool. With
+  # the job token those calls are authenticated, so they do not hit the
+  # anonymous rate limit of the runner's IP address (#18, release run
+  # 49165389438).
+  MISE_GITHUB_TOKEN: ${{ github.token }}
 
 # One release at a time, so two releases do not race to push main.
 concurrency:
