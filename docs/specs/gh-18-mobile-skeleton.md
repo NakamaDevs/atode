@@ -1,0 +1,112 @@
+# GH-18 spec: the mobile app skeleton and the Android share intent
+
+Issue: [#18](https://github.com/NakamaDevs/atode/issues/18).
+Parent spec: [v2-mobile-app.md](v2-mobile-app.md), criteria V2-AC3 to
+V2-AC11. This file adds the detail that those criteria leave open, and
+brings them up to date with #17 and #30.
+Release: `mobile-v0.1.0`, an Android APK. Milestone: Mobile app v1.
+
+## What changed since the v2 spec
+
+- #17 moved the store, the saver, and the syncer to `packages/atode_local`.
+  The app uses `StorageAreaLinkStore`, `LinkSaver`, and `LinkSyncer` from
+  there.
+- #30 added a root `analysis_options.yaml` that excludes `apps/desktop/**`.
+  This issue adds `apps/mobile/**` to it.
+- `LinkSaver.save(url:, title:)` takes a `LinkSource`, and
+  `atode_core` has no source for the phone.
+
+## Decisions
+
+1. **A share saves with `LinkSource.manual`.** A new value, for example
+   `mobileShare`, is not safe yet: the server, the CLI, the extension, and
+   the desktop app throw `FormatException('Unknown link source.')` on a
+   name they do not know. #18 does not sync, so the source stays local.
+   #20 decides on a new value, after every client accepts unknown sources.
+2. **No token and no `flutter_secure_storage` in #18.** The app has no
+   sign-in yet (#20). It still records each new link as a link to push, in
+   the same `SyncState` that the extension uses, so #20 pushes it with no
+   migration (V2-AC8).
+3. **The data folder comes through Pigeon.** A `@HostApi`
+   `AppHost.dataFolder()` returns the app's private `filesDir`. The app
+   needs no `path_provider` plugin, and so no plugin code at all.
+4. **The file-backed `StorageArea`** keeps each key in `<key>.json` in
+   `<dataFolder>/atode`. A write goes to a temporary file first, then a
+   rename, so a crash leaves the old value or the new one.
+5. **Application ID `dev.nakamadevs.atode`, provisional.** The owner has
+   not confirmed it. It becomes permanent at the first Play upload (#21).
+   The release notes say it is provisional.
+6. **The APK is signed with the debug key of the build machine.** The
+   owner has no upload key for us. The release job runs on a fresh runner,
+   so each release has a different debug key: to update, uninstall the old
+   APK first. The release notes say so.
+7. **The cold and warm proof is an E2E with the release APK.** An
+   `integration_test` run starts the app itself, so it cannot cold-start
+   the app with an `ACTION_SEND` intent. The E2E installs the release APK
+   on the emulator, sends the intents with `adb shell am start`, and reads
+   the screen with `uiautomator dump`. The status line tells a new save
+   ("Saved") from a second delivery of the same share ("Already saved"), so
+   a double delivery is visible.
+8. **The Chrome share runs offline.** The E2E serves a synthetic page from
+   the host, opens it in Chrome on the emulator, turns the network of the
+   emulator off, and shares the page to Atode with Android CLI taps.
+
+## Android share flow
+
+- `MainActivity` (a `FlutterActivity`, `singleTop`) has the `SEND`
+  `text/plain` intent filter.
+- In `onCreate`, with no saved state and not launched from the recent
+  apps, it keeps the `ACTION_SEND` item as the pending share.
+- `ShareHost.takePendingShare()` returns the pending share once, then null.
+  After that call, Dart is ready, and `onNewIntent` sends each new share
+  through `ShareReceiver.onShare`. A share that arrives before the first
+  call replaces the pending share.
+- `configChanges` of the template includes `orientation` and
+  `screenSize`, so a rotation does not create the activity again. A
+  re-creation for another reason has saved state and does not read the
+  intent again (V2-AC10).
+
+## Criteria added by this spec
+
+**GH18-AC1.** Given the release APK on the emulator and the app not
+running, when `adb` sends `ACTION_SEND` with a synthetic URL, then the app
+shows "Saved" and one list row for that URL. Proof: `mise run mobile:e2e`.
+
+**GH18-AC2.** Given the app is running after GH18-AC1, when `adb` sends a
+second `ACTION_SEND` with another URL, then it arrives through
+`onNewIntent`, and the app shows "Saved" and two rows. A rotation leaves
+"Saved" and two rows. After Back, a start from the recent apps (an intent
+with `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`) saves nothing: two rows, and no
+share result on the status line. Proof: `mise run mobile:e2e`.
+
+**GH18-AC3.** Given Chrome shows a synthetic page and the emulator has no
+network, when the agent shares the page to Atode from the Chrome share
+sheet, then the app shows "Saved" and the link is in the list. Proof:
+`mise run mobile:e2e`, with screenshots.
+
+**GH18-AC4.** Given a new link, when the app saves it, then the stored
+`SyncState` has its normalized URL in `pending`. Proof: test.
+
+**GH18-AC5.** Given `mise run mobile:check`, then it resolves from
+`apps/mobile/pubspec.lock`, runs `flutter analyze --fatal-infos`, the
+format check, `flutter test`, and fails when the committed Pigeon output
+differs from a fresh generation. Proof: task output, and a test that edits
+a generated file.
+
+**GH18-AC6.** Given the release workflow with `component=mobile`, then it
+runs the mobile check, builds the release APK on Linux, and publishes
+`atode-mobile-<version>.apk` and `SHA256SUMS` with the evidence. Proof: the
+release run.
+
+## Known limits
+
+- **V2-AC6 has no `linkStoreContract` run.** `atode_sync_testing` needs
+  `test` 1.33.0, which conflicts with the `test_api` that `flutter_test`
+  pins in Flutter 3.50.2 (#30 found the same). The app tests the file area
+  and a `StorageAreaLinkStore` on it, with a restart. The contract suite
+  already covers `StorageAreaLinkStore` in `packages/atode_local`.
+
+## Not in this issue
+
+- iOS (#19), sign-in and sync (#20), store uploads (#21).
+- A source value for the phone (decision 1).
