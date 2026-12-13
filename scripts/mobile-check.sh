@@ -14,6 +14,10 @@ root=$(git rev-parse --show-toplevel)
 cd "$root/apps/mobile"
 export FLUTTER_SUPPRESS_ANALYTICS=true
 mise install --quiet http:flutter
+# `mise exec` would install every missing tool of the merged config (the
+# root one too). The release job has only the tools it needs, and an
+# install of the others can fail on the anonymous GitHub API limit.
+export MISE_EXEC_AUTO_INSTALL=false
 flutter() {
   mise exec -- flutter "$@"
 }

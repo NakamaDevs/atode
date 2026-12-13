@@ -28,6 +28,8 @@ build_number=$((major * 10000 + minor * 100 + patch))
 scripts/mobile-check.sh
 
 export FLUTTER_SUPPRESS_ANALYTICS=true
+# Only Flutter, which mobile-check.sh installed (see the note there).
+export MISE_EXEC_AUTO_INSTALL=false
 (cd "$app" && mise exec -- flutter build apk --release \
   --build-name "$version" --build-number "$build_number" --suppress-analytics)
 

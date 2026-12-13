@@ -19,3 +19,6 @@ lines under the new version. See `docs/releasing.md`.
 - `mise run mobile:check`, `mobile:pigeon`, `mobile:package`, and
   `mobile:e2e`. The root `mise run verify` does not need Flutter: it does
   not analyze or format `apps/mobile` (V2-AC4).
+- The mobile scripts install only Flutter: `mise exec` no longer installs
+  the other tools of the root config, which failed the first release run on
+  the GitHub API limit.
