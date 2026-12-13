@@ -1,0 +1,37 @@
+Building the release APK (mise run mobile:package) ...
+Atode mobile E2E run (GH18-AC1 to AC3)
+date:     2026-12-13T21:08:02Z
+commit:   f2a0d25752d883edcda329cf7a5e0834d447b10b
+emulator: Pixel_9_API_35, Android 15, arm64-v8a
+chrome:   124.0.6367.219
+apk:      atode-mobile-0.1.0.apk, sha256 6f16ff251f1c63cadc152981734988d7de95ddfa413fcdd896f919d6cd09be8a
+run:      0155d820
+
+GH18-AC1 V2-AC9: a cold ACTION_SEND
+  ok: one row, for the cold share
+  ok: MainActivity took the share at start once
+  screenshot: build/evidence/mobile/mobile-cold.png
+GH18-AC2 V2-AC10: a warm ACTION_SEND
+  ok: the status is "Saved"
+  ok: the warm share is the newest row
+  ok: the share came through onNewIntent once
+  ok: no second cold start
+  screenshot: build/evidence/mobile/mobile-warm.png
+GH18-AC2: a rotation saves nothing more
+  ok: two rows and "Saved" after the rotation
+  screenshot: build/evidence/mobile/mobile-rotated.png
+GH18-AC2: a start from the recent apps repeats no share
+  ok: still two rows
+  ok: no share result on the screen
+  ok: the old intent was not taken as a share
+GH18-AC3 V2-AC8 V2-AC11: share a page from Chrome, offline
+  ok: the emulator is in airplane mode
+  screenshot: build/evidence/mobile/chrome-page-offline.png
+  screenshot: build/evidence/mobile/chrome-share-sheet.png
+  ok: the status is "Saved"
+  ok: the page is the newest row
+  ok: the emulator was still in airplane mode
+  screenshot: build/evidence/mobile/mobile-chrome-saved.png
+  saved http://localhost:55879/mobile/0155d820 with no network
+
+All checks passed.
