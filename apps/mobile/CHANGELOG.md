@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-13
+
 - The first mobile app, for Android (#18): share a link to Atode from
   another app, such as Chrome, and the app saves it on the phone, with no
   network. The app lists the saved links. It has no sign-in and no sync
