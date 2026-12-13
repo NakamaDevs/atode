@@ -647,6 +647,33 @@ def admin_sign_in(admin_url: str) -> tuple[int, str, list[str]]:
         return error.code, error.read().decode(errors="replace"), list(cookies.values())
 
 
+def network_address() -> str | None:
+    """A non-loopback IPv4 address of this computer, or None.
+
+    A UDP `connect` sends no packet. It only picks the interface of the
+    default route.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))
+            address = probe.getsockname()[0]
+        except OSError:
+            return None
+    return None if address.startswith("127.") or address == "0.0.0.0" else address
+
+
+def status_from(url: str) -> int:
+    """The status of a GET of [url], with no redirect."""
+    opener = urllib.request.build_opener(_NoRedirect)
+    try:
+        with opener.open(url, timeout=20) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except OSError:
+        return 0
+
+
 def browser_sign_in(tree: Path, url: str, admin_url: str) -> subprocess.CompletedProcess[str]:
     """Signs in to the admin site and the web app in Chrome (GH48-AC10)."""
     env = stack_environment(tree)
@@ -818,6 +845,12 @@ def check(root: Path, extension: bool = False) -> int:  # noqa: C901 - one linea
             report.check(summary.get("admin-build", {}).get("state") == "Finished" and summary.get("github", {}).get("state") == "Running", f"GH48-AC1 GH48-AC2 stack {index + 1}: {builds}")
         again = script(first, "start", ports=ports[0])
         report.check(again.returncode == 0 and "already runs" in again.stdout, f"GH48-AC7 stack 1: a second `dev_stack.py start` ends with {again.returncode} and does not refuse its own ports")
+        lan = network_address()
+        if lan is None:
+            report.say("INFO GH48-AC14 did not run: this computer has no non-loopback IPv4 address.")
+        else:
+            answers = [status_from(f"http://{lan}:{port}{path}") for port in ports[0] for path in ("/", "/auth/github/start")]
+            report.check(answers == [403] * 4, f"GH48-AC14 stack 1: the server and admin ports refuse a request through the network address of this computer ({', '.join(map(str, answers))})")
         for index, admin_url in enumerate(admin_urls):
             code, body, cookie_values = admin_sign_in(admin_url)
             report.secrets.extend(cookie_values)

@@ -10,6 +10,15 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Security
+
+- A server with a stub GitHub (`ATODE_GITHUB_WEB_URL` or
+  `ATODE_GITHUB_API_URL`, development and test run modes only) answers 403
+  to each request that does not come from a loopback address, on the API
+  port and on the admin port (#48). Serverpod binds every network
+  interface, and the stub signs anybody in. Production does not use a stub,
+  so it does not change.
+
 ## [0.10.0] - 2026-12-12
 
 ### Added

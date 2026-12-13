@@ -2,9 +2,9 @@
 
 Issue: [#48](https://github.com/NakamaDevs/atode/issues/48).
 Milestone: Admin site v1.
-Release: none. This is local development tooling, and no shipped component
-changes. If a change touches a shipped component after all, that component
-gets an `Unreleased` line and its next release carries it.
+Release: none for the tooling. GH48-AC14 changes the server code, but only
+for a server with a stub GitHub, which production never has. The server
+changelog gets an `Unreleased` line, and the next server release carries it.
 
 ## Goal
 
@@ -64,7 +64,8 @@ stack, a stack acceptance test in `e2e/acceptance/`, and
 Not in scope:
 
 - A real GitHub sign-in in the stack (decision 1).
-- A change to the server, the web app, or the admin app.
+- A change to the web app or the admin app. The server changes only for
+  GH48-AC14.
 - `mise run verify`, `mise run e2e`, CI, and production. They stay without
   Aspire (GH35-AC8).
 
@@ -134,6 +135,15 @@ API token, invite link, recovery code, session cookie, or dashboard login
 token. Proof: the check fails when its evidence file holds one of the secrets
 that it knows; the acceptance test prints none of them.
 
+**GH48-AC14.** Given a server with a stub GitHub (`ATODE_GITHUB_WEB_URL` or
+`ATODE_GITHUB_API_URL` set), when a request comes from an address that is
+not a loopback address, then the server answers 403 on the API port and on
+the admin port, before the sign-in or any other route. A request from
+`127.0.0.0/8` or `::1` works as before. Proof: a unit test of the address
+rule; an HTTP test that calls the server through a non-loopback address of
+the computer; `mise run dev:check` does the same against the stack. Added on
+2026-12-13: the coordinator refused a firewall note as the fix.
+
 **GH48-AC13.** Given `docs/development.md`, then it tells how to sign in to
 the admin site and to the web app of the stack, how the ports work, and the
 limits below. Proof: review.
@@ -167,9 +177,11 @@ check uses one.
 ## Security
 
 - The stub signs in anyone who can reach the admin port as the stack owner.
-  The data of the stack is local test data. Serverpod listens on every
-  interface, so another computer on the same network can reach the ports
-  when the macOS firewall lets it. The docs say so.
+  Serverpod 3.4.13 binds both servers to `InternetAddress.anyIPv6`, with no
+  setting to change it. So a server with a stub GitHub refuses each request
+  that does not come from a loopback address (GH48-AC14). This changes the
+  server code, so the server changelog gets an `Unreleased` line.
+  Production has no stub, so its behavior does not change.
 - The stub client ID and secret are fixed test values, the same as in the
   E2E tests. They open nothing outside the stack.
 - The stub binds `127.0.0.1` only.

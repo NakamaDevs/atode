@@ -159,17 +159,20 @@ computer. The account of the passkey exists only in the database of the stack
 that made it. After `mise run dev:stop -- --reset`, the account is gone, but
 the passkey stays in Chrome or in your password manager. Remove it there.
 
-`mise run dev:check` proves the sign-in: it signs in to the admin site over
+`mise run dev:check` proves the sign-in: it checks that a request through the
+network address of the computer gets 403, signs in to the admin site over
 HTTP, and a headless Chrome with a virtual authenticator makes an invite,
 makes a passkey, signs out, and signs in with the passkey. No automated check
 uses a real authenticator, such as Touch ID.
 
 Limits:
 
-- Anybody who can open the admin port signs in as the owner of the stack.
-  The server listens on every network interface. If the macOS firewall
-  lets them, other computers on your network can reach ports 8190 and 8191.
-  Keep the firewall on, and do not put real data in the stack.
+- Anybody on this computer who opens the admin port signs in as the owner
+  of the stack. Do not put real data in the stack.
+- The server listens on every network interface (Serverpod has no setting
+  for this). Because the stack uses a stub GitHub, the server answers 403
+  to every request that does not come from `127.0.0.1` or `::1`, on both
+  ports. So another computer on your network cannot use the stack.
 - The stub client ID and secret are fixed test values from
   `e2e/lib/stub_github.dart`. They are not secrets.
 - The server accepts the stub URLs only in the `development` and `test` run

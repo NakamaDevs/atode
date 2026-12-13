@@ -28,6 +28,7 @@ import 'src/links/link_quota.dart';
 import 'src/telemetry/sentry_local.dart';
 import 'src/telemetry/tracing.dart';
 import 'src/web/legacy_host.dart';
+import 'src/web/loopback_only.dart';
 import 'src/web/web_files.dart';
 
 export 'src/auth/github_sign_in.dart' show GitHubSignInConfig;
@@ -130,6 +131,10 @@ Future<Serverpod> startServer(
         ? 'Recovery email: on.'
         : 'Recovery email: off. The sender settings are not set.',
   );
+  // A stub GitHub signs anybody in, so only this computer may reach a
+  // server that uses one (GH48-AC14). Serverpod binds every interface.
+  final localOnly = usesStubGitHub(env);
+  if (localOnly) pod.server.addMiddleware(loopbackOnly());
   pod.server.addMiddleware(
     gitHubSignIn(
       pod,
@@ -202,6 +207,7 @@ Future<Serverpod> startServer(
       warn: signInWarning,
       pageSize: adminPageSize,
       log: adminLog,
+      guard: localOnly ? loopbackOnly() : null,
     );
   }
 

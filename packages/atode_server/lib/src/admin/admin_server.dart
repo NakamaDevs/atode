@@ -64,7 +64,8 @@ Future<UuidValue?> adminAccount(
 /// knows its port. Its `allowedIds` is the admin list.
 ///
 /// [pageSize] is the most accounts in one page (GH13-AC13). [log] gets one
-/// line for each revoke (GH13-AC12).
+/// line for each revoke (GH13-AC12). [guard] runs before everything else,
+/// such as [loopbackOnly] for a server with a stub GitHub (GH48-AC14).
 void addAdminServer(
   Serverpod pod, {
   required GitHubSignInConfig Function() signIn,
@@ -72,6 +73,7 @@ void addAdminServer(
   void Function(String message)? warn,
   int pageSize = adminPageSize,
   void Function(String line)? log,
+  Middleware? guard,
 }) {
   GitHubSignInConfig? resolved;
   GitHubSignInConfig settings() => resolved ??= signIn();
@@ -90,7 +92,11 @@ void addAdminServer(
       webApp(files)(_notFound),
     ),
   );
-  pod.webServer.addRoute(_AdminRoute(_withHeaders(handler)), '/**');
+  final headed = _withHeaders(handler);
+  pod.webServer.addRoute(
+    _AdminRoute(guard == null ? headed : _withHeaders(guard(headed))),
+    '/**',
+  );
 }
 
 /// Adds the GH13-AC17 headers to every admin answer that lacks them, such
