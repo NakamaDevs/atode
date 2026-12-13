@@ -60,8 +60,9 @@ description = "Resolve the pub workspace from the committed lockfile"
 run = "dart pub get --enforce-lockfile"
 
 [tasks."dart:format"]
-description = "Fail when any Dart file is not formatted"
-run = "dart format --output=none --set-exit-if-changed ."
+description = "Fail when a Dart file of a workspace member is not formatted; the Flutter apps have their own checks (V2-AC4)"
+# The members come from the workspace list of pubspec.yaml.
+run = "dart format --output=none --set-exit-if-changed $(sed -n '/^workspace:/,/^[^ ]/s/^  - //p' pubspec.yaml)"
 
 [tasks."dart:analyze"]
 description = "Analyze the whole workspace; infos fail too"
@@ -140,6 +141,22 @@ run = "scripts/desktop-build.sh linux"
 [tasks."desktop:package:macos"]
 description = "On an Apple Silicon Mac: build the unsigned desktop app into build/desktop/Atode-<version>-macos-arm64.dmg; the release workflow runs it (#30)"
 run = "scripts/desktop-build.sh macos"
+
+[tasks."mobile:check"]
+description = "Analyze, format-check, and test the mobile app, and check the Pigeon output, with the Flutter pin of apps/mobile/mise.toml (#18; not in verify)"
+run = "scripts/mobile-check.sh"
+
+[tasks."mobile:pigeon"]
+description = "Write the Pigeon output of apps/mobile/pigeons/share.dart again (#18)"
+run = "scripts/mobile-check.sh pigeon"
+
+[tasks."mobile:package"]
+description = "Build the release APK of the mobile app into build/mobile/ (atode-mobile-<version>.apk, SHA256SUMS), signed with the debug key; the release workflow runs it (#18)"
+run = "scripts/mobile-build.sh"
+
+[tasks."mobile:e2e"]
+description = "GH18-AC1 to AC3 on the emulator: install the release APK, send cold and warm ACTION_SEND intents, and share a page from Chrome offline; writes build/evidence/mobile-e2e-output.txt and screenshots (#18; local only)"
+run = "python scripts/mobile_e2e.py"
 
 [tasks."desktop:e2e"]
 description = "GH30-AC15 on an Apple Silicon Mac: build the app, drive it against a local server, and check the bundled MCP server; writes build/evidence/desktop-e2e-output.txt (#30; local only)"

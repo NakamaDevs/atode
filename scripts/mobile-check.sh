@@ -1,0 +1,51 @@
+#!/bin/sh
+# Check the mobile app (V2-AC5, GH18-AC5): resolve from
+# apps/mobile/pubspec.lock, analyze (infos fail too), check the format, run
+# the tests, and fail when the committed Pigeon output differs from a fresh
+# generation.
+#
+#   mobile-check.sh          the full check
+#   mobile-check.sh pigeon   only write the Pigeon output again
+#
+# Flutter comes from the pin in apps/mobile/mise.toml (V2-AC3), never from
+# the PATH. Every Flutter call runs with analytics off.
+set -eu
+root=$(git rev-parse --show-toplevel)
+cd "$root/apps/mobile"
+export FLUTTER_SUPPRESS_ANALYTICS=true
+mise install --quiet http:flutter
+flutter() {
+  mise exec -- flutter "$@"
+}
+generated="lib/src/pigeon/share_api.g.dart android/app/src/main/kotlin/dev/nakamadevs/atode/ShareApi.g.kt"
+
+pigeon() {
+  mise exec -- dart run pigeon --input pigeons/share.dart
+  # Pigeon does not format its Dart output; the format check reads it.
+  mise exec -- dart format lib/src/pigeon >/dev/null
+}
+
+flutter --disable-analytics >/dev/null
+flutter --version --suppress-analytics
+flutter pub get --enforce-lockfile --suppress-analytics
+if [ "${1:-}" = pigeon ]; then
+  pigeon
+  exit 0
+fi
+flutter analyze --fatal-infos --suppress-analytics
+mise exec -- dart format --output=none --set-exit-if-changed lib test pigeons
+flutter test --suppress-analytics
+
+# The Pigeon drift check: generate again, then compare with Git.
+# shellcheck disable=SC2086 # $generated is a list of paths.
+before=$(cat $generated | cksum)
+pigeon
+# shellcheck disable=SC2086
+after=$(cat $generated | cksum)
+if [ "$before" != "$after" ]; then
+  # shellcheck disable=SC2086
+  git --no-pager diff --stat -- $generated >&2
+  echo "mobile-check.sh: the Pigeon output is not the output of pigeons/share.dart. Run mise run mobile:pigeon and commit it." >&2
+  exit 1
+fi
+echo "Pigeon output matches pigeons/share.dart."

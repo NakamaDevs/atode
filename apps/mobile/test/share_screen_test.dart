@@ -1,0 +1,86 @@
+import 'package:atode_mobile/src/pigeon/share_api.g.dart';
+import 'package:atode_mobile/src/ui/atode_app.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support.dart';
+
+void main() {
+  testWidgets('the list is empty before the first share', (tester) async {
+    answerPendingShare(tester, null);
+    await tester.pumpWidget(
+      AtodeMobileApp(controller: controllerFor(memoryArea())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No saved links yet.'), findsOneWidget);
+  });
+
+  testWidgets('V2-AC9 a cold-start share is taken once and saved once', (
+    tester,
+  ) async {
+    final calls = answerPendingShare(
+      tester,
+      SharedItem(text: 'https://example.com/cold', subject: 'Synthetic cold'),
+    );
+    await tester.pumpWidget(
+      AtodeMobileApp(controller: controllerFor(memoryArea())),
+    );
+    await tester.pumpAndSettle();
+    expect(calls(), 1);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Synthetic cold'), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
+
+    // A rebuild does not ask again.
+    await tester.pumpWidget(
+      AtodeMobileApp(controller: controllerFor(memoryArea())),
+    );
+    await tester.pumpAndSettle();
+    expect(calls(), 1);
+  });
+
+  testWidgets('V2-AC10 a warm share through ShareReceiver is saved once', (
+    tester,
+  ) async {
+    answerPendingShare(tester, null);
+    await tester.pumpWidget(
+      AtodeMobileApp(controller: controllerFor(memoryArea())),
+    );
+    await tester.pumpAndSettle();
+    await sendShare(
+      tester,
+      SharedItem(text: 'Synthetic warm https://example.com/warm'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Synthetic warm'), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
+
+    await sendShare(tester, SharedItem(text: 'https://example.com/warm'));
+    await tester.pumpAndSettle();
+    expect(find.text('Already saved'), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
+  });
+
+  testWidgets('V2-AC7 a share with no link shows "No link to save"', (
+    tester,
+  ) async {
+    answerPendingShare(tester, SharedItem(text: 'no link'));
+    await tester.pumpWidget(
+      AtodeMobileApp(controller: controllerFor(memoryArea())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No link to save'), findsOneWidget);
+    expect(find.text('No saved links yet.'), findsOneWidget);
+  });
+
+  testWidgets('a row shows the host under the title', (tester) async {
+    answerPendingShare(tester, SharedItem(text: 'https://example.org/p/q'));
+    await tester.pumpWidget(
+      AtodeMobileApp(controller: controllerFor(memoryArea())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('https://example.org/p/q'), findsOneWidget);
+    expect(find.text('example.org'), findsOneWidget);
+  });
+}

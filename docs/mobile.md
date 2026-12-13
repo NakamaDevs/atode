@@ -1,0 +1,51 @@
+# The Atode mobile app
+
+Version 0.1.0 is for Android only (#18). It saves a link that you share to
+Atode from another app, with or without a network. It has no sign-in and no
+sync yet: #20 adds them, and then the links that you saved go to your
+server. iOS comes with #19.
+
+## Install on Android
+
+1. Download `atode-mobile-<version>.apk` and `SHA256SUMS` from the
+   `mobile-v<version>` release.
+2. Check the download: `sha256sum -c SHA256SUMS` (or
+   `shasum -a 256 -c SHA256SUMS` on a Mac).
+3. Open the APK on the phone, and let the phone install apps from that
+   source. Or install it from a computer: `adb install atode-mobile-<version>.apk`.
+
+The APK is **signed with a debug key**, not an upload key: the owner has
+not given one yet. Each release can have a different debug key. To install
+a later release, uninstall the earlier one first. That removes the links
+saved on the phone, because 0.1.0 does not sync.
+
+The application ID, `dev.nakamadevs.atode`, is provisional until the first
+Play upload (#21).
+
+## Save a link
+
+In Chrome or another app, open the share menu and choose **Atode**. Atode
+opens, shows **Saved** at the bottom, and puts the link at the top of the
+list. A link that is already in the list shows **Already saved**. A share
+with no `http` or `https` link shows **No link to save**.
+
+The title is the title that the other app shares, else the text around the
+link.
+
+## Build and test
+
+All commands run from the repository root. Flutter 3.50.2 comes from the pin
+in `apps/mobile/mise.toml`. The root `mise run verify` does not need it.
+
+| Task | What it does |
+|---|---|
+| `mise run mobile:check` | Analyze, format check, `flutter test`, and the Pigeon drift check |
+| `mise run mobile:pigeon` | Write the Pigeon output of `apps/mobile/pigeons/share.dart` again |
+| `mise run mobile:package` | Build `build/mobile/atode-mobile-<version>.apk` and `SHA256SUMS` |
+| `mise run mobile:e2e` | The emulator E2E: cold and warm shares, and a share from Chrome with no network |
+
+`mobile:e2e` needs the Android SDK, Android CLI, and the AVD
+`Pixel_9_API_35` (set `ATODE_MOBILE_AVD` for another one). When no device
+is connected, it starts the emulator with no window and stops it at the
+end. It writes `build/evidence/mobile-e2e-output.txt` and the screenshots in
+`build/evidence/mobile/`.
