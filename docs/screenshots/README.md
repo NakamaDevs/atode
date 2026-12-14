@@ -13,7 +13,7 @@ placeholder, and the extension ID on the sign-in page becomes
 `mise run verify` scans it.
 
 <!-- made-from:start -->
-Made on 2026-12-14 from commit `c029880 (with local changes)`:
+Made on 2026-12-14 from commit `edd5395 (with local changes)`:
 
 - Chrome extension 0.10.0
 - Web app 0.4.0

@@ -6,7 +6,8 @@ import 'dart:convert';
 /// The Content-Security-Policy allows no inline script and no inline
 /// style, so both come from their own paths. The theme, `/atode.css`, and
 /// its fonts come from the files of the web app (GH65-AC6). Without them
-/// the pages keep their layout and the system font.
+/// the pages use the system font and system colors, and the buttons keep
+/// their borders, and Allow keeps its fill.
 
 const _escape = HtmlEscape();
 
@@ -96,10 +97,16 @@ dt { font-weight: 600; }
 dd { margin: 0; overflow-wrap: anywhere; }
 .note { font-size: 0.875rem; }
 button, .button {
-  display: flex; width: 100%; margin: 0.5rem 0; min-height: 2.5rem;
-  border-radius: var(--radius-4xl); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; margin: 0.5rem 0; min-height: 2.5rem; padding: 0 1rem;
+  border: 1px solid var(--border, currentColor);
+  border-radius: var(--radius-4xl, 0.5rem); color: inherit;
+  font: inherit; text-decoration: none; cursor: pointer;
 }
-button.primary { background: var(--primary); color: var(--primary-foreground); }
+button.primary {
+  border-color: transparent;
+  background: var(--primary, CanvasText); color: var(--primary-foreground, Canvas);
+}
 button:disabled { opacity: 0.5; cursor: default; }
 #status { min-height: 1.5rem; }
 ''';

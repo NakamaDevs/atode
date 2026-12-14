@@ -335,10 +335,6 @@ class DevBuildTest(unittest.TestCase):
                 eb.sentry_port({"ATODE_SENTRY_LOCAL_PORT": bad})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ThemeTest(unittest.TestCase):
     """GH65-AC7: the extension pages use the shared stylesheet and Inter."""
 
@@ -380,3 +376,6 @@ class ThemeTest(unittest.TestCase):
         self.assertNotIn("host_permissions", manifest)
         self.assertNotIn("content_security_policy", manifest)
         self.assertNotIn("web_accessible_resources", manifest)
+
+if __name__ == "__main__":
+    unittest.main()

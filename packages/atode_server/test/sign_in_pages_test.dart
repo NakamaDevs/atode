@@ -17,8 +17,16 @@ void main() {
   });
 
   test('GH65-AC6 the page style uses the theme variables', () {
-    expect(signInStyle, contains('var(--primary)'));
+    expect(signInStyle, contains('var(--primary, '));
     expect(signInStyle, isNot(contains('#1a5fb4')));
+  });
+
+  test('GH65-AC6 the buttons stay clear without the theme', () {
+    // A server with no web app files serves no /atode.css.
+    expect(signInStyle, contains('var(--border, currentColor)'));
+    expect(signInStyle, contains('var(--primary, CanvasText)'));
+    expect(signInStyle, contains('var(--primary-foreground, Canvas)'));
+    expect(signInStyle, contains('text-decoration: none'));
   });
 
   test('GH65-AC4 the policy of the pages allows our own fonts only', () {

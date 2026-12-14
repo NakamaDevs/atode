@@ -71,6 +71,12 @@ APP_SHEETS = [
 
 COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(|\b(?:white|black)\b")
 URL = re.compile(r"https?://")
+# A color property of an app sheet takes a theme variable, or a value that
+# names no color (GH65-AC3).
+COLOR_PROPERTY = re.compile(r"(?<![\w-])(color|background(?:-color)?|border(?:-(?:top|right|bottom|left))?(?:-color)?|outline(?:-color)?)\s*:\s*([^;}]+)")
+THEME_VALUE = re.compile(
+    r"^(?:(?:[\d.]+(?:px|rem|em)?|solid|none|0)\s+)*(?:var\(--[\w-]+\)|inherit|currentColor|transparent|none|0)$"
+)
 
 
 def block(css: str, start: str) -> str:
@@ -139,6 +145,8 @@ class WebThemeTest(unittest.TestCase):
         for sheet in APP_SHEETS:
             text = without_comments(sheet.read_text())
             self.assertIsNone(COLOR.search(text), f"{sheet} holds a color: {COLOR.search(text)}")
+            for prop, value in COLOR_PROPERTY.findall(text):
+                self.assertRegex(value.strip(), THEME_VALUE, f"{sheet}: {prop}: {value}")
             self.assertNotIn("font-family", text, sheet)
 
     def test_GH65_AC6_the_sign_in_style_uses_only_theme_variables(self) -> None:

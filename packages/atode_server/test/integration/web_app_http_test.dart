@@ -27,6 +27,7 @@ void main() {
     File('${web.path}/index.html').writeAsStringSync('<title>Atode</title>');
     File('${web.path}/main.dart.js').writeAsStringSync('main();');
     File('${web.path}/styles.css').writeAsStringSync('body {}');
+    File('${web.path}/atode.css').writeAsStringSync(':root {}');
     Directory('${web.path}/fonts').createSync();
     File('${web.path}/fonts/Inter-Regular.ttf').writeAsBytesSync([0, 1, 0, 0]);
     pod = await startServer(
@@ -108,12 +109,29 @@ void main() {
 
   test('GH65-AC4: the policy allows our own fonts and keeps connect-src '
       'self', () async {
-    expect(csp, contains("font-src 'self';"));
-    expect(csp, contains("connect-src 'self';"));
     final (font, _) = await send('GET', '/fonts/Inter-Regular.ttf');
     expect(font.statusCode, HttpStatus.ok);
     expect(font.headers.value('content-type'), 'font/ttf');
-    expect(font.headers.value('content-security-policy'), csp);
+    final policy = font.headers.value('content-security-policy')!;
+    expect(policy, csp);
+    expect(policy, contains("font-src 'self';"));
+    expect(policy, contains("connect-src 'self';"));
+  });
+
+  test('GH65-AC6: a sign-in page links the theme, and the server serves '
+      'it', () async {
+    final (page, pageBody) = await send(
+      'GET',
+      '/oauth/authorize?client_id=unknown',
+    );
+    expect(page.statusCode, HttpStatus.badRequest);
+    final theme = pageBody.indexOf('href="/atode.css"');
+    expect(theme, isNonNegative, reason: pageBody);
+    expect(pageBody.indexOf('href="/oauth/page.css"'), greaterThan(theme));
+    final (style, styleBody) = await send('GET', '/atode.css');
+    expect(style.statusCode, HttpStatus.ok);
+    expect(styleBody, ':root {}');
+    expect(style.headers.value('content-security-policy'), csp);
   });
 
   test('GH65-AC5: a file answers 304 to its own ETag', () async {
@@ -137,5 +155,15 @@ void main() {
     );
     expect(other.statusCode, HttpStatus.ok);
     expect(otherBody, 'body {}');
+    // The weak form, a list, and `*` match too (RFC 9110 section 13.1.2).
+    for (final header in ['W/$etag', '"x", $etag', '*']) {
+      final (matched, matchedBody) = await send(
+        'GET',
+        '/styles.css',
+        ifNoneMatch: header,
+      );
+      expect(matched.statusCode, HttpStatus.notModified, reason: header);
+      expect(matchedBody, isEmpty, reason: header);
+    }
   });
 }
