@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-14
+
 ### Security
 
 - A server with a stub GitHub (`ATODE_GITHUB_WEB_URL` or
