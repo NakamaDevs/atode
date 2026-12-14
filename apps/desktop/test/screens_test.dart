@@ -210,7 +210,14 @@ void main() {
     await tester.enterText(find.byKey(const Key('url')), 'ftp://example.com/');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('http'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byType(SaveDialog),
+        matching: find.textContaining('http'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('url')), findsOneWidget);
     expect(await app.service.list(includeArchived: true), isEmpty);
   });
 
@@ -440,6 +447,15 @@ void main() {
         ),
         reason: key,
       );
+      // The tooltip is still there, with the same text.
+      final tooltip = tester.widget<ShadTooltip>(
+        find.ancestor(
+          of: find.byKey(Key(key)),
+          matching: find.byType(ShadTooltip),
+        ),
+      );
+      final shown = tooltip.builder(tester.element(find.byKey(Key(key))));
+      expect((shown as Text).data, label, reason: key);
     }
     await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();

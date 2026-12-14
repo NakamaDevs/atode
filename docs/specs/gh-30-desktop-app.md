@@ -28,7 +28,9 @@ The criteria below follow that. The decisions of this update:
   process argument, and they need no plugin. On macOS,
   `flutter_secure_storage` uses the data protection keychain, which needs a
   `keychain-access-groups` entitlement and a signed app, and v0.1.0 is
-  unsigned. So the app has no plugin and no Pigeon code.
+  unsigned. So the app has no plugin and no Pigeon code. Since #60, the
+  app has one plugin, `path_provider`, which `google_fonts` needs. See
+  [gh-60-shad-ui.md](gh-60-shad-ui.md).
 - The app is the profile `desktop` of `atode_cli`, in the same data folder
   as the CLI profiles. It writes the switch into the settings of the
   profile `mcp`.

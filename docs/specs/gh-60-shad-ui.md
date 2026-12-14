@@ -145,6 +145,11 @@ their Material tooltip. They now find them by key: `save-link`, `sync-now`,
 `open-settings`, `mark-read`, `mark-unread`, `archive`, `copy-setup-line`,
 and `settings-back`. The tooltip texts stay the same.
 
+One thing changes. shad has no selectable text, so the title, the URL, and
+the set-up line use the `SelectableRegion` of Flutter. A person selects
+the text with the mouse and copies it with the keyboard, as before. The
+Material menu with "Copy" on a right-click is not there.
+
 ### Screenshots
 
 `apps/desktop/test/screenshots_test.dart` draws the five screens of the
@@ -313,9 +318,9 @@ app on a second computer.
 
 ## Risks
 
-- `path_provider` adds native code to the macOS and Linux builds. The
-  local macOS build and the release job show if it builds. The Linux
-  build is checked only in the release job.
+- `path_provider` adds native code to the macOS build only: the build
+  hook of `objective_c`. Its Linux part is Dart code. The local macOS
+  build passed. The Linux build is checked only in the release job.
 - shad 1.0.2 is new (2026-10-30). The fork and the commit pin keep the
   build stable.
 - A later text style in a weight that is not bundled shows in the system
