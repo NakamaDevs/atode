@@ -849,8 +849,12 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertRegex(self.release, r"(?m)^permissions:\n  contents: read\n")
         runs_on = re.findall(r"runs-on: (\S+)", self.release)
         self.assertTrue(runs_on)
-        # GH50-AC3: only the macos job leaves ubuntu-latest.
-        self.assertEqual(sorted(runs_on), ["macos-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest"])
+        # GH50-AC3, GH21-AC1: only the macos and testflight jobs leave
+        # ubuntu-latest.
+        self.assertEqual(
+            sorted(runs_on),
+            ["macos-latest", "macos-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest"],
+        )
         writes = re.findall(r"contents: write", self.release)
         self.assertEqual(len(writes), 1)
         publish = self.release[self.release.index("  publish:"):]
@@ -895,11 +899,12 @@ class WorkflowFileTest(unittest.TestCase):
 
     def test_gh50_ac3_publish_waits_for_the_macos_job(self) -> None:
         publish = self.job("publish")
-        self.assertIn("needs: [prepare, verify, macos]", publish)
+        self.assertIn("needs: [prepare, verify, macos, testflight]", publish)
         # A skipped job in `needs` skips the job, so publish states its rule.
         self.assertIn(
             "if: ${{ !cancelled() && needs.verify.result == 'success' && "
-            "(needs.macos.result == 'success' || needs.macos.result == 'skipped') }}",
+            "(needs.macos.result == 'success' || needs.macos.result == 'skipped') && "
+            "(needs.testflight.result == 'success' || needs.testflight.result == 'skipped') }}",
             publish,
         )
         self.assertIn("name: release-assets-macos", publish)
@@ -908,6 +913,50 @@ class WorkflowFileTest(unittest.TestCase):
         sums_step = publish[publish.index("- name: Write SHA256SUMS"):publish.index("release.py sums")]
         self.assertIn("if: needs.prepare.outputs.macos_build != ''", sums_step)
         self.assertLess(publish.index("release.py sums"), publish.index("release.py cut"))
+
+    def test_gh21_ac1_the_testflight_job_uploads_after_verify_and_macos(self) -> None:
+        job = self.job("testflight")
+        self.assertIn("runs-on: macos-latest", job)
+        self.assertIn("needs: [prepare, verify, macos]", job)
+        self.assertNotIn("contents: write", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertIn("run: mise run mobile:testflight", job)
+        self.assertIn("ATODE_IOS_TEAM: SZP43QR59Q", job)
+
+    def test_gh21_ac2_the_testflight_job_runs_only_for_mobile(self) -> None:
+        job = self.job("testflight")
+        self.assertIn(
+            "if: ${{ !cancelled() && inputs.component == 'mobile' && needs.verify.result == 'success' && "
+            "needs.macos.result == 'success' }}",
+            job,
+        )
+
+    def test_gh21_ac3_the_key_is_a_mode_600_file_that_is_deleted(self) -> None:
+        job = self.job("testflight")
+        # The three secrets go in through env only, never inline in a script.
+        for name in ("APP_STORE_CONNECT_KEY_ID", "APP_STORE_CONNECT_ISSUER_ID", "APP_STORE_CONNECT_KEY_P8"):
+            with self.subTest(name):
+                uses = re.findall(rf"\$\{{\{{ secrets\.{name} \}}\}}", job)
+                self.assertTrue(uses, name)
+                for line in job.splitlines():
+                    if f"secrets.{name}" in line:
+                        self.assertRegex(line, rf"^\s+[A-Z_]+: \$\{{\{{ secrets\.{name} \}}\}}$")
+        write = job[job.index("- name: Write the API key"):job.index("- name: Upload to TestFlight")]
+        self.assertIn("umask 077", write)
+        self.assertIn('mktemp -d "$RUNNER_TEMP/', write)
+        self.assertIn('printf \'%s\\n\' "$KEY_P8" >', write)
+        self.assertIn("chmod 600", write)
+        self.assertNotRegex(write, r"(echo|cat)[^\n]*KEY_P8")
+        delete = job[job.index("- name: Delete the API key"):]
+        self.assertIn("if: always()", delete)
+        self.assertIn('rm -rf "$ASC_KEY_DIR"', delete)
+        # Nothing in the workflow prints a secret.
+        self.assertNotRegex(self.release, r"(echo|printf|cat)[^\n]*secrets\.")
+
+    def test_gh21_ac1_only_the_testflight_job_reads_secrets(self) -> None:
+        for name in ("prepare", "verify", "macos", "publish"):
+            with self.subTest(name):
+                self.assertNotIn("secrets.", self.job(name))
 
     def test_gh50_ac5_no_pull_request_or_push_starts_a_macos_job(self) -> None:
         workflows = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
