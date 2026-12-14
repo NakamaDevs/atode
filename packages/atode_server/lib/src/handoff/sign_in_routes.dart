@@ -154,9 +154,12 @@ final class _Routes {
       // An app binds the challenge to its client (GH22-AC3).
       final clientId = body['client_id'];
       if (body.containsKey('client_id')) {
+        // A browser sends Origin on each POST, and the app sends none. So
+        // a page, even one of this server, never gets an app challenge.
         if (clientId is! String ||
             !appClients.containsKey(clientId) ||
-            body['handoff'] == true) {
+            body['handoff'] == true ||
+            originOf(request) != null) {
           return _refused('unknown_client', HttpStatus.badRequest);
         }
         return jsonAnswer(
@@ -311,9 +314,12 @@ final class _Routes {
     if (clientId is! String || !appClients.containsKey(clientId)) {
       return _AppSignIn.bad;
     }
-    // An app sends no web session. A request with one comes from a
-    // browser, and gets no token (GH22-AC6).
-    if (readCookie(request, sessionCookie) != null) return _AppSignIn.bad;
+    // An app sends no web session and no Origin. A request with either
+    // comes from a browser, and gets no token (GH22-AC6).
+    if (readCookie(request, sessionCookie) != null ||
+        originOf(request) != null) {
+      return _AppSignIn.bad;
+    }
     final text = label is String ? label.trim() : '';
     if (label != null && label is! String ||
         text.runes.length > Accounts.maxLabelLength ||

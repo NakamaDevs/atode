@@ -1097,6 +1097,44 @@ void main() {
       expect(reply.body, isNot(contains('token')));
     });
 
+    test('GH22-AC6 a browser request, with an Origin header, gets no app '
+        'challenge and no app session', () async {
+      final options = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'sign-in', 'client_id': 'atode-ios'},
+      );
+      expect(options.status, HttpStatus.badRequest);
+      expect(options.body, isNot(contains('challenge')));
+
+      final account = await newAccount();
+      final bound = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'sign-in', 'client_id': 'atode-ios'},
+        sendOrigin: false,
+      );
+      final answer = account.key.get(
+        jsonOf(bound)['challenge']! as String,
+        origin: iosOrigin,
+      );
+      final signIn = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: {
+          'id': base64UrlNoPad(account.key.credentialId),
+          'clientDataJSON': base64UrlNoPad(answer.clientDataJson),
+          'authenticatorData': base64UrlNoPad(answer.authenticatorData),
+          'signature': base64UrlNoPad(answer.signature),
+          'userHandle': base64UrlNoPad(account.key.userHandle),
+          'client_id': 'atode-ios',
+          'label': 'iPhone app',
+        },
+      );
+      expect(signIn.status, HttpStatus.badRequest);
+      expect(signIn.body, isNot(contains('token')));
+    });
+
     test(
       'GH22-AC6 a sign-in without the bound client gets no session',
       () async {

@@ -165,6 +165,10 @@ our own page in the browser, and the code goes back to our server only.
   Android: an `android:apk-key-hash:` entry of `ATODE_PASSKEY_ORIGINS`. iOS:
   the origin that GH22-AC1 records. A browser origin with a challenge
   that is not bound to an app never gets a token (GH-53 rule).
+- An app-bound options call or sign-in with an `Origin` header gets 400.
+  A browser sends `Origin` on each POST, and the native app sends none. So
+  a page, also a page of our own host, gets no app challenge and no token
+  (added 2026-12-14 in the local review).
 - If GH22-AC1 shows that iOS sends `https://atode.nakamadevs.com`, the
   server cannot tell the iOS app from a page of our host by the origin.
   Then the iOS rule is: the web origin, plus a challenge bound to
