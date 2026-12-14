@@ -265,6 +265,44 @@ One limit: the NuGet packages that the two hosting packages depend on have no
 lockfile. NuGet takes the lowest version that each range allows, so a new
 release does not change the result.
 
+## MCP servers for agents
+
+This section is not about the Atode MCP server for users: see
+[mcp.md](mcp.md) for that one. The repository gives Claude Code and Codex one MCP server for development:
+the Dart MCP server of the Dart SDK (`dart mcp-server`).
+
+| File | Agent |
+| --- | --- |
+| `.mcp.json` | Claude Code |
+| `.codex/config.toml` | Codex. It reads the file only in a trusted project. |
+
+Each file starts the server with `mise exec -- dart mcp-server`, so the
+server comes from the Dart SDK that `mise.toml` pins. Run `mise install`
+first.
+
+The server lets an agent do these things without a shell command:
+
+- analyze the code and get the errors of the Dart analyzer;
+- resolve a symbol, and find its documentation and its signature;
+- run `dart pub` commands and search pub.dev;
+- read the files of a package dependency;
+- connect to a running Dart or Flutter app to read its runtime errors and to
+  hot reload it.
+
+The server starts no program by itself. A `pub` tool call changes
+`pubspec.yaml` or `pubspec.lock` as the same shell command does. The rules
+for a new package version stay the same.
+
+To turn the server off for you only:
+
+- Claude Code: decline the server when Claude Code asks, or run `/mcp` and
+  disable `dart`. To keep it off, add `"disabledMcpjsonServers": ["dart"]`
+  to `.claude/settings.local.json`.
+- Codex: start Codex with `codex -c mcp_servers.dart.enabled=false`, or put
+  `enabled = false` under `[mcp_servers.dart]` in `~/.codex/config.toml`.
+
+To turn it off for all agents, remove the `dart` entry from the two files.
+
 ## Problems
 
 | Symptom | Cause and fix |

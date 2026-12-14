@@ -1,0 +1,7 @@
+# Project MCP servers for Codex. Codex reads this file only in a trusted
+# project. `mise exec --` starts the Dart SDK that mise.toml pins.
+# Codex does not send the project folder as an MCP root, so the Dart server
+# gets --force-roots-fallback and takes the roots from its tools.
+[mcp_servers.dart]
+command = "mise"
+args = ["exec", "--", "dart", "mcp-server", "--force-roots-fallback"]
