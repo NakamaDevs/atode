@@ -97,7 +97,7 @@ class _AppViewState extends State<AppView> {
         if (_c.passkeysOffered) _passkeys(),
         if (_c.emailOffered) _emailSection(),
         _clients(),
-        _links(),
+        if (_c.archived != null) _archive() else _links(),
       ],
     },
   ]);
@@ -645,6 +645,11 @@ class _AppViewState extends State<AppView> {
     attributes: {'data-test': 'links'},
     [
       h2([Component.text('Saved links')]),
+      div(classes: 'actions', [
+        _button('open-archive', 'Archived links', () {
+          _c.openArchive();
+        }),
+      ]),
       if (_c.links.isEmpty)
         p(
           attributes: {'data-test': 'no-links'},
@@ -673,6 +678,97 @@ class _AppViewState extends State<AppView> {
         p([Component.text('Showing the newest $shownLinks links.')]),
     ],
   );
+
+  /// The archive view: each archived link with Delete and a check box,
+  /// "Select all", and "Delete selected" (GH69-AC6, GH69-AC7).
+  Component _archive() {
+    final rows = _c.archived ?? const <LinkRow>[];
+    final question = _c.deleteQuestion;
+    final allSelected = rows.isNotEmpty && _c.selected.length == rows.length;
+    return section(
+      classes: 'links archive',
+      attributes: {'data-test': 'archive'},
+      [
+        h2([Component.text('Archived links')]),
+        div(classes: 'actions', [
+          _button('close-archive', 'Back to saved links', _c.closeArchive),
+        ]),
+        if (question != null)
+          div(
+            classes: 'warning',
+            attributes: {'data-test': 'delete-question', 'role': 'alert'},
+            [
+              p([Component.text(question)]),
+              p([Component.text('This cannot be undone.')]),
+              div(classes: 'actions', [
+                _button('confirm-delete', 'Delete', () {
+                  _c.confirmDelete();
+                }),
+                _button('cancel-delete', 'Cancel', _c.cancelDelete),
+              ]),
+            ],
+          ),
+        if (rows.isEmpty)
+          p(
+            attributes: {'data-test': 'no-archived'},
+            [Component.text('No archived links.')],
+          )
+        else ...[
+          div(classes: 'actions', [
+            label([
+              input<bool>(
+                type: InputType.checkbox,
+                checked: allSelected,
+                disabled: _c.busy,
+                attributes: {'data-action': 'select-all'},
+                onChange: (_) => _c.selectAll(),
+              ),
+              Component.text(' Select all'),
+            ]),
+            button(
+              type: ButtonType.button,
+              disabled: _c.busy || _c.selected.isEmpty,
+              attributes: {'data-action': 'delete-selected'},
+              onClick: _c.askDeleteSelected,
+              [Component.text('Delete selected (${_c.selected.length})')],
+            ),
+          ]),
+          ul([
+            for (final row in rows)
+              li(
+                classes: 'link archived',
+                attributes: {'data-test': 'archived-link', 'data-url': row.url},
+                [
+                  input<bool>(
+                    type: InputType.checkbox,
+                    checked: _c.selected.contains(row.key),
+                    disabled: _c.busy,
+                    attributes: {
+                      'data-action': 'select',
+                      'aria-label': 'Select ${row.title}',
+                    },
+                    onChange: (_) => _c.toggleSelected(row.key),
+                  ),
+                  a(
+                    href: row.url,
+                    target: Target.blank,
+                    attributes: {'rel': 'noopener noreferrer'},
+                    [Component.text(row.title)],
+                  ),
+                  span(classes: 'site', [Component.text(row.site)]),
+                  span(classes: 'saved', [Component.text(row.saved)]),
+                  _button(
+                    'delete-one',
+                    'Delete',
+                    () => _c.askDeleteOne(row.key),
+                  ),
+                ],
+              ),
+          ]),
+        ],
+      ],
+    );
+  }
 
   Component _button(String action, String text, void Function() onClick) =>
       button(

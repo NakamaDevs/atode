@@ -9,6 +9,13 @@ import 'passkey_api.dart';
 /// How many links the app shows: the newest ones (M10-AC6).
 const shownLinks = 500;
 
+/// The most keys in one delete call: the server limit (GH69-AC7).
+const deleteBatch = 100;
+
+/// [number] with a comma between each group of three digits: 1,000.
+String groupedNumber(int number) =>
+    number.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
 /// Where the app is.
 ///
 /// [invite] is the page of an invite link, and [recover] the page of the
@@ -22,7 +29,8 @@ enum ClientAction { rotate, revoke }
 /// A link as the app shows it (M10-AC9).
 class LinkRow {
   LinkRow(LinkData link)
-    : title = link.title.isEmpty ? link.url : link.title,
+    : key = link.normalizedUrl,
+      title = link.title.isEmpty ? link.url : link.title,
       url = link.url,
       site = Uri.tryParse(link.url)?.host ?? '',
       saved = dateText(link.savedAt),
@@ -32,6 +40,8 @@ class LinkRow {
           ? 'read'
           : 'unread';
 
+  /// The normalized URL, which names the link on the server.
+  final String key;
   final String title;
   final String url;
   final String site;
@@ -202,6 +212,23 @@ class AppController {
 
   String login = '';
   List<LinkRow> links = const [];
+
+  /// The archived links, oldest page last, or null while the archive view
+  /// is closed (GH69-AC6).
+  List<LinkRow>? archived;
+
+  /// The keys of the archived links that the person selected (GH69-AC7).
+  Set<String> selected = {};
+
+  /// The keys that wait for the confirmation of a delete.
+  List<String>? _toDelete;
+
+  /// The question of a delete that waits for its confirmation, or null.
+  String? get deleteQuestion => switch (_toDelete?.length) {
+    null => null,
+    1 => 'Delete 1 archived link?',
+    final count => 'Delete ${groupedNumber(count)} archived links?',
+  };
   List<ClientRow> clients = const [];
 
   /// The token that was just created or rotated, shown once (M10-AC11).
@@ -491,6 +518,98 @@ class AppController {
     });
   }
 
+  /// Opens the archive view, with every archived link (GH69-AC6). It
+  /// reads pages of [shownLinks] until a page is not full.
+  Future<void> openArchive() => _run(() async {
+    final rows = <LinkRow>[];
+    while (true) {
+      final page = await _api.archivedLinks(rows.length, shownLinks);
+      rows.addAll([for (final link in page) LinkRow(link)]);
+      if (page.length < shownLinks) break;
+    }
+    archived = rows;
+    selected = {};
+    _toDelete = null;
+  });
+
+  /// Closes the archive view.
+  void closeArchive() {
+    archived = null;
+    selected = {};
+    _toDelete = null;
+    _changed();
+  }
+
+  /// Selects the archived link [key], or clears its selection.
+  void toggleSelected(String key) {
+    if (!selected.remove(key)) selected.add(key);
+    _changed();
+  }
+
+  /// Selects every archived link, or clears the selection when all are
+  /// selected.
+  void selectAll() {
+    final all = archived ?? const [];
+    selected = selected.length == all.length && all.isNotEmpty
+        ? {}
+        : {for (final row in all) row.key};
+    _changed();
+  }
+
+  /// Asks for a confirmation before the archived link [key] goes.
+  void askDeleteOne(String key) {
+    _toDelete = [key];
+    notice = null;
+    _changed();
+  }
+
+  /// Asks for a confirmation before the selected links go. With no
+  /// selection it asks nothing.
+  void askDeleteSelected() {
+    if (selected.isEmpty) return;
+    _toDelete = [
+      for (final row in archived ?? const <LinkRow>[])
+        if (selected.contains(row.key)) row.key,
+    ];
+    notice = null;
+    _changed();
+  }
+
+  /// Drops the delete that waits for its confirmation.
+  void cancelDelete() {
+    _toDelete = null;
+    _changed();
+  }
+
+  /// Deletes the links of the confirmed question, in calls of at most
+  /// [deleteBatch] keys, one after the other (GH69-AC7). After a failure
+  /// the links that the server did not delete stay in the view.
+  Future<void> confirmDelete() async {
+    final keys = _toDelete;
+    if (keys == null) return;
+    _toDelete = null;
+    await _run(() async {
+      for (var start = 0; start < keys.length; start += deleteBatch) {
+        final end = start + deleteBatch < keys.length
+            ? start + deleteBatch
+            : keys.length;
+        final asked = keys.sublist(start, end).toSet();
+        await _api.deleteArchivedLinks(asked.toList());
+        // A key that the server skipped is no longer archived or no longer
+        // there, so it leaves the view too.
+        archived = [
+          for (final row in archived ?? const <LinkRow>[])
+            if (!asked.contains(row.key)) row,
+        ];
+        selected = selected.difference(asked);
+        _changed();
+      }
+      links = [
+        for (final link in await _api.recentLinks(shownLinks)) LinkRow(link),
+      ];
+    });
+  }
+
   /// Makes a new recovery code. The old one stops working (GH53-AC17).
   Future<void> newRecoveryCode() async {
     final passkeys = _passkeys;
@@ -651,6 +770,9 @@ class AppController {
     phase = Phase.signedOut;
     login = '';
     links = const [];
+    archived = null;
+    selected = {};
+    _toDelete = null;
     clients = const [];
     shownToken = null;
     shownTokenLabel = null;
