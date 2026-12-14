@@ -119,10 +119,14 @@ mise run deploy
 
 1. It checks that GitHub has the commit. It stops with "push the commit
    first" when GitHub does not, so integrate first.
-2. It compiles the server for linux/amd64 and builds the image
-   (`mise run server:image`). The Dockerfile has no `RUN` step, so the build
-   needs no emulation. The build fails when the non-root server user cannot
-   read a file in the image.
+2. It builds the server for linux/amd64 and builds the image
+   (`mise run server:image`). Serverpod 4 brings native libraries, so the
+   server is a `dart build cli` bundle, and `dart build cli` builds only for
+   the platform it runs on. So this step runs in a linux/amd64 container of
+   the official Dart image, pinned by digest. On an Apple Silicon Mac the
+   container runs with emulation, and the step takes some minutes. The
+   Dockerfile has no `RUN` step. The build fails when the non-root server
+   user cannot read a file in the image.
 3. It saves the image and reads its OCI manifest digest
    (`scripts/image-digest.sh`). Docker on the VM uses the containerd image
    store, so this digest is the image ID after `docker load`.
