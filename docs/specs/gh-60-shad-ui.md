@@ -6,9 +6,11 @@ Milestones: `Desktop app v1` and `Mobile app v1`. Releases:
 
 All facts were read on 2026-12-14.
 
-Status: the desktop part is released as
+Status: done. The desktop part is released as
 [desktop-v0.2.0](https://github.com/NakamaDevs/atode/releases/tag/desktop-v0.2.0)
-(GH60-AC1 to AC11). The mobile part (GH60-AC12 to AC17) is in work.
+(GH60-AC1 to AC11), and the mobile part as
+[mobile-v0.4.0](https://github.com/NakamaDevs/atode/releases/tag/mobile-v0.4.0)
+(GH60-AC12 to AC17).
 
 ## Goal
 
