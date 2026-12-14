@@ -1,0 +1,38 @@
+Atode mobile iOS E2E, 2026-12-14 10:03:04Z, run 18a1ca
+Commit: d328eb4
+Xcode: Xcode 27.2 Build version 27B52
+Device: iPhone 18 Pro, iOS 27.2 (0AE8F534-031B-432A-933E-774B284A1C79)
+Booting the simulator headless (simctl boot, no Simulator window) ...
+Building the simulator zip (mise run mobile:package:ios) ...
+  ok: atode-mobile-0.2.0-ios-simulator.zip exists
+GH19-AC7: the integration test on the simulator
+  ok: integration_test/ios_inbox_test.dart passed
+GH19-AC1: the zipped app installs with no team
+  ok: the extension binary links no Flutter framework
+  ok: simctl lists the group.com.nakamadevs.atode container
+GH19-AC2: share a page from Safari
+  screenshot: build/evidence/mobile-ios/ios-1-share-sheet.png
+  the Atode item is at 80%,75%
+  ok: the extension showed "Saved to Atode" and closed
+  ok: the extension wrote one inbox file
+  inbox file 43B65FA7-2B48-49D9-B0CB-A26DF397CE89.json: {"at": "2026-12-14T10:06:00Z", "subject": "Synthetic iOS share 18a1ca one", "text": null, "url": "http://127.0.0.1:52178/ios-first-18a1ca.html", "v": 1}
+  ok: the file has v 1
+  ok: the file has the page URL
+  ok: the file has the page title
+  screenshot: build/evidence/mobile-ios/ios-2-after-share.png
+GH19-AC3, GH19-AC4: a cold start saves the file and rejects a bad one
+  ok: the app shows "Saved" and "Synthetic iOS share 18a1ca one"
+  ok: the inbox file is gone
+  ok: the bad file is in rejected/
+  screenshot: build/evidence/mobile-ios/ios-3-app-saved.png
+GH19-AC5: a share while the app is in the background is saved on resume
+  screenshot: build/evidence/mobile-ios/ios-4-second-share-sheet.png
+  the Atode item is at 80%,75%
+  ok: the extension showed "Saved to Atode" and closed
+  ok: the extension wrote one more inbox file
+  ok: the app resumed in the same process (67630)
+  ok: the app shows both pages
+  ok: the second inbox file is gone
+  screenshot: build/evidence/mobile-ios/ios-5-app-resumed.png
+PASS: all iOS checks passed.
+Shut down the simulator that this run booted.
