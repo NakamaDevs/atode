@@ -4,7 +4,9 @@ Atode (後で, "later") is a read-later app. It replaces Pocket and GoodLinks.
 You capture a link, and you read it later on any device.
 
 > **Work in progress.** Atode is an early draft. The rule is "make it work,
-> then make it look good". The screens below work, and they are plain.
+> then make it look good". The screens below show the first version of the
+> look: one theme for the extension, the web app, the admin site, the
+> desktop app, and the mobile app.
 
 ## Screenshots
 

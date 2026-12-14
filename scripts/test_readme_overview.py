@@ -213,10 +213,39 @@ class ScreenshotsBlockTest(RepositoryCopy):
     def test_gh46_ac17_each_shown_image_is_in_the_gallery(self) -> None:
         for file, component, _ in overview.SHOWN:
             self.assertTrue((ROOT / overview.GALLERY / file).is_file(), file)
-            self.assertIn(component, ("Chrome extension", "Web app"))
+            self.assertIn(component, overview.COMPONENTS)
         (self.root / overview.GALLERY / overview.SHOWN[0][0]).unlink()
         with self.assertRaises(overview.OverviewError):
             self.render()
+
+
+    def test_gh66_ac5_the_block_names_the_six_versions(self) -> None:
+        for name in overview.COMPONENTS:
+            self.edit(f"{overview.GALLERY}/README.md", f"- {name} ", f"- {name} 9.9.9-test-")
+        block = overview.screenshots_block(self.root)
+        self.assertEqual(
+            overview.COMPONENTS,
+            ("Chrome extension", "Web app", "Admin app", "Server", "Desktop app", "Mobile app"),
+        )
+        intro = block.split("\n\n", 1)[0].replace("\n", " ")
+        for name in overview.COMPONENTS:
+            self.assertRegex(intro, rf"(?i)\b{name} 9\.9\.9-test-")
+
+    def test_gh66_ac5_a_gallery_page_without_a_version_is_an_error(self) -> None:
+        for name in ("Desktop app", "Mobile app", "Admin app"):
+            with self.subTest(name=name):
+                page = self.root / overview.GALLERY / "README.md"
+                before = page.read_text(encoding="utf-8")
+                page.write_text(before.replace(f"- {name} ", f"- Not {name} "), encoding="utf-8")
+                with self.assertRaises(overview.OverviewError):
+                    overview.screenshots_block(self.root)
+                page.write_text(before, encoding="utf-8")
+
+    def test_gh66_ac6_the_readme_shows_each_surface_and_a_dark_image(self) -> None:
+        shown = {component for _, component, _ in overview.SHOWN}
+        self.assertEqual(shown, {"Chrome extension", "Web app", "Admin app", "Desktop app", "Mobile app"})
+        self.assertTrue(any(file.endswith("-dark.png") for file, _, _ in overview.SHOWN))
+        self.assertNotIn("they are plain", (ROOT / "README.md").read_text(encoding="utf-8"))
 
 
 class ReadmeTest(RepositoryCopy):

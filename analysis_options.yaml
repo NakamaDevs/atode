@@ -5,9 +5,12 @@
 # and verify has no Flutter (GH30-AC2, V2-AC4). `mise run desktop:check`
 # and `mise run mobile:check` analyze them with Flutter.
 # packages/atode_theme is their Flutter theme package (#60), and
-# scripts/theme-check.sh analyzes it.
+# scripts/theme-check.sh analyzes it. e2e/capture/flutter holds the gallery
+# tests of the two apps (#66). They are Flutter tests, and they run with the
+# packages of each app in `mise run screenshots`.
 analyzer:
   exclude:
     - apps/desktop/**
     - apps/mobile/**
     - packages/atode_theme/**
+    - e2e/capture/flutter/**

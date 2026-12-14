@@ -3,18 +3,25 @@
 /// `test/screenshots_test.dart` fails when the files and the list differ.
 library;
 
-/// A UI surface and the width of its images in CSS pixels.
+/// A UI surface and the width of its images in CSS pixels, or in logical
+/// pixels for a Flutter app.
 enum Surface {
   popup('Chrome extension: popup', 360),
   options('Chrome extension: options page', 800),
   web('Web app', 1000),
   admin('Admin site', 1000),
-  signIn('Sign-in page of a client', 600);
+  signIn('Sign-in page of a client', 600),
+  desktop('Desktop app (macOS)', 1200, flutter: 'desktop'),
+  mobile('Mobile app (iOS and Android)', 390, flutter: 'mobile');
 
-  const Surface(this.title, this.width);
+  const Surface(this.title, this.width, {this.flutter});
 
   final String title;
   final int width;
+
+  /// For a surface of a Flutter app, the folder of the app in `apps/`.
+  /// A widget test draws its images (GH-66). Null for a browser surface.
+  final String? flutter;
 }
 
 /// The device scale factor of every image.
@@ -150,6 +157,102 @@ const shots = [
     Surface.signIn,
     'The sign-in page of a client, in the dark color scheme',
   ),
+  Shot(
+    'desktop-sign-in-light.png',
+    Surface.desktop,
+    'The desktop app before sign-in',
+  ),
+  Shot(
+    'desktop-sign-in-dark.png',
+    Surface.desktop,
+    'The desktop app before sign-in, in the dark color scheme',
+  ),
+  Shot(
+    'desktop-links-light.png',
+    Surface.desktop,
+    'The desktop app with saved links, after a good sync',
+  ),
+  Shot(
+    'desktop-links-dark.png',
+    Surface.desktop,
+    'The desktop app with saved links, in the dark color scheme',
+  ),
+  Shot(
+    'desktop-details-light.png',
+    Surface.desktop,
+    'The desktop app with a search and the details of a link',
+  ),
+  Shot(
+    'desktop-details-dark.png',
+    Surface.desktop,
+    'The desktop app with a search and the details of a link, in the dark '
+        'color scheme',
+  ),
+  Shot(
+    'desktop-save-light.png',
+    Surface.desktop,
+    'The dialog of the desktop app that saves a link',
+  ),
+  Shot(
+    'desktop-save-dark.png',
+    Surface.desktop,
+    'The dialog of the desktop app that saves a link, in the dark color '
+        'scheme',
+  ),
+  Shot(
+    'desktop-settings-light.png',
+    Surface.desktop,
+    'The settings of the desktop app, with the local MCP server',
+    // The set-up line names the path of the binary in the app bundle.
+    allowedHosts: {'atode.app'},
+  ),
+  Shot(
+    'desktop-settings-dark.png',
+    Surface.desktop,
+    'The settings of the desktop app, in the dark color scheme',
+    allowedHosts: {'atode.app'},
+  ),
+  Shot(
+    'mobile-empty-light.png',
+    Surface.mobile,
+    'The mobile app before the first share',
+  ),
+  Shot(
+    'mobile-empty-dark.png',
+    Surface.mobile,
+    'The mobile app before the first share, in the dark color scheme',
+  ),
+  Shot(
+    'mobile-links-light.png',
+    Surface.mobile,
+    'The mobile app with saved links, after a share and a good sync',
+  ),
+  Shot(
+    'mobile-links-dark.png',
+    Surface.mobile,
+    'The mobile app with saved links, in the dark color scheme',
+  ),
+  Shot(
+    'mobile-sync-light.png',
+    Surface.mobile,
+    'The sync screen of the mobile app before setup',
+  ),
+  Shot(
+    'mobile-sync-dark.png',
+    Surface.mobile,
+    'The sync screen of the mobile app before setup, in the dark color scheme',
+  ),
+  Shot(
+    'mobile-sync-connected-light.png',
+    Surface.mobile,
+    'The sync screen of the mobile app after a good connection',
+  ),
+  Shot(
+    'mobile-sync-connected-dark.png',
+    Surface.mobile,
+    'The sync screen of the mobile app after a good connection, in the dark '
+        'color scheme',
+  ),
 ];
 
 /// The entry for [file]. Throws [ArgumentError] for a file that is not in
@@ -191,6 +294,14 @@ placeholder, and the extension ID on the sign-in page becomes
 `<extension id>`. `visible-text.txt` records the text of each image, and
 `mise run verify` scans it.
 
+Headless Chrome makes the images of the extension, the web app, the admin
+site, and the sign-in page. Widget tests of the Flutter apps draw the
+images of the desktop app and the mobile app from the code of the apps
+(`e2e/capture/flutter/`). Those images have no window frame, no status
+bar, and no keyboard. The mobile app has the same screens on iOS and on
+Android, so it has one set of images. Its server in these tests is not
+real: `https://atode.example/` or `https://atode.example.com/`.
+
 $_madeFromStart
 $madeFrom
 $_madeFromEnd
@@ -200,7 +311,10 @@ pages follow the color scheme of the system, so the main states have a light
 and a dark image.
 ''');
   for (final surface in Surface.values) {
-    out.write('\n## ${surface.title}\n\nWidth: ${surface.width} CSS pixels.\n');
+    final unit = surface.flutter == null ? 'CSS' : 'logical';
+    out.write(
+      '\n## ${surface.title}\n\nWidth: ${surface.width} $unit pixels.\n',
+    );
     for (final shot in shots.where((shot) => shot.surface == surface)) {
       out.write('\n### `${shot.file}`\n\n![${shot.shows}](${shot.file})\n');
       out.write('\n${shot.shows}.\n');

@@ -16,7 +16,7 @@ const _recordedToken = 'atode_<placeholder>';
 /// The server URL that the options images show in place of the local one.
 const placeholderServerUrl = 'https://atode.example.com/';
 
-/// The domains that RFC 2606 reserves for examples.
+/// The second-level domains that RFC 2606 reserves for examples.
 const _placeholderDomains = ['example.com', 'example.org', 'example.net'];
 
 final _token = RegExp(r'atode_[A-Za-z0-9_-]{8,}', caseSensitive: false);
@@ -43,9 +43,12 @@ final _urlHost = RegExp(
 final _dotted = RegExp(r'[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+', unicode: true);
 final _letter = RegExp(r'\p{L}', unicode: true);
 
-bool _isPlaceholderHost(String host) => _placeholderDomains.any(
-  (domain) => host == domain || host.endsWith('.$domain'),
-);
+/// RFC 2606 also reserves the top-level domain `.example` (GH66-AC4).
+bool _isPlaceholderHost(String host) =>
+    host.endsWith('.example') ||
+    _placeholderDomains.any(
+      (domain) => host == domain || host.endsWith('.$domain'),
+    );
 
 /// What [text] holds that a gallery image must not show (GH46-AC4): a host
 /// that is not a placeholder and not in [allowedHosts], a URL with such a

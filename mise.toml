@@ -197,7 +197,7 @@ description = "Build the extension and run the local E2E checks (not in verify o
 run = "scripts/e2e.sh"
 
 [tasks.screenshots]
-description = "Make the screenshot gallery in docs/screenshots/ again from synthetic data (not in verify or CI; #46)"
+description = "Make the screenshot gallery in docs/screenshots/ again from synthetic data, for the browser surfaces and the two Flutter apps; needs a checkout with no local changes (not in verify or CI; #46, #66)"
 run = "scripts/screenshots.sh"
 
 [tasks."readme:overview"]

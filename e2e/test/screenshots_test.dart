@@ -79,6 +79,8 @@ void main() {
     expect(Surface.web.width, 1000);
     expect(Surface.admin.width, 1000);
     expect(Surface.signIn.width, 600);
+    expect(Surface.desktop.width, 1200);
+    expect(Surface.mobile.width, 390);
     expect(scale, 2);
   });
 
@@ -216,6 +218,67 @@ void main() {
     final text = 'Token\n$placeholderToken\nDone';
     expect(forRecording(text), 'Token\natode_<placeholder>\nDone');
     expect(fromRecorded(forRecording(text)), text);
+  });
+
+  test('GH66-AC1: the desktop and mobile surfaces have images', () {
+    for (final surface in [Surface.desktop, Surface.mobile]) {
+      final files = [
+        for (final shot in shots)
+          if (shot.surface == surface) shot.file,
+      ];
+      expect(files, isNotEmpty, reason: surface.title);
+      expect(files.where((f) => f.endsWith('-light.png')), isNotEmpty);
+      expect(files.where((f) => f.endsWith('-dark.png')), isNotEmpty);
+    }
+  });
+
+  test('GH66-AC2: each surface has a light and a dark image', () {
+    for (final surface in Surface.values) {
+      final files = [
+        for (final shot in shots)
+          if (shot.surface == surface) shot.file,
+      ];
+      expect(
+        files.where((f) => f.endsWith('-dark.png')),
+        isNotEmpty,
+        reason: surface.title,
+      );
+      expect(
+        files.where((f) => !f.endsWith('-dark.png')),
+        isNotEmpty,
+        reason: surface.title,
+      );
+    }
+  });
+
+  test('GH66-AC4: a host under .example is a placeholder', () {
+    expect(privateText('https://atode.example/ and atode.example'), isEmpty);
+    expect(privateText('docs.atode.example'), isEmpty);
+    expect(privateText('notexample'), isEmpty);
+    expect(privateText('atode.notexample'), hasLength(1));
+    expect(privateText('atode.example.io'), hasLength(1));
+    expect(privateText('https://example.evil.io/'), isNotEmpty);
+  });
+
+  test('GH66-AC6: the README shows each surface, and a dark image', () {
+    final readme = File(p.join(root, 'README.md')).readAsStringSync();
+    final shown = RegExp(r'\]\(docs/screenshots/([a-z0-9-]+\.png)\)')
+        .allMatches(readme)
+        .map((m) => m.group(1)!)
+        .toList();
+    final surfaces = {for (final file in shown) shotFor(file).surface};
+    expect(
+      surfaces,
+      containsAll([
+        Surface.popup,
+        Surface.web,
+        Surface.admin,
+        Surface.desktop,
+        Surface.mobile,
+      ]),
+    );
+    expect(shown.where((f) => f.endsWith('-dark.png')), isNotEmpty);
+    expect(readme, isNot(contains('they are plain')));
   });
 
   test('GH46-AC7: the README shows the gallery', () {

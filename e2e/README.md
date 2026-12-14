@@ -120,12 +120,20 @@ macOS Keychain. The last test fails when an output or the server log holds
 a token.
 
 `mise run screenshots` makes the screenshot gallery in `docs/screenshots/`
-(#46). It runs `capture/screenshots_test.dart`, which is not a check: it
-drives the extension and the web app through each state of
+(#46, #66). It runs `capture/screenshots_test.dart`, which is not a check: it
+drives the extension, the web app, and the admin site through each state of
 `lib/screenshot_list.dart`, against a local server with synthetic data, and
 takes an image of each. It refuses a page whose text names a host that is not
 a placeholder, a token, or an IP address. It never uses a deployed server.
 Read each image before you commit it.
+
+The desktop app and the mobile app are Flutter apps. The two tests in
+`capture/flutter/` draw their screens to PNG files with no window and no
+device, and they write the text of each screen. They are not part of this
+package: the script runs each of them with `flutter test` in the folder of
+its app. The capture then checks their text in the same way. The script
+stops when the checkout has local changes, because the gallery page names
+the commit of its images.
 
 `mise run acceptance:sentry-local` (#36) runs `acceptance/sentry_local_test.dart`.
 It is not a scenario, so `mise run e2e` does not run it. It starts the pinned

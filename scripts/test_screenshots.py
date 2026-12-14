@@ -65,6 +65,27 @@ class ScreenshotsTaskTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("never uses a deployed server", result.stderr)
 
+    def test_gh66_ac7_the_script_refuses_a_checkout_with_local_changes(self) -> None:
+        # A copy of the script in a new repository with one untracked file.
+        # No mise and no dart on PATH: a script that went past the check
+        # would fail with another status and message.
+        home = self.enterContext(tempfile.TemporaryDirectory())
+        repo = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env |= {"PATH": "/usr/bin:/bin", "HOME": home}
+        env.pop("ATODE_E2E_SERVER_URL", None)
+        env.pop("ATODE_SCREENSHOTS_DIRTY", None)
+        identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"]
+        (repo / "scripts").mkdir()
+        script = repo / "scripts" / "screenshots.sh"
+        script.write_bytes((ROOT / "scripts" / "screenshots.sh").read_bytes())
+        for command in (["init", "-q"], ["add", "-A"], [*identity, "commit", "-q", "--no-verify", "-m", "start"]):
+            subprocess.run(["git", *command], env=env, cwd=repo, check=True, capture_output=True, timeout=30)
+        (repo / "new-file.txt").write_text("a local change\n", encoding="utf-8")
+        result = subprocess.run(["sh", str(script)], env=env, cwd=repo, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertIn("local changes", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

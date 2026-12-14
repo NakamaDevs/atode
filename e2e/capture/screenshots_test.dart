@@ -563,6 +563,36 @@ void main() {
     );
     await signInPage.close();
 
+    // --- The Flutter apps (GH-66) ------------------------------------------
+
+    // scripts/screenshots.sh ran the widget tests of e2e/capture/flutter
+    // first. Each of them wrote an image and its text.
+    final flutterShots = Platform.environment['ATODE_FLUTTER_SHOTS'];
+    if (flutterShots == null) {
+      fail('ATODE_FLUTTER_SHOTS is not set. Run `mise run screenshots`.');
+    }
+    for (final shot in shots.where((shot) => shot.surface.flutter != null)) {
+      final image = File(p.join(flutterShots, shot.file));
+      final record = File(p.setExtension(image.path, '.txt'));
+      if (!image.existsSync() || !record.existsSync()) {
+        fail('The Flutter capture did not write ${shot.file} and its text.');
+      }
+      final text = record.readAsStringSync().trim();
+      final findings = privateText(text, allowedHosts: shot.allowedHosts);
+      if (findings.isNotEmpty) {
+        fail('${shot.file} would show ${findings.join(', ')}. Not taken.');
+      }
+      expect(text, isNotEmpty, reason: shot.file);
+      final bytes = image.readAsBytesSync();
+      expect(
+        pngSize(bytes).width,
+        shot.surface.width * scale,
+        reason: shot.file,
+      );
+      File(p.join(work.path, shot.file)).writeAsBytesSync(bytes);
+      texts[shot.file] = forRecording(text);
+    }
+
     // --- Write the gallery --------------------------------------------------
 
     expect(texts.keys.toSet(), {for (final shot in shots) shot.file});
@@ -579,7 +609,10 @@ void main() {
       '- Web app ${version('apps/web/pubspec.yaml')}',
       '- Admin app ${version('apps/admin/pubspec.yaml')}',
       '- Server ${version('packages/atode_server/pubspec.yaml')}',
+      '- Desktop app ${version('apps/desktop/pubspec.yaml')}',
+      '- Mobile app ${version('apps/mobile/pubspec.yaml')}',
       '- $chromeVersion',
+      '- Flutter ${Platform.environment['ATODE_FLUTTER_VERSION'] ?? 'unknown'}',
     ].join('\n');
 
     gallery.createSync(recursive: true);

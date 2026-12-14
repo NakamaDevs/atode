@@ -314,24 +314,32 @@ def stack_block(root: Path) -> str:
 
 # --- the screenshots block --------------------------------------------------
 
+# The components that the "Made from" block of the gallery page names.
+COMPONENTS = ("Chrome extension", "Web app", "Admin app", "Server", "Desktop app", "Mobile app")
+
 # The images that the README shows: the file and the component that the
-# caption names.
+# caption names. Each surface is here (GH66-AC6), and three of them have a
+# light and a dark image.
 SHOWN = [
     ("extension-popup-links.png", "Chrome extension", "The popup of the Chrome extension, with saved links"),
-    ("extension-options-connected.png", "Chrome extension", "The options page of the Chrome extension, connected to a server"),
+    ("extension-popup-links-dark.png", "Chrome extension", "The popup of the Chrome extension, in the dark color scheme"),
     ("web-signed-in-light.png", "Web app", "The web app, with the devices and the saved links of an account"),
-    ("web-add-device-dark.png", "Web app", "The web app in the dark color scheme, with the token of a new device (a placeholder)"),
+    ("admin-accounts-dark.png", "Admin app", "The admin site in the dark color scheme, with synthetic accounts"),
+    ("desktop-details-light.png", "Desktop app", "The desktop app on macOS, with a search and the details of a link"),
+    ("desktop-links-dark.png", "Desktop app", "The desktop app in the dark color scheme, with saved links"),
+    ("mobile-links-light.png", "Mobile app", "The mobile app for iOS and Android, with saved links"),
+    ("mobile-sync-connected-dark.png", "Mobile app", "The sync screen of the mobile app, in the dark color scheme"),
 ]
 
 
 def gallery_versions(root: Path) -> dict[str, str]:
-    """GH46-AC17. The versions in the "Made from" block of the gallery page."""
+    """GH46-AC17, GH66-AC5. The versions in the "Made from" block of the gallery page."""
     page = root / GALLERY / "README.md"
     if not page.is_file():
         raise OverviewError(f"{GALLERY}/README.md does not exist. Run `mise run screenshots`.")
     text = page.read_text(encoding="utf-8")
     versions = {}
-    for name in ("Chrome extension", "Web app", "Server"):
+    for name in COMPONENTS:
         match = re.search(rf"^- {name} (\S+)$", text, re.MULTILINE)
         if not match:
             raise OverviewError(f"{GALLERY}/README.md does not name the version of: {name}.")
@@ -342,10 +350,14 @@ def gallery_versions(root: Path) -> dict[str, str]:
 def screenshots_block(root: Path) -> str:
     versions = gallery_versions(root)
     out = [
-        f"These images show the Chrome extension {versions['Chrome extension']} and the web app",
-        f"{versions['Web app']}, with the server {versions['Server']}. A script makes them from synthetic data:",
-        "the account, the links, and the token are not real.",
-        f"[The gallery]({GALLERY}/README.md) has every screen and state.",
+        f"These images show the Chrome extension {versions['Chrome extension']}, the web app {versions['Web app']}, the",
+        f"admin app {versions['Admin app']}, the desktop app {versions['Desktop app']}, and the mobile app {versions['Mobile app']},",
+        f"with the server {versions['Server']}. A script makes them from synthetic data: the",
+        "accounts, the links, and the tokens are not real. Headless Chrome makes",
+        "the browser images. Widget tests draw the desktop and mobile images from",
+        "the code of the apps, so they have no window frame and no status bar.",
+        f"[The gallery]({GALLERY}/README.md) has every screen and state, in the",
+        "light and the dark color scheme.",
     ]
     for file, component, caption in SHOWN:
         if not (root / GALLERY / file).is_file():
