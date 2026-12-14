@@ -1,7 +1,7 @@
-# The Atode server image (M7, issue #9). scripts/deploy.sh compiles the
-# server for linux/amd64 into build/server/ first, so this file only copies
-# files: no RUN step, no emulation on an Apple Silicon Mac. The build context
-# is build/server/, which scripts/deploy.sh fills.
+# The Atode server image (M7, issue #9). scripts/server-image.sh builds the
+# server bundle for linux/amd64 first, so this file only copies files: no
+# RUN step. The build context is build/server/context/, which
+# scripts/server-image.sh fills.
 #
 # cgr.dev/chainguard/glibc-dynamic (the plain variant, 5 layers), built
 # 2026-11-28T21:34:00Z, outside the 7-day supply-chain quarantine.
@@ -16,10 +16,14 @@ WORKDIR /app
 # directories it creates, and a 0644 config/ cannot be entered by the
 # non-root user. The other files keep the modes of the build context, and
 # scripts/server-image.sh checks the result.
-COPY --chown=0:0 --chmod=0755 atode_server /app/atode_server
+#
+# The server is a `dart build cli` bundle (#63): bin/main, and the native
+# libraries in lib/. The executable finds lib/ next to bin/, and it must
+# keep the name `main`. lib/ also holds the protocol file.
+COPY --chown=0:0 --chmod=0755 bin/main /app/bin/main
+COPY --chown=0:0 lib /app/lib
 COPY --chown=0:0 config/production.yaml /app/config/production.yaml
 COPY --chown=0:0 migrations /app/migrations
-COPY --chown=0:0 lib/src/generated/protocol.yaml /app/lib/src/generated/protocol.yaml
 # The built web app (M10). The server serves it from ATODE_WEB_DIR, which
 # defaults to web/ in the working directory.
 COPY --chown=0:0 web /app/web
@@ -29,4 +33,4 @@ COPY --chown=0:0 admin /app/admin
 
 USER 65532:65532
 EXPOSE 8080 8090
-ENTRYPOINT ["/app/atode_server", "--mode", "production", "--apply-migrations"]
+ENTRYPOINT ["/app/bin/main", "--mode", "production", "--apply-migrations"]

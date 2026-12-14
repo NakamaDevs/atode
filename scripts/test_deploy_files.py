@@ -66,14 +66,24 @@ class DockerfileTest(unittest.TestCase):
 
     def test_M7_AC1_the_image_build_targets_linux_amd64(self) -> None:
         script = (ROOT / "scripts" / "server-image.sh").read_text(encoding="utf-8")
-        self.assertIn("--target-os linux --target-arch x64", script)
+        # `dart build cli` builds for the platform it runs on (#63), so the
+        # bundle is built in a linux/amd64 container of a pinned Dart image.
+        self.assertIn("docker run --rm --platform linux/amd64", script)
+        self.assertIn("dart build cli --target bin/main.dart", script)
+        self.assertIn("dart pub get --enforce-lockfile", script)
+        self.assertRegex(script, r"dart_image=dart@sha256:[0-9a-f]{64}\n")
+        self.assertNotIn("dart compile exe", script)
         self.assertIn("docker build --platform linux/amd64 --file deploy/Dockerfile", script)
 
     def test_M7_AC1_copies_the_binary_config_migrations_and_protocol(self) -> None:
         copies = [args for instruction, args in dockerfile_instructions() if instruction == "COPY"]
         joined = "\n".join(copies)
-        for needed in ("atode_server", "config/production.yaml", "migrations", "lib/src/generated/protocol.yaml"):
+        for needed in ("bin/main /app/bin/main", "lib /app/lib", "config/production.yaml", "migrations"):
             self.assertIn(needed, joined)
+        # lib/ holds the native libraries of the bundle and the protocol file.
+        script = (ROOT / "scripts" / "server-image.sh").read_text(encoding="utf-8")
+        self.assertIn('"$context/lib/src/generated/protocol.yaml"', script)
+        self.assertIn("*app/lib/libdartaotmain.so*", script)
         self.assertNotIn("passwords.yaml", joined)
 
     def test_M7_AC1_only_the_binary_copy_sets_a_mode(self) -> None:
@@ -83,7 +93,7 @@ class DockerfileTest(unittest.TestCase):
         copies = [args for instruction, args in dockerfile_instructions() if instruction == "COPY"]
         with_mode = [args for args in copies if "--chmod" in args]
         self.assertEqual(len(with_mode), 1, with_mode)
-        self.assertIn("/app/atode_server", with_mode[0])
+        self.assertIn("/app/bin/main", with_mode[0])
 
     def test_M7_AC1_the_build_checks_that_app_directories_can_be_entered(self) -> None:
         script = (ROOT / "scripts" / "server-image.sh").read_text(encoding="utf-8")
@@ -115,7 +125,7 @@ class DockerfileTest(unittest.TestCase):
         self.assertEqual(len(entrypoints), 1)
         self.assertEqual(
             json.loads(entrypoints[0]),
-            ["/app/atode_server", "--mode", "production", "--apply-migrations"],
+            ["/app/bin/main", "--mode", "production", "--apply-migrations"],
         )
 
 
