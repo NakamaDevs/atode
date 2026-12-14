@@ -3,6 +3,17 @@
     "dart": {
       "command": "mise",
       "args": ["exec", "--", "dart", "mcp-server"]
+    },
+    "serverpod": {
+      "command": "mise",
+      "args": [
+        "exec",
+        "--",
+        "scripts/serverpod.sh",
+        "mcp-server",
+        "--server-dir",
+        "packages/atode_server"
+      ]
     }
   }
 }

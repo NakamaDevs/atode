@@ -268,17 +268,23 @@ release does not change the result.
 ## MCP servers for agents
 
 This section is not about the Atode MCP server for users: see
-[mcp.md](mcp.md) for that one. The repository gives Claude Code and Codex one MCP server for development:
-the Dart MCP server of the Dart SDK (`dart mcp-server`).
+[mcp.md](mcp.md) for that one. The repository gives Claude Code and Codex
+two MCP servers for development:
+
+| Server | Command | What it is |
+| --- | --- | --- |
+| `dart` | `mise exec -- dart mcp-server` | The Dart MCP server of the Dart SDK that `mise.toml` pins |
+| `serverpod` | `mise exec -- scripts/serverpod.sh mcp-server --server-dir packages/atode_server` | The MCP server of the pinned Serverpod CLI (#63) |
 
 | File | Agent |
 | --- | --- |
 | `.mcp.json` | Claude Code |
 | `.codex/config.toml` | Codex. It reads the file only in a trusted project. |
 
-Each file starts the server with `mise exec -- dart mcp-server`, so the
-server comes from the Dart SDK that `mise.toml` pins. Run `mise install`
-first.
+Run `mise install` first. Start the agent in the repository root: the
+`serverpod` entry has a relative path.
+
+### The `dart` server
 
 The server lets an agent do these things without a shell command:
 
@@ -293,7 +299,41 @@ The server starts no program by itself. A `pub` tool call changes
 `pubspec.yaml` or `pubspec.lock` as the same shell command does. The rules
 for a new package version stay the same.
 
-To turn the server off for you only:
+### The `serverpod` server
+
+The server is a bridge to one running Serverpod development session of
+this worktree. Its tools read the server log and the runner log, hot reload
+and hot restart the server, and create and apply migrations. Three tools
+are for a Flutter app, and the server project has none.
+
+The tools work only while a session runs. Start and stop one in
+`packages/atode_server`:
+
+```sh
+mise exec -- ../../scripts/serverpod.sh runner start --no-flutter --no-docker -- --apply-migrations
+mise exec -- ../../scripts/serverpod.sh runner status
+mise exec -- ../../scripts/serverpod.sh runner stop
+```
+
+The session runs `bin/main.dart` in development mode with the database and
+the ports of `config/development.yaml`. Start the database first with
+`mise run server:db:up`. A session is not the stack of `mise run dev`: it
+has no web build, no admin build, and no stub GitHub. To use a different
+database or different ports, set `SERVERPOD_DATABASE_NAME`,
+`SERVERPOD_API_SERVER_PORT`, and `SERVERPOD_WEB_SERVER_PORT` before the
+start. A `create_migration` tool call writes files in
+`packages/atode_server/migrations`, and `apply_migrations` changes the
+database of the session. Never point a session at a database with real
+data.
+
+`scripts/serverpod.sh` runs the CLI from the lockfile of
+`tools/serverpod_cli`, with `--no-analytics`. To change the CLI version,
+change `tools/serverpod_cli/pubspec.yaml`, run `dart pub get` there, and
+check each changed package against the 7-day rule.
+
+### Turn a server off
+
+To turn a server off for you only (the examples use `dart`):
 
 - Claude Code: decline the server when Claude Code asks, or run `/mcp` and
   disable `dart`. To keep it off, add `"disabledMcpjsonServers": ["dart"]`
@@ -301,7 +341,7 @@ To turn the server off for you only:
 - Codex: start Codex with `codex -c mcp_servers.dart.enabled=false`, or put
   `enabled = false` under `[mcp_servers.dart]` in `~/.codex/config.toml`.
 
-To turn it off for all agents, remove the `dart` entry from the two files.
+To turn it off for all agents, remove its entry from the two files.
 
 ## Problems
 
