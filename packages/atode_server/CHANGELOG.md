@@ -10,6 +10,15 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- Each link has `customAttributes`, a `jsonb` object of namespaces for data
+  that has no own column, and an `attributesChangedAt` clock (#41). The
+  migration `20261214205842728-custom-attributes` adds both columns and a
+  GIN index (`jsonb_path_ops`) to `link`. `save`, `update`, `list`, and
+  `changes` carry the field. The new call `link.putAttributes` replaces one
+  namespace of stored links and never changes their other fields. Serverpod
+  logs one expected warning on start, `Missing Column "customAttributes"`,
+  because the column is not in the model.
+
 ## [0.12.0] - 2026-12-14
 
 - The shared client package can now send its server calls through an HTTP
@@ -19,14 +28,6 @@ under the new version. See `docs/releasing.md`.
   `20261214102304395-upgrade-4-0`, adds columns, tables, and indexes to the
   tables of Serverpod itself (file storage, future calls, and logs). It
   changes no Atode table.
-- Each link has `customAttributes`, a `jsonb` object of namespaces for data
-  that has no own column, and an `attributesChangedAt` clock (#41). The
-  migration `20261214205842728-custom-attributes` adds both columns and a
-  GIN index (`jsonb_path_ops`) to `link`. `save`, `update`, `list`, and
-  `changes` carry the field. The new call `link.putAttributes` replaces one
-  namespace of stored links and never changes their other fields. Serverpod
-  logs one expected warning on start, `Missing Column "customAttributes"`,
-  because the column is not in the model.
 
 ## [0.11.0] - 2026-12-14
 
