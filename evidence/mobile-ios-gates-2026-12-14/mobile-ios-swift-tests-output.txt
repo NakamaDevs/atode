@@ -1,0 +1,12 @@
+Atode mobile iOS Swift tests, 2026-12-14 15:09:49Z
+Commit: 5310739
+Xcode: Xcode 27.2 Build version 27B52 
+Device: Atode gates iPhone 18 Pro, iOS 27.2 (E393864D-0984-4F19-B3C1-CF4CBBBB2700)
+✔ Test "GH19 decision 7: the app data is in Application Support" passed after 0.001 seconds.
+✔ Test "GH19-AC7: the inbox is the inbox folder of the App Group" passed after 0.001 seconds.
+✔ Test "GH19 decision 7: the Share Extension cannot read the app data" passed after 0.001 seconds.
+✔ Test "GH19 decision 6: iOS has no pending share" passed after 0.001 seconds.
+✔ Suite AtodeHostTests passed after 0.002 seconds.
+✔ Test run with 4 tests in 1 suite passed after 0.005 seconds.
+** TEST SUCCEEDED **
+PASS: the Swift tests passed.
