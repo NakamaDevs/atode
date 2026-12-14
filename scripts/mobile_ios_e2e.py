@@ -37,6 +37,8 @@ ROOT = Path(__file__).resolve().parent.parent
 APP = ROOT / "apps" / "mobile"
 FLOWS = APP / "maestro"
 BUNDLE = "com.nakamadevs.atode"
+# 0.1.0 had the provisional ID; on the simulator it is a second Atode item.
+OLD_BUNDLE = "dev.nakamadevs.atode"
 GROUP = "group.com.nakamadevs.atode"
 DEVICE_NAME = os.environ.get("ATODE_IOS_DEVICE", "iPhone 18 Pro")
 RUNTIME = os.environ.get("ATODE_IOS_RUNTIME", "iOS 27.2")
@@ -208,6 +210,7 @@ def share_from_safari(device: str, url: str, title: str, shot: str) -> None:
     point = atode_point(device)
     log(f"  the Atode item is at {point}")
     maestro(device, "ios_tap_point.yaml", POINT=point)
+    check(True, 'the extension showed "Saved to Atode" and closed')
 
 
 def main() -> int:
@@ -246,6 +249,7 @@ def main() -> int:
         check(zipped.is_file(), f"{zipped.name} exists")
 
         log("GH19-AC7: the integration test on the simulator")
+        simctl("uninstall", device, OLD_BUNDLE, check_exit=False)
         simctl("uninstall", device, BUNDLE, check_exit=False)
         out = in_app(
             "flutter", "test", "integration_test/ios_inbox_test.dart", "-d", device, "--suppress-analytics"

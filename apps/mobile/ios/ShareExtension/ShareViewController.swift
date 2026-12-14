@@ -40,8 +40,11 @@ final class ShareViewController: UIViewController {
     for item in extensionContext?.inputItems as? [NSExtensionItem] ?? [] {
       subject = subject ?? (item.attributedTitle ?? item.attributedContentText)?.string
       for provider in item.attachments ?? [] {
-        if url == nil, let value = await load(provider, UTType.url) as? URL, !value.isFileURL {
-          url = value.absoluteString
+        let item = url == nil ? await load(provider, UTType.url) : nil
+        // Some apps give the URL as its data representation.
+        let link = (item as? URL) ?? (item as? Data).flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
+        if let link, !link.isFileURL {
+          url = link.absoluteString
         } else if text == nil, let value = await load(provider, UTType.plainText) as? String {
           text = value
         }
@@ -50,15 +53,23 @@ final class ShareViewController: UIViewController {
     guard url != nil || text != nil else {
       return finish("Nothing to save", saved: false)
     }
-    let record: [String: Any] = [
-      "v": 1,
-      "url": url ?? NSNull(),
-      "text": text ?? NSNull(),
-      "subject": subject ?? NSNull(),
-      "at": ISO8601DateFormatter().string(from: Date()),
-    ]
+    let at = ISO8601DateFormatter().string(from: Date())
+    func record(_ text: String?) -> Data? {
+      let fields: [String: Any] = [
+        "v": 1, "url": url ?? NSNull(), "text": text ?? NSNull(),
+        "subject": subject ?? NSNull(), "at": at,
+      ]
+      return try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
+    }
+    // The app rejects a file over 64 KiB. A long text with a URL keeps the URL.
+    let limit = 64 * 1024
+    var data = record(text)
+    if (data?.count ?? 0) > limit, url != nil { data = record(nil) }
+    guard let data, data.count <= limit else {
+      return finish("Too long to save", saved: false)
+    }
     do {
-      try write(record)
+      try write(data)
       finish("Saved to Atode", saved: true)
     } catch {
       finish("Atode could not save this", saved: false)
@@ -72,7 +83,7 @@ final class ShareViewController: UIViewController {
 
   /// Writes the record to inbox/.tmp first, then renames it into inbox/, so
   /// the app never reads a half-written file.
-  private func write(_ record: [String: Any]) throws {
+  private func write(_ data: Data) throws {
     let files = FileManager.default
     guard let group = files.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else {
       throw CocoaError(.fileNoSuchFile)
@@ -81,7 +92,6 @@ final class ShareViewController: UIViewController {
     let temporary = inbox.appendingPathComponent(".tmp", isDirectory: true)
     try files.createDirectory(at: temporary, withIntermediateDirectories: true)
     let name = "\(UUID().uuidString).json"
-    let data = try JSONSerialization.data(withJSONObject: record, options: [.sortedKeys])
     try data.write(to: temporary.appendingPathComponent(name))
     try files.moveItem(
       at: temporary.appendingPathComponent(name), to: inbox.appendingPathComponent(name))
@@ -89,7 +99,7 @@ final class ShareViewController: UIViewController {
 
   private func finish(_ message: String, saved: Bool) {
     label.text = message
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
       if saved {
         self?.extensionContext?.completeRequest(returningItems: nil)
       } else {

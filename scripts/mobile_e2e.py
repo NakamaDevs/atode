@@ -33,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = "com.nakamadevs.atode"
+OLD_PACKAGE = "dev.nakamadevs.atode"
 ACTIVITY = f"{PACKAGE}/.MainActivity"
 AVD = os.environ.get("ATODE_MOBILE_AVD", "Pixel_9_API_35")
 EVIDENCE = ROOT / "build" / "evidence"
@@ -201,6 +202,8 @@ def main() -> int:
         log()
 
         adb("uninstall", PACKAGE, check_exit=False)
+        # 0.1.0 had the provisional ID; it is a second Atode share target.
+        adb("uninstall", OLD_PACKAGE, check_exit=False)
         adb("install", "-r", str(apk))
         adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
         adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
@@ -210,7 +213,8 @@ def main() -> int:
         log("GH18-AC1 V2-AC9: a cold ACTION_SEND")
         adb("shell", "am", "force-stop", PACKAGE)
         share(f"Synthetic: cold {run_id} {base}/cold")
-        labels = wait_for("the cold share", lambda: (l := app_labels()) and "Saved" in l and l)
+        # The first start of a new install on a cold emulator can be slow.
+        labels = wait_for("the cold share", lambda: (l := app_labels()) and "Saved" in l and l, timeout=90)
         check(rows(labels) == [f"Synthetic: cold {run_id}\natode-e2e.example"], "one row, for the cold share")
         check(log_count("share: cold start") == 1, "MainActivity took the share at start once")
         screenshot("mobile-cold")
@@ -265,8 +269,11 @@ def main() -> int:
         check(adb("shell", "settings", "get", "global", "airplane_mode_on").strip() == "1",
               "the emulator is in airplane mode")
         screenshot("chrome-page-offline")
+        # By id: with an update badge the label is "Update available. More
+        # options", else "Customize and control Google Chrome".
         menu = wait_for("the Chrome menu button", lambda: next(
-            (n for n in nodes("com.android.chrome") if n.get("content-desc") == "Customize and control Google Chrome"), None))
+            (n for n in nodes("com.android.chrome")
+             if n.get("resource-id") == "com.android.chrome:id/menu_button"), None))
         tap_center(menu)
         item = wait_for("Share in the Chrome menu", lambda: next(
             (n for n in nodes("com.android.chrome") if n.get("text") == "Share…"), None))
@@ -285,6 +292,11 @@ def main() -> int:
     except (Failure, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         failed = str(error)
         log(f"FAILED: {failed}")
+        log(f"  app labels: {app_labels()}")
+        try:
+            screenshot("failure")
+        except (Failure, subprocess.SubprocessError):
+            pass
     finally:
         if server is not None:
             server.shutdown()

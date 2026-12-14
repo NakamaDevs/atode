@@ -1,8 +1,17 @@
-# Tap the Atode item of the share sheet. The share sheet is a remote view,
-# and Maestro gets wrong coordinates for its items, so the E2E finds the
-# point and passes it in (GH-19 spec, decision 9).
+# Tap the Atode item of the share sheet, then check that the extension
+# shows "Saved to Atode" and closes (GH19-AC2). The share sheet is a remote
+# view, and Maestro gets wrong coordinates for its items, so the E2E finds
+# the point and passes it in (GH-19 spec, decision 9).
 appId: com.apple.mobilesafari
 ---
 - tapOn:
     point: ${POINT}
-- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible:
+      id: atode-share-status
+      text: Saved to Atode
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible:
+      id: atode-share-status
+    timeout: 10000

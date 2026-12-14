@@ -35,10 +35,13 @@ the owner's team, which registers the App Group (#21).
 2. **The extension is one Swift file with no Flutter.** It reads the first
    URL item (`public.url`, not a file URL) and the first plain text item
    (`public.plain-text`) of the shared items. The subject is the item's
-   `attributedTitle`, else its `attributedContentText`. It writes one inbox
-   file, shows "Saved to Atode", and closes. With no URL and no text, it
-   shows "Nothing to save" and cancels. It never reads the token or the
-   store.
+   `attributedTitle`, else its `attributedContentText`. A URL that comes
+   as its data representation is read too. It writes one inbox file, shows
+   "Saved to Atode" for 1.2 seconds, and closes. With no URL and no text, it
+   shows "Nothing to save" and cancels. The app rejects a file over 64 KiB,
+   so the extension never writes one: with a URL it drops the text, and
+   with no URL it shows "Too long to save" and cancels. It never reads the
+   token or the store.
 3. **The inbox layout.** `<group>/inbox/<UUID>.json`. The extension writes
    the file to `<group>/inbox/.tmp/` first, then renames it into `inbox/`,
    so the app never reads half a file. A file that the app rejects moves to
