@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-14
+
 ### Changed
 
 - The popup and the options page have the shadcn/ui look of the Flutter apps
