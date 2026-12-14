@@ -16,6 +16,7 @@ workspace:
   - packages/atode_local
   - packages/atode_cli
   - packages/atode_mcp
+  - packages/atode_backup
   - e2e
   - apps/chrome_extension
   - apps/web

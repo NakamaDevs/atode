@@ -1,0 +1,138 @@
+import 'dart:io';
+
+import 'backup_format.dart';
+
+/// The result of [BackupFolder.write].
+sealed class BackupResult {
+  const BackupResult();
+}
+
+/// A complete and checked backup under its final name.
+final class BackupWritten extends BackupResult {
+  const BackupWritten(this.name, this.path, this.linkCount);
+
+  final String name;
+  final String path;
+  final int linkCount;
+}
+
+/// A backup that was not written. No older backup changed.
+final class BackupFailed extends BackupResult {
+  const BackupFailed(this.reason);
+
+  final String reason;
+}
+
+/// Writes one file. A test replaces it to make a write fail.
+typedef WriteFile = Future<void> Function(File file, List<int> bytes);
+
+Future<void> _writeFile(File file, List<int> bytes) =>
+    file.writeAsBytes(bytes, flush: true);
+
+/// The folder that holds the backups, for example `Atode Backups` in
+/// iCloud Drive (GH71-AC4 to GH71-AC6).
+final class BackupFolder {
+  BackupFolder(this.directory, {this.keep = 7, WriteFile? writeFile})
+    : _write = writeFile ?? _writeFile {
+    if (keep < 1) throw ArgumentError.value(keep, 'keep', 'is less than 1');
+  }
+
+  final Directory directory;
+
+  /// How many complete backups of one device stay.
+  final int keep;
+
+  final WriteFile _write;
+
+  String _path(String name) => '${directory.path}/$name';
+
+  /// Writes [content] under a temporary name that starts with a dot,
+  /// checks each file, and then renames the folder (GH71-AC4). Then it
+  /// deletes the oldest backups of the same device, so [keep] stay
+  /// (GH71-AC6). A failure deletes only the temporary folder (GH71-AC5).
+  Future<BackupResult> write(BackupContent content) async {
+    if (!directory.existsSync()) {
+      return BackupFailed('The folder ${directory.path} does not exist.');
+    }
+    final device = _device(content.name);
+    final target = Directory(_path(content.name));
+    if (target.existsSync()) {
+      return BackupFailed('A backup ${content.name} already exists.');
+    }
+    _removeTemporary(device);
+    final temporary = Directory(_path('.${content.name}.partial'));
+    try {
+      await temporary.create();
+      for (final file in content.files) {
+        await _write(File('${temporary.path}/${file.name}'), file.bytes);
+      }
+      final problems = await _check(temporary.path);
+      if (problems.isNotEmpty) {
+        throw StateError(
+          'The check after the write failed: ${problems.join('; ')}.',
+        );
+      }
+      await temporary.rename(target.path);
+    } on Object catch (error) {
+      if (temporary.existsSync()) temporary.deleteSync(recursive: true);
+      return BackupFailed(
+        'The backup ${content.name} failed: ${_reason(error)}',
+      );
+    }
+    _removeOld(device);
+    return BackupWritten(content.name, target.path, content.linkCount);
+  }
+
+  /// Checks the backup [name] in this folder (GH71-AC3).
+  Future<List<String>> check(String name) => _check(_path(name));
+
+  /// The names of the complete backups of [device], newest first.
+  List<String> backups(String device) {
+    final pattern = RegExp(
+      '^atode-backup-\\d{8}T\\d{6}Z-${RegExp.escape(device)}\$',
+    );
+    return [
+      for (final entry in directory.listSync())
+        if (entry is Directory && pattern.hasMatch(_name(entry))) _name(entry),
+    ]..sort((a, b) => b.compareTo(a));
+  }
+
+  Future<List<String>> _check(String path) async {
+    final folder = Directory(path);
+    if (!folder.existsSync()) return ['$path does not exist'];
+    return checkBackup({
+      for (final entry in folder.listSync())
+        if (entry is File) _name(entry): await entry.readAsBytes(),
+    });
+  }
+
+  void _removeOld(String device) {
+    for (final name in backups(device).skip(keep)) {
+      Directory(_path(name)).deleteSync(recursive: true);
+    }
+  }
+
+  void _removeTemporary(String device) {
+    final pattern = RegExp(
+      '^\\.atode-backup-\\d{8}T\\d{6}Z-${RegExp.escape(device)}\\.partial\$',
+    );
+    for (final entry in directory.listSync()) {
+      if (entry is Directory && pattern.hasMatch(_name(entry))) {
+        entry.deleteSync(recursive: true);
+      }
+    }
+  }
+
+  static String _device(String name) =>
+      name.replaceFirst(RegExp(r'^atode-backup-\d{8}T\d{6}Z-'), '');
+
+  static String _name(FileSystemEntity entity) =>
+      entity.uri.pathSegments.lastWhere((segment) => segment.isNotEmpty);
+
+  static String _reason(Object error) => switch (error) {
+    FileSystemException(:final message, :final osError) =>
+      osError == null ? message : '$message (${osError.message})',
+    StateError(:final message) => message,
+    _ => '$error',
+  };
+}
