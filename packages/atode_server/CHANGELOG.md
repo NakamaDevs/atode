@@ -53,6 +53,9 @@ under the new version. See `docs/releasing.md`.
   token works only on `/mcp`. A new migration adds the table
   `oauth_client` and the column `client.oauthClientId`. It changes no row.
   `ATODE_MCP=off` turns the endpoint off.
+- `mise run smoke` checks the protected resource metadata of `/mcp`, and
+  that a call to `/mcp` with no token gets 401 with the URL of that
+  metadata (#51).
 
 ## [0.12.0] - 2026-12-14
 

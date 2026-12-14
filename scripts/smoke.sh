@@ -241,6 +241,33 @@ code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
 { [ "$code" = 403 ] || refused "$code"; } && ok=yes || ok=no
 check "$ok" "an iOS passkey sign-in with a made-up answer is refused ($code)"
 
+# The remote MCP endpoint (GH51-AC25). The metadata names this server, and
+# a call with no token gets 401 with the URL of that metadata. The call
+# reaches no tool and stores nothing.
+mcp_meta="$url/.well-known/oauth-protected-resource/mcp"
+code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' "$mcp_meta" || true)
+if [ "$code" = 200 ] && grep -q "\"resource\":\"$url/mcp\"" "$work/body" &&
+  grep -q "\"authorization_servers\":\[\"$url\"\]" "$work/body"; then
+  check yes "the MCP metadata names $url/mcp as the resource ($code)"
+elif [ "$code" = 429 ]; then
+  check yes "the MCP metadata is rate limited, so it is not checked ($code)"
+else
+  check no "the MCP metadata answered $code, or names another resource"
+fi
+code=$(curl --silent --show-error --max-time 10 --output /dev/null \
+  --dump-header "$work/mcp-headers" --write-out '%{http_code}' \
+  --header 'Content-Type: application/json' --data '{}' "$url/mcp" || true)
+if [ "$code" = 401 ] &&
+  tr -d '\r' <"$work/mcp-headers" |
+  grep -qi "^www-authenticate: Bearer resource_metadata=\"$mcp_meta\""; then
+  check yes "the MCP endpoint with no token is refused and names its metadata ($code)"
+elif [ "$code" = 429 ]; then
+  check yes "the MCP endpoint is rate limited, so the refusal is not checked ($code)"
+else
+  check no "the MCP endpoint with no token answered $code, or names no metadata"
+fi
+
 # Recovery by email (GH55-AC22). The address check needs a web session. A
 # recovery request for an address of no account gets the same answer as
 # for a real one, and sends nothing. The address is in a reserved domain.

@@ -84,6 +84,15 @@ case $url in
   */oauth/authorize\?*)
     echo "curl authorize" >>"$FAKE_LOG"
     printf '' >"$out"; printf '%s' "${FAKE_AUTHORIZE:-400 }"; exit 0 ;;
+  */.well-known/oauth-protected-resource/mcp)
+    echo "curl mcp metadata" >>"$FAKE_LOG"
+    printf '%s' "${FAKE_MCP_METADATA-{\"resource\":\"https://atode.nakamadevs.com/mcp\",\"authorization_servers\":[\"https://atode.nakamadevs.com\"]\}}" >"$out"
+    printf '%s' "${FAKE_MCP_METADATA_CODE:-200}"; exit 0 ;;
+  */mcp)
+    echo "curl mcp auth=$auth" >>"$FAKE_LOG"
+    printf '' >"$out"
+    printf 'HTTP/1.1 %s\r\n%s\r\n' "${FAKE_MCP_CODE:-401}" "${FAKE_MCP_CHALLENGE-www-authenticate: Bearer resource_metadata=\"https://atode.nakamadevs.com/.well-known/oauth-protected-resource/mcp\", scope=\"links\"}" >"$headers"
+    printf '%s' "${FAKE_MCP_CODE:-401}"; exit 0 ;;
   */auth/passkey/sign-in)
     case $(cat "${data#@}") in
       *atode-ios*) echo "curl passkey app" >>"$FAKE_LOG"
@@ -392,6 +401,42 @@ class SmokeTest(unittest.TestCase):
             "PASS the sign-in metadata names https://atode.nakamadevs.com as the issuer (200)",
             "PASS authorize with an unknown client is refused with no redirect (400)",
             "PASS a passkey sign-in with a made-up answer is refused (403)",
+        ):
+            self.assertIn(line, result.stdout)
+
+    def test_GH51_AC25_the_mcp_routes_answer(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for line in (
+            "PASS the MCP metadata names https://atode.nakamadevs.com/mcp as the resource (200)",
+            "PASS the MCP endpoint with no token is refused and names its metadata (401)",
+        ):
+            self.assertIn(line, result.stdout)
+        self.assertIn("curl mcp auth=none", self.log.read_text(encoding="utf-8"))
+
+    def test_GH51_AC25_fails_when_the_metadata_names_another_resource(self) -> None:
+        result = self.smoke(
+            FAKE_MCP_METADATA='{"resource":"https://other.example/mcp","authorization_servers":["https://atode.nakamadevs.com"]}'
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL the MCP metadata answered 200, or names another resource", result.stdout)
+
+    def test_GH51_AC25_fails_when_the_endpoint_answers_with_no_token(self) -> None:
+        result = self.smoke(FAKE_MCP_CODE="200")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL the MCP endpoint with no token answered 200", result.stdout)
+
+    def test_GH51_AC25_fails_when_the_refusal_names_no_metadata(self) -> None:
+        result = self.smoke(FAKE_MCP_CHALLENGE="www-authenticate: Bearer")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL the MCP endpoint with no token answered 401", result.stdout)
+
+    def test_GH51_AC25_a_rate_limited_run_does_not_fail_the_mcp_checks(self) -> None:
+        result = self.smoke(FAKE_MCP_METADATA_CODE="429", FAKE_MCP_CODE="429", FAKE_MCP_CHALLENGE="")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for line in (
+            "PASS the MCP metadata is rate limited, so it is not checked (429)",
+            "PASS the MCP endpoint is rate limited, so the refusal is not checked (429)",
         ):
             self.assertIn(line, result.stdout)
 

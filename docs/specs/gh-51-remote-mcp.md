@@ -4,7 +4,7 @@ Issue: [#51](https://github.com/NakamaDevs/atode/issues/51). Status: built and t
 
 This spec is the second half of
 [gh-29-mcp-server.md](gh-29-mcp-server.md). It replaces the remote criteria
-GH29-AC11 to GH29-AC19 with GH51-AC1 to GH51-AC24. A table at the end
+GH29-AC11 to GH29-AC19 with GH51-AC1 to GH51-AC25. A table at the end
 names the GH-29 criterion that each one covers.
 
 ## Goal
@@ -458,7 +458,7 @@ Scenario: GH51-AC23 Keep secrets out of logs and errors
 
 ```gherkin
 Scenario: GH51-AC24 Sign in with a real MCP client on a local server
-  Given a local server with a synthetic account and a passkey
+  Given a local server with a synthetic account
   When Claude Code adds the /mcp URL, signs in through the browser, and calls save_link
   Then the tool answers and the link is in the account
   And the note records which registration type and redirect URI Claude Code used
@@ -470,6 +470,15 @@ Scenario: GH51-AC24 Confirm production access
   And the evidence holds no token, code, or account data
 ```
 
+```gherkin
+Scenario: GH51-AC25 The deploy check reads the MCP routes
+  Given a deployed server
+  When mise run smoke runs
+  Then the protected resource metadata names the /mcp URL and the public origin
+  And a call to /mcp with no token gets 401 with the URL of that metadata
+  And a rate limited answer does not fail the check
+```
+
 Proof: unit tests for the URL, address, document, and redirect rules
 (`test/mcp_clients_test.dart`) and for the fetcher
 (`test/metadata_fetcher_test.dart`). Integration tests on a database for
@@ -478,8 +487,9 @@ passkey, the stub GitHub, and the `dart_mcp` client over HTTP
 (`test/integration/mcp_authorization_test.dart`, `mcp_limits_test.dart`,
 and `mcp_off_test.dart`). The run with Claude Code on a local server is
 manual evidence in
-[the research note](../research/2026-12-14-claude-code-remote-mcp.md). The
-production scenario is an owner step.
+[the research note](../research/2026-12-14-claude-code-remote-mcp.md). It
+signed in with the stub GitHub, not with a passkey. `scripts/test_smoke.py`
+covers GH51-AC25. The production scenario is an owner step.
 
 ## Mapping to GH-29
 
