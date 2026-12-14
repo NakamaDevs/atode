@@ -1,0 +1,489 @@
+# GH-51 spec: the remote MCP endpoint with MCP authorization
+
+Issue: [#51](https://github.com/NakamaDevs/atode/issues/51). Status: spec.
+
+This spec is the second half of
+[gh-29-mcp-server.md](gh-29-mcp-server.md). It replaces the remote criteria
+GH29-AC11 to GH29-AC19 with GH51-AC1 to GH51-AC24. A table at the end
+names the GH-29 criterion that each one covers.
+
+## Goal
+
+An MCP client that cannot start a local process adds
+`https://<public origin>/mcp` and signs in through the browser. It then
+has the five link tools of `packages/atode_mcp` on the account of the
+person.
+
+## What exists
+
+- The tools, over `LinkPort`, in `packages/atode_mcp` (GH-29).
+- The browser hand-off of GH-53: `/oauth/authorize`, `/oauth/consent`,
+  `/oauth/token`, `/oauth/revoke`, and
+  `/.well-known/oauth-authorization-server`. It has PKCE with S256, the
+  `iss` parameter (RFC 9207), a one-time code of 60 seconds, and a fixed
+  list of five clients.
+- Device sessions (GH-54): an access token of 1 hour and a refresh token
+  that rotates.
+- The request guard of M9 and the item limit of #38.
+
+## Decisions
+
+The rules come from the MCP authorization pages of revision 2026-07-28 and
+from the Client ID Metadata Document draft, read on 2026-12-14.
+
+### 1. One authorization server, two kinds of client
+
+The authorization server is the hand-off of GH-53. It gets a second kind
+of client, the **MCP client**, beside the five fixed clients.
+
+| | Fixed client (GH-53) | MCP client (this spec) |
+|---|---|---|
+| `client_id` | one of five names | an `https` URL, or an id that the server made |
+| Redirect URI | from a fixed pattern | from the client's own registration |
+| Consent | a passkey sign-in is the consent | always a consent page |
+| Token works on | the link, account, and device endpoints | `/mcp` only |
+
+### 2. Client registration: both types
+
+The owner decided on 2026-12-09: both types, with Client ID Metadata
+Documents first and strict fetch limits.
+
+**Client ID Metadata Document.** The `client_id` is an `https` URL with a
+path. The server gets the document from that URL.
+
+- The URL has no fragment, no user info, no query, and a path other than
+  `/`. Its port is 443.
+- The server resolves the host first. It refuses the request when any
+  address is not a public address: loopback, private, link-local, unique
+  local, carrier-grade NAT, multicast, documentation, or unspecified. It
+  then connects to the address that it checked, so a second DNS answer
+  cannot change the target.
+- The fetch has a time limit of 5 seconds in all, follows no redirect,
+  accepts only status 200 and a JSON body, and reads at most 5 KiB.
+- The document must have `client_id` equal to the URL, a `client_name`,
+  and `redirect_uris`. `token_endpoint_auth_method`, when present, must be
+  `none`.
+- A good document stays in the database for 1 hour. A failure is not
+  stored.
+- One client address starts at most 10 fetches in 10 minutes.
+
+**Dynamic Client Registration** (RFC 7591), which the 2026-07-28 revision
+marks as deprecated. `POST /oauth/register` takes `redirect_uris`,
+`client_name`, and `token_endpoint_auth_method: none`. It answers with a
+`client_id` of the form `atode-dcr-<43 characters>` and no secret.
+
+- One client address registers at most 5 clients in 1 hour, and the server
+  holds at most 500 registered clients that have no session.
+- The cleanup deletes a registered client that has no session 24 hours
+  after its registration.
+
+**Redirect URIs of an MCP client.** Each is one of:
+
+- `https://…`, with no fragment. The authorize request must give it
+  exactly.
+- `http://localhost…`, `http://127.0.0.1…`, or `http://[::1]…`. The port
+  of the authorize request can be different from the registered one
+  (RFC 8252). The path must be the same.
+
+A client has at most 10 redirect URIs, each of at most 512 characters.
+
+### 3. The consent page is the security boundary
+
+Any person can make an MCP client, so its name is not trusted. An MCP
+sign-in therefore always ends on the consent page, also after a passkey
+sign-in. The page shows:
+
+- the name that the client gave, with the words "This name comes from the
+  client. Atode did not check it.";
+- the host of the `client_id` URL, or "registered by itself" for a
+  registered client;
+- the host and port of the redirect URI, with a warning for a loopback
+  address: "Any program on this computer can receive this sign-in.";
+- what the client gets: "Read, save, and change the links of this
+  account."
+
+The code goes to the redirect URI only after "Allow".
+
+### 4. The token is bound to `/mcp`
+
+- The MCP resource is `https://<public origin>/mcp`, with no trailing
+  slash. An MCP client can send `resource` on the authorize request and on
+  the token request. When it is present, it must be that value. If not, the
+  answer is `invalid_target`.
+- An MCP client always gets MCP tokens, with or without `resource`,
+  because it is not a client of any other endpoint. A fixed client that
+  sends the MCP resource gets `invalid_target`.
+- An MCP access token is `atode_mt_<43 characters>`, and an MCP refresh
+  token is `atode_mr_<session id><43 characters>`. The token forms are
+  different from `atode_at_` and `atode_rt_`. So the Serverpod endpoints do
+  not know an MCP token, and `/mcp` does not know any other token.
+- The session row also has the audience `mcp`. Each check reads the form
+  and the audience.
+- The one scope is `links`. A request for any other scope gets
+  `invalid_scope`.
+- `POST /oauth/token` takes `grant_type=refresh_token` for an MCP session.
+  It rotates the refresh token like GH-54: a reused old token ends the
+  session. The `device.refresh` endpoint refuses an MCP refresh token.
+- An MCP session shows in the device list of the web app with the kind
+  `mcp`, and "Sign out" there ends it.
+
+### 5. `/mcp` is one stateless POST route
+
+- The server answers `server/discover`, `tools/list`, and `tools/call`
+  with `handleStreamableHttpRequest` of `dart_mcp` 0.6.0-beta.0, as in the
+  spike. It keeps no MCP session between requests.
+- The tools run on a `LinkPort` over the link store of the account. A save
+  has the source `manual`. The port has no queue, so the `sync` value of a
+  result is absent.
+- `GET` and `DELETE` on `/mcp` answer 405. The server sends no event
+  stream.
+- A request with an `Origin` header passes only when the origin is the
+  public origin or is in `ATODE_MCP_ORIGINS`. A request with no `Origin`
+  header passes: a program that is not a browser sends none, and the
+  bearer token is the protection.
+- A body over 1 MiB gets 413.
+
+### 6. Limits
+
+- A request with no token or a bad token counts as a failed
+  authentication of M9.
+- Each `tools/call` counts as one request of the token limit of M9.
+- `save_link` counts as one item of the item limit of #38, and the link
+  limit of the account (#40) applies.
+
+### 7. Not in this spec
+
+- MCP resources, prompts, sampling, elicitation, and event streams.
+- Scopes smaller than `links`, such as read only.
+- A page where a person sees and removes registered clients that have no
+  session.
+
+## Acceptance criteria
+
+### Discovery
+
+```gherkin
+Scenario: GH51-AC1 Publish protected resource metadata
+  Given the server has a public origin
+  When a client sends GET /.well-known/oauth-protected-resource/mcp or GET /.well-known/oauth-protected-resource
+  Then the answer is 200 with resource https://<public origin>/mcp
+  And authorization_servers holds only the public origin
+  And scopes_supported is ["links"] and bearer_methods_supported is ["header"]
+```
+
+```gherkin
+Scenario: GH51-AC2 Publish authorization server metadata
+  Given the server has a public origin
+  When a client sends GET /.well-known/oauth-authorization-server
+  Then the metadata keeps the GH-53 values for the issuer, the endpoints, S256, and authorization_response_iss_parameter_supported
+  And client_id_metadata_document_supported is true
+  And registration_endpoint is https://<public origin>/oauth/register
+  And grant_types_supported is ["authorization_code", "refresh_token"]
+  And scopes_supported is ["links"]
+```
+
+```gherkin
+Scenario: GH51-AC3 Challenge a request with no good token
+  Given a request to POST /mcp has no token, a token of another form, an ended token, or a token of a revoked client
+  When the server reads the request
+  Then the answer is 401 with WWW-Authenticate: Bearer resource_metadata="https://<public origin>/.well-known/oauth-protected-resource/mcp", scope="links"
+  And the failure counts toward the failed-authentication limit of M9
+```
+
+### Client ID Metadata Documents
+
+```gherkin
+Scenario: GH51-AC4 Accept a client from its metadata document
+  Given a document at an https URL has client_id equal to that URL, a client_name, and redirect_uris
+  When an authorize request names that URL as client_id with one of its redirect URIs
+  Then the server stores the client and shows the sign-in page
+  And a second request inside 1 hour makes no second fetch
+```
+
+```gherkin
+Scenario: GH51-AC5 Refuse a client_id URL that is not allowed
+  Given a client_id is a URL
+  When it uses http, has a fragment, a query, user info, a port other than 443, or no path other than /
+  Then the server makes no fetch
+  And the browser gets an error page, not a redirect
+```
+
+```gherkin
+Scenario: GH51-AC6 Never fetch from a private address
+  Given the host of a client_id URL resolves to an address that is not public
+    | Address          |
+    | 127.0.0.1        |
+    | ::1              |
+    | 10.0.0.5         |
+    | 172.16.0.1       |
+    | 192.168.1.1      |
+    | 169.254.169.254  |
+    | 100.64.0.1       |
+    | fc00::1          |
+    | fe80::1          |
+    | ::ffff:127.0.0.1 |
+    | 0.0.0.0          |
+  When an authorize request names that URL
+  Then the server opens no connection
+  And the browser gets an error page
+
+Scenario: GH51-AC6 Connect only to the address that was checked
+  Given the host resolves to one public address and one private address
+  When an authorize request names that URL
+  Then the server opens no connection
+```
+
+```gherkin
+Scenario: GH51-AC7 Refuse a bad metadata answer
+  Given the server fetches a metadata document
+  When the answer is a redirect, a status other than 200, a body over 5 KiB, a body that is not a JSON object, or it takes more than 5 seconds
+  Then the browser gets an error page
+  And the server stores no client
+
+Scenario: GH51-AC7 Refuse a bad metadata document
+  Given the server fetched a JSON object
+  When client_id is not the URL, client_name is missing, redirect_uris is missing or empty, a redirect URI breaks the rules, or token_endpoint_auth_method is not none
+  Then the browser gets an error page
+  And the server stores no client
+```
+
+```gherkin
+Scenario: GH51-AC8 Limit the fetches of one address
+  Given one client address started 10 metadata fetches in 10 minutes
+  When it sends an authorize request that needs a fetch
+  Then the answer is 429 and the server makes no fetch
+```
+
+### Dynamic Client Registration
+
+```gherkin
+Scenario: GH51-AC9 Register a client
+  Given a JSON body has redirect_uris that follow the rules and a client_name
+  When a client sends POST /oauth/register
+  Then the answer is 201 with a client_id of the form atode-dcr-<43 characters>, the redirect_uris, the client_name, and token_endpoint_auth_method none
+  And the answer has no client_secret
+
+Scenario: GH51-AC9 Refuse a bad registration
+  Given a registration has no redirect_uris, a redirect URI that breaks the rules, more than 10 of them, a client_name over 80 characters or with a control character, or an authentication method other than none
+  When a client sends POST /oauth/register
+  Then the answer is 400 with invalid_redirect_uri or invalid_client_metadata
+```
+
+```gherkin
+Scenario: GH51-AC10 Limit registrations
+  Given one client address registered 5 clients in 1 hour, or the server holds 500 registered clients with no session
+  When a client sends POST /oauth/register
+  Then the answer is 429 and the server stores no client
+
+Scenario: GH51-AC10 Delete a registration that nobody used
+  Given a registered client has no session and is 24 hours old
+  When the cleanup runs
+  Then the client is deleted
+  And a registered client with a session stays
+```
+
+### Authorize and consent
+
+```gherkin
+Scenario: GH51-AC11 Match the redirect URI of an MCP client
+  Given an MCP client has the redirect URI http://localhost:53000/callback
+  When the authorize request gives http://localhost:61234/callback
+  Then the request passes
+
+Scenario: GH51-AC11 Refuse a redirect URI that is not registered
+  Given an MCP client has the redirect URIs http://localhost/callback and https://app.example/cb
+  When the authorize request gives a loopback URI with another path, another loopback host, an https URI with another port, path, or query, or any other URI
+  Then the browser gets an error page, not a redirect
+```
+
+```gherkin
+Scenario: GH51-AC12 Always ask for consent
+  Given an authorize request of an MCP client waits
+  When a person signs in with a passkey or with GitHub
+  Then the browser shows the consent page and the client gets no code
+  And the page shows the client name as not checked, the host of the client_id or "registered by itself", the redirect host and port, and what the client gets
+  And a loopback redirect has the warning for programs on this computer
+
+Scenario: GH51-AC12 Give the code only after Allow
+  Given the consent page of an MCP client shows
+  When the person selects Allow
+  Then the browser goes to the redirect URI with code, state, and iss
+  And Deny sends error=access_denied with state and iss
+```
+
+```gherkin
+Scenario: GH51-AC13 Keep the rules of the fixed clients
+  Given a fixed client of GH-53 starts a sign-in
+  When the person signs in with a passkey
+  Then the client gets its code with no consent page, as before
+  And every GH-53 test passes without a change
+```
+
+```gherkin
+Scenario: GH51-AC14 Enforce the invitation policy
+  Given a GitHub user is not in the allowlist and has no account
+  When that user signs in for an MCP client
+  Then the sign-in fails as for every other client under M8
+  And the client gets no code
+```
+
+### Tokens
+
+```gherkin
+Scenario: GH51-AC15 Bind the token to the MCP resource
+  Given an MCP client finished the consent
+  When it trades the code at POST /oauth/token with its verifier, redirect URI, and client_id
+  Then it gets an access token atode_mt_…, a refresh token atode_mr_…, token_type Bearer, expires_in, and scope links
+  And POST /mcp accepts the access token
+  And the link, account, and device endpoints answer 401 for it
+  And POST /mcp answers 401 for an atode_at_ token and for an API token
+
+Scenario: GH51-AC15 Refuse a wrong resource or scope
+  Given an authorize or token request of an MCP client
+  When resource is present and is not https://<public origin>/mcp, or scope names something other than links
+  Then the answer is invalid_target or invalid_scope
+  And a fixed client that sends the MCP resource gets invalid_target
+```
+
+```gherkin
+Scenario: GH51-AC16 Keep the code exchange strict
+  Given an MCP client has a code
+  When the token request has no verifier, a wrong verifier, another redirect URI, another client_id, a used code, or a code older than 60 seconds
+  Then the answer is invalid_grant
+  And a second use of a traded code ends the session that the first use made
+```
+
+```gherkin
+Scenario: GH51-AC17 Rotate the refresh token
+  Given an MCP client has a refresh token
+  When it sends grant_type=refresh_token with its client_id
+  Then it gets a new access token and a new refresh token, and the old access token stops
+  And a refresh token of another client_id, of an ended session, or of a device session gets invalid_grant
+
+Scenario: GH51-AC17 End the session on reuse
+  Given an MCP refresh token was rotated and the grace time of GH-54 passed
+  When a client sends the old token
+  Then the session ends and both clients must sign in again
+
+Scenario: GH51-AC17 Keep MCP tokens out of the device endpoint
+  Given an MCP refresh token
+  When a client sends it to device.refresh
+  Then the answer is 401 and the session stays
+```
+
+```gherkin
+Scenario: GH51-AC18 Show and end the session in the web app
+  Given an MCP client signed in
+  When the person opens the device list of the web app
+  Then the list has the client with the kind mcp and its name
+  And "Sign out" for it makes POST /mcp answer 401 for its token
+  And POST /oauth/revoke with its access or refresh token does the same
+```
+
+### The MCP endpoint
+
+```gherkin
+Scenario: GH51-AC19 List the five tools
+  Given a client has an MCP access token
+  When it sends server/discover and tools/list to POST /mcp with revision 2026-07-28
+  Then it gets exactly save_link, search_links, list_links, get_link, and set_link_state
+  And each has the input and output schema of the local server
+```
+
+```gherkin
+Scenario: GH51-AC20 Work on the links of the account
+  Given two accounts each have an MCP token
+  When one calls save_link and then search_links, list_links, get_link, and set_link_state
+  Then each result holds only links of that account
+  And the link.changes feed of that account has the save and the state change
+  And the other account sees none of them
+```
+
+```gherkin
+Scenario: GH51-AC21 Check the origin, the method, and the size
+  Given the server takes POST /mcp
+  When a request has an Origin that is not the public origin and not in ATODE_MCP_ORIGINS
+  Then the answer is 403 and no tool runs
+
+Scenario: GH51-AC21 Pass a request with no Origin
+  Given a request has a good token and no Origin header
+  When it reaches POST /mcp
+  Then the tool runs
+
+Scenario: GH51-AC21 Refuse other methods and large bodies
+  Given the server takes POST /mcp
+  When a client sends GET or DELETE, or a POST body over 1 MiB
+  Then the answer is 405 for the method and 413 for the body
+```
+
+```gherkin
+Scenario: GH51-AC22 Count tool calls against the limits
+  Given the token limit of M9 and the item limit of #38 are small
+  When a client calls tools up to a limit
+  Then each tools/call counts as one request and each save_link as one item
+  And the call over the limit gets 429
+  And save_link in a full account is a tool error that names the limit
+```
+
+```gherkin
+Scenario: GH51-AC23 Keep secrets out of logs and errors
+  Given the server serves MCP and OAuth requests
+  When a request fails or passes
+  Then no log line, error page, or tool error holds a token, a code, a verifier, or a state value
+  And an error page never shows text of a metadata document other than the checked client name
+```
+
+### End to end
+
+```gherkin
+Scenario: GH51-AC24 Sign in with a real MCP client on a local server
+  Given a local server with a synthetic account and a passkey
+  When Claude Code adds the /mcp URL, signs in through the browser, and calls save_link
+  Then the tool answers and the link is in the account
+  And the note records which registration type and redirect URI Claude Code used
+
+Scenario: GH51-AC24 Confirm production access
+  Given the owner adds https://atode.nakamadevs.com/mcp to Claude Code
+  When the owner signs in and saves a link
+  Then another client of the account shows the link
+  And the evidence holds no token, code, or account data
+```
+
+Proof: unit tests for the URL, address, document, and redirect rules.
+Integration tests on a database for the routes, with a fake fetcher and a
+fake resolver. A local E2E with the `dart_mcp` client. The run with Claude
+Code on a local server is manual evidence in a research note. The
+production scenario is an owner step.
+
+## Mapping to GH-29
+
+| GH-29 | This spec |
+|---|---|
+| GH29-AC11 | GH51-AC1 |
+| GH29-AC12 | GH51-AC2, AC4 to AC10 |
+| GH29-AC13 | GH51-AC3 |
+| GH29-AC14 | GH51-AC15, AC17 |
+| GH29-AC15 | GH51-AC12, AC16 |
+| GH29-AC16 | GH51-AC14 |
+| GH29-AC17 | GH51-AC21 |
+| GH29-AC18 | GH51-AC22 |
+| GH29-AC19 | GH51-AC24 |
+
+## Data
+
+- `oauth_client`: one row for each MCP client. `clientId` (unique), `kind`
+  (`cimd` or `dcr`), `name`, `redirectUris`, `fetchedAt` for a metadata
+  document, `addressHash` of the registering address, `createdAt`.
+- `authorization_request`: adds `audience` (null or `mcp`).
+- `device_session`: adds `audience` (null or `mcp`).
+- `client`: an MCP session has the kind `mcp` and the method of the
+  sign-in.
+
+One migration adds the table and the two columns. It changes no row.
+
+## Settings
+
+- `ATODE_MCP_ORIGINS`: more origins that can call `/mcp` from a browser,
+  comma separated. Empty by default.
+- `ATODE_MCP`: `off` removes `/mcp`, the registration route, and the MCP
+  values of the metadata. The default is on.
