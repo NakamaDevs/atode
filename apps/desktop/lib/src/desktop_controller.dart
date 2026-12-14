@@ -236,7 +236,9 @@ final class DesktopController extends ChangeNotifier {
       for (final link in links)
         if (link.isArchived) link.normalizedUrl,
     };
-    checked = checked.containsAll(all) && all.isNotEmpty ? {} : all;
+    checked = checked.containsAll(all) && all.isNotEmpty
+        ? checked.difference(all)
+        : {...checked, ...all};
     notifyListeners();
   }
 

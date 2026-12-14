@@ -512,10 +512,13 @@ class _LinksScreenState extends State<LinksScreen> {
       },
     );
     if (controller.filter != LinkFilter.archived) return list;
-    final checked = controller.checked.length;
-    final allChecked = links.every(
-      (link) => controller.checked.contains(link.normalizedUrl),
-    );
+    // Only the shown links count: a search can hide a checked link.
+    final shownChecked = [
+      for (final link in links)
+        if (controller.checked.contains(link.normalizedUrl)) link.normalizedUrl,
+    ];
+    final checked = shownChecked.length;
+    final allChecked = checked == links.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -534,11 +537,7 @@ class _LinksScreenState extends State<LinksScreen> {
                 key: const Key('delete-selected'),
                 size: ShadButtonSize.sm,
                 enabled: checked > 0,
-                onPressed: () => _askDelete([
-                  for (final link in links)
-                    if (controller.checked.contains(link.normalizedUrl))
-                      link.normalizedUrl,
-                ]),
+                onPressed: () => _askDelete(shownChecked),
                 child: Text('Delete selected ($checked)'),
               ),
             ],
