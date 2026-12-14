@@ -98,14 +98,16 @@ final class BackupStatus {
 final class DesktopBackup {
   DesktopBackup({
     required this.area,
-    required this.place,
+    Directory? place,
+    Directory? Function()? findPlace,
     required this.device,
     required this.sync,
     DateTime Function()? clock,
     StartTimer? startTimer,
     this.check = const Duration(hours: 1),
     this.keep = 7,
-  }) : _clock = clock ?? DateTime.now,
+  }) : _findPlace = findPlace ?? (() => place),
+       _clock = clock ?? DateTime.now,
        _startTimer = startTimer ?? Timer.new;
 
   /// The key of the status in the profile.
@@ -114,7 +116,12 @@ final class DesktopBackup {
   final StorageArea area;
 
   /// The backup folder, or null when iCloud Drive is off.
-  final Directory? place;
+  final Directory? Function() _findPlace;
+
+  /// The backup folder, or null when iCloud Drive is off. [findPlace]
+  /// looks for it before each backup, so iCloud Drive that comes on while
+  /// the app runs is found. A fixed `place` is for a test.
+  Directory? get place => _findPlace();
   final String device;
   final Future<void> Function() sync;
   final Duration check;
@@ -150,9 +157,11 @@ final class DesktopBackup {
   bool due(DateTime now) {
     if (!status.enabled) return false;
     final last = status.lastGoodAt;
-    return last == null ||
-        !now.difference(last).isNegative &&
-            now.difference(last) >= status.interval.duration;
+    if (last == null) return true;
+    final age = now.difference(last);
+    // A last backup in the future comes from a clock change. Without this,
+    // no backup would run until the clock reaches it.
+    return age.isNegative || age >= status.interval.duration;
   }
 
   /// Checks now, and each [check] from now on.

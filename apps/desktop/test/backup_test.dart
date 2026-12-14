@@ -246,6 +246,34 @@ void main() {
       control.stop();
     });
 
+    test(
+      'a last good backup in the future, after a clock change, is due',
+      () async {
+        final control = await started(age: const Duration(hours: -5));
+        expect(written(), hasLength(1));
+        control.stop();
+      },
+    );
+
+    test('iCloud Drive that comes on while the app runs is found', () async {
+      icloud.deleteSync(recursive: true);
+      final control = DesktopBackup(
+        area: area,
+        findPlace: () =>
+            icloudBackupPlace(home: home.path, environment: const {}),
+        device: 'desktop-macos',
+        sync: () async => syncs++,
+        clock: () => now,
+        startTimer: timers.start,
+      );
+      await control.load();
+      expect(control.place, isNull);
+      expect(await control.now(), isA<BackupFailed>());
+      icloud.createSync(recursive: true);
+      expect(control.place?.path, '${icloud.path}/Atode Backups');
+      expect(await control.now(), isA<BackupWritten>());
+    });
+
     test('a week interval waits a week', () async {
       final control = backup();
       await control.load();

@@ -78,7 +78,7 @@ Future<DesktopController> openDesktop({
     backup: operatingSystem == 'macos'
         ? (sync) => DesktopBackup(
             area: service.settings.area,
-            place: icloudBackupPlace(
+            findPlace: () => icloudBackupPlace(
               home: variables['HOME'] ?? '',
               environment: variables,
             ),
