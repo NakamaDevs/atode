@@ -43,10 +43,13 @@ dart_image=dart@sha256:ddaea0abf61380dfa3407217c088188dce3000d5c0c6592fe74d540d3
 
 # The container gets a copy of the workspace: the files that Git knows, of
 # the root and of each workspace member. So the container does not write
-# into the checkout, and no ignored file goes into the build.
-src=$out/src
-rm -rf "$src"
-mkdir -p "$src" "$out/pub-cache"
+# into the checkout, and no ignored file goes into the build. The copy and
+# the pub cache of the container are in a temporary folder outside the
+# checkout: `dart analyze` reads each Dart file below the checkout.
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+src=$work/src
+mkdir -p "$src" "$work/pub-cache"
 members=$(sed -n '/^workspace:/,/^[^ ]/s/^  - //p' pubspec.yaml)
 # shellcheck disable=SC2086 # One argument for each workspace member.
 git ls-files -co --exclude-standard -z -- pubspec.yaml pubspec.lock $members |
@@ -55,7 +58,7 @@ git ls-files -co --exclude-standard -z -- pubspec.yaml pubspec.lock $members |
 # in ../lib, and it must keep the name `main`.
 docker run --rm --platform linux/amd64 --user "$(id -u):$(id -g)" \
   --env HOME=/tmp --env PUB_CACHE=/pub-cache \
-  --volume "$PWD/$src:/src" --volume "$PWD/$out/pub-cache:/pub-cache" \
+  --volume "$src:/src" --volume "$work/pub-cache:/pub-cache" \
   --workdir /src/packages/atode_server "$dart_image" \
   sh -c 'dart pub get --enforce-lockfile && dart build cli --target bin/main.dart --output /src/out'
 mkdir -p "$context/bin" "$context/lib"
