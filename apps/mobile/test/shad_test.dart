@@ -2,6 +2,7 @@
 /// behavior that the Material widgets gave before (GH60-AC12, AC13, AC15).
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,7 @@ import 'package:atode_local/atode_local.dart';
 import 'package:atode_local/testing.dart';
 import 'package:atode_mobile/src/mobile_controller.dart';
 import 'package:atode_mobile/src/pigeon/share_api.g.dart';
+import 'package:atode_mobile/src/server_connection.dart';
 import 'package:atode_mobile/src/ui/atode_app.dart';
 import 'package:atode_mobile/src/ui/parts.dart';
 import 'package:atode_sync/atode_sync.dart';
@@ -233,6 +235,92 @@ void main() {
     expect(focusOf('server-url').hasFocus, isFalse);
   });
 
+  testWidgets('GH60-AC15 each field has its name as its label', (tester) async {
+    final handle = tester.ensureSemantics();
+    await start(tester);
+    await tester.tap(find.byKey(const ValueKey('open-sync')));
+    await tester.pumpAndSettle();
+    for (final (key, label) in [
+      ('server-url', 'Server URL'),
+      ('token', 'Token'),
+    ]) {
+      // One node has the name: the visible text is not a second one.
+      expect(find.semantics.byLabel(label), findsOne, reason: label);
+      expect(
+        find.descendant(
+          of: find.bySemanticsLabel(label),
+          matching: find.byKey(ValueKey(key)),
+        ),
+        findsOneWidget,
+        reason: key,
+      );
+    }
+    handle.dispose();
+  });
+
+  testWidgets('GH60-AC15 Save and Disconnect are off while a check runs', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final gate = Completer<ServerCheck>();
+    final secrets = memoryArea();
+    secrets.values[StorageAreaSyncSettings.key] = jsonEncode({
+      'serverUrl': 'http://localhost:8080/',
+      'token': 'synthetic-token-0123456789-abcdefghijklmnop',
+    });
+    final controller = controllerFor(
+      memoryArea(),
+      secrets: secrets,
+      check: (_) => gate.future,
+    );
+    answerPendingShare(tester, null);
+    await pumpApp(tester, AtodeMobileApp(controller: controller));
+    await tester.tap(find.byKey(const ValueKey('open-sync')));
+    await tester.pumpAndSettle();
+    bool on(String key) =>
+        tester.widget<ShadButton>(find.byKey(ValueKey(key))).enabled;
+    expect(on('save-sync'), isTrue);
+    expect(on('disconnect'), isTrue);
+    await tester.enterText(
+      find.byKey(const ValueKey('server-url')),
+      'http://localhost:8080',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('token')),
+      'synthetic-token-0123456789-abcdefghijklmnop',
+    );
+    await tester.tap(find.byKey(const ValueKey('save-sync')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(on('save-sync'), isFalse);
+    expect(on('disconnect'), isFalse);
+    gate.complete(ServerCheck.connected);
+    await tester.pumpAndSettle();
+    expect(on('save-sync'), isTrue);
+    expect(on('disconnect'), isTrue);
+    handle.dispose();
+  });
+
+  testWidgets('GH60-AC15 on iOS, a swipe from the left edge goes back', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await start(tester);
+    await tester.tap(find.byKey(const ValueKey('open-sync')));
+    await tester.pumpAndSettle();
+    // A short swipe, and a swipe that starts off the edge, do nothing.
+    await tester.dragFrom(const Offset(5, 300), const Offset(30, 0));
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(120, 300), const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('server-url')), findsOneWidget);
+    await tester.dragFrom(const Offset(5, 300), const Offset(200, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('server-url')), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
   testWidgets('GH60-AC15 the fields keep their keyboard settings', (
     tester,
   ) async {
@@ -255,6 +343,7 @@ void main() {
     testWidgets('GH60-AC15 a pull down starts a sync, and a short pull does '
         'not, on ${platform.name}', (tester) async {
       debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final files = memoryArea();
       final secrets = memoryArea();
       secrets.values[StorageAreaSyncSettings.key] = jsonEncode({
@@ -281,6 +370,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Synthetic short pull'), findsNothing);
+      final pulls = server.pulls;
 
       // The empty list and the list with rows both take the pull.
       await tester.drag(
@@ -290,6 +380,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Synthetic short pull'), findsOneWidget);
       expect(find.byKey(const ValueKey('syncing')), findsNothing);
+      // One pull is one sync, also while the list springs back.
+      expect(server.pulls, pulls + 1);
 
       server.put(LinkState.created(remote('rows', 'Synthetic second pull')));
       await tester.drag(

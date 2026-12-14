@@ -38,6 +38,9 @@ final class FakeServer implements SyncBackend {
   final _log = <String>[];
   Object? failure;
 
+  /// How many times a client asked for changes.
+  var pulls = 0;
+
   void put(LinkState state) {
     final stored = states[state.key];
     states[state.key] = stored == null ? state : mergeLinkStates(stored, state);
@@ -58,6 +61,7 @@ final class FakeServer implements SyncBackend {
 
   @override
   Future<StatePage> pullChanges(String? cursor) async {
+    pulls++;
     if (failure case final error?) throw error;
     final from = cursor == null ? 0 : int.parse(cursor);
     return StatePage(

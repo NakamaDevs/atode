@@ -70,77 +70,79 @@ class _SyncScreenState extends State<SyncScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => AppScreen(
-    title: 'Sync',
-    leading: IconAction(
-      buttonKey: const ValueKey('sync-back'),
-      label: 'Back',
-      icon: const Icon(LucideIcons.arrowLeft),
-      onPressed: () => Navigator.of(context).maybePop(),
-    ),
-    body: ListenableBuilder(
-      listenable: widget.controller,
-      builder: (context, _) {
-        final serverUrl = widget.controller.serverUrl;
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (serverUrl != null) ...[
-              Text(serverUrl, key: const ValueKey('saved-url')),
-              const Text('A token is saved.'),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ShadButton.outline(
-                  key: const ValueKey('disconnect'),
-                  enabled: !_busy,
-                  onPressed: _disconnect,
-                  child: const Text('Disconnect'),
+  Widget build(BuildContext context) => EdgeSwipeBack(
+    child: AppScreen(
+      title: 'Sync',
+      leading: IconAction(
+        buttonKey: const ValueKey('sync-back'),
+        label: 'Back',
+        icon: const Icon(LucideIcons.arrowLeft),
+        onPressed: () => Navigator.of(context).maybePop(),
+      ),
+      body: ListenableBuilder(
+        listenable: widget.controller,
+        builder: (context, _) {
+          final serverUrl = widget.controller.serverUrl;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (serverUrl != null) ...[
+                Text(serverUrl, key: const ValueKey('saved-url')),
+                const Text('A token is saved.'),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ShadButton.outline(
+                    key: const ValueKey('disconnect'),
+                    enabled: !_busy,
+                    onPressed: _disconnect,
+                    child: const Text('Disconnect'),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+              Field(
+                label: 'Server URL',
+                focusNode: _urlFocus,
+                child: ShadInput(
+                  key: const ValueKey('server-url'),
+                  controller: _url,
+                  focusNode: _urlFocus,
+                  keyboardType: TextInputType.url,
+                  autocorrect: false,
                 ),
               ),
-              const SizedBox(height: 24),
-            ],
-            Field(
-              label: 'Server URL',
-              focusNode: _urlFocus,
-              child: ShadInput(
-                key: const ValueKey('server-url'),
-                controller: _url,
-                focusNode: _urlFocus,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Field(
-              label: 'Token',
-              focusNode: _tokenFocus,
-              child: ShadInput(
-                key: const ValueKey('token'),
-                controller: _token,
+              const SizedBox(height: 12),
+              Field(
+                label: 'Token',
                 focusNode: _tokenFocus,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
+                child: ShadInput(
+                  key: const ValueKey('token'),
+                  controller: _token,
+                  focusNode: _tokenFocus,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ShadButton(
-                key: const ValueKey('save-sync'),
-                enabled: !_busy,
-                onPressed: _save,
-                child: const Text('Save'),
-              ),
-            ),
-            if (_message case final message?) ...[
               const SizedBox(height: 16),
-              Text(message, key: const ValueKey('sync-message')),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ShadButton(
+                  key: const ValueKey('save-sync'),
+                  enabled: !_busy,
+                  onPressed: _save,
+                  child: const Text('Save'),
+                ),
+              ),
+              if (_message case final message?) ...[
+                const SizedBox(height: 16),
+                Text(message, key: const ValueKey('sync-message')),
+              ],
             ],
-          ],
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 }

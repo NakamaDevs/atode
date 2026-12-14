@@ -15,6 +15,8 @@ lines under the new version. See `docs/releasing.md`.
   from the network.
 - The list bounces at its top on Android too. Pull it down to sync, as
   before.
+- The sync screen fades in. On iOS, a swipe from the left edge still goes
+  back, but the screen does not follow the finger.
 
 ## [0.3.0] - 2026-12-14
 

@@ -302,6 +302,14 @@ Decisions for the mobile screens:
 - shad has no pull-to-refresh. The list has its own: a pull down of 72
   logical pixels or more starts a sync, and a spinner shows while the sync
   runs. The list bounces at its top on Android too.
+- One pull starts one sync. The sync starts when the pull reaches the
+  limit, not when the finger leaves the screen.
+- The page route of shad fades the sync screen in. It has no swipe from
+  the left edge on iOS, so the sync screen has its own: a swipe of 60
+  logical pixels from the left edge goes back. The screen does not follow
+  the finger as the Material route did.
+- The name of a field is its accessibility label, and the visible name is
+  not a second node.
 - `path_provider` is new in the app. Its Android part stays at 2.2.23, so
   the app gets no `jni` plugin.
 
@@ -330,7 +338,9 @@ Scenario: GH60-AC15 Keep the behavior of the mobile app
   And the back button has the label "Back" with a tap action
   And a row is one node that reads the title, a line break, and the host
   And a tap on the label of a field puts the cursor in that field
-  And a pull down on the list starts a sync
+  And a pull down on the list starts one sync
+  And on iOS a swipe from the left edge closes the sync screen
+  And Save and Disconnect are off while a check runs
 
 Scenario: GH60-AC16 Show the mobile screens before and after
   When the screenshot test runs before and after the change

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
@@ -126,7 +127,8 @@ class IconAction extends StatelessWidget {
 }
 
 /// A text field with its name above it. A tap on the name puts the cursor
-/// in the field (GH60-AC15).
+/// in the field (GH60-AC15). For a screen reader and the E2E, the name is
+/// the label of the field, as it was with the Material field.
 class Field extends StatelessWidget {
   const Field({
     super.key,
@@ -146,15 +148,66 @@ class Field extends StatelessWidget {
     children: [
       GestureDetector(
         behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
         onTap: focusNode.requestFocus,
         child: Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text(label, style: ShadTheme.of(context).textTheme.small),
+          child: ExcludeSemantics(
+            child: Text(label, style: ShadTheme.of(context).textTheme.small),
+          ),
         ),
       ),
-      child,
+      Semantics(label: label, child: child),
     ],
   );
+}
+
+/// On iOS, a swipe from the left edge goes back, as it did with the
+/// Material page route. The page of shad has no such gesture.
+class EdgeSwipeBack extends StatefulWidget {
+  const EdgeSwipeBack({super.key, required this.child});
+
+  /// The width of the edge that takes the swipe.
+  static const edge = 20.0;
+
+  /// How far the finger must move to the right.
+  static const distance = 60.0;
+
+  final Widget child;
+
+  @override
+  State<EdgeSwipeBack> createState() => _EdgeSwipeBackState();
+}
+
+class _EdgeSwipeBackState extends State<EdgeSwipeBack> {
+  var _moved = 0.0;
+
+  @override
+  Widget build(BuildContext context) {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return widget.child;
+    return Stack(
+      children: [
+        widget.child,
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: EdgeSwipeBack.edge,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            excludeFromSemantics: true,
+            onHorizontalDragStart: (_) => _moved = 0,
+            onHorizontalDragUpdate: (details) => _moved += details.delta.dx,
+            onHorizontalDragEnd: (_) {
+              if (_moved >= EdgeSwipeBack.distance) {
+                Navigator.of(context).maybePop();
+              }
+            },
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// Starts [onSync] when the person pulls the list down (GH20-AC4). shad
@@ -176,11 +229,18 @@ class PullToSync extends StatefulWidget {
 class _PullToSyncState extends State<PullToSync> {
   var _syncing = false;
 
+  /// False from the start of a sync until the list is back above the
+  /// limit: one pull starts one sync.
+  var _armed = true;
+
   bool _scrolled(ScrollNotification notification) {
-    if (notification.depth == 0 &&
-        !_syncing &&
-        notification.metrics.axis == Axis.vertical &&
-        notification.metrics.pixels <= -PullToSync.distance) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
+      return false;
+    }
+    if (notification.metrics.pixels > -PullToSync.distance) {
+      _armed = true;
+    } else if (_armed && !_syncing) {
+      _armed = false;
       _sync();
     }
     return false;
