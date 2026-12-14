@@ -1,3 +1,4 @@
+import 'custom_attributes.dart';
 import 'normalize_url.dart';
 
 /// Where a link was captured.
@@ -27,10 +28,14 @@ final class Link {
     this.favorite = false,
     DateTime? readAt,
     DateTime? archivedAt,
+    Map<String, Object?> customAttributes = const {},
   }) : savedAt = savedAt.toUtc(),
        readAt = readAt?.toUtc(),
        archivedAt = archivedAt?.toUtc(),
-       tags = _cleanTags(tags) {
+       tags = _cleanTags(tags),
+       customAttributes = identical(customAttributes, _noAttributes)
+           ? _noAttributes
+           : checkCustomAttributes(customAttributes) {
     _requireHttpUrl(url, 'url');
     _requireHttpUrl(normalizedUrl, 'normalizedUrl');
   }
@@ -54,9 +59,16 @@ final class Link {
   /// Decodes a link that [toJson] encoded.
   ///
   /// Throws [FormatException] when a field is missing or has the wrong type,
-  /// the source is unknown, or a time is not valid.
+  /// the source is unknown, or a time is not valid. A JSON object with no
+  /// `customAttributes` (written before GH-41) reads as `{}`.
   factory Link.fromJson(Map<String, Object?> json) {
     final tags = _field<List<Object?>>(json, 'tags');
+    final attributes = json['customAttributes'];
+    if (attributes != null && attributes is! Map) {
+      throw const FormatException(
+        'Field "customAttributes" has the wrong type.',
+      );
+    }
     final sourceName = _field<String>(json, 'source');
     final source = LinkSource.values.asNameMap()[sourceName];
     if (source == null) {
@@ -78,6 +90,9 @@ final class Link {
         readAt: _time(_field<String?>(json, 'readAt')),
         archivedAt: _time(_field<String?>(json, 'archivedAt')),
         source: source,
+        customAttributes: attributes == null
+            ? const {}
+            : checkCustomAttributes(attributes as Map),
       );
     } on ArgumentError catch (error) {
       throw FormatException('Invalid link: ${error.message}');
@@ -111,6 +126,16 @@ final class Link {
   /// Where the link was captured.
   final LinkSource source;
 
+  /// Data of sources and features that have no column of their own, by
+  /// namespace (GH-41). Unmodifiable, in canonical key order, and valid
+  /// by the rules of `checkCustomAttributes`.
+  final Map<String, Object?> customAttributes;
+
+  /// The canonical JSON text of [customAttributes].
+  String get customAttributesJson =>
+      _attributesJson ??= canonicalCustomAttributes(customAttributes);
+  String? _attributesJson;
+
   /// Whether the link has been read.
   bool get isRead => readAt != null;
 
@@ -129,6 +154,7 @@ final class Link {
     Iterable<String>? tags,
     bool? favorite,
     LinkSource? source,
+    Map<String, Object?>? customAttributes,
   }) => Link(
     url: url ?? this.url,
     normalizedUrl: normalizedUrl ?? this.normalizedUrl,
@@ -139,6 +165,7 @@ final class Link {
     readAt: readAt,
     archivedAt: archivedAt,
     source: source ?? this.source,
+    customAttributes: customAttributes ?? this.customAttributes,
   );
 
   /// Returns a copy that was read at [at].
@@ -164,6 +191,7 @@ final class Link {
         readAt: readAt,
         archivedAt: archivedAt,
         source: source,
+        customAttributes: customAttributes,
       );
 
   /// Encodes this link as JSON-compatible values.
@@ -177,6 +205,7 @@ final class Link {
     'readAt': readAt?.toIso8601String(),
     'archivedAt': archivedAt?.toIso8601String(),
     'source': source.name,
+    'customAttributes': customAttributes,
   };
 
   @override
@@ -190,7 +219,8 @@ final class Link {
       other.favorite == favorite &&
       other.readAt == readAt &&
       other.archivedAt == archivedAt &&
-      other.source == source;
+      other.source == source &&
+      other.customAttributesJson == customAttributesJson;
 
   @override
   int get hashCode => Object.hash(
@@ -203,11 +233,14 @@ final class Link {
     readAt,
     archivedAt,
     source,
+    customAttributesJson,
   );
 
   @override
   String toString() => 'Link($normalizedUrl, title: $title)';
 }
+
+const Map<String, Object?> _noAttributes = {};
 
 List<String> _cleanTags(Iterable<String> tags) {
   final seen = <String>{};

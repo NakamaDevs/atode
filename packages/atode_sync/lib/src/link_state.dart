@@ -15,6 +15,7 @@ final class LinkState {
     required DateTime archivedChangedAt,
     required DateTime tagsChangedAt,
     required DateTime favoriteChangedAt,
+    DateTime? attributesChangedAt,
     DateTime? deletedAt,
   }) : readChangedAt = _notBeforeSave(link, readChangedAt, 'readChangedAt'),
        archivedChangedAt = _notBeforeSave(
@@ -27,6 +28,11 @@ final class LinkState {
          link,
          favoriteChangedAt,
          'favoriteChangedAt',
+       ),
+       attributesChangedAt = _notBeforeSave(
+         link,
+         attributesChangedAt ?? link.savedAt,
+         'attributesChangedAt',
        ),
        deletedAt = deletedAt == null
            ? null
@@ -57,6 +63,10 @@ final class LinkState {
   /// When `favorite` last changed.
   final DateTime favoriteChangedAt;
 
+  /// When `customAttributes` last changed (GH-41). A state from a client
+  /// that does not know the field has the link's `savedAt` here.
+  final DateTime attributesChangedAt;
+
   /// When the link was deleted, or null for a live link.
   final DateTime? deletedAt;
 
@@ -74,6 +84,7 @@ final class LinkState {
     DateTime? archivedChangedAt,
     DateTime? tagsChangedAt,
     DateTime? favoriteChangedAt,
+    DateTime? attributesChangedAt,
     DateTime? deletedAt,
     bool clearDeletedAt = false,
   }) => LinkState(
@@ -82,6 +93,7 @@ final class LinkState {
     archivedChangedAt: archivedChangedAt ?? this.archivedChangedAt,
     tagsChangedAt: tagsChangedAt ?? this.tagsChangedAt,
     favoriteChangedAt: favoriteChangedAt ?? this.favoriteChangedAt,
+    attributesChangedAt: attributesChangedAt ?? this.attributesChangedAt,
     deletedAt: clearDeletedAt ? null : deletedAt ?? this.deletedAt,
   );
 
@@ -105,6 +117,7 @@ final class LinkState {
       archivedChangedAt: clamp(archivedChangedAt),
       tagsChangedAt: clamp(tagsChangedAt),
       favoriteChangedAt: clamp(favoriteChangedAt),
+      attributesChangedAt: clamp(attributesChangedAt),
       deletedAt: deleted == null ? null : clamp(deleted),
     );
   }
@@ -117,6 +130,7 @@ final class LinkState {
       other.archivedChangedAt == archivedChangedAt &&
       other.tagsChangedAt == tagsChangedAt &&
       other.favoriteChangedAt == favoriteChangedAt &&
+      other.attributesChangedAt == attributesChangedAt &&
       other.deletedAt == deletedAt;
 
   @override
@@ -126,6 +140,7 @@ final class LinkState {
     archivedChangedAt,
     tagsChangedAt,
     favoriteChangedAt,
+    attributesChangedAt,
     deletedAt,
   );
 
@@ -189,6 +204,15 @@ LinkState mergeLinkStates(LinkState stored, LinkState incoming) {
     incoming.link.favorite,
     (a, b) => (a ? 1 : 0) - (b ? 1 : 0),
   );
+  // One clock for the whole object (GH41-AC6). On equal clocks the
+  // longer text wins, so an empty map never removes a full one.
+  final attributes = _pick(
+    stored.attributesChangedAt,
+    stored.link.customAttributes,
+    incoming.attributesChangedAt,
+    incoming.link.customAttributes,
+    compareCustomAttributes,
+  );
   final merged = Link(
     url: first.url,
     normalizedUrl: first.normalizedUrl,
@@ -199,6 +223,7 @@ LinkState mergeLinkStates(LinkState stored, LinkState incoming) {
     favorite: favorite.value,
     readAt: read.value,
     archivedAt: archived.value,
+    customAttributes: attributes.value,
   );
   return LinkState(
     link: merged,
@@ -206,6 +231,7 @@ LinkState mergeLinkStates(LinkState stored, LinkState incoming) {
     archivedChangedAt: archived.clock,
     tagsChangedAt: tags.clock,
     favoriteChangedAt: favorite.clock,
+    attributesChangedAt: attributes.clock,
     deletedAt: _later(stored.deletedAt, incoming.deletedAt),
   );
 }
