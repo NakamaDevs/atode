@@ -15,101 +15,220 @@ Its tests were written first, but they were not committed red before the code.
 
 ## `Link`
 
-**M1-AC1.** Given a link built with only url, normalized url, title, savedAt,
-and source, when we read it, then it is unread, not archived, not a favorite,
-and has no tags.
+```gherkin
+Scenario: M1-AC1 Apply the default link state
+  Given a link has only url, normalized url, title, savedAt and source
+  When I read its state
+  Then the link is unread, unarchived and not a favorite
+  And it has no tags
+```
 
-**M1-AC2.** Given a link built with every field, when we read it, then each
-field has the value it was given.
+```gherkin
+Scenario: M1-AC2 Keep all supplied fields
+  Given I supply every link field
+  When I read the link
+  Then each field has the value I supplied
+```
 
-**M1-AC3.** Given local times for savedAt, readAt, or archivedAt, when the link
-stores them, then they are in UTC and mean the same instant.
+```gherkin
+Scenario: M1-AC3 Store times in UTC
+  Given savedAt, readAt or archivedAt uses local time
+  When the link stores the time
+  Then the stored value is in UTC and represents the same instant
+```
 
-**M1-AC4.** Given tags with spaces, blanks, and repeats, when the link stores
-them, then it keeps each trimmed, non-empty tag once, in the given order.
+```gherkin
+Scenario: M1-AC4 Clean the tags in input order
+  Given the tag list contains spaces, blanks and duplicates
+  When the link stores the tags
+  Then it keeps each trimmed non-empty tag once in input order
+```
 
-**M1-AC5.** Given a link, when someone changes the tag list they passed in or
-tries to add to `link.tags`, then the link's tags do not change.
+```gherkin
+Scenario: M1-AC5 Protect the tag list
+  Given a link has tags
+  When I change the original list or try to add to link.tags
+  Then the tags on the link stay the same
+```
 
-**M1-AC6.** Given a link, when we call `markRead(at)`, then `readAt` is `at`.
-When we then call `markUnread()`, then `readAt` is null.
+```gherkin
+Scenario: M1-AC6 Mark a link as read
+  Given an unread link
+  When I call markRead(at)
+  Then readAt is at
 
-**M1-AC7.** Given a link, when we call `archive(at)`, then `archivedAt` is `at`.
-When we then call `unarchive()`, then `archivedAt` is null.
+Scenario: M1-AC6 Mark a link as unread
+  Given a link has a read time
+  When I call markUnread()
+  Then readAt is null
+```
 
-**M1-AC8.** Given a link, when we call `copyWith` with some fields, then only
-those fields change.
+```gherkin
+Scenario: M1-AC7 Archive a link
+  Given an unarchived link
+  When I call archive(at)
+  Then archivedAt is at
 
-**M1-AC9.** Given two links with the same fields, when we compare them, then
-they are equal and have the same hash code. Given one different field, then
-they are not equal.
+Scenario: M1-AC7 Restore a link
+  Given an archived link
+  When I call unarchive()
+  Then archivedAt is null
+```
 
-**M1-AC10.** Given an empty or blank url or normalized url, when we build a
-link, then it throws `ArgumentError`.
+```gherkin
+Scenario: M1-AC8 Copy selected fields
+  Given a link with existing values
+  When I call copyWith with some fields
+  Then only the supplied fields change
+```
+
+```gherkin
+Scenario: M1-AC9 Compare identical links
+  Given two links have the same fields
+  When I compare them
+  Then they are equal and have the same hash code
+
+Scenario: M1-AC9 Compare different links
+  Given two links differ in one field
+  When I compare them
+  Then they are unequal
+```
+
+```gherkin
+Scenario: M1-AC10 Reject blank URLs
+  Given the URL or normalized URL is empty or blank
+  When I build the link
+  Then the constructor throws ArgumentError
+```
 
 ## URL normalization and the duplicate key
 
 `normalizeUrl(String url)` returns the duplicate key. Two URLs with the same key
 are the same saved item.
 
-**M1-AC11.** Given a URL with upper-case letters in the scheme or host, when we
-normalize it, then the scheme and host are lower case and the path keeps its
-case. A Unicode host is lower-cased too: `BÜCHER.de` and `bücher.de` give one
-key.
+```gherkin
+Scenario: M1-AC11 Normalize scheme and host case
+  Given a URL has uppercase letters in its scheme, host or path
+  When I normalize the URL
+  Then the scheme and host become lowercase and the path keeps its case
+  And Unicode hosts BÜCHER.de and bücher.de give the same key
+```
 
-**M1-AC12.** Given `http://` with port 80 or `https://` with port 443, when we
-normalize it, then the port is gone. Any other port stays.
+```gherkin
+Scenario: M1-AC12 Remove default ports
+  Given a URL includes a port
+  When I normalize the URL
+  Then port 80 disappears for http:// and port 443 disappears for https://
+  And all other ports stay
+```
 
-**M1-AC13.** Given a URL with a fragment, when we normalize it, then the
-fragment is gone.
+```gherkin
+Scenario: M1-AC13 Remove fragments
+  Given a URL includes a fragment
+  When I normalize the URL
+  Then the key has no fragment
+```
 
-**M1-AC14.** Given a URL with tracking parameters (any `utm_*`, `fbclid`,
-`gclid`, `dclid`, `gbraid`, `wbraid`, `msclkid`, `mc_cid`, `mc_eid`, `igshid`,
-`yclid`, `_hsenc`, `_hsmi`), when we normalize it, then those parameters are
-gone and the other parameters stay. A parameter name that is not valid UTF-8
-(such as `a%FF`) stays as it is.
+```gherkin
+Scenario: M1-AC14 Remove tracking parameters
+  Given a URL includes tracking and other parameters
+  When I normalize the URL
+  Then the key excludes utm_*, fbclid, gclid, dclid, gbraid, wbraid and msclkid
+  And it also excludes mc_cid, mc_eid, igshid, yclid, _hsenc and _hsmi
+  And other parameters stay, including names with invalid UTF-8 such as a%FF
+```
 
-**M1-AC15.** Given the same query parameters in a different order, when we
-normalize both URLs, then they give the same key. Parameters are sorted by
-name, and repeated names keep their original order.
+```gherkin
+Scenario: M1-AC15 Sort query parameters by name
+  Given two URLs differ only in parameter order and keep repeated names in the same relative order
+  When I normalize both URLs
+  Then they give the same key
+  And the parameters sort by name and repeated names keep their original order
+```
 
-**M1-AC16.** Given a URL whose query is empty after cleaning, when we normalize
-it, then the key has no `?`. Given an empty path, then the path is `/`.
+```gherkin
+Scenario: M1-AC16 Omit an empty query
+  Given cleaning a URL leaves an empty query
+  When I normalize the URL
+  Then the key has no "?"
 
-**M1-AC17.** Given surrounding spaces, when we normalize the URL, then they are
-ignored.
+Scenario: M1-AC16 Supply the root path
+  Given a URL has an empty path
+  When I normalize the URL
+  Then the path is "/"
+```
 
-**M1-AC18.** Given a string that is not an absolute `http` or `https` URL, when
-we normalize it, then it throws `FormatException`.
+```gherkin
+Scenario: M1-AC17 Ignore surrounding spaces
+  Given a URL has spaces around it
+  When I normalize the URL
+  Then the spaces have no effect on the key
+```
 
-**M1-AC19.** Given a URL, a title, a time, and a source, when we call
-`Link.capture`, then the link's `url` is the trimmed input and its
-`normalizedUrl` is `normalizeUrl(url)`.
+```gherkin
+Scenario: M1-AC18 Reject an invalid URL
+  Given the input is not an absolute http or https URL
+  When I normalize it
+  Then the function throws FormatException
+```
 
-**M1-AC24.** Given a url or normalized url that is not an absolute `http` or
-`https` URL (for example `javascript:alert(1)`), when we build a link, call
-`copyWith`, or decode one from JSON, then it fails: `ArgumentError` from the
-constructor and `copyWith`, and `FormatException` from `Link.fromJson`. The
-link does not check that the normalized url equals `normalizeUrl(url)`, so a
-later change to the normalization rules does not break stored links.
+```gherkin
+Scenario: M1-AC19 Capture a link
+  Given I have a URL, title, time and source
+  When I call Link.capture
+  Then url is the trimmed input
+  And normalizedUrl is normalizeUrl(url)
+```
+
+```gherkin
+Scenario: M1-AC24 Reject an unsafe link
+  Given the URL or normalized URL is not absolute http or https, for example javascript:alert(1)
+  When I build or copy the link
+  Then the constructor and copyWith throw ArgumentError
+
+Scenario: M1-AC24 Reject invalid URLs in JSON
+  Given the URL or normalized URL is not absolute http or https
+  When I call Link.fromJson
+  Then it throws FormatException
+
+Scenario: M1-AC24 Preserve a key from earlier normalization rules
+  Given both URLs are valid but the normalized URL differs from normalizeUrl(url)
+  When I load the stored link
+  Then the link accepts the stored normalized URL
+```
 
 ## JSON
 
-**M1-AC20.** Given any link, when we encode it with `toJson` and decode the
-result with `Link.fromJson`, then we get an equal link. This holds after a
-round trip through a JSON string too. Years outside 0000 to 9999 round-trip as
-well. Dart writes them with a sign, for example `-0001` or `+010000`.
+```gherkin
+Scenario: M1-AC20 Preserve a link through JSON
+  Given a link can include years outside 0000 to 9999 such as -0001 and +010000
+  When I encode it with toJson and decode it with Link.fromJson
+  Then the result equals the original link
+  And the same holds after a round trip through a JSON string
+```
 
-**M1-AC21.** Given a link, when we encode it, then times are ISO 8601 strings
-in UTC, the source is its name (for example `chromeExtension`), and unset
-`readAt` and `archivedAt` are null.
+```gherkin
+Scenario: M1-AC21 Encode times and source
+  Given a link has a source and unset readAt and archivedAt
+  When I encode it as JSON
+  Then the times are ISO 8601 strings in UTC
+  And the source is its name, for example chromeExtension
+  And readAt and archivedAt are null
+```
 
-**M1-AC22.** Given JSON with a missing or wrongly typed field, an unknown
-source, or a bad time, when we decode it, then it throws `FormatException`.
-Every field is required, including `readAt` and `archivedAt`, which may be
-null.
+```gherkin
+Scenario: M1-AC22 Reject invalid JSON fields
+  Given JSON has a missing field, a wrong type, an unknown source or an invalid time
+  When I decode the link
+  Then the decoder throws FormatException
+  And even nullable fields readAt and archivedAt must be present
+```
 
 ## Platforms
 
-**M1-AC23.** Given the `atode_core` tests, when `mise run verify` runs, then
-they pass on the VM and in Chrome (dart2js).
+```gherkin
+Scenario: M1-AC23 Verify the core package on both platforms
+  Given the atode_core tests are available
+  When I run mise run verify
+  Then they pass on the VM and in Chrome (dart2js)
+```

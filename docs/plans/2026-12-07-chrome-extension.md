@@ -43,9 +43,44 @@ and evidence-driven, all three.
 
 ### Spec first
 
-Before a milestone's code, write a short spec in `docs/specs/` (for example
-`docs/specs/m1-atode-core.md`) and commit it. The spec has numbered acceptance
-criteria in Given/When/Then form, such as `M1-AC3`.
+Before you write code for a milestone, write a short spec in `docs/specs/`
+and commit it. Start with a level-one heading for the feature.
+Write each acceptance criterion in one fenced `gherkin` block.
+Use the [Gherkin](https://cucumber.io/docs/gherkin/reference/) format
+in [M1](../specs/m1-atode-core.md) and [M5](../specs/m5-extension-sync.md#settings).
+
+For example, the Markdown for a single case looks like this.
+
+````markdown
+```gherkin
+Scenario: M1-AC13 Remove fragments
+  Given a URL includes a fragment
+  When I normalize the URL
+  Then the key has no fragment
+```
+````
+
+- Start each `Scenario:` with the full criterion ID and a short name.
+  Keep the ID stable so tests and evidence still refer to it.
+- Put the starting state in `Given`, the action in `When` and the result
+  in `Then`. Indent each step with two spaces. Use `And` or `But` to add
+  detail. Indent table rows with four spaces and keep the column count fixed.
+- Separate cases for the same criterion with one blank line inside its block.
+  Repeat the ID and give each case a distinct name.
+- Keep proof notes, links and release history outside the block.
+
+`mise run lint:gherkin` checks this format offline and reports errors at the
+Markdown line. `mise run verify` includes the check.
+`mise run gherkin:export` checks the same files and writes one Cucumber
+`.feature` file per spec to `build/gherkin/`. Edit only the Markdown.
+The export uses the heading as the feature name. The named tests and manual
+evidence still prove each criterion. Exporting does not run those tests.
+
+For an independent check, run `gherkin-lint build/gherkin` from the repository
+root after export. This optional check uses
+[gherkin-lint](https://github.com/gherkin-lint/gherkin-lint) and
+[.gherkin-lintrc](../../.gherkin-lintrc). The standard checks need only Python
+to lint the scenarios.
 
 ### TDD at every level
 

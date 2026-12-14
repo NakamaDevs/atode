@@ -80,22 +80,37 @@ Serverpod for endpoints, models, and migrations.
 - `link` gets `accountId` (whose list) and `clientId` (which client saved it).
   Its unique key becomes (`accountId`, `normalizedUrl`).
 
-**M8-AC1.** Given the applied migrations, when we read the indexes, then the
-`link` table's only unique index besides the primary key is on (`accountId`,
-`normalizedUrl`), `account` has a unique index on the GitHub user id, and
-`api_token` and `web_session` each have a unique index on the hash. Proof:
-test.
+```gherkin
+Scenario: M8-AC1 Scope unique indexes to accounts
+  Given the M8 migrations have run
+  When I inspect the database indexes
+  Then the only unique link index besides the primary key covers (accountId, normalizedUrl)
+  And account has a unique GitHub user ID index
+  And api_token and web_session each have a unique index on the hash
+```
+
+Proof: test.
 
 ## Tokens
 
-**M8-AC2.** Given the token generator, when it makes a token, then the token
-matches `^atode_[A-Za-z0-9_-]{43}$`, it comes from 32 bytes of
-`Random.secure()`, and two tokens differ. The stored value is the SHA-256 of
-the whole token, and the token itself is stored nowhere. Proof: test.
+```gherkin
+Scenario: M8-AC2 Generate independent tokens and store only hashes
+  Given the token generator uses 32 bytes from Random.secure() per token
+  When it makes two tokens
+  Then the tokens differ and each matches ^atode_[A-Za-z0-9_-]{43}$
+  And storage holds only the SHA-256 of each complete token and no token text
+```
 
-**M8-AC3.** Given a gitleaks rule for the `atode_` prefix, when the secret scan
-reads a file with a generated token, then it reports a finding. Proof: test
-of the rule with a fake token built at test time.
+Proof: test.
+
+```gherkin
+Scenario: M8-AC3 Detect a leaked token
+  Given gitleaks has a rule for the atode_ prefix
+  When the secret scan reads a file with a generated token
+  Then it reports a finding
+```
+
+Proof: test of the rule with a fake token built at test time.
 
 ## Link endpoints scoped by account
 
@@ -103,19 +118,34 @@ of the rule with a fake token built at test time.
 it and looks up a token that is not revoked, on a client that is not revoked.
 It records `lastUsedAt` at most once a minute for each token.
 
-**M8-AC4.** Given two accounts with one client each, when each saves the same
-normalized url, then each gets `created: true`, and each `list` returns only
-its own link. A `save` stores the account and the client of the token.
+```gherkin
+Scenario: M8-AC4 Save the same URL in two accounts
+  Given two accounts each have one client
+  When both clients save the same normalized URL
+  Then each save returns created: true and records the token's account and client
+  And each list returns only its own link
+```
+
 Proof: test over HTTP with the generated client.
 
-**M8-AC5.** Given a token that is unknown, revoked, or on a revoked client,
-when a client calls `save` or `list`, then the call fails as unauthenticated
-and stores nothing. Proof: test over HTTP.
+```gherkin
+Scenario: M8-AC5 Reject invalid client credentials
+  Given the token is unknown, revoked or belongs to a revoked client
+  When the client calls save or list
+  Then the call fails as unauthenticated and stores nothing
+```
 
-**M8-AC6.** Given the M2 `linkStoreContract` suite, when it runs against
-`PostgresLinkStore` for one account, then every test passes, and a second
-account's links never show. The list feed cursor of one account never returns
-another account's links. Proof: test.
+Proof: test over HTTP.
+
+```gherkin
+Scenario: M8-AC6 Isolate store results and feed cursors
+  Given two accounts have links in PostgresLinkStore
+  When the M2 linkStoreContract suite runs for one account
+  Then every test passes
+  And neither the store nor the list feed cursor returns links from the second account
+```
+
+Proof: test.
 
 ## Sign-in with GitHub
 
@@ -143,41 +173,83 @@ let that person in. The id never changes. To find the id of a login, run
 it, and updates it at each sign-in. A list entry that is not a positive
 integer stops the server at start.
 
-**M8-AC7.** Given `/auth/github/start`, when a browser opens it, then the
-response is a redirect to GitHub's authorize URL with the parameters above,
-and it sets the `atode_oauth` cookie with HttpOnly, Secure, SameSite=Lax. The
-`state` has at least 32 random bytes. Proof: test.
+```gherkin
+Scenario: M8-AC7 Start GitHub sign-in
+  Given GitHub sign-in is configured
+  When a browser opens /auth/github/start
+  Then the server redirects to GitHub's authorize URL with client_id, redirect_uri and state
+  And it includes code_challenge, the S256 method and an empty scope
+  And it sets the atode_oauth cookie with HttpOnly, Secure and SameSite=Lax
+  And state contains at least 32 random bytes
+```
 
-**M8-AC8.** Given a callback with no `atode_oauth` cookie, a `state` that does
-not match it, an `error` from GitHub, or a failed code exchange, when it runs,
-then it creates no account and no session, clears the `atode_oauth` cookie,
-and redirects to `/?signin=failed`. Proof: test against a stub GitHub. Each
+Proof: test.
+
+```gherkin
+Scenario: M8-AC8 Handle a failed callback
+  Given atode_oauth is missing, state differs, GitHub reports error or the code exchange fails
+  When the callback runs
+  Then the server creates no account or session
+  And it clears atode_oauth and redirects to /?signin=failed
+```
+
+Proof: test against a stub GitHub. Each
 case logs one `WARNING GitHub sign-in failed: <reason>` line with no code,
 state, or cookie value
 ([#43](https://github.com/NakamaDevs/atode/issues/43)).
+See the [callback warnings](gh-43-github-callback.md#server-warnings) for each failure.
 
-**M8-AC9.** Given a GitHub user whose id is not on the allowlist and has no
-account, when the callback runs, then it creates nothing and redirects to
-`/?signin=not-invited`. Proof: test against a stub GitHub.
+```gherkin
+Scenario: M8-AC9 Turn away a user without an invitation
+  Given the GitHub user ID is absent from the allowlist and has no account
+  When the callback runs
+  Then the server creates nothing and redirects to /?signin=not-invited
+```
 
-**M8-AC10.** Given an allowed user id, when the callback runs, then the server
-finds the account by GitHub user id, or creates it, and updates its login.
-It creates a `web_session` and sets the `atode_session` cookie (HttpOnly,
-Secure, SameSite=Strict, path `/`, 7 days) to a random value whose hash is
-stored. Then it redirects to `/`. Proof: test against a stub GitHub.
+Proof: test against a stub GitHub.
 
-**M8-AC11.** Given an allowed user who renames the GitHub login, when that
-user signs in, then the server finds the same account by id and stores the
-new login. Given another GitHub user who has claimed the old login, with a
-different id, when that user signs in, then the server creates nothing and
-redirects to `/?signin=not-invited`, and the first account keeps its links.
-Given an allowlist entry that is not a positive integer, when the server
-starts, then it refuses to start and says why. Proof: test against a stub
-GitHub.
+```gherkin
+Scenario: M8-AC10 Open an allowed user's web session
+  Given the GitHub user ID is allowed
+  When the callback succeeds
+  Then the server finds or creates the account by GitHub user ID and updates the login
+  And it creates a web_session with the hash of a random cookie value
+  And it sets atode_session with that value, HttpOnly, Secure and SameSite=Strict
+  And the cookie uses path / and a lifetime of 7 days
+  And it redirects to /
+```
 
-**M8-AC12.** Given no `githubClientId` or `githubClientSecret`, when a browser
-opens `/auth/github/start`, then the server answers 503 with "Sign-in is not
-configured". The rest of the server works. Proof: test.
+Proof: test against a stub GitHub.
+
+```gherkin
+Scenario: M8-AC11 Keep the account after a GitHub rename
+  Given an allowed user changed their GitHub login
+  When that user signs in
+  Then the server finds the same account by ID and stores the new login
+
+Scenario: M8-AC11 Keep a reused login separate
+  Given a different GitHub user claimed the old login and has a different ID without an invitation
+  When that user signs in
+  Then the server creates nothing and redirects to /?signin=not-invited
+  And the original account keeps its links
+
+Scenario: M8-AC11 Reject an invalid allowlist
+  Given an allowlist entry is not a positive integer
+  When the server starts
+  Then it refuses to start and explains why
+```
+
+Proof: test against a stub GitHub.
+
+```gherkin
+Scenario: M8-AC12 Report missing OAuth configuration
+  Given githubClientId or githubClientSecret is missing
+  When a browser opens /auth/github/start
+  Then the server replies 503 with "Sign-in is not configured"
+  And the rest of the server works
+```
+
+Proof: test.
 
 ## Account endpoint
 
@@ -186,24 +258,63 @@ not a bearer token, so the web app never holds a token in JavaScript. Every
 call also needs an `Origin` header equal to the server's public origin. The
 cookie is SameSite=Strict, so a cross-site page cannot send it.
 
-**M8-AC13.** Given a valid session, when the web app calls `me`, then it gets
-the account's GitHub login. With no cookie, an expired session, an unknown
-cookie, or a wrong or missing `Origin`, every `account` method fails as
-unauthenticated. Proof: test over HTTP.
+```gherkin
+Scenario: M8-AC13 Read the signed-in account
+  Given the web app has a valid session
+  When it calls me
+  Then it receives the account's GitHub login
 
-**M8-AC14.** Given a valid session, when the web app calls `createClient` with
-a label, then it gets the new client and its token, once. `listClients`
-returns the account's clients with label, created, last used, and revoked,
-and never a token or a hash. A label that is empty or longer than 100
-characters is refused. Proof: test.
+Scenario: M8-AC13 Reject unauthenticated account calls
+  Given the cookie is missing or unknown, the session expired or Origin is wrong or missing
+  When the web app calls any account method
+  Then the call fails as unauthenticated
+```
 
-**M8-AC15.** Given a client, when the web app calls `rotateToken`, then the old
-token is refused at once, and the new token works. When it calls
-`revokeClient`, then every token of that client is refused. A client of
-another account is "not found" for both. Proof: test over HTTP.
+Proof: test over HTTP.
 
-**M8-AC16.** Given a valid session, when the web app calls `signOut`, then the
-session row is deleted, and the cookie no longer works. Proof: test.
+```gherkin
+Scenario: M8-AC14 Issue a client token once
+  Given the web app has a valid session
+  When it calls createClient with a label
+  Then it receives the new client and its token once
+  And listClients returns only this account's clients with label, created, last used and revoked
+  And the list never includes a token or hash
+
+Scenario: M8-AC14 Validate the client label
+  Given the web app has a valid session
+  When it calls createClient with an empty label or one longer than 100 characters
+  Then the server refuses the label
+```
+
+Proof: test.
+
+```gherkin
+Scenario: M8-AC15 Rotate a client token
+  Given the account owns a client
+  When the web app calls rotateToken
+  Then the old token stops working immediately and the new token works
+
+Scenario: M8-AC15 Revoke a client
+  Given the account owns a client
+  When the web app calls revokeClient
+  Then the server refuses every token for that client
+
+Scenario: M8-AC15 Hide clients of other accounts
+  Given a client belongs to another account
+  When the web app calls rotateToken or revokeClient for that client
+  Then the server reports "not found"
+```
+
+Proof: test over HTTP.
+
+```gherkin
+Scenario: M8-AC16 End a web session
+  Given the web app has a valid session
+  When it calls signOut
+  Then the server deletes the session row and the cookie stops working
+```
+
+Proof: test.
 
 ## Migration of the current data
 
@@ -225,39 +336,78 @@ to `shared/access.env` on the first install, from `deploy/owner.env`. The owner
 can edit that file later. `shared/api-token` stays, so the smoke check and the
 deployed E2E keep using the migrated client's token.
 
-**M8-AC17.** Given an M7 database with links, when the M8 migration runs and
-the server starts with the old token and the owner's id and login, then every
-link belongs to the owner's account and its "Migrated client", and the old
-token lists them. A second start changes nothing. Proof: test that applies
-the M7 migrations, saves links, and then applies M8.
+```gherkin
+Scenario: M8-AC17 Migrate existing links and the owner token
+  Given an M7 database holds links
+  When the M8 migration runs and the server starts with the old token and the owner's ID and login
+  Then every link belongs to the owner's account and its "Migrated client"
+  And the old token lists the links
+  And a second start changes nothing
+```
 
-**M8-AC18.** Given the `atodeApiToken` password without the owner's id and
-login, when the server starts, then it refuses to start and says why. With no
-`atodeApiToken`, the server starts and has no migrated client. Proof: test.
+Proof: test that applies the M7 migrations, saves links, and then applies
+M8.
+
+```gherkin
+Scenario: M8-AC18 Require owner details for migration
+  Given atodeApiToken is set without the owner's ID and login
+  When the server starts
+  Then it refuses to start and explains why
+
+Scenario: M8-AC18 Skip migration without a token
+  Given atodeApiToken is absent
+  When the server starts
+  Then it runs without a migrated client
+```
+
+Proof: test.
 
 ## Deploy
 
-**M8-AC19.** Given `deploy/compose.yaml` and `install-exe.sh`, then the server
-reads `shared/server.env`, `shared/access.env`, and `shared/github-oauth.env`
-(optional, mode 600). The first install writes `shared/access.env` from
-`deploy/owner.env` and keeps it afterwards. The install never prints a value
-from these files. Proof: script test with fakes.
+```gherkin
+Scenario: M8-AC19 Supply production configuration
+  Given deploy/compose.yaml defines the server
+  When install-exe.sh installs it
+  Then the server reads shared/server.env, shared/access.env and optional shared/github-oauth.env
+  And the files have mode 600
+  And the first install creates shared/access.env from deploy/owner.env and later installs keep it
+  And the installer prints no values from these files
+```
 
-**M8-AC20.** Given the deployed server, when `mise run smoke` runs, then a call
-with no token, a wrong token, and a well-formed unknown `atode_` token are
-refused, and `save` and `list` work with the migrated client's token.
-`/auth/github/start` answers with a redirect to GitHub, or 503 before the
-OAuth App exists. Proof: smoke output.
+Proof: script test with fakes.
 
-**M8-AC21.** Given the deployed server, when `mise run e2e:deployed` runs, then
-the M5 E2E passes with the migrated client's token, which is now a per-client
-token. Proof: E2E output.
+```gherkin
+Scenario: M8-AC20 Smoke test the migrated server
+  Given the M8 server is deployed
+  When I run mise run smoke
+  Then the server refuses a missing token, a wrong token and a well-formed unknown atode_ token
+  And save and list work with the migrated client's token
+  And /auth/github/start redirects to GitHub or returns 503 before the OAuth App exists
+```
 
-**M8-AC22.** Given the local stack and a stub GitHub, when the M8 E2E runs,
-then a browser signs in through `/auth/github/start` and the stub, and gets
-the session cookie. A user id that is not allowed gets "not invited". Real
-GitHub sign-in cannot be automated, so the deployed check of the real flow is
-one manual sign-in by the owner, recorded in the evidence. Proof: E2E output.
+Proof: smoke output.
+
+```gherkin
+Scenario: M8-AC21 Verify extension sync with a client token
+  Given the server is deployed with the migrated client's per-client token
+  When I run mise run e2e:deployed
+  Then the M5 E2E passes with that token
+```
+
+Proof: E2E output.
+
+```gherkin
+Scenario: M8-AC22 Sign in with the local GitHub stub
+  Given the local stack uses a stub GitHub
+  When the M8 E2E opens /auth/github/start in a browser and signs in through the stub
+  Then an allowed user receives the session cookie
+  And a disallowed ID gets "not invited"
+```
+
+The owner signs in once with real GitHub and records the result in the
+deployed evidence. The real flow requires a manual check.
+
+Proof: E2E output.
 
 ## Owner step: the GitHub OAuth App
 

@@ -30,50 +30,89 @@ not change.
 
 ## Acceptance criteria
 
-**GH50-AC1.** Given an Apple Silicon Mac, when `mise run cli:build:macos`
-runs, then it writes `build/cli/atode-cli-<version>-macos-arm64.tar.gz`
-with one executable file, `atode`, and no other file. It fails when the
-binary does not print `atode <version>`. On another system it fails with a
-message and writes nothing. Proof: `scripts/test_cli_build.py` with a fake
+```gherkin
+Scenario: GH50-AC1 Build the Apple Silicon CLI archive
+  Given the host is an Apple Silicon Mac
+  When I run mise run cli:build:macos
+  Then build/cli/atode-cli-<version>-macos-arm64.tar.gz contains only the executable atode
+  And the task fails unless the binary prints "atode <version>"
+
+Scenario: GH50-AC1 Refuse an unsupported build host
+  Given the host is not an Apple Silicon Mac
+  When I run mise run cli:build:macos
+  Then the task fails with a message and writes nothing
+```
+
+Proof: `scripts/test_cli_build.py` with a fake
 `dart` and a fake `uname`.
 
-**GH50-AC2.** Given `releases.toml`, then the `cli` and `mcp` components
-name the macOS build task (`macos_build`) and its archive (`macos_assets`),
-and `release.py prepare` writes both to the workflow outputs. A component
-without them gets empty values. Proof: `scripts/test_release.py`.
+```gherkin
+Scenario: GH50-AC2 Expose macOS build metadata
+  Given releases.toml names macos_build and macos_assets for cli and mcp
+  When release.py prepare runs
+  Then it writes the macOS task and archive to the workflow outputs
+  And components without these settings get empty values
+```
 
-**GH50-AC3.** Given the release workflow, then a job `macos` runs on
-`macos-latest` only when the component has a macOS build task. It needs
-`prepare`, has read permission only, builds the archive, and uploads it.
-Every other job stays on `ubuntu-latest`. `publish` needs `verify` and
-`macos`, and runs when `macos` passed or was skipped. Each action is pinned
-by a full commit SHA. Proof: `scripts/test_release.py` reads the workflow;
+Proof: `scripts/test_release.py`.
+
+```gherkin
+Scenario: GH50-AC3 Build macOS assets only on request
+  Given the workflow has a prepare job
+  When prepare selects a component
+  Then the read-only macos job runs on macos-latest only for a component with a macOS build task
+  And it builds and uploads the archive after prepare
+  And other jobs stay on ubuntu-latest and actions use full commit SHAs
+  And publish needs verify and macos and runs after verify passes and macos succeeds or skips
+```
+
+Proof: `scripts/test_release.py` reads the workflow;
 `actionlint`.
 
-**GH50-AC4.** Given the Linux archives and the macOS archive in the assets
-folder, when `release.py sums` runs, then `SHA256SUMS` has one line for
-each archive, in the format of `sha256sum`, sorted by name. A file that
-`SHA256SUMS` names already stays in it. With no `SHA256SUMS` in the folder
-it changes nothing. The workflow runs it only for a component with a macOS
-build. Proof: unit test that
-checks the sums with `hashlib`.
+```gherkin
+Scenario: GH50-AC4 Include all release archives in checksums
+  Given the assets folder contains Linux and macOS archives and SHA256SUMS
+  When release.py sums runs for a component with a macOS build
+  Then SHA256SUMS lists each archive once in sha256sum format sorted by name
+  And it retains files already listed
 
-**GH50-AC5.** Given the workflows of the repository, then no workflow has a
-`pull_request`, `pull_request_target`, or `push` trigger with a macOS job:
-the only macOS job is in `release.yml`, which starts by hand
-(`workflow_dispatch`). Proof: `scripts/test_release.py`.
+Scenario: GH50-AC4 Leave assets without a checksum file alone
+  Given the assets folder has no SHA256SUMS
+  When release.py sums runs
+  Then it changes nothing
+```
 
-**GH50-AC6.** Given the new `cli-v` release, when its macOS archive is
-downloaded on the owner's Mac and checked against `SHA256SUMS`, then
-`atode --version` prints the release version, and the binary is an arm64
-Mach-O file. Proof: manual, with the output in the #50 comment. This check
+Proof: unit test that checks the sums with `hashlib`.
+
+```gherkin
+Scenario: GH50-AC5 Keep macOS jobs off automatic triggers
+  Given the repository has GitHub workflows
+  When I inspect their jobs and triggers
+  Then only release.yml has a macOS job and it requires workflow_dispatch
+  And no pull_request, pull_request_target or push trigger starts a macOS job
+```
+
+Proof: `scripts/test_release.py`.
+
+```gherkin
+Scenario: GH50-AC6 Check the published macOS binary
+  Given the owner downloaded a cli-v release archive on the Mac and verified it against SHA256SUMS
+  When I run atode --version
+  Then the binary prints the release version and is an arm64 Mach-O file
+```
+
+Proof: manual, with the output in the #50 comment. This check
 can run only after the release, so its output is not in the release notes.
 
-**GH50-AC7.** Given the downloaded binary and a local server with synthetic
-data, when the GH-34 E2E scenario runs with that binary
-(`ATODE_E2E_CLI_BINARY`), then `atode login --token` stores the token in
-the login Keychain and every check passes. Proof: manual run of
-`e2e/scenarios/gh34_cli_test.dart`, with the output in the #50 comment.
+```gherkin
+Scenario: GH50-AC7 Exercise the downloaded CLI
+  Given ATODE_E2E_CLI_BINARY names the downloaded binary and the local server has synthetic data
+  When the GH-34 E2E runs
+  Then atode login --token stores the token in the login Keychain and every check passes
+```
+
+Proof: manual run of `e2e/scenarios/gh34_cli_test.dart`, with the output in
+the #50 comment.
 
 ## End outputs
 

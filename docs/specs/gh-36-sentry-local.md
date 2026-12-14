@@ -133,12 +133,15 @@ production; OTLP.
 Each criterion names its proof. A test proves a criterion when its name starts
 with the criterion ID.
 
-**GH36-AC1. No egress.** Given the pinned CLI with the environment of
-`mise run sentry-local`, when it runs for 6 minutes (longer than its
-5-minute retry) and receives an envelope, then it makes no DNS lookup and no
-connection to any host other than loopback. A second run **without** the
-opt-out variables must show a lookup, which proves that the test can see
-egress. Proof: `mise run sentry-local:egress` runs the linux-x64 binary in a
+```gherkin
+Scenario: GH36-AC1 Prove the local receiver stays offline
+  Given the pinned CLI uses the mise run sentry-local environment
+  When it receives an envelope and runs for 6 minutes, beyond the 5-minute retry
+  Then it makes no DNS lookup and connects only to loopback
+  And a control run without the opt-out variables must show a lookup
+```
+
+Proof: `mise run sentry-local:egress` runs the linux-x64 binary in a
 `python:3.14.6-trixie` container (pinned by digest; the slim image lacks
 `libatomic.so.1`, which the binary needs) with
 `--network none`. A logging DNS server on loopback answers every name with a
@@ -146,59 +149,109 @@ loopback address and records it, and a TCP listener records every connect.
 Its pure logic has script tests in `verify`. The container run is evidence
 on #36, because it needs Docker and a download.
 
-**GH36-AC2. Pinned and quarantined.** Given `mise.toml` and `mise.lock`, then
-the CLI is `github:getsentry/toolkit` at 4.0.0, with a URL and a SHA-256 for
-`linux-x64` and `macos-arm64`, and not the mise `sentry` entry (aqua
-`getsentry/sentry-cli`, the v3 tool). The recorded release date is at least
-7 days before the pin date. Proof: the GH4-AC1 script test, and a new script
+```gherkin
+Scenario: GH36-AC2 Pin the correct Sentry CLI
+  Given mise.toml and mise.lock define the CLI
+  When I inspect its source, version and release date
+  Then github:getsentry/toolkit is pinned to 4.0.0
+  And linux-x64 and macos-arm64 each have a URL and SHA-256 checksum
+  And the pin excludes the mise sentry entry for aqua getsentry/sentry-cli v3
+  And the recorded release date precedes the pin by at least 7 days
+```
+
+Proof: the GH4-AC1 script test, and a new script
 test.
 
-**GH36-AC3. Local only.** Given `mise run sentry-local`, then it runs
-`sentry local serve --host 127.0.0.1 --port 8969` (the port can change with
-`ATODE_SENTRY_LOCAL_PORT`), with `SENTRY_CLI_NO_TELEMETRY=1`,
-`DO_NOT_TRACK=1`, and `SENTRY_CLI_NO_UPDATE_CHECK=1`, never with `--open`.
-It hides any output line that names `local.sentry.dev`. Proof: script test.
+```gherkin
+Scenario: GH36-AC3 Start only the local receiver
+  Given the CLI is available
+  When I run mise run sentry-local
+  Then it runs sentry local serve --host 127.0.0.1 --port 8969
+  And ATODE_SENTRY_LOCAL_PORT can override the port
+  And it sets SENTRY_CLI_NO_TELEMETRY=1, DO_NOT_TRACK=1 and SENTRY_CLI_NO_UPDATE_CHECK=1
+  And it never passes --open and hides output lines naming local.sentry.dev
+```
 
-**GH36-AC4. Server exceptions.** Given the server in the development run mode
-with `ATODE_SENTRY_LOCAL=1`, when an endpoint method throws, then one
-envelope arrives at `http://127.0.0.1:8969/api/0/envelope/` with the
-exception type, the message, the stack frames, and the tags `endpoint` and
-`method`. Without the variable, or in any other run mode, the server sends
-nothing. Proof: server unit test of the configuration, and an integration
+Proof: script test.
+
+```gherkin
+Scenario: GH36-AC4 Report server exceptions in development
+  Given the server runs in development with ATODE_SENTRY_LOCAL=1
+  When an endpoint method throws
+  Then one envelope reaches http://127.0.0.1:8969/api/0/envelope/
+  And it contains the exception type, message, stack frames and endpoint and method tags
+
+Scenario: GH36-AC4 Skip server reporting outside local development
+  Given the flag is absent or the server uses another run mode
+  When an endpoint method throws
+  Then the server sends nothing
+```
+
+Proof: server unit test of the configuration, and an integration
 test with a fake receiver.
 
-**GH36-AC5. Web app errors.** Given a dev build of the web app
-(`mise run web:build:dev`, which passes `-DATODE_SENTRY_LOCAL=true`), when
-the app has an uncaught error, then `sentry local` prints it. Proof: unit
-test of the reporter with a fake `fetch`; local E2E by hand, recorded on #36.
+```gherkin
+Scenario: GH36-AC5 Report web errors
+  Given mise run web:build:dev built the web app with -DATODE_SENTRY_LOCAL=true
+  When the app has an uncaught error
+  Then sentry local prints the error
+```
 
-**GH36-AC6. Extension errors.** Given a dev build of the extension
-(`mise run extension:build:dev`), when the service worker or the popup has
-an uncaught error, then `sentry local` prints it. The dev manifest has the
-same permissions as the release manifest. Proof: unit test of the reporter;
-local E2E by hand, recorded on #36. If an MV3 service worker blocks the
-post, record that on #36, and this criterion covers the popup only.
+Proof: unit test of the reporter with a fake `fetch`; local E2E by hand,
+recorded on #36.
 
-**GH36-AC7. Production is clean.** Given a release build of the web app and
-of the extension, then no output file holds `api/0/envelope`, `8969`, or
-`sentry_key`. The release extension manifest is unchanged. Proof: script
-test over each build, in `verify` through the existing build checks.
+```gherkin
+Scenario: GH36-AC6 Report extension errors
+  Given mise run extension:build:dev built the extension
+  When the worker or popup has an uncaught error
+  Then sentry local prints the error
+  And the development and release manifests request identical permissions
+```
 
-**GH36-AC8. Scrubbing.** Given an exception whose message or frames hold an
-Atode token (64 hexadecimal characters), a `Bearer` value, a cookie, or a URL
-with a query, then the envelope holds none of them. Proof: unit test of the
-writer.
+Proof: unit test of the reporter; local E2E by hand, recorded on #36. If an
+MV3 service worker blocks the post, record that on #36, and this criterion
+covers the popup only.
 
-**GH36-AC9. Loopback only.** Given the reporter of each part, then it refuses
-every receiver URL whose host is not `127.0.0.1`, `localhost`, or `[::1]`.
-No Sentry SDK is in any `pubspec.yaml`, and no code outside tests names
-`sentry.io`. Proof: unit tests, and a script test that searches the code.
+```gherkin
+Scenario: GH36-AC7 Exclude reporting from releases
+  Given the web app and extension have release builds
+  When I inspect their output
+  Then no file contains api/0/envelope, 8969 or sentry_key
+  And the release extension manifest is unchanged
+```
 
-**GH36-AC10. CSP exception.** Given the server in the development run mode
-with `ATODE_SENTRY_LOCAL=1`, then the web app's CSP has
-`connect-src 'self' http://127.0.0.1:<port>`. In every other case it is the
-M10-AC4 policy with `connect-src 'self'`. Proof: server unit test for both
-cases.
+Proof: script test over each build, in `verify` through the existing build
+checks.
+
+```gherkin
+Scenario: GH36-AC8 Scrub private data
+  Given an exception message or frame has an Atode token, Bearer value, cookie or URL with a query
+  And the Atode token format uses 64 hexadecimal characters
+  When the reporter builds the envelope
+  Then the envelope contains none of those values
+```
+
+Proof: unit test of the writer.
+
+```gherkin
+Scenario: GH36-AC9 Limit every reporter to loopback
+  Given the server, web app and extension have local reporters
+  When they check a receiver URL
+  Then they refuse any host outside 127.0.0.1, localhost and [::1]
+  And no pubspec.yaml includes a Sentry SDK and only tests may name sentry.io
+```
+
+Proof: unit tests, and a script test that searches the code.
+
+```gherkin
+Scenario: GH36-AC10 Limit the CSP exception to development
+  Given the server builds the web app CSP
+  When it selects the connection policy
+  Then development with ATODE_SENTRY_LOCAL=1 uses connect-src 'self' http://127.0.0.1:<port>
+  And every other case uses the M10-AC4 policy with connect-src 'self'
+```
+
+Proof: server unit test for both cases.
 
 ## End outputs
 

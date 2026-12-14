@@ -30,31 +30,58 @@ Each criterion names its proof. A test proves a criterion when its name
 starts with the criterion ID. Criteria with an evidence proof need the network
 and a clean mise cache, so they run by hand, and the output goes on the issue.
 
-**GH4-AC1.** Given `mise.toml` and `mise.lock`, then every tool in `[tools]`
-has a `mise.lock` entry at its pinned version, and that entry has a `url` and a
-`sha256:` checksum for each platform in `lockfile_platforms`. Proof: script
-test.
+```gherkin
+Scenario: GH4-AC1 Lock every pinned tool
+  Given mise.toml defines [tools] and lockfile_platforms
+  When I compare the tools with mise.lock
+  Then each pinned version has an entry with a url and sha256: checksum per platform
+```
 
-**GH4-AC2.** Given the prek entries in `mise.lock`, then each `url` is the
-prek release archive for that platform
-(`https://github.com/j178/prek/releases/download/v0.4.11/prek-x86_64-unknown-linux-gnu.tar.gz`
-and `.../prek-aarch64-apple-darwin.tar.gz`), and each checksum is the value in
-the release's `.sha256` file for that archive. Proof: script test for the URLs;
-evidence for the checksums (`gh release download` and `shasum -a 256`, and
-`gh attestation verify`).
+Proof: script test.
 
-**GH4-AC3.** Given an empty mise cache and data directory, when
-`MISE_LOCKED=1 mise install prek` runs on macos-arm64 and on linux-x64, then
-prek 0.4.11 installs and `prek --version` prints `prek 0.4.11`. Proof:
-evidence.
+```gherkin
+Scenario: GH4-AC2 Match the published prek archives
+  Given mise.lock has a prek entry for each platform
+  When I compare each url and checksum with the release
+  Then the URLs use https://github.com/j178/prek/releases/download/v0.4.11/ and these archives
+    | Platform    | Archive                              |
+    | linux-x64   | prek-x86_64-unknown-linux-gnu.tar.gz |
+    | macos-arm64 | prek-aarch64-apple-darwin.tar.gz     |
+  And each checksum matches the archive's published .sha256 file
+```
 
-**GH4-AC4.** Given the prek entries, when `mise lock --platform
-linux-x64,macos-arm64` runs (the `tools:lock` task), then the prek entries in
-`mise.lock` do not change. Proof: evidence.
+The archive URLs are `https://github.com/j178/prek/releases/download/v0.4.11/prek-x86_64-unknown-linux-gnu.tar.gz`
+and `.../prek-aarch64-apple-darwin.tar.gz`.
 
-**GH4-AC5.** Given a prek checksum in `mise.lock` that does not match the
-download, when `MISE_LOCKED=1 mise install prek` runs from an empty cache, then
-the install fails. Proof: evidence.
+Proof: script test for the URLs; evidence for the checksums (`gh release
+download` and `shasum -a 256`, and `gh attestation verify`).
+
+```gherkin
+Scenario: GH4-AC3 Install prek from the lock on both platforms
+  Given the mise cache and data directory are empty on macos-arm64 and linux-x64
+  When I run MISE_LOCKED=1 mise install prek on both platforms
+  Then each installs prek 0.4.11 and prek --version prints "prek 0.4.11"
+```
+
+Proof: evidence.
+
+```gherkin
+Scenario: GH4-AC4 Keep prek entries during relocking
+  Given mise.lock contains the prek entries
+  When the tools:lock task runs mise lock --platform linux-x64,macos-arm64
+  Then the prek entries stay unchanged
+```
+
+Proof: evidence.
+
+```gherkin
+Scenario: GH4-AC5 Reject an archive with a different checksum
+  Given the mise.lock checksum differs from the prek download and the cache is empty
+  When I run MISE_LOCKED=1 mise install prek
+  Then installation fails
+```
+
+Proof: evidence.
 
 ## Not in scope
 

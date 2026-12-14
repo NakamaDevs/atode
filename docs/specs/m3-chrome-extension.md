@@ -21,19 +21,40 @@ JSON values for one key). The extension adapts `chrome.storage.local` to it.
 Unit tests use an in-memory area that waits before each read and write, the
 way `chrome.storage.local` does.
 
-**M3-AC1.** Given `ChromeStorageLinkStore` over the waiting in-memory area,
-when the M2 `linkStoreContract` suite runs, then every test passes (M2-AC1 to
-M2-AC10 and M2-AC13). Proof: unit test.
+```gherkin
+Scenario: M3-AC1 Pass the shared store contract
+  Given ChromeStorageLinkStore uses the waiting in-memory area
+  When the M2 linkStoreContract suite runs
+  Then all tests for M2-AC1 to M2-AC10 and M2-AC13 pass
+```
 
-**M3-AC2.** Given a store that saved links, when a new store opens the same
-area (as after a service worker restart), then it lists the same links. All
-links live under one key, `atode.links.v1`, as a map from normalized url to
-`Link.toJson`. Proof: unit test.
+Proof: unit test.
 
-**M3-AC3.** Given stored data with an entry that `Link.fromJson` rejects, when
-the store lists links, then it leaves that entry out, and a later write keeps
-the entry unchanged. Given a stored value that is not a JSON object, then every
-method throws `FormatException` and the store writes nothing. Proof: unit test.
+```gherkin
+Scenario: M3-AC2 Keep links across worker restarts
+  Given one store saved links
+  When a new store opens the same area
+  Then it lists the same links
+  And one key, atode.links.v1, maps normalized URLs to Link.toJson values
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: M3-AC3 Isolate an unreadable entry
+  Given Link.fromJson rejects one stored entry
+  When the store lists links and later writes a change
+  Then the list omits the bad entry
+  And the write leaves that entry unchanged
+
+Scenario: M3-AC3 Reject a malformed store
+  Given the stored value is not a JSON object
+  When I call any store method
+  Then it throws FormatException
+  And the store writes nothing
+```
+
+Proof: unit test.
 
 ## Service worker
 
@@ -47,88 +68,172 @@ current tab. The click grants `activeTab`, so the popup can read the tab's url
 and title. The popup saves only when it opens as the toolbar popup, not when it
 opens as a page in a tab.
 
-**M3-AC4.** Given an `http` or `https` tab, when the user clicks the toolbar
-button, then the popup opens, the worker saves the tab url and title with
-source `chromeExtension`, and the badge on that tab shows `✓` for a new link or
-`=` for a link that was already saved. The popup shows the same result. Proof:
-E2E through the save hook (M3-AC8), and agent-desktop for the real click.
+```gherkin
+Scenario: M3-AC4 Save a tab from the toolbar
+  Given I have an http or https tab
+  When I click the toolbar button
+  Then the popup opens
+  And the worker saves the tab URL and title with source chromeExtension
+  And the tab badge shows "✓" for a new link or "=" for a duplicate
+  And the popup shows the same result
+```
 
-**M3-AC5.** Given any page, when the user picks "Save to Atode" from the
-context menu, then the worker saves the page, as in M3-AC4. On a link, it saves
-the link url with an empty title. Proof: unit test of the save logic, and
+Proof: E2E through the save hook (M3-AC8), and agent-desktop for the real
+click.
+
+```gherkin
+Scenario: M3-AC5 Save a page from the context menu
+  Given I am on a page
+  When I choose "Save to Atode" on the page
+  Then the worker saves the page as in M3-AC4
+
+Scenario: M3-AC5 Save a link from the context menu
+  Given the page contains a link
+  When I choose "Save to Atode" on the link
+  Then the worker saves the link URL with an empty title
+```
+
+Proof: unit test of the save logic, and
 agent-desktop for the real menu.
 
-**M3-AC6.** Given a tab whose url is not `http` or `https` (for example
-`chrome://extensions`), when the user saves it, then nothing is stored and the
-badge shows `!`. Proof: unit test of the save logic, and E2E.
+```gherkin
+Scenario: M3-AC6 Reject an unsupported tab
+  Given the tab URL is neither http nor https, for example chrome://extensions
+  When I try to save the tab
+  Then the worker stores nothing
+  And the badge shows "!"
+```
 
-**M3-AC7.** Given the worker stopped while idle, when an event comes, then
-Chrome starts it, the message and menu listeners are registered, and a save
-works. The worker registers every listener synchronously at the start of
-`main()`. Proof: E2E stops the worker through the Chrome DevTools Protocol,
+Proof: unit test of the save logic, and E2E.
+
+```gherkin
+Scenario: M3-AC7 Resume work after an idle stop
+  Given Chrome stopped the idle worker
+  When an event arrives
+  Then Chrome starts the worker
+  And the worker registers all listeners synchronously at the start of main()
+  And the message and menu listeners handle a save
+```
+
+Proof: E2E stops the worker through the Chrome DevTools Protocol,
 waits until Chrome lists no worker, wakes it with a `runtime.sendMessage` from
 an extension page, checks the reply and `hasListeners` on `runtime.onMessage`
 and `contextMenus.onClicked`, and saves again. A wake caused by a real
 context-menu click after idle is checked only by hand (not automated).
 
-**M3-AC8.** The worker sets `globalThis.atodeSaveTab(tab)` to the same
-handler the popup's save message uses. It returns a promise. `tab` has the `id`, `url`, and `title` of
-a Chrome tab. Only code inside the worker can call it. The E2E uses
-it, because puppeteer cannot click the native toolbar, and without a user
-gesture the worker cannot read a tab's url. Proof: E2E.
+```gherkin
+Scenario: M3-AC8 Expose the save handler inside the worker
+  Given tab has the id, url and title of a Chrome tab
+  When the E2E test calls globalThis.atodeSaveTab(tab) inside the worker
+  Then it uses the popup save message handler and returns a promise
+  And only code inside the worker can call it
+```
+
+Puppeteer cannot click the native toolbar. Without a user gesture the worker
+cannot read a tab's URL.
+
+Proof: E2E.
 
 ## Popup
 
-**M3-AC9.** Given saved links, when the user opens the popup, then it lists
-unarchived links newest first. Each row shows the title (or the url when the
-title is empty) and the host. With no links, it says "No links saved yet."
+```gherkin
+Scenario: M3-AC9 List saved links in the popup
+  Given I have saved links
+  When I open the popup
+  Then it lists unarchived links newest first
+  And each row shows the host and the title, or the URL for an empty title
+
+Scenario: M3-AC9 Show an empty library
+  Given no links are available
+  When I open the popup
+  Then it says "No links saved yet."
+```
+
 Proof: unit tests in `popup_controller_test.dart` (rows, labels, hosts), E2E
 (empty state, one row), and M3-AC14 (newest first in the real popup).
 
-**M3-AC10.** Given a row in the popup, when the user picks open, mark read (or
-mark unread), archive, or delete, then the extension opens the url in a new
-tab, toggles `readAt`, hides the link from the list, or removes it from
-storage. Changes go through the worker. Nothing asks for confirmation. Proof:
-E2E.
+```gherkin
+Scenario: M3-AC10 Act on a popup row
+  Given a link appears in the popup
+  When I choose a row action
+  Then Open opens the URL in a new tab
+  And Mark read and Mark unread toggle readAt
+  And Archive hides the link from the list
+  And Delete removes it from storage
+  And the worker handles changes without confirmation
+```
+
+Proof: E2E.
 
 ## Build and package
 
-**M3-AC11.** Given the sources, when `mise run extension:build` runs, then
-`apps/chrome_extension/build/` holds `manifest.json`, the compiled worker, and
-the popup files. The manifest is MV3 with the version from `pubspec.yaml` (`0.1.0` at M3), permissions exactly
-`storage`, `contextMenus`, and `activeTab`, and no host permissions. No HTML
-file has an inline script, because the MV3 policy blocks it. Proof:
-`scripts/extension_build.py check`, which `build` runs too, its tests in
-`scripts/test_extension_build.py`, and E2E (Chrome loads it).
+```gherkin
+Scenario: M3-AC11 Build the M3 extension
+  Given the M3 source is available
+  When I run mise run extension:build
+  Then apps/chrome_extension/build/ holds manifest.json, the compiled worker and the popup files
+  And the MV3 manifest uses version 0.1.0 from pubspec.yaml
+  And it requests only storage, contextMenus and activeTab, with no host permissions
+  And no HTML file contains an inline script
+```
+
+Proof: `scripts/extension_build.py check`, which `build` runs too, its tests
+in `scripts/test_extension_build.py`, and E2E (Chrome loads it).
 
 Since #38 the permissions also include `alarms`, for a sync retry after a
 `429` that waits longer than a worker timer can (GH38-AC8). Chrome shows no
 install warning for it.
 
-**M3-AC12.** Given a build, when `mise run extension:zip` runs, then
-`build/atode-chrome-extension-<version>.zip` (`0.1.0` at M3) holds the build files at its root,
-and the same build gives the same bytes. Proof: `scripts/test_extension_build.py`
+```gherkin
+Scenario: M3-AC12 Produce a repeatable archive
+  Given the extension build has version 0.1.0 at M3
+  When I run mise run extension:zip
+  Then build/atode-chrome-extension-<version>.zip holds the build files at its root
+  And the same build gives identical bytes
+```
+
+Proof: `scripts/test_extension_build.py`
 and the archive listing.
 
 ## End to end
 
-**M3-AC13.** Given a fresh Chrome profile with the built extension installed through
-the DevTools `Extensions.loadUnpacked` command (branded Chrome ignores
-`--load-extension`),
-when the E2E saves a real local page twice through the worker and opens the
-popup, then the popup shows exactly one entry for that page. Proof: E2E.
+```gherkin
+Scenario: M3-AC13 Show one entry after two real saves
+  Given a fresh Chrome profile loads the build through DevTools Extensions.loadUnpacked
+  When the E2E test saves a real local page twice through the worker and opens the popup
+  Then the popup shows exactly one entry for that page
+```
 
-**M3-AC14.** Given macOS and agent-desktop v1.3.1, when the acceptance script
-clicks the toolbar button, uses the context menu, and opens the popup, then
-each step shows the expected result: the first toolbar click shows "Saved."
-and stores the page, "Save to Atode" on a link stores the link target with an
-empty title, the next toolbar click shows "Already saved." with two links
-(newest first), and "Mark read" in the popup sets `readAt`. Proof:
-`mise run acceptance:desktop` (`scripts/acceptance_desktop.py`, local only),
-with snapshots, screenshots, and a step log in `build/evidence/m3-desktop/`.
-It runs a separate headed Chrome with a fresh temporary profile. The toolbar
-clicks are physical clicks. The popup button uses the accessibility press,
-because a physical click on it did not register in a hand run.
+Branded Chrome ignores `--load-extension`.
 
-**M3-AC15.** Given the extension Dart tests, when `mise run verify` runs, then
-they pass. Proof: the verify output.
+Proof: E2E.
+
+```gherkin
+Scenario: M3-AC14 Save and mark links from the macOS toolbar
+  Given the M3 acceptance script uses agent-desktop v1.3.1 on macOS
+  When it clicks the toolbar button, saves a link from the context menu and reopens the popup
+  Then the first click stores the page and shows "Saved."
+  And "Save to Atode" stores the target with an empty title
+  And the second click shows "Already saved." and two links, newest first
+
+Scenario: M3-AC14 Mark a saved link as read
+  Given the macOS acceptance script has opened the popup with both links
+  When it selects "Mark read" for a link
+  Then the link has a readAt value
+```
+
+Proof: `mise run acceptance:desktop` (`scripts/acceptance_desktop.py`, local
+only), with snapshots, screenshots, and a step log in
+`build/evidence/m3-desktop/`. It runs a separate headed Chrome with a fresh
+temporary profile. The toolbar clicks are physical clicks. The popup button
+uses the accessibility press, because a physical click on it did not
+register in a hand run.
+
+```gherkin
+Scenario: M3-AC15 Verify extension code
+  Given the extension Dart tests are available
+  When I run mise run verify
+  Then the extension tests pass
+```
+
+Proof: the verify output.

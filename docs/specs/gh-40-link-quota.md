@@ -78,145 +78,239 @@ Integration tests run the real server against the real Postgres in Docker.
 
 ### Setting
 
-**GH40-AC1.** Given no `ATODE_MAX_LINKS_PER_ACCOUNT`, when the server
-starts, then the limit is 250000. Given a positive whole number, then that
-number is the limit. Given any other value (empty, `0`, `-1`, `1.5`, `abc`),
-then the server stops with an error that names the variable.
+```gherkin
+Scenario: GH40-AC1 Configure the default quota
+  Given the server reads ATODE_MAX_LINKS_PER_ACCOUNT
+  When the server starts
+  Then an absent setting gives 250000 and a positive whole number sets that limit
+  And any other value stops startup with an error naming the variable
+  And invalid values include an empty string, 0, -1, 1.5 and abc
+```
+
 Proof: unit test.
 
-**GH40-AC2.** Given an account with `maxLinks` set, when the server checks
-a call of that account, then it uses `maxLinks`, not the setting. Given
-null, then it uses the setting. The migration adds the column as null for
-every account and changes no other data.
+```gherkin
+Scenario: GH40-AC2 Apply account overrides
+  Given the migration added maxLinks as null to every account without changing other data
+  When the server checks a call
+  Then a set maxLinks overrides the setting and null uses the setting
+```
+
 Proof: integration test, and the migration test.
 
 ### `save`
 
-**GH40-AC3.** Given a limit of N and an account with N - 2 live links, when
-a client calls `save` with 2 new links, then both are stored. When it then
-calls `save` with 1 more new link, then the call throws `LinkQuotaExceeded`
-with `limit` N and `liveLinks` N, and the server stores nothing.
+```gherkin
+Scenario: GH40-AC3 Fill the final slots
+  Given an account has N - 2 live links and a limit of N
+  When the client calls save with 2 new links and then with 1 more
+  Then the server stores the first two links
+  And the last call throws LinkQuotaExceeded with limit N and liveLinks N and stores nothing
+```
+
 Proof: integration test.
 
-**GH40-AC4.** Given a limit of N and an account with N - 1 live links, when
-a client calls `save` with 3 new links, then the call throws
-`LinkQuotaExceeded` and none of the 3 is stored: the count stays N - 1, and
-the change feed has no new position for the account.
+```gherkin
+Scenario: GH40-AC4 Refuse a whole batch over quota
+  Given an account has N - 1 live links and a limit of N
+  When the client calls save with 3 new links
+  Then it throws LinkQuotaExceeded and stores none of the 3
+  And the count stays N - 1 and the account feed has no new position
+```
+
 Proof: integration test.
 
-**GH40-AC5.** Given an account at its limit, when a client calls `save` with
-links that the account already has, then the call works and returns
-`created: false` for each. A repeated batch never fails (GH38-AC5).
+```gherkin
+Scenario: GH40-AC5 Permit an idempotent retry
+  Given an account is at its limit
+  When a client calls save for links it already has
+  Then each result has created: false and the repeated batch succeeds (GH38-AC5)
+```
+
 Proof: integration test.
 
-**GH40-AC6.** Given an account at its limit with one tombstone, when a
-client calls `save` with that link and a `savedAt` after the delete, then
-the call throws `LinkQuotaExceeded`, and the row stays a tombstone
-(M11-AC13 would make it live).
+```gherkin
+Scenario: GH40-AC6 Refuse restoration without a free slot
+  Given an account at its limit has a tombstone
+  When the client calls save for that link with savedAt after deletion
+  Then it throws LinkQuotaExceeded and the row stays a tombstone despite M11-AC13
+```
+
 Proof: integration test.
 
-**GH40-AC7.** Given two accounts and one of them at its limit, when the
-other account saves a link, then the call works. Tombstones and the links
-of other accounts do not count.
+```gherkin
+Scenario: GH40-AC7 Count live links per account
+  Given one account is full and another has room
+  When the second account saves a link
+  Then the save succeeds and its count excludes tombstones and other accounts' links
+```
+
 Proof: integration test.
 
 ### `update`
 
-**GH40-AC8.** Given an account at its limit, when a client calls `update`
-with a live state for a key that has no row, then the call throws
-`LinkQuotaExceeded` and changes nothing.
+```gherkin
+Scenario: GH40-AC8 Refuse a new live state at the limit
+  Given an account is full
+  When a client sends update with a live state for an unknown key
+  Then it throws LinkQuotaExceeded and changes nothing
+```
+
 Proof: integration test.
 
-**GH40-AC9.** Given an account at its limit, when a client calls `update`
-with edits of stored links (read, archive, tags, favorite) and with
-tombstones, for stored keys and for unknown keys, then the call works.
+```gherkin
+Scenario: GH40-AC9 Allow edits and deletes at the limit
+  Given an account is full
+  And a batch contains read, archive, tag or favorite edits to stored links
+  And the batch includes tombstones for stored and unknown keys
+  When the client sends the batch through update
+  Then the update succeeds
+```
+
 Proof: integration test.
 
-**GH40-AC10.** Given an account at its limit, when a client calls `update`
-with one tombstone for a stored live link and one live state for a new key,
-in any order, then the call works, and the count stays at the limit. With
-one tombstone and two new live states, the call throws `LinkQuotaExceeded`
-and changes nothing: the first link stays live.
+```gherkin
+Scenario: GH40-AC10 Replace one live link in a full account
+  Given an account is full
+  When update contains one tombstone for a live link and one new live state in either order
+  Then the call succeeds and the count stays at the limit
+
+Scenario: GH40-AC10 Reject a net increase in a full account
+  Given an account is full
+  When update contains one tombstone for a live link and two new live states
+  Then it throws LinkQuotaExceeded and changes nothing
+  And the original link stays live
+```
+
 Proof: integration test.
 
-**GH40-AC11.** Given an account above its limit (the limit was lowered),
-when a client calls `update` with tombstones or edits only, then the call
-works. A call that adds a live link throws `LinkQuotaExceeded`.
+```gherkin
+Scenario: GH40-AC11 Permit reductions after a quota decrease
+  Given the new limit is below the current live count
+  When the client sends update
+  Then tombstones or edits alone succeed
+  And a call adding a live link throws LinkQuotaExceeded
+```
+
 Proof: integration test.
 
-**GH40-AC12.** Given two `save` calls for one account at the same time that
-together pass the limit, when both end, then one call stored its links, the
-other threw `LinkQuotaExceeded`, and the count is not above the limit.
+```gherkin
+Scenario: GH40-AC12 Serialize simultaneous saves against the quota
+  Given two save calls together would exceed one account's limit
+  When both calls run concurrently
+  Then one stores its links and the other throws LinkQuotaExceeded
+  And the count stays at or below the limit
+```
+
 Proof: integration test.
 
 ### The error
 
-**GH40-AC13.** Given a refused call over HTTP, when a client that uses
-`atode_client` gets the answer, then it catches `LinkQuotaExceeded` with
-`limit` and `liveLinks`, and the message is "The account holds at most
-<limit> links. It has <liveLinks>, and this call adds <net>. Nothing was
-stored." The HTTP status is 400.
+```gherkin
+Scenario: GH40-AC13 Return a typed quota error
+  Given the server refuses a call over HTTP for exceeding quota
+  When atode_client receives the response
+  Then the status is 400 and the client catches LinkQuotaExceeded with limit and liveLinks
+  And the message is "The account holds at most <limit> links. It has <liveLinks>, and this call adds <net>. Nothing was stored."
+```
+
 Proof: integration test over HTTP.
 
 ### Logs
 
-**GH40-AC14.** Given the server starts, and then once every 24 hours, when
-it counts the links, then it writes one JSON line for each account with
-`event` `link_count`, `account` (the account id), `liveLinks`, `deleted`,
-and `limit`. The line holds no login, URL, title, or token.
+```gherkin
+Scenario: GH40-AC14 Log account counts without personal data
+  Given the server counts links on startup and every 24 hours
+  When a count runs
+  Then one JSON line per account has event link_count, account ID, liveLinks, deleted and limit
+  And the line contains no login, URL, title or token
+```
+
 Proof: integration test.
 
-**GH40-AC15.** Given a refused call, when the server logs it, then it writes
-one JSON line with `event` `link_quota_refused`, `account`, `client`,
-`liveLinks`, `limit`, and `method`. Later refusals for the same account in
-the next 10 minutes write no line.
+```gherkin
+Scenario: GH40-AC15 Limit refusal logging
+  Given the server refuses a call for exceeding quota
+  When it logs the refusal
+  Then one JSON line has event link_quota_refused, account, client, liveLinks, limit and method
+  And further refusals for that account produce no line for 10 minutes
+```
+
 Proof: unit test with a fake clock, and integration test.
 
 ### Extension
 
-**GH40-AC16.** Given a backend that throws `LinkQuotaExceeded` with limit
-250000, when a sync runs, then every pending link and change stays queued,
-the local links stay, and the sync status in the popup reads "Sync failed:
-the account is full. The server keeps at most 250,000 links. Delete links
-to make room." The text comes from `limit`, never from the server's
-message.
+```gherkin
+Scenario: GH40-AC16 Explain the quota in the popup
+  Given the backend throws LinkQuotaExceeded with limit 250000
+  When the extension syncs
+  Then all pending links and changes stay queued and all local links stay in place
+  And the popup uses limit instead of the server's message
+  And it reads "Sync failed: the account is full. The server keeps at most 250,000 links. Delete links to make room."
+```
+
 Proof: unit test of `LinkSyncer` and `describeSyncError`.
 
-**GH40-AC17.** Given pending states with tombstones and live states, when
-the syncer builds its `update` calls, then every tombstone comes before
-every live state. So a delete that makes room reaches the server before, or
-in the same call as, the links that need the room.
+```gherkin
+Scenario: GH40-AC17 Make room before adding links
+  Given the queue has tombstones and live states
+  When the syncer builds update calls
+  Then every tombstone precedes every live state
+  And a delete reaches the server before or in the same call as a link needing that space
+```
+
 Proof: unit test.
 
-**GH40-AC18.** Given a sync that failed with the quota error, when the user
-deletes links in the popup and a sync runs, then the deletes and the queued
-links reach the server, and the status has no error.
+```gherkin
+Scenario: GH40-AC18 Recover after deleting links
+  Given sync failed with a quota error
+  When I delete links in the popup and sync runs
+  Then the deletes and queued links reach the server
+  And the error clears
+```
+
 Proof: unit test with a fake backend that enforces a limit.
 
-**GH40-AC19.** Given a local server with `ATODE_MAX_LINKS_PER_ACCOUNT=3`
-and the built extension in a fresh Chrome profile, when the user saves 4
-pages, then the server holds 3 links, and the popup still lists 4 and
-shows the "account is full" status with the limit 3. When the user then
-deletes one synced link in the popup, then the fourth link reaches the
-server, the server holds 3 live links, and the status has no error.
+```gherkin
+Scenario: GH40-AC19 Keep an extra link locally
+  Given the local server sets ATODE_MAX_LINKS_PER_ACCOUNT=3
+  And a fresh Chrome profile has the built extension
+  When I save 4 pages
+  Then the server stores 3 links and the popup lists 4
+  And the popup shows "account is full" with limit 3
+
+Scenario: GH40-AC19 Upload the waiting link after a delete
+  Given the fourth link awaits a free slot on the local server
+  When I delete one synced link in the popup
+  Then the fourth link reaches the server
+  And the server has 3 live links and the error clears
+```
+
 Proof: local E2E (`mise run e2e`).
 
 ### Deployed
 
-**GH40-AC20.** Given the deployed server, when `mise run
-e2e:link-quota:deployed` runs, then it creates a test account with
-`maxLinks` 3 and one token, saves 3 links (status 200), sends 1 more link
-(status 400, `LinkQuotaExceeded` with `limit` 3), sends a tombstone and a new
-link in one `update` call (status 200), and then deletes the test account,
-its client, its token, and its links. It prints one PASS or FAIL line for
-each step. The token is random, lives only for the run, and is never
-printed.
+```gherkin
+Scenario: GH40-AC20 Exercise a temporary deployed account
+  Given the server is deployed
+  When I run mise run e2e:link-quota:deployed
+  Then it creates a test account with maxLinks 3 and one random token for this run only
+  And saving 3 links returns 200 and 1 more returns 400 with LinkQuotaExceeded and limit 3
+  And one update with a tombstone and a new link returns 200
+  And the test deletes the account, client, token and links
+  And it prints PASS or FAIL for each step and never prints the token
+```
+
 Proof: the output in the release notes, and a script test with a fake
 `ssh` and `curl`.
 
-**GH40-AC21.** Given the deploy, when `mise run smoke` and `mise run
-e2e:deployed` run, then both pass, and the server log holds one
-`link_count` line for the owner's account.
+```gherkin
+Scenario: GH40-AC21 Check quota reporting after deploy
+  Given the deployment finished
+  When I run mise run smoke and mise run e2e:deployed
+  Then both pass and the server log has one link_count line for the owner's account
+```
+
 Proof: the outputs in the release notes.
 
 ## End outputs

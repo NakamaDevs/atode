@@ -132,124 +132,252 @@ A test proves a criterion when its name starts with the criterion ID.
 
 ### Lock 1: the exe.dev login
 
-**GH13-AC1.** Given the deployed VM, when `ssh exe.dev share show atode-hdd`
-runs, then it shows port 8080 as the one public port, and port 8090 is not
-public. Proof: deployed smoke check, with its output in the evidence.
+```gherkin
+Scenario: GH13-AC1 Keep the admin port private
+  Given the VM is deployed
+  When I run ssh exe.dev share show atode-hdd
+  Then only port 8080 is public and port 8090 stays private
+```
 
-**GH13-AC2.** Given a `share show` output that marks 8090 public, or any
-port other than 8080, when `mise run smoke` runs, then it fails and names the
-port. Proof: unit test of `scripts/smoke.sh` with a fake `ssh`.
+Proof: deployed smoke check, with its output in the evidence.
 
-**GH13-AC3.** Given no exe.dev login, when curl requests
-`https://atode-hdd.exe.xyz:8090/` with `Accept: */*`, then the answer is 401
-with `WWW-Authenticate: Basic realm="exe.dev"`. Proof: deployed smoke check.
-The smoke check does not read the server log, so it does not prove that the
-request never reached the server.
+```gherkin
+Scenario: GH13-AC2 Report unexpected public ports
+  Given share show lists 8090 or any port other than 8080 as public
+  When I run mise run smoke
+  Then the check fails and names the port
+```
 
-**GH13-AC4.** Given no exe.dev login, when a browser opens the admin URL,
-then it lands on the exe.dev login page. Proof: deployed E2E in headless
-Chrome, with a screenshot.
+Proof: unit test of `scripts/smoke.sh` with a fake `ssh`.
+
+```gherkin
+Scenario: GH13-AC3 Challenge an unauthenticated HTTP client
+  Given curl has no exe.dev login
+  When it requests https://atode-hdd.exe.xyz:8090/ with Accept: */*
+  Then the response is 401 with WWW-Authenticate: Basic realm="exe.dev"
+```
+
+Proof: deployed smoke check. The smoke check does not read the server log,
+so it does not prove that the request never reached the server.
+
+```gherkin
+Scenario: GH13-AC4 Direct a signed-out browser to exe.dev
+  Given the browser has no exe.dev login
+  When it opens the admin URL
+  Then it lands on the exe.dev login page
+```
+
+Proof: deployed E2E in headless Chrome, with a screenshot.
 
 ### Lock 2: the admin list
 
-**GH13-AC5.** Given `ATODE_ADMIN_GITHUB_IDS` with ids separated by commas,
-when the server starts, then it reads them. Given a value that is not a list
-of positive integers, then the server stops with a message that names the
-variable. Given no value, then it starts, nobody can get an admin session,
-and an admin session from before answers 403.
+```gherkin
+Scenario: GH13-AC5 Read the admin list
+  Given ATODE_ADMIN_GITHUB_IDS contains comma-separated positive integers
+  When the server starts
+  Then it reads those IDs as the admin list
+
+Scenario: GH13-AC5 Reject a malformed admin list
+  Given ATODE_ADMIN_GITHUB_IDS is not a list of positive integers
+  When the server starts
+  Then it stops with a message naming the variable
+
+Scenario: GH13-AC5 Deny admin access without a list
+  Given ATODE_ADMIN_GITHUB_IDS is absent
+  When the server starts
+  Then it runs without granting new admin sessions
+  And an earlier admin session gets 403
+```
+
 Proof: server unit test, and an integration test that starts the server.
 
-**GH13-AC6.** Given a request to an admin route with no `atode_admin_session`
-cookie, or with an unknown or expired session, then the answer is 401 with a
-JSON body `{"error":"signed_out","signIn":"/auth/github/start"}`, a path on
-the admin origin. A valid `atode_session` cookie of the public web app does
-not count. Proof: server integration test.
+```gherkin
+Scenario: GH13-AC6 Require an independent admin session
+  Given the atode_admin_session cookie is missing, unknown or expired
+  When a client requests an admin route, even with a valid public atode_session cookie
+  Then the response is 401 with JSON body {"error":"signed_out","signIn":"/auth/github/start"}
+  And the sign-in path belongs to the admin origin
+```
 
-**GH13-AC7.** Given an admin session whose GitHub id is no longer on the
-admin list, when it calls any admin route, then the answer is 403 and the
-body names no account. Proof: server integration test.
+Proof: server integration test.
 
-**GH13-AC20.** Given the admin port, when `/auth/github/start` is called,
-then it redirects to GitHub with the client id of the "Atode Admin" OAuth
-App, the callback `<admin origin>/auth/github/callback`, state, and PKCE,
-and sets the `atode_admin_oauth` cookie. Given no
-`shared/github-admin-oauth.env`, then it answers 503. Proof: server
-integration test with the stub GitHub.
+```gherkin
+Scenario: GH13-AC7 Deny a removed admin
+  Given the session's GitHub ID is no longer on the admin list
+  When it calls any admin route
+  Then the response is 403 and the body names no account
+```
 
-**GH13-AC21.** Given a callback for a GitHub id on the admin list with an
-account, then the admin server sets `atode_admin_session` (`HttpOnly`,
-`Secure`, `SameSite=Strict`, `Path=/`) and redirects to `/`. Given an id that
-is not on the list, or that has no account, then it sets no session,
-creates no account, and redirects to `/?signin=not-admin`. A failed callback
-redirects to `/?signin=failed` and logs one line, as in #43. Proof: server
-integration test with the stub GitHub.
+Proof: server integration test.
 
-**GH13-AC22.** Given the public port, then it does not read
-`atode_admin_session`, and its sign-in never sets an admin cookie. Proof:
-server integration test.
+```gherkin
+Scenario: GH13-AC20 Start the admin OAuth flow
+  Given the admin port has GitHub sign-in configured
+  When a browser opens /auth/github/start
+  Then it redirects to GitHub with the "Atode Admin" OAuth App client ID
+  And the request includes <admin origin>/auth/github/callback, state and PKCE
+  And the server sets atode_admin_oauth
 
-**GH13-AC8.** Given an admin session, when a write route gets an `Origin`
-other than the admin origin, then the answer is 403. Proof: server
-integration test.
+Scenario: GH13-AC20 Report missing admin OAuth settings
+  Given shared/github-admin-oauth.env is missing
+  When a browser opens /auth/github/start on the admin port
+  Then the response is 503
+```
 
-**GH13-AC9.** Given the public port 8080, when any admin path is requested,
-then nothing answers it as an admin route. Proof: server integration test
-over HTTP.
+Proof: server integration test with the stub GitHub.
+
+```gherkin
+Scenario: GH13-AC21 Open a session for an existing admin
+  Given the GitHub ID belongs to an existing account on the admin list
+  When the callback succeeds
+  Then the admin server sets atode_admin_session with HttpOnly, Secure, SameSite=Strict and Path=/
+  And it redirects to /
+
+Scenario: GH13-AC21 Refuse an unlisted or unknown user
+  Given the GitHub ID is outside the list or has no account
+  When the callback runs
+  Then the server creates no account or session and redirects to /?signin=not-admin
+
+Scenario: GH13-AC21 Handle a failed admin callback
+  Given the admin OAuth callback fails
+  When the server handles the failure
+  Then it redirects to /?signin=failed and logs one line as in #43
+```
+
+Proof: server integration test with the stub GitHub.
+
+```gherkin
+Scenario: GH13-AC22 Isolate public sign-in
+  Given a browser has an atode_admin_session cookie
+  When it signs in on the public port
+  Then that port ignores the admin cookie and never sets an admin cookie
+```
+
+Proof: server integration test.
+
+```gherkin
+Scenario: GH13-AC8 Check the admin origin on writes
+  Given a client has an admin session
+  When it calls a write route with an Origin other than the admin origin
+  Then the server returns 403
+```
+
+Proof: server integration test.
+
+```gherkin
+Scenario: GH13-AC9 Keep admin routes off the public server
+  Given the public server listens on 8080
+  When a client requests any admin path on that port
+  Then no admin route handles it
+```
+
+Proof: server integration test over HTTP.
 
 ### What the admin sees
 
-**GH13-AC10.** Given accounts with links, deleted links, and clients, when
-an admin lists accounts, then each row has the GitHub login, created time,
-the count of links that are not deleted, and the count of clients that are
-not revoked, ordered by created time. Proof: server integration test.
+```gherkin
+Scenario: GH13-AC10 Summarize accounts
+  Given accounts have live links, deleted links and clients
+  When an admin lists accounts
+  Then rows appear in creation time order with the GitHub login and creation time
+  And each row counts only live links and clients without revocation
+```
 
-**GH13-AC11.** Given an account, when an admin lists its clients, then each
-row has the label, created time, last used time or null, and revoked time or
-null. No row has a token, a hash, or a link. Proof: server integration test
-that also checks the JSON keys.
+Proof: server integration test.
 
-**GH13-AC12.** Given an admin and a client that is not revoked, when the
-admin revokes it, then the next call with its token gets 401, and the server
-log names the admin's login and the client id. Revoking it again answers
-200 and changes nothing. Proof: server integration test.
+```gherkin
+Scenario: GH13-AC11 Return client metadata only
+  Given an account has clients
+  When an admin lists those clients
+  Then each row shows the label, creation time, last use time or null and revocation time or null
+  And no row includes a token, hash or link
+```
 
-**GH13-AC13.** Given more than 500 accounts, when an admin lists accounts,
-then the answer pages with a cursor of at most 500 rows. Proof: server
-integration test with a smaller page size set in the test.
+Proof: server integration test that also checks the JSON keys.
+
+```gherkin
+Scenario: GH13-AC12 Revoke a client once
+  Given a client is active
+  When an admin revokes it
+  Then the next call with its token gets 401
+  And the server log names the admin's login and the client ID
+  And a second revocation returns 200 and changes nothing
+```
+
+Proof: server integration test.
+
+```gherkin
+Scenario: GH13-AC13 Limit account pages
+  Given more than 500 accounts exist
+  When an admin lists accounts
+  Then each page has at most 500 rows and pagination uses a cursor
+```
+
+Proof: server integration test with a smaller page size set in the test.
 
 ### The app
 
-**GH13-AC14.** Given the admin app, when a signed-out admin opens it, then it
-shows "Sign in with GitHub", which goes to the admin sign-in on the admin
-port. After sign-in, the admin lands on the app and sees the accounts.
+```gherkin
+Scenario: GH13-AC14 Sign in on the admin port
+  Given an admin is signed out
+  When the admin opens the app and selects "Sign in with GitHub"
+  Then the link starts sign-in on the admin port
+  And successful sign-in returns the admin to the app with the accounts visible
+```
+
 Proof: local E2E with the stub GitHub, in Chrome.
 
-**GH13-AC15.** Given a GitHub user who is not an admin, when the user signs
-in on the admin port, then the app shows "This account is not an admin." and
-no account data, and removes the `signin` query from the address, as the web
-app does (#43). Proof: local E2E with the stub GitHub.
+```gherkin
+Scenario: GH13-AC15 Explain a refused admin sign-in
+  Given a GitHub user is not an admin
+  When the user signs in on the admin port
+  Then the app shows "This account is not an admin." without account data
+  And it removes the signin query from the address as in the web app (#43)
+```
 
-**GH13-AC16.** Given an admin, when the admin opens an account and revokes
-a client after a confirmation on the page, then the row shows the revoked
-time, and the client's token gets 401. Proof: local E2E, with screenshots of
-the account list and the client list. The screenshots show only test
-accounts.
+Proof: local E2E with the stub GitHub.
 
-**GH13-AC17.** Given any admin answer, then it has the same CSP,
-`X-Content-Type-Options`, and `Referrer-Policy` headers as the web app
-(M10-AC4), and `Cache-Control: no-store` on JSON. Proof: server integration
-test.
+```gherkin
+Scenario: GH13-AC16 Show a confirmed revocation
+  Given an admin opens an account
+  When the admin confirms a client revocation on the page
+  Then the row shows the revocation time and the client's token gets 401
+```
+
+Proof: local E2E, with screenshots of the account list and the client list.
+The screenshots show only test accounts.
+
+```gherkin
+Scenario: GH13-AC17 Set the admin response headers
+  Given the server handles an admin request
+  When it sends the response
+  Then CSP, X-Content-Type-Options and Referrer-Policy match M10-AC4
+  And JSON responses also include Cache-Control: no-store
+```
+
+Proof: server integration test.
 
 ### Build and deploy
 
-**GH13-AC18.** Given `mise run admin:build`, then it compiles `apps/admin`
-with `dart compile js -O2 --no-source-maps`, and the server image holds it
-in `/app/admin`. Proof: script unit test, and the image check in
+```gherkin
+Scenario: GH13-AC18 Build and ship the admin app
+  Given apps/admin contains the app
+  When I run mise run admin:build and build the server image
+  Then the task uses dart compile js -O2 --no-source-maps
+  And the image holds the app in /app/admin
+```
+
+Proof: script unit test, and the image check in
 `scripts/server-image.sh`.
 
-**GH13-AC19.** Given the deployed release, when the owner signs in with the
-real GitHub account and opens the admin URL, then the owner sees the
-accounts. Proof: manual, with a screenshot that the owner checks.
+```gherkin
+Scenario: GH13-AC19 Confirm real admin access
+  Given the release is deployed
+  When the owner signs in with the real GitHub account and opens the admin URL
+  Then the owner sees the accounts
+```
+
+Proof: manual, with a screenshot that the owner checks.
 
 ## End outputs
 

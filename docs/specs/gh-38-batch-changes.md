@@ -128,107 +128,181 @@ A test proves a criterion when its name starts with the criterion ID.
 
 ### Measurement
 
-**GH38-AC1.** Given the probe and a fake `curl` that answers 200 for the
-first 20 POSTs and 429 after, when it runs, then it prints the status
-counts, the time of the first 429, the passing rate after it, the
-`Retry-After` and `Access-Control-Allow-Origin` headers of the first 429,
-and whether its body is the proxy's or the M9 guard's. It deletes the test
-account and every link it saved, also after a failure, and no output or
-evidence file holds the token. Proof: `scripts/test_proxy_post_probe.py`.
+```gherkin
+Scenario: GH38-AC1 Measure and clean up the proxy probe
+  Given a fake curl returns 200 for the first 20 POSTs and 429 afterwards
+  When the probe runs
+  Then it prints status counts, the time of the first 429 and the passing rate afterwards
+  And it reports the first 429's Retry-After and Access-Control-Allow-Origin
+  And it identifies whether the proxy or M9 supplied that body
+  And it deletes the test account and all saved links even after failure
+  And no output or evidence file contains the token
+```
 
-**GH38-AC2.** Given the deployed server, when `mise run
-probe:proxy-post` runs from the Mac, then `evidence/` holds its redacted output, and
-`docs/deployment.md` states whether the proxy limit covers successful,
-authenticated POSTs, with the measured rate. It also records the headers of
-the proxy's own `429`, with an `Origin` header in the request, so we know
-whether the extension can read that status (see Risks). Proof: deployed run
-by the owner, and a review of the doc change.
+Proof: `scripts/test_proxy_post_probe.py`.
+
+```gherkin
+Scenario: GH38-AC2 Record the production proxy limit
+  Given the server is deployed
+  When the owner runs mise run probe:proxy-post from the Mac
+  Then evidence/ contains the redacted output
+  And docs/deployment.md records the measured rate for successful authenticated POSTs
+  And it states whether the proxy limit applies to them
+  And it records the proxy's 429 headers for a request with Origin to check extension access
+```
+
+Proof: deployed run by the owner, and a review of the doc change.
 
 ### Batching
 
-**GH38-AC3.** Given 500 pending links and an empty server, when the shared
-sync runs, then it makes at most 5 calls, and each call holds at most 100
-links and at most 256 KiB. Since M11 the extension sends new links as
-states in `update` calls; `save` cuts its batches the same way (M4-AC15).
+```gherkin
+Scenario: GH38-AC3 Batch new links
+  Given 500 links are pending and the server is empty
+  When shared sync runs
+  Then it makes at most 5 calls of at most 100 links and 256 KiB each
+  And the M11 extension sends states through update and save uses the same limits (M4-AC15)
+```
+
 Proof: unit test of `LinkSyncer` through `ServerpodSyncBackend` and a
 counting endpoint. (Existing behavior: this test locks it in.)
 
-**GH38-AC4.** Given 250 pending changes, including deletes, when the sync
-runs, then it makes at most 3 `update` calls. Proof: unit test.
+```gherkin
+Scenario: GH38-AC4 Batch changes and deletes
+  Given 250 changes including deletes are pending
+  When sync runs
+  Then it makes at most 3 update calls
+```
 
-**GH38-AC5.** Given a batch that the server applied but whose answer was
-lost, when the client sends the same batch again, then the server holds the
-same rows as after one call, and no link is saved twice. Proof: server
-integration test for `save` and for `update`.
+Proof: unit test.
 
-**GH38-AC6.** Given 101 links in one `save` call, or 101 states in one
-`update` call, then the server refuses the call with the limit in the
-message. Given a request over 512 KiB, then the server refuses it, and the
-client never builds one. Proof: server integration tests and a client unit
+```gherkin
+Scenario: GH38-AC5 Retry a lost response safely
+  Given the server applied a batch but its response was lost
+  When the client sends the batch again
+  Then the server has the same rows as after one call and no duplicate link
+```
+
+Proof: server integration test for `save` and for `update`.
+
+```gherkin
+Scenario: GH38-AC6 Enforce batch limits
+  Given a request has 101 links for save or 101 states for update
+  When the server checks the request
+  Then it rejects the call and states the limit in the message
+
+Scenario: GH38-AC6 Enforce request size
+  Given the server enforces a 512 KiB request limit
+  When a request exceeds that size
+  Then the server refuses it and the client never builds such a request
+```
+
+Proof: server integration tests and a client unit
 test.
 
 ### Backoff
 
-**GH38-AC7.** Given a backend that throws `ServerpodClientException` with
-`statusCode` 429, when a sync runs, then the sync stops, every pending link
-and change stays queued, and the status reads "Sync waits: too many
-requests" with the next try time. Proof: unit test of `LinkSyncer`.
+```gherkin
+Scenario: GH38-AC7 Retain the queue on a rate limit
+  Given the backend throws ServerpodClientException with statusCode 429
+  When sync runs
+  Then sync stops and keeps every pending link and change queued
+  And the status shows "Sync waits: too many requests" and the next try time
+```
 
-**GH38-AC8.** Given 429 answers in a row, when the syncer plans retries,
-then attempt n waits a random time from 0 to `min(300 s, 2 s × 2^n)`, a
-success resets n, and a wait over 25 seconds sets a `chrome.alarms` alarm
-instead of a timer. Proof: unit test with a seeded random source and a fake
+Proof: unit test of `LinkSyncer`.
+
+```gherkin
+Scenario: GH38-AC8 Schedule retries with a bounded delay
+  Given sync receives consecutive 429 responses
+  When the syncer schedules attempt n
+  Then the delay is random from 0 to min(300 s, 2 s × 2^n)
+  And a wait over 25 seconds uses a chrome.alarms alarm instead of a timer
+  And a success resets n
+```
+
+Proof: unit test with a seeded random source and a fake
 clock.
 
-**GH38-AC9.** Given one sync that sends more than 10 POSTs, then it waits 1
-second between each POST after the tenth. Proof: unit test with a fake
-clock.
+```gherkin
+Scenario: GH38-AC9 Pace long sync runs
+  Given a sync needs more than 10 POSTs
+  When the worker sends the requests
+  Then it waits 1 second between POSTs after the tenth
+```
 
-**GH38-AC10.** Given three saves within 2 seconds, then the extension makes
-one sync, not three. Each save or popup change starts the 2 seconds again,
-up to 10 seconds after the first one, so a long series of saves still syncs.
-Opening the popup, "Sync now", saving the settings, and the worker start
-sync at once, and that sync covers the waiting saves. Proof: unit test with
-a fake timer and clock, and the M5 E2E checks pass unchanged.
+Proof: unit test with a fake clock.
 
-**GH38-AC11.** Given a local test proxy in front of the local server that
-answers each POST with `429`, no `Retry-After`, and the body `Too Many
-Requests`, when the extension saves a page, then the sync plans a retry and
-keeps the link, and the popup shows "Sync waits: too many requests. Next try
-at HH:MM.". When the proxy lets calls through again, the planned retry sends
-the link with no other event. Proof: local E2E in Chrome,
-`e2e/scenarios/gh38_backoff_test.dart`. Its `429` allows any origin, as the
-M9 guard's does; see Risks. The E2E covers a retry by timer, not by alarm.
+```gherkin
+Scenario: GH38-AC10 Combine nearby edits
+  Given I save three links within 2 seconds
+  When the extension schedules sync
+  Then one sync covers all three saves
+  And each save or popup change restarts the 2-second delay up to 10 seconds after the first
+
+Scenario: GH38-AC10 Flush pending saves immediately
+  Given some saves await sync
+  When I open the popup, choose "Sync now", save the settings or start the worker
+  Then sync starts at once and includes the waiting saves
+```
+
+Proof: unit test with a fake timer and clock, and the M5 E2E checks pass
+unchanged.
+
+```gherkin
+Scenario: GH38-AC11 Recover from a local proxy limit
+  Given a local proxy returns 429 with "Too Many Requests" and no Retry-After for every POST
+  When I save a page in the extension
+  Then sync keeps the link and schedules a retry
+  And the popup shows "Sync waits: too many requests. Next try at HH:MM."
+  And when the proxy accepts calls again the scheduled retry sends the link without another event
+```
+
+Proof: local E2E in Chrome, `e2e/scenarios/gh38_backoff_test.dart`. Its
+`429` allows any origin, as the M9 guard's does; see Risks. The E2E covers a
+retry by timer, not by alarm.
 
 ### Refused batches
 
 The owner chose option b of question 4 on 2026-12-09: the client finds and
 drops a state that the server refuses, and the rest of the queue syncs.
 
-**GH38-AC12.** Given pending changes where the server refuses one state
-with `InvalidUpdateRequest`, when the sync runs, then the client sends the
-queue in chunks of at most 100 states. When the server refuses a chunk, the
-client sends each half again, until it finds the one state that the server
-refuses. The server stores every other state, the refused change leaves the
-queue, the local link stays as it is, and the run ends with no error. A
-chunk of 100 with one refused state costs at most 14 more calls, or more
-when `pushStates` also cuts a call at 256 KiB. Proof:
-unit test of `LinkSyncer` through `ServerpodSyncBackend` and a counting
-endpoint that refuses one URL.
+```gherkin
+Scenario: GH38-AC12 Isolate a refused state
+  Given the server refuses one pending state with InvalidUpdateRequest
+  When sync sends chunks of at most 100 states
+  Then the client retries both halves of a refused chunk until it isolates the refused state
+  And the server stores every other state and the refused change leaves the queue
+  And the local link stays unchanged and the run ends without error
+  And a 100-state chunk costs at most 14 extra calls unless pushStates also splits at 256 KiB
+```
 
-**GH38-AC13.** Given a sync that dropped refused changes, when the popup
-opens, then the status says "Synced at HH:MM. 1 link could not sync." (or
-"N links could not sync."). A link leaves the count when the user
-changes, deletes, or saves it again, which queues it again; when the
-server sends a state of it, which the extension then takes; or when the
-server address changes. A refused delete is counted too, and the link
-stays deleted in the extension. A change made while the push runs stays
-queued and is not counted. Proof: unit tests of `LinkSyncer` and
-`PopupController`.
+Proof: unit test of `LinkSyncer` through `ServerpodSyncBackend` and a
+counting endpoint that refuses one URL.
 
-**GH38-AC14.** Given a split of a refused chunk, when a call of the split
-fails with a `429` or another error, then the client drops no change: it
-keeps the whole queue and backs off or shows the error, as GH38-AC7 says.
+```gherkin
+Scenario: GH38-AC13 Explain refused changes
+  Given a sync dropped refused changes
+  When I open the popup
+  Then it shows "Synced at HH:MM. 1 link could not sync." or "N links could not sync."
+  And a refused delete counts and the link stays deleted locally
+  And a change made during the push stays queued and does not count
+
+Scenario: GH38-AC13 Clear a refused link from the count
+  Given a link counts as refused
+  When I change, delete or save it again, the server sends its state or I change the server address
+  Then the count excludes that link
+  And a local action queues it again and a server state takes effect locally
+```
+
+Proof: unit tests of `LinkSyncer` and `PopupController`.
+
+```gherkin
+Scenario: GH38-AC14 Retain the queue after a failed split
+  Given the client is splitting a refused chunk
+  When a split call fails with 429 or another error
+  Then the client keeps the entire queue and backs off or shows the error as in GH38-AC7
+```
+
 Proof: unit test.
 
 ## End outputs

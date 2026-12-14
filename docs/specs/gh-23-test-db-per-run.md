@@ -19,40 +19,72 @@ in `verify`.
 
 ## Run database
 
-**GH23-AC1.** Given `mise run dart:test`, when it runs the tests of
-`packages/atode_server`, then it first creates a new, empty database named
-`atode_test_<pid>_<hex>` in `atode-postgres`. `<pid>` is the process ID of
-the runner, and `<hex>` is 8 random hexadecimal characters. Proof: script
-test.
+```gherkin
+Scenario: GH23-AC1 Create one database per server test run
+  Given mise run dart:test selects packages/atode_server
+  When the runner prepares the tests
+  Then it creates a new empty atode_test_<pid>_<hex> database in atode-postgres
+  And <pid> is the runner's process ID and <hex> is 8 random hexadecimal characters
+```
 
-**GH23-AC2.** Given that run database, then the `dart test` process gets
-`SERVERPOD_DATABASE_NAME` set to its name, so Serverpod and its migrations
-use it instead of `atode_test`. No other member gets the variable. Proof:
-script test.
+Proof: script test.
 
-**GH23-AC3.** Given the run of the server tests, when it passes, fails, goes
-over the time limit, or the runner gets a signal, then the runner drops the
-run database and the migration database of GH23-AC5. Proof: script test.
+```gherkin
+Scenario: GH23-AC2 Limit the override to server tests
+  Given the runner created a run database
+  When it starts dart test for the server
+  Then only that member gets SERVERPOD_DATABASE_NAME set to the run database
+  And Serverpod and its migrations use that name instead of atode_test
+```
 
-**GH23-AC4.** Given databases named `atode_test_<pid>_<hex>` or
-`atode_test_<pid>_<hex>_migration` whose `<pid>` is not a live process,
-when `mise run dart:test` starts the server tests, then it drops them first.
-It does not drop a database of a live process, or a database with any other
-name. Proof: script test.
+Proof: script test.
 
-**GH23-AC5.** Given `SERVERPOD_DATABASE_NAME`, then
-`test/integration/migration_test.dart` uses the database
-`<SERVERPOD_DATABASE_NAME>_migration`. Without the variable it uses
-`atode_test_migration`. It connects to the `postgres` maintenance database
-to create and drop it. Proof: script test that reads the Dart file, and the
+```gherkin
+Scenario: GH23-AC3 Drop both databases when the run ends
+  Given the server tests have a run database and a GH23-AC5 migration database
+  When the tests pass, fail, time out or the runner receives a signal
+  Then the runner drops both databases
+```
+
+Proof: script test.
+
+```gherkin
+Scenario: GH23-AC4 Clean up interrupted runs
+  Given a process ended and left atode_test_<pid>_<hex> or atode_test_<pid>_<hex>_migration
+  When mise run dart:test starts the server tests
+  Then it drops those stale databases first
+  And databases for live processes and all other names stay untouched
+```
+
+Proof: script test.
+
+```gherkin
+Scenario: GH23-AC5 Separate migration tests
+  Given test/integration/migration_test.dart needs its own database
+  When the test creates or drops it through the postgres maintenance database
+  Then the name is <SERVERPOD_DATABASE_NAME>_migration when SERVERPOD_DATABASE_NAME is set
+  And otherwise the name is atode_test_migration
+```
+
+Proof: script test that reads the Dart file, and the
 server tests in `verify`.
 
-**GH23-AC6.** Given a plain `dart test` in `packages/atode_server`, without
-the runner, then the tests still use `atode_test` from `config/test.yaml`.
+```gherkin
+Scenario: GH23-AC6 Keep the standalone default
+  Given I work in packages/atode_server without the runner
+  When I run dart test
+  Then the tests use atode_test from config/test.yaml
+```
+
 Proof: `config/test.yaml` keeps `name: atode_test`.
 
 ## Acceptance
 
-**GH23-AC7.** Given two checkouts of this change, when `mise run verify`
-runs in both at the same time with no lock, then both pass. Proof: local
-run, recorded on #23.
+```gherkin
+Scenario: GH23-AC7 Verify independent checkouts concurrently
+  Given two checkouts contain this change
+  When I run mise run verify in both at once without a lock
+  Then both runs pass
+```
+
+Proof: local run, recorded on #23.

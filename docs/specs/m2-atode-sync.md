@@ -23,47 +23,107 @@ factory, so M3 can run it against the `chrome.storage.local` store. It lives in
 its own package, so `package:test` stays out of the extension's runtime
 dependencies.
 
-**M2-AC1.** Given an empty store, when we save a link, then the result says it
-was created and holds that link, and `list()` returns it.
+```gherkin
+Scenario: M2-AC1 Save the first link
+  Given the store is empty
+  When I save a link
+  Then the result reports creation and holds the link
+  And list() returns the link
+```
 
-**M2-AC2.** Given a store with a link, when we save another link with the same
-normalized url (a different url, title, or time), then the result says it was
-not created and holds the stored link. The store still has one entry, and the
-stored link is unchanged, including `savedAt`, `readAt`, and tags.
+```gherkin
+Scenario: M2-AC2 Keep the original on a duplicate save
+  Given a link is in the store
+  When I save the same normalized URL with a different URL, title or time
+  Then the result reports no creation and holds the original link
+  And the store still has one unchanged entry, including savedAt, readAt and tags
+```
 
-**M2-AC3.** Given links saved at different times, when we call `list()`, then
-they come newest first by `savedAt`. Links with the same `savedAt` are ordered
-by normalized url.
+```gherkin
+Scenario: M2-AC3 List the newest links first
+  Given the store has links with different and equal save times
+  When I call list()
+  Then links appear in descending savedAt order
+  And ties sort by normalized URL
+```
 
-**M2-AC4.** Given archived and unarchived links, when we call `list()`, then
-archived links are left out. When we call `list(includeArchived: true)`, then
-they are included.
+```gherkin
+Scenario: M2-AC4 Hide archived links by default
+  Given the store has archived and unarchived links
+  When I call list()
+  Then the result excludes archived links
 
-**M2-AC5.** Given more links than `limit`, when we call `list(limit: n)`, then
-we get the first `n` in list order. A negative `limit` throws `ArgumentError`.
+Scenario: M2-AC4 Include archived links on request
+  Given the store has archived and unarchived links
+  When I call list(includeArchived: true)
+  Then the result includes both kinds
+```
 
-**M2-AC6.** Given a stored link, when we call `update` with a changed copy (for
-example `markRead`), then later reads return the changed link.
+```gherkin
+Scenario: M2-AC5 Limit the list
+  Given the store has more than n links
+  When I call list(limit: n)
+  Then I get the first n links in list order
 
-**M2-AC7.** Given no link with that normalized url, when we call `update`, then
-it throws `LinkNotFoundException` and the store does not change.
+Scenario: M2-AC5 Reject a negative limit
+  Given a store with a list method
+  When I pass a negative limit
+  Then list throws ArgumentError
+```
 
-**M2-AC8.** Given a stored link, when we call `delete` with its normalized url,
-then it returns true and the link is gone. A second `delete` returns false.
+```gherkin
+Scenario: M2-AC6 Update a link
+  Given a link is in the store
+  When I call update with a changed copy, for example after markRead
+  Then later reads return the changed link
+```
 
-**M2-AC9.** Given a store, when we call `find` with a normalized url, then we
-get the stored link, or null if there is none.
+```gherkin
+Scenario: M2-AC7 Refuse an update to a missing link
+  Given no stored link has the supplied normalized URL
+  When I call update
+  Then it throws LinkNotFoundException
+  And the store does not change
+```
 
-**M2-AC10.** Given a list that `list()` returned, when someone tries to change
-it, then it throws `UnsupportedError`, and the store does not change.
+```gherkin
+Scenario: M2-AC8 Delete a link once
+  Given a link is in the store
+  When I call delete with its normalized URL
+  Then the call returns true and the link disappears
+  And a second delete returns false
+```
 
-**M2-AC13.** Given an empty store, when calls start before earlier calls
-finish, then no write is lost. Two overlapping saves of the same normalized url
-give exactly one result with `created` true, and both results hold the stored
-link. Overlapping saves of different links store all of them. A store whose
-writes read, change, and write back the stored data must serialize them to
-pass. `InMemoryLinkStore` passes because its methods do not wait between the
-read and the write.
+```gherkin
+Scenario: M2-AC9 Find a link by key
+  Given a link store
+  When I call find with a normalized URL
+  Then the result is the matching stored link or null if none exists
+```
+
+```gherkin
+Scenario: M2-AC10 Protect list results
+  Given list() returned a list
+  When I try to change that list
+  Then it throws UnsupportedError
+  And the store does not change
+```
+
+```gherkin
+Scenario: M2-AC13 Serialize overlapping saves of the same link
+  Given the store is empty
+  When two saves of the same normalized URL overlap
+  Then exactly one result has created set to true
+  And both results hold the stored link
+
+Scenario: M2-AC13 Preserve overlapping saves of different links
+  Given the store is empty
+  When several saves of different links overlap
+  Then the store keeps all the links
+```
+
+Stores that read, change and write back the data must serialize those writes.
+`InMemoryLinkStore` does not wait between the read and the write.
 
 ## `SyncBackend`
 
@@ -71,21 +131,36 @@ read and the write.
 > `SyncBackend` also has `pushStates` and `pullChanges` for link states, and
 > deletes sync as tombstones. See [M11](m11-sync-changes.md).
 
-**M2-AC11.** `SyncBackend` is an interface with no implementation yet. It has
-`push(links)`, which sends local links to a server, and `pull(cursor)`, which
-returns a `SyncPage`. The page has the links changed since the cursor, the
-next cursor, and `hasMore`, which says whether more pages follow at once. A
-test double can implement it.
+```gherkin
+Scenario: M2-AC11 Exchange links through a backend
+  Given a test double implements the SyncBackend interface
+  When I call push(links) and pull(cursor)
+  Then push sends local links to the server
+  And pull returns a SyncPage with changes since the cursor and the next cursor
+  And hasMore indicates whether another page follows immediately
 
-`pullAll` pulls pages until `hasMore` is false and returns each link once,
-with the last cursor. A link that comes in more than one page is kept as the
-later page has it. A pull with nothing new may return the cursor it got; that
-is the normal end of an incremental sync. When a page with `hasMore` true
-returns a cursor that the loop already saw, `pullAll` throws `StateError`, so
-a faulty backend cannot loop forever. Deletes and conflicts are out of scope; see
-[#7](https://github.com/NakamaDevs/atode/issues/7).
+Scenario: M2-AC11 Combine pages into a single result
+  Given the backend has one or more pages
+  When I call pullAll
+  Then it follows pages until hasMore is false
+  And it returns each link once with the last cursor
+  And for a repeated link it keeps the later page's version
+  And an empty incremental pull may return its input cursor
+
+Scenario: M2-AC11 Stop a looping pull
+  Given a page has hasMore set to true
+  When pullAll receives a cursor it has already seen
+  Then it throws StateError
+```
+
+M2 defines the interface only. Deletes and conflicts are outside its scope.
+See [#7](https://github.com/NakamaDevs/atode/issues/7).
 
 ## Platforms
 
-**M2-AC12.** Given the `atode_sync` tests, when `mise run verify` runs, then
-they pass on the VM and in Chrome (dart2js).
+```gherkin
+Scenario: M2-AC12 Verify sync on both platforms
+  Given the atode_sync tests are available
+  When I run mise run verify
+  Then they pass on the VM and in Chrome (dart2js)
+```

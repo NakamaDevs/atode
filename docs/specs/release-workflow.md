@@ -56,159 +56,292 @@ These answer the questions in the issue.
 
 ## Changelogs
 
-**REL-AC1.** Given `releases.toml`, then it lists each component with its
-directory, its version files, its tag prefix, its watched paths, its release
-title, and an optional build task with asset globs. `chrome-extension` has
-version files `apps/chrome_extension/pubspec.yaml` and
-`apps/chrome_extension/web/manifest.json`, build task `extension:zip`, and
-asset `build/atode-chrome-extension-*.zip`. `server` has version file
-`packages/atode_server/pubspec.yaml` and no build asset. The watched paths of
-each component include the directory of each workspace package in its
-`pubspec.yaml` `dependencies`. Proof: script test.
+```gherkin
+Scenario: REL-AC1 Describe each releasable component
+  Given the repository has releases.toml
+  When I inspect each component
+  Then it lists its directory, version files, tag prefix, watched paths and release title
+  And it can also name a build task with asset globs
+  And watched paths include every workspace package directory named in pubspec.yaml dependencies
 
-**REL-AC2.** Given a component, then `<directory>/CHANGELOG.md` exists in the
-Keep a Changelog 1.1.0 format: a `## [Unreleased]` section, then one
-`## [<version>] - <YYYY-MM-DD>` section for each release, newest first. Each
-past release has its section: chrome-extension 0.1.0, 0.2.0, and 0.3.0, and
-server 0.1.0 and 0.2.0. Each section date is the date of its GitHub release. Proof:
-script test.
+Scenario: REL-AC1 Register the original extension and server releases
+  Given releases.toml includes chrome-extension and server
+  When I read their release settings
+  Then chrome-extension uses apps/chrome_extension/pubspec.yaml
+  And it also uses apps/chrome_extension/web/manifest.json
+  And extension:zip produces build/atode-chrome-extension-*.zip
+  And server uses packages/atode_server/pubspec.yaml and has no build asset
+```
 
-**REL-AC3.** Given a component whose watched paths changed since its last
-release tag (the diff ignores `CHANGELOG.md` files), when `mise run verify`
-runs `release:check`, then the check fails and names the component when its
-`Unreleased` section has no entry. An entry is a line that starts with `- `.
-A component with no release tag yet needs an entry when it has any file. A
-component with no change since its tag passes with an empty `Unreleased`.
-When the newest version section in the changelog has no local tag, the check
-fails and says to run `git fetch --tags`, so it does not diff against an older
-tag. Proof: script tests on temporary Git repositories.
+Proof: script test.
 
-**REL-AC4.** Given a changelog, when it has no `## [Unreleased]` section
-first, a `##` heading of another form, a version section with no date, a
-version section that is not newest first, the same version twice, or a line in
-a section that is not an entry (a `- ` line, its indented continuation, a
-blank line, or a `### Added`, `### Changed`, `### Deprecated`,
-`### Removed`, `### Fixed`, or `### Security` subsection), then
-`release:check` fails. The release keeps each entry in its subsection. Proof:
-script test.
+```gherkin
+Scenario: REL-AC2 Keep dated changelogs
+  Given a component has published releases
+  When I open <directory>/CHANGELOG.md
+  Then it follows Keep a Changelog 1.1.0 and starts with ## [Unreleased] after the introduction
+  And each release has a ## [<version>] - <YYYY-MM-DD> heading with its GitHub release date
+  And the newest release comes first
+  And history includes chrome-extension 0.1.0, 0.2.0 and 0.3.0 and server 0.1.0 and 0.2.0
+```
+
+Proof: script test.
+
+```gherkin
+Scenario: REL-AC3 Require entries for changed components
+  Given a watched path changed since the last tag, excluding CHANGELOG.md files
+  When mise run verify runs release:check
+  Then it fails and names the component if Unreleased has no line starting with "- "
+  And a component without a tag needs an entry as soon as it has a file
+  And a component unchanged since its tag passes with an empty Unreleased
+
+Scenario: REL-AC3 Avoid comparing against an outdated tag
+  Given the newest changelog version has no local tag
+  When release:check runs
+  Then it fails with instructions to run git fetch --tags instead of comparing against an older tag
+```
+
+Proof: script tests on temporary Git repositories.
+
+```gherkin
+Scenario: REL-AC4 Enforce changelog structure
+  Given the first section is not ## [Unreleased] or a ## heading is invalid
+  When release:check runs
+  Then it fails the changelog
+
+Scenario: REL-AC4 Require unique dated releases in descending order
+  Given a version lacks a date, occurs twice or appears out of newest-first order
+  When release:check runs
+  Then it fails the changelog
+
+Scenario: REL-AC4 Preserve valid entry groups
+  Given a changelog has entries under version sections
+  When release:check validates the section bodies
+  Then it accepts "- " lines, indented continuations, blank lines and the allowed subsections
+  And it allows ### Added, ### Changed, ### Deprecated, ### Removed, ### Fixed and ### Security
+  And it rejects other lines and the release keeps each entry in its subsection
+```
+
+Proof: script test.
 
 ## Evidence
 
-**REL-AC5.** Given `evidence/<tag>/`, then it is a flat directory: no
-subdirectories. It holds `NOTES.md` and at least one other file. No file is
-larger than 10 MiB, and the directory is at most 25 MiB. No file under
-`evidence/` is ignored by `.gitignore`, so what the check reads is what Git
-commits. Evidence zips are not ignored. Proof: script test.
+```gherkin
+Scenario: REL-AC5 Check release evidence layout
+  Given evidence/<tag>/ contains release evidence
+  When the evidence check runs
+  Then the directory must be flat and contain NOTES.md and at least one other file
+  And each file must be at most 10 MiB and the total at most 25 MiB
+  And .gitignore must allow every file under evidence/ including zip files
+```
 
-**REL-AC6.** Given any file under `evidence/`, when `release:check` scans it,
-then the check fails when the file holds:
+Proof: script test.
 
-- an Atode API token (`atode_` and 43 base64url characters);
-- a 64-character hex string, unless the same line says `sha256` or `SHA-256`
-  or the line has the `sha256sum` form `<hex>  <file>` (the M7 token is 64 hex
-  characters);
-- an `Authorization:` header, or `Bearer` followed by a value of 8 or more
-  characters with at least one digit, unless the value is `<redacted>`. The
-  digit rule lets prose such as "bearer authentication" pass, so a token with
-  no digit after a bare `Bearer` is not caught;
-- a `Cookie:` or `Set-Cookie:` header with a value, unless the value is
-  `<redacted>`;
-- a `client_secret` or `githubClientSecret` with a value, unless the value is
-  `<redacted>`.
+```gherkin
+Scenario: REL-AC6 Detect token values in release evidence
+  Given a file in evidence/ contains one of the following token formats
+    | Kind  | Format                                     |
+    | Atode | atode_ followed by 43 base64url characters |
+    | M7    | 64 hexadecimal characters                  |
+  When release:check scans the file
+  Then it rejects the Atode API token or M7 token
+  And the hex rule permits lines with sha256 or SHA-256
+  And it also permits sha256sum lines of the form "<hex>  <file>"
 
-The scan reads text in UTF-8, UTF-16 with a byte order mark, or an 8-bit
-encoding, and it reads inside gzip and zip files. It fails closed: any other
-binary file fails the check, except an image (`.png`, `.jpg`, `.jpeg`, `.webp`,
-`.gif`). It cannot read images. Proof: script tests with fake secrets made at test time.
+Scenario: REL-AC6 Detect credentials in evidence
+  Given an evidence file has a value for one of these fields
+    | Field              |
+    | Authorization:     |
+    | Cookie:            |
+    | Set-Cookie:        |
+    | client_secret      |
+    | githubClientSecret |
+  When release:check scans the evidence
+  Then it rejects unredacted credentials and permits <redacted>
+
+Scenario: REL-AC6 Detect a bearer value in text
+  Given the word Bearer precedes a value of at least 8 characters containing a digit
+  When release:check scans the evidence
+  Then it rejects the value
+
+Scenario: REL-AC6 Inspect text and compressed evidence
+  Given the evidence includes text or archives
+  When release:check scans the files
+  Then it reads UTF-8, UTF-16 with a byte order mark and 8-bit text
+  And it reads inside gzip and zip files
+  And it rejects other binary files except .png, .jpg, .jpeg, .webp and .gif images
+```
+
+The scan cannot read images. The digit rule allows prose such as "bearer
+authentication". It misses a bare `Bearer` token without digits.
+
+Proof: script tests with fake secrets made at test time.
 
 ## The release workflow
 
-**REL-AC7.** Given `.github/workflows/release.yml`, then it starts only on
-`workflow_dispatch` with the string inputs `component` and `version`. Its
-jobs run on `ubuntu-latest`. The workflow `permissions:` is `contents: read`.
-Only the publish job has `contents: write`. Each action is pinned by a full
-commit SHA, and each pinned release was published at least 7 days before the
-pin. `actionlint` passes. Proof: script test, and `actionlint` in `verify`.
+```gherkin
+Scenario: REL-AC7 Limit release workflow access
+  Given the repository contains .github/workflows/release.yml
+  When I inspect and lint the original workflow
+  Then only workflow_dispatch with component and version string inputs starts it
+  And jobs run on ubuntu-latest with workflow permissions: contents: read
+  And only publish has contents: write
+  And each action uses a full commit SHA for a release at least 7 days old when pinned
+  And actionlint passes
+```
 
-**REL-AC8.** Given a dispatch, when the prepare job runs `release.py prepare`,
-then it fails before verify when:
+Proof: script test, and `actionlint` in `verify`.
 
-- the dispatch ref is not `main`;
-- the component is not in `releases.toml`;
-- the version is not `MAJOR.MINOR.PATCH`;
-- a version file holds another version;
-- the tag exists;
-- `Unreleased` has no entry;
-- `evidence/<tag>/` is missing or fails REL-AC5 or REL-AC6.
+```gherkin
+Scenario: REL-AC8 Stop invalid releases before verification
+  Given a release dispatch specifies a ref, component and version
+  When prepare runs release.py prepare
+  Then it fails before verify for a ref other than main or a component absent from releases.toml
+  And it rejects versions outside MAJOR.MINOR.PATCH, mismatched version files and existing tags
+  And it rejects an empty Unreleased section
+  And it rejects missing evidence/<tag>/ or a failure of REL-AC5 or REL-AC6
+```
 
 Proof: script tests.
 
-**REL-AC9.** Given the prepare job passed, then the verify job checks out the
-same commit, runs `mise run verify` and the component's build task, and
-uploads the assets. A missing asset fails the job. Proof: the workflow file
-test, and the real release run.
+```gherkin
+Scenario: REL-AC9 Verify the prepared commit
+  Given prepare passed
+  When the verify job runs
+  Then it checks out the same commit, runs mise run verify and builds the component
+  And it uploads the build assets and fails if an asset is missing
+```
 
-**REL-AC10.** Given verify passed, when the publish job runs
-`release.py cut`, then it moves each `Unreleased` entry under
-`## [<version>] - <today, UTC>`, leaves an empty `## [Unreleased]`, and writes
-the release notes: the version section, then `NOTES.md`, then a list of the
-attached files, the commit, and the workflow run URL. Proof: script test.
+Proof: the workflow file test, and the real release run.
 
-**REL-AC11.** Given the changelog commit, when the publish job pushes, then it
-pushes the commit to `main`. When `main` moved, it fetches `main`, makes the
-same move on the new `main` (the released entries leave `Unreleased`, and any
-new entry stays) in a merge commit with the new `main` and the changelog
-commit as parents, and pushes that. It tries 3 times. A push that fails for
-another reason stops at once and shows the Git error. If a released entry is no
-longer under `Unreleased` on the new `main`, it fails and publishes nothing.
-Then it pushes the tag on the verified commit plus its changelog commit, and
-creates the release with the notes, the evidence files except `NOTES.md`, and
-the build assets. Proof: script tests on temporary Git repositories, and the
+```gherkin
+Scenario: REL-AC10 Write release notes from verified entries
+  Given verify passed
+  When publish runs release.py cut
+  Then it moves all Unreleased entries to ## [<version>] - <today, UTC>
+  And it leaves an empty ## [Unreleased]
+  And the notes start with that version section and NOTES.md
+  And the attachment list, commit and workflow run URL follow
+```
+
+Proof: script test.
+
+```gherkin
+Scenario: REL-AC11 Publish the verified commit and changelog
+  Given the release has a changelog commit
+  When publish pushes the commit to main
+  Then it tags the verified commit plus its changelog commit
+  And it publishes the notes, evidence except NOTES.md and build assets
+
+Scenario: REL-AC11 Preserve concurrent changelog edits
+  Given main advanced before the push
+  When publish fetches main and repeats the entry move
+  Then a merge commit has the new main and changelog commit as parents
+  And released entries leave Unreleased and new entries stay
+  And publish retries the push up to 3 times
+  And a missing released entry on the new main stops publication
+
+Scenario: REL-AC11 Report a push failure
+  Given the push failed for a reason other than main advancing
+  When publish handles the error
+  Then it stops immediately and shows the Git error
+```
+
+Proof: script tests on temporary Git repositories, and the
 real release run.
 
-**REL-AC12.** Given `ci.yml`, then it starts on `workflow_dispatch` only.
+```gherkin
+Scenario: REL-AC12 Keep CI manual
+  Given the repository has ci.yml
+  When I inspect its triggers
+  Then only workflow_dispatch starts it
+```
+
 Proof: script test.
 
 ## Deployment records
 
-**REL-AC13.** Given `mise run deploy`, when it starts, then before it uploads
-anything it checks that GitHub has the commit, and it fails with "push the
-commit first" when GitHub does not. It creates a deployment for environment
-`production` with the commit SHA as `ref`, task `deploy`, `auto_merge` false,
-no required contexts, `production_environment` true, a description with the
-release name, and a payload with the release, the image, and the image ID.
-Then it sets the status `in_progress`. Proof: script test with a fake `gh`.
+```gherkin
+Scenario: REL-AC13 Check the deployment commit before uploading
+  Given GitHub lacks the commit
+  When I run mise run deploy
+  Then it fails with "push the commit first" before uploading anything
 
-**REL-AC14.** Given a deploy with a deployment record, when the install ends,
-then the deploy sets the status `success` with environment URL
-`https://atode-hdd.exe.xyz` when the install passed, and `failure` when any
-later step failed. After an interrupt (INT, TERM, or HUP) it sets `error` and
-says the VM state is unknown: ssh has no terminal, so the install on the VM
-can go on. Proof: script tests with fake
-`gh`, `ssh`, and build steps.
+Scenario: REL-AC13 Record a production deployment
+  Given GitHub has the commit
+  When mise run deploy starts
+  Then it creates a production deployment with the commit SHA as ref and task deploy
+  And auto_merge is false, required contexts are empty and production_environment is true
+  And the description includes the release name and the payload includes release, image and image ID
+  And the status becomes in_progress
+```
 
-**REL-AC15.** Given `mise run rollback -- <release>`, then it reads
-`release.json` of that release on the VM, records a deployment with task
-`deploy:rollback` for its commit, points `current` at that release, starts it,
-waits until `list` answers like the install does, and sets `success` or
-`failure`. It refuses a release that is not on the VM, and the release that is
-current. Proof: script tests with fakes.
+Proof: script test with a fake `gh`.
 
-**REL-AC16.** Given the deployment scripts, then they never put a token in a
-command argument, a description, or a payload. `gh` uses its own login.
+```gherkin
+Scenario: REL-AC14 Report deployment completion
+  Given the deployment has a record
+  When the install ends
+  Then a successful install sets success with environment URL https://atode-hdd.exe.xyz
+  And a failure after record creation sets failure
+
+Scenario: REL-AC14 Report an interrupted deployment
+  Given the deployment has a record
+  When the script receives INT, TERM or HUP
+  Then it sets error and reports the VM state as unknown
+```
+
+The ssh connection has no terminal. The install can continue on the VM.
+
+Proof: script tests with fake `gh`, `ssh`, and build steps.
+
+```gherkin
+Scenario: REL-AC15 Restore an installed release
+  Given the VM has a release other than the current one
+  When I run mise run rollback -- <release>
+  Then it reads release.json on the VM and records deploy:rollback for that commit
+  And it points current to that release, starts it and waits for list as during installation
+  And it sets success or failure
+
+Scenario: REL-AC15 Reject an invalid rollback target
+  Given the release is current or absent from the VM
+  When I request a rollback to it
+  Then the script refuses
+```
+
+Proof: script tests with fakes.
+
+```gherkin
+Scenario: REL-AC16 Keep credentials out of deployments
+  Given deployment scripts use gh
+  When the scripts record a deployment
+  Then gh uses its own login
+  And no token appears in a command argument, description or payload
+```
+
 Proof: script test.
 
 ## Docs and proof
 
-**REL-AC17.** Given `docs/deployment.md` and the release steps in `AGENTS.md`
-or `README.md`, then they say how to cut a release with
-`gh workflow run release.yml --ref main -f component=<c> -f version=<v>`, how
-to add evidence, how to add a component, and that deploy and rollback record
-deployments. Proof: review.
+```gherkin
+Scenario: REL-AC17 Document the release process
+  Given docs/deployment.md and release instructions in AGENTS.md or README.md are available
+  When I read the release steps
+  Then they explain how to add evidence and a component
+  And they show gh workflow run release.yml --ref main -f component=<c> -f version=<v>
+  And they explain that deploy and rollback record deployments
+```
 
-**REL-AC18.** Given the workflow on `main`, then one real release is cut by
-dispatch, and one deploy shows under Deployments with a final status. Proof:
-the run URL and the deployment ID in the issue comment.
+Proof: review.
+
+```gherkin
+Scenario: REL-AC18 Verify the release and deployment records
+  Given the release workflow is on main
+  When the owner dispatches a real release and runs a deployment
+  Then GitHub publishes the release and shows the deployment under Deployments with a final status
+```
+
+Proof: the run URL and the deployment ID in the issue comment.
 
 ## Not covered
 

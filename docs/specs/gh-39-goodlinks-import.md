@@ -174,319 +174,572 @@ A test proves a criterion when its name starts with the criterion ID.
 
 ### Read from GoodLinks
 
-**GH39-AC1.** Given any import, then the importer starts `goodlinks` only
-with the subcommand `link search`, with the arguments as a list and no
-shell. It never starts `link add`, `link edit`, `link delete`,
-`highlight edit`, `link content`, or `mcp-server`. Proof: unit test with a
-process runner that fails on any other subcommand; integration test with
-the fake, which exits with an error on any other subcommand.
+```gherkin
+Scenario: GH39-AC1 Read GoodLinks without changing it
+  Given an import needs to start goodlinks
+  When the importer requests library data
+  Then it uses only link search with an argument list and no shell
+  And it never starts link add, link edit, link delete, highlight edit, link content or mcp-server
+```
 
-**GH39-AC2.** Given no `--goodlinks-bin` option, then the importer uses
-`/Applications/GoodLinks.app/Contents/MacOS/CLI/goodlinks`, and if that
-file is absent, the first `goodlinks` on `PATH`. Given no executable, or an
-operating system that is not macOS, then the command exits with code 1 and
-a message that names GoodLinks for macOS 4.1 and Settings → API. A path
-given with `--goodlinks-bin` is used on any system; the tests give their
-fake that way. Proof: unit test.
+Proof: unit test with a process runner that fails on any other subcommand;
+integration test with the fake, which exits with an error on any other
+subcommand.
 
-**GH39-AC3.** Given a library of 1,000 links with different `addedAt`
-times, when the import runs, then the first request is
-`--sort oldest-saved --limit 250`, and each later request adds
-`--added-after <addedAt of the last link, minus 1 second>`. No request has
-`--offset`. The importer reads each link one time. Proof: unit test that
-records the argument lists.
+```gherkin
+Scenario: GH39-AC2 Locate GoodLinks on macOS
+  Given I supplied no --goodlinks-bin option
+  When the importer looks for goodlinks
+  Then it first tries /Applications/GoodLinks.app/Contents/MacOS/CLI/goodlinks
+  And if absent it uses the first goodlinks on PATH
+  And a missing executable or non-macOS host causes exit code 1
+  And the error names GoodLinks for macOS 4.1 and Settings → API
 
-**GH39-AC4.** Given two pages that overlap by the links of one second,
-then the importer drops each link whose `id` it already read at that
-second, and counts no link twice. Proof: unit test with 3 links that share
+Scenario: GH39-AC2 Use an explicit GoodLinks executable
+  Given I supplied --goodlinks-bin
+  When I start the importer on any system
+  Then it uses that path, including the fake in tests
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH39-AC3 Page through distinct save times
+  Given the library has 1,000 links with distinct addedAt times
+  When the import runs
+  Then the first request uses --sort oldest-saved --limit 250
+  And later requests add --added-after <addedAt of the last link, minus 1 second>
+  And no request uses --offset and the importer reads each link once
+```
+
+Proof: unit test that records the argument lists.
+
+```gherkin
+Scenario: GH39-AC4 Remove duplicates from overlapping pages
+  Given two pages overlap by one second
+  When the importer reads the second page
+  Then it drops each id already seen at that second and counts no link twice
+```
+
+Proof: unit test with 3 links that share
 the second on a page border.
 
-**GH39-AC5.** Given a page that has `hasMore: false`, then the importer
-sends that page and stops reading. Given an empty library, then it exits
-with code 0 and all counts 0. Proof: unit test.
+```gherkin
+Scenario: GH39-AC5 Stop after the final page
+  Given a page has hasMore: false
+  When the importer processes it
+  Then it sends that page and stops reading
 
-**GH39-AC6.** Given a link object with only the keys that every link has
-(`id`, `url`, `deeplink`, `starred`, `highlighted`, `addedAt`, and
-`modifiedAt`), and no `title`, `tags`, or `readAt`, then the importer
-reads it. Given output that is not JSON, or a link with no `id`,
-`url`, or `addedAt`, then the request counts as failed (GH39-AC10). Proof:
-unit test of the parser.
+Scenario: GH39-AC5 Finish with an empty library
+  Given GoodLinks has no links
+  When the importer runs
+  Then it exits with code 0 and every count is 0
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH39-AC6 Accept missing optional fields
+  Given a link contains only id, url, deeplink, starred, highlighted, addedAt and modifiedAt
+  When the importer reads it
+  Then it accepts the link without title, tags or readAt
+
+Scenario: GH39-AC6 Treat invalid output as a failed request
+  Given the output is not JSON or a link lacks id, url or addedAt
+  When the importer parses the response
+  Then it treats the request as failed under GH39-AC10
+```
+
+Proof: unit test of the parser.
 
 ### Same-second links
 
-**GH39-AC7.** Given a page in which every link has the same `addedAt` `T`
-and `hasMore` is true, then the importer reads that second with
-`--added-after <T minus 1 s> --added-before <T plus 1 s> --limit 250` and
-`--offset` 0, 250, 500, and so on, until `hasMore` is false. Then it goes
-on with `--added-after <T>` and no offset. Proof: unit test of the argument
-lists; integration test with the fake and 600 links in one second.
+```gherkin
+Scenario: GH39-AC7 Page within a crowded second
+  Given all links on a page have addedAt T and hasMore is true
+  When the importer reads that second
+  Then it uses --added-after <T minus 1 s> --added-before <T plus 1 s> --limit 250
+  And --offset advances through 0, 250, 500 and so on until hasMore is false
+  And the next request uses --added-after <T> without an offset
+```
 
-**GH39-AC8.** Given a library of 2,000 links in which 600 share one second
-and 300 share another, then the import stores exactly 2,000 links. Proof:
-integration test against the local server.
+Proof: unit test of the argument lists; integration test with the fake and
+600 links in one second.
 
-**GH39-AC9.** Given a same-second read in which one pass returns an `id`
-two times (the order of equal times is not stable), then the importer
-reads the second again from offset 0, at most 3 passes, until a pass has
-no repeated `id`. It sends each link one time: a later pass sends only the
-links that no pass gave before. If the third pass still has a repeat, it
-goes on and prints a warning with the second and the number of distinct
-links. Proof: unit test with a fake that changes the order between
+```gherkin
+Scenario: GH39-AC8 Import multiple crowded seconds
+  Given the library has 2,000 links with 600 in one second and 300 in another
+  When the import completes
+  Then it stores exactly 2,000 links
+```
+
+Proof: integration test against the local server.
+
+```gherkin
+Scenario: GH39-AC9 Retry unstable same-second ordering
+  Given one pass through a second returns an id twice
+  When the importer repeats the read from offset 0
+  Then it stops at the first pass without repeated IDs or after 3 passes
+  And later passes send only previously unseen links so each goes once
+  And after a third pass with repeats it warns with the second and distinct count and continues
+```
+
+Proof: unit test with a fake that changes the order between
 requests.
 
 ### Retries on the GoodLinks side
 
-**GH39-AC10.** Given a `goodlinks` request that exits with an error, gives
-output that is not valid, or does not end in 120 seconds, then the
-importer stops the process, waits 15 seconds, and sends the same request
-again, at most 10 tries. `--goodlinks-retries` and `--goodlinks-pause`
-change the numbers. Proof: unit test with a fake clock.
+```gherkin
+Scenario: GH39-AC10 Retry a failed GoodLinks request
+  Given goodlinks exits with an error, returns invalid output or runs longer than 120 seconds
+  When the importer handles the failure
+  Then it stops the process, waits 15 seconds and repeats the same request up to 10 tries
+  And --goodlinks-retries and --goodlinks-pause override the limits
+```
 
-**GH39-AC11.** Given 10 failed tries for one request, then the import
-stops with exit code 3. The checkpoint holds the last complete page. The
-message shows the last line of the `goodlinks` error output and says that
-the same command resumes. Proof: unit test.
+Proof: unit test with a fake clock.
 
-**GH39-AC12.** Given that the first request of a run fails 3 times, then
-the message also says to check that GoodLinks runs and that Settings → API
-is on, because "Unable to reach the GoodLinks API" is the same text for a
-slow answer and for an API that is off. Proof: unit test.
+```gherkin
+Scenario: GH39-AC11 Preserve the last complete page on failure
+  Given one GoodLinks request failed 10 times
+  When the importer stops
+  Then it exits with code 3 and keeps the last complete page in the checkpoint
+  And it prints the last line of goodlinks error output and explains that the same command resumes
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH39-AC12 Suggest checking the API
+  Given the first request of a run fails 3 times
+  When the importer prints its message
+  Then it also asks me to check that GoodLinks is running and Settings → API is on
+```
+
+"Unable to reach the GoodLinks API" can indicate a slow response or a disabled API.
+
+Proof: unit test.
 
 ### Mapping
 
-**GH39-AC13.** Given a GoodLinks link, then the mapper makes an Atode link
-by this table, through the `Link` type of atode_core:
+```gherkin
+Scenario: GH39-AC13 Map GoodLinks fields to an Atode link
+  Given the importer has a GoodLinks link
+  When the mapper constructs an atode_core Link
+  Then the mapper applies these field rules
+    | GoodLinks | Atode                                   |
+    | url       | url and normalizedUrl from normalizeUrl |
+    | title     | title or "" if absent                   |
+    | addedAt   | savedAt                                 |
+    | readAt    | readAt or null if absent                |
+    | starred   | favorite                                |
+    | tags      | tags or an empty list if absent         |
+    | (none)    | archivedAt is null                      |
+    | (none)    | source is goodLinks                     |
+  And a path tag such as a/b stays one tag
+  And id, deeplink, modifiedAt, highlighted, summary, author and wordCount never reach the server
+```
 
-| GoodLinks | Atode |
-|---|---|
-| `url` | `url`, and `normalizedUrl` from `normalizeUrl` |
-| `title`, or absent | `title`, or `""` |
-| `addedAt` | `savedAt` |
-| `readAt`, or absent | `readAt`, or null |
-| `starred` | `favorite` |
-| `tags`, or absent | `tags`, or an empty list; a path tag such as `a/b` stays one tag |
-| (none) | `archivedAt` is null |
-| (none) | `source` is `goodLinks` |
+Proof: unit test with a table of synthetic links, which includes `starred:
+true` and a path tag, because the owner's library has neither starred links
+nor highlights.
 
-`id`, `deeplink`, `modifiedAt`, `highlighted`, `summary`, `author`, and
-`wordCount` do not reach the server. Proof: unit test with a table of
-synthetic links, which includes `starred: true` and a path tag, because the
-owner's library has neither starred links nor highlights.
+```gherkin
+Scenario: GH39-AC14 Skip invalid individual links
+  Given a batch includes bad links
+  When the importer maps the batch
+  Then it skips URLs outside http and https under not-http
+  And it counts other atode_core refusals under invalid
+  And one bad link never stops the batch
+```
 
-**GH39-AC14.** Given a URL that is not `http` or `https`, then the
-importer does not send the link and counts it under `not-http`. Given a
-link that atode_core refuses for another reason, then it counts the link
-under `invalid`. One bad link never stops a batch. Proof: unit test.
+Proof: unit test.
 
-**GH39-AC15.** Given an `addedAt` before 2000-01-01, then the importer
-imports the link with that time and counts it under `suspect-date`. Proof:
-unit test.
+```gherkin
+Scenario: GH39-AC15 Keep an early save date
+  Given a link has addedAt before 2000-01-01
+  When the importer maps it
+  Then it imports the original time and counts the link under suspect-date
+```
 
-**GH39-AC16.** Given two GoodLinks links whose URLs give the same
-normalized URL, then the importer sends both in the order it read them.
-The server stores the older one and answers `created: false` for the
-other, and the summary counts the other under "already stored". Proof:
-integration test.
+Proof: unit test.
+
+```gherkin
+Scenario: GH39-AC16 Keep the earlier normalized duplicate
+  Given two GoodLinks URLs normalize to the same key
+  When the importer sends both in read order
+  Then the server stores the older one and returns created: false for the other
+  And the summary counts the other under "already stored"
+```
+
+Proof: integration test.
 
 ### Send to the server
 
-**GH39-AC17.** Given a page of 250 mapped links, then the importer makes 3
-calls of 100, 100, and 50 links through `ImportSink`. No call has more
-than 100 links or more than 256 KiB of encoded links. Proof: unit test
-with a counting sink.
+```gherkin
+Scenario: GH39-AC17 Split a mapped page by count and size
+  Given the importer has a page of 250 mapped links
+  When it sends the page through ImportSink
+  Then the page takes 3 calls of 100, 100 and 50 links when within the byte limit
+  And no call exceeds 100 links or 256 KiB of encoded links
+```
 
-**GH39-AC18.** Given `--batch-size N` with N from 1 to 100, then no call
-has more than N links. Any other value exits with code 1. Proof: unit
-test.
+Proof: unit test with a counting sink.
 
-**GH39-AC19.** Given a call that gets a `429`, then the importer keeps the
-batch, waits a random time from 0 to `min(300 s, 2 s × 2^n)` for try `n`,
-and sends the batch again. A success sets `n` to 0. After 10 tries in a
-row it stops with exit code 3 and a correct checkpoint. Proof: unit test
-with a seeded random source and a fake clock.
+```gherkin
+Scenario: GH39-AC18 Validate the batch size
+  Given I set --batch-size N
+  When the import starts
+  Then values from 1 to 100 limit each call to N links
+  And any other value exits with code 1
+```
 
-**GH39-AC20.** Given a call that fails with a network error or a `5xx`
-status, then the importer does the same as GH39-AC19 with at most 5 tries.
-Given a `401` or a `403`, then it stops at once with exit code 2 and no
-retry. A real import also checks the token with one read call before the
-question and before the first `goodlinks` request. Proof: unit test.
+Proof: unit test.
 
-**GH39-AC21.** Given one import run that makes more than 10 calls, then
-the importer waits until 1 second has passed since the start of the call
-before, from call 11 on (GH-38 Decision 4). Proof: unit test with a fake
-clock.
+```gherkin
+Scenario: GH39-AC19 Retain the batch on rate limiting
+  Given the server returns 429
+  When the importer retries the batch
+  Then it keeps the batch for retry
+  And the delay for try n is random from 0 to min(300 s, 2 s × 2^n)
+  And a success resets n to 0
+  And after 10 consecutive tries it stops with code 3 and a correct checkpoint
+```
 
-**GH39-AC22.** Given a batch that the server refuses with
-`InvalidSaveRequest`, then the importer cuts the batch in two halves and
-sends each half, and repeats that until it finds each refused link. It
-counts each one under `refused` and stores every other link of the batch.
-It never reads the link number from the message text. Proof: integration
-test with a sink that refuses one link.
+Proof: unit test with a seeded random source and a fake clock.
 
-**GH39-AC23.** Given an answer whose number of outcomes is not the number
-of links sent, then the importer stops with exit code 3 and does not move
-the checkpoint. Proof: unit test.
+```gherkin
+Scenario: GH39-AC20 Retry transient errors only
+  Given a call fails with a network error or 5xx status
+  When the importer handles it
+  Then it follows GH39-AC19 with at most 5 tries
+
+Scenario: GH39-AC20 Check authorization before starting
+  Given the importer will write to the server
+  When a real import starts
+  Then it checks the token with one read before the question and the first goodlinks request
+  And a 401 or 403 stops the import immediately with code 2 and no retry
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH39-AC21 Pace requests after the tenth call
+  Given a run needs more than 10 calls
+  When the importer starts call 11 or later
+  Then at least 1 second has passed since the previous call started (GH-38 Decision 4)
+```
+
+Proof: unit test with a fake clock.
+
+```gherkin
+Scenario: GH39-AC22 Isolate refused links by splitting
+  Given the server refuses a batch with InvalidSaveRequest
+  When the importer resends both halves recursively
+  Then it isolates every refused link without reading a link number from the message
+  And it counts each failure under refused and stores every other link
+```
+
+Proof: integration test with a sink that refuses one link.
+
+```gherkin
+Scenario: GH39-AC23 Reject a mismatched response
+  Given a response has a different number of outcomes than links sent
+  When the importer reads the response
+  Then it exits with code 3 and leaves the checkpoint unchanged
+```
+
+Proof: unit test.
 
 ### Link quota (#40)
 
-**GH39-AC24.** Given a batch that the server refuses because the account
-would pass its link limit, then the importer stops at once, with no retry
-and no halving. It does not move the checkpoint past the last complete
-page. It exits with code 3, and with `--json` the error `code` is
-`link_quota_exceeded`. The message states the limit, the number of links
-that this run stored (with those of the page that did not finish), and
-that the same command resumes after the limit is raised. The importer finds this error by its type, not by its text.
+```gherkin
+Scenario: GH39-AC24 Stop immediately at the account limit
+  Given the server refuses a batch that would exceed quota
+  When the importer identifies the error by type instead of message text
+  Then it stops without retrying or splitting and keeps the checkpoint at the last complete page
+  And it exits with code 3 and --json gives code link_quota_exceeded
+  And the message gives the limit and this run's stored count including the partial page
+  And it explains that the same command resumes after the limit increases
+```
+
 Proof: unit test with a sink that throws the #40 error; local E2E against
 a server with a limit of 150.
 
-**GH39-AC25.** Given a quota stop and then a higher limit, when the same
-command runs, then it resumes from the checkpoint and finishes, and the
-server holds each link one time. Proof: local E2E, which starts the
-server again with a higher limit.
+```gherkin
+Scenario: GH39-AC25 Resume after a quota increase
+  Given a quota stop left a checkpoint and the account now has a higher limit
+  When I repeat the same command
+  Then it resumes at the checkpoint and finishes with each link stored once
+```
+
+Proof: local E2E, which starts the server again with a higher limit.
 
 ### Checkpoint and resume
 
-**GH39-AC26.** Given a real import, then after each page whose batches
-the server accepted, the importer writes
-`<profile data folder>/import/goodlinks.json` with a write to a temporary
-file and a rename. The file has mode `0600`. It holds only: a schema
-number, the server URL, the mark of the token (see
-[What the build changed](#what-the-build-changed)), the last `addedAt`,
-the GoodLinks IDs read at that second, the counts, and the start, update,
-and end times. It holds no URL, title, tag, or token. Proof: unit test that
-reads the file after a run with synthetic links and searches it for each
-URL, title, and tag.
+```gherkin
+Scenario: GH39-AC26 Write a private checkpoint after each page
+  Given a real import has sent a page
+  When the server accepts all its batches
+  Then the importer writes a temporary file with mode 0600
+  And it renames the file to <profile data folder>/import/goodlinks.json
+  And the checkpoint records the schema number, server URL and token mark
+  And it records the last addedAt and GoodLinks IDs at that second
+  And it also holds counts and the start, update and end times
+  And it holds nothing else, including no link URL, title, tag or token
+```
 
-**GH39-AC27.** Given an import that stopped after page 3 of 8, when the
-same command runs, then the first request uses the `addedAt` of the
-checkpoint minus 1 second, the importer drops the IDs in the checkpoint,
-the summary counts continue from the checkpoint, and the server holds each
-link one time at the end. Proof: integration test that fails the sink in
+See [What the build changed](#what-the-build-changed) for the token mark.
+
+Proof: unit test that reads the file after a run with synthetic links and
+searches it for each URL, title, and tag.
+
+```gherkin
+Scenario: GH39-AC27 Resume the next page
+  Given the import stopped after page 3 of 8
+  When I run the same command
+  Then the first request starts at the checkpoint's addedAt minus 1 second
+  And the importer drops IDs from the checkpoint and continues its counts
+  And each link appears once on the server at the end
+```
+
+Proof: integration test that fails the sink in
 page 4 and then runs again.
 
-**GH39-AC28.** Given a process that is killed between two batches of one
-page, when the command runs again, then it reads that page again, the
-server answers `created: false` for the links it already has, and the
-total of "new" over both runs equals the number of distinct links. Proof:
-integration test.
+```gherkin
+Scenario: GH39-AC28 Replay a partially sent page
+  Given the process stopped between two batches in one page
+  When I run the command again
+  Then it rereads the page and the server returns created: false for existing links
+  And the sum of "new" across both runs equals the number of distinct links
+```
 
-**GH39-AC29.** Given a stop inside a same-second read, then the checkpoint
-is the one from before that second, and the next run reads the full second
-again. Proof: unit test.
+Proof: integration test.
 
-**GH39-AC30.** Given a checkpoint for another server or another token,
-then the command stops with exit code 1 and names `--restart`.
-Given `--restart`, then the importer deletes the checkpoint and reads from
-the first link. Given a checkpoint with a schema number it does not know,
-then it stops with exit code 1. Proof: unit test.
+```gherkin
+Scenario: GH39-AC29 Replay a partially read second
+  Given the import stops inside a same-second read
+  When I restart it
+  Then the checkpoint still precedes that second and the importer rereads the full second
+```
 
-**GH39-AC31.** Given a checkpoint of a run that finished, when the command
-runs again with no option, then it reads only the links added at or after
-the last `addedAt`, and reports 0 new links if GoodLinks has none. The
-counts of that run start at 0. Given
-`--restart` after a full import, then it reads the full library and
-reports 0 new links. Proof: integration test for both.
+Proof: unit test.
 
-**GH39-AC32.** Given a second `atode import goodlinks` for the same
-profile while one runs, then the second one exits with code 1 and says
-that an import runs. A lock that a dead process left does not block a new
-run: the lock is a lock of the operating system on the file
-`import/goodlinks.lock`. Proof: unit test with a second process.
+```gherkin
+Scenario: GH39-AC30 Protect incompatible checkpoints
+  Given the checkpoint belongs to another server or token
+  When I run the import
+  Then the command stops with code 1 and names --restart
 
-**GH39-AC33.** Given Ctrl-C (SIGINT), then the importer starts no new
-request, leaves the last written checkpoint in place, prints the summary
-up to that point, and exits with code 130. Proof: integration test that
-sends the signal to the process.
+Scenario: GH39-AC30 Reject an unknown schema
+  Given the checkpoint has an unknown schema number
+  When I run the import
+  Then it stops with code 1
+
+Scenario: GH39-AC30 Start again on request
+  Given a checkpoint exists
+  When I run the import with --restart
+  Then it deletes the checkpoint and reads from the first link
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH39-AC31 Check for additions after completion
+  Given a completed import left a checkpoint
+  When I run the same command with no option
+  Then counts start at 0 and the importer reads only links at or after the last addedAt
+  And it reports 0 new links if GoodLinks has none
+
+Scenario: GH39-AC31 Reread an unchanged library
+  Given the full import finished and the library is unchanged
+  When I run with --restart
+  Then it reads the entire library and reports 0 new links
+```
+
+Proof: integration test for both.
+
+```gherkin
+Scenario: GH39-AC32 Lock one import per profile
+  Given one atode import goodlinks is running
+  When another import starts for the same profile
+  Then the second exits with code 1 and reports the running import
+  And the operating system releases import/goodlinks.lock when the old process dies
+```
+
+Proof: unit test with a second process.
+
+```gherkin
+Scenario: GH39-AC33 Stop cleanly on interrupt
+  Given the importer is running
+  When I press Ctrl-C (SIGINT)
+  Then the importer starts no new request and keeps the last written checkpoint
+  And it prints the summary so far and exits with code 130
+```
+
+Proof: integration test that sends the signal to the process.
 
 ### Dry run
 
-**GH39-AC34.** Given `--dry-run`, then the importer reads and maps the
-full library and makes no call that writes to the server. Proof: unit
-test with a sink that fails on any call.
+```gherkin
+Scenario: GH39-AC34 Preview without writing
+  Given I choose --dry-run
+  When the import runs
+  Then it reads and maps the full library without any write call to the server
+```
 
-**GH39-AC35.** Given `--dry-run`, then the summary shows: links read,
-links to send, skipped by reason, suspect dates, and the number of links
-whose normalized URL another link of the library already has. It marks
-the output as a dry run. It does not show "new" or "already stored".
-After a dry run that went on from a checkpoint, that last number covers
-only the links of the last run, and the summary says so. Proof: unit test
-with golden output.
+Proof: unit test with a sink that fails on any call.
 
-**GH39-AC36.** Given `--dry-run`, then the checkpoint is
-`import/goodlinks.dry-run.json`, a stopped dry run resumes from it, and
-the file of a real import does not change. A finished dry run deletes its
-checkpoint, and writes its counts, with no link data, to
-`import/goodlinks.dry-run-result.json` for GH39-AC46. Proof: unit test.
+```gherkin
+Scenario: GH39-AC35 Report preview counts
+  Given I chose --dry-run
+  When the importer prints the summary
+  Then it labels the dry run and shows links read, links to send, skips by reason and suspect dates
+  And it counts links whose normalized URL already appears in the library
+  And after a resume it explains that this duplicate count covers only the latest run
+  And it omits "new" and "already stored"
+```
+
+Proof: unit test with golden output.
+
+```gherkin
+Scenario: GH39-AC36 Keep preview progress separate
+  Given I start a run with --dry-run
+  When the importer records progress
+  Then a stopped run resumes from import/goodlinks.dry-run.json without changing the real checkpoint
+  And a finished run deletes the preview checkpoint
+  And it writes counts without link data to import/goodlinks.dry-run-result.json for GH39-AC46
+```
+
+Proof: unit test.
 
 ### Output and privacy
 
-**GH39-AC37.** Given a real import that finished, then the summary shows:
-read, new, already stored, skipped by reason (`not-http`, `invalid`,
-`refused`), and suspect dates, and `read = new + already stored +
-skipped`. With `--json` it is one document with `schema: atode.cli.v1`.
-A run that stops before the end prints the same summary with the counts
-of the checkpoint; with `--json` the summary is the `summary` field of
-the error document on standard error. Proof: unit test with golden output
-and a schema check.
+```gherkin
+Scenario: GH39-AC37 Summarize a real import
+  Given the importer writes to the server
+  When it finishes
+  Then the summary reports read, new, already stored, skipped and suspect dates
+  And it groups skips by not-http, invalid and refused
+  And read = new + already stored + skipped
+  And --json returns one document with schema: atode.cli.v1
 
-**GH39-AC38.** Given a run, then progress goes to standard error, one
-line for each page: pages read, links read, the `addedAt` date that the
-run reached, and links sent. Before the first write, one line shows the
-server and the profile. With `--json` or `--quiet` there is no progress.
+Scenario: GH39-AC37 Report checkpoint counts on error
+  Given a real import stops before the end
+  When the importer reports progress so far
+  Then the same summary uses checkpoint counts
+  And with --json it appears in the summary field of the error document on standard error
+```
+
+Proof: unit test with golden output and a schema check.
+
+```gherkin
+Scenario: GH39-AC38 Separate progress from results
+  Given the importer is running
+  When it reports progress
+  Then before the first write one line shows the server and profile
+  And each page adds one standard error line with pages read, links read, addedAt and links sent
+  And --json and --quiet suppress progress
+```
+
 Proof: unit test.
 
-**GH39-AC46.** Given a real import with no `--yes`, then before the first
-`goodlinks` request the command shows the server, the profile, and the
-number of links to send from the last finished dry run for that server
-and token (or that no dry run is on record), and waits for one line. Only
-`yes` starts the import. Any other answer, or no input, exits with code 1
-and sends nothing. With `--json`, a real import needs `--yes`. A dry run
-asks nothing. Proof: unit test; local E2E.
+```gherkin
+Scenario: GH39-AC46 Confirm the write target
+  Given a real import runs without --yes
+  When the command prepares the first goodlinks request
+  Then it first shows the server and profile
+  And it shows the send count from the last completed dry run for that server and token
+  And it reports if no such dry run exists and waits for one line
+  And only "yes" starts the import
+  And any other answer or no input exits with code 1 without sending links
 
-**GH39-AC39.** Given any run, with any failure, then no URL, title, tag,
-summary, or token is in standard output, standard error, the `--json`
-output, an error message, or a file that stays on disk. A skipped link is
-shown by its GoodLinks `id` only, and only with `--show-skipped`. Proof:
-integration test that runs the import with synthetic links that hold
+Scenario: GH39-AC46 Handle non-interactive modes
+  Given I run an import in JSON or preview mode
+  When the importer checks confirmation
+  Then a real --json import requires --yes
+  And a dry run asks nothing
+```
+
+Proof: unit test; local E2E.
+
+```gherkin
+Scenario: GH39-AC39 Keep link data private
+  Given an import succeeds or fails
+  When the importer writes output or leaves files on disk
+  Then standard output and standard error contain no link URL, title, tag, summary or token
+  And the same restriction applies to --json, errors and retained files
+  And only --show-skipped shows skipped links and then only by GoodLinks id
+```
+
+Proof: integration test that runs the import with synthetic links that hold
 marker strings, forces each failure path, and then searches the captured
 output and every file under a temporary `HOME` for the markers and the
 token.
 
-**GH39-AC40.** Given an import that ends, by success, failure, or signal,
-then no temporary file from the importer stays on disk, and the importer
-holds in memory at most one page, the IDs of one second, and one 64-bit
-hash for each normalized URL. Proof: unit test of the files left; code
+```gherkin
+Scenario: GH39-AC40 Bound memory and clean up
+  Given the importer processes a library
+  When it completes, fails or receives a signal
+  Then no temporary file remains
+  And memory holds at most one page, one second of IDs and one 64-bit hash per normalized URL
+```
+
+Proof: unit test of the files left; code
 review for the memory rule.
 
-**GH39-AC41.** Given no token for the profile, then the command exits
-with code 2 before it starts `goodlinks`, and the message names
-`atode login` and `atode login --token`. Proof: unit test.
+```gherkin
+Scenario: GH39-AC41 Require a signed-in profile
+  Given the profile has no token
+  When I start the import
+  Then it exits with code 2 before starting goodlinks
+  And the message names atode login and atode login --token
+```
+
+Proof: unit test.
 
 ### End to end
 
-**GH39-AC42.** Given the local stack and the fake with 1,000 synthetic
-links, which include a same-second group of 300, 5 URLs that are not
-http, 10 read links, 10 starred links, and 20 links with tags, when the
-E2E test runs `atode login --token` and then `atode import goodlinks`,
-then `link.list` returns 995 links with the right saved times, read
-times, favorites, and tags, and a second run reports 0 new. Proof: local
-E2E (`mise run e2e`).
+```gherkin
+Scenario: GH39-AC42 Import synthetic links end to end
+  Given the local stack has a fake with 1,000 synthetic links including 300 in one second
+  And the data includes 5 non-http URLs, 10 read links, 10 starred links and 20 tagged links
+  When the E2E runs atode login --token and then atode import goodlinks
+  Then link.list returns 995 links with the correct saved times, read times, favorites and tags
+  And a second run reports 0 new links
+```
 
-**GH39-AC43.** Given a synthetic library of 150,000 links with a
-same-second group of 2,100, when the import runs against a counting sink,
-then it finishes, sends each link one time, and adds less than 300 MB to
-the memory of the test process, which also holds the test runner and the
-synthetic library. Proof: integration test with the tag `slow`, run
+Proof: local E2E (`mise run e2e`).
+
+```gherkin
+Scenario: GH39-AC43 Import a large library within the memory limit
+  Given a synthetic library has 150,000 links including 2,100 in one second
+  When I run the import with a counting sink
+  Then it finishes and sends each link once
+  And it adds less than 300 MB to the process already holding the test runner and synthetic library
+```
+
+Proof: integration test with the tag `slow`, run
 before the release and not in each `verify`.
 
-**GH39-AC44.** Given the owner's go-ahead, when the owner runs
-`atode import goodlinks --dry-run` on the real library, then it reads at
-least 148,120 links. Proof: manual. Evidence holds the summary counts
+```gherkin
+Scenario: GH39-AC44 Preview the owner's library
+  Given the owner authorized a preview
+  When the owner runs atode import goodlinks --dry-run on the real library
+  Then it reads at least 148,120 links
+```
+
+Proof: manual. Evidence holds the summary counts
 only.
 
-**GH39-AC45.** Given the owner's second go-ahead, when the owner runs the
-real import against production, then it finishes, and a second run
-reports 0 new links. Proof: manual. Evidence holds the two summaries, the
+```gherkin
+Scenario: GH39-AC45 Import the owner's library once
+  Given the owner separately authorized the production import
+  When the owner runs the real import against production
+  Then it finishes and a second run reports 0 new links
+```
+
+Proof: manual. Evidence holds the two summaries, the
 run time, and the number of retries. It holds no link.
 
 ## End outputs

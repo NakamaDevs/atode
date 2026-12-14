@@ -116,41 +116,77 @@ Each criterion names its proof. "Owner" marks a step that only the owner can
 do in the Cloudflare dashboard. The proof is read-only output that an agent
 or the owner records in `docs/deployment.md` and on #33.
 
-**GH33-AC1.** Given the zone, then `atode.nakamadevs.com` is a DNS-only CNAME
-to `atode-hdd.exe.xyz`, and its certificate comes from exe.dev, not
-Cloudflare. Proof: manual, `dig +short atode.nakamadevs.com CNAME` and
+```gherkin
+Scenario: GH33-AC1 Keep Atode on DNS only
+  Given the zone contains the Atode record
+  When I check its DNS target and certificate issuer
+  Then atode.nakamadevs.com is a DNS-only CNAME to atode-hdd.exe.xyz
+  And exe.dev supplies its certificate and Cloudflare does not
+```
+
+Proof: manual, `dig +short atode.nakamadevs.com CNAME` and
 `openssl s_client ... | openssl x509 -noout -issuer -subject`. Today: passes.
 
-**GH33-AC2.** Given the checklist step C3 (minimum TLS 1.2), when a client
-offers TLS 1.1 to `nakamadevs.com`, then the handshake fails. With TLS 1.3 it
-succeeds. Proof: manual, the `curl --tls-max 1.1` and `openssl -tls1_3`
+```gherkin
+Scenario: GH33-AC2 Enforce the TLS minimum
+  Given checklist step C3 sets minimum TLS 1.2
+  When a client offers TLS 1.1 and then TLS 1.3 to nakamadevs.com
+  Then the TLS 1.1 handshake fails and the TLS 1.3 handshake succeeds
+```
+
+Proof: manual, the `curl --tls-max 1.1` and `openssl -tls1_3`
 commands of C3 and C4.
 
-**GH33-AC3.** Given step C5 (Always Use HTTPS), when a client asks for
-`http://nakamadevs.com/` or `http://www.nakamadevs.com/`, then Cloudflare
-answers `301` to the `https://` URL. Proof: manual, `curl -sI`.
+```gherkin
+Scenario: GH33-AC3 Redirect HTTP to HTTPS
+  Given step C5 enables Always Use HTTPS
+  When a client opens http://nakamadevs.com/ or http://www.nakamadevs.com/
+  Then Cloudflare returns 301 to the corresponding https:// URL
+```
 
-**GH33-AC4.** Given step C2 (Full (strict)), when a client asks for
-`https://nakamadevs.com/` and `https://www.nakamadevs.com/`, then the answer
-is not a Cloudflare `526` (invalid origin certificate) or `525` (handshake
-failed). Proof: manual, `curl -sI`. C2 waits for the parking records to go
+Proof: manual, `curl -sI`.
+
+```gherkin
+Scenario: GH33-AC4 Check strict origin TLS
+  Given step C2 enables Full (strict)
+  When a client opens https://nakamadevs.com/ and https://www.nakamadevs.com/
+  Then neither host returns Cloudflare 526 (invalid origin certificate) or 525 (handshake failed)
+```
+
+Proof: manual, `curl -sI`. C2 waits for the parking records to go
 (see the order).
 
-**GH33-AC5.** Given the zone has a CAA record (step C8), then it allows
-`letsencrypt.org`, and `atode.nakamadevs.com` still renews its exe.dev
-certificate. Proof: manual, `dig CAA nakamadevs.com +short`, and the issuer
+```gherkin
+Scenario: GH33-AC5 Permit certificate renewal
+  Given the zone has a CAA record under step C8
+  When I check its allowed issuers and Atode renewal
+  Then the record allows letsencrypt.org
+  And atode.nakamadevs.com can still renew its exe.dev certificate
+```
+
+Proof: manual, `dig CAA nakamadevs.com +short`, and the issuer
 check of GH33-AC1 after the next renewal. If the owner skips C8, this
 criterion does not apply.
 
-**GH33-AC6.** Given every change of the checklist, then `mise run smoke` and
-`mise run e2e:deployed` against `https://atode.nakamadevs.com` pass after
-it, once #31 is done. Before #31, they run against `https://atode-hdd.exe.xyz`
-and must still pass. Proof: deployed E2E.
+```gherkin
+Scenario: GH33-AC6 Check Atode after each zone change
+  Given a checklist setting changed
+  When I run mise run smoke and mise run e2e:deployed
+  Then both pass against https://atode.nakamadevs.com after #31
+  And before #31 both pass against https://atode-hdd.exe.xyz
+```
 
-**GH33-AC7.** Given the applied settings, then `docs/deployment.md` has a
-"Cloudflare zone" section with the date, each setting, its value, and the
-proof output (issuer, TLS version, redirect). It names Cloudflare as the DNS
-host and Atode as DNS only. Proof: review of the doc.
+Proof: deployed E2E.
+
+```gherkin
+Scenario: GH33-AC7 Record the applied settings
+  Given the zone settings are in place
+  When I read the "Cloudflare zone" section in docs/deployment.md
+  Then it records the date, each setting and value, and proof of issuer, TLS version and redirect
+  And it names Cloudflare as DNS host and Atode as DNS only
+```
+
+Proof: review of the doc.
 
 ## Checklist for the owner
 

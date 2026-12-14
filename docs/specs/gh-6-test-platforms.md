@@ -21,41 +21,79 @@ with the criterion ID. `mise run scripts:test` runs the script tests in
 
 ## Platforms
 
-**GH6-AC1.** Given any workspace member, when `mise run dart:test` runs its
-tests, then the command is `dart test` with no `-p` flag. The platforms come
-from the `dart_test.yaml` of the member. Proof: script test.
+```gherkin
+Scenario: GH6-AC1 Use each member's platform settings
+  Given a workspace member has a dart_test.yaml file
+  When mise run dart:test runs its tests
+  Then the command is dart test without a -p flag
+  And the platforms come from that member's dart_test.yaml
+```
 
-**GH6-AC2.** Given a member under `packages/` other than
-`packages/atode_server`, when its `dart_test.yaml` is missing, or its
-`platforms:` list does not contain both `vm` and `chrome`, then
-`mise run dart:test` names the member and fails before any test runs. The
-check reads the inline form `platforms: [vm, chrome]` and the block list form.
 Proof: script test.
 
-**GH6-AC3.** Given `packages/atode_server`, when its `platforms:` list does
-not contain `vm`, then `mise run dart:test` names it and fails. A list without
-`chrome` is valid for the server. Proof: script test.
+```gherkin
+Scenario: GH6-AC2 Check the shared package platforms
+  Given a packages/ member other than packages/atode_server lacks dart_test.yaml or omits vm or chrome
+  When I run mise run dart:test
+  Then it names the member and fails before running tests
+  And the check accepts both platforms: [vm, chrome] and a block list
+```
 
-**GH6-AC4.** Given the repository, then every member under `packages/` passes
-the checks of GH6-AC2 and GH6-AC3. Proof: script test that reads the real
+Proof: script test.
+
+```gherkin
+Scenario: GH6-AC3 Require the VM for the server
+  Given packages/atode_server has a platforms: list
+  When I run mise run dart:test
+  Then a missing vm fails the check and names the server
+  And the server can omit chrome
+```
+
+Proof: script test.
+
+```gherkin
+Scenario: GH6-AC4 Check all package members
+  Given the repository has workspace members under packages/
+  When the platform checks run
+  Then each member passes the applicable GH6-AC2 and GH6-AC3 checks
+```
+
+Proof: script test that reads the real
 files.
 
-**GH6-AC5.** Given `AGENTS.md`, then it says that `packages/atode_server` is
-the only member of `packages/` that may use `dart:io`, and that its tests run
-on the VM only. Proof: script test.
+```gherkin
+Scenario: GH6-AC5 Document the original server exception
+  Given the GH6 package rules apply
+  When I read AGENTS.md
+  Then it lists packages/atode_server as the only packages/ member allowed to use dart:io
+  And it specifies VM-only tests for the server
+```
+
+Proof: script test.
 
 ## Time limit
 
-**GH6-AC6.** Given a member whose `dart test` runs longer than the time limit,
-when `mise run dart:test` runs, then the script stops that run and every
-process it started, prints the member and the limit, records the member as
-failed, and continues with the next member. `mise run dart:test` then exits
-with a non-zero status. Proof: script test with a command that sleeps.
+```gherkin
+Scenario: GH6-AC6 Continue after a timeout
+  Given one member's dart test takes longer than the limit
+  When mise run dart:test reaches the limit
+  Then the script stops the run and every process it started
+  And it prints the member and limit, records the failure and continues with the next member
+  And the command exits with a non-zero status
+```
 
-**GH6-AC7.** Given no environment setting, then the time limit is 600 seconds
-for each member. Given `ATODE_DART_TEST_TIMEOUT_SECONDS` set to a positive
-number, then that number is the limit. Given any other value, then the script
-fails with a message before any test runs. Proof: script test.
+Proof: script test with a command that sleeps.
+
+```gherkin
+Scenario: GH6-AC7 Set the member timeout
+  Given the test runner reads ATODE_DART_TEST_TIMEOUT_SECONDS
+  When it sets the timeout for each member
+  Then an unset variable selects 600 seconds
+  And a positive number selects that limit
+  And any other value fails with a message before any test runs
+```
+
+Proof: script test.
 
 ## What we know about the 2026-12-07 hang
 

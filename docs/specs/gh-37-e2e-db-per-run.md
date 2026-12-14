@@ -61,39 +61,77 @@ with the criterion ID. `e2e/test/` holds the unit tests of the harness. They
 run in `verify` through `mise run dart:test`, like
 `e2e/test/deployed_server_test.dart` does today.
 
-**GH37-AC1.** Given a local `AtodeServerHarness`, when `setUp` runs, then it
-creates a new, empty database named `atode_e2e_<pid>_<hex>`. `<pid>` is the
-process ID of the Dart test process (`pid` from `dart:io`). `<hex>` is 8
-random hexadecimal characters from `Random.secure()`. Two harnesses in one
-process get two different names. Proof: unit test with a fake `docker exec`.
+```gherkin
+Scenario: GH37-AC1 Give each local harness a fresh database
+  Given a local AtodeServerHarness needs a database
+  When setUp runs
+  Then it creates an empty atode_e2e_<pid>_<hex> database
+  And <pid> is the Dart test process ID from dart:io
+  And <hex> is 8 random hexadecimal characters from Random.secure()
+  And two harnesses in one process get different names
+```
 
-**GH37-AC2.** Given that database, when `start` launches the server, then the
-server process gets `SERVERPOD_DATABASE_NAME` set to that name, and to no
-other name. Proof: unit test that reads the environment the harness builds.
+Proof: unit test with a fake `docker exec`.
 
-**GH37-AC3.** Given a local harness, when `tearDown` runs, then it stops the
-server and drops its own database, and no other database. Proof: unit test
-with a fake `docker exec`.
+```gherkin
+Scenario: GH37-AC2 Select the harness database
+  Given the harness created its own database
+  When start launches the server
+  Then the server process gets SERVERPOD_DATABASE_NAME set only to that name
+```
 
-**GH37-AC4.** Given databases named `atode_e2e_<pid>_<hex>` whose `<pid>` is
-not a live process, when a local `setUp` runs, then it drops them first. It
-does not drop the database of a live process. It does not drop `atode`,
-`atode_test`, a GH-23 run database (`atode_test_<pid>_<hex>`), the old fixed
-`atode_e2e`, or any other name. Proof: unit test with a fake process check
+Proof: unit test that reads the environment the harness builds.
+
+```gherkin
+Scenario: GH37-AC3 Drop only the local harness database
+  Given a local harness started a server
+  When tearDown runs
+  Then it stops the server and drops only its own database
+```
+
+Proof: unit test with a fake `docker exec`.
+
+```gherkin
+Scenario: GH37-AC4 Clean up abandoned harness databases
+  Given an atode_e2e_<pid>_<hex> database belongs to a process that no longer exists
+  When a local setUp runs
+  Then it drops the abandoned database first and keeps databases for live processes
+  And it keeps atode, atode_test and GH-23 databases named atode_test_<pid>_<hex>
+  And it keeps the old atode_e2e and all other database names
+```
+
+Proof: unit test with a fake process check
 and a fake `docker exec`.
 
-**GH37-AC5.** Given a deployed harness (`ATODE_E2E_SERVER_URL` set), then
-`setUp` and `tearDown` create and drop no database, as today. Proof: unit
-test.
+```gherkin
+Scenario: GH37-AC5 Leave deployed databases alone
+  Given ATODE_E2E_SERVER_URL is set
+  When the harness runs setUp and tearDown
+  Then neither creates nor drops any database
+```
 
-**GH37-AC6.** Given a failure in `docker exec`, then the error names the
-command and says to run `mise run server:db:up`, as today. It never prints
-the API token. Proof: unit test.
+Proof: unit test.
 
-**GH37-AC7.** Given two worktrees of this change, when `mise run e2e` runs in
-both at the same time, then both runs pass. After both runs end, no
-`atode_e2e_*` database is left in `atode-postgres`. Proof: local run by hand.
-The two outputs and a `psql -c '\l'` listing go on #37.
+```gherkin
+Scenario: GH37-AC6 Explain Docker errors without revealing the token
+  Given the harness uses docker exec
+  When the command fails
+  Then the error names the command and suggests mise run server:db:up
+  And it never prints the API token
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH37-AC7 Run E2E checks concurrently
+  Given two worktrees contain the change
+  When I run mise run e2e in both at once
+  Then both pass
+  And atode-postgres has no atode_e2e_* database left after both finish
+```
+
+Proof: local run by hand. The two outputs and a `psql -c '\l'` listing go on
+#37.
 
 ## End outputs
 

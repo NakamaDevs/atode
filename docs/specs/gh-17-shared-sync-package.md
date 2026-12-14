@@ -86,43 +86,84 @@ Non-goals:
 V2-AC1 and V2-AC2 stay the criteria of record. These make them exact. A test
 proves a criterion when its name starts with the criterion ID.
 
-**GH17-AC1.** Given `packages/atode_local`, when a check reads every import
-in its `lib/`, then none is `dart:io`, `dart:html`, `dart:js_interop`,
-`package:web`, or `package:flutter`. Proof: a unit test in the package that
+```gherkin
+Scenario: GH17-AC1 Keep the shared library portable
+  Given packages/atode_local contains the shared code
+  When the check reads all imports in lib/
+  Then none use dart:io, dart:html, dart:js_interop, package:web or package:flutter
+```
+
+Proof: a unit test in the package that
 reads the source files. (V2-AC1)
 
-**GH17-AC2.** Given `StorageAreaLinkStore` over `FakeStorageArea`, when the
-M2 `linkStoreContract` suite runs in the package, then it passes. Proof:
-package unit test in `verify`. (V2-AC1)
+```gherkin
+Scenario: GH17-AC2 Run the store contract in the package
+  Given StorageAreaLinkStore uses FakeStorageArea
+  When the package runs the M2 linkStoreContract suite
+  Then every contract test passes
+```
 
-**GH17-AC3.** Given the moved `LinkSyncer`, when the M5, M11, and #38 sync
-tests run in the package, then they pass with no change to what they
-assert. Proof: package unit tests in `verify`; the diff of each moved test
+Proof: package unit test in `verify`. (V2-AC1)
+
+```gherkin
+Scenario: GH17-AC3 Keep the sync tests unchanged
+  Given LinkSyncer moved to the shared package
+  When the package runs the M5, M11 and #38 sync tests
+  Then they pass with the original assertions
+```
+
+Proof: package unit tests in `verify`; the diff of each moved test
 shows only import changes and the new class names. One exception: a #38
 test checked the popup text through `PopupController`, which stays in the
 extension. In the package it checks the view fields, and
 `popup_controller_test.dart` still checks the text of that view. (V2-AC1)
 
-**GH17-AC4.** Given the package `LinkSaver`, when it saves a URL and a
-title, then it stores the link and tells the syncer, with no badge and no
-tab id in its API. Proof: package unit test. (V2-AC1)
+```gherkin
+Scenario: GH17-AC4 Save independently of the browser
+  Given the package exposes LinkSaver
+  When I save a URL and title
+  Then it stores the link and tells the syncer
+  And its API has no badge or tab ID
+```
 
-**GH17-AC5.** Given `SyncSettingsStore` as an interface, when the syncer
-runs with a fake settings store, then it reads the URL and the token only
-through the interface. Proof: package unit test. (V2-AC1)
+Proof: package unit test. (V2-AC1)
 
-**GH17-AC6.** Given a snapshot of `chrome.storage.local` from the extension
-before the move, with links, a pending queue, changes, and settings, when
-the moved code reads it, then it finds every link, queue item, and setting.
+```gherkin
+Scenario: GH17-AC5 Read settings through an interface
+  Given a fake store implements SyncSettingsStore
+  When the syncer runs
+  Then it reads the URL and token only through the interface
+```
+
+Proof: package unit test. (V2-AC1)
+
+```gherkin
+Scenario: GH17-AC6 Read existing extension data
+  Given an old chrome.storage.local snapshot holds links, a queue, changes and settings
+  When the moved code reads the snapshot
+  Then it finds every link, queue item, change and setting
+```
+
 Proof: package unit test with the snapshot as a fixture. The fixture holds
 a fake token.
 
-**GH17-AC7.** Given the extension built on the package, when `mise run e2e`
-runs, then every M3, M5, and M11 check passes unchanged. Proof: local E2E.
-(V2-AC2)
+```gherkin
+Scenario: GH17-AC7 Preserve extension behavior
+  Given the extension uses the shared package
+  When I run mise run e2e
+  Then every M3, M5 and M11 check passes unchanged
+```
 
-**GH17-AC8.** Given the extension's `lib/src` after the move, then it holds
-no copy of the moved classes. Proof: a unit test that fails when a moved
+Proof: local E2E. (V2-AC2)
+
+```gherkin
+Scenario: GH17-AC8 Remove duplicate classes
+  Given the move to the shared package is complete
+  When I inspect the extension's lib/src
+  Then no copy of the moved classes remains
+```
+
+Proof: a unit test that fails when a moved
 class, type, or top-level function name is declared in the extension.
 
 ## End outputs

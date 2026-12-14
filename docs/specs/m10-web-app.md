@@ -66,28 +66,61 @@ holds the built app.
 
 ## Static files
 
-**M10-AC1.** Given a web directory with `index.html`, when a browser sends
-`GET /` or `GET /index.html`, then the server answers 200 with `index.html`,
-`Content-Type: text/html; charset=utf-8`, and `Cache-Control: no-cache`.
+```gherkin
+Scenario: M10-AC1 Serve the web app entry page
+  Given the web directory contains index.html
+  When a browser sends GET / or GET /index.html
+  Then the server returns 200 with index.html
+  And the response includes Content-Type: text/html; charset=utf-8 and Cache-Control: no-cache
+```
+
 Proof: server test.
 
-**M10-AC2.** Given the web directory, when a browser sends `GET` for a file in
-it, such as `/main.dart.js` or `/styles.css`, then the server answers 200
-with the file and the content type of its extension. A `HEAD` request gets
-the same headers and no body. Proof: server test.
+```gherkin
+Scenario: M10-AC2 Serve static assets
+  Given the web directory contains a file such as /main.dart.js or /styles.css
+  When a browser requests it with GET
+  Then the server returns 200 with the file and the content type for its extension
+  And HEAD returns the same headers with no body
+```
 
-**M10-AC3.** Given the web directory, when a request names a path that is not
-one of its files at start, such as `/../config/production.yaml`,
-`/%2e%2e/x`, or `/missing.js`, or uses a method other than `GET` or `HEAD`,
-then the static handler does not answer it. The request goes on to the
-Serverpod endpoints. The set of files is read once at start, so a request can
-never open a path outside the directory. Proof: server test.
+Proof: server test.
 
-**M10-AC4.** Given any static answer, then it has these headers:
-`Content-Security-Policy: default-src 'none'; script-src 'self';
-style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self';
-base-uri 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`,
-and `Referrer-Policy: same-origin`. Proof: server test.
+```gherkin
+Scenario: M10-AC3 Serve only the startup file list
+  Given the server read the web directory once at startup
+  When a request names an unlisted path such as /../config/production.yaml, /%2e%2e/x or /missing.js
+  Then the static handler passes the request to Serverpod endpoints
+  And it never opens a path outside the web directory
+
+Scenario: M10-AC3 Pass other methods to Serverpod
+  Given a file appears in the startup file list
+  When a client requests it with a method other than GET or HEAD
+  Then the static handler passes the request to Serverpod endpoints
+```
+
+Proof: server test.
+
+```gherkin
+Scenario: M10-AC4 Set static response headers
+  Given a browser requests a static file
+  When the server sends the response
+  Then Content-Security-Policy has these directives
+    | Directive       | Value  |
+    | default-src     | 'none' |
+    | script-src      | 'self' |
+    | style-src       | 'self' |
+    | img-src         | 'self' |
+    | connect-src     | 'self' |
+    | form-action     | 'self' |
+    | base-uri        | 'none' |
+    | frame-ancestors | 'none' |
+  And it includes X-Content-Type-Options: nosniff and Referrer-Policy: same-origin
+```
+
+`Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`
+
+Proof: server test.
 
 `no-referrer` would be stricter, but under it the browser sends
 `Origin: null` with a form POST, even to the same origin
@@ -96,94 +129,199 @@ The sign-out form of M10-AC7 needs the real origin. `same-origin` still
 sends no referrer to another site, and each link also has
 `rel="noopener noreferrer"`.
 
-**M10-AC5.** Given no web directory, when the server starts, then it starts,
-and `GET /` goes on to Serverpod as before. Proof: server test.
+```gherkin
+Scenario: M10-AC5 Start without a web build
+  Given the web directory is absent
+  When the server starts
+  Then startup succeeds and GET / passes through to Serverpod
+```
+
+Proof: server test.
 
 ## Account endpoint additions
 
-**M10-AC6.** Given a signed-in session, when the app calls
-`account.recentLinks(limit)`, then it gets up to `limit` links of the
-session's account, archived ones included, newest `savedAt` first. A `limit`
-outside 1 to 500 is refused with `InvalidListRequest`. Links of another
-account never show. Without the cookie or the right `Origin`, the call gets
-401. Proof: server test.
+```gherkin
+Scenario: M10-AC6 List recent links for one session
+  Given the web app has a signed-in session
+  When it calls account.recentLinks(limit)
+  Then it receives up to limit links from that account only, including archived links
+  And the newest savedAt comes first
 
-**M10-AC7.** Given a signed-in session, when the browser sends
-`POST /auth/sign-out` with the right `Origin`, then the server deletes the
-session, clears the cookie (`Max-Age=0`), and answers 303 to `/`. With a
-wrong or missing `Origin`, it answers 403 and keeps the session. Proof:
-server test.
+Scenario: M10-AC6 Refuse invalid recent link requests
+  Given the app requests recent links
+  When it supplies a limit outside 1 to 500
+  Then the server refuses the call with InvalidListRequest
+
+Scenario: M10-AC6 Authenticate recent link requests
+  Given the browser lacks the cookie or the correct Origin
+  When the app calls account.recentLinks(limit)
+  Then the server returns 401
+```
+
+Proof: server test.
+
+```gherkin
+Scenario: M10-AC7 Sign out from the web app
+  Given a browser has a valid session
+  When it sends POST /auth/sign-out with the correct Origin
+  Then the server deletes the session, clears the cookie with Max-Age=0 and returns 303 to /
+
+Scenario: M10-AC7 Keep the session on an invalid sign-out request
+  Given a browser has a valid session
+  When it sends POST /auth/sign-out with a wrong or missing Origin
+  Then the server returns 403 and keeps the session
+```
+
+Proof: server test.
 
 ## The web app
 
-**M10-AC8.** Given no session, when the app loads, then it shows a "Sign in
-with GitHub" link to `/auth/github/start`. With `?signin=not-invited` in the
-address it also says the account is not invited. With `?signin=failed` it
-says that sign-in failed and asks to try again. Proof: controller test.
-Then the page removes the `signin` query from the address
-([#43](https://github.com/NakamaDevs/atode/issues/43)).
+```gherkin
+Scenario: M10-AC8 Explain sign-in results
+  Given the browser has no session
+  When the app loads
+  Then it shows "Sign in with GitHub" linking to /auth/github/start
+  And ?signin=not-invited adds a message that the account has no invitation
+  And ?signin=failed adds a failure message and asks the user to try again
+```
 
-**M10-AC9.** Given a session, when the app loads, then it shows the GitHub
-login, a sign-out button, the links, and the clients. Each link shows its
-title as a link to its URL (`rel="noopener noreferrer"`, new tab), its site
-(the host), its saved date, and its state: unread, read, or archived. With no
-links, it says so. Proof: controller test.
+Proof: controller test. Then the page removes the `signin` query from the
+address ([#43](https://github.com/NakamaDevs/atode/issues/43)).
+See the [callback scenarios](gh-43-github-callback.md#browser-address-and-notice)
+for signed-in and signed-out browsers.
 
-**M10-AC10.** Given a session, then each client shows its label, created
-date, last used date ("never" when none), and "revoked" for a revoked client.
-A revoked client has no buttons. Proof: controller test.
+```gherkin
+Scenario: M10-AC9 Show the signed-in library
+  Given I have a session
+  When the app loads
+  Then I see my GitHub login, a sign-out button, links and clients
+  And each title links to its URL in a new tab with rel="noopener noreferrer"
+  And each link shows its host, saved date and state of unread, read or archived
+  And an empty library shows a message
+```
 
-**M10-AC11.** Given a session, when the user adds a client with a label, then
-the app shows the new token once, in a panel with a copy button and the text
-"You will not see this token again." When the user closes the panel, the
-token leaves the page and the app state. An empty label is refused before
-the call. A server refusal shows its message. Proof: controller test.
+Proof: controller test.
 
-**M10-AC12.** Given an active client, when the user clicks "Rotate token" and
-then confirms on the page, then the app calls `rotateToken` and shows the new
-token once, as in M10-AC11. "Revoke" also asks for a confirmation on the page,
-then calls `revokeClient` and shows the client as revoked. Neither uses a
-browser dialog. Proof: controller test.
+```gherkin
+Scenario: M10-AC10 Show client activity
+  Given I have a session
+  When I view the client list
+  Then each client shows its label, creation date and last use date or "never"
+  And a revoked client shows "revoked" and has no buttons
+```
 
-**M10-AC13.** Given a session that ends while the app is open, when a call
-gets 401, then the app shows the sign-in view. Any other failure shows a
-message and keeps the page. Proof: controller test.
+Proof: controller test.
 
-**M10-AC14.** Given the app, then it stores nothing in `localStorage`,
-`sessionStorage`, or `document.cookie`. Proof: the M10 E2E reads all three
-after a token is shown.
+```gherkin
+Scenario: M10-AC11 Show a new token once
+  Given I have a session
+  When I add a client with a label
+  Then the app shows the token once in a panel with a copy button
+  And the panel says "You will not see this token again."
+  And closing the panel removes the token from the page and app state
+
+Scenario: M10-AC11 Report problems adding a client
+  Given I have a session
+  When I try to add a client
+  Then the app rejects an empty label before the call
+  And a server refusal displays the server's message
+```
+
+Proof: controller test.
+
+```gherkin
+Scenario: M10-AC12 Rotate with confirmation
+  Given I have an active client
+  When I choose "Rotate token" and confirm on the page without a browser dialog
+  Then the app calls rotateToken and shows the new token once as in M10-AC11
+
+Scenario: M10-AC12 Revoke with confirmation
+  Given I have an active client
+  When I choose "Revoke" and confirm on the page without a browser dialog
+  Then the app calls revokeClient and shows the client as revoked
+```
+
+Proof: controller test.
+
+```gherkin
+Scenario: M10-AC13 Handle a failed call
+  Given the app is open
+  When a call fails
+  Then a 401 after session expiry shows the sign-in view
+  And any other error leaves the page in place with a message
+```
+
+Proof: controller test.
+
+```gherkin
+Scenario: M10-AC14 Leave browser storage alone
+  Given the web app is open
+  When I use the app
+  Then it writes nothing to localStorage, sessionStorage or document.cookie
+```
+
+Proof: the M10 E2E reads all three after a token is shown.
 
 ## Build and deploy
 
-**M10-AC15.** Given `mise run web:build`, then `scripts/web-build.sh`
-compiles the app with `dart compile js -O2` into `build/web/`, with
-`index.html`, `main.dart.js`, and `styles.css`, and no `.dart` file or source
-map. Proof: script test.
+```gherkin
+Scenario: M10-AC15 Compile only release assets
+  Given the web app sources are available
+  When I run mise run web:build
+  Then scripts/web-build.sh uses dart compile js -O2
+  And build/web/ holds index.html, main.dart.js and styles.css
+  And the build contains no .dart file or source map
+```
 
-**M10-AC16.** Given `scripts/server-image.sh`, then it builds the web app and
-copies it to `/app/web` in the image, and refuses an image without
-`app/web/index.html`. The server reads the web directory from
-`ATODE_WEB_DIR`, by default `web` in its working directory. Proof: script
-test.
+Proof: script test.
 
-**M10-AC17.** Given the deployed server, when `mise run smoke` runs, then
-`GET /` answers 200 with the CSP header and the app's title. Proof: smoke
-output.
+```gherkin
+Scenario: M10-AC16 Include the web build in the server image
+  Given the web app sources are available
+  When scripts/server-image.sh builds the image
+  Then it builds the web app and copies it to /app/web
+  And it refuses an image without app/web/index.html
+  And the server uses ATODE_WEB_DIR or defaults to web in its working directory
+```
+
+Proof: script test.
+
+```gherkin
+Scenario: M10-AC17 Smoke test the deployed home page
+  Given the server is deployed
+  When I run mise run smoke
+  Then GET / returns 200 with the CSP header and the app's title
+```
+
+Proof: smoke output.
 
 ## E2E
 
-**M10-AC18.** Given the local stack with the web build and a stub GitHub, when
-the M10 E2E runs in Chrome, then it signs in, sees a link that a token saved,
-adds a client and reads its token once, rotates it and checks that the old
-token gets 401, revokes it and checks that the new token gets 401, signs out,
-and checks M10-AC14. It saves screenshots of the sign-in view, the signed-in
-view, and the token panel to `build/evidence/`, with every token blurred out.
+```gherkin
+Scenario: M10-AC18 Manage clients in Chrome
+  Given the local stack has the web build and a stub GitHub
+  When the M10 E2E signs in through Chrome
+  Then it sees a link saved with a token and reads a new client's token once
+  And after rotation the old token gets 401
+  And after revocation the new token gets 401
+  And the test signs out and checks M10-AC14
+  And build/evidence/ holds screenshots of sign-in, the signed-in view and the token panel
+  And every token is blurred
+```
+
 Proof: E2E output and screenshots.
 
-**M10-AC19.** Given the deployed server, then the M5 deployed E2E still passes,
-and the owner signs in once at `https://atode-hdd.exe.xyz/` and sees the
-app. Real GitHub sign-in cannot be automated, so this check is manual. Proof:
-E2E output, and the owner's note.
+```gherkin
+Scenario: M10-AC19 Confirm the deployed app
+  Given the web app is deployed
+  When the owner signs in once at https://atode-hdd.exe.xyz/ with real GitHub
+  Then the owner sees the app
+  And the M5 deployed E2E still passes
+```
+
+The owner checks the real GitHub flow manually.
+
+Proof: E2E output, and the owner's note.
 
 ## Out of scope
 

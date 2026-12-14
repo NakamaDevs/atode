@@ -40,27 +40,53 @@ UTC. A new link starts with every clock equal to its `savedAt`.
 it, so they cannot disagree. It merges a stored state and an incoming state
 of the same normalized url.
 
-**M11-AC1.** Given two live states of one link, when they merge, then for each
-field the value with the later clock wins, with its clock. When the clocks are
-equal, a fixed order of values picks the winner: a set time beats no time and
-a later time beats an earlier one, `true` beats `false`, and more tags beat
-fewer, then tag by tag. `url`, `title`, `savedAt`, and `source` come from the
-earlier save; equal saves pick by url, then title, then source. Merging a
-state with itself changes nothing. Two states of different keys do not merge.
+```gherkin
+Scenario: M11-AC1 Merge the fields of two live states
+  Given two live states share a link key
+  When they merge
+  Then each field takes the value and clock of the later change
+  And equal clocks prefer a set time, then a later time and true over false
+  And longer tag lists win ties, then tags compare one by one
+  And url, title, savedAt and source come from the earlier save
+  And equal saves break ties by url, then title, then source
+
+Scenario: M11-AC1 Respect identity and link keys
+  Given a live link state
+  When I merge it with itself
+  Then the state stays unchanged
+  And a state with a different key cannot merge with it
+```
+
 Proof: unit test, on the VM and in Chrome.
 
-**M11-AC2.** Given a tombstone (a state with `deletedAt`) and a live state,
-when they merge, then the tombstone wins when its `deletedAt` is the same as
-or later than the live state's `savedAt`. A delete beats every change to a
-link saved before the delete, also a change with a later clock. The live
-state wins only when its `savedAt` is later than `deletedAt`: the user saved
-the link again after the delete. Two tombstones keep the later `deletedAt`.
+```gherkin
+Scenario: M11-AC2 Apply a delete to an earlier save
+  Given a tombstone has deletedAt equal to or later than a live state's savedAt
+  When the states merge
+  Then the tombstone wins even over field changes with later clocks
+
+Scenario: M11-AC2 Restore a link saved after deletion
+  Given the live state's savedAt is later than the tombstone's deletedAt
+  When the states merge
+  Then the live state wins
+
+Scenario: M11-AC2 Combine two deletes
+  Given two tombstones have the same key
+  When they merge
+  Then the result keeps the later deletedAt
+```
+
 Proof: unit test.
 
-**M11-AC3.** Given states of one save (the same `savedAt`), live and deleted,
-when they merge in any order, then the result is the same. Proof: unit test
-that merges every order of a set of live states, and many random orders of
-a set with tombstones.
+```gherkin
+Scenario: M11-AC3 Merge in any order
+  Given live and deleted states share one savedAt
+  When I merge them in different orders
+  Then every order gives the same result
+```
+
+Proof: unit test that merges every order of a set of live states, and many
+random orders of a set with tombstones.
 
 ## Server
 
@@ -76,11 +102,16 @@ past the last given-out position still works.
 A delete keeps the row as a tombstone: it sets `deletedAt` and a new
 `changeSeq`. The row keeps its last values, so the tombstone has the url.
 
-**M11-AC4.** Given an M8 database with links, when the M11 migration runs, then
-each link gets `changeSeq` equal to its `id`, each clock equal to its
-`savedAt`, and no `deletedAt`. The `link` table has an index on
-(`accountId`, `changeSeq`). An M8 cursor lists the same links after the
-migration as before it. Proof: test that applies the M8 migrations, saves
+```gherkin
+Scenario: M11-AC4 Preserve M8 feed positions
+  Given an M8 database contains links
+  When the M11 migration runs
+  Then each link gets changeSeq equal to id, clocks equal to savedAt and no deletedAt
+  And the link table has an index on (accountId, changeSeq)
+  And an M8 cursor lists the same links as before
+```
+
+Proof: test that applies the M8 migrations, saves
 links, and then applies M11.
 
 ### `update`
@@ -89,75 +120,138 @@ links, and then applies M11.
 clocks, and `deletedAt`) and returns the merged state for each, in request order.
 It takes at most 100 states, like `save`.
 
-**M11-AC5.** Given a stored link, when a client calls `update` with a state
-that has a later clock for a field, then the stored row takes that field and
-its clock, gets a new `changeSeq`, and the result holds the merged state.
-A state that changes nothing leaves the row and its `changeSeq` as they are.
+```gherkin
+Scenario: M11-AC5 Advance the feed on change
+  Given a stored link has an older field clock
+  When a client sends update with a later clock for that field
+  Then the row takes the field and clock and gets a new changeSeq
+  And the result holds the merged state
+
+Scenario: M11-AC5 Skip a redundant update
+  Given the store has a link
+  When update produces no change
+  Then the row and changeSeq stay the same
+```
+
 Proof: test.
 
-**M11-AC6.** Given no stored link for a key, when `update` gets a state for
-it, then the server stores the state as it is, also a tombstone, and returns
-it. So a delete from a client that the server never saw is not lost.
+```gherkin
+Scenario: M11-AC6 Store a previously unseen state
+  Given the key has no stored link
+  When update receives a state for it
+  Then the server stores and returns the state unchanged, even for a tombstone
+```
+
 Proof: test.
 
-**M11-AC7.** Given a stored link, when `update` gets a tombstone for it, then
-the row becomes a tombstone (M11-AC2). `list` and `find` no longer return it,
-and `changes` returns the tombstone. Proof: test.
+```gherkin
+Scenario: M11-AC7 Keep deletes in the change feed
+  Given the server has a live link
+  When update receives a winning tombstone for it under M11-AC2
+  Then the row becomes a tombstone
+  And list and find omit it while changes returns it
+```
 
-**M11-AC8.** Given more than 100 states, a state that `atode_core` rejects, or
-a clock or `deletedAt` before the link's `savedAt`, when `update` runs, then
-it throws `InvalidUpdateRequest` with a message and changes nothing. A clock,
-`deletedAt`, or `savedAt` more than 5 minutes after the server's clock is
-set to the server's clock before the merge, so a client with a fast clock
-cannot win every later merge. A clock or `deletedAt` is never set before a
-`savedAt` that stays: then it gets that `savedAt`. `save` sets a `savedAt`
-more than 5 minutes after the server's clock to the server's clock too,
-because `savedAt` is a merge clock since M11. Proof: test.
+Proof: test.
 
-**M11-AC9.** Given two accounts, when one account's client sends `update` for a
-normalized url that the other account also has, then only the first account's
-row changes. Proof: test.
+```gherkin
+Scenario: M11-AC8 Reject an invalid update as a whole
+  Given an update has over 100 states, an invalid atode_core state or a time before savedAt
+  And the time check covers field clocks and deletedAt
+  When the client calls update
+  Then it throws InvalidUpdateRequest with a message and changes nothing
+
+Scenario: M11-AC8 Correct future clocks before merging
+  Given a clock, deletedAt or savedAt exceeds server time by more than 5 minutes
+  When the server handles update
+  Then it sets that time to server time before merging
+  And any field clock or deletedAt that would fall below a retained savedAt takes that savedAt
+
+Scenario: M11-AC8 Correct a future save time
+  Given savedAt exceeds server time by more than 5 minutes
+  When the server handles save
+  Then it sets savedAt to server time
+```
+
+Proof: test.
+
+```gherkin
+Scenario: M11-AC9 Scope updates to one account
+  Given two accounts have the same normalized URL
+  When a client of the first account sends update
+  Then only the first account's row changes
+```
+
+Proof: test.
 
 ### `changes`
 
-**M11-AC10.** Given stored links, changes, and tombstones, when a client calls
-`changes` with a cursor and a limit, then it gets the states with a
-`changeSeq` after the cursor, in `changeSeq` order, tombstones included,
-at most `limit`, with the next cursor and `hasMore`. A link that changed
-twice comes once, at its last position. The cursor is the same kind as the
-`list` cursor, and the limit and cursor checks of M4-AC11 apply. Proof:
-test.
+```gherkin
+Scenario: M11-AC10 Page through the latest changes
+  Given the store has links, changes and tombstones
+  When a client calls changes with a cursor and a limit
+  Then the page holds at most limit states after the cursor in changeSeq order, including tombstones
+  And a link changed twice appears once at its last position
+  And the result includes the next cursor and hasMore
+  And the cursor uses the list format and M4-AC11 validates both cursor and limit
+```
 
-**M11-AC11.** Given a client that deleted a link, when another client pulls
-`changes` from no cursor (a reset), then it gets the tombstone, not the live
-link. When that client then sends `update` with its old live state (saved
-before the delete), the link stays deleted. Proof: test, and E2E.
+Proof: test.
+
+```gherkin
+Scenario: M11-AC11 Preserve deletes through a reset
+  Given one client deleted a link
+  When another client pulls changes without a cursor and sends update with its old live state
+  Then the pull includes the tombstone instead of the live link
+  And the link stays deleted after the update
+```
+
+Proof: test, and E2E.
 
 ### `list` and `save` stay compatible
 
 The extension 0.2.0 and 0.3.0, and any client of the M8 API, keep working.
 Neither method changes its parameters or result types.
 
-**M11-AC12.** Given a link that changed after a cursor, when a client calls
-`list` with that cursor, then the link comes again, with its new values.
-`list` reads the change feed (`changeSeq`), not the insert order, and skips
-tombstones. An old client saves the link again, which changes nothing for
-it (M2-AC2). Proof: test.
+```gherkin
+Scenario: M11-AC12 Expose new values to old clients
+  Given a link changed after a cursor
+  When a client calls list with that cursor
+  Then the link appears again with its new values
+  And list uses changeSeq instead of insertion order and omits tombstones
+  And saving the link again on an old client changes nothing locally (M2-AC2)
+```
 
-**M11-AC13.** Given a tombstone, when `save` gets a link with that key, then
-the link comes back as new (`created: true`, every clock equal to its
-`savedAt`) only when its `savedAt` is later than `deletedAt` (M11-AC2).
-Otherwise the result is not created and holds the stored link, and the
-row stays a tombstone. Proof: test.
+Proof: test.
+
+```gherkin
+Scenario: M11-AC13 Recreate a deleted link
+  Given a tombstone has a given key
+  When save receives that key with savedAt later than deletedAt (M11-AC2)
+  Then the result has created: true and every clock equals savedAt
+
+Scenario: M11-AC13 Ignore a stale save
+  Given a tombstone has a given key
+  When save receives that key with savedAt at or before deletedAt
+  Then the result reports no creation and holds the stored link
+  And the row stays a tombstone
+```
+
+Proof: test.
 
 ## Client
 
-**M11-AC14.** Given `ServerpodSyncBackend` and a running server, when a client
-calls `pushStates` and then `pullChanges`, then `pushStates` returns the
-merged states and sends at most 100 states and at most 256 KiB in each
-`update` call, and `pullChanges` returns one page of changed states, with
-tombstones. `pullAllChanges(backend, since:)` in `atode_sync` follows the
-pages and returns every changed state once, and the last cursor. Proof: test over HTTP against the real
+```gherkin
+Scenario: M11-AC14 Exchange states through the client
+  Given ServerpodSyncBackend connects to a running server
+  When a client calls pushStates and then pullChanges
+  Then pushStates returns merged states and sends at most 100 states and 256 KiB per update
+  And pullChanges returns one page of changes including tombstones
+  And pullAllChanges(backend, since:) in atode_sync follows all pages
+  And it returns each changed state once and the last cursor
+```
+
+Proof: test over HTTP against the real
 server, and a unit test of the batching on the VM and in Chrome.
 
 ## Extension
@@ -167,75 +261,119 @@ The worker records each local change with its time. Sync state
 change, the clocks of the changed fields, and for a delete, the deleted
 link and `deletedAt`. A new link still joins `pending` (M5-AC4).
 
-**M11-AC15.** Given sync settings, when the user marks a link read or unread,
-archives it, or deletes it in the popup, then the change and its time join
-`changes`, and a sync starts. Two changes of one field before a sync keep
-the later one. A delete replaces the earlier changes of that link. A new
-save of a link replaces an unsent delete of it. The popup records the change
-after its store write, inside one lock that it shares with the sync, and
-replies after the record. Proof: unit test.
+```gherkin
+Scenario: M11-AC15 Record popup changes before replying
+  Given the extension has sync settings
+  When I mark a link read or unread, archive it or delete it in the popup
+  Then the popup writes the store before recording the change and time in changes
+  And both writes use one lock shared with sync
+  And it replies after recording the change and schedules a sync
+
+Scenario: M11-AC15 Combine pending edits
+  Given the popup has pending edits
+  When I edit the link again before sync
+  Then the later change to a field wins
+  And a delete replaces all earlier changes for that link
+  And a new save replaces an unsent delete
+```
+
+Proof: unit test.
 
 Since #38 the sync after a popup change waits 2 s for more changes, at most
 10 s (GH38-AC10).
 
-**M11-AC16.** Given links to push and changes, when a sync runs, then the
-worker sends one state for each key with `pushStates`: the local link with
-its changed clocks, and `savedAt` for each clock that did not change, or the
-tombstone for a delete. It applies each merged state to the local store,
-removes the sent keys and changes, and then pulls with `pullChanges` from the
-stored cursor. Proof: unit test with a fake backend.
+```gherkin
+Scenario: M11-AC16 Send states before pulling
+  Given the worker has links and changes to push
+  When a sync runs
+  Then pushStates sends one state per key, with a tombstone for a delete
+  And live links use changed clocks and savedAt for unchanged fields
+  And the worker applies each merged state locally and removes the sent keys and changes
+  And it then calls pullChanges from the stored cursor
+```
 
-**M11-AC17.** Given a pulled or merged state, when the worker applies it,
-then for a key with no unsent local work (no new link to push, no change, no
-delete), the server's state replaces the local link, or a tombstone deletes
-it. The server has merged it already. For a key with unsent local work, the
-worker merges the local state with `mergeLinkStates`: the local clocks are the
-recorded change times, and `savedAt` for a field that did not change. So a
-field with a later local change keeps the local value, and a tombstone keeps a
-link that was saved again after the delete. A local link saved after an
-unsent local delete wins over that delete too. A live state for a key with no
-local link creates it. The worker applies each state inside the lock of
-M11-AC15, so a popup change is never lost between the read of the local link
-and the write. This replaces the M5-AC3 rule that a pulled link with a stored
-key leaves the local link unchanged. Proof: unit test.
+Proof: unit test with a fake backend.
 
-**M11-AC18.** Given a server URL change (M5-AC4), when the state resets, then
-every local link is pushed as a state with `pushStates`, so a link that was
-deleted on the server stays deleted (M11-AC11). A sync state stored before
-M11 has no `changes`, because those versions kept read and archive changes
-only in the extension. The first run of 0.4.0 then pushes every local link
-once with the same server URL, so the server merges those fields and does
-not replace them. Proof: unit test, and E2E.
+```gherkin
+Scenario: M11-AC17 Apply the server result directly to a clean key
+  Given a key has no unsent save, change or delete
+  When the worker applies a pulled or merged state under the M11-AC15 lock
+  Then a live state replaces or creates the local link
+  And a tombstone removes the link
 
-**M11-AC19.** Given the build, then the manifest has version `0.4.0`, and the
-zip is `build/atode-chrome-extension-0.4.0.zip`. The permissions do not
-change. The extension 0.4.0 needs a server with `update` and `changes`. A
-server without them fails the sync with "the server answered with error
-404" or a similar status; local saves still work. Proof: `extension_build.py`
-tests.
+Scenario: M11-AC17 Merge local work under the shared lock
+  Given a key has unsent local work
+  When the worker applies a pulled or merged state
+  Then it calls mergeLinkStates with recorded change times and savedAt for unchanged fields
+  And a later local field change keeps its value
+  And a local save after a remote or pending local delete survives
+  And the M11-AC15 lock protects popup changes between the read and write
+```
+
+M11-AC17 replaces the M5-AC3 rule that a pulled link leaves a stored key unchanged.
+
+Proof: unit test.
+
+```gherkin
+Scenario: M11-AC18 Reset the change feed for a new server
+  Given the server URL changes as in M5-AC4
+  When the sync state resets
+  Then pushStates sends every local link as a state
+  And links deleted on the server stay deleted as in M11-AC11
+
+Scenario: M11-AC18 Upgrade local state to 0.4.0
+  Given a pre-M11 sync state has no changes and keeps read and archive changes only locally
+  When 0.4.0 runs for the first time with the same server URL
+  Then the worker pushes every local link once so the server merges those fields
+```
+
+Proof: unit test, and E2E.
+
+```gherkin
+Scenario: M11-AC19 Package extension version 0.4.0
+  Given the M11 extension is ready
+  When I build it
+  Then the manifest has version 0.4.0 with unchanged permissions
+  And the archive is build/atode-chrome-extension-0.4.0.zip
+
+Scenario: M11-AC19 Keep saving against an older server
+  Given extension 0.4.0 connects to a server without update and changes
+  When a sync runs
+  Then it fails with "the server answered with error 404" or a similar status
+  And local saves still work
+```
+
+Proof: `extension_build.py` tests.
 
 ## End to end
 
-**M11-AC20.** Given a fresh Chrome profile with the built extension, a real
-server, and its Postgres in Docker, when the E2E runs, then:
+```gherkin
+Scenario: M11-AC20 Sync edits and deletes in both directions
+  Given a fresh Chrome profile has the built extension and a real server with Postgres in Docker
+  When the E2E changes links in the popup and through another client's update
+  Then marking read and then archiving in the popup sets both fields in the server's changes
+  And the local store receives another client's read state, tags and favorite flag
+  And the reopened popup shows the new read state
+  And a popup delete produces a tombstone in changes
+  And another client's delete removes the link from the popup
 
-1. a link marked read and then archived in the popup is read and archived in
-   the server's `changes`;
-2. a link that another client marks read, tags, and favorites through
-   `update` shows as read in the popup after the popup opens, and the
-   local store holds the tags and the favorite flag;
-3. a link deleted in the popup is a tombstone in `changes`;
-4. a link that another client deletes through `update` leaves the popup;
-5. after the deleted links are written back into the extension's store (a
-   client that missed the deletes) and sync is turned off and on again (a
-   reset, as M5-AC5 and M11-AC18 describe), the deleted links stay deleted
-   on the server and leave the extension again.
+Scenario: M11-AC20 Recover missed deletes on reset
+  Given the E2E writes both deleted links back into the extension store to simulate missed deletes
+  When it turns sync off and on again as in M5-AC5 and M11-AC18
+  Then the links stay deleted on the server and disappear from the extension again
+```
 
 Proof: local E2E (`mise run e2e`).
 
-**M11-AC21.** Given the deployed server, when `mise run e2e:deployed` runs,
-then the M5 and M11 E2E scenarios pass against `https://atode-hdd.exe.xyz`,
-and `mise run smoke` passes. Proof: E2E and smoke output in the release
+```gherkin
+Scenario: M11-AC21 Verify the deployed sync protocol
+  Given the server is deployed at https://atode-hdd.exe.xyz
+  When I run mise run e2e:deployed
+  Then the M5 and M11 E2E scenarios pass
+  And mise run smoke passes
+```
+
+Proof: E2E and smoke output in the release
 notes.
 
 ## Notes for the web app (#12)

@@ -71,82 +71,164 @@ Not in scope:
 
 ## Acceptance criteria
 
-**GH48-AC1.** Given the AppHost, then it has an `admin-build` resource that
-runs `scripts/admin-build.sh` and ends, and the server waits for it and gets
-`ATODE_ADMIN_DIR` set to `build/admin`. Proof: script test on
-`apphost/apphost.mts`; `mise run dev:check` sees `admin-build` Finished.
+```gherkin
+Scenario: GH48-AC1 Build the admin site before server startup
+  Given the AppHost defines admin-build
+  When the development stack starts
+  Then admin-build runs scripts/admin-build.sh and exits
+  And the server waits for it and gets ATODE_ADMIN_DIR set to build/admin
+```
 
-**GH48-AC2.** Given the AppHost, then it has a `github` resource that runs
-the stub GitHub on the loopback interface, and the server gets
-`ATODE_GITHUB_WEB_URL` and `ATODE_GITHUB_API_URL` set to the stub URL, and
-the stub client ID and secret for both the web app and the admin site. Proof:
-script test on `apphost/apphost.mts`; `mise run dev:check` sees `github`
-Running.
+Proof: script test on `apphost/apphost.mts`; `mise run dev:check` sees
+`admin-build` Finished.
 
-**GH48-AC3.** Given the AppHost, then the server gets
-`ATODE_ADMIN_GITHUB_IDS=1`, the GitHub ID of `atode-dev-owner`. Proof:
-script test.
+```gherkin
+Scenario: GH48-AC2 Route local GitHub sign-in to the stub
+  Given the AppHost defines a github resource
+  When the stack starts
+  Then the resource runs the GitHub stub on loopback
+  And ATODE_GITHUB_WEB_URL and ATODE_GITHUB_API_URL point to the stub
+  And the server receives the stub client ID and secret for both the web app and admin site
+```
 
-**GH48-AC4.** Given the stub GitHub program, when the server asks it, then
-it plays the authorize page, the token exchange, and `GET /user` with the
-same rules as the E2E stub, and `GET /user` returns `{"id": 1, "login":
-"atode-dev-owner"}`. It binds `127.0.0.1` only. Proof: Dart unit test.
+Proof: script test on `apphost/apphost.mts`; `mise run dev:check` sees
+`github` Running.
 
-**GH48-AC5.** Given no `ATODE_DEV_PORT` and no `ATODE_DEV_ADMIN_PORT`, when
-`mise run dev` starts the stack, then the server URL is
-`http://localhost:8190` and the admin URL is `http://localhost:8191`. Given
-`ATODE_DEV_PORT=<a>` and `ATODE_DEV_ADMIN_PORT=<b>`, then the stack uses
-`<a>` and `<b>`. A value that is not a port from 1024 to 65535, or two equal
-ports, stops the start with a message that names the variable. Proof: script
-tests of the port reader; `mise run dev:check` starts its two stacks on the
-ports that it chooses.
+```gherkin
+Scenario: GH48-AC3 Configure the development admin
+  Given the AppHost configures the server
+  When it supplies the admin list
+  Then ATODE_ADMIN_GITHUB_IDS=1 identifies atode-dev-owner
+```
 
-**GH48-AC6.** Given a port of the stack is in use, when `mise run dev`
-starts a stack that does not run, then it ends with 1 before Aspire starts.
-The message names the port and its variable, and tells how to stop the other
-stack or choose another port. No Aspire stack starts. Proof: script test with
-a listening socket; `mise run dev:check` starts stack 2 on the ports of
-stack 1 and sees the message and no second stack.
+Proof: script test.
 
-**GH48-AC7.** Given a stack that runs, when `mise run dev` runs again, then
-the port check does not refuse the ports of the stack itself. Proof:
-`mise run dev:check`.
+```gherkin
+Scenario: GH48-AC4 Provide a local GitHub identity
+  Given the GitHub stub binds only to 127.0.0.1
+  When the server requests authorization, token exchange and GET /user
+  Then the stub follows the E2E stub rules
+  And GET /user returns {"id": 1, "login": "atode-dev-owner"}
+```
 
-**GH48-AC8.** Given a stack, when it stops and starts again, then the server
-URL and the admin URL stay the same. Proof: `mise run dev:check`.
+Proof: Dart unit test.
 
-**GH48-AC9.** Given a stack, when a client opens `/auth/github/start` on the
-admin port and follows the redirects with its cookies, then it gets the admin
-session cookie, and `GET /admin/api/me` answers 200 with the login
-`atode-dev-owner`. Proof: `mise run dev:check`, over HTTP with no browser.
+```gherkin
+Scenario: GH48-AC5 Use default development ports
+  Given ATODE_DEV_PORT and ATODE_DEV_ADMIN_PORT are unset
+  When mise run dev starts the stack
+  Then the server URL is http://localhost:8190 and the admin URL is http://localhost:8191
 
-**GH48-AC10.** Given a stack, when Chrome with a virtual authenticator signs
-in to the admin site, makes an invite, opens the invite in the web app, and
-makes a passkey, then the web app shows the links page of the new person.
-When the person signs out and signs in with the passkey, the web app shows
-the links page again. Proof: `e2e/acceptance/dev_stack_sign_in_test.dart`,
+Scenario: GH48-AC5 Override the two ports
+  Given ATODE_DEV_PORT=<a> and ATODE_DEV_ADMIN_PORT=<b> are distinct ports from 1024 to 65535
+  When I run mise run dev
+  Then the server uses <a> and the admin site uses <b>
+
+Scenario: GH48-AC5 Refuse invalid port settings
+  Given a port falls outside 1024 to 65535 or both ports are equal
+  When I run mise run dev
+  Then startup stops with a message naming the variable
+```
+
+Proof: script tests of the port reader; `mise run dev:check` starts its two
+stacks on the ports that it chooses.
+
+```gherkin
+Scenario: GH48-AC6 Explain a port collision
+  Given the stack is stopped and one required port is in use
+  When I run mise run dev
+  Then the command exits with 1 before Aspire starts
+  And the message names the port and variable
+  And it explains how to stop the other stack or change ports
+```
+
+Proof: script test with a listening socket; `mise run dev:check` starts
+stack 2 on the ports of stack 1 and sees the message and no second stack.
+
+```gherkin
+Scenario: GH48-AC7 Recognize a running stack
+  Given the stack is running
+  When I run mise run dev again
+  Then the port check accepts the stack's own ports
+```
+
+Proof: `mise run dev:check`.
+
+```gherkin
+Scenario: GH48-AC8 Keep the URLs after a restart
+  Given the stack has server and admin URLs
+  When I stop and restart the stack
+  Then both URLs stay the same
+```
+
+Proof: `mise run dev:check`.
+
+```gherkin
+Scenario: GH48-AC9 Sign in to the local admin site
+  Given the development stack is running
+  And the client follows redirects with its cookies
+  When the client opens /auth/github/start on the admin port
+  Then it receives the admin session cookie
+  And GET /admin/api/me returns 200 with the login atode-dev-owner
+```
+
+Proof: `mise run dev:check`, over HTTP with no browser.
+
+```gherkin
+Scenario: GH48-AC10 Enroll through an invitation
+  Given Chrome has a virtual authenticator and the stack is running
+  When I sign in to the admin site, create an invite, open it in the web app and create a passkey
+  Then the web app shows the new person's links page
+
+Scenario: GH48-AC10 Sign in again with the passkey
+  Given the new person signed out after enrollment
+  When they sign in with their passkey
+  Then the web app shows their links page again
+```
+
+Proof: `e2e/acceptance/dev_stack_sign_in_test.dart`,
 which `mise run dev:check` runs against stack 1.
 
-**GH48-AC11.** Given `mise run dev:status`, then it prints the admin URL as
-well as the server URL. Proof: script test of the status lines.
+```gherkin
+Scenario: GH48-AC11 Report both local URLs
+  Given the stack is running
+  When I run mise run dev:status
+  Then it prints the admin URL and server URL
+```
 
-**GH48-AC12.** Given the output of `mise run dev:check`, then it holds no
-API token, invite link, recovery code, session cookie, or dashboard login
-token. Proof: the check fails when its evidence file holds one of the secrets
+Proof: script test of the status lines.
+
+```gherkin
+Scenario: GH48-AC12 Keep secrets out of development check output
+  Given the development stack is ready
+  When I run mise run dev:check
+  Then the output hides API tokens, invite links, recovery codes, session cookies and dashboard tokens
+```
+
+Proof: the check fails when its evidence file holds one of the secrets
 that it knows; the acceptance test prints none of them.
 
-**GH48-AC14.** Given a server with a stub GitHub (`ATODE_GITHUB_WEB_URL` or
-`ATODE_GITHUB_API_URL` set), when a request comes from an address that is
-not a loopback address, then the server answers 403 on the API port and on
-the admin port, before the sign-in or any other route. A request from
-`127.0.0.0/8` or `::1` works as before. Proof: a unit test of the address
-rule; an HTTP test that calls the server through a non-loopback address of
-the computer; `mise run dev:check` does the same against the stack. Added on
-2026-12-13: the coordinator refused a firewall note as the fix.
+```gherkin
+Scenario: GH48-AC14 Restrict the stub to loopback
+  Given the server has ATODE_GITHUB_WEB_URL or ATODE_GITHUB_API_URL set
+  When a non-loopback request reaches the API or admin port
+  Then the server returns 403 before sign-in or any other route
+  And requests from 127.0.0.0/8 or ::1 still work
+```
 
-**GH48-AC13.** Given `docs/development.md`, then it tells how to sign in to
-the admin site and to the web app of the stack, how the ports work, and the
-limits below. Proof: review.
+Proof: a unit test of the address rule; an HTTP test that calls the server
+through a non-loopback address of the computer; `mise run dev:check` does
+the same against the stack. Added on 2026-12-13: the coordinator refused a
+firewall note as the fix.
+
+```gherkin
+Scenario: GH48-AC13 Describe local sign-in
+  Given the development stack has a web app and an admin site
+  When I read docs/development.md
+  Then it explains sign-in to both sites, port settings and the limits of the local stack
+```
+
+Proof: review.
 
 ## End outputs
 

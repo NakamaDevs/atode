@@ -66,133 +66,245 @@ A test proves a criterion when its name starts with the criterion ID.
 
 ### Toolchain
 
-**GH30-AC1.** Given `apps/desktop`, when the desktop setup task runs, then
-Flutter 3.50.2 installs from the pinned archive with its SHA-256 checked,
-the same pin as `apps/mobile`. Proof: task output.
+```gherkin
+Scenario: GH30-AC1 Install the pinned desktop SDK
+  Given the checkout has apps/desktop
+  When the desktop setup task runs
+  Then it checks the archive's SHA-256 and installs Flutter 3.50.2 with the apps/mobile pin
+```
 
-**GH30-AC2.** Given a machine without Flutter, when `mise run verify` runs
-at the root, then it passes and does not resolve, analyze, or format
-`apps/desktop`. Proof: `verify` with Flutter removed from `PATH`.
+Proof: task output.
 
-**GH30-AC3.** Given `apps/desktop`, when the desktop check task runs, then
-`flutter analyze --fatal-infos`, the format check, and `flutter test` pass.
-v0.1.0 has no Pigeon code (see the update above). Proof: task output.
+```gherkin
+Scenario: GH30-AC2 Keep root verification independent of Flutter
+  Given the host lacks Flutter
+  When I run mise run verify at the root
+  Then it passes without resolving, analyzing or formatting apps/desktop
+```
+
+Proof: `verify` with Flutter removed from `PATH`.
+
+```gherkin
+Scenario: GH30-AC3 Check the desktop app
+  Given apps/desktop contains the app
+  When the desktop check task runs
+  Then flutter analyze --fatal-infos, the format check and flutter test pass
+```
+
+Version v0.1.0 has no Pigeon code. See the update above.
+
+Proof: task output.
 
 ### Sign-in and token
 
-**GH30-AC4.** Given a fresh install, when the person clicks "Sign in",
-then the app runs the #53 browser hand-off with `BrowserSignIn` of
-`atode_cli`, as client `atode-desktop` with the label `Desktop on macOS`
-or `Desktop on Linux` and the installation ID of the profile, and shows
-the list. "Use a token instead" is a secondary option that takes a token
-from the web app (`PastedTokenSignIn`). Proof: widget test with a fake
-sign-in; integration test against the local stack with a token.
+```gherkin
+Scenario: GH30-AC4 Sign in through the browser
+  Given the desktop app has a fresh installation
+  When I click "Sign in"
+  Then the app uses the #53 browser flow with BrowserSignIn from atode_cli
+  And it sends client atode-desktop and the profile's installation ID
+  And it labels the client "Desktop on macOS" or "Desktop on Linux"
+  And it shows the link list after sign-in
+  And "Use a token instead" offers PastedTokenSignIn with a token from the web app
+```
 
-**GH30-AC5.** Given a sign-in, then the app keeps the device session
-(#54) in the vault of `atode_cli` for the profile `desktop`: the login
-Keychain on macOS, and the Secret Service through `secret-tool` on Linux.
-The token is never in the links file, the settings, a log, or the
-screen. Proof: unit test with a fake vault that reads every file of the
+Proof: widget test with a fake sign-in; integration test against the local
+stack with a token.
+
+```gherkin
+Scenario: GH30-AC5 Store the desktop device session
+  Given I sign in to the desktop app
+  When the app saves the #54 device session
+  Then it uses the atode_cli vault for profile desktop
+  And the vault uses the login Keychain on macOS and Secret Service through secret-tool on Linux
+  And the token never appears in the links file, settings, log or screen
+```
+
+Proof: unit test with a fake vault that reads every file of the
 profile; manual check with Keychain Access.
 
-**GH30-AC6.** Given Linux with no Secret Service, then sign-in shows the
-`VaultException` message, which names the Secret Service, and the app
-keeps no token. Proof: widget test with a vault that throws.
+```gherkin
+Scenario: GH30-AC6 Explain a missing Linux vault
+  Given Linux has no Secret Service
+  When I try to sign in
+  Then the app shows the VaultException message naming Secret Service and keeps no token
+```
+
+Proof: widget test with a vault that throws.
 
 ### Links
 
-**GH30-AC7.** Given the links file in the app support folder, when the
-`linkStoreContract` suite runs against the file `StorageArea`, then it
-passes. Proof: test (the same store as GH34-AC9 and V2-AC6).
+```gherkin
+Scenario: GH30-AC7 Check the desktop file store
+  Given the links file is in the app support folder
+  When the linkStoreContract suite runs against the file StorageArea
+  Then it passes
+```
 
-**GH30-AC8.** Given no network, when the person saves a URL, then it shows
-in the list at once, marked "not synced", and it syncs when the network
-returns. Proof: widget test with a fake backend.
+Proof: test (the same store as GH34-AC9 and V2-AC6).
 
-**GH30-AC9.** Given the clipboard holds a URL, when the person opens the save
-screen, then the URL field is filled in. Text with no `http` or `https`
-URL leaves it empty. Proof: widget test.
+```gherkin
+Scenario: GH30-AC8 Save a link offline
+  Given the machine has no network
+  When I save a URL
+  Then it appears immediately with "not synced" and syncs when the network returns
+```
 
-**GH30-AC10.** Given synced links, when the person types in the search
-field, then the list shows the matches of GH34-AC14. Read, unread, and
-archive work from the list and the details, and each change syncs (M11).
+Proof: widget test with a fake backend.
+
+```gherkin
+Scenario: GH30-AC9 Pre-fill the URL from the clipboard
+  Given the clipboard contains text
+  When I open the save screen
+  Then an http or https URL fills the URL field
+  And text without such a URL leaves the field empty
+```
+
+Proof: widget test.
+
+```gherkin
+Scenario: GH30-AC10 Search and update synced links
+  Given the app has synced links
+  When I type in the search field
+  Then the list shows matches as in GH34-AC14
+  And read, unread and archive work in the list and details and sync through M11
+```
+
 Proof: widget tests.
 
-**GH30-AC11.** Given the app is open, then it syncs at start, when the
-window gets focus, after each change (with a 2 s debounce), and every 5
-minutes. Each sync sends all queued changes in batches (#38). Proof: unit
-test with a fake clock and a call count.
+```gherkin
+Scenario: GH30-AC11 Sync while the app is open
+  Given the desktop app is available
+  When I open and use it
+  Then it syncs on startup, on window focus and every 5 minutes
+  And each change triggers sync after a 2 s debounce
+  And each sync sends all queued changes in batches (#38)
+```
+
+Proof: unit test with a fake clock and a call count.
 
 ### Local MCP server
 
-**GH30-AC12.** Given the macOS app bundle, then it holds the `atode` binary
-at `Contents/Resources/bin/atode`. Given the Linux bundle, then it holds it
-at `bin/atode` beside the app binary. Proof: build script test.
+```gherkin
+Scenario: GH30-AC12 Bundle the CLI on both platforms
+  Given the macOS and Linux bundles are built
+  When I locate the atode binary
+  Then macOS stores it at Contents/Resources/bin/atode
+  And Linux stores it at bin/atode beside the app binary
+```
 
-**GH30-AC13.** Given the settings screen, then it shows the MCP switch (on by
-default, see open question 3), the exact client set-up line (for example
-`claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve`)
-with a copy button, and the sign-in state of the `mcp` profile with a
-button that runs its sign-in. Proof: widget test.
+Proof: build script test.
 
-**GH30-AC14.** Given the switch is off, then the app writes
-`mcp_enabled: false` to the `mcp` profile settings, and `atode mcp serve`
-refuses to start (GH29-AC9). Proof: integration test that runs the bundled
+```gherkin
+Scenario: GH30-AC13 Show MCP setup in settings
+  Given I have the desktop app
+  When I open settings
+  Then the MCP switch defaults to on as in open question 3
+  And the page shows the exact setup command with a copy button
+  And it shows the mcp profile sign-in state and a button to sign in
+```
+
+For example, `claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve`.
+
+Proof: widget test.
+
+```gherkin
+Scenario: GH30-AC14 Turn off MCP
+  Given the desktop app controls the mcp profile
+  When I turn the switch off
+  Then the app writes mcp_enabled: false to that profile's settings
+  And atode mcp serve refuses to start (GH29-AC9)
+```
+
+Proof: integration test that runs the bundled
 binary.
 
 The parts of AC14 that need no Flutter, with unit tests in
 `packages/atode_cli`:
 
-- **GH30-AC14a.** The switch is the field `mcp_enabled` in the profile
-  settings (`atode.config.v1` in the profile's links file). A missing field
-  means on. `ProfileSettings.setMcpEnabled` writes it, and a later sign-in
-  that writes the server URL keeps it. The other way round, a change of
-  the switch keeps the server URL.
-- **GH30-AC14b.** Given `mcp_enabled: false` in the profile that `atode mcp
-  serve` uses, when it starts, then it exits with code 1 before it opens
-  the protocol, and standard error says that the Atode desktop app turned
-  the MCP server off. `--json` gives the error code
-  `mcp_off`. With the field missing or `true`, the server starts as
-  before (GH29-AC7).
+```gherkin
+Scenario: GH30-AC14a Keep MCP settings across sign-in
+  Given atode.config.v1 in the profile's links file has no mcp_enabled field
+  When ProfileSettings.setMcpEnabled changes the switch and a later sign-in writes the server URL
+  Then the missing field initially means on
+  And changing the switch keeps the server URL and signing in keeps the switch value
+```
+
+```gherkin
+Scenario: GH30-AC14b Stop before opening the MCP protocol
+  Given the selected profile has mcp_enabled: false
+  When atode mcp serve starts
+  Then it exits with code 1 before opening the protocol
+  And standard error says the Atode desktop app turned off the MCP server
+  And --json returns the error code mcp_off
+
+Scenario: GH30-AC14b Keep the default server behavior
+  Given mcp_enabled is missing or true
+  When atode mcp serve starts
+  Then the server starts as in GH29-AC7
+```
 
 ### End to end
 
-**GH30-AC15.** Given the local server of the E2E harness, when the macOS
-integration test signs in with a token of that server ("Use a token
-instead"), saves a URL, and syncs, then the server has the link, and the
-bundled `atode mcp serve` of the `mcp` profile finds it with `search_links`
-after its own sign-in. With the switch off, the bundled binary exits with
-`mcp_off`. Proof: `mise run desktop:e2e` on macOS, local E2E. The browser
+```gherkin
+Scenario: GH30-AC15 Exercise the bundled server on macOS
+  Given the macOS integration test uses the E2E harness's local server
+  When it signs in through "Use a token instead" with a local token, saves a URL and syncs
+  Then the server has the link
+  And after its own sign-in the mcp profile's bundled atode mcp serve finds it with search_links
+  And with the switch off the bundled binary exits with mcp_off
+```
+
+Proof: `mise run desktop:e2e` on macOS, local E2E. The browser
 sign-in is not automated: the #53 checks cover the hand-off, and AC4 the
 call from the app.
 
-**GH30-AC16.** Given Linux x64, then the release job runs the widget tests
-on Linux, builds the bundle, and starts the built app under `xvfb-run` with
-`--self-check`: it opens its window, reads its profile, runs the bundled
-`atode --version`, and exits with 0. Proof: release job output. The full
-integration test on Linux with a Secret Service is not in v0.1.0.
+```gherkin
+Scenario: GH30-AC16 Run the Linux self-check
+  Given the release job runs on Linux x64
+  When it runs widget tests, builds the bundle and starts the app under xvfb-run with --self-check
+  Then the app opens its window and reads its profile
+  And it runs the bundled atode --version and exits with 0
+```
 
-**GH30-AC17.** Given production, when the owner installs the release on
-macOS, signs in with the real GitHub, saves a link, and adds the MCP server
-to Claude Code, then the link shows in the extension and Claude Code finds
-it. Proof: manual, with screenshots.
+Proof: release job output. The full integration test on Linux with a Secret
+Service is not in v0.1.0.
+
+```gherkin
+Scenario: GH30-AC17 Confirm the production desktop flow
+  Given the owner installed the macOS release
+  When the owner signs in with real GitHub, saves a link and adds the MCP server to Claude Code
+  Then the extension shows the link and Claude Code finds it
+```
+
+Proof: manual, with screenshots.
 
 ### Packaging
 
-**GH30-AC18.** Given `mise run desktop:package` on macOS, then it writes
-`Atode-<version>-macos-arm64.dmg`. With the owner's signing secrets, the
-app and the bundled binary are signed with a Developer ID, with the
-hardened runtime, notarized, and stapled, and `spctl -a -vv` accepts the
-app. Without them, the build is unsigned and the release notes say so.
+```gherkin
+Scenario: GH30-AC18 Produce the macOS installer
+  Given the build runs on macOS
+  When I run mise run desktop:package
+  Then it writes Atode-<version>-macos-arm64.dmg
+  And signing uses Developer ID and the hardened runtime for both the app and binary
+  And the signed build includes notarization and stapling
+  And spctl -a -vv accepts the signed app
+  And without those secrets the build is unsigned and the release notes say so
+```
+
 Proof: task output and `spctl` output.
 
-**GH30-AC19.** Given `mise run desktop:package` on Linux, then it writes
-`atode-desktop_<version>_amd64.deb` and
-`atode-desktop-<version>-linux-x64.tar.gz`. The `.deb` depends on GTK 3,
-`libegl1`, `libgles2`, and `libsecret-tools`, installs the bundle in `/opt/atode-desktop`, and adds
-a `.desktop` file. A fresh Ubuntu 24.04 container installs the `.deb` with
-`apt` and passes the `--self-check` of AC16. Proof: package test and an
-install test in a container.
+```gherkin
+Scenario: GH30-AC19 Produce and test Linux packages
+  Given the build runs on Linux
+  When I run mise run desktop:package
+  Then it writes atode-desktop_<version>_amd64.deb and atode-desktop-<version>-linux-x64.tar.gz
+  And the .deb depends on GTK 3, libegl1, libgles2 and libsecret-tools
+  And it installs the bundle in /opt/atode-desktop and adds a .desktop file
+  And a fresh Ubuntu 24.04 container installs the .deb with apt and passes the AC16 --self-check
+```
+
+Proof: package test and an install test in a container.
 
 ## End outputs
 

@@ -68,47 +68,117 @@ surface, a viewport width, and one sentence that says what the image shows.
 Each criterion names its proof. A test proves a criterion when its name
 starts with the criterion ID.
 
-- **GH46-AC1** (unit, `e2e/test/screenshots_test.dart`): the PNG files in
-  `docs/screenshots/` are exactly the files of the list. A file that is not
-  in the list fails the test, and so does a list entry with no file.
-- **GH46-AC2** (unit): `docs/screenshots/README.md` is exactly the text that
-  the list renders, apart from the "Made from" block. So it shows each image
-  with its sentence.
-- **GH46-AC3** (unit): each PNG has the fixed width of its surface at device
-  scale factor 2: 720 px for the popup (360 CSS px), 1600 px for the options
-  page (800), and 2000 px for the web app (1000). The reader of the PNG
-  header rejects a file that is not a PNG.
-- **GH46-AC4** (unit): the text check accepts the synthetic text and refuses
-  each of these: a URL or host that is not `example.com`, `example.org`,
-  `example.net`, or a name under them; an `atode_` token that is not the
-  placeholder; an IPv4 or IPv6 address; a URL with a host of one label; a text of 32 or
-  more token characters; the word `localhost`. It reads any text with a dot
-  between letters as a host, so it fails closed. The one host exception
-  is `atode.nakamadevs.com`, and only in `extension-options-first-run.png`,
-  because the options page suggests it as the default server.
-- **GH46-AC5** (unit): `docs/screenshots/visible-text.txt` has one section
-  for each list entry, and each section passes the text check of AC4.
-- **GH46-AC6** (unit, `scripts/test_screenshots.py`): the evidence scan of
-  `scripts/release.py` (`scan_file`) finds nothing in `visible-text.txt` and
-  nothing in any PNG. The placeholder token is written as `atode_<placeholder>`
-  in the text file, so the scan needs no exception.
-- **GH46-AC7** (unit): the README has a "Screenshots" section that links to
-  `docs/screenshots/README.md` and shows at least one image that is in the
-  list.
-- **GH46-AC8** (unit, `scripts/test_screenshots.py`): `mise.toml` has the
-  `screenshots` task, it runs `scripts/screenshots.sh`, and the `verify` task
-  does not run it.
-- **GH46-AC9** (E2E, `mise run screenshots`, on demand): the task builds the
-  extension and the web app, starts Postgres, and runs the capture against a
-  local server with a new database. It writes every file of the list, the
-  gallery page, and the text file. Before it writes an image, it runs the
-  text check of AC4 on the visible text of the page, and it fails with no
-  image written for that screen when the check finds something.
-- **GH46-AC10** (E2E): the capture never reads `ATODE_E2E_SERVER_URL`. If the
-  variable is set, the task stops with an error before it starts a browser.
-  Chrome starts with a new temporary profile.
-- **GH46-AC11** (manual): a person reads each PNG before the commit and
-  confirms that it shows the state of its sentence and no real data.
+```gherkin
+Scenario: GH46-AC1 Match every listed screenshot to one PNG
+  Given the gallery has a screenshot list
+  When I compare it with the PNG files in docs/screenshots/
+  Then every entry has a file and every file has an entry
+  And a missing or extra file fails the test
+```
+
+Proof: unit, `e2e/test/screenshots_test.dart`.
+
+```gherkin
+Scenario: GH46-AC2 Render the gallery from the list
+  Given the list pairs each image with a sentence
+  When I compare its rendering with docs/screenshots/README.md
+  Then everything except the "Made from" block matches exactly
+  And the page shows each image with its sentence
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH46-AC3 Check screenshot dimensions
+  Given the device scale factor is 2
+  When the checker reads the PNG headers
+  Then the popup is 720 px wide for 360 CSS px
+  And the options page is 1600 px wide for 800 CSS px
+  And the web app is 2000 px wide for 1000 CSS px
+  And the reader rejects a file that is not a PNG
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH46-AC4 Accept only synthetic page text
+  Given the capture has visible text
+  When the checker scans it before capture
+  Then it accepts synthetic text and treats any dot between letters as a host
+  And it permits only example.com, example.org, example.net and names under them for hosts and URLs
+  And it permits atode.nakamadevs.com only as the default server in extension-options-first-run.png
+  And it rejects IPv4 and IPv6 addresses, single-label URL hosts and localhost
+  And it rejects any atode_ token except the placeholder and strings of 32 or more token characters
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH46-AC5 Keep visible text for every screenshot
+  Given the gallery has a list of images
+  When I read docs/screenshots/visible-text.txt
+  Then each entry has one section and every section passes the AC4 text check
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH46-AC6 Pass the release evidence scan
+  Given visible-text.txt uses atode_<placeholder> for the placeholder token
+  When scan_file in scripts/release.py checks that file and every PNG
+  Then it finds nothing and needs no exception
+```
+
+Proof: unit, `scripts/test_screenshots.py`.
+
+```gherkin
+Scenario: GH46-AC7 Link the gallery from the README
+  Given the screenshot list contains images
+  When I read the README's "Screenshots" section
+  Then it links to docs/screenshots/README.md and shows at least one listed image
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH46-AC8 Keep capture on demand
+  Given the repository defines tasks in mise.toml
+  When I inspect screenshots and verify
+  Then screenshots runs scripts/screenshots.sh and verify does not run screenshots
+```
+
+Proof: unit, `scripts/test_screenshots.py`.
+
+```gherkin
+Scenario: GH46-AC9 Build the gallery from local data
+  Given the capture uses a local server with a new database
+  When I run mise run screenshots
+  Then it builds the extension and web app and starts Postgres
+  And it checks visible page text against AC4 before writing each image
+  And a failed check stops capture without writing that screen's image
+  And a successful run writes all listed images, the gallery page and the text file
+```
+
+Proof: E2E, `mise run screenshots`, on demand.
+
+```gherkin
+Scenario: GH46-AC10 Keep capture off deployed servers
+  Given the capture must use a new temporary Chrome profile
+  When the task checks whether ATODE_E2E_SERVER_URL is set without reading its value
+  Then a set variable causes an error before any browser starts
+  And otherwise Chrome starts with the new temporary profile
+```
+
+Proof: E2E.
+
+```gherkin
+Scenario: GH46-AC11 Review the images before committing
+  Given the capture produced the gallery
+  When a person reads each PNG before the commit
+  Then every image shows the state described by its sentence and contains no real data
+```
+
+Proof: manual.
 
 ## README overview (owner direction, 2026-12-09)
 
@@ -151,32 +221,79 @@ fails when a block is not current.
 
 ### Acceptance criteria
 
-- **GH46-AC12** (unit, `scripts/test_readme_overview.py`): a level flowchart
-  holds each child of the level in one subgraph, each component on the other
-  end of a connection that crosses the level, and each connection with its
-  name. A connection with the direction `both` has two arrow heads.
-- **GH46-AC13** (unit): the overview flowchart holds each top-level
-  component. A connection between parts of two top-level components shows
-  between those two components, with its name. A connection inside one
-  component does not show.
-- **GH46-AC14** (unit): the generator fails when a map component has no
-  entry in `components.toml`, when an entry names no map component, and
-  when the file of an entry does not exist.
-- **GH46-AC15** (unit): the stack block reads the Dart SDK from `mise.toml`,
-  Serverpod and Jaspr from `pubspec.lock`, the Chrome manifest version and
-  the minimum Chrome from `manifest.json`, the production Postgres image
-  from `deploy/compose.yaml`, and the local Postgres image from
-  `scripts/server-db-up.sh`. Each row names its source file. A source that
-  the generator cannot read is an error, not an empty cell.
-- **GH46-AC16** (unit): the committed `README.md` is current: the check mode
-  finds no difference. So `mise run verify` fails after a version change
-  until someone runs `mise run readme:overview`.
-- **GH46-AC17** (unit): the screenshots block names the version of the
-  extension, the web app, and the server from the "Made from" block of
-  `docs/screenshots/README.md`, and each image that it shows is in the
-  gallery.
-- **GH46-AC18** (unit): the README sections are in the order of the owner
-  direction, and each level image exists and is under 300 KB.
+```gherkin
+Scenario: GH46-AC12 Show level connections
+  Given the map has children and connections across a level
+  When the generator draws that level
+  Then one subgraph contains each child of the level
+  And the diagram includes each external endpoint of a cross-level connection
+  And every connection has its name and direction both has two arrowheads
+```
+
+Proof: unit, `scripts/test_readme_overview.py`.
+
+```gherkin
+Scenario: GH46-AC13 Show only connections between top-level components
+  Given the map has internal and cross-component connections
+  When the generator draws the overview
+  Then it includes every top-level component
+  And cross-component connections appear by name between their top-level components
+  And connections inside one component do not appear
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH46-AC14 Check map entries and files
+  Given the map and components.toml describe the components
+  When the generator validates them
+  Then it fails for a missing entry, an entry without a map component or a missing file
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH46-AC15 Read stack versions from source files
+  Given the generator has the project configuration
+  When it builds the stack block
+  Then it reads the Dart SDK from mise.toml and Serverpod and Jaspr from pubspec.lock
+  And it reads the manifest version and minimum Chrome from manifest.json
+  And production Postgres comes from deploy/compose.yaml
+  And local Postgres comes from scripts/server-db-up.sh
+  And each row names its source file
+  And an unreadable source causes an error instead of an empty cell
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH46-AC16 Keep the generated README current
+  Given the repository has a committed README.md
+  When mise run verify runs the generator in check mode
+  Then the check requires an exact match
+  And a version change fails verification until mise run readme:overview updates the README
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH46-AC17 Show the versions used for capture
+  Given the gallery records a "Made from" block in docs/screenshots/README.md
+  When the generator builds the screenshots block
+  Then it shows the recorded extension, web app and server versions
+  And each displayed image belongs to the gallery
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH46-AC18 Keep the requested section order and image size
+  Given the owner specified the README section order
+  When I check the README and its level images
+  Then the sections follow that order and each level image exists and is under 300 KB
+```
+
+Proof: unit.
 
 Not in scope: a change to the map. The gaps that the coordinator found are
 text under the flowcharts. Flutter is not in the repository today, and the stack block says so. The

@@ -136,128 +136,238 @@ the first version of this spec:
 - **Sign-in.** #27 is open, so the `mcp` profile signs in as the CLI does
   today: `atode login --token --profile mcp`, with a token from the web
   app. When #27 ships, the same command opens the browser.
-- **GH29-AC9** (the on and off switch of the desktop app) moves to #30. No
+- GH29-AC9 (the on and off switch of the desktop app) moves to #30. No
   desktop app and no setting file exist yet.
-- **GH29-AC11 to GH29-AC19** (the remote server) move to #51.
+- GH29-AC11 to GH29-AC19 (the remote server) move to #51.
 
 ## Acceptance criteria
 
 ### Spike
 
-**GH29-AC1.** Given `dart_mcp` 0.6.0-beta.0 pinned, when a spike connects
-Claude Code to a stdio server and to a Streamable HTTP server on the local
-stack, then a note in `docs/research/` records the revision each side
-negotiates, whether the tool calls work, and which client registration
-Claude Code uses. If Claude Code cannot speak 2026-07-28 over HTTP, the
-remote part stops and the owner decides. Proof: the research note with
-command output.
+```gherkin
+Scenario: GH29-AC1 Check MCP compatibility
+  Given dart_mcp is pinned to 0.6.0-beta.0
+  When the spike connects Claude Code to local stdio and Streamable HTTP servers
+  Then docs/research/ records each negotiated revision and the tool call results
+  And the note identifies the client registration Claude Code uses
+  And if Claude Code cannot use 2026-07-28 over HTTP, remote work stops for the owner's decision
+```
+
+Proof: the research note with command output.
 
 ### Tools
 
-**GH29-AC2.** Given the server, when a client lists tools, then it gets
-exactly `save_link`, `search_links`, `list_links`, `get_link`, and
-`set_link_state`, each with a JSON input schema and an output schema.
+```gherkin
+Scenario: GH29-AC2 List only the five link tools
+  Given an MCP client is connected
+  When the client lists tools
+  Then it gets exactly save_link, search_links, list_links, get_link and set_link_state
+  And each has JSON input and output schemas
+```
+
 Proof: unit test with the `dart_mcp` client over an in-memory channel.
 
-**GH29-AC3.** Given `save_link` with a URL and an optional title, then the
-link is saved through `AtodeService` (local) or the server link code
-(remote), and the result has the ref, the normalized URL, and whether it
-was new. A URL that is not `http` or `https` returns a tool error, not a
-protocol error. The local server then syncs with one try, and the result
-says if the link is on the server (`sync`: `synced`, `waits`, `refused`, or
-`failed`). A sync that fails does not fail the tool: the link is in the
-local copy and its queue. Proof: unit test.
+```gherkin
+Scenario: GH29-AC3 Save a link locally or remotely
+  Given I supply an http or https URL and an optional title
+  When I call save_link
+  Then the local tool uses AtodeService and the remote tool uses the server link code
+  And the result includes the ref, normalized URL and whether the link is new
+  And the local server tries sync once and reports sync as synced, waits, refused or failed
+  And a failed sync leaves the link in the local copy and queue and the tool still succeeds
 
-**GH29-AC4.** Given `search_links` with a query and a limit (default 20, at
-most 100), then it returns the matches as GH34-AC14 defines them. Given
-`list_links` with a state filter, then it returns the newest links in that
-state: `saved` (the default: not archived), `unread`, `read`, or
-`archived`. `get_link` takes a ref or a URL and returns one link. The local
-server reads its local copy. Before a read it syncs with one try when the
-last sync is more than 30 s old, so the links of other devices are there.
+Scenario: GH29-AC3 Reject a link with an unsupported scheme
+  Given the URL uses neither http nor https
+  When I call save_link
+  Then the tool returns a tool error without a protocol error
+```
+
 Proof: unit test.
 
-**GH29-AC5.** Given `set_link_state` with a ref or URL and a state (`read`,
-`unread`, `archived`), then the state changes and syncs as a normal change
-(M11). A ref that is not unique returns a tool error that lists the
-matches. Proof: unit test.
+```gherkin
+Scenario: GH29-AC4 Search links
+  Given I have a query
+  When I call search_links
+  Then the results match GH34-AC14 with a default limit of 20 and a maximum of 100
 
-**GH29-AC6.** Given any tool error or bug, then the client gets an
-`RpcException` or a tool error with a short message, and never a stack
-trace, a token, or an SQL message. An error that the code does not know
-gives only the name of its type. A title or a URL in a result has no
-control characters. Proof: unit test that throws inside a handler.
+Scenario: GH29-AC4 List and find stored links
+  Given the server has links
+  When I call list_links with a state filter
+  Then it returns the newest links in that state
+  And the default state saved excludes archived links
+  And the other filters are unread, read and archived
+  And get_link returns one link by ref or URL
+
+Scenario: GH29-AC4 Refresh the local copy before reading
+  Given the local server's last sync is more than 30 s old
+  When a client requests a read
+  Then the server tries sync once to include other devices' links and reads its local copy
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH29-AC5 Change a link state
+  Given a client supplies a ref or URL and a state of read, unread or archived
+  When it calls set_link_state
+  Then the change syncs as in M11
+  And an ambiguous ref produces a tool error listing the matches
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH29-AC6 Return safe tool errors and results
+  Given a tool call fails or returns a result
+  When the server builds the response
+  Then a failure returns RpcException or a tool error with a short message
+  And an unknown error gives only its type name
+  And no error includes a stack trace, token or SQL message
+  And result titles and URLs contain no control characters
+```
+
+Proof: unit test that throws inside a handler.
 
 ### Local server
 
-**GH29-AC7.** Given a signed-in `mcp` profile, when an MCP client starts
-`atode mcp serve`, then the server answers on stdio and writes logs only to
-standard error. It uses the profile `mcp`, or the one that `--profile`
-names. It stops with exit code 0 when the client closes standard input. No
-output and no file holds the token. Proof: local E2E that runs the compiled
+```gherkin
+Scenario: GH29-AC7 Serve over standard input and output
+  Given the mcp profile is signed in
+  When an MCP client starts atode mcp serve
+  Then the server uses stdio for the protocol and only standard error for logs
+  And it uses mcp or the profile named by --profile
+  And closing standard input ends the server with exit code 0
+  And no output or file contains the token
+```
+
+Proof: local E2E that runs the compiled
 binary.
 
-**GH29-AC8.** Given no token in the `mcp` profile, when a tool is called,
-then the tool returns an error that says to run `atode login --token
---profile mcp`, with the name of the profile in use. The server never
-opens a browser on its own. Proof: unit test.
+```gherkin
+Scenario: GH29-AC8 Explain a missing token
+  Given the mcp profile has no token
+  When the client calls a tool
+  Then the tool error suggests atode login --token --profile mcp using the active profile name
+  And the server never opens a browser by itself
+```
 
-**GH29-AC9.** Given the desktop app's MCP switch is off (#30), when
-`atode mcp serve` starts, then it exits with code 1 and a message on
-standard error. Proof: unit test with the setting file.
+Proof: unit test.
 
-**GH29-AC10.** Given the local stack, when the E2E test signs in a profile
-with a token of the local server, starts `atode mcp serve` from the
-compiled binary, and calls `save_link` through the `dart_mcp` client, then
-the server has the link and the extension shows it. A link that another
-client saved comes back from `search_links`. Proof: local E2E. A run with
-the real Claude Code against the same local stack is manual evidence.
+```gherkin
+Scenario: GH29-AC9 Respect the desktop switch
+  Given the desktop MCP switch is off (#30)
+  When atode mcp serve starts
+  Then it exits with code 1 and writes a message to standard error
+```
+
+Proof: unit test with the setting file.
+
+```gherkin
+Scenario: GH29-AC10 Sync through the compiled server
+  Given the local stack has a profile signed in with a local token
+  When the E2E starts atode mcp serve from the compiled binary and calls save_link through dart_mcp
+  Then the server and extension show the link
+  And search_links returns a link saved by another client
+```
+
+Proof: local E2E. A run with the real Claude Code against the same local
+stack is manual evidence.
 
 ### Remote server (moved to #51)
 
-**GH29-AC11.** Given `GET /.well-known/oauth-protected-resource/mcp`, then
-the server answers RFC 9728 metadata with `resource`
-`https://<public origin>/mcp` and `authorization_servers` holding the
-public origin. Proof: integration test.
+```gherkin
+Scenario: GH29-AC11 Publish protected resource metadata
+  Given the remote MCP server has a public origin
+  When a client sends GET /.well-known/oauth-protected-resource/mcp
+  Then the RFC 9728 metadata sets resource to https://<public origin>/mcp
+  And authorization_servers includes the public origin
+```
 
-**GH29-AC12.** Given `GET /.well-known/oauth-authorization-server`, then the
-server answers RFC 8414 metadata with the #27 `authorization_endpoint` and
-`token_endpoint`, `code_challenge_methods_supported: ["S256"]`,
-`response_types_supported: ["code"]`,
-`authorization_response_iss_parameter_supported: true`, and the client
-registration choice of open question 1. Proof: integration test.
+Proof: integration test.
 
-**GH29-AC13.** Given a POST to `/mcp` with no token or a bad token, then the
-server answers `401` with
-`WWW-Authenticate: Bearer resource_metadata="<metadata URL>"`, and the
-failure counts toward the M9 failed-authentication limit. Proof:
-integration test.
+```gherkin
+Scenario: GH29-AC12 Publish authorization server metadata
+  Given the remote MCP server has an authorization server
+  When a client sends GET /.well-known/oauth-authorization-server
+  Then the RFC 8414 metadata contains the #27 authorization_endpoint and token_endpoint
+  And it sets code_challenge_methods_supported: ["S256"] and response_types_supported: ["code"]
+  And it sets authorization_response_iss_parameter_supported: true
+  And it uses the client registration choice from open question 1
+```
 
-**GH29-AC14.** Given an authorization request with
-`resource=https://<origin>/mcp`, then the token the server mints is bound
-to that audience. `/mcp` accepts only tokens with that audience, and the
-link and account endpoints refuse them. A normal client token is refused at
-`/mcp`. Proof: integration test with both token kinds.
+Proof: integration test.
 
-**GH29-AC15.** Given the authorization response, then it carries `iss`
-(RFC 9207), and the token request without the PKCE verifier, with a used
-code, or after 60 s fails. Proof: integration test.
+```gherkin
+Scenario: GH29-AC13 Challenge an unauthorized MCP request
+  Given the client lacks a token or has an invalid one
+  When it sends POST /mcp
+  Then the server returns 401 with WWW-Authenticate: Bearer resource_metadata="<metadata URL>"
+  And the failure counts toward the M9 failed-authentication limit
+```
 
-**GH29-AC16.** Given an account not on the allowlist, then sign-in through
-`/mcp` fails as it does for other clients (M8). Proof: integration test.
+Proof: integration test.
 
-**GH29-AC17.** Given a POST with an `Origin` header that is not on the
-allowlist, then the server answers `403`. Given a body over 1 MiB, then
-`413`. Proof: integration test.
+```gherkin
+Scenario: GH29-AC14 Separate MCP tokens from normal client tokens
+  Given an authorization request specifies resource=https://<origin>/mcp
+  When the server issues a token
+  Then the token is bound to that audience and /mcp accepts only that audience
+  And link and account endpoints reject the MCP token
+  And /mcp rejects a normal client token
+```
 
-**GH29-AC18.** Given tool calls, then each counts as one request on the M9
-token limit, and a `save_link` counts as one item on the #38 item limit.
+Proof: integration test with both token kinds.
+
+```gherkin
+Scenario: GH29-AC15 Verify the issuer and code exchange
+  Given an authorization response carries iss under RFC 9207
+  When a token request lacks the PKCE verifier, reuses a code or arrives after 60 s
+  Then the request fails
+```
+
+Proof: integration test.
+
+```gherkin
+Scenario: GH29-AC16 Enforce the existing invitation policy
+  Given the account is outside the allowlist
+  When it tries to sign in through /mcp
+  Then sign-in fails as for other clients under M8
+```
+
+Proof: integration test.
+
+```gherkin
+Scenario: GH29-AC17 Check request origin and size
+  Given the remote endpoint accepts POST requests
+  When a request includes an Origin outside the allowlist
+  Then the server returns 403
+
+Scenario: GH29-AC17 Limit the request body
+  Given the origin is allowed
+  When a client posts a body over 1 MiB
+  Then the server returns 413
+```
+
+Proof: integration test.
+
+```gherkin
+Scenario: GH29-AC18 Count tool calls against limits
+  Given a client uses the MCP tools
+  When it calls a tool
+  Then the call counts as one request toward the M9 token limit
+  And save_link also counts as one item toward the #38 item limit
+```
+
 Proof: integration test with small limits.
 
-**GH29-AC19.** Given production, when the owner adds
-`https://atode-hdd.exe.xyz/mcp` to Claude Code, signs in with the real
-GitHub, and saves a link, then the extension shows it. Proof: manual, with
-redacted output in `evidence/`.
+```gherkin
+Scenario: GH29-AC19 Confirm production access
+  Given the owner adds https://atode-hdd.exe.xyz/mcp to Claude Code
+  When the owner signs in with real GitHub and saves a link
+  Then the extension shows the link
+```
+
+Proof: manual, with redacted output in `evidence/`.
 
 ## End outputs
 

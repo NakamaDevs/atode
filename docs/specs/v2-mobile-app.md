@@ -327,102 +327,199 @@ does not parse moves to a `rejected/` folder and is not saved.
 
 ### Shared package
 
-**V2-AC1.** Given the moved store, saver, syncer, and settings, when the M2
-`linkStoreContract` suite and the M5 sync tests run against the new package,
-then they pass, and the package imports no `dart:io`, `dart:html`, or
-Flutter. The settings store is an interface, and the save call takes a URL
-and a title with no badge or tab. Proof: tests in `verify`.
+```gherkin
+Scenario: V2-AC1 Share the portable storage and sync code
+  Given the store, saver, syncer and settings moved to the new package
+  When I run the M2 linkStoreContract suite and the M5 sync tests against it
+  Then the tests pass and the package imports no dart:io, dart:html or Flutter
+  And the settings store is an interface
+  And the save call takes a URL and title without a badge or tab
+```
 
-**V2-AC2.** Given the extension built on the new package, when `mise run e2e`
-runs, then every M3 and M5 check passes unchanged. Proof: local E2E.
+Proof: tests in `verify`.
+
+```gherkin
+Scenario: V2-AC2 Preserve the extension after the move
+  Given the extension uses the new package
+  When I run mise run e2e
+  Then every M3 and M5 check passes unchanged
+```
+
+Proof: local E2E.
 
 ### App and toolchain
 
-**V2-AC3.** Given a machine with mise, when an agent runs the mobile setup
-task in `apps/mobile`, then Flutter 3.50.2 installs from the pinned archive
-with its SHA-256 checked, and the global Flutter does not change. Proof: task
-output.
+```gherkin
+Scenario: V2-AC3 Install Flutter locally
+  Given the machine has mise
+  When an agent runs the mobile setup task in apps/mobile
+  Then Flutter 3.50.2 installs from the pinned archive after a SHA-256 check
+  And the global Flutter installation stays unchanged
+```
 
-**V2-AC4.** Given a machine without Flutter, when `mise run verify` runs at
-the root, then it passes and does not resolve, analyze, or format
-`apps/mobile`. Proof: `verify`
-with Flutter removed from `PATH`.
+Proof: task output.
 
-**V2-AC5.** Given `apps/mobile`, when the mobile check task runs, then
-`flutter analyze --fatal-infos`, the format check, and `flutter test` pass,
-and the committed Pigeon output equals a fresh generation. Proof: task
-output.
+```gherkin
+Scenario: V2-AC4 Run the root checks without Flutter
+  Given the machine has no Flutter installation
+  When I run mise run verify at the root
+  Then verification passes without resolving, analyzing or formatting apps/mobile
+```
+
+Proof: `verify` with Flutter removed from `PATH`.
+
+```gherkin
+Scenario: V2-AC5 Check the Flutter app
+  Given the app is in apps/mobile
+  When the mobile check task runs
+  Then flutter analyze --fatal-infos, the format check and flutter test pass
+  And fresh Pigeon output matches the committed files
+```
+
+Proof: task output.
 
 ### Local save
 
-**V2-AC6.** Given the file-backed `StorageArea`, when the `linkStoreContract`
-suite runs against it, then it passes, and a store opened again after a
-restart holds the same links. Proof: test.
+```gherkin
+Scenario: V2-AC6 Preserve links on disk
+  Given the store uses a file-backed StorageArea
+  When I run the linkStoreContract suite and reopen the store after a restart
+  Then the suite passes and the reopened store holds the same links
+```
 
-**V2-AC7.** Given a shared text that contains a URL, when the app saves it,
-then the store holds one link with that URL normalized by `atode_core`, and
-the title is the shared subject or the text around the URL. A text with no
-`http` or `https` URL saves nothing and shows "No link to save". Proof: unit
-test.
+Proof: test.
 
-**V2-AC8.** Given no network or no token, when the user shares a URL, then
-the link is saved locally and marked to push. Proof: test and E2E.
+```gherkin
+Scenario: V2-AC7 Capture a URL from shared text
+  Given shared text contains a URL
+  When the app saves it
+  Then the store holds one link normalized by atode_core
+  And the title comes from the shared subject or the text around the URL
+
+Scenario: V2-AC7 Handle text without a link
+  Given the text has no http or https URL
+  When I share it to Atode
+  Then the app saves nothing and shows "No link to save"
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: V2-AC8 Save offline or without a token
+  Given the app lacks a network connection or a token
+  When I share a URL
+  Then the app saves the link locally and marks it for upload
+```
+
+Proof: test and E2E.
 
 ### Android share
 
-**V2-AC9.** Given the app is not running, when an `ACTION_SEND` intent with a
-URL in `EXTRA_TEXT` starts it, then Dart gets the item from
-`ShareHost.takePendingShare()` and saves it once. Proof: integration test on
-the emulator.
+```gherkin
+Scenario: V2-AC9 Receive an Android share on startup
+  Given the app is stopped
+  When ACTION_SEND starts the app with a URL in EXTRA_TEXT
+  Then Dart receives the item from ShareHost.takePendingShare() and saves it once
+```
 
-**V2-AC10.** Given the app is running, when a second `ACTION_SEND` intent
-arrives, then Dart gets it through `ShareReceiver.onShare` and saves it
-once. A configuration change, such as a rotation, does not save it again.
 Proof: integration test on the emulator.
 
-**V2-AC11.** Given Chrome on the emulator shows a page, when an agent shares
-it to Atode through the share sheet, then the app shows "Saved" and the link
-is in the list. Proof: Maestro or Android CLI flow with screenshots.
+```gherkin
+Scenario: V2-AC10 Receive a share while running
+  Given the app is running
+  When another ACTION_SEND arrives
+  Then Dart receives the item through ShareReceiver.onShare and saves it once
+  And a configuration change such as rotation does not repeat the save
+```
+
+Proof: integration test on the emulator.
+
+```gherkin
+Scenario: V2-AC11 Share from Chrome on Android
+  Given Chrome on the emulator shows a page
+  When the agent shares it to Atode through the share sheet
+  Then the app shows "Saved" and lists the link
+```
+
+Proof: Maestro or Android CLI flow with screenshots.
 
 ### iOS share
 
-**V2-AC12.** Given Safari on the simulator shows a page, when an agent shares
-it to Atode, then the Share Extension writes one inbox file and closes, with
-no Flutter engine in the extension. Proof: Maestro flow with screenshots,
-and the file in the App Group container.
+```gherkin
+Scenario: V2-AC12 Share from Safari on iOS
+  Given Safari on the simulator shows a page
+  When the agent shares it to Atode
+  Then the Share Extension writes one inbox file and closes without a Flutter engine
+```
 
-**V2-AC13.** Given inbox files, when the app starts or resumes, then it saves
-each item once, deletes the file, and moves a file that does not parse to
-`rejected/`. Proof: Dart test with a temporary folder, and an integration
+Proof: Maestro flow with screenshots, and the file in the App Group
+container.
+
+```gherkin
+Scenario: V2-AC13 Process the iOS inbox
+  Given the inbox contains files
+  When the app starts or resumes
+  Then it saves each valid item once and deletes the file
+  And it moves files that fail to parse to rejected/
+```
+
+Proof: Dart test with a temporary folder, and an integration
 test on the simulator.
 
-**V2-AC14.** Given the extension target, when it is built, then its Swift is
-one file of at most 120 lines, and it has no dependency on Flutter. Proof:
-review of the diff and the build settings.
+```gherkin
+Scenario: V2-AC14 Limit the native extension
+  Given the project has a Share Extension target
+  When I build the target
+  Then it uses one Swift file of at most 120 lines and has no Flutter dependency
+```
+
+Proof: review of the diff and the build settings.
 
 ### Token and sync
 
-**V2-AC15.** Given a pasted server URL and token, when the user saves them,
-then they pass the M5-AC1 URL and token validation rules, the settings go
-to `flutter_secure_storage` and never to the file-backed `StorageArea`,
-and the token never appears in logs, the UI after saving, or an inbox file.
+```gherkin
+Scenario: V2-AC15 Save mobile settings securely
+  Given I pasted a server URL and token
+  When I save the settings
+  Then the app enforces M5-AC1 and stores valid settings only in flutter_secure_storage
+  And settings never go to the file-backed StorageArea
+  And the token never appears in logs, the UI after saving or an inbox file
+```
+
 Proof: test.
 
-**V2-AC16.** Given a saved token and the local server, when the user shares
-a URL with the network on, then the link reaches the server, and a link
-saved by another client appears in the app after a sync. Proof: E2E against
-the local Serverpod stack on the emulator and the simulator.
+```gherkin
+Scenario: V2-AC16 Sync with the local server
+  Given the app has a saved token, network access and a local server
+  When I share a URL and another client saves a link
+  Then my link reaches the server
+  And the other client's link appears in the app after sync
+```
 
-**V2-AC17.** Given a wrong or revoked token, when the app syncs, then local
-saves keep working, and the app shows that sync failed with no server
-message and no token. Proof: test.
+Proof: E2E against the local Serverpod stack on the emulator and the
+simulator.
+
+```gherkin
+Scenario: V2-AC17 Explain a failed sync without secrets
+  Given the token is wrong or revoked
+  When the app syncs
+  Then local saves still work
+  And the app reports sync failure without a server message or token
+```
+
+Proof: test.
 
 ### Distribution
 
-**V2-AC18.** Given the owner's accounts, signing items, and App Group, when
-the release workflow runs, then a build reaches TestFlight internal testing
-and the Play internal testing track, and no signing secret is in the
-repository or the logs. Proof: workflow run and store screenshots.
+```gherkin
+Scenario: V2-AC18 Deliver internal mobile builds
+  Given the owner supplied accounts, signing items and an App Group
+  When the release workflow runs
+  Then a build reaches TestFlight internal testing and the Play internal testing track
+  And the repository and logs contain no signing secrets
+```
+
+Proof: workflow run and store screenshots.
 
 ## Out of scope
 

@@ -138,149 +138,376 @@ them. Nothing writes it any more.
 
 ## Acceptance criteria
 
+The tests use the full ID. For example, AC1 in this spec means GH54-AC1.
+
 ### Server: device sessions
 
-- **AC1** Given a valid `atode_` token, when a client calls
-  `device.start(token)`, then the server returns an access token, a refresh
-  token, and the access lifetime in seconds, for the same client (device).
-- **AC2** Given AC1, then the `atode_` token row is deleted, and a call
-  with that token gets 401.
-- **AC3** Given an access token less than 1 hour old, when a client sends
-  it as `Authorization: Bearer`, then the link calls work for the account
-  of the device.
-- **AC4** Given an access token 1 hour old or more, then a call gets 401.
-- **AC5** Given the current refresh token, when a client calls
-  `device.refresh(token)`, then the server returns a new pair, and the old
-  access token gets 401.
-- **AC6** Given a refresh token that was rotated more than 60 seconds ago,
-  when a client calls `device.refresh` with it, then the call gets 401, the
-  device session row is deleted, the device is revoked, and the newest
-  access and refresh tokens of that device get 401.
-- **AC7** Given a refresh token that was rotated less than 60 seconds ago,
-  when a client calls `device.refresh` with it, then the server returns a
-  new pair, the device is not revoked, and the pair of the first rotation
-  gets 401.
-- **AC8** Given a device session with no use for 30 days, then its access
-  token and its refresh token get 401. A use of the access token or a
-  refresh moves `lastUsedAt`, at most once a minute.
-- **AC9** Given a refresh token with an unknown session id, a bad format,
-  or an unknown `atode_` token in `device.start`, then the call gets 401
-  and counts for the M9 failure limit of the client IP.
-- **AC10** The database holds only SHA-256 hashes of access and refresh
-  tokens. No token text is in any table, the Serverpod log tables included.
-- **AC11** A rotation does not add a row: after 100 rotations of one device
-  the table has one row for it.
+```gherkin
+Scenario: GH54-AC1 Exchange a pasted token for a device session
+  Given a client has a valid atode_ token
+  When it calls device.start(token)
+  Then the server returns an access token and a refresh token for the same device
+  And it gives the access lifetime in seconds
+```
+
+```gherkin
+Scenario: GH54-AC2 Retire the pasted token after exchange
+  Given the exchange in AC1 succeeded
+  When a client tries the original atode_ token
+  Then the token row is gone and the call gets 401
+```
+
+```gherkin
+Scenario: GH54-AC3 Authorize link calls with an access token
+  Given the access token is less than 1 hour old
+  When the client sends it as Authorization: Bearer
+  Then link calls work for the device's account
+```
+
+```gherkin
+Scenario: GH54-AC4 Expire access tokens after one hour
+  Given the access token is at least 1 hour old
+  When the client uses it
+  Then the call gets 401
+```
+
+```gherkin
+Scenario: GH54-AC5 Rotate both tokens
+  Given a device has the current refresh token
+  When the client calls device.refresh(token)
+  Then the server returns a new pair and the old access token gets 401
+```
+
+```gherkin
+Scenario: GH54-AC6 Detect late reuse
+  Given a refresh token was rotated more than 60 seconds ago
+  When a client calls device.refresh with that token
+  Then the call gets 401
+  And the server deletes the device session row and revokes the device
+  And both of the device's newest tokens get 401
+```
+
+```gherkin
+Scenario: GH54-AC7 Allow a retry during the rotation window
+  Given a refresh token was rotated less than 60 seconds ago
+  When a client calls device.refresh with that token
+  Then the server returns a new pair and keeps the device active
+  And both tokens from the first rotation get 401
+```
+
+```gherkin
+Scenario: GH54-AC8 Expire an idle device
+  Given a device session has had no use for 30 days
+  When the client uses its access or refresh token
+  Then either token gets 401
+
+Scenario: GH54-AC8 Limit last-use writes
+  Given a device session is active
+  When the client uses the access token or refreshes
+  Then lastUsedAt advances at most once a minute
+```
+
+```gherkin
+Scenario: GH54-AC9 Count invalid device credentials
+  Given a refresh token has a bad format or unknown session ID, or the atode_ token is unknown
+  When a client calls device.refresh or device.start with that invalid credential
+  Then the call gets 401 and counts toward the M9 failure limit for the client IP
+```
+
+```gherkin
+Scenario: GH54-AC10 Store only token hashes
+  Given the server issued access and refresh tokens
+  When I inspect all tables including the Serverpod log tables
+  Then the database has only SHA-256 hashes and no token text
+```
+
+```gherkin
+Scenario: GH54-AC11 Reuse the session row
+  Given one device has a session
+  When the client rotates its tokens 100 times
+  Then the table still has one row for the device
+```
 
 ### Server: revoke, idle rule, cleanup
 
-- **AC12** Given a device with a session, when the person revokes it in the
-  web app, then its access token and refresh token get 401 at once, and its
-  rows in `device_session` and `api_token` are deleted.
-- **AC13** Given a client with a session, when the person rotates its token
-  in the web app, then the session is deleted and the new `atode_` token
-  works.
-- **AC14** Given an `atode_` token with no use for 30 days (or never used
-  and made 30 days ago), then a call gets 401. A token used in the last 30
-  days works, with no other limit.
-- **AC15** When the cleanup runs, then it deletes: device sessions and
-  `atode_` tokens idle for 30 days, `atode_` tokens with `revokedAt`, web
-  and admin sessions with no use for 30 days (an admin session stops
-  working after 7 days, and its row goes 30 days after sign-in), clients
-  revoked 30 days ago or more, and clients that are not revoked and have no
-  token and no session. It deletes nothing else. It keeps the client that
-  got the M7 token at start. It keeps a client that a link names, because
-  the `link` table refers to the client that saved each link; when such a
-  client has no token and no session, the cleanup marks it revoked, so the
-  device list shows it as signed out.
-- **AC16** After the cleanup deleted the session of a device, a refresh
-  with an old refresh token of that device gets 401 and changes nothing.
-- **AC17** The server runs the cleanup at start and once each 24 hours. A
-  failure writes one line to standard error, with no token.
-- **AC18** The device list of the web app and of the admin site shows the
-  last use of a device from its `atode_` tokens and its session.
+```gherkin
+Scenario: GH54-AC12 Revoke a device immediately
+  Given the device has a session
+  When I revoke it in the web app
+  Then both tokens get 401 at once
+  And the server deletes its device_session and api_token rows
+```
+
+```gherkin
+Scenario: GH54-AC13 Replace a session from the web app
+  Given a client has a session
+  When I rotate its token in the web app
+  Then the server deletes the session and the new atode_ token works
+```
+
+```gherkin
+Scenario: GH54-AC14 Expire idle pasted tokens
+  Given an atode_ token was last used 30 days ago or was created 30 days ago and never used
+  When the client uses it
+  Then the call gets 401
+
+Scenario: GH54-AC14 Keep active pasted tokens working
+  Given an atode_ token was used within the last 30 days
+  When the client uses it again
+  Then the token works without any other lifetime limit
+```
+
+```gherkin
+Scenario: GH54-AC15 Remove expired sessions and tokens
+  Given the database contains old and active credentials
+  When cleanup runs
+  Then it deletes device sessions and atode_ tokens idle for 30 days
+  And it deletes atode_ tokens with revokedAt
+  And it deletes web sessions idle for 30 days and admin rows 30 days after sign-in
+  And admin access already ends after 7 days
+
+Scenario: GH54-AC15 Keep referenced and migrated clients
+  Given the database contains clients with different revocation times and references
+  When cleanup runs
+  Then it removes clients revoked at least 30 days ago
+  And it removes unrevoked clients without a token or session
+  And it keeps the M7 token's original startup client and every client referenced by a link
+  And it marks a referenced client without credentials as revoked
+  And the device list shows that client as signed out
+  And cleanup deletes nothing else
+```
+
+```gherkin
+Scenario: GH54-AC16 Reject refresh after cleanup
+  Given cleanup deleted a device session
+  When the device presents an old refresh token
+  Then it gets 401 and nothing changes
+```
+
+```gherkin
+Scenario: GH54-AC17 Schedule cleanup and report failures
+  Given the server starts
+  When it schedules cleanup
+  Then cleanup runs at startup and every 24 hours
+  And a failure writes one line to standard error without a token
+```
+
+```gherkin
+Scenario: GH54-AC18 Show the latest device use
+  Given a device has atode_ tokens or a session
+  When I view the device list on the web app or admin site
+  Then both lists derive last use from the tokens and session
+```
 
 ### Server: web session
 
-- **AC19** Given a web session used less than 30 days ago, when the web app
-  calls the `account` endpoint, then the call works and the session's last
-  use moves (at most once a day).
-- **AC20** Given a web session with no use for 30 days, then the call gets
-  401.
-- **AC21** Given a call that moved the last use, then the answer sets the
-  `atode_session` cookie again with the same value, `Max-Age` of 30 days,
-  `HttpOnly`, `Secure`, and the same `SameSite` and `Path` as at sign-in.
-  A call that did not move it sets no cookie.
-- **AC22** Sign-in sets the cookie with `Max-Age` of 30 days. Sign-out
-  deletes the session row.
-- **AC23** An admin session still ends 7 days after sign-in, and a use does
-  not move that.
+```gherkin
+Scenario: GH54-AC19 Extend active web sessions
+  Given a web session was used less than 30 days ago
+  When the web app calls the account endpoint
+  Then the call works and last use advances at most once a day
+```
+
+```gherkin
+Scenario: GH54-AC20 Expire an idle web session
+  Given the session has had no use for 30 days
+  When the web app calls the account endpoint
+  Then the call gets 401
+```
+
+```gherkin
+Scenario: GH54-AC21 Refresh the cookie only when last use changes
+  Given the web app has a session
+  When a call advances the session's last use
+  Then the server sets atode_session again with the same value, SameSite and Path as at sign-in
+  And it sets Max-Age to 30 days with HttpOnly and Secure
+  And a call that leaves last use unchanged sets no cookie
+```
+
+```gherkin
+Scenario: GH54-AC22 Start and end a web session
+  Given a person uses the web app
+  When they sign in and later sign out
+  Then sign-in sets the cookie with Max-Age of 30 days
+  And sign-out deletes the session row
+```
+
+```gherkin
+Scenario: GH54-AC23 Keep the admin session lifetime fixed
+  Given an admin signed in
+  When the admin continues to use the session
+  Then it still ends 7 days after sign-in
+```
 
 ### Shared client (`atode_client`)
 
-- **AC24** Given a stored `atode_` token and a store that can write, when
-  `DeviceAuth` gives its first header, then it trades the token one time,
-  stores the pair, and sends the access token.
-- **AC25** Given a stored pair with an access token that is still good,
-  then `DeviceAuth` makes no call to `device`.
-- **AC26** Given an access token that is past its time less a 60-second
-  margin, then `DeviceAuth` refreshes before the call, stores the new pair,
-  and the call works (silent refresh).
-- **AC27** Given a 401 on a call with an access token, then the client
-  refreshes one time and sends the call again.
-- **AC28** Given two calls at the same time that both need a refresh, then
-  `DeviceAuth` makes one `device.refresh` call.
-- **AC29** Given a refresh that the server refuses with 401, then the call
-  fails with 401, and `DeviceAuth` does not try that refresh token again.
-- **AC30** Given a refresh that fails with a network error, then the stored
-  refresh token does not change, and a later call tries again.
-- **AC31** Given a store that cannot write (`ATODE_TOKEN`), then
-  `DeviceAuth` sends the `atode_` token as it is and makes no trade.
+```gherkin
+Scenario: GH54-AC24 Exchange a writable stored token once
+  Given a writable store holds an atode_ token
+  When DeviceAuth supplies its first header
+  Then it exchanges the token once, stores the pair and sends the access token
+```
+
+```gherkin
+Scenario: GH54-AC25 Use an active access token directly
+  Given a stored pair has an access token outside the refresh margin
+  When DeviceAuth supplies a header
+  Then it makes no call to device
+```
+
+```gherkin
+Scenario: GH54-AC26 Refresh before expiry
+  Given the access token has reached the 60-second margin before expiry or has expired
+  When DeviceAuth prepares a call
+  Then it refreshes silently, stores the new pair and the call works
+```
+
+```gherkin
+Scenario: GH54-AC27 Recover from one unauthorized call
+  Given a call used an access token
+  When the server returns 401
+  Then the client refreshes once and repeats the call
+```
+
+```gherkin
+Scenario: GH54-AC28 Share one refresh between calls
+  Given two concurrent calls need a refresh
+  When DeviceAuth prepares their headers
+  Then it makes one device.refresh call
+```
+
+```gherkin
+Scenario: GH54-AC29 Stop retrying a rejected refresh token
+  Given the client requests a refresh
+  When the server refuses with 401
+  Then the call fails with 401 and DeviceAuth never retries that refresh token
+```
+
+```gherkin
+Scenario: GH54-AC30 Recover from a network error
+  Given a refresh encounters a network error
+  When the client handles the failure
+  Then the stored refresh token stays unchanged and a later call tries again
+```
+
+```gherkin
+Scenario: GH54-AC31 Use a read-only token directly
+  Given ATODE_TOKEN supplies an atode_ token through a read-only store
+  When DeviceAuth prepares a header
+  Then it sends the original token without exchanging it
+```
 
 ### CLI
 
-- **AC32** `atode login` with a pasted `atode_` token trades it and stores
-  the pair in the Keychain or the Secret Service. It prints no token.
-- **AC33** A profile that holds an `atode_` token from an earlier version
-  trades it at its next call to the server (the one-time migration).
-- **AC34** Two `atode` commands of one profile at the same time make one
-  rotation: the refresh runs under a lock file of the profile, and the
-  second command reads the pair that the first one stored.
-- **AC35** With `ATODE_TOKEN` set, the CLI makes no trade and stores
-  nothing.
-- **AC36** The checkpoint of a GoodLinks import still matches after a
-  rotation: the credential mark comes from the session id, not from the
-  token that changes.
-- **AC37** When the server refuses the refresh, the command says that the
-  server refused the token and tells the person to sign in again.
+```gherkin
+Scenario: GH54-AC32 Save the pair in the CLI vault
+  Given I have a pasted atode_ token
+  When I run atode login with the token
+  Then the CLI exchanges it and stores the pair in the Keychain or Secret Service
+  And it prints no token
+```
+
+```gherkin
+Scenario: GH54-AC33 Migrate a CLI profile once
+  Given an older CLI version stored an atode_ token in the profile
+  When the CLI makes its next server call
+  Then it exchanges that token once
+```
+
+```gherkin
+Scenario: GH54-AC34 Serialize refresh across CLI processes
+  Given two atode commands for one profile need a refresh at the same time
+  When the commands refresh under the profile's lock file
+  Then the first rotates once and the second reads the stored pair
+```
+
+```gherkin
+Scenario: GH54-AC35 Leave the environment token alone
+  Given ATODE_TOKEN is set
+  When I run a CLI command
+  Then the CLI makes no exchange and stores nothing
+```
+
+```gherkin
+Scenario: GH54-AC36 Keep the import checkpoint valid
+  Given a GoodLinks checkpoint uses a credential mark from the session ID
+  When the tokens rotate
+  Then the checkpoint still matches because the mark is independent of the changing token
+```
+
+```gherkin
+Scenario: GH54-AC37 Explain a refused CLI refresh
+  Given the CLI needs a new access token
+  When the server refuses the refresh
+  Then the command reports that the server refused the token and asks me to sign in again
+```
 
 ### Chrome extension
 
-- **AC38** Saving the settings with a pasted `atode_` token trades it. The
-  extension stores the refresh token in `chrome.storage.local` and the
-  access token in `chrome.storage.session`.
-- **AC39** An extension that holds an `atode_` token from an earlier
-  version trades it at its next sync (the one-time migration).
-- **AC40** The options page never shows a stored token. When the extension
-  is signed in, the page says so, and a save with an empty token field
-  keeps the sign-in if the server URL is the same.
-- **AC41** A sync after the access token ran out refreshes silently and
-  works.
-- **AC42** When the server refuses the refresh, the popup shows "the server
-  refused the token", as it does today for a bad token.
+```gherkin
+Scenario: GH54-AC38 Split extension storage by token lifetime
+  Given I pasted an atode_ token in the extension
+  When I save the settings
+  Then the extension exchanges the token
+  And it stores the refresh token in chrome.storage.local
+  And it stores the access token in chrome.storage.session
+```
+
+```gherkin
+Scenario: GH54-AC39 Migrate the extension once
+  Given an older extension version stored an atode_ token
+  When the extension next syncs
+  Then it exchanges that token once
+```
+
+```gherkin
+Scenario: GH54-AC40 Keep sign-in when the server stays the same
+  Given the extension is signed in
+  When I open Options and save an empty token field with the same server URL
+  Then the page shows the sign-in state without showing any stored token
+  And the extension keeps the sign-in
+```
+
+```gherkin
+Scenario: GH54-AC41 Refresh the extension session silently
+  Given the access token has expired
+  When the extension syncs
+  Then it refreshes silently and sync succeeds
+```
+
+```gherkin
+Scenario: GH54-AC42 Display a refused extension refresh
+  Given the extension requests a refresh
+  When the server refuses
+  Then the popup shows "the server refused the token" as for a bad token
+```
 
 ### End to end (synthetic data, local server)
 
-- **AC43** One scenario shows, with the compiled CLI and the real server:
-  the trade of a pasted token, a silent refresh after the access token ran
-  out, the rotation, reuse detection (the device is revoked), the idle
-  rule, revoke through the web app's call, no trade with `ATODE_TOKEN`, and
-  that the server's own token is not traded. The scenario moves time by
-  changing the row times in its own database.
-- **AC44** One scenario shows the extension in Chrome: the trade of a token
-  that an earlier version stored (the migration), trade at save, a sync
-  after the access token ran out, and the options page with no token.
-- **AC45** No token is in any output, log, file, URL, or evidence file of
-  the scenarios. The scenarios check their own output for `atode_`.
+```gherkin
+Scenario: GH54-AC43 Check device sessions with the compiled CLI
+  Given the compiled CLI uses a real server and the test controls row times in its own database
+  When one scenario exercises the device session lifecycle
+  Then it checks pasted token exchange, silent refresh after expiry and rotation
+  And it confirms that reuse revokes the device
+  And it checks the idle rule and revocation through the web app's call
+  And neither ATODE_TOKEN nor the server's own token is exchanged
+```
+
+```gherkin
+Scenario: GH54-AC44 Check token migration and refresh in Chrome
+  Given Chrome has the extension with a token stored by an earlier version
+  When one scenario checks migration, saving a pasted token and syncing after access expiry
+  Then both exchanges work and sync succeeds after expiry
+  And the options page shows no token
+```
+
+```gherkin
+Scenario: GH54-AC45 Check scenario output for secrets
+  Given the CLI and extension scenarios ran
+  When they check their own output for atode_
+  Then no token appears in output, logs, files, URLs or evidence files
+```
 
 ## Design notes
 

@@ -76,94 +76,167 @@ Non-goals:
 
 ### Server
 
-**GH31-AC1.** Given the production config, when the server builds its public
-origin, then it is `https://atode.nakamadevs.com`, and `/auth/github/start`
-sends `redirect_uri=https://atode.nakamadevs.com/auth/github/callback`.
+```gherkin
+Scenario: GH31-AC1 Use the new public origin
+  Given the server has the production configuration
+  When it builds its public origin
+  Then the origin is https://atode.nakamadevs.com
+  And /auth/github/start sends redirect_uri=https://atode.nakamadevs.com/auth/github/callback
+```
+
 Proof: unit test on `production.yaml` and `publicOrigin` (fails first, as the
 config names the old host).
 
-**GH31-AC2.** Given `ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz`, when a `GET` or
-`HEAD` request with `Host: atode-hdd.exe.xyz` asks for `/auth/...` or a web
-app path, then the server answers `308` with `Location` on
-`https://atode.nakamadevs.com` and the same path and query.
+```gherkin
+Scenario: GH31-AC2 Redirect legacy web requests
+  Given ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz
+  When a GET or HEAD request for /auth/... or a web path sends Host: atode-hdd.exe.xyz
+  Then the server returns 308 with Location on https://atode.nakamadevs.com
+  And the path and query stay the same
+```
+
 Proof: integration test over HTTP.
 
-**GH31-AC3.** Given the same setting, when a Serverpod endpoint call (`POST`
-to an endpoint path) or `/livez` comes with `Host: atode-hdd.exe.xyz`, then
-the server answers it as before, with no redirect.
+```gherkin
+Scenario: GH31-AC3 Continue serving legacy API clients
+  Given ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz
+  When a Serverpod endpoint POST or /livez request sends Host: atode-hdd.exe.xyz
+  Then the server handles the request as before without a redirect
+```
+
 Proof: integration test over HTTP.
 
-**GH31-AC4.** Given the same setting, when `POST /auth/sign-out` comes with
-`Host: atode-hdd.exe.xyz`, then the server answers `308` to the new name.
-The sign-out does not complete there: see the risk "Sign-out from an old-name
-tab".
+```gherkin
+Scenario: GH31-AC4 Redirect legacy sign-out
+  Given ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz
+  When a browser sends POST /auth/sign-out with Host: atode-hdd.exe.xyz
+  Then the server returns 308 to the new name and sign-out does not complete there
+```
+
+See the risk "Sign-out from an old-name tab".
+
 Proof: integration test over HTTP (status and `Location` only).
 
-**GH31-AC5.** Given no `ATODE_LEGACY_HOSTS`, then no request is redirected.
-Given a `Host` that is neither the public host nor a legacy host, then the
-server answers as before (a process on the VM can send any `Host`).
+```gherkin
+Scenario: GH31-AC5 Leave other hosts unchanged
+  Given ATODE_LEGACY_HOSTS is unset or Host matches neither a public nor a legacy host
+  When the server receives a request
+  Then it handles the request as before without a host redirect
+```
+
+A process on the VM can send any `Host`.
+
 Proof: unit test.
 
-**GH31-AC6.** Given the M9 guard, when the same client IP calls both names,
-then it uses one budget. The guard reads no `Host` header.
+```gherkin
+Scenario: GH31-AC6 Share one rate limit budget
+  Given the M9 guard is active
+  When the same client IP calls both names
+  Then the guard uses one budget without reading Host
+```
+
 Proof: integration test (two calls with different `Host` values count in
 one window).
 
 ### Extension
 
-**GH31-AC7.** Given an extension with no settings, when the options page
-opens, then the server URL field holds `https://atode.nakamadevs.com/` as its
-value (see question 2), and the person can change it.
+```gherkin
+Scenario: GH31-AC7 Suggest the new server on first use
+  Given the extension has no settings
+  When I open the options page
+  Then the editable server URL field contains https://atode.nakamadevs.com/
+```
+
+See question 2.
+
 Proof: unit test on the options view, then the E2E options scenario.
 
-**GH31-AC8.** Given an extension that stores `https://atode-hdd.exe.xyz/`,
-when it updates, then it keeps that URL and keeps syncing (AC3).
+```gherkin
+Scenario: GH31-AC8 Keep a saved legacy URL
+  Given the extension stores https://atode-hdd.exe.xyz/
+  When the extension updates
+  Then it keeps that URL and continues syncing (AC3)
+```
+
 Proof: unit test on the stored settings; the deployed E2E with the old URL
 (AC12).
 
 ### Scripts and deploy
 
-**GH31-AC9.** Given the scripts, then the public URL defaults to
-`https://atode.nakamadevs.com` and the ssh host to `atode-hdd.exe.xyz`, in
-one place (`scripts/atode-hosts.sh`), and each script can still override
-them (`ATODE_PUBLIC_URL`, `ATODE_DEPLOY_HOST`). `ATODE_SMOKE_URL` stays as an
-alias of `ATODE_PUBLIC_URL`.
+```gherkin
+Scenario: GH31-AC9 Keep public and deployment defaults together
+  Given the scripts use scripts/atode-hosts.sh
+  When they resolve the hosts
+  Then the public URL defaults to https://atode.nakamadevs.com and the ssh host to atode-hdd.exe.xyz
+  And each script supports ATODE_PUBLIC_URL and ATODE_DEPLOY_HOST overrides
+  And ATODE_SMOKE_URL remains an alias of ATODE_PUBLIC_URL
+```
+
 Proof: script unit tests (`scripts/test_*.py`) for deploy, rollback, smoke,
 the deployed E2E, the M9 check, and the GitHub deployment record.
 
-**GH31-AC10.** Given `mise run deploy`, then the GitHub deployment records
-`environment_url` `https://atode.nakamadevs.com`, and `deploy/compose.yaml`
-sets `ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz` for the server.
+```gherkin
+Scenario: GH31-AC10 Record the deployed host
+  Given the release uses the new name
+  When I run mise run deploy
+  Then the GitHub deployment sets environment_url to https://atode.nakamadevs.com
+  And deploy/compose.yaml sets ATODE_LEGACY_HOSTS=atode-hdd.exe.xyz for the server
+```
+
 Proof: `scripts/test_deploy_records.py`, `scripts/test_deploy_files.py`.
 
-**GH31-AC11.** Given `mise run smoke`, then it checks the new name in full,
-and also checks that the old name (`ATODE_LEGACY_URL`) answers a token call
-with 200 and `/auth/github/start` with 308 to the new name. An empty
-`ATODE_LEGACY_URL` skips those checks.
+```gherkin
+Scenario: GH31-AC11 Check both names
+  Given the release uses the new public name
+  When I run mise run smoke
+  Then it checks the new name in full
+  And the old name in ATODE_LEGACY_URL returns 200 for a token call
+  And the old /auth/github/start returns 308 to the new name
+  And an empty ATODE_LEGACY_URL skips the old-name checks
+```
+
 Proof: `scripts/test_smoke.py` with the fake curl; the deployed run.
 
-**GH31-AC12.** Given `mise run e2e:deployed`, then it runs against the new
-name with `ATODE_E2E_SSH_HOST=atode-hdd.exe.xyz`. The old URL is not run
-through the whole E2E a second time: AC11's token call on the old name
-proves that a client with the old URL keeps working, and a second run
-would restart the server twice more.
+```gherkin
+Scenario: GH31-AC12 Run the deployed suite once
+  Given the server has both names
+  When I run mise run e2e:deployed
+  Then it tests the new name with ATODE_E2E_SSH_HOST=atode-hdd.exe.xyz
+  And it leaves the old URL check to the AC11 token call
+```
+
+A second full run would restart the server twice more.
+
 Proof: `scripts/test_e2e_deployed.py`; the deployed run.
 
-**GH31-AC13.** Given `deploy/oauth-apps.toml`, then its homepage and
-callback URLs name the new host, and `scripts/test_oauth_app.py` checks
-them against `production.yaml`.
+```gherkin
+Scenario: GH31-AC13 Align the OAuth App URLs
+  Given deploy/oauth-apps.toml lists the homepage and callback URLs
+  When scripts/test_oauth_app.py compares them with production.yaml
+  Then both URLs use the new host and match the server configuration
+```
+
 Proof: script unit test (fails first).
 
 ### Production
 
-**GH31-AC14.** Given the deployed release and the owner's callback change,
-when the owner signs in with GitHub at `https://atode.nakamadevs.com`, then
-sign-in ends on the new name with the session cookie of that host.
+```gherkin
+Scenario: GH31-AC14 Establish the session on the new host
+  Given the release is deployed and the owner changed the callback
+  When the owner signs in with GitHub at https://atode.nakamadevs.com
+  Then sign-in finishes on the new name with that host's session cookie
+```
+
 Proof: manual, by the owner, in a real browser. Recorded as a redacted
 screenshot or a redacted header dump (no cookie value).
 
-**GH31-AC15.** Given the deployed release, then smoke, the deployed E2E, and
-`mise run e2e:rate-limit:deployed` pass against the new name.
+```gherkin
+Scenario: GH31-AC15 Check the deployed domain
+  Given the release is deployed
+  When I run smoke, the deployed E2E and mise run e2e:rate-limit:deployed
+  Then all three pass against the new name
+```
+
 Proof: their output files in `evidence/server-v<version>/`.
 
 ## Owner steps

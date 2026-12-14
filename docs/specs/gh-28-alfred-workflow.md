@@ -118,79 +118,154 @@ The owner answered on 2026-12-09: "all recommended".
 
 A test proves a criterion when its name starts with the criterion ID.
 
-**GH28-AC1.** Given `mise run alfred:build`, then it writes
-`build/alfred/Atode-<version>.alfredworkflow` and `build/alfred/SHA256SUMS`.
-The file is a zip that holds only `info.plist`, `atode.sh` (which can be
-run), `front_tab.js`, and `icon.png`. `plutil -lint info.plist` passes. The
-version in `info.plist` equals the version in
-`apps/alfred_workflow/workflow.json`. Two builds give the same bytes.
+```gherkin
+Scenario: GH28-AC1 Produce a repeatable Alfred workflow
+  Given the version comes from apps/alfred_workflow/workflow.json
+  When I run mise run alfred:build twice
+  Then both builds give identical bytes for build/alfred/Atode-<version>.alfredworkflow
+  And build/alfred/SHA256SUMS also matches across builds
+  And the zip holds only info.plist, executable atode.sh, front_tab.js and icon.png
+  And plutil -lint info.plist passes and the version matches workflow.json
+```
+
 Proof: script test.
 
-**GH28-AC2.** Given the workflow, then every script object is one call of
-`./atode.sh`, and every call of the CLI has `--profile alfred`. So the
-workflow has its own client, its own Keychain entry, and its own local
-copy, apart from the `default` profile of the terminal. Proof: script test
-that reads `info.plist` and runs `atode.sh` with a fake CLI.
+```gherkin
+Scenario: GH28-AC2 Keep Alfred data separate from the terminal
+  Given the workflow contains script objects
+  When I inspect how they invoke the CLI
+  Then every script object makes one call to ./atode.sh and every CLI call uses --profile alfred
+  And Alfred uses its own client, Keychain entry and local copy apart from the default profile
+```
 
-**GH28-AC3.** Given `atode alfred search [words]`, then it prints Script
-Filter JSON: one item for each match (at most 30, newest first), with the
-title, the URL as the subtitle, the URL as `arg` and `quicklookurl`,
-`skipknowledge: true`, the variable `action: open`, and `mods` for `cmd`
-(`action: read`) and `alt` (`action: archive`). No match gives one item
-"No links match" with `valid: false`. The words are never read as options
-or as shell text. In `info.plist`, Enter, Cmd+Enter, and Alt+Enter on a
-result each reach `./atode.sh act`. Proof: unit test with golden JSON;
-script test.
+Proof: script test that reads `info.plist` and runs `atode.sh` with a fake
+CLI.
 
-**GH28-AC4.** Given the `alfred` profile has no token, then the search
-gives one item "Sign in to Atode", and Enter on it runs the sign-in. A save
-with no token keeps the link in the local copy, and its text names
-`atode-login`. Proof: unit test.
+```gherkin
+Scenario: GH28-AC3 Return Alfred search results
+  Given the local copy has matching links
+  When I run atode alfred search [words]
+  Then it prints Script Filter JSON with at most 30 matches, newest first
+  And each item has a title, the URL as subtitle, arg and quicklookurl, and skipknowledge: true
+  And the variable is action: open and mods map cmd to action: read and alt to action: archive
+  And info.plist routes Enter, Cmd+Enter and Alt+Enter to ./atode.sh act
+  And the workflow treats words as neither options nor shell text
 
-**GH28-AC5.** Given 10,000 links in the local copy, then the search through
-`atode.sh` returns in under 200 ms on the owner's Mac, measured from
-process start. It reads the local copy and makes no call to the server.
+Scenario: GH28-AC3 Explain an empty search
+  Given the local copy has no matches
+  When I search through Alfred
+  Then it returns one "No links match" item with valid: false
+```
+
+Proof: unit test with golden JSON; script test.
+
+```gherkin
+Scenario: GH28-AC4 Offer sign-in without losing saves
+  Given the alfred profile has no token
+  When I search or save a link
+  Then search shows one "Sign in to Atode" item and Enter starts sign-in
+  And a save keeps the link in the local copy and its message names atode-login
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH28-AC5 Search the local copy quickly
+  Given the owner's Mac has 10,000 links in the local copy
+  When I search through atode.sh
+  Then the search returns in under 200 ms from process start
+  And it reads the local copy without calling the server
+```
+
 Proof: local E2E (the median of 7 runs); unit test for "no call".
 
-**GH28-AC6.** Given the last `atode alfred sync` started more than 10
-minutes ago, then the search starts one sync in the background after it
-prints, and does not wait for it. Given a start less than 10 minutes ago,
-also one that failed, then it starts none. Proof: unit test with a fake
-clock; script test that the search does not wait.
+```gherkin
+Scenario: GH28-AC6 Refresh stale results in the background
+  Given the last atode alfred sync started more than 10 minutes ago
+  When a search prints its results
+  Then it starts one background sync and returns without waiting
 
-**GH28-AC7.** Given Safari, Chrome, Arc, Brave, or Edge is the frontmost
-app, when `front_tab.js` runs, then it prints the tab URL and title as
-JSON. Given another app, it prints `{}`. Proof: manual on the owner's Mac;
-the script compiles in a test, and the JSON parsing is a unit test.
+Scenario: GH28-AC6 Avoid a second sync too soon
+  Given the last sync started less than 10 minutes ago, even if it failed
+  When I search again
+  Then the search starts no sync
+```
 
-**GH28-AC8.** Given `asave` with no argument, then the workflow saves the
-frontmost tab with its title, and shows a notification "Saved" or "Saved;
-will sync later". Given `asave <url>`, it saves that URL and does not read
-the browser. Given no URL, it shows "No link to save". Given a URL that is
-not http or https, it says so. Proof: unit test of the text; script test;
+Proof: unit test with a fake clock; script test that the search does not
+wait.
+
+```gherkin
+Scenario: GH28-AC7 Read the frontmost tab
+  Given an application is in front
+  When front_tab.js runs
+  Then Safari, Chrome, Arc, Brave and Edge yield the tab URL and title as JSON
+  And any other application yields {}
+```
+
+Proof: manual on the owner's Mac; the script compiles in a test, and the
+JSON parsing is a unit test.
+
+```gherkin
+Scenario: GH28-AC8 Save the frontmost tab
+  Given the active tab has a URL and title
+  When I run asave with no argument
+  Then the workflow saves both and shows "Saved" or "Saved; will sync later"
+
+Scenario: GH28-AC8 Save an explicit URL
+  Given I supply a URL
+  When I run asave <url>
+  Then the workflow saves that URL without reading the browser
+
+Scenario: GH28-AC8 Explain a missing or unsupported URL
+  Given there is no URL or its scheme is outside http and https
+  When I try to save it
+  Then a missing URL shows "No link to save"
+  And an unsupported scheme shows the scheme restriction
+```
+
+Proof: unit test of the text; script test;
 manual check of the notification.
 
-**GH28-AC9.** Given `atode-login`, then a dialog with hidden text asks for
-the token of a client. The script gives the token to
-`atode login --token --server <server>` on standard input, and shows
-"Signed in to Atode" or the message of the CLI. Cancel calls no CLI.
+```gherkin
+Scenario: GH28-AC9 Submit a token through a hidden field
+  Given I start atode-login
+  When the dialog asks for the client token with hidden text
+  Then submitting passes the token to atode login --token --server <server> on standard input
+  And the workflow shows "Signed in to Atode" or the CLI message
+  And cancelling calls no CLI
+```
+
 Proof: script test with a fake dialog; local E2E; manual check in Alfred.
 
-**GH28-AC10.** Given the local server, when the E2E test runs `atode.sh`
-from the unpacked workflow file with the compiled binary, then a save
-reaches the server, a link of another client shows in the search after the
-background sync, and "read" and "archive" reach the server. Proof: local
-E2E.
+```gherkin
+Scenario: GH28-AC10 Sync the packaged workflow
+  Given the local server is running
+  When the E2E runs atode.sh from the unpacked workflow using the compiled binary
+  Then the server receives a save
+  And after background sync, search finds a link saved by another client
+  And "read" and "archive" reach the server
+```
 
-**GH28-AC11.** Given production, when the owner imports the release file
-into Alfred, signs in, saves a tab, and searches for it, then the link
-shows in the extension and the web app. Proof: manual, with screenshots.
-Not done.
+Proof: local E2E.
 
-**GH28-AC12.** Given the workflow, then no token is in `info.plist`, in
-the configuration of the workflow, in an argument of a process, in the
-output of the script (which Alfred's debugger shows), or in a
-notification. Proof: script test with a fake CLI that records arguments
+```gherkin
+Scenario: GH28-AC11 Confirm production sync
+  Given the owner imports the release file into Alfred
+  When the owner signs in, saves a tab and searches for it
+  Then the extension and web app show the link
+```
+
+Proof: manual, with screenshots. Not done.
+
+```gherkin
+Scenario: GH28-AC12 Keep tokens private in Alfred
+  Given the workflow uses a client token
+  When I inspect its configuration and execution
+  Then no token appears in info.plist, workflow configuration or process arguments
+  And script output visible to Alfred's debugger and notifications contain no token
+```
+
+Proof: script test with a fake CLI that records arguments
 and standard input; local E2E that scans the output and the files.
 
 ## End outputs

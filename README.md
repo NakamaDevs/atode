@@ -257,6 +257,11 @@ how it is set up and how to keep it current.
 
 Run `mise run git-hooks:install` once, then `mise run verify` before you push.
 
+Write each acceptance criterion as a Gherkin scenario in [docs/specs](docs/specs/).
+See the [format and examples](docs/plans/2026-12-07-chrome-extension.md#spec-first).
+Run `mise run lint:gherkin` to check the specs or `mise run gherkin:export`
+to write `.feature` files to `build/gherkin/`.
+
 `mise run dev` starts Postgres, the server, and the web app on your machine,
 with one dashboard for their logs. [docs/development.md](docs/development.md)
 says how to use it.

@@ -76,21 +76,29 @@ A test proves a criterion when its name starts with the criterion ID.
 
 ### Package and build
 
-**GH34-AC1.** Given the workspace, when `mise run verify` runs, then it
-analyzes, formats, and tests `packages/atode_cli`, and the package depends
-only on workspace packages and pinned packages at least 7 days old. The
-package uses `dart:io`, so its tests run on the VM only, like the server's.
-No file under `lib/src/sync/` imports `dart:io` or `dart:ffi`, so that
-folder can move to the #17 package. Proof: `verify`, and a unit test that
-reads the imports.
+```gherkin
+Scenario: GH34-AC1 Check the CLI in the workspace
+  Given packages/atode_cli uses dart:io
+  When I run mise run verify
+  Then it checks formatting, analyzes the package and runs tests only on the VM as for the server
+  And only workspace packages and pins at least 7 days old are dependencies
+  And lib/src/sync/ imports neither dart:io nor dart:ffi so it can move to #17
+```
 
-**GH34-AC2.** Given `mise run cli:build`, when it runs on Linux x64 or on
-macOS arm64, then it writes `build/cli/atode-cli-<version>-linux-x64.tar.gz`,
-`build/cli/atode-cli-<version>-linux-arm64.tar.gz`, and
-`build/cli/SHA256SUMS`. Each archive holds one file, `atode`. On macOS it
-also writes the host binary `build/cli/atode-macos-arm64`, which is not a
-release asset. `atode --version` prints the version in
-`packages/atode_cli/pubspec.yaml`. Proof: script test, task output, and a
+Proof: `verify`, and a unit test that reads the imports.
+
+```gherkin
+Scenario: GH34-AC2 Build the two Linux archives
+  Given the host runs Linux x64 or macOS arm64
+  When I run mise run cli:build
+  Then it writes build/cli/atode-cli-<version>-linux-x64.tar.gz
+  And it also writes build/cli/atode-cli-<version>-linux-arm64.tar.gz
+  And each archive holds only atode and the checksums go in build/cli/SHA256SUMS
+  And macOS also produces build/cli/atode-macos-arm64 for local use only
+  And atode --version prints the version in packages/atode_cli/pubspec.yaml
+```
+
+Proof: script test, task output, and a
 run of each Linux binary in a container.
 
 ### Sign-in and token
@@ -101,100 +109,174 @@ AC8, AC18, and AC19 got new text on 2026-12-10, with the build of GH-53:
 the loopback hand-off of GH-53 and the tokens of #54. The sign-in code sits
 behind one interface (see [Sign-in](#sign-in)).
 
-**GH34-AC3.** Given a fresh profile, when `atode login` runs, then the CLI
-listens on `127.0.0.1` on a free port, opens `/oauth/authorize` of the
-server with the client `atode-cli`, a PKCE S256 challenge, a random
-`state`, and the redirect `http://127.0.0.1:<port>/callback`, exchanges the
-code at `/oauth/token` for a device session (#54), and stores it in the
-vault. The CLI prints the address when the browser does not open, and with
-`--no-browser` it prints the address and opens nothing. Proof: unit tests
-with a fake listener (`test/sign_in/browser_sign_in_test.dart`), and the
-E2E of GH34-AC18.
+```gherkin
+Scenario: GH34-AC3 Sign in with a browser
+  Given I have a fresh profile
+  When I run atode login
+  Then the CLI listens on a free port on 127.0.0.1
+  And it opens the server's /oauth/authorize with client atode-cli, PKCE S256 and random state
+  And the redirect is http://127.0.0.1:<port>/callback
+  And it exchanges the code at /oauth/token for a device session (#54) and stores it in the vault
 
-**GH34-AC4.** Given a callback with the right `state` and a wrong `iss`, a
-missing code, or an `error` parameter, then the CLI stores nothing, exits
-with code 2, and prints the reason. A callback with a wrong `state` or
-none gets `400`, stores nothing, and the CLI keeps waiting: any page or
-program on the computer can send one. A callback on any path other than
-`/callback` gets `404` and the CLI keeps waiting. After 5 minutes with no
-callback, it stops the listener and exits with code 2. Proof: unit test.
-The wait uses a timer of 5 minutes; the test sets a short one.
+Scenario: GH34-AC3 Offer a manual browser link
+  Given the browser cannot open or I selected --no-browser
+  When I run atode login
+  Then the CLI prints the address
+  And --no-browser opens nothing
+```
 
-**GH34-AC5.** Given `atode login --token`, when the person pastes a token on
-standard input, then the CLI checks it with one `link.list` call of one
-link, as the extension does, stores it in the vault, and stores the server
-URL (`--server`, default `https://atode.nakamadevs.com/`) in the profile's
-settings file. The URL must be `https`, or `http` for a server on the same
-computer. A token that the server refuses is not stored, and the command
-exits with code 2. Command-line arguments never carry a token: `--token`
-takes no value. Proof: unit test.
+Proof: unit tests with a fake listener
+(`test/sign_in/browser_sign_in_test.dart`), and the E2E of GH34-AC18.
+
+```gherkin
+Scenario: GH34-AC4 Reject a failed or mismatched authorization
+  Given a callback has the correct state but a wrong iss, missing code or error parameter
+  When the CLI handles the callback
+  Then it stores nothing, prints the reason and exits with code 2
+
+Scenario: GH34-AC4 Wait for a valid callback
+  Given the CLI is waiting for sign-in
+  When a request has a wrong or missing state or uses a path other than /callback
+  Then an invalid state gets 400 and a different path gets 404
+  And the CLI stores nothing and keeps waiting
+
+Scenario: GH34-AC4 Stop a timed-out sign-in
+  Given the CLI started the listener
+  When 5 minutes pass without a callback
+  Then the CLI stops the listener and exits with code 2
+```
+
+Proof: unit test. The wait uses a timer of 5 minutes; the test sets a short
+one.
+
+```gherkin
+Scenario: GH34-AC5 Paste a token on standard input
+  Given atode login --token takes no token value in its arguments
+  When I paste a token on standard input
+  Then the CLI checks it with one link.list call for one link
+  And it stores an accepted token in the vault and the --server URL in the profile settings
+  And the URL defaults to https://atode.nakamadevs.com/ and requires https except for local http
+  And a rejected token stays out of storage and causes exit code 2
+```
+
+Proof: unit test.
 
 The `account` endpoint of the server takes only the cookie of the web app,
 so a token cannot read the GitHub login of its account. `login` and
 `whoami` show the server URL and the profile. The token answer of GH-53
 has the name of the account, and the CLI does not store it yet.
 
-**GH34-AC6.** Given macOS, then the vault keeps the token in the login
-Keychain as a generic password (service `dev.nakamadevs.atode`, account
-`<profile>`) through `Security.framework` over `dart:ffi`. Given Linux, it
-keeps the token in the Secret Service through `secret-tool`, with the token
-on standard input. The token never appears in a process argument, a log
-line, an error message, or `--json` output. Proof: unit tests with a fake
-vault and a log scan; a macOS integration test tagged `keychain`; a Linux
-integration test under `dbus-run-session` with `gnome-keyring-daemon`.
+```gherkin
+Scenario: GH34-AC6 Use the operating system vault
+  Given a profile has a token
+  When the CLI stores it
+  Then macOS uses Security.framework over dart:ffi for a generic password in the login Keychain
+  And the service is dev.nakamadevs.atode and the account is <profile>
+  And Linux uses Secret Service through secret-tool with the token on standard input
+  And process arguments, logs, errors and --json output never contain the token
+```
 
-**GH34-AC7.** Given Linux with no Secret Service, then `atode login` fails
-with a message that names `ATODE_TOKEN`, and every command reads the token
-from `ATODE_TOKEN` when it is set. The CLI never writes the token to a file.
+Proof: unit tests with a fake vault and a log scan; a macOS integration test
+tagged `keychain`; a Linux integration test under `dbus-run-session` with
+`gnome-keyring-daemon`.
+
+```gherkin
+Scenario: GH34-AC7 Support Linux without Secret Service
+  Given the machine runs Linux without Secret Service
+  When I run atode login
+  Then it fails with a message naming ATODE_TOKEN
+  And every command reads ATODE_TOKEN when set
+  And the CLI never writes the token to a file
+```
+
 Proof: unit test.
 
-**GH34-AC8.** Given `atode logout`, then the CLI deletes the vault entry and
-keeps the local copy. A pasted token belongs to a client that the person
-made in the web app, and the server has no call that lets a token revoke
-its own client, so the command says that the token still works until the
-person revokes it in the web app. A device session is different: `logout`
-posts it to `/oauth/revoke` (GH53-AC28), the server ends the device, and
-the command says so. When the server does not answer, the CLI still
-deletes the entry and says that the token still works. Proof: unit test.
+```gherkin
+Scenario: GH34-AC8 Sign out after pasting a token
+  Given my token belongs to a client created in the web app
+  When I run atode logout
+  Then the CLI deletes the vault entry and keeps the local copy
+  And it explains that the token still works until I revoke the client in the web app
+
+Scenario: GH34-AC8 End a device session
+  Given the profile has a device session
+  When I run atode logout
+  Then the CLI posts the session to /oauth/revoke (GH53-AC28)
+  And it reports that the server ended the device session
+  And it deletes the vault entry and keeps the local copy
+  And if the server does not answer, it deletes the entry and says the token still works
+```
+
+The server has no call for a pasted token to revoke its own client.
+
+Proof: unit test.
 
 ### Local copy and sync
 
-**GH34-AC9.** Given a profile, then the CLI keeps its links in a
-`StorageArea` link store over a file-backed `StorageArea` in
-`~/Library/Application Support/atode/<profile>/` (macOS) or
-`$XDG_DATA_HOME/atode/<profile>/` (Linux, default `~/.local/share`).
-`ATODE_HOME` replaces the `atode` folder. The folder has mode `0700` and
-the files `0600`. Each storage key is one file, `<key>.json`. A file lock
-in the folder makes two `atode` processes take turns for each step that
-reads and then writes, and no step holds the lock during a network call. A write goes to a temporary file first and then replaces
-the old file, so a stopped write leaves the old file. The store uses the
-storage keys and JSON of the extension (`atode.links.v1`, `atode.sync.v1`),
-so the #17 package can read it. Proof: `linkStoreContract` suite and a unit
+```gherkin
+Scenario: GH34-AC9 Store links in a private profile directory
+  Given I select a profile
+  When the CLI opens its file-backed StorageArea link store
+  Then macOS uses ~/Library/Application Support/atode/<profile>/
+  And Linux uses $XDG_DATA_HOME/atode/<profile>/ with ~/.local/share as the default data directory
+  And ATODE_HOME replaces the atode folder
+  And the directory uses mode 0700 and each <key>.json file uses 0600
+  And the atode.links.v1 and atode.sync.v1 keys and JSON match the extension for #17
+
+Scenario: GH34-AC9 Preserve concurrent file updates
+  Given two atode processes use the same profile
+  When they read and write the same key
+  Then a file lock serializes each read and write step but never spans a network call
+  And a temporary file replaces the old file only after writing finishes
+  And an interrupted write leaves the old file intact
+```
+
+Proof: `linkStoreContract` suite and a unit
 test of the modes.
 
-**GH34-AC10.** Given no network, when `atode save <url>` runs, then the link
-is in the local store, marked to push, and the command exits with code 0
-and prints `Saved <ref>; will sync later` with the reason. A change of
-state with no network is queued the same way. The times that the CLI
-stores have milliseconds, as the times of the other clients. Proof: unit
-test.
+```gherkin
+Scenario: GH34-AC10 Queue offline saves and changes
+  Given the network is down
+  When I run atode save <url>
+  Then the CLI saves locally, queues the link and exits with code 0
+  And it prints "Saved <ref>; will sync later" with the reason
+  And offline state changes use the same queue and stored times have millisecond precision
+```
 
-**GH34-AC11.** Given queued changes, when any command syncs, then the CLI
-sends all of them as link states through `link.update`, in calls of at most
-100 states and 256 KiB, deletes first, and then pulls with `link.changes`
-([sync protocol](../sync-protocol.md)). 120 queued saves make at most 2
-`update` calls. Proof: unit test that counts calls through
+Proof: unit test.
+
+```gherkin
+Scenario: GH34-AC11 Send the full queue in batches
+  Given the profile has queued changes
+  When any command syncs
+  Then the CLI sends all link states through link.update, deletes first
+  And each call has at most 100 states and 256 KiB and 120 queued saves need at most 2 update calls
+  And the CLI then pulls with link.changes
+```
+
+See the [sync protocol](../sync-protocol.md).
+
+Proof: unit test that counts calls through
 `ServerpodSyncBackend`, and the local E2E.
 
-**GH34-AC12.** Given a `429`, then the CLI keeps the queue and tries again
-in the same command at most 2 more times. Before each try it waits a random
-time from 0 to `2 s × 2^n` (the backoff of the sync protocol). After the
-third `429` it stores the time of the next try, exits with code 3, and
-prints "Sync waits: too many requests" with that time. A sync that starts
-before that time makes no call to the server. A good sync resets the
-count. `login` and `whoami` are the exception: each is one call that a
-person asks for, and `login` removes the wait, because new credentials
-can end it. Proof: unit test with a fake backend, a fake clock, and a
+```gherkin
+Scenario: GH34-AC12 Back off on a rate limit
+  Given a sync receives 429
+  When the CLI retries in the same command
+  Then it keeps the queue and retries at most 2 more times
+  And before each retry it waits a random time from 0 to 2 s × 2^n
+  And after the third 429 it stores the next try time and exits with code 3
+  And it prints "Sync waits: too many requests" with the time
+
+Scenario: GH34-AC12 Enforce the stored wait
+  Given the profile has a future retry time
+  When a sync starts before that time
+  Then it makes no server call
+  And login and whoami each permit one explicit call and login removes the wait
+  And a successful sync resets the count
+```
+
+Proof: unit test with a fake backend, a fake clock, and a
 seeded random source.
 
 A local step writes the queue first and the link second. A process that
@@ -207,68 +289,118 @@ or a change never fails the command: the local write is done.
 
 ### Commands
 
-**GH34-AC13.** Given synced links, when `atode list --unread --limit 20`
-runs, then it prints the 20 newest unread links, one a line, as
-`<ref>  <title>  <url>`. `<ref>` is the first 8 hexadecimal characters of
-the SHA-256 of the normalized URL. With no `--limit`, `list` and `search`
-print at most 50 links, and `--limit 0` prints all. Archived links show
-only with `--all`. A control character in a title prints as a space, so a
-page title cannot send escape codes to the terminal. Proof: unit test with
-golden output.
+```gherkin
+Scenario: GH34-AC13 List newest unread links
+  Given the local copy has synced links
+  When I run atode list --unread --limit 20
+  Then it prints the 20 newest unread links as "<ref> <title> <url>", one per line
+  And the ref is the first 8 hexadecimal characters of the normalized URL's SHA-256
+  And control characters in titles appear as spaces
 
-**GH34-AC14.** Given `atode search <query>`, then the CLI matches every word
-of the query, case-folded, against the title and the URL in the local copy,
-newest first, and answers in under 200 ms for 10,000 links on the owner's
-Mac. It makes no call to the server. Proof: unit test for the match; the
-local E2E measures the compiled binary with 10,000 synthetic links.
+Scenario: GH34-AC13 Apply list and search limits
+  Given the local copy has archived and live links
+  When I run list or search
+  Then without --limit I get at most 50 links and --limit 0 includes all matches
+  And only --all includes archived links
+```
 
-**GH34-AC15.** Given `atode open|read|unread|archive <ref-or-url>`, then the
-command finds the one matching link, opens it with `open` or `xdg-open`, or
-changes its state and queues the change. A ref is 4 or more hexadecimal
-characters, the start of a link's 8-character ref. A ref that matches 0 or
-more than 1 link exits with code 4 and lists the matches. Proof: unit test.
+Proof: unit test with golden output.
 
-**GH34-AC16.** Given `--json` on any command, then the output is one JSON
-document with a `schema` field (`atode.cli.v1`), and errors go to standard
-error as JSON with `code` and `message`. Proof: unit tests and a schema
-check.
+```gherkin
+Scenario: GH34-AC14 Search the local copy
+  Given the owner's Mac has 10,000 links
+  When I run atode search <query>
+  Then the CLI matches every word against the title and URL after case folding
+  And it returns newest matches first in under 200 ms without calling the server
+```
 
-**GH34-AC17.** Given any command, then the exit codes are 0 success, 1 usage
-error, 2 sign-in error, 3 network or server error, and 4 not found or not
-unique. Code 70 is an error in the CLI itself or a local file that it
-cannot read. A save or a change that is queued for a later sync is a
-success. Proof: unit test.
+Proof: unit test for the match; the local E2E measures the compiled binary
+with 10,000 synthetic links.
+
+```gherkin
+Scenario: GH34-AC15 Act on a URL or unique ref
+  Given a URL or a prefix of at least 4 hexadecimal characters identifies one 8-character ref
+  When I run atode open|read|unread|archive <ref-or-url>
+  Then open launches open or xdg-open
+  And the other commands change the state and queue the change
+
+Scenario: GH34-AC15 Explain a missing or ambiguous ref
+  Given a ref matches 0 links or more than 1 link
+  When I try to act on the ref
+  Then the command lists the matches and exits with code 4
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH34-AC16 Return machine-readable output
+  Given a command supports --json
+  When I run it with --json
+  Then the output is one JSON document with schema atode.cli.v1
+  And errors go to standard error as JSON with code and message
+```
+
+Proof: unit tests and a schema check.
+
+```gherkin
+Scenario: GH34-AC17 Report command results consistently
+  Given I run any CLI command
+  When the process exits
+  Then the exit code matches the result
+    | Result                                     | Code |
+    | Success, including a queued save or change | 0    |
+    | Usage error                                | 1    |
+    | Sign-in error                              | 2    |
+    | Network or server error                    | 3    |
+    | No match or more than one match            | 4    |
+    | Internal CLI error or unreadable file      | 70   |
+```
+
+Proof: unit test.
 
 ### End to end
 
-**GH34-AC23.** Given the local server of the E2E harness with a new
-database and a random token, when the E2E test runs the compiled `atode`
-binary, then: `login --token` stores the token in the operating system's
-vault under a profile made for the run; `save` stores 2 synthetic URLs and
-syncs; the server holds both; a link that another client saved comes down
-with `sync`; `search` finds it in the local copy with the server stopped;
-`read` changes a link and the server gets the change; `list --json` is
-valid `atode.cli.v1`; and `logout` removes the vault entry. No output and
-no file in the profile folder holds the token. Only the `atode` binary
-reads the vault entry; on macOS another program that reads it makes the
-system ask for the login password. The test never uses production or the
-owner's account. Proof: local E2E
-(`e2e/scenarios/gh34_cli_test.dart`).
+```gherkin
+Scenario: GH34-AC23 Run the compiled CLI against an isolated server
+  Given the local E2E server has a new database and random token
+  And the test uses a dedicated profile and neither production nor the owner's account
+  When the E2E runs the compiled atode binary
+  Then login --token stores the token in the operating system vault
+  And save syncs 2 synthetic URLs and the server holds both
+  And sync downloads another client's link and search finds it with the server stopped
+  And read reaches the server and list --json returns valid atode.cli.v1
+  And logout removes the vault entry
+  And no output or profile file contains the token and only the atode binary reads the vault entry
+```
 
-**GH34-AC18.** Given the local stack (`mise run e2e`), when the E2E test
-runs `atode login --no-browser` against the local server, opens the printed
-address in Chrome, and allows with a passkey of the virtual authenticator,
-then `atode save` and `atode sync` work, the web app shows the link and the
-device, and `atode logout` revokes the device. Proof: local E2E
-(`e2e/scenarios/gh53_sign_in_test.dart`). It runs on macOS only, because it
-needs the vault of the system. The first text of this criterion ended with
-the extension showing the link; the sync E2E of M5 and M11 covers that.
+On macOS a different program reading the vault entry triggers a login password prompt.
 
-**GH34-AC19.** Given production, when the owner runs `atode login` once and
-signs in with a real passkey or the real GitHub, then `atode save` and
-`atode search` work, and the link shows in the web app. Proof: manual, by
-the owner, with redacted terminal output. An agent cannot do it: it needs
-the owner's account.
+Proof: local E2E (`e2e/scenarios/gh34_cli_test.dart`).
+
+```gherkin
+Scenario: GH34-AC18 Complete a local passkey sign-in
+  Given mise run e2e started the local stack
+  And the test opened the URL printed by atode login --no-browser in Chrome
+  When the test authorizes with a virtual authenticator passkey
+  Then atode save and atode sync work
+  And the web app shows the link and device
+  And atode logout revokes the device
+```
+
+Proof: local E2E (`e2e/scenarios/gh53_sign_in_test.dart`). It runs on macOS
+only, because it needs the vault of the system. The first text of this
+criterion ended with the extension showing the link; the sync E2E of M5 and
+M11 covers that.
+
+```gherkin
+Scenario: GH34-AC19 Confirm production sign-in
+  Given the owner runs atode login in production
+  When the owner signs in once with a real passkey or real GitHub
+  Then atode save and atode search work and the link appears in the web app
+```
+
+Proof: manual, by the owner, with redacted terminal output. An agent cannot
+do it: it needs the owner's account.
 
 ### GoodLinks import
 
@@ -368,14 +500,12 @@ Note of 2026-12-10: this paragraph is out of date. See
 PKCE S256 and a loopback redirect, against our own server
 (`BrowserSignIn`). The device flow is not built.
 
-#27 moved client sign-in to WorkOS AuthKit. The CLI flow is then a public
-client with PKCE S256 and a loopback redirect
-([RFC 8252 section 7.3](https://www.rfc-editor.org/rfc/rfc8252#section-7.3)):
-it binds `127.0.0.1` on port 0, reads the endpoints from the AuthKit
-metadata, and stores a refresh token in the vault. AuthKit also has a
-device flow for command-line clients. The #27 spike (GH27-AC2) decides
-between them. That work adds a `SignIn` implementation and an auth provider
-that refreshes; the vault, the store, and the commands stay.
+The owner closed #27 in favor of GH-53. The proposed #27 spike (GH27-AC2)
+would have compared the WorkOS AuthKit device flow and a loopback redirect
+with PKCE S256 ([RFC 8252 section 7.3](https://www.rfc-editor.org/rfc/rfc8252#section-7.3)).
+The loopback proposal used `127.0.0.1` on port 0, AuthKit metadata and a
+refresh token in the vault. It would have added a `SignIn` implementation
+and a refresh provider while keeping the vault, store and commands.
 
 ### Token storage
 

@@ -161,11 +161,11 @@ Bot score signals for one client IP, in one 600 s window:
 | A request with no `User-Agent` | 1 |
 | An unknown path (`404`) | 1 |
 | An `X-Forwarded-For` value from a trusted proxy that is not an IP | 5 |
+| The client IP is in `ATODE_BLOCKED_RANGES` | the block score |
 
 The exe.dev proxy always appends a valid IP, so only a process on the VM can
 send a bad `X-Forwarded-For`. Those points go to the peer key, which is the
 Docker gateway.
-| The client IP is in `ATODE_BLOCKED_RANGES` | the block score |
 
 ### Owner safety
 
@@ -196,143 +196,270 @@ we test production.
 
 ### Client IP
 
-**M9-AC1.** Given a request from a trusted proxy peer with
-`X-Forwarded-For: 203.0.113.7, 198.51.100.4`, when the server finds the client
-IP, then the client IP is `198.51.100.4`.
+```gherkin
+Scenario: M9-AC1 Read the address added by a trusted proxy
+  Given a trusted proxy peer sends X-Forwarded-For: 203.0.113.7, 198.51.100.4
+  When the server identifies the client IP
+  Then it uses 198.51.100.4
+```
+
 Proof: unit test.
 
-**M9-AC2.** Given a request from a peer that is not a trusted proxy, with any
-`X-Forwarded-For`, when the server finds the client IP, then the client IP is
-the peer address.
+```gherkin
+Scenario: M9-AC2 Ignore forwarding information from other peers
+  Given the peer is not a trusted proxy and sends any X-Forwarded-For value
+  When the server identifies the client IP
+  Then it uses the peer address
+```
+
 Proof: unit test.
 
-**M9-AC3.** Given a request from a trusted proxy peer with `X-Real-IP` or
-`Forwarded` and no `X-Forwarded-For`, when the server finds the client IP,
-then the client IP is the peer address. The server ignores both headers.
+```gherkin
+Scenario: M9-AC3 Ignore alternative forwarding headers
+  Given a trusted proxy sends X-Real-IP or Forwarded without X-Forwarded-For
+  When the server identifies the client IP
+  Then it ignores both alternative headers and uses the peer address
+```
+
 Proof: unit test.
 
-**M9-AC4.** Given a trusted proxy peer whose rightmost `X-Forwarded-For` entry
-is not an IP address, when the server finds the client IP, then the client IP
-is the peer address and the bot score of the peer gets 5 points.
+```gherkin
+Scenario: M9-AC4 Score an invalid forwarded address
+  Given the rightmost X-Forwarded-For entry from a trusted proxy is not an IP address
+  When the server identifies the client IP
+  Then it uses the peer address and adds 5 points to that peer's bot score
+```
+
 Proof: unit test.
 
-**M9-AC5.** Given two IPv6 clients in one `/64`, when they send requests, then
-they share one rate limit key. Given IPv4 clients, then each address is its
-own key.
+```gherkin
+Scenario: M9-AC5 Group addresses by protocol
+  Given two IPv6 clients share a /64 and two IPv4 clients have different addresses
+  When they send requests
+  Then the IPv6 clients share one rate limit key
+  And each IPv4 address has its own key
+```
+
 Proof: unit test.
 
-**M9-AC6.** Given a bad value in `ATODE_TRUSTED_PROXIES`,
-`ATODE_BLOCKED_RANGES`, `ATODE_BOT_MODE`, or a limit variable, when the server
-starts, then it stops with an error that names the variable.
+```gherkin
+Scenario: M9-AC6 Diagnose bad configuration
+  Given ATODE_TRUSTED_PROXIES, ATODE_BLOCKED_RANGES, ATODE_BOT_MODE or a limit variable is invalid
+  When the server starts
+  Then it stops with an error naming the variable
+```
+
 Proof: unit test.
 
 ### Rate limits
 
-**M9-AC7.** Given an IP limit of N per window, when one client IP sends N + 1
-requests in the window, then the first N pass and request N + 1 gets `429`
-with `Retry-After` equal to the seconds left in the window, rounded up, and at
-least 1.
+```gherkin
+Scenario: M9-AC7 Limit requests by IP
+  Given the IP limit is N requests per window
+  When one client IP sends N + 1 requests in one window
+  Then the first N pass and request N + 1 gets 429
+  And Retry-After is the remaining seconds rounded up to at least 1
+```
+
 Proof: unit test and integration test.
 
-**M9-AC8.** Given a token limit of N per window, when one token sends N + 1
-requests in the window from different client IPs, then request N + 1 gets
-`429` with `Retry-After`. Every header form of one token counts as one
-token.
+```gherkin
+Scenario: M9-AC8 Limit a token across client IPs
+  Given the token limit is N requests per window
+  When one token sends N + 1 requests from different IPs in one window
+  Then all header forms of that token count together
+  And request N + 1 gets 429 with Retry-After
+```
+
 Proof: unit test and integration test.
 
-**M9-AC9.** Given a window that ended, when the client sends a request, then
-the request passes and a new window starts.
+```gherkin
+Scenario: M9-AC9 Start a fresh window
+  Given the previous limit window ended
+  When the client sends a request
+  Then the request passes and starts a new window
+```
+
 Proof: unit test.
 
-**M9-AC10.** Given an IP failure limit of N, when token checks for one client
-IP fail N times in the window, then its next request gets `429` with
-`Retry-After`, with or without a token, and the server checks no token. A
-failure is a token check that fails, whatever carried the token: the
-`Authorization` header, the `auth` query or body parameter, or `/livez`. A
-request with no token is not a failure. Checks that run at the same time
-count too: when failures plus running checks reach N, a new check fails at
-once, with no database lookup. The websocket paths answer `404`.
+```gherkin
+Scenario: M9-AC10 Apply the IP failure limit
+  Given N token checks failed for one IP in a window with failure limit N
+  When the IP sends another request with or without a token
+  Then the server returns 429 with Retry-After without checking the token
+
+Scenario: M9-AC10 Count failed checks consistently
+  Given the server receives a request
+  When it accounts for failed token checks
+  Then failures count for the Authorization header, the auth query or body parameter and /livez
+  And a missing token does not count as a failure
+  And websocket paths answer 404
+
+Scenario: M9-AC10 Include concurrent checks
+  Given the failures plus running checks for an IP reach N
+  When another token check starts
+  Then the server rejects the check immediately without a database lookup
+```
+
 Proof: unit test and integration test.
 
-**M9-AC11.** Given a client IP that the failure limit blocks, when it sends a
-known-good token, then the request passes. A token stays known-good for 600 s
-after its last authentication.
+```gherkin
+Scenario: M9-AC11 Allow a recently authenticated token
+  Given the IP failure limit blocks a client IP
+  When it presents a token authenticated within the last 600 s
+  Then the request passes
+```
+
 Proof: unit test and integration test.
 
-**M9-AC12.** Given the keys of one counter table reach `ATODE_RATE_MAX_KEYS`,
-when a new key arrives, then the server drops expired keys first, then the oldest keys, and
-the count stays at or below the cap.
+```gherkin
+Scenario: M9-AC12 Bound counter storage
+  Given a counter table has ATODE_RATE_MAX_KEYS keys
+  When a new key arrives
+  Then the server evicts expired keys first and then the oldest ones
+  And the count stays at or below the cap
+```
+
 Proof: unit test.
 
 ### Bot detection
 
-**M9-AC13.** Given the signals in the table, when a client IP collects them in
-one window, then its score is the sum of their points.
+```gherkin
+Scenario: M9-AC13 Sum bot signals in one window
+  Given each signal has a point value in a 600 s window
+    | Signal                                              | Points          |
+    | Failed token check                                  | 1               |
+    | 429 response                                        | 2               |
+    | Missing User-Agent                                  | 1               |
+    | Unknown path (404)                                  | 1               |
+    | Invalid X-Forwarded-For address from a trusted peer | 5               |
+    | Client IP in ATODE_BLOCKED_RANGES                   | The block score |
+  When one client IP collects signals in a window
+  Then its score equals the sum of their points
+```
+
 Proof: unit test.
 
-**M9-AC14.** Given a score that reaches the log score, when the request ends,
-then the server writes one `bot_score` line with the client IP, the score, and
-the count of each signal. It writes the line once for each window.
+```gherkin
+Scenario: M9-AC14 Log the bot score once
+  Given the score reaches the log threshold
+  When the request ends
+  Then the server writes one bot_score line with the client IP, score and count of each signal
+  And it writes that line only once per window
+```
+
 Proof: unit test.
 
-**M9-AC15.** Given `ATODE_BOT_MODE=block` and a score that reaches the block
-score, when the client IP sends its next request, then it gets `403` with
-`Retry-After` until the window ends, and the server writes one `bot_blocked`
-line. A known-good token passes.
+```gherkin
+Scenario: M9-AC15 Block a high score
+  Given ATODE_BOT_MODE=block and a client IP reaches the block threshold
+  When the IP sends its next request
+  Then it gets 403 with Retry-After until the window ends
+  And the server writes one bot_blocked line
+  And a known-good token still passes
+```
+
 Proof: unit test and integration test.
 
-**M9-AC16.** Given `ATODE_BOT_MODE=log`, when a score reaches the block score,
-then the server writes the `bot_score` line and does not block.
+```gherkin
+Scenario: M9-AC16 Observe a high score without blocking
+  Given ATODE_BOT_MODE=log
+  When the score reaches the block threshold
+  Then the server writes the bot_score line and allows the request
+```
+
 Proof: unit test.
 
-**M9-AC17.** Given a client IP in `ATODE_BLOCKED_RANGES` and block mode, when
-it sends a request, then it gets `403`.
+```gherkin
+Scenario: M9-AC17 Enforce a blocked range
+  Given block mode is active and the client IP belongs to ATODE_BLOCKED_RANGES
+  When the IP sends a request
+  Then it gets 403
+```
+
 Proof: unit test.
 
 ### Logs
 
-**M9-AC18.** Given the first `429` or `403` answer from M9 for a key in a
-window, when the server logs it, then the line is one JSON object with
-`event`, `ip`, `scope`, and `retryAfter` (and `score` for a bot block). Later
-answers in the same window write no line. No line holds the bearer token, its hash, or a cookie value.
+```gherkin
+Scenario: M9-AC18 Record a refusal without secrets
+  Given M9 returns its first 429 or 403 for a key in a window
+  When the server logs the response
+  Then one JSON object contains event, ip, scope and retryAfter, plus score for a bot block
+  And later responses for that key in the window write no line
+  And no line includes a bearer token, token hash or cookie value
+```
+
 Proof: unit test that scans the log lines for the token and its hash.
 
-**M9-AC19.** Given a normal request under every limit, when it ends, then M9
-writes no log line.
+```gherkin
+Scenario: M9-AC19 Keep normal traffic out of the limit log
+  Given a normal request stays under every limit
+  When the request ends
+  Then M9 writes no log line
+```
+
 Proof: unit test.
 
-**M9-AC20.** Given the production Compose file, when Docker runs the server,
-then the server log rotates at 10 MB with 3 files.
+```gherkin
+Scenario: M9-AC20 Rotate production logs
+  Given Docker uses the production Compose file
+  When the server runs
+  Then the server log rotates at 10 MB and keeps 3 files
+```
+
 Proof: `scripts/test_deploy_files.py` reads `docker compose config`.
 
 ### Deployed check
 
-**M9-AC21.** Given the deployed server, when a script on the VM sends more
-GET `/livez` requests than the IP limit through `https://atode-hdd.exe.xyz`
-within one window, then some get `429` with `Retry-After`. The burst is the
-IP limit plus 10, so the bot score stays under the block score. When a first
-probe does not get `200`, an earlier run still limits the VM's address: the
-script says how long to wait and sends nothing more.
+```gherkin
+Scenario: M9-AC21 Check the deployed IP limit
+  Given the first probe of the deployed server returns 200
+  And requests go through https://atode-hdd.exe.xyz
+  When the VM sends the IP limit plus 10 GET /livez requests in one window
+  Then some requests receive 429 with Retry-After
+  And the bot score stays below the block threshold
+
+Scenario: M9-AC21 Stop when an earlier window still applies
+  Given an earlier run still limits the VM address
+  When the first probe returns a status other than 200
+  Then the script reports how long to wait and sends nothing more
+```
+
 Proof: `mise run e2e:rate-limit:deployed` output in the release notes.
 
-**M9-AC22.** Given the deployed server and the end of the burst's IP window,
-when a script on the VM sends more wrong tokens than the failure limit, then
-the first ones get `401` and the later ones `429` with `Retry-After`. A proxy
-`429` (no `Retry-After`) never reaches the server, so the script sends that
-token again.
+```gherkin
+Scenario: M9-AC22 Check the deployed failure limit
+  Given the burst's IP window ended on the deployed server
+  When the VM check sends more wrong tokens than the failure limit
+  Then early requests receive 401 and later requests receive 429 with Retry-After
+  And a proxy 429 without Retry-After causes a retry because that call never reached the server
+```
+
 Proof: the same output.
 
-**M9-AC23.** Given the deployed checks above, when we read the server log,
-then the M9 lines show one client IP: the address that the proxy saw for the
-VM. It is not the Docker gateway (`172.16.0.0/12`), not loopback, and not the
-forged `X-Forwarded-For` value that the script sends.
+```gherkin
+Scenario: M9-AC23 Check the logged client address
+  Given the deployed checks ran
+  When I read the M9 server log lines
+  Then they show only one client IP, the VM address seen by the proxy
+  And they exclude the Docker gateway (172.16.0.0/12) and loopback
+  And they also exclude the test's forged X-Forwarded-For value
+```
+
 Proof: the log lines in the `mise run e2e:rate-limit:deployed` output.
 
-**M9-AC24.** Given the deployed checks ran, when the owner's token calls
-`list` from the Mac, then the call works. `mise run smoke` and
-`mise run e2e:deployed` pass after M9. Smoke accepts `429` for its refused
-calls, because four smoke runs in 10 minutes reach the failure limit
-(six before GH-53 added one refused call to a run).
+```gherkin
+Scenario: M9-AC24 Confirm normal access after limit checks
+  Given the deployed checks finished
+  When the owner's token calls list from the Mac
+  Then the call succeeds and mise run smoke and mise run e2e:deployed pass
+  And smoke accepts 429 for refused calls
+```
+
+Four smoke runs in 10 minutes reach the failure limit. It took six before
+GH-53 added a refused call to each run.
+
 Proof: smoke and deployed E2E output in the release notes.
 
 ## Out of scope

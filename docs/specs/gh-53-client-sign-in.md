@@ -332,225 +332,416 @@ The spike writes `docs/research/<date>-passkey-spike.md` with each result.
 It uses a test page and a test extension on the local stack, and a
 development build for the phones.
 
-**GH53-AC1. A passkey in the extension hand-off.** Given a page of our host
-that calls `navigator.credentials.get`, when the test extension opens it
-with `launchWebAuthFlow`, then the record says whether Chrome shows the
-passkey prompt in that window, on macOS. If it does not, the record tests
-the fallback: the options page of the extension calls WebAuthn with our RP
-ID (Chrome 122 or later, host permission for our host), and the server
-allows the origin `chrome-extension://<id>`. The result decides
-GH53-AC31. Proof: manual, recorded, with screenshots.
+```gherkin
+Scenario: GH53-AC1 Check the extension passkey window
+  Given a page on our host calls navigator.credentials.get
+  When the test extension opens it through launchWebAuthFlow on macOS
+  Then the record says whether Chrome shows the passkey prompt in that window
+  And if Chrome shows no prompt, the spike tests WebAuthn on the options page
+  And that test uses our RP ID on Chrome 122 or later
+  And the fallback needs permission for our host and the server must allow chrome-extension://<id>
+  And the result determines GH53-AC31
+```
 
-**GH53-AC2. The software authenticator.** Given our test authenticator,
-when its output goes through a second, independent WebAuthn check (a
-maintained relying-party library in another language, run only in the
-spike), then that check accepts it. So our tests do not prove our code
-against our own error. Proof: spike record.
+Proof: manual, recorded, with screenshots.
 
-**GH53-AC3. Phone origins.** Given a development build with the `passkeys`
-package, the associated domain in developer mode, and a test
-`assetlinks.json`, when a passkey is made on an iPhone and on an Android
-phone, then the record has the exact `origin` of each `clientDataJSON` and
-the COSE algorithm of each key. Proof: manual on real devices. This needs
+```gherkin
+Scenario: GH53-AC2 Verify the software authenticator independently
+  Given the test authenticator produced a response
+  When the spike checks it with a maintained relying-party library in another language
+  Then that independent WebAuthn check accepts it
+```
+
+Proof: spike record.
+
+```gherkin
+Scenario: GH53-AC3 Record native phone origins
+  Given a development build uses the passkeys package
+  And it has the associated domain in developer mode and a test assetlinks.json
+  When the tester creates a passkey on an iPhone and an Android phone
+  Then the record includes each exact clientDataJSON origin and each key's COSE algorithm
+```
+
+Proof: manual on real devices. This needs
 the owner's phones and the Apple team, so the owner can move it to #22.
 
-**GH53-AC4. Real authenticators.** Given the spike server code for
-sections 7.1 and 7.2, when Chrome on macOS with iCloud Keychain, Chrome
-with Google Password Manager, and one more provider if the owner has one
-(a security key, or Windows Hello) register and sign in, then each passes,
-and the record lists the algorithm, the flags, and the counter of each.
+```gherkin
+Scenario: GH53-AC4 Verify real authenticators
+  Given the spike server implements sections 7.1 and 7.2
+  And I have Chrome on macOS with iCloud Keychain and Chrome with Google Password Manager
+  And the provider list includes a security key or Windows Hello if the owner has one
+  When I register and sign in with each provider
+  Then each provider passes and the record lists its algorithm, flags and counter
+```
+
 Proof: manual, recorded.
 
 ### Part B. Passkeys, invites, and recovery (server and web app)
 
-**GH53-AC5. Options for a new passkey.** Given a valid invite, or a web
-session, when the client asks for registration options, then the answer
-has a new random challenge of 32 bytes, `rp.id` equal to the configured RP
-ID, the user handle of the account (a new one for an invite, kept with the
-challenge until the account exists), `pubKeyCredParams` with -7 and -257,
-`attestation: "none"`, `residentKey: "required"`, `userVerification:
-"required"`, and the account's passkeys in `excludeCredentials`. With no
-invite and no session, the call fails and stores nothing. Proof:
-integration.
+```gherkin
+Scenario: GH53-AC5 Issue registration options
+  Given a client has a valid invite or web session
+  When it requests registration options
+  Then the response has a fresh 32-byte random challenge and rp.id equal to the configured RP ID
+  And it includes the account's user handle
+  And for an invite the challenge keeps a new handle until account creation
+  And pubKeyCredParams includes -7 and -257
+  And the options set attestation: "none", residentKey: "required" and userVerification: "required"
+  And excludeCredentials lists the account's passkeys
 
-**GH53-AC6. Registration checks.** Given a registration answer, then the
-server refuses it, and stores no passkey, in each of these cases: `type`
-is not `webauthn.create`; the challenge is unknown, used, or older than 5
-minutes; the origin is not on the list; `crossOrigin` is true; the
-`rpIdHash` is wrong; the UP flag or the UV flag is not set; BS is set
-without BE; the `alg` is not -7 or -257, or does not match the key; the
-attestation format is not `none`; the credential ID is longer than 1023
-bytes or is in use; bytes follow the CBOR item. A correct answer stores
-the passkey. Proof: unit for each case, and one integration test.
+Scenario: GH53-AC5 Require authorization for registration
+  Given the client has neither an invite nor a session
+  When it asks for registration options
+  Then the request fails without storing anything
+```
 
-**GH53-AC7. Sign-in checks.** Given a sign-in answer, then the server
-refuses it in each of these cases: `type` is not `webauthn.get`; a wrong,
-used, or old challenge; an origin that is not on the list; a wrong
-`rpIdHash`; UP or UV not set; BS without BE; BE different from the stored
-value; a credential that is unknown or that belongs to another user
-handle; a signature that does not match the stored key. A refusal counts
-as one failure in the M9 failure limit. Proof: unit for each case, and one
-integration test.
+Proof: integration.
 
-**GH53-AC8. The counter.** Given a passkey with a stored counter above 0,
-when a sign-in has a counter that is not higher, then the server refuses
-it and writes one log line with the passkey row ID. When both are 0, the
-sign-in passes. Proof: unit.
+```gherkin
+Scenario: GH53-AC6 Check the registration ceremony
+  Given a client sends a registration answer
+  When the server validates the ceremony
+  Then it requires type webauthn.create and a known unused challenge at most 5 minutes old
+  And it requires an allowed origin, no true crossOrigin and the correct rpIdHash
+  And UP and UV must be set and BS requires BE
+  And failure of any check rejects registration and stores no passkey
 
-**GH53-AC9. Challenges.** Given a challenge, then the database has only
-its SHA-256, it works one time, and it ends after 5 minutes. A challenge
-for sign-in does not work for registration, and the reverse. Proof:
-integration with a fake clock.
+Scenario: GH53-AC6 Check the registration credential
+  Given the registration ceremony checks pass
+  When the server validates the credential
+  Then alg must be -7 or -257 and match the key
+  And the attestation format must be none
+  And the credential ID must be unused and at most 1023 bytes
+  And no bytes may follow the CBOR item
+  And the server stores a correct passkey and stores nothing on any failure
+```
 
-**GH53-AC10. The origin list.** Given `ATODE_PASSKEY_ORIGINS`, when the
-server starts, then each entry must be the public origin, an
-`android:apk-key-hash:` value with 43 base64url characters, or a
-`chrome-extension://` origin with a 32-letter ID. A bad entry stops the
-server and names the variable. The public origin is always on the list.
+Proof: unit for each case, and one integration test.
+
+```gherkin
+Scenario: GH53-AC7 Validate passkey sign-in
+  Given a client submits a sign-in answer
+  When the server checks it
+  Then it requires type webauthn.get and the correct unused, unexpired challenge
+  And the origin must be allowed and rpIdHash must be correct
+  And UP and UV must be set, BS requires BE and BE must match its stored value
+  And the credential must be known and belong to the user handle
+  And the signature must match the stored key
+  And a failure of any check refuses sign-in and counts once toward the M9 failure limit
+```
+
+Proof: unit for each case, and one integration test.
+
+```gherkin
+Scenario: GH53-AC8 Reject a non-increasing positive counter
+  Given the stored passkey counter is above 0
+  When a sign-in provides an equal or lower counter
+  Then the server refuses sign-in and logs one line with the passkey row ID
+
+Scenario: GH53-AC8 Accept an authenticator without a counter
+  Given the stored counter is 0
+  When a valid sign-in also sends 0
+  Then the sign-in passes
+```
+
 Proof: unit.
 
-**GH53-AC11. Sign-up needs an invite.** Given a person with no account,
-when that person opens `/invite#<code>` and registers a passkey with a
-display name, then the server makes the account and the passkey in one
-transaction, marks the invite used, and signs the person in. A code that
-is unknown, used, or past its time gets "This invite does not work", and
-the server stores nothing. Two requests with one code make one account.
+```gherkin
+Scenario: GH53-AC9 Bind challenges to a single use and purpose
+  Given the server creates a challenge
+  When a client uses it
+  Then the database holds only its SHA-256 and it works once within 5 minutes
+  And registration and sign-in challenges cannot substitute for each other
+```
+
+Proof: integration with a fake clock.
+
+```gherkin
+Scenario: GH53-AC10 Validate passkey origins on startup
+  Given the server reads ATODE_PASSKEY_ORIGINS
+  When the server starts
+  Then it always includes the public origin
+  And it allows android:apk-key-hash: with 43 base64url characters
+  And it allows chrome-extension:// with a 32-letter ID and refuses all other formats
+  And a bad entry stops startup and the error names the variable
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH53-AC11 Accept an invitation once
+  Given a person without an account has a valid invite
+  When they open /invite#<code> and register a passkey with a display name
+  Then the server creates the account and passkey in one transaction
+  And it marks the invite used and signs the person in
+  And two requests using one code create only one account
+
+Scenario: GH53-AC11 Explain a rejected invitation
+  Given the invite code is unknown, used or expired
+  When a person opens the invite
+  Then the page shows "This invite does not work" and the server stores nothing
+```
+
 Proof: integration.
 
-**GH53-AC12. Invites come from the admin site.** Given the admin site
-(#13) and an admin, when the admin makes an invite with a note, then the
-page shows the link one time. The database has only the SHA-256 of the
-code. The list shows the note, the created time, the end time (7 days),
-and the state, and never the code. The admin can cancel an unused invite.
-A cancel of a used or canceled invite gets `409`, changes nothing, and
-writes no log line. Proof: integration on the admin port.
+```gherkin
+Scenario: GH53-AC12 Issue invitations from the admin site
+  Given an admin uses the #13 site
+  When the admin creates an invitation with a note
+  Then the page shows the link once and the database holds only the code's SHA-256
+  And the list shows the note, creation time, end time after 7 days and state without the code
 
-**GH53-AC13. An invite for an existing account.** Given the admin site and
-an account, when the admin makes a recovery invite for that account, then
-the link lets one new passkey be added to that account, and to no other.
+Scenario: GH53-AC12 Cancel only unused invitations
+  Given the admin site lists an invitation
+  When an admin cancels it
+  Then an unused invitation becomes cancelled
+  And a used or cancelled invitation returns 409 without a change or log line
+```
+
+Proof: integration on the admin port.
+
+```gherkin
+Scenario: GH53-AC13 Restrict an admin recovery invite
+  Given the admin site has an existing account
+  When an admin creates a recovery invite for it
+  Then that link permits one new passkey on that account alone
+```
+
 Proof: integration.
 
-**GH53-AC14. Sign in on the web app.** Given the sign-in page of the web
-app, then "Sign in with a passkey" is the first action and "Sign in with
-GitHub" the second. When the person signs in with a passkey, then the
-server sets the M8 session cookie, with the life that #54 gives it. The
-page never holds a token. Proof: integration, and E2E with a virtual
+```gherkin
+Scenario: GH53-AC14 Prefer passkeys on the web
+  Given I open the web sign-in page
+  When I view the options and sign in with a passkey
+  Then "Sign in with a passkey" comes before "Sign in with GitHub"
+  And the server sets the M8 session cookie with the #54 lifetime
+  And the page never holds a token
+```
+
+Proof: integration, and E2E with a virtual
 authenticator of Chrome.
 
-**GH53-AC15. Manage passkeys.** Given a web session, then the account page
-lists each passkey with its label, created date, last used date, and
-"synced" or "this device only". The person can add one, rename one, and
-delete one. The last passkey cannot be deleted when the account has no
-GitHub link. No answer holds a public key or a credential ID. Proof:
-integration, and a unit test of the view.
+```gherkin
+Scenario: GH53-AC15 Manage passkeys without exposing credentials
+  Given I have a web session
+  When I open the account page
+  Then each passkey shows its label, creation date, last use date and "synced" or "this device only"
+  And I can add, rename and delete passkeys
+  And I cannot delete the last passkey without a linked GitHub account
+  And no response includes a public key or credential ID
+```
 
-**GH53-AC16. Link GitHub.** Given a web session from a passkey, when the
-person selects "Add GitHub sign-in" and completes the GitHub flow, then the
-account gets that GitHub user ID. If another account has that ID, nothing
-changes and the page says so. The link does not need the GitHub allowlist:
-the account exists already. Proof: integration with the stub GitHub.
+Proof: integration, and a unit test of the view.
 
-**GH53-AC17. The recovery code.** Given a new account, then the server
-shows one recovery code one time: 20 characters from a 32-character
-alphabet (100 bits), in groups of 5. The database has only a hash. Given
-the code on the recovery page, then the person can register one new
-passkey, the code stops working, and the page shows a new code. A wrong
-code counts in the M9 failure limit. The web app can make a new code,
-which ends the old one. Proof: integration.
+```gherkin
+Scenario: GH53-AC16 Add GitHub to a passkey account
+  Given I have a web session from a passkey
+  When I select "Add GitHub sign-in" and complete the GitHub flow
+  Then the existing account gains that GitHub user ID without needing the GitHub allowlist
+  And if another account has the ID, nothing changes and the page explains why
+```
 
-**GH53-AC18. The well-known files.** Given `ATODE_IOS_APP_IDS` and
-`ATODE_ANDROID_APPS`, then the server answers
-`/.well-known/apple-app-site-association` and
-`/.well-known/assetlinks.json` with status 200, `Content-Type:
-application/json`, no redirect, and the documented content. With an empty
-variable, the route answers 404. On the old host (#31), the two routes do
-not redirect. Proof: integration.
+Proof: integration with the stub GitHub.
+
+```gherkin
+Scenario: GH53-AC17 Show a recovery code once
+  Given the server creates a new account
+  When it issues the recovery code
+  Then it shows 20 characters from a 32-character alphabet in groups of 5, giving 100 bits
+  And it displays the code once and stores only a hash
+
+Scenario: GH53-AC17 Rotate the recovery code
+  Given a person has a recovery code
+  When they use it on the recovery page
+  Then a valid code allows one new passkey and the page replaces the spent code with a new one
+  And a wrong code counts toward the M9 failure limit
+  And generating a new code in the web app also ends the old code
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH53-AC18 Serve app associations directly
+  Given the server reads ATODE_IOS_APP_IDS and ATODE_ANDROID_APPS
+  When a client requests /.well-known/apple-app-site-association or /.well-known/assetlinks.json
+  Then a configured route returns 200 with Content-Type: application/json and the documented content
+  And an empty variable gives 404 on its route
+  And neither route redirects, including on the old host (#31)
+```
+
+Proof: integration.
 
 ### Part C. The browser hand-off (server)
 
-**GH53-AC19. The client registry.** Given the registry, when a redirect
-URI is checked, then these pass: `https://<allowed id>.chromiumapp.org/oauth`
-for the extension kind, and `http://127.0.0.1:49152/callback` and
-`http://[::1]:8080/callback` for the loopback kinds. These fail: another
-extension ID, another path, a trailing slash, `localhost`, no port, port 0
-or 65536, a port with a leading zero, a query, a fragment, user info, and
-a loopback URI for the extension kind. A bad `ATODE_EXTENSION_IDS` entry
-stops the server. Proof: unit.
+```gherkin
+Scenario: GH53-AC19 Validate each redirect against the client registry
+  Given the registry knows the client kind
+  When it checks a redirect URI
+  Then the extension accepts https://<allowed id>.chromiumapp.org/oauth
+  And loopback clients accept http://127.0.0.1:49152/callback and http://[::1]:8080/callback
+  And a different extension ID or path, a trailing slash and localhost fail
+  And an extension client cannot use a loopback URI
+  And missing ports, ports 0 and 65536, leading zeros, queries, fragments and user info fail
 
-**GH53-AC20. Authorize errors.** Given an unknown `client_id` or a
-redirect URI that the registry does not allow, when `/oauth/authorize`
-runs, then it answers 400 with an HTML page and never redirects. Given an
-allowed redirect and a missing `state`, a missing `code_challenge`, a
-method that is not `S256`, or a `response_type` that is not `code`, then
-it redirects with the RFC 6749 error and the `state`, and stores nothing.
+Scenario: GH53-AC19 Reject invalid registry settings
+  Given ATODE_EXTENSION_IDS contains a bad entry
+  When the server starts
+  Then startup fails
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH53-AC20 Reject an unknown redirect target
+  Given the client_id is unknown or the redirect URI is outside the registry
+  When the server handles /oauth/authorize
+  Then it returns an HTML page with status 400 and never redirects
+
+Scenario: GH53-AC20 Return authorization errors to a trusted redirect
+  Given the redirect URI is allowed
+  When state or code_challenge is missing, the method differs from S256 or response_type differs from code
+  Then the server redirects with the RFC 6749 error and state and stores nothing
+```
+
 Proof: integration.
 
-**GH53-AC21. The sign-in page.** Given a valid authorize request, then the
-server stores a pending request, sets the flow cookie, and shows a page
-with: the client kind, the label, the redirect host (`127.0.0.1 port N` or
-the extension ID), "Allow with a passkey" first, "Sign in with GitHub"
-second, and "Deny". The page shows these also when the browser has a web
-session: each client sign-in checks the person again. Proof: integration.
+```gherkin
+Scenario: GH53-AC21 Confirm every client sign-in
+  Given the authorization request is valid, even if the browser has a web session
+  When the server opens the sign-in page
+  Then it stores a pending request and sets the flow cookie
+  And the page shows client kind, label and redirect host as "127.0.0.1 port N" or the extension ID
+  And it offers "Allow with a passkey" first, then "Sign in with GitHub" and "Deny"
+  And each client sign-in checks the person again
+```
 
-**GH53-AC22. Allow with a passkey.** Given the sign-in page, when the
-person completes the passkey prompt, then the server checks it as in
-GH53-AC7, binds the account to the pending request, and redirects to
-`redirect_uri?code=…&state=…&iss=<public origin>`. The passkey prompt is
-the consent: one step. It makes no web session. Proof: integration.
+Proof: integration.
 
-**GH53-AC23. Allow with GitHub.** Given the sign-in page, when the person
-selects GitHub, then the M8 flow runs, and the callback returns to a
-consent page with Allow and Deny. Allow needs the flow cookie, the form
-value, and an `Origin` equal to the public origin. A GitHub user with no
-account who is not on `ATODE_ALLOWED_GITHUB_IDS` gets
-`error=access_denied`, and the server stores nothing. Proof: integration
-with the stub GitHub.
+```gherkin
+Scenario: GH53-AC22 Authorize with one passkey prompt
+  Given a client awaits authorization on the sign-in page
+  When the person completes the passkey prompt
+  Then the server checks GH53-AC7 and binds the account to the pending request
+  And it redirects to redirect_uri?code=…&state=…&iss=<public origin>
+  And the prompt provides consent without another step or a web session
+```
 
-**GH53-AC24. Deny and time.** Given Deny, then the server redirects with
-`error=access_denied`. Given a pending request older than 10 minutes, then
-every step answers 400. Either way the request ends. Proof: integration
-with a fake clock.
+Proof: integration.
 
-**GH53-AC25. The exchange.** Given a code with the right `code_verifier`,
-`redirect_uri`, and `client_id`, when the client posts to `/oauth/token`,
-then it gets a device session (#54) for a client with the label and kind
-of the request, plus the account's display name. The response has
-`Cache-Control: no-store`. A wrong verifier, redirect, or client, or a
-post after 60 seconds, fails with `invalid_grant`, and the code no longer
-works. Proof: integration with a fake clock.
+```gherkin
+Scenario: GH53-AC23 Confirm a GitHub authorization
+  Given a person is on the sign-in page
+  When they select GitHub
+  Then the M8 flow returns to a consent page with Allow and Deny
+  And Allow requires the flow cookie, form value and an Origin equal to the public origin
 
-**GH53-AC26. A code works one time.** Given a code that was exchanged,
-when it is posted again, then the post fails with `invalid_grant`, and the
-server revokes the device that the first exchange made. When that device
-signed in again after it (the same installation ID), the replay of the
-older code revokes nothing. Proof: integration.
+Scenario: GH53-AC23 Refuse an uninvited GitHub account
+  Given a GitHub user has no account and is absent from ATODE_ALLOWED_GITHUB_IDS
+  When they request authorization through GitHub
+  Then the result contains error=access_denied and the server stores nothing
+```
 
-**GH53-AC27. One device, one row.** Given a client with installation ID X,
-when the same installation signs in again, then the server reuses the
-client row and ends its older tokens. Another installation ID, or none,
-makes a new client. The device list shows each with kind, label, created,
-last used, and the sign-in method. Proof: integration.
+Proof: integration with the stub GitHub.
 
-**GH53-AC28. Revoke.** Given a device session, when the client posts it to
-`/oauth/revoke`, then the client and all its tokens end, and the answer is
-200. An unknown token also gets 200. Given "Revoke" in the web app, then
-the next call of that device fails at once. Proof: integration.
+```gherkin
+Scenario: GH53-AC24 End a denied request
+  Given a pending authorization is active
+  When the person selects Deny
+  Then the server redirects with error=access_denied and ends the request
 
-**GH53-AC29. Limits.** Given failed exchanges, failed passkey sign-ins, or
-wrong recovery or invite codes from one address, when they pass the M9
-failure limit, then the next request gets 429 with `Retry-After`. Given 5
-live pending requests from one address, then a sixth authorize gets 429.
-A new authorize of a browser ends the earlier request of that browser. An
-authorize that is not a page load (`Sec-Fetch-Dest` is not `document`)
-gets 400 and makes no request, so another site cannot use up the limit.
+Scenario: GH53-AC24 End an expired request
+  Given a pending request is older than 10 minutes
+  When the client tries any step
+  Then the server returns 400 and ends the request
+```
+
 Proof: integration with a fake clock.
 
-**GH53-AC30. Nothing secret is stored or logged.** Given a full sign-up,
-hand-off, and recovery, then no table holds a token, a code, a verifier, a
-challenge, an invite code, a recovery code, or a cookie key in clear. The
-captured server log holds none of them, and no `state`. No device token is
-in a URL: a test reads every `Location` header and every request line of
-the run. Proof: integration that searches the rows, the log, and the
+```gherkin
+Scenario: GH53-AC25 Issue a device session for an authorization code
+  Given the code has the right code_verifier, redirect_uri and client_id
+  When the client posts it to /oauth/token
+  Then it receives a #54 device session for the requested client label and kind
+  And the response includes the account's display name
+  And the response has Cache-Control: no-store
+
+Scenario: GH53-AC25 Reject an invalid exchange
+  Given the verifier, redirect or client is wrong or more than 60 seconds have passed
+  When a client posts the code to /oauth/token
+  Then it gets invalid_grant and the code stops working
+```
+
+Proof: integration with a fake clock.
+
+```gherkin
+Scenario: GH53-AC26 Reject a repeated exchange
+  Given a client already exchanged a code
+  When it posts that code again
+  Then the exchange fails with invalid_grant
+  And the server revokes the device from the first exchange
+  And a later sign-in with the same installation ID protects that new session from the replay
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH53-AC27 Reuse a device row for the same installation
+  Given a client has installation ID X
+  When the same installation signs in again
+  Then the server reuses the client row and ends its older tokens
+  And a different or missing installation ID creates a new client
+  And the device list shows kind, label, creation, last use and sign-in method
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH53-AC28 Revoke a device through the endpoint
+  Given a client has a device session
+  When it posts the session to /oauth/revoke
+  Then the client and all its tokens end and the response is 200
+  And an unknown token also gets 200
+
+Scenario: GH53-AC28 Revoke from the web app
+  Given a device is active
+  When I choose "Revoke" in the web app
+  Then the device's next call fails immediately
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH53-AC29 Count failed sign-ins and exchanges
+  Given one address exceeds the M9 failure limit
+  And failures include failed exchanges, passkey failures and wrong recovery or invite codes
+  When the next request arrives
+  Then the server returns 429 with Retry-After
+
+Scenario: GH53-AC29 Limit live pending requests
+  Given one address has 5 live pending requests
+  When a sixth authorization would add a request
+  Then it gets 429
+  And a new authorization in the same browser ends that browser's previous request
+
+Scenario: GH53-AC29 Reject non-page authorization requests
+  Given Sec-Fetch-Dest is not document
+  When the server receives an authorize request
+  Then it returns 400 without creating a pending request
+```
+
+Proof: integration with a fake clock.
+
+```gherkin
+Scenario: GH53-AC30 Keep secrets out of storage and logs
+  Given a test covers registration, client authorization and recovery
+  When it inspects the database, logs, every Location header and every request line
+  Then no table stores cleartext tokens, codes, verifiers, challenges or cookie keys
+  And this includes invite and recovery codes
+  And the server log contains none of these values and no state
+  And no URL contains a device token
+```
+
+Proof: integration that searches the rows, the log, and the
 URLs.
 
 ### Part D. The Chrome extension
@@ -559,50 +750,85 @@ Whether you sign in through the browser or paste a token, the extension
 keeps [one library per Chrome profile](m5-extension-sync.md#one-library-per-chrome-profile).
 Signing out keeps the local links.
 
-**GH53-AC31. Sign in.** Given Options with no settings, then "Sign in" is
-the first action and "Use a token instead" the second. "Sign in" makes a
-verifier and a `state`, and starts the hand-off in the way that GH53-AC1
-chose. Given a returned URL with a wrong `state`, a wrong `iss`, or an
-`error`, then the extension saves nothing and shows "Sign-in failed", or
-"Not invited" for `access_denied`. Proof: unit with a fake
-`chrome.identity`.
+```gherkin
+Scenario: GH53-AC31 Start extension sign-in
+  Given Options has no settings
+  When I select "Sign in"
+  Then the page offers "Sign in" first and "Use a token instead" second
+  And the extension makes a verifier and state and starts the flow chosen by GH53-AC1
 
-**GH53-AC32. Signed in.** Given a completed exchange, then the extension
-stores the device session as #54 says, and Options shows "Signed in as
-<name> (Chrome on macOS)" and "Sign out". Sign out calls `/oauth/revoke`
-and clears the settings. The token never shows in a page. Proof: unit.
+Scenario: GH53-AC31 Handle a rejected extension callback
+  Given the returned URL has a wrong state, wrong iss or an error
+  When the extension handles the URL
+  Then it saves nothing and shows "Sign-in failed" or "Not invited" for access_denied
+```
+
+Proof: unit with a fake `chrome.identity`.
+
+```gherkin
+Scenario: GH53-AC32 Display the signed-in extension account
+  Given the extension completed the exchange
+  When I open Options
+  Then the extension stores the #54 device session
+  And Options shows "Signed in as <name> (Chrome on macOS)" and "Sign out"
+  And no page shows a token
+
+Scenario: GH53-AC32 Sign out of the extension
+  Given the extension has a device session
+  When I choose "Sign out"
+  Then the extension calls /oauth/revoke and clears the settings
+```
+
+Proof: unit.
 
 ### Part E. End to end and deployed
 
-**GH53-AC33. Passkey E2E.** Given the local stack, an invite from the
-admin routes, and Chrome with a virtual authenticator (the WebAuthn
-commands of the DevTools protocol), when a new person opens the invite,
-registers a passkey, and later signs in, then the web app shows the
-person's links page, and the device list is empty. Proof: E2E
-(puppeteer-dart), synthetic data.
+```gherkin
+Scenario: GH53-AC33 Sign in through a passkey invite
+  Given the local stack issued an invite through admin routes
+  And Chrome uses a virtual authenticator through the WebAuthn commands of the DevTools protocol
+  When a new person opens the invite, registers a passkey and later signs in
+  Then the web app shows that person's links page and an empty device list
+```
 
-**GH53-AC34. Extension E2E.** Given a fresh extension with a fixed `key`,
-the local stack, and the virtual authenticator, when the person selects
-"Sign in" and allows with a passkey, then the extension saves a page, the
-page syncs, and the web app lists "Chrome on <OS>". Sign out revokes the
-device. The same run with the stub GitHub in place of the passkey also
-passes. The token is in no page DOM and no URL of the run. Proof: E2E. If
-the virtual authenticator does not work in the hand-off window, the
-record says so, and this criterion uses the GitHub path plus the manual
-check of GH53-AC1.
+Proof: E2E (puppeteer-dart), synthetic data.
 
-**GH53-AC35. Token fallback E2E.** Given a fresh extension, when the
-person pastes a token from the web app, then it syncs as today. Proof: the
-M5 E2E, unchanged.
+```gherkin
+Scenario: GH53-AC34 Sync from the signed-in extension
+  Given a fresh extension has a fixed key and the local stack uses a virtual authenticator
+  When I choose "Sign in", allow with a passkey and save a page
+  Then the page syncs and the web app lists "Chrome on <OS>"
+  And sign-out revokes the device and no page DOM or URL contains a token
+  And the same run with the GitHub stub instead of a passkey also passes
+```
 
-**GH53-AC36. Deployed.** Given the deployed server, when `mise run smoke`
-runs, then `/.well-known/oauth-authorization-server` answers with the
-deployed origin as issuer, an authorize request with an unknown
-`client_id` answers 400, and a passkey sign-in with a false answer is
-refused. Given production, when the owner makes an invite, registers a
-passkey on the Mac, signs in from the packed extension, and signs in again
-from a second device with the phone (QR code), then both devices show in
-the list. Proof: smoke output, and a manual record with no token, code, or
+Proof: E2E. If the virtual authenticator does not work in the hand-off
+window, the record says so, and this criterion uses the GitHub path plus the
+manual check of GH53-AC1.
+
+```gherkin
+Scenario: GH53-AC35 Keep token sign-in available
+  Given the extension is freshly installed
+  When I paste a token from the web app
+  Then the extension syncs as before
+```
+
+Proof: the M5 E2E, unchanged.
+
+```gherkin
+Scenario: GH53-AC36 Smoke test the deployed sign-in endpoints
+  Given the server is deployed
+  When I run mise run smoke
+  Then /.well-known/oauth-authorization-server returns the deployed origin as issuer
+  And an authorize request with an unknown client_id returns 400 and a false passkey answer fails
+
+Scenario: GH53-AC36 Verify real devices in production
+  Given the owner created an invite and registered a passkey on the Mac
+  When the owner signs in from the packed extension and on a second device using the phone's QR code
+  Then both devices appear in the list
+```
+
+Proof: smoke output, and a manual record with no token, code, or
 cookie.
 
 ### Part F. Optional: the device flow for terminals
@@ -610,21 +836,39 @@ cookie.
 Only if the owner asks for it. It is for a terminal with no browser, such
 as an SSH session. The loopback hand-off covers every other case.
 
-**GH53-AC37.** Given `POST /oauth/device_authorization` with a loopback
-client kind, then the answer has a `device_code` (32 random bytes), a
-`user_code` (8 characters from a 20-letter alphabet), `verification_uri`
-(`<public origin>/device`), `expires_in` 600, and `interval` 5. The
-database has only hashes. Proof: integration.
+```gherkin
+Scenario: GH53-AC37 Issue a device code
+  Given the client kind supports loopback
+  When it sends POST /oauth/device_authorization
+  Then device_code uses 32 random bytes and user_code uses 8 characters from a 20-letter alphabet
+  And verification_uri is <public origin>/device, expires_in is 600 and interval is 5
+  And the database stores only hashes
+```
 
-**GH53-AC38.** Given the page `/device`, when the person enters the code,
-then the page shows the client kind and "Only continue if you started this
-sign-in on your own computer", and then the sign-in page of GH53-AC21. At
-most 5 wrong codes for each address in 10 minutes. The page never takes
-the code from the URL. Proof: integration.
+Proof: integration.
 
-**GH53-AC39.** Given a poll of `/oauth/token` with the device grant, then
-it answers `authorization_pending`, `slow_down` for a poll that is too
-soon, `access_denied`, `expired_token`, or one device session, one time.
+```gherkin
+Scenario: GH53-AC38 Enter the device code on the page
+  Given a person opens /device
+  When they enter the code
+  Then the page shows the client kind
+  And it says "Only continue if you started this sign-in on your own computer"
+  And the GH53-AC21 sign-in page follows
+  And the server permits at most 5 wrong codes per address in 10 minutes
+  And the page never reads a code from the URL
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH53-AC39 Poll a device grant
+  Given a client has a device grant
+  When it polls /oauth/token
+  Then the result can be authorization_pending, access_denied, expired_token or one device session
+  And an early poll gets slow_down
+  And the server issues that session only once
+```
+
 Proof: integration with a fake clock.
 
 ### Part G. Optional: native Apple and Google sign-in on mobile
@@ -632,63 +876,113 @@ Proof: integration with a fake clock.
 Only if the owner answers yes to open question 2. The app gets an ID token
 from the system kit and posts it one time to `POST /auth/native/sign-in`.
 
-**GH53-AC40. The nonce.** Given `POST /auth/native/nonce`, then the server
-returns 32 random bytes as base64url and stores the SHA-256, for 5
-minutes. Given an ID token, then its `nonce` claim must equal a stored,
-unused nonce, which then ends. A token with no nonce, an unknown nonce, or
-a used nonce is refused. Proof: integration.
+```gherkin
+Scenario: GH53-AC40 Require a fresh native nonce
+  Given a client sends POST /auth/native/nonce
+  When the server issues a nonce
+  Then it returns 32 random bytes as base64url and stores the SHA-256 for 5 minutes
 
-**GH53-AC41. Signature and keys.** Given an ID token, then the server
-accepts only `alg` RS256, reads the key by `kid` from the cached key set
-of the issuer, and checks the signature. It never reads a key or a URL
-from the token header. `none`, `HS256`, and an unknown `kid` are refused.
+Scenario: GH53-AC40 Consume the nonce once
+  Given the server receives an ID token
+  When it checks the nonce claim
+  Then a matching unused nonce ends on use
+  And a missing, unknown or used nonce causes refusal
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH53-AC41 Check the issuer's signing key
+  Given a client presents an ID token
+  When the server checks its signature
+  Then it accepts only alg RS256 and selects kid from the issuer's cached key set
+  And it never reads a key or URL from the token header
+  And none, HS256 and an unknown kid fail
+```
+
 Proof: unit with test keys.
 
-**GH53-AC42. The key cache.** Given the key URLs
-`https://appleid.apple.com/auth/keys` and
-`https://www.googleapis.com/oauth2/v3/certs`, then the server caches each
-set for the `max-age` of the answer, at least 5 minutes and at most 24
-hours. An unknown `kid` makes one new fetch, at most one for each minute
-and issuer. When the fetch fails, cached keys still work. A fetch has a
-10-second limit and a 64 KiB limit, and follows no redirect. Proof:
-integration with a stub key server and a fake clock.
+```gherkin
+Scenario: GH53-AC42 Cache issuer keys within limits
+  Given Apple publishes keys at https://appleid.apple.com/auth/keys
+  And Google publishes keys at https://www.googleapis.com/oauth2/v3/certs
+  When the server refreshes a key set
+  Then it caches the response for max-age bounded by 5 minutes and 24 hours
+  And an unknown kid triggers one new fetch at most once per minute per issuer
+  And cached keys still work after a failed fetch
+  And each fetch has a 10-second limit, a 64 KiB limit and follows no redirect
+```
 
-**GH53-AC43. Claims.** Given a signed token, then the server refuses it
-unless: `iss` is `https://appleid.apple.com`, or for Google
-`accounts.google.com` or `https://accounts.google.com`; `aud` is on
-`ATODE_APPLE_AUDIENCES` (the bundle ID) or `ATODE_GOOGLE_AUDIENCES` (the
-Web client ID); and `exp` is in the future, with 60 seconds of leeway.
+Proof: integration with a stub key server and a fake clock.
+
+```gherkin
+Scenario: GH53-AC43 Validate the native identity claims
+  Given the server has a signed token
+  When it checks the claims
+  Then Apple requires iss https://appleid.apple.com
+  And Google requires iss accounts.google.com or https://accounts.google.com
+  And aud must match a bundle ID in ATODE_APPLE_AUDIENCES or a web client ID in ATODE_GOOGLE_AUDIENCES
+  And exp must be in the future with 60 seconds of leeway
+  And any failed check rejects the token
+```
+
 Proof: unit for each claim.
 
-**GH53-AC44. Identity and the Apple relay.** Given a valid token, then the
-server finds the account by (`provider`, `sub`) only. It never matches on
-an email address. With no such identity, the request needs a valid invite,
-which then binds the identity to a new account, or a web-made link code,
-which binds it to an existing one. With neither, the answer is "not
-invited" and nothing is stored. The server keeps the email only to show
-it, and marks an Apple relay address (`is_private_email`, as a string or a
-Boolean). Proof: integration.
+```gherkin
+Scenario: GH53-AC44 Identify an account by provider and subject
+  Given the client has a valid token
+  When the server looks up the identity
+  Then it matches only (provider, sub) and never email
+  And email is for display only
+  And the server recognizes Apple relay is_private_email as a string or Boolean
 
-**GH53-AC45. Result.** Given a bound identity, then the answer is one
-device session (#54), and the device list shows "Apple" or "Google" as the
-method. Proof: integration.
+Scenario: GH53-AC44 Bind a new identity only with permission
+  Given no identity matches the valid token
+  When the server checks the supplied invitation or link code
+  Then a valid invite binds the identity to a new account
+  And a link code from the web app binds it to an existing account
+  And without either it returns "not invited" and stores nothing
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH53-AC45 Report a native sign-in
+  Given the identity belongs to an account
+  When the user signs in
+  Then the response contains one #54 device session
+  And the device list shows "Apple" or "Google" as the method
+```
+
+Proof: integration.
 
 ### Part H. Optional: a password
 
 Only if the owner chooses option (b) of open question 1.
 
-**GH53-AC46.** Given a web session, when the person sets a username and a
-password, then the server refuses a password under 15 characters, over
-128, or on the blocklist file, and gives the reason. It stores an Argon2id
-hash (m=19456, t=2, p=1, 16 random bytes of salt) in PHC format. Proof:
-unit and integration.
+```gherkin
+Scenario: GH53-AC46 Validate and hash a new password
+  Given a person has a web session
+  When they set a username and password
+  Then it explains and rejects passwords under 15 characters, over 128 or on the blocklist
+  And it stores an Argon2id hash in PHC format for an accepted password
+  And the parameters are m=19456, t=2, p=1 with 16 random bytes of salt
+```
 
-**GH53-AC47.** Given a username and password on the sign-in page, then a
-correct pair signs in, and a wrong pair gets one generic error. After 10
-failures in a row for one account, password sign-in for that account stops
-for 15 minutes; passkeys still work. Each failure also counts in the M9
-limit. At most 2 hashes run at one time; more requests get 429. Proof:
-integration with a fake clock.
+Proof: unit and integration.
+
+```gherkin
+Scenario: GH53-AC47 Authenticate a password with bounded work
+  Given the sign-in page accepts a username and password
+  When the person submits them
+  Then a correct pair signs in and a wrong pair gives one generic error
+  And each failure counts toward M9
+  And 10 consecutive failures pause password sign-in for that account for 15 minutes
+  And passkeys still work
+  And at most 2 hashes run concurrently and additional requests get 429
+```
+
+Proof: integration with a fake clock.
 
 ## End outputs
 

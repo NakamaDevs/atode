@@ -1,0 +1,23 @@
+{
+  "indentation": ["on", {
+    "Feature": 0,
+    "Scenario": 2,
+    "Step": 4,
+    "given": 4,
+    "when": 4,
+    "then": 4,
+    "and": 4,
+    "but": 4
+  }],
+  "keywords-in-logical-order": "on",
+  "only-one-when": "on",
+  "use-and": "on",
+  "no-dupe-feature-names": "on",
+  "no-dupe-scenario-names": "on",
+  "no-empty-file": "on",
+  "no-files-without-scenarios": "on",
+  "no-multiple-empty-lines": "on",
+  "no-trailing-spaces": "on",
+  "no-unnamed-features": "on",
+  "no-unnamed-scenarios": "on"
+}

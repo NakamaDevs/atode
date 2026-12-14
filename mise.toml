@@ -200,13 +200,21 @@ run = ["mise run dart:get", "mise run dart:format", "mise run dart:analyze", "mi
 description = "Run ShellCheck on every shell script in the repository"
 run = "scripts/lint-shell.sh"
 
+[tasks."lint:gherkin"]
+description = "Check acceptance criteria in the Markdown specs"
+run = "python scripts/lint_gherkin.py"
+
+[tasks."gherkin:export"]
+description = "Check the specs and write Cucumber features to build/gherkin/"
+run = "python scripts/lint_gherkin.py --export"
+
 [tasks."verify:quick"]
 description = "Run the fast organization gates"
 run = ["mise run governance:test", "mise run security:secrets:staged"]
 
 [tasks.verify]
 description = "Run organization gates; append repository-specific tests"
-run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run scripts:test", "mise run release:check", "mise run server:db:up", "mise run dart"]
+run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run lint:gherkin", "mise run scripts:test", "mise run release:check", "mise run server:db:up", "mise run dart"]
 
 [tasks.dev]
 description = "Start the local development stack with Aspire: Postgres, the web and admin builds, a stub GitHub, the server on 8190 and 8191, and the dashboard (#35, #48; needs Docker)"

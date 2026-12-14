@@ -37,17 +37,32 @@ with Serverpod's default 8090 to 8093. It has two databases: `atode` for
 development and `atode_test` for tests. The passwords are for this local
 container only.
 
-**M4-AC1.** Given Docker (OrbStack on macOS), when we run
-`mise run server:db:up`, then a Postgres container named `atode-postgres`
-listens on `127.0.0.1:54390` with the `atode` and `atode_test` databases, and
-the task returns only when Postgres accepts connections. A second run with the
-container up changes nothing and succeeds. `mise run server:db:down` stops and
-removes the container. The scripts pass ShellCheck. Proof: the scripts, `mise
-run lint:shell`, and the `verify` output.
+```gherkin
+Scenario: M4-AC1 Start the test database once
+  Given Docker is available, using OrbStack on macOS
+  When I run mise run server:db:up
+  Then atode-postgres listens on 127.0.0.1:54390 with the atode and atode_test databases
+  And the task waits until Postgres accepts connections
+  And a second run succeeds without changes
 
-**M4-AC2.** Given `mise run verify`, when it runs, then it starts the
-container first and runs the server tests against the real `atode_test`
-database. Proof: the `verify` output.
+Scenario: M4-AC1 Remove the test container
+  Given atode-postgres is running
+  When I run mise run server:db:down
+  Then the task stops and removes the container
+  And the database scripts pass ShellCheck
+```
+
+Proof: the scripts, `mise run lint:shell`, and the `verify` output.
+
+```gherkin
+Scenario: M4-AC2 Run server tests against Postgres
+  Given the repository has server tests
+  When I run mise run verify
+  Then it starts the container before the tests
+  And the tests use the real atode_test database
+```
+
+Proof: the `verify` output.
 
 ## The `link` table
 
@@ -55,9 +70,14 @@ The `link` table has the `Link` fields from `atode_core`: url, normalized url,
 title, savedAt, tags, favorite, readAt, archivedAt, and source. It also has
 the Serverpod `id`, which is the server's change sequence for `list`.
 
-**M4-AC3.** Given the applied migrations, when we read the indexes of the
-`link` table, then the only unique index besides the primary key is on
-`normalizedUrl`. Proof: test.
+```gherkin
+Scenario: M4-AC3 Ensure unique normalized URLs
+  Given the database migrations have run
+  When I inspect the indexes of the link table
+  Then normalizedUrl has the only unique index besides the primary key
+```
+
+Proof: test.
 
 ## `save`
 
@@ -65,28 +85,66 @@ the Serverpod `id`, which is the server's change sequence for `list`.
 one result for each link, in the order of the request. A result has the stored
 link and `created`, like `SaveResult` in `atode_sync`.
 
-**M4-AC4.** Given an empty table, when we save a link, then the result says it
-was created and holds that link, field for field. `list` returns it. Proof:
-test.
+```gherkin
+Scenario: M4-AC4 Store a link without changing it
+  Given the table is empty
+  When I save a link
+  Then the result reports creation and contains the link field for field
+  And list returns that link
+```
 
-**M4-AC5.** Given a stored link, when we save a link with the same normalized
-url (a different url, title, time, tags, or read state), then the result says
-it was not created and holds the stored link. The table still has one row for
-that key, and the row is unchanged. Proof: test.
-
-**M4-AC6.** Given one `save` call with two links that have the same normalized
-url, when it runs, then the first result says created and the second says not
-created, and both hold the first link. An empty list gives an empty result.
 Proof: test.
 
-**M4-AC7.** Given a `save` call with more than 100 links, or with a link that
-`atode_core` rejects (a url that is not absolute http or https, or an unknown
-source), when it runs, then it throws `InvalidSaveRequest` with a message,
-and it stores none of the links in that call. Proof: test.
+```gherkin
+Scenario: M4-AC5 Preserve an existing row
+  Given a link is stored
+  When I save its normalized URL with a different URL, title, time, tags or read state
+  Then the result reports no creation and holds the stored link
+  And the table keeps one unchanged row for that key
+```
 
-**M4-AC8.** Given an empty table, when two `save` calls of the same normalized
-url overlap, then exactly one result says created, and the table has one row.
-Overlapping saves of different links store all of them. Proof: test.
+Proof: test.
+
+```gherkin
+Scenario: M4-AC6 Keep the first link in a batch
+  Given two links have the same normalized URL
+  When I send both in one save call
+  Then only the first result reports creation
+  And both results hold the first link
+
+Scenario: M4-AC6 Accept an empty save
+  Given the link list is empty
+  When I call save
+  Then the result is empty
+```
+
+Proof: test.
+
+```gherkin
+Scenario: M4-AC7 Reject the entire invalid batch
+  Given a batch exceeds 100 links or contains a link that atode_core rejects
+  And invalid links include URLs outside absolute http or https and unknown sources
+  When I call save
+  Then it throws InvalidSaveRequest with a message
+  And the call stores no links
+```
+
+Proof: test.
+
+```gherkin
+Scenario: M4-AC8 Serialize concurrent saves
+  Given the table is empty
+  When two save calls for the same normalized URL overlap
+  Then exactly one result reports creation
+  And the table has one row
+
+Scenario: M4-AC8 Keep concurrent saves of different links
+  Given the table is empty
+  When save calls for different links overlap
+  Then the table holds all the links
+```
+
+Proof: test.
 
 ## `list`
 
@@ -96,20 +154,40 @@ the last link in the page. `save` takes a transaction-level advisory lock
 before it inserts, so ids commit in order, and a cursor never skips a link
 that commits later.
 
-**M4-AC9.** Given stored links, when we call `list` with no cursor and a
-limit, then we get at most `limit` links, oldest first, the cursor of the last
-one, and `hasMore`, which says whether more links follow. Archived links are
-included, because a client needs them to sync. Proof: test.
+```gherkin
+Scenario: M4-AC9 Return the first page
+  Given the table includes archived and unarchived links
+  When I call list with a limit and no cursor
+  Then I get at most limit links, oldest first, including archived links
+  And the cursor points to the last returned link
+  And hasMore indicates whether more links follow
+```
 
-**M4-AC10.** Given a cursor from an earlier `list`, when we call `list` with
-it, then we get only the links stored after that page. With nothing new, we
-get no links, the same cursor, and `hasMore` false. Proof: test.
+Proof: test.
 
-**M4-AC11.** Given a limit below 1 or above 500, or a cursor that `list` did
-not make, when we call `list`, then it throws `InvalidListRequest`. A cursor
-that is well formed but points past the last id the table has given out (a
-forged cursor, or one from a database that was reset) is also refused, so a
-client does not take it for "nothing new". Proof: test.
+```gherkin
+Scenario: M4-AC10 Continue from a cursor
+  Given a previous list returned a cursor
+  When I call list with that cursor
+  Then I get only links stored after that page
+  And with no new links I get an empty list, the same cursor and hasMore false
+```
+
+Proof: test.
+
+```gherkin
+Scenario: M4-AC11 Reject invalid limits and cursors
+  Given the limit is below 1 or above 500, or the cursor did not come from list
+  When I call list
+  Then it throws InvalidListRequest
+
+Scenario: M4-AC11 Reject a cursor beyond the last issued ID
+  Given a cursor is well formed but exceeds the last issued ID, as after a database reset
+  When I call list with that cursor
+  Then it throws InvalidListRequest instead of reporting "nothing new"
+```
+
+Proof: test.
 
 ## API token
 
@@ -118,17 +196,33 @@ whole API. The server reads it from the `atodeApiToken` password, which comes
 from `config/passwords.yaml` or from the `SERVERPOD_PASSWORD_atodeApiToken`
 environment variable. The client sends it as a bearer token.
 
-**M4-AC12.** Given a server with a token, when a client calls `save` or `list`
-with no token or with a wrong token, then the call fails as unauthenticated
-and stores nothing. With the right token, the call works. The server compares
-tokens in constant time. Proof: test over HTTP with the generated client.
+```gherkin
+Scenario: M4-AC12 Authenticate save and list calls
+  Given the server has a token
+  When a client calls save or list
+  Then the server compares tokens in constant time
+  And a missing or wrong token fails as unauthenticated and stores nothing
+  And the correct token permits the call
+```
 
-**M4-AC13.** Given a token shorter than 32 characters, or no token, when the
-server starts, then it refuses to start and says why. The repository is
-public, so `config/passwords.yaml` holds a token for the test run mode only,
-and the server refuses that token in every other run mode. The development
-run mode has no committed token: set `SERVERPOD_PASSWORD_atodeApiToken`, for
-example to the output of `openssl rand -hex 32`. Proof: test.
+Proof: test over HTTP with the generated client.
+
+```gherkin
+Scenario: M4-AC13 Reject missing or short tokens
+  Given the server token is missing or shorter than 32 characters
+  When the server starts
+  Then it refuses to start and explains why
+
+Scenario: M4-AC13 Restrict the committed token to tests
+  Given config/passwords.yaml contains a token for test mode only
+  When the server starts in any other mode with that token
+  Then it refuses to start
+```
+
+Development has no committed token. Set `SERVERPOD_PASSWORD_atodeApiToken`
+to a value such as the output of `openssl rand -hex 32`.
+
+Proof: test.
 
 > Since M8 ([#11](https://github.com/NakamaDevs/atode/issues/11)), this token
 > is optional. When it is set, it becomes the token of the owner's "Migrated
@@ -140,18 +234,27 @@ bind address setting). This is why no committed token may work outside tests.
 
 ## Contracts from `atode_sync`
 
-**M4-AC14.** Given `PostgresLinkStore`, the server's `LinkStore` on the `link`
-table, when the M2 `linkStoreContract` suite runs against `atode_test`, then
-every test passes (M2-AC1 to M2-AC10 and M2-AC13). `save` and `list` use this
-store. Proof: test.
+```gherkin
+Scenario: M4-AC14 Pass the shared store contract on Postgres
+  Given save and list use PostgresLinkStore, the server's LinkStore on the link table
+  When the M2 linkStoreContract suite runs against atode_test
+  Then all tests for M2-AC1 to M2-AC10 and M2-AC13 pass
+```
 
-**M4-AC15.** Given `ServerpodSyncBackend` in `atode_client` and a running
-server, when we `push` links and then `pullAll`, then we get every pushed link
-once, and the last cursor. A second `pullAll` from that cursor returns no
-links. `push` sends at most 100 links, and at most 256 KiB of encoded links,
-in each `save` call (the server refuses a request over 512 KiB). Proof: test over
-HTTP against the real server, and a unit test of the batching that runs on the
-VM and in Chrome.
+Proof: test.
+
+```gherkin
+Scenario: M4-AC15 Sync pages through Serverpod
+  Given ServerpodSyncBackend in atode_client connects to a running server
+  When I push links and call pullAll
+  Then each save carries at most 100 links and at most 256 KiB of encoded links
+  And the server rejects requests over 512 KiB
+  And I receive each pushed link once and the last cursor
+  And another pullAll from that cursor returns no links
+```
+
+Proof: test over HTTP against the real server, and a unit test of the
+batching that runs on the VM and in Chrome.
 
 `atode_sync_testing` has no shared `SyncBackend` suite yet. M4-AC15 covers the
 server backend on its own. A shared suite is a change to

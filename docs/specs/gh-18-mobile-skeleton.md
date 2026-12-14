@@ -68,35 +68,71 @@ Release: `mobile-v0.1.0`, an Android APK. Milestone: Mobile app v1.
 
 ## Criteria added by this spec
 
-**GH18-AC1.** Given the release APK on the emulator and the app not
-running, when `adb` sends `ACTION_SEND` with a synthetic URL, then the app
-shows "Saved" and one list row for that URL. Proof: `mise run mobile:e2e`.
+```gherkin
+Scenario: GH18-AC1 Save a shared URL on cold start
+  Given the emulator has the release APK and the app is stopped
+  When adb sends ACTION_SEND with a synthetic URL
+  Then the app shows "Saved" and one row for that URL
+```
 
-**GH18-AC2.** Given the app is running after GH18-AC1, when `adb` sends a
-second `ACTION_SEND` with another URL, then it arrives through
-`onNewIntent`, and the app shows "Saved" and two rows. A rotation leaves
-"Saved" and two rows. After Back, a start from the recent apps (an intent
-with `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`) saves nothing: two rows, and no
-share result on the status line. Proof: `mise run mobile:e2e`.
+Proof: `mise run mobile:e2e`.
 
-**GH18-AC3.** Given Chrome shows a synthetic page and the emulator has no
-network, when the agent shares the page to Atode from the Chrome share
-sheet, then the app shows "Saved" and the link is in the list. Proof:
-`mise run mobile:e2e`, with screenshots.
+```gherkin
+Scenario: GH18-AC2 Save a second share in the running app
+  Given the app is running after GH18-AC1
+  When adb sends a second ACTION_SEND with another URL
+  Then the share arrives through onNewIntent
+  And the app shows "Saved" and two rows
+  And rotation preserves the status and both rows
 
-**GH18-AC4.** Given a new link, when the app saves it, then the stored
-`SyncState` has its normalized URL in `pending`. Proof: test.
+Scenario: GH18-AC2 Reopen from recent apps without replaying a share
+  Given I pressed Back after the second share
+  When I reopen the app with FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY
+  Then the app saves nothing and keeps two rows
+  And the status line has no share result
+```
 
-**GH18-AC5.** Given `mise run mobile:check`, then it resolves from
-`apps/mobile/pubspec.lock`, runs `flutter analyze --fatal-infos`, the
-format check, `flutter test`, and fails when the committed Pigeon output
-differs from a fresh generation. Proof: task output, and a test that edits
+Proof: `mise run mobile:e2e`.
+
+```gherkin
+Scenario: GH18-AC3 Share a page without network access
+  Given Chrome shows a synthetic page on an offline emulator
+  When the agent shares the page to Atode through the Chrome share sheet
+  Then the app shows "Saved" and lists the link
+```
+
+Proof: `mise run mobile:e2e`, with screenshots.
+
+```gherkin
+Scenario: GH18-AC4 Queue a new link
+  Given the URL is new
+  When the app saves it
+  Then the stored SyncState includes its normalized URL in pending
+```
+
+Proof: test.
+
+```gherkin
+Scenario: GH18-AC5 Verify the mobile build inputs
+  Given the mobile app has a committed lockfile and Pigeon output
+  When I run mise run mobile:check
+  Then it resolves from apps/mobile/pubspec.lock
+  And it runs flutter analyze --fatal-infos, the format check and flutter test
+  And it fails if fresh Pigeon output differs from the committed files
+```
+
+Proof: task output, and a test that edits
 a generated file.
 
-**GH18-AC6.** Given the release workflow with `component=mobile`, then it
-runs the mobile check, builds the release APK on Linux, and publishes
-`atode-mobile-<version>.apk` and `SHA256SUMS` with the evidence. Proof: the
-release run.
+```gherkin
+Scenario: GH18-AC6 Publish the Android build
+  Given the release workflow has component=mobile
+  When the workflow runs
+  Then it runs the mobile check and builds the release APK on Linux
+  And it publishes atode-mobile-<version>.apk and SHA256SUMS with the evidence
+```
+
+Proof: the release run.
 
 ## Known limits
 

@@ -124,138 +124,254 @@ not start.
 
 ## Acceptance criteria
 
-**GH55-AC1. Set an address.** Given a web session and email on, when the
-page posts a valid address to `/auth/email/set`, then the answer is 200,
-`email_verification` has one row for the account with the hash of a new
-code, and the sender gets one message to that address with a link
-`<origin>/verify-email#<code>`. The address of the account does not change.
+```gherkin
+Scenario: GH55-AC1 Request address verification
+  Given I have a web session and email is on
+  When the page posts a valid address to /auth/email/set
+  Then the response is 200 and email_verification has one row for my account with a new code's hash
+  And the sender gets one message to that address with <origin>/verify-email#<code>
+  And the account's current address stays unchanged
+```
 
-**GH55-AC2. A bad address.** Given a web session, when the address has no
-`@`, has a blank or a control character, has no dot in its domain, or is
-longer than 254 characters, then the answer is 400 `bad_email`, and nothing
-is stored or sent.
+```gherkin
+Scenario: GH55-AC2 Reject a malformed address
+  Given I have a web session
+  When I submit an address with any of these defects
+    | Defect                       |
+    | Missing @                    |
+    | A blank or control character |
+    | No dot in the domain         |
+    | More than 254 characters     |
+  Then the response is 400 bad_email and the server stores and sends nothing
+```
 
-**GH55-AC3. Verify.** Given a row of GH55-AC1, when a page with the web
-session of the same account posts its code to `/auth/email/verify` before
-60 minutes pass, then the account has the address in lower case and
-`emailVerifiedAt`, and the row is gone. A second post of the code, an
-unknown code, a late code, and a code of another account get 403
-`email_invalid` and change nothing. Each such failure counts in the M9
-failure limit. With no session the answer is 401, and the code still
-works. So a person who only opens a link in a message cannot give the
-address to the account of another person.
+```gherkin
+Scenario: GH55-AC3 Verify an address on the same account
+  Given GH55-AC1 created a row and the browser has a session for the same account
+  When the page posts its code to /auth/email/verify before 60 minutes pass
+  Then the account gets the lowercase address and emailVerifiedAt
+  And the server deletes the row
 
-**GH55-AC4. One address, one account.** Given an account with a verified
-address, when a second account verifies the same address, then the answer
-is 403 `email_invalid` and the second account gets no address. Two
-accounts that verify one address at the same time get one 200 and one 403.
+Scenario: GH55-AC3 Refuse invalid verification codes
+  Given a signed-in account submits a used, unknown, late or other account's code
+  When the server validates it
+  Then it returns 403 email_invalid without changes
+  And each failure counts toward the M9 failure limit
 
-**GH55-AC5. Remove.** Given a web session, when the page posts to
-`/auth/email/remove`, then the account has no address and no address that
-waits. A recovery request for the old address then sends nothing, and an
-unused recovery link of the account gets 403 `invite_invalid`. A new
-verified address ends the unused links too.
+Scenario: GH55-AC3 Require a session to verify an address
+  Given a browser has no session
+  When it submits an otherwise valid code
+  Then the server returns 401 and the code still works
+```
 
-**GH55-AC6. Status.** Given a web session, then `/auth/email/status`
-answers `{"available": bool, "email": string or null, "pending": string or
-null}`. With no session, each of `status`, `set`, `remove`, and `verify`
-answers 401.
+```gherkin
+Scenario: GH55-AC4 Reserve a verified address for one account
+  Given one account has a verified address
+  When another account tries to verify the same address
+  Then the server returns 403 email_invalid and the second account receives no address
 
-**GH55-AC7. Ask for a link.** Given an account with a verified address and
-at least one free slot in each limit, when anyone posts the address to
-`/auth/email/recover`, in any letter case, then the sender gets one message
-to that address with a link `<origin>/recover-email#<code>`, and an invite
-exists for the account with the hash of the code and a life of 20 minutes.
+Scenario: GH55-AC4 Resolve concurrent verification
+  Given two accounts have verification codes for one address
+  When they verify the address at the same time
+  Then one gets 200 and the other gets 403
+```
 
-**GH55-AC8. The same answer.** The answer of `/auth/email/recover` is 200
-`{"ok":true}` for an address of an account, for an address of no account,
-for an address that only waits for its check, for a text that is not an
-address, and for an account that is at its limit. The server sends the
-message after it answered, so the time of the answer does not show if the
-address has an account.
+```gherkin
+Scenario: GH55-AC5 Remove a recovery address
+  Given I have a web session
+  When the page posts to /auth/email/remove
+  Then the account has neither a verified nor a pending address
+  And recovery requests for the old address send nothing
+  And an unused recovery link gets 403 invite_invalid
+  And verifying a new address also ends unused links
+```
 
-**GH55-AC9. The link works one time.** Given the link of GH55-AC7, when the
-person registers a passkey with its code, then the account has one more
-passkey, the browser gets the web session cookie, and the invite is used.
-A second registration with the code gets 403 `invite_invalid`. A code older
-than 20 minutes gets 403 `invite_invalid`.
+```gherkin
+Scenario: GH55-AC6 Report email status
+  Given I have a web session
+  When the page calls /auth/email/status
+  Then the response is {"available": bool, "email": string or null, "pending": string or null}
 
-**GH55-AC10. The newest link.** Given two recovery requests for one
-account, then the code of the first link gets 403 `invite_invalid`. Requests
-at the same time leave one link that works.
+Scenario: GH55-AC6 Require a web session for account email changes
+  Given the browser has no session
+  When it calls status, set, remove or verify
+  Then each call returns 401
+```
 
-**GH55-AC11. The limit of an account.** Given 3 messages for one account in
-the last hour, when a fourth is due, then the sender gets nothing and no
-invite or address check is made. For `set` the answer is 429
-`too_many_emails`. For `recover` the answer is as in GH55-AC8.
+```gherkin
+Scenario: GH55-AC7 Issue a recovery link
+  Given an account has a verified address and space under every limit
+  When anyone posts the address in any letter case to /auth/email/recover
+  Then the sender gets one message to that address with <origin>/recover-email#<code>
+  And the account gets an invite with the code hash and a 20-minute lifetime
+```
 
-**GH55-AC12. The limit of an IP.** Given 5 recovery requests from one IP in
-the last hour, then the sixth gets 429 with `Retry-After`, for every
-address.
+```gherkin
+Scenario: GH55-AC8 Keep recovery responses uniform
+  Given the address is verified, unknown, pending, invalid or belongs to an account at its limit
+  When the client calls /auth/email/recover
+  Then the server always returns 200 {"ok":true}
+  And it sends any message only after responding so response time does not reveal account existence
+```
 
-**GH55-AC13. The limit of the server.** Given `ATODE_EMAIL_DAILY_MAX`
-messages in the last 24 hours, when one more is due, then the sender gets
-nothing and the log gets one warning line with no address. Address checks
-can use half of the limit at most. So `set` at this limit answers 429
-`too_many_emails`, and that answer does not depend on recovery requests.
+```gherkin
+Scenario: GH55-AC9 Add one passkey per recovery link
+  Given I have a GH55-AC7 link
+  When I register a passkey with its code
+  Then my account has one more passkey and the browser gets the web session cookie
+  And the server marks the invite used
+  And another registration with that code gets 403 invite_invalid
 
-**GH55-AC14. Email off.** Given none of the three sender values, then
-`status` answers `available: false`, and `set`, `verify`, and `recover`
-answer 503 `email_off`. Given only some of the values, or
-`ATODE_EMAIL_API_URL` in the production run mode, the server does not
-start, and the error names the variable and no value.
+Scenario: GH55-AC9 Reject an expired recovery link
+  Given the recovery code is older than 20 minutes
+  When I try to register a passkey
+  Then the server returns 403 invite_invalid
+```
 
-**GH55-AC15. The call to Cloudflare.** Given a message, then the sender
-posts JSON to `/accounts/<id>/email/sending/send` with
-`Authorization: Bearer <token>`, and a body with `from.address`,
-`from.name` "Atode", `to`, `subject`, `text`, and `html`. An answer that is
-not 200 with `success: true`, and a call longer than 10 seconds, give one
-warning line with the status and the Cloudflare error codes only.
+```gherkin
+Scenario: GH55-AC10 Keep only the latest recovery link
+  Given two recovery requests target one account
+  When the server processes both
+  Then the first link's code gets 403 invite_invalid
+  And even simultaneous requests leave only one working link
+```
 
-**GH55-AC16. Nothing in a log.** No log line, warning, error text, or trace
-span of the server holds an email address, a code, or a link. A test reads
-every line that the server wrote during the flows above.
+```gherkin
+Scenario: GH55-AC11 Limit messages per account
+  Given an account received 3 messages within the last hour
+  When a fourth message is due
+  Then the server sends nothing and creates no invite or address check
+  And set returns 429 too_many_emails and recover replies as in GH55-AC8
+```
 
-**GH55-AC17. The web app: the account page.** Given a signed-in person and
-email on, then the account page shows "Recovery email" with the address, or
-"No address", and the address that waits with "Open the link in the
-message". "Save" calls `set`, and "Remove" calls `remove`. With email off,
-the section says that this server sends no email.
+```gherkin
+Scenario: GH55-AC12 Limit requests per IP
+  Given one IP made 5 recovery requests in the last hour
+  When it submits a sixth request for any address
+  Then the response is 429 with Retry-After
+```
 
-**GH55-AC18. The web app: ask for a link.** Given `/recover`, when the
-person enters an address and selects "Send link", then the page shows the
-text of step 3 above for every address. A 429 shows "Too many tries. Wait
-an hour, then try again."
+```gherkin
+Scenario: GH55-AC13 Limit messages across the server
+  Given the server sent ATODE_EMAIL_DAILY_MAX messages in the last 24 hours
+  When another message is due
+  Then the sender receives nothing and the log has one warning line without an address
 
-**GH55-AC19. The web app: the two link pages.** Given `/verify-email#<code>`
-then the page takes the code out of the address, posts it, and shows "Your
-recovery email is set." or "This link does not work. Set the address again
-on the account page." With no session it shows "Sign in, then open the link
-in the message again." Given `/recover-email#<code>`, then the page takes
-the code out of the address and shows "Make a new passkey". After the
-passkey, the page is `/` with the notice of step 4 and the two lists. A
-used or late code shows "This link does not work. Ask for a new one."
+Scenario: GH55-AC13 Reserve capacity for recovery
+  Given address checks have used half the daily limit
+  When the client asks for another address check
+  Then set returns 429 too_many_emails regardless of recovery requests
+```
 
-**GH55-AC20. Cleanup.** The daily cleanup deletes `email_send` rows older
-than one day and `email_verification` rows past their end.
+```gherkin
+Scenario: GH55-AC14 Disable email when no sender is configured
+  Given all three sender settings are absent
+  When the client calls the email routes
+  Then status returns available: false
+  And set, verify and recover return 503 email_off
 
-**GH55-AC21. End to end, local.** Given the server with a stub of the
-Cloudflare API, Chrome with a virtual authenticator, and a synthetic
-account, then one run does: set the address, read the check link from the
-stub, verify, sign out, ask for a link, open it, make a passkey, see the
-device list, open the link again and see that it does not work.
+Scenario: GH55-AC14 Reject an incomplete or unsafe sender configuration
+  Given only some sender settings are present or production has ATODE_EMAIL_API_URL set
+  When the server starts
+  Then it stops with an error naming the variable without its value
+```
 
-**GH55-AC22. Deployed.** Given the deployed server with the owner's
-Cloudflare values, when a synthetic account asks for recovery to a test
-inbox, then a real message arrives, its headers show SPF, DKIM, and DMARC
-pass, the link works one time, and a second use fails. `mise run smoke`
-checks that `/auth/email/recover` answers 200 `{"ok":true}` for an address
-at `example.invalid`, and that `/auth/email/status` answers 401.
+```gherkin
+Scenario: GH55-AC15 Send through Cloudflare
+  Given the sender has a message
+  When it posts JSON to /accounts/<id>/email/sending/send
+  Then the request uses Authorization: Bearer <token>
+  And the body has from.address, from.name "Atode", to, subject, text and html
 
-**GH55-AC23. Documents.** `docs/privacy.md` names the email address as
-personal data: why Atode keeps it, where it is, who gets it (Cloudflare),
-and how a person deletes it. `docs/deployment.md` has the owner steps for
-Cloudflare and `shared/email.env`.
+Scenario: GH55-AC15 Report only the status and provider codes
+  Given the sender calls Cloudflare
+  When the response lacks status 200 with success: true or the call exceeds 10 seconds
+  Then one warning line gives only the status and Cloudflare error codes
+```
+
+```gherkin
+Scenario: GH55-AC16 Keep email data out of diagnostics
+  Given the email flows ran
+  When a test reads every line written by the server
+  Then no log, warning, error text or trace span contains an email address, code or link
+```
+
+```gherkin
+Scenario: GH55-AC17 Manage recovery email in the web app
+  Given I am signed in and email is on
+  When I open the account page
+  Then "Recovery email" shows the verified address or "No address"
+  And a pending address appears with "Open the link in the message"
+  And "Save" calls set and "Remove" calls remove
+
+Scenario: GH55-AC17 Explain disabled email
+  Given the server has email off
+  When I open the account page
+  Then the section explains that this server sends no email
+```
+
+```gherkin
+Scenario: GH55-AC18 Request a recovery link from the web app
+  Given I am on /recover
+  When I enter an address and select "Send link"
+  Then every address gets the step 3 message
+    | If an account has this address, we sent a link to it. The link works for 20 minutes. |
+  And a 429 shows "Too many tries. Wait an hour, then try again."
+```
+
+```gherkin
+Scenario: GH55-AC19 Open the verification page
+  Given I open /verify-email#<code>
+  When the page removes the code from the address and posts it
+  Then success shows "Your recovery email is set."
+  And failure shows "This link does not work. Set the address again on the account page."
+  And without a session it shows "Sign in, then open the link in the message again."
+
+Scenario: GH55-AC19 Open the recovery page
+  Given I open /recover-email#<code>
+  When the page removes the code from the address
+  Then it shows "Make a new passkey"
+  And after registration it opens / with the step 4 notice and both the passkey and device lists
+  And a used or late code shows "This link does not work. Ask for a new one."
+```
+
+```gherkin
+Scenario: GH55-AC20 Clean up email records
+  Given the database has email_send and email_verification rows
+  When the daily cleanup runs
+  Then it deletes email_send rows older than one day and expired email_verification rows
+```
+
+```gherkin
+Scenario: GH55-AC21 Recover a synthetic account locally
+  Given the server has a Cloudflare API stub and Chrome has a virtual authenticator
+  And I set an address for a synthetic account, verified it with the stub's link and signed out
+  When I request a recovery link, open it and make a passkey
+  Then I see the device list and reopening the same link fails in that run
+```
+
+```gherkin
+Scenario: GH55-AC22 Verify deployed email delivery
+  Given the deployed server has the owner's Cloudflare settings
+  When a synthetic account requests recovery to a test inbox
+  Then a real message arrives and its headers show SPF, DKIM and DMARC pass
+  And the link works once and fails on second use
+
+Scenario: GH55-AC22 Smoke test public recovery routes
+  Given the server is deployed
+  When I run mise run smoke
+  Then /auth/email/recover returns 200 {"ok":true} for an address at example.invalid
+  And /auth/email/status returns 401
+```
+
+```gherkin
+Scenario: GH55-AC23 Document personal data and deployment
+  Given recovery email is available
+  When I read docs/privacy.md and docs/deployment.md
+  Then the privacy page identifies email as personal data and explains why and where Atode stores it
+  And it identifies Cloudflare as recipient and explains how to delete the address
+  And the deployment page lists the owner's Cloudflare and shared/email.env steps
+```
 
 ## Privacy and security notes
 

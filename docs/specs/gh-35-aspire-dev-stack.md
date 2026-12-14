@@ -166,48 +166,83 @@ until it exists.
 Each criterion names its proof. A test proves a criterion when its name starts
 with the criterion ID.
 
-**GH35-AC1.** Given `mise.toml` and `mise.lock`, then the Aspire CLI is
-pinned at 17.0.0 and Node at a version at least 7 days old, each with a URL
-and a checksum for `linux-x64` and `macos-arm64`. Each npm package of the
-AppHost has an exact version, an integrity hash in the lockfile, and a publish
-date at least 7 days before the date of the pin. Proof: the GH4-AC1 script
-test, which already checks every tool, and `scripts/test_dev_stack.py`.
+```gherkin
+Scenario: GH35-AC1 Pin the development tools
+  Given mise.toml, mise.lock and the AppHost lockfile are available
+  When I check tool versions and package integrity
+  Then the Aspire CLI is pinned to 17.0.0 and Node to a version at least 7 days old
+  And both have URLs and checksums for linux-x64 and macos-arm64
+  And each AppHost npm package has an exact version and a lockfile integrity hash
+  And each package was published at least 7 days before its pin
+```
 
-**GH35-AC2.** Given `mise run dev`, then it runs `aspire start --isolated`
-for the AppHost, and the dashboard shows the resources `postgres`, `atode`
-(the database), `web-build`, and `server`, each `Running` or, for
-`web-build`, `Finished`. The server answers on its URL. Proof:
-`mise run dev:check`; its output on #35.
+Proof: the GH4-AC1 script test, which already checks every tool, and
+`scripts/test_dev_stack.py`.
 
-**GH35-AC3.** Given `mise run dev`, then `ASPIRE_CLI_TELEMETRY_OPTOUT=true`
-and `ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=true` are set for the CLI, the
-AppHost, and the dashboard, and no Aspire process of the running stack has a
-network connection to an address outside the machine. Proof: script test that
-reads the tasks; `mise run dev:check` reads the environment of each live
-Aspire process and lists its sockets.
+```gherkin
+Scenario: GH35-AC2 Start an isolated development stack
+  Given the AppHost is configured
+  When I run mise run dev
+  Then it runs aspire start --isolated
+  And the dashboard shows postgres, atode (the database) and server as Running
+  And web-build shows Running or Finished and the server answers on its URL
+```
 
-**GH35-AC4.** Given the Postgres resource, then its image is
-`postgres:17.12-alpine` pinned by the same digest as
-`scripts/server-db-up.sh`. Proof: script test that compares the two files.
+Proof: `mise run dev:check`; its output on #35.
 
-**GH35-AC5.** Given two worktrees, when `mise run dev` runs in both, then
-both stacks start, with different host ports for Postgres, the server, and
-the dashboard, and each Postgres has its own named data volume. A link saved
-in one stack does not show in the other. After a stop and a new start, a
-stack still holds its link. Proof: `mise run dev:check`, which starts the
+```gherkin
+Scenario: GH35-AC3 Keep Aspire traffic on the machine
+  Given the development stack uses the CLI, AppHost and dashboard
+  When I run mise run dev
+  Then all three have ASPIRE_CLI_TELEMETRY_OPTOUT=true and ASPIRE_DASHBOARD_TELEMETRY_OPTOUT=true
+  And no running Aspire process connects outside the machine
+```
+
+Proof: script test that reads the tasks; `mise run dev:check` reads the
+environment of each live Aspire process and lists its sockets.
+
+```gherkin
+Scenario: GH35-AC4 Reuse the local database image
+  Given the AppHost defines the Postgres resource
+  When I compare its image with scripts/server-db-up.sh
+  Then both pin postgres:17.12-alpine by the same digest
+```
+
+Proof: script test that compares the two files.
+
+```gherkin
+Scenario: GH35-AC5 Isolate worktrees and retain their data
+  Given I have two worktrees
+  When I run mise run dev in both and save a link in one stack
+  Then both start with different host ports for Postgres, the server and the dashboard
+  And each Postgres has its own named volume
+  And only the first stack shows the link and keeps it across a stop and restart
+```
+
+Proof: `mise run dev:check`, which starts the
 second stack from a temporary second worktree.
 
-**GH35-AC6.** Given the server under Aspire, then its console log shows in
-the dashboard (step 1). In step 2, a request to `link.list` shows as a trace
-with the endpoint and method name, and no token, cookie, or URL query in any
-attribute. Proof: `mise run dev:check` reads the server log, and in step 2
+```gherkin
+Scenario: GH35-AC6 Trace endpoint calls without credentials
+  Given the server runs under Aspire
+  When a client calls link.list
+  Then the dashboard shows the server console log in step 1
+  And in step 2 the trace names the endpoint and method
+  And no attribute contains a token, cookie or URL query
+```
+
+Proof: `mise run dev:check` reads the server log, and in step 2
 the trace, from the dashboard's data; a dashboard screenshot on #35; for the
 trace attributes, a server unit test of the middleware.
 
-**GH35-AC7.** Given the stack, when the extension's build has the server URL
-and the API token of the stack in its options and saves a link, then the
-`list` call of that stack returns the link. Proof:
-`mise run dev:check -- --extension`, which runs
+```gherkin
+Scenario: GH35-AC7 Save through the local extension
+  Given the built extension uses the stack's server URL and API token in its options
+  When it saves a link
+  Then that stack's list call returns the link
+```
+
+Proof: `mise run dev:check -- --extension`, which runs
 `e2e/acceptance/dev_stack_extension_test.dart` in a headless Chrome.
 
 The first text of this criterion said "shows in the web app". The web app
@@ -215,21 +250,37 @@ needs GitHub sign-in, and the stack has no GitHub OAuth App: that is the
 owner's to make, and the callback port changes at each start. So the proof
 stops at the API. Sign-in for the stack is issue #48.
 
-**GH35-AC8.** Given a checkout with no Aspire CLI and no Node or .NET, then
-`mise run verify` and `mise run e2e` still pass. Proof: a script test reads
-every task and script that `verify`, `e2e`, and `dart` run, and fails when
-one names `aspire`, `node`, `npm`, or the dev script. We did not run
-`verify` on a machine without the tools: the mise shims of this machine
-cannot be hidden for one run.
+```gherkin
+Scenario: GH35-AC8 Keep other checks independent of Aspire
+  Given a checkout has no Aspire CLI, Node or .NET
+  When I run mise run verify and mise run e2e
+  Then both pass
+```
 
-**GH35-AC9.** Given `mise run dev` stops (Ctrl-C or `aspire stop`), then the
-server process and the Postgres container stop, and no Atode process stays.
-The data volume stays. Proof: `mise run dev:check`.
+Proof: a script test reads every task and script that `verify`, `e2e`, and
+`dart` run, and fails when one names `aspire`, `node`, `npm`, or the dev
+script. We did not run `verify` on a machine without the tools: the mise
+shims of this machine cannot be hidden for one run.
 
-**GH35-AC10.** (Step 2.) Given a server with no `OTEL_EXPORTER_OTLP_ENDPOINT`,
-or a run mode other than `development`, then the server starts no exporter
-and opens no span. Production and the tests do not change. Proof: server unit
-test.
+```gherkin
+Scenario: GH35-AC9 Stop services and retain data
+  Given the stack runs through mise run dev
+  When I stop it with Ctrl-C or aspire stop
+  Then the server and Postgres container stop and no Atode process remains
+  And the data volume stays
+```
+
+Proof: `mise run dev:check`.
+
+```gherkin
+Scenario: GH35-AC10 Limit tracing to configured development runs
+  Given in step 2 the server lacks OTEL_EXPORTER_OTLP_ENDPOINT or uses a mode other than development
+  When the server starts
+  Then it starts no exporter and opens no span
+  And production and tests stay unchanged
+```
+
+Proof: server unit test.
 
 ## End outputs
 
