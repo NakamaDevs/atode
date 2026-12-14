@@ -276,6 +276,23 @@ The extension, the CLI, and the other clients sign in through the browser
 `ATODE_EXTENSION_IDS` to the ID of the Chrome extension. A bad entry stops
 the server at start.
 
+The remote MCP endpoint `/mcp` is on with no setting
+([mcp.md](mcp.md#the-remote-server), #51). It needs no secret and no file
+on the VM. Two settings change it:
+
+- `ATODE_MCP=off` removes `/mcp`, `/oauth/register`, and the protected
+  resource metadata. The server then knows no MCP client, and each MCP
+  token stops.
+- `ATODE_MCP_ORIGINS` names more origins whose pages can call `/mcp`,
+  separated by commas. It is empty. A program that is not a browser sends
+  no `Origin` header and needs no entry. A bad entry stops the server at
+  start.
+
+For a Client ID Metadata Document, the server opens an HTTPS connection
+to the host that an MCP client names, such as `claude.ai`. It connects
+only to a public address, follows no redirect, and reads at most 5 KiB. So
+the VM needs outbound HTTPS, as for GitHub sign-in.
+
 `shared/access.env` holds three values:
 
 - `ATODE_OWNER_GITHUB_ID` and `ATODE_OWNER_GITHUB_LOGIN`: the owner. At start,

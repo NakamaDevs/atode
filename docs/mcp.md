@@ -1,15 +1,19 @@
 # The Atode MCP server
 
 An AI assistant saves, finds, and changes your Atode links through the
-Model Context Protocol (MCP). The server runs on your computer: it is the
-command `atode mcp serve` of the [Atode CLI](cli.md).
+Model Context Protocol (MCP). Atode has two MCP servers with the same five
+tools:
 
-Spec: [GH-29](specs/gh-29-mcp-server.md). Code: `packages/atode_mcp` (the
-tools) and `packages/atode_cli/lib/src/mcp` (the local server).
+- The local server runs on your computer. It is the command
+  `atode mcp serve` of the [Atode CLI](cli.md). See [Set up](#set-up).
+- The remote server is the path `/mcp` of the Atode server, for an
+  assistant that cannot start a program on your computer. See
+  [The remote server](#the-remote-server).
 
-A remote server at `/mcp`, for assistants that cannot start a program on
-your computer, is not ready. It is
-[#51](https://github.com/NakamaDevs/atode/issues/51).
+Specs: [GH-29](specs/gh-29-mcp-server.md) and
+[GH-51](specs/gh-51-remote-mcp.md). Code: `packages/atode_mcp` (the tools),
+`packages/atode_cli/lib/src/mcp` (the local server), and
+`packages/atode_server/lib/src/mcp` (the remote server).
 
 ## Set up
 
@@ -42,6 +46,50 @@ The Atode desktop app (#30) has a switch for the MCP server. The switch is
 the field `mcp_enabled` in the settings of the profile. When it is `false`,
 `atode mcp serve` stops at once with exit code 1 and a message on standard
 error. A missing field means on.
+
+## The remote server
+
+Add the URL of the Atode server with the path `/mcp`. For Claude Code:
+
+```sh
+claude mcp add --transport http atode https://atode.nakamadevs.com/mcp
+claude mcp login atode
+```
+
+Your browser opens the sign-in page of Atode. Sign in with a passkey or
+with GitHub. Atode then shows the consent page. Select Allow only when you
+started the sign-in yourself.
+
+Read the consent page before you select Allow:
+
+- **Client** is the name that the client gave. Atode did not check it, so
+  any program can use any name.
+- **From** is the host of the client's metadata document, such as
+  `claude.ai`, or "registered by itself".
+- **Returns to** is where the sign-in goes. For a program on your computer
+  it is `localhost` with a port, and any program on your computer can
+  receive that sign-in.
+
+The client then has the five tools for the links of your account. It has
+no other access: its token works only on `/mcp`.
+
+To end the access, open Devices in the Atode web app and sign the client
+out. Its kind is `mcp` and its name is the name that the client gave.
+`claude mcp logout atode` also ends it.
+
+The remote server differs from the local server in these points:
+
+- It has no local copy. Each tool reads or writes the server, so a result
+  has `sync: null`, and a tool needs the network.
+- When the account is full, `save_link` returns an error that names the
+  limit.
+- The server answers only `POST /mcp`, one request for each message, with
+  the MCP revision 2026-07-28. It sends no event stream.
+
+An MCP client that is not Claude Code needs MCP authorization of revision
+2026-07-28 or 2025-11-25: a Client ID Metadata Document or Dynamic Client
+Registration, PKCE with S256, and a redirect URI that is `https` or a
+loopback address. See [the spec](specs/gh-51-remote-mcp.md) for the limits.
 
 ## Tools
 
@@ -122,3 +170,7 @@ The server uses the Dart team's [`dart_mcp`](https://pub.dev/packages/dart_mcp)
 0.6.0-beta.0. Over stdio, Claude Code 2.1.341 and the server agree on the
 MCP revision 2025-11-25. See the
 [spike note](research/2026-12-09-mcp-client-spike.md).
+
+Over HTTP, Claude Code 2.1.347 uses revision 2026-07-28 and signs in with
+a Client ID Metadata Document. See the
+[remote note](research/2026-12-14-claude-code-remote-mcp.md).
