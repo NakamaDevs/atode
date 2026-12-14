@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 - The app ID is now `com.nakamadevs.atode` on Android and iOS, the owner's
   final ID. 0.1.0 used the provisional `dev.nakamadevs.atode`: a phone with
   0.1.0 must uninstall it first.
