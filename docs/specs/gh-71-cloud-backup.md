@@ -1,0 +1,177 @@
+# GH-71 spec: scheduled full backup to the cloud storage of the user
+
+Issue: [#71](https://github.com/NakamaDevs/atode/issues/71).
+Spike: [2026-12-14-cloud-backup.md](../research/2026-12-14-cloud-backup.md).
+Status: step 1 (macOS) in progress.
+
+## Goal
+
+A complete copy of the library exists outside the Atode server. Then a
+lost database, a failed server, or a lost local copy does not lose data.
+Restore is a separate issue.
+
+## Design
+
+The server cannot write to iCloud Drive or to the Google Drive of a
+person, so a device writes the backup. Each device writes the copy that it
+has after its last sync.
+
+### Steps
+
+| Step | Platform | Where | Owner step |
+|---|---|---|---|
+| 1 | macOS desktop app | `~/Library/Mobile Documents/com~apple~CloudDocs/Atode Backups/` | Approve the first real write in iCloud Drive (GH71-AC10) |
+| 2 | iPhone app | The `Documents` folder of the iCloud container `iCloud.com.nakamadevs.atode` | Make the container in the Apple developer portal |
+| 3 | Android app | Google Drive, folder `Atode Backups`, scope `drive.file` | A Google Cloud project and an OAuth client for Android |
+| 4 | Server and web app | The web app shows the last report of each device | None |
+
+This spec has the criteria of step 1 and of the format. Steps 2 to 4 get
+their criteria when they start.
+
+### The format (all steps)
+
+A backup is one folder:
+`atode-backup-<UTC time>-<device>/`, for example
+`atode-backup-20261214T210000Z-desktop-macos/`.
+
+- `links.json`: a JSON array. It has one object for each stored link,
+  exactly as the store of the device keeps it, sorted by the normalized
+  URL. The backup does not pick fields. So a field that a later version
+  adds, such as `customAttributes` of #41, is in the backup with no change
+  to the backup code.
+- `manifest.json`: `format` (`atode-backup`), `formatVersion` (1),
+  `createdAt`, `device`, `appVersion`, `linkCount`, and for each other
+  file its `name`, `bytes`, and `sha256`.
+- When #41 step 2 lands, the article text goes in `articles/` as one
+  Markdown file for each link, and the manifest lists each file.
+
+JSON and Markdown are open formats. `shasum -a 256` checks each file with
+no Atode code.
+
+### Write, keep, and delete
+
+- The writer makes the folder under a temporary name that starts with a
+  dot. It writes each file, reads it back, and checks its size and
+  checksum. Then it renames the folder to its final name. A rename is one
+  step, so no reader sees half a backup under a final name.
+- A failure removes the temporary folder and changes no older backup.
+- After a good backup, the writer keeps the newest 7 complete backups of
+  this device and deletes the older ones. A backup of another device is
+  never deleted.
+
+### Schedule on macOS
+
+The desktop app runs the schedule while it is open. It checks at start
+and then each hour. A backup is due when backups are on and the last good
+backup is older than the interval: one day or one week. "Back up now"
+makes a backup at once. The app first tries a sync, so the backup has the
+newest data. A failed sync does not stop the backup.
+
+The app has no launchd agent. A closed app makes no backup. The next start
+makes the backup that is due.
+
+### Limits
+
+- The desktop app sees when the files are complete on the Mac. It does not
+  see when iCloud finishes the upload.
+- The desktop app has no App Sandbox and no iCloud entitlement. It writes
+  in the iCloud Drive folder as in any folder, with no
+  `NSFileCoordinator`. The temporary name and the rename keep a reader
+  from half a backup.
+- A device backs up its own copy. Links that a device did not sync yet
+  are not in its backup.
+
+## Acceptance criteria
+
+### The format
+
+```gherkin
+Scenario: GH71-AC1 The backup carries each stored link exactly
+  Given a store with synthetic links that have every field, also fields that the Link model does not know
+  When the device makes a backup
+  Then links.json has one object for each stored link
+  And each object is equal to the stored record, key by key
+```
+
+```gherkin
+Scenario: GH71-AC2 The manifest describes the backup
+  Given a backup of 3 synthetic links
+  When a reader opens manifest.json
+  Then it has format atode-backup, formatVersion 1, createdAt, device, appVersion, and linkCount 3
+  And it has the name, the size, and the SHA-256 of links.json
+```
+
+```gherkin
+Scenario: GH71-AC3 A check finds a damaged backup
+  Given a complete backup
+  When one byte of links.json changes, or a file is missing
+  Then the check of the backup fails and names the file
+```
+
+### Write, keep, and delete
+
+```gherkin
+Scenario: GH71-AC4 A backup appears only when it is complete
+  Given the folder Atode Backups
+  When a backup is written
+  Then the files go to a folder whose name starts with a dot
+  And only a complete and checked folder gets the final name
+```
+
+```gherkin
+Scenario: GH71-AC5 A failed backup keeps the older backups
+  Given 2 older complete backups
+  When a new backup fails while it writes
+  Then the temporary folder is gone
+  And the 2 older backups are not changed
+  And the result is a failure with the reason
+```
+
+```gherkin
+Scenario: GH71-AC6 Keep the newest 7 backups of this device
+  Given 8 complete backups of this device and 1 of another device
+  When a new backup is good
+  Then the 7 newest backups of this device stay
+  And the backup of the other device stays
+```
+
+### macOS desktop app
+
+```gherkin
+Scenario: GH71-AC7 The desktop app finds iCloud Drive
+  Given the folder ~/Library/Mobile Documents/com~apple~CloudDocs exists
+  When the app looks for the backup place
+  Then the place is the folder Atode Backups in it
+  And when the folder does not exist, the app says that iCloud Drive is off on this Mac and makes no backup
+```
+
+```gherkin
+Scenario: GH71-AC8 The schedule makes a due backup
+  Given backups are on, once a day, and the last good backup is 25 hours old
+  When the app starts, or the hourly check runs
+  Then the app syncs and makes a backup
+  And when the last good backup is 23 hours old, no backup is made
+```
+
+```gherkin
+Scenario: GH71-AC9 The settings show the backup
+  Given the settings of the desktop app
+  When a person opens them
+  Then they show a switch for backups, the interval, a button "Back up now", the place, and the time and result of the last backup
+  And a failed backup shows its reason
+```
+
+```gherkin
+Scenario: GH71-AC10 Evidence in iCloud Drive
+  Given the owner approved one write of synthetic data in the iCloud Drive of this Mac
+  When the schedule of a test profile makes a backup
+  Then the backup folder is in iCloud Drive
+  And the check of GH71-AC3 passes on it
+```
+
+## Validation plan
+
+- Unit tests in `packages/atode_backup` for GH71-AC1 to AC6, with a
+  temporary folder and synthetic links.
+- Widget and controller tests of the desktop app for GH71-AC7 to AC9.
+- GH71-AC10 after the owner approves the write.
