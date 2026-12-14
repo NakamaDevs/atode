@@ -320,18 +320,27 @@ Scenario: GH60-AC12 Draw the mobile screens with the Atode theme
   Then its root is ShadApp with atodeLightTheme and atodeDarkTheme
   And the theme follows the system setting
   And no file of apps/mobile/lib imports a Material or Cupertino library
+```
 
+```gherkin
 Scenario: GH60-AC13 Use the bundled Inter in the mobile app
+  Given the app has called useBundledFonts
   When the two screens are drawn in a widget test
   Then each text is in Inter
   And google_fonts reports no font that it could not load
   And the test makes no HTTP client
+```
 
+```gherkin
 Scenario: GH60-AC14 Ship the license of Inter in the mobile packages
+  Given packages/atode_theme holds OFL.txt and the six Inter files
   When mobile:package builds the APK, or mobile:package:ios builds the app
   Then the build fails unless the package holds OFL.txt and the six Inter files
+```
 
+```gherkin
 Scenario: GH60-AC15 Keep the behavior of the mobile app
+  Given the mobile app draws its screens with shad
   When the tests of #18, #19, and #20 run
   Then each of them passes with the same keys and texts
   And the icon button has the label "Sync settings" with a tap action
@@ -341,13 +350,19 @@ Scenario: GH60-AC15 Keep the behavior of the mobile app
   And a pull down on the list starts one sync
   And on iOS a swipe from the left edge closes the sync screen
   And Save and Disconnect are off while a check runs
+```
 
+```gherkin
 Scenario: GH60-AC16 Show the mobile screens before and after
+  Given the screenshot test has synthetic links only
   When the screenshot test runs before and after the change
   Then four screens exist in the light and the dark theme for each
   And each file holds synthetic data only
+```
 
+```gherkin
 Scenario: GH60-AC17 Pass the mobile E2E on the emulator and the simulator
+  Given the release APK and the simulator build of the shad screens
   When mobile:e2e, mobile:e2e:ios, and mobile:e2e:sync (android and ios) run
   Then each of them passes with its checks and its Maestro flows unchanged
 ```
