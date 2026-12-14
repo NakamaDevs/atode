@@ -99,6 +99,14 @@ String clientDataChallenge(List<int> clientDataJson) {
   return challenge;
 }
 
+/// Returns the `origin` of [clientDataJson], or null when it has none.
+///
+/// Throws [WebAuthnRefused] when [clientDataJson] is not a JSON object.
+String? clientDataOrigin(List<int> clientDataJson) {
+  final origin = _clientData(clientDataJson)['origin'];
+  return origin is String ? origin : null;
+}
+
 /// Checks the answer of `navigator.credentials.create()` (section 7.1).
 ///
 /// [challenge] is the base64url text of the challenge that the server

@@ -119,6 +119,38 @@ void main() {
     });
   });
 
+  group('GH22-AC5 the iOS passkey origins', () {
+    test('are empty with no setting, so every iOS sign-in is refused', () {
+      expect(read(const {}).appOrigins['atode-ios'], isEmpty);
+    });
+
+    test('take the public origin and app origins', () {
+      final config = read({
+        iosPasskeyOriginsVariable:
+            'https://atode.example, ios:bundle-id:com.example.atode',
+      });
+      expect(config.appOrigins['atode-ios'], {
+        'https://atode.example',
+        'ios:bundle-id:com.example.atode',
+      });
+      // The iOS list does not widen the web list.
+      expect(
+        config.relyingParty.origins,
+        isNot(contains('ios:bundle-id:com.example.atode')),
+      );
+    });
+
+    test('refuse an entry that is not an origin', () {
+      for (final bad in ['atode', 'https://a b', 'x:', 'HTTPS:x']) {
+        expect(
+          () => read({iosPasskeyOriginsVariable: bad}),
+          badSetting,
+          reason: bad,
+        );
+      }
+    });
+  });
+
   group('GH53-AC18 the app files', () {
     test('are absent with no app', () {
       final config = read(const {});

@@ -28,6 +28,7 @@ abstract class AuthChallengeRow
     this.userHandle,
     this.displayName,
     this.requestId,
+    this.clientId,
     required this.createdAt,
   });
 
@@ -41,6 +42,7 @@ abstract class AuthChallengeRow
     String? userHandle,
     String? displayName,
     _is.UuidValue? requestId,
+    String? clientId,
     required DateTime createdAt,
   }) = _AuthChallengeRowImpl;
 
@@ -59,6 +61,7 @@ abstract class AuthChallengeRow
       requestId: jsonSerialization['requestId'] == null
           ? null
           : _is.UuidValueJsonExtension.fromJson(jsonSerialization['requestId']),
+      clientId: jsonSerialization['clientId'] as String?,
       createdAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
@@ -96,6 +99,10 @@ abstract class AuthChallengeRow
   /// The pending hand-off that this sign-in allows.
   _is.UuidValue? requestId;
 
+  /// The app client that this sign-in is for, for example `atode-ios`
+  /// (GH-22). Null for the web app and the hand-off.
+  String? clientId;
+
   DateTime createdAt;
 
   @override
@@ -114,6 +121,7 @@ abstract class AuthChallengeRow
     String? userHandle,
     String? displayName,
     _is.UuidValue? requestId = const _is.$UndefinedUuidValue(),
+    String? clientId,
     DateTime? createdAt,
   });
   @override
@@ -129,6 +137,7 @@ abstract class AuthChallengeRow
       if (userHandle != null) 'userHandle': userHandle,
       if (displayName != null) 'displayName': displayName,
       if (requestId != null) 'requestId': requestId?.toJson(),
+      if (clientId != null) 'clientId': clientId,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -179,6 +188,7 @@ class _AuthChallengeRowImpl extends AuthChallengeRow {
     String? userHandle,
     String? displayName,
     _is.UuidValue? requestId,
+    String? clientId,
     required DateTime createdAt,
   }) : super._(
          id: id,
@@ -190,6 +200,7 @@ class _AuthChallengeRowImpl extends AuthChallengeRow {
          userHandle: userHandle,
          displayName: displayName,
          requestId: requestId,
+         clientId: clientId,
          createdAt: createdAt,
        );
 
@@ -207,6 +218,7 @@ class _AuthChallengeRowImpl extends AuthChallengeRow {
     Object? userHandle = _Undefined,
     Object? displayName = _Undefined,
     _is.UuidValue? requestId = const _is.$UndefinedUuidValue(),
+    Object? clientId = _Undefined,
     DateTime? createdAt,
   }) {
     return AuthChallengeRow(
@@ -223,6 +235,7 @@ class _AuthChallengeRowImpl extends AuthChallengeRow {
       requestId: requestId is _is.UndefinedSentinel
           ? this.requestId
           : requestId,
+      clientId: clientId is String? ? clientId : this.clientId,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -258,6 +271,9 @@ class AuthChallengeRowUpdateTable
     _is.UuidValue? value,
   ) => _is.ColumnValue(table.requestId, value);
 
+  _is.ColumnValue<String, String> clientId(String? value) =>
+      _is.ColumnValue(table.clientId, value);
+
   _is.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
       _is.ColumnValue(table.createdAt, value);
 }
@@ -274,6 +290,7 @@ class AuthChallengeRowTable extends _is.Table<int?> {
     userHandle = _is.ColumnString('userHandle', this);
     displayName = _is.ColumnString('displayName', this);
     requestId = _is.ColumnUuid('requestId', this);
+    clientId = _is.ColumnString('clientId', this);
     createdAt = _is.ColumnDateTime('createdAt', this);
   }
 
@@ -303,6 +320,10 @@ class AuthChallengeRowTable extends _is.Table<int?> {
   /// The pending hand-off that this sign-in allows.
   late final _is.ColumnUuid requestId;
 
+  /// The app client that this sign-in is for, for example `atode-ios`
+  /// (GH-22). Null for the web app and the hand-off.
+  late final _is.ColumnString clientId;
+
   late final _is.ColumnDateTime createdAt;
 
   @override
@@ -316,6 +337,7 @@ class AuthChallengeRowTable extends _is.Table<int?> {
     userHandle,
     displayName,
     requestId,
+    clientId,
     createdAt,
   ];
 }

@@ -20,6 +20,9 @@ fields:
   displayName: String?
   ### The pending hand-off that this sign-in allows.
   requestId: UuidValue?
+  ### The app client that this sign-in is for, for example `atode-ios`
+  ### (GH-22). Null for the web app and the hand-off.
+  clientId: String?
   createdAt: DateTime
 indexes:
   auth_challenge_hash_idx:

@@ -10,6 +10,7 @@ import 'package:atode_server/src/accounts/cleanup.dart';
 import 'package:atode_server/src/accounts/device_sessions.dart';
 import 'package:atode_server/src/accounts/web_sessions.dart';
 import 'package:atode_server/src/auth/github_sign_in.dart';
+import 'package:atode_server/src/auth/token.dart';
 import 'package:atode_server/src/generated/protocol.dart';
 import 'package:atode_server/src/handoff/sign_in_routes.dart';
 import 'package:atode_server/src/passkeys/passkeys.dart';
@@ -36,6 +37,10 @@ const extensionRedirect = 'https://$extensionId.chromiumapp.org/oauth';
 const cliRedirect = 'http://127.0.0.1:49152/callback';
 const verifier = 'v-0123456789-0123456789-0123456789-0123456789';
 
+/// A made-up iOS app origin. GH22-AC1 measures the real one.
+const iosOrigin = 'ios:bundle-id:com.example.atode';
+const installation = 'install-0123456789';
+
 void main() {
   late StubGitHub github;
   late Serverpod pod;
@@ -52,6 +57,7 @@ void main() {
         'ATODE_EXTENSION_IDS': extensionId,
         'ATODE_RATE_AUTH_FAILURES': '1000/600',
         'ATODE_IOS_APP_IDS': 'ABCDE12345.com.example.atode',
+        'ATODE_IOS_PASSKEY_ORIGINS': iosOrigin,
       },
       signInConfig: (publicOrigin) => GitHubSignInConfig(
         clientId: StubGitHub.clientId,
@@ -216,6 +222,48 @@ void main() {
         'userHandle': base64UrlNoPad(authenticator.userHandle),
       },
       cookies: cookies,
+    );
+  }
+
+  /// Signs in from the iOS app (GH-22): an app-bound challenge, no
+  /// `Origin` header, and an assertion from [origin].
+  Future<Reply> appSignIn(
+    SoftAuthenticator authenticator, {
+    String origin = iosOrigin,
+    String optionsClient = 'atode-ios',
+    String? signInClient = 'atode-ios',
+    String label = 'iPhone app',
+    String? installationId = installation,
+    List<Cookie> cookies = const [],
+    bool tamper = false,
+  }) async {
+    final options = await send(
+      'POST',
+      '/auth/passkey/options',
+      json: {'purpose': 'sign-in', 'client_id': optionsClient},
+      sendOrigin: false,
+    );
+    if (options.status != HttpStatus.ok) return options;
+    final answer = authenticator.get(
+      jsonOf(options)['challenge']! as String,
+      origin: origin,
+      tamper: tamper,
+    );
+    return send(
+      'POST',
+      '/auth/passkey/sign-in',
+      json: {
+        'id': base64UrlNoPad(authenticator.credentialId),
+        'clientDataJSON': base64UrlNoPad(answer.clientDataJson),
+        'authenticatorData': base64UrlNoPad(answer.authenticatorData),
+        'signature': base64UrlNoPad(answer.signature),
+        'userHandle': base64UrlNoPad(authenticator.userHandle),
+        'client_id': ?signInClient,
+        'label': label,
+        'installation_id': ?installationId,
+      },
+      cookies: cookies,
+      sendOrigin: false,
     );
   }
 
@@ -944,6 +992,156 @@ void main() {
       expect(json['token_endpoint'], '${origin()}/oauth/token');
       expect(json['code_challenge_methods_supported'], ['S256']);
       expect(json['response_types_supported'], ['code']);
+    });
+  });
+
+  group('GH-22 app sign-in', () {
+    test('GH22-AC3 an app client binds the challenge, and an unknown '
+        'client gets no challenge', () async {
+      final bound = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'sign-in', 'client_id': 'atode-ios'},
+        sendOrigin: false,
+      );
+      expect(bound.status, HttpStatus.ok, reason: bound.body);
+      final text = jsonOf(bound)['challenge']! as String;
+      final row = await withSession(
+        (s) => AuthChallengeRow.db.findFirstRow(
+          s,
+          where: (t) => t.challengeHash.equals(hashToken(text)),
+        ),
+      );
+      expect(row!.clientId, 'atode-ios');
+
+      final unknown = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'sign-in', 'client_id': 'atode-unknown'},
+        sendOrigin: false,
+      );
+      expect(unknown.status, HttpStatus.badRequest);
+      expect(unknown.body, isNot(contains('challenge')));
+    });
+
+    test('GH22-AC5 the iOS app gets a device session in the body', () async {
+      final account = await newAccount();
+      final reply = await appSignIn(account.key);
+      expect(reply.status, HttpStatus.ok, reason: reply.body);
+      final json = jsonOf(reply);
+      expect(json['access_token'], isA<String>());
+      expect(json['refresh_token'], isA<String>());
+      expect(json['token_type'], 'Bearer');
+      expect(json['expires_in'], accessLifetime.inSeconds);
+      expect(json['account_name'], 'Ada');
+      expect(reply.headers.value('cache-control'), contains('no-store'));
+      expect(reply.headers['set-cookie'], isNull);
+      await withSession((s) async {
+        final client = (await ClientRow.db.find(s)).single;
+        expect(client.kind, 'atode-ios');
+        expect(client.label, 'iPhone app');
+        expect(client.installationId, installation);
+        expect(client.method, 'passkey');
+      });
+    });
+
+    test('GH22-AC6 the web origin with an app-bound challenge gets no '
+        'session', () async {
+      final account = await newAccount();
+      final reply = await appSignIn(account.key, origin: origin());
+      expect(reply.status, HttpStatus.forbidden);
+      expect(reply.body, isNot(contains('token')));
+      expect(reply.headers['set-cookie'], isNull);
+    });
+
+    test('GH22-AC6 an unbound challenge gives no device session', () async {
+      final account = await newAccount();
+      final reply = await appSignIn(
+        account.key,
+        optionsClient: '',
+        origin: origin(),
+      );
+      // An empty client_id is not a client: the options refuse it.
+      expect(reply.status, HttpStatus.badRequest);
+
+      // A web challenge, then a sign-in that names the app.
+      final options = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'sign-in'},
+      );
+      final answer = account.key.get(jsonOf(options)['challenge']! as String);
+      final mixed = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: {
+          'id': base64UrlNoPad(account.key.credentialId),
+          'clientDataJSON': base64UrlNoPad(answer.clientDataJson),
+          'authenticatorData': base64UrlNoPad(answer.authenticatorData),
+          'signature': base64UrlNoPad(answer.signature),
+          'userHandle': base64UrlNoPad(account.key.userHandle),
+          'client_id': 'atode-ios',
+          'label': 'iPhone app',
+        },
+      );
+      expect(mixed.status, HttpStatus.badRequest);
+      expect(mixed.body, isNot(contains('token')));
+      expect(mixed.headers['set-cookie'], isNull);
+    });
+
+    test('GH22-AC6 an app-bound challenge with a web session cookie gets '
+        '400', () async {
+      final account = await newAccount();
+      final reply = await appSignIn(account.key, cookies: [account.session]);
+      expect(reply.status, HttpStatus.badRequest);
+      expect(reply.body, isNot(contains('token')));
+    });
+
+    test(
+      'GH22-AC6 a sign-in without the bound client gets no session',
+      () async {
+        final account = await newAccount();
+        final reply = await appSignIn(account.key, signInClient: null);
+        expect(reply.status, HttpStatus.badRequest);
+        expect(reply.body, isNot(contains('token')));
+      },
+    );
+
+    test('GH22-AC7 the same installation keeps one device row', () async {
+      final account = await newAccount();
+      expect((await appSignIn(account.key)).status, HttpStatus.ok);
+      expect(
+        (await appSignIn(account.key, label: 'Ada iPhone')).status,
+        HttpStatus.ok,
+      );
+      await withSession((s) async {
+        final client = (await ClientRow.db.find(s)).single;
+        expect(client.label, 'Ada iPhone');
+      });
+    });
+
+    test('GH22-AC1 a refused app origin is logged after the signature '
+        'checks', () async {
+      final account = await newAccount();
+      const measured = 'https://phone.example';
+      final reply = await appSignIn(account.key, origin: measured);
+      expect(reply.status, HttpStatus.forbidden);
+      expect(
+        warnings,
+        contains(
+          'Passkey sign-in of atode-ios refused: the signed origin '
+          '"$measured" is not in ATODE_IOS_PASSKEY_ORIGINS.',
+        ),
+      );
+
+      warnings.clear();
+      final forged = await appSignIn(
+        account.key,
+        origin: 'https://forged.example',
+        tamper: true,
+      );
+      expect(forged.status, HttpStatus.forbidden);
+      expect(warnings.join('\n'), isNot(contains('forged.example')));
     });
   });
 

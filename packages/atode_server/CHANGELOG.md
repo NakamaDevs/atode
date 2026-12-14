@@ -24,6 +24,14 @@ under the new version. See `docs/releasing.md`.
   `account.archivedLinks` and `account.deleteArchivedLinks`. A delete
   takes only archived links, at most 100 in one call. It keeps the row as
   a tombstone, so the other clients drop the link at their next sync.
+- The iOS app can sign in with a passkey and get a device session (#22).
+  `POST /auth/passkey/options` takes `client_id: atode-ios`, and the
+  sign-in of that challenge answers the session in the body, with no
+  cookie. It needs an origin from the new `ATODE_IOS_PASSKEY_ORIGINS`.
+  Until that setting has one, the server refuses each iOS sign-in, and
+  logs the origin that the passkey signed.
+- The migration `20261214221021772-ios-passkey-client` adds the optional
+  `clientId` column to `auth_challenge`.
 
 ## [0.12.0] - 2026-12-14
 

@@ -88,7 +88,16 @@ typedef SignedIn = ({
 
   /// The pending hand-off that the sign-in was for, or null.
   UuidValue? requestId,
+
+  /// The app client that the challenge was for, or null (GH-22).
+  String? clientId,
 });
+
+/// The app clients that may sign in with a passkey and get a device
+/// session, with the default label of each (GH-22).
+const appClients = {'atode-ios': 'iPhone app'};
+
+final _printableOrigin = RegExp(r'^[\x21-\x7e]{1,200}$');
 
 /// A new invite. Show the code one time: only its hash is stored.
 typedef NewInvite = ({InviteRow invite, String code});
@@ -100,14 +109,17 @@ class Passkeys {
   Passkeys(
     this._session, {
     RelyingParty? relyingParty,
+    Map<String, Set<String>> appOrigins = const {},
     Random? random,
     void Function(String message)? warn,
   }) : _relyingPartyOrNull = relyingParty,
+       _appOrigins = appOrigins, // ignore: prefer_initializing_formals
        _random = random ?? Random.secure(),
        _warn = warn; // ignore: prefer_initializing_formals
 
   final Session _session;
   final RelyingParty? _relyingPartyOrNull;
+  final Map<String, Set<String>> _appOrigins;
   RelyingParty get _relyingParty =>
       _relyingPartyOrNull ??
       (throw StateError('This call needs the relying party.'));
@@ -361,13 +373,18 @@ class Passkeys {
 
   /// Makes the options of `navigator.credentials.get()` and stores the
   /// challenge. [requestId] binds the sign-in to a pending hand-off.
+  /// [clientId] binds it to an app client of [appClients] (GH22-AC3).
   ///
   /// The list of credentials is empty, so the person types no name: the
   /// passkey names the account.
   Future<Map<String, Object?>> signInOptions({
     UuidValue? requestId,
+    String? clientId,
     DateTime? now,
   }) async {
+    if (clientId != null && !appClients.containsKey(clientId)) {
+      throw const PasskeyRefused('unknown_client', failure: false);
+    }
     final challenge = _randomText(32);
     await AuthChallengeRow.db.insertRow(
       _session,
@@ -375,6 +392,7 @@ class Passkeys {
         challengeHash: hashToken(challenge),
         purpose: 'sign-in',
         requestId: requestId,
+        clientId: clientId,
         createdAt: now ?? DateTime.now().toUtc(),
       ),
     );
@@ -417,10 +435,19 @@ class Passkeys {
           account.userHandle != userHandle) {
         throw const WebAuthnRefused('wrong user handle');
       }
+      // A challenge of an app checks the origins of that app only
+      // (GH22-AC5, AC6).
+      final clientId = challenge.clientId;
+      final relyingParty = clientId == null
+          ? _relyingParty
+          : RelyingParty(
+              id: _relyingParty.id,
+              origins: _appOrigins[clientId] ?? const {},
+            );
       final AssertionResult result;
       try {
         result = verifyAssertion(
-          relyingParty: _relyingParty,
+          relyingParty: relyingParty,
           challenge: text,
           clientDataJson: clientDataJson,
           authenticatorData: authenticatorData,
@@ -430,6 +457,16 @@ class Passkeys {
           backupEligible: passkey.backupEligible,
         );
       } on WebAuthnRefused catch (error) {
+        if (clientId != null && error.reason == 'origin is not allowed') {
+          _measure(
+            clientId,
+            text,
+            clientDataJson,
+            authenticatorData,
+            signature,
+            passkey,
+          );
+        }
         if (error.reason == 'signature counter did not grow') {
           // A sign that the passkey has a copy (GH53-AC8).
           _warn?.call(
@@ -448,11 +485,50 @@ class Passkeys {
         ),
         columns: (t) => [t.signCount, t.backupState, t.lastUsedAt],
       );
-      return (accountId: account.id!, requestId: challenge.requestId);
+      return (
+        accountId: account.id!,
+        requestId: challenge.requestId,
+        clientId: clientId,
+      );
     } on WebAuthnRefused catch (error) {
       _warn?.call('Passkey sign-in refused: ${error.reason}');
       throw const PasskeyRefused('refused');
     }
+  }
+
+  /// Logs the origin of an app sign-in that the server refused, when the
+  /// passkey signed it (GH22-AC1). The origin is not a secret, and the
+  /// line holds nothing else of the request. A forged origin, with no
+  /// good signature, gets no line.
+  void _measure(
+    String clientId,
+    String challenge,
+    List<int> clientDataJson,
+    List<int> authenticatorData,
+    List<int> signature,
+    PasskeyRow passkey,
+  ) {
+    final String? origin;
+    try {
+      origin = clientDataOrigin(clientDataJson);
+      if (origin == null || !_printableOrigin.hasMatch(origin)) return;
+      verifyAssertion(
+        relyingParty: RelyingParty(id: _relyingParty.id, origins: {origin}),
+        challenge: challenge,
+        clientDataJson: clientDataJson,
+        authenticatorData: authenticatorData,
+        signature: signature,
+        publicKey: base64UrlBytes(passkey.publicKey) ?? const [],
+        signCount: passkey.signCount,
+        backupEligible: passkey.backupEligible,
+      );
+    } on WebAuthnRefused {
+      return;
+    }
+    _warn?.call(
+      'Passkey sign-in of $clientId refused: the signed origin "$origin" '
+      'is not in ATODE_IOS_PASSKEY_ORIGINS.',
+    );
   }
 
   // ---------------------------------------------------------------------

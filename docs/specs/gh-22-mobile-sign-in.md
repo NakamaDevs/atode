@@ -215,12 +215,17 @@ authenticator of GH-53 for the app origins. App tests use a fake of the
 platform passkey API and a fake browser. Proof levels: unit, integration,
 E2E (emulator or simulator against the local stack), deployed, and manual.
 
-### Part A. Spike on real phones (first; no product code on `main`)
+### Part A. Measure on real phones
 
-The spike writes `docs/research/<date>-phone-passkey-spike.md`. It uses a
-development build that is not released. The build makes its own challenge,
-so it needs no server change. It needs the two well-known files on
-`atode.nakamadevs.com` with the development app IDs.
+The record is `docs/research/<date>-phone-passkey-spike.md`.
+
+Changed on 2026-12-14 (coordinator): the iOS measurement uses the real
+sign-in, not a separate spike build. The server ships with
+`ATODE_IOS_PASSKEY_ORIGINS` empty, so it refuses every iOS sign-in. When the
+passkey signed the assertion, the server logs the origin that it refused,
+and nothing else of the request. A TestFlight build signs in on the
+owner's iPhone, and the log line is the measurement. The setting then
+gets that origin. Android follows the first plan after #67.
 
 ```gherkin
 Scenario: GH22-AC1 Record the passkey origin of each phone
@@ -433,6 +438,7 @@ Proof: manual by the owner, with screenshots.
 |---|---|---|
 | `ATODE_IOS_APP_IDS` | `SZP43QR59Q.com.nakamadevs.atode` | Given (owner, 2026-12-14) |
 | `ATODE_ANDROID_APPS` | `com.nakamadevs.atode=46:36:AB:C9:01:A8:76:AE:91:5D:93:28:A8:C2:1F:8A:88:79:72:5C:7A:B2:53:F5:64:A7:7B:2E:01:83:B8:4A` (the upload key). #21 adds the Play app signing key, with a comma | Upload key: given (owner, 2026-12-14). Play app signing key: Play shows it after the first release of #21 |
+| `ATODE_IOS_PASSKEY_ORIGINS` | the origin that GH22-AC1 records for iOS. Empty refuses every iOS sign-in and logs the signed origin | Agent, from GH22-AC1 |
 | `ATODE_PASSKEY_ORIGINS` | `android:apk-key-hash:` and the unpadded base64url of the 32 bytes of each SHA-256 in `ATODE_ANDROID_APPS` (the upload key now, the Play app signing key after #21), and the iOS origin if GH22-AC1 shows one that is not the web origin | Agent, from GH22-AC1 and the fingerprints |
 
 None of these values is a secret. They go in `deploy/compose.yaml`.

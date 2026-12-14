@@ -14,6 +14,14 @@ const passkeyOriginsVariable = 'ATODE_PASSKEY_ORIGINS';
 /// separated, each `<team id>.<bundle id>` (GH53-AC18).
 const iosAppIdsVariable = 'ATODE_IOS_APP_IDS';
 
+/// The environment variable of the origins that the iOS app may send in
+/// a passkey sign-in, comma separated (GH-22). Empty means that the server
+/// refuses every iOS sign-in, and logs the signed origin (GH22-AC1).
+const iosPasskeyOriginsVariable = 'ATODE_IOS_PASSKEY_ORIGINS';
+
+/// The client of the iOS app (GH-22).
+const iosClientId = 'atode-ios';
+
 /// The environment variable of the Android apps that may use passkeys,
 /// comma separated, each `<package>=<fingerprint>` with the SHA-256
 /// fingerprint of the signing certificate as 64 hexadecimal digits, with
@@ -29,9 +37,15 @@ final class PasskeyConfig {
     required this.relyingParty,
     required this.iosAppIds,
     required this.androidApps,
+    this.appOrigins = const {iosClientId: <String>{}},
   });
 
   final RelyingParty relyingParty;
+
+  /// The origins that each app client may send in a passkey sign-in
+  /// (GH-22). A challenge bound to an app uses this list only, not the
+  /// web list.
+  final Map<String, Set<String>> appOrigins;
   final List<String> iosAppIds;
   final List<AndroidApp> androidApps;
 
@@ -69,6 +83,7 @@ final _iosAppId = RegExp(r'^[A-Z0-9]{10}\.[A-Za-z0-9.-]{1,155}$');
 final _androidPackage = RegExp(
   r'^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$',
 );
+final _appOrigin = RegExp(r'^[a-z][a-z0-9+.-]*:[\x21-\x2b\x2d-\x7e]{1,200}$');
 final _fingerprint = RegExp(r'^[0-9A-F]{64}$');
 final _hostName = RegExp(r'^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$');
 
@@ -141,6 +156,19 @@ PasskeyConfig readPasskeyConfig(
     }
     origins.add(entry);
   }
+  final iosOrigins = <String>{};
+  for (final entry in _list(environment[iosPasskeyOriginsVariable])) {
+    if (!_appOrigin.hasMatch(entry) ||
+        ((entry.startsWith('http://') || entry.startsWith('https://')) &&
+            Uri.tryParse(entry)?.origin != entry)) {
+      throw StateError(
+        '$iosPasskeyOriginsVariable has a bad entry: "$entry". Use the '
+        'exact origin that the iOS app sends, for example the public '
+        'origin.',
+      );
+    }
+    iosOrigins.add(entry);
+  }
   final ios = _list(environment[iosAppIdsVariable]);
   for (final entry in ios) {
     if (!_iosAppId.hasMatch(entry)) {
@@ -184,6 +212,7 @@ PasskeyConfig readPasskeyConfig(
     ),
     iosAppIds: ios,
     androidApps: android,
+    appOrigins: {iosClientId: iosOrigins},
   );
 }
 

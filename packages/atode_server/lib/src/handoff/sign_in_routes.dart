@@ -5,7 +5,8 @@ import 'dart:typed_data';
 
 import 'package:serverpod/serverpod.dart';
 
-import '../accounts/device_sessions.dart' show accessLifetime;
+import '../accounts/accounts.dart';
+import '../accounts/device_sessions.dart';
 import '../accounts/web_sessions.dart';
 import '../auth/github_sign_in.dart';
 import '../auth/http_tools.dart';
@@ -120,6 +121,7 @@ final class _Routes {
   Passkeys _passkeys(Session session) => Passkeys(
     session,
     relyingParty: config.relyingParty,
+    appOrigins: config.appOrigins,
     random: random,
     warn: warn,
   );
@@ -149,6 +151,19 @@ final class _Routes {
     final passkeys = _passkeys(session);
     final purpose = body['purpose'];
     if (purpose == 'sign-in') {
+      // An app binds the challenge to its client (GH22-AC3).
+      final clientId = body['client_id'];
+      if (body.containsKey('client_id')) {
+        if (clientId is! String ||
+            !appClients.containsKey(clientId) ||
+            body['handoff'] == true) {
+          return _refused('unknown_client', HttpStatus.badRequest);
+        }
+        return jsonAnswer(
+          HttpStatus.ok,
+          await passkeys.signInOptions(clientId: clientId),
+        );
+      }
       UuidValue? requestId;
       if (body['handoff'] == true) {
         final pending = await _handoff(session)
@@ -244,6 +259,8 @@ final class _Routes {
         signature == null) {
       return _badRequest();
     }
+    final app = _appSignIn(request, body!);
+    if (app == _AppSignIn.bad) return _badRequest();
     return _counted(() async {
       final result = await _passkeys(session).signIn(
         credentialId: id,
@@ -252,6 +269,13 @@ final class _Routes {
         signature: signature,
         userHandle: userHandle is String ? userHandle : null,
       );
+      // The client of the challenge and the client of the request must be
+      // the same: an app never gets a cookie, and the web app never gets a
+      // token (GH22-AC6).
+      if (result.clientId != app?.clientId) return _badRequest();
+      if (app != null) {
+        return _deviceSession(session, result.accountId, app);
+      }
       final requestId = result.requestId;
       if (requestId == null) {
         // The web app: a session cookie, never a token (GH53-AC14).
@@ -274,6 +298,84 @@ final class _Routes {
         cookies: [_clearHandoffCookie()],
       );
     });
+  }
+
+  /// Reads the app members of a passkey sign-in (GH-22): null for the
+  /// web app and the hand-off, [_AppSignIn.bad] for a request that an app
+  /// may not send.
+  _AppSignIn? _appSignIn(Request request, Map<String, Object?> body) {
+    if (!body.containsKey('client_id')) return null;
+    final clientId = body['client_id'];
+    final label = body['label'];
+    final installation = body['installation_id'];
+    if (clientId is! String || !appClients.containsKey(clientId)) {
+      return _AppSignIn.bad;
+    }
+    // An app sends no web session. A request with one comes from a
+    // browser, and gets no token (GH22-AC6).
+    if (readCookie(request, sessionCookie) != null) return _AppSignIn.bad;
+    final text = label is String ? label.trim() : '';
+    if (label != null && label is! String ||
+        text.runes.length > Accounts.maxLabelLength ||
+        text.runes.any((r) => r < 0x20 || r == 0x7f)) {
+      return _AppSignIn.bad;
+    }
+    if (installation != null &&
+        (installation is! String || !_installationId.hasMatch(installation))) {
+      return _AppSignIn.bad;
+    }
+    return _AppSignIn(
+      clientId,
+      label: text.isEmpty ? appClients[clientId]! : text,
+      installationId: installation as String?,
+    );
+  }
+
+  /// A device session (#54) for an app that signed in with a passkey
+  /// (GH22-AC5, AC7). An installation that signs in again keeps its row.
+  Future<Response> _deviceSession(
+    Session session,
+    UuidValue accountId,
+    _AppSignIn app,
+  ) async {
+    final now = DateTime.now().toUtc();
+    final answer = await session.db.transaction((transaction) async {
+      final account = await AccountRow.db.findById(
+        session,
+        accountId,
+        transaction: transaction,
+      );
+      if (account == null) return null;
+      final client = await Accounts(session).signInClient(
+        accountId,
+        kind: app.clientId,
+        label: app.label,
+        installationId: app.installationId,
+        method: 'passkey',
+        now: now,
+        transaction: transaction,
+      );
+      final tokens = await DeviceSessions(
+        session,
+        random: random,
+      ).issue(client.id!, now: now, transaction: transaction);
+      return (
+        tokens: tokens,
+        name: account.displayName ?? account.githubLogin ?? '',
+      );
+    });
+    if (answer == null) return _refused('refused');
+    return jsonAnswer(
+      HttpStatus.ok,
+      {
+        'access_token': answer.tokens.accessToken,
+        'refresh_token': answer.tokens.refreshToken,
+        'token_type': 'Bearer',
+        'expires_in': accessLifetime.inSeconds,
+        'account_name': answer.name,
+      },
+      more: const {'pragma': 'no-cache'},
+    );
   }
 
   /// Runs a passkey call inside the M9 failure limit (GH53-AC29).
@@ -640,3 +742,20 @@ SignInBranch linkGitHub({Random? random}) => (
     return changed == 1 ? '/?github=linked' : '/?github=in-use';
   },
 );
+
+final _installationId = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
+
+/// The app members of a passkey sign-in (GH-22).
+final class _AppSignIn {
+  const _AppSignIn(
+    this.clientId, {
+    required this.label,
+    required this.installationId,
+  });
+
+  static const bad = _AppSignIn('', label: '', installationId: null);
+
+  final String clientId;
+  final String label;
+  final String? installationId;
+}
