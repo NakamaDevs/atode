@@ -11,26 +11,46 @@ You capture a link, and you read it later on any device.
 ## Screenshots
 
 <!-- generated:screenshots:start -->
-These images show the Chrome extension 0.10.0 and the web app
-0.4.0, with the server 0.11.0. A script makes them from synthetic data:
-the account, the links, and the token are not real.
-[The gallery](docs/screenshots/README.md) has every screen and state.
+These images show the Chrome extension 0.10.0, the web app 0.4.0, the
+admin app 0.2.0, the desktop app 0.3.0, and the mobile app 0.4.0,
+with the server 0.11.0. A script makes them from synthetic data: the
+accounts, the links, and the tokens are not real. Headless Chrome makes
+the browser images. Widget tests draw the desktop and mobile images from
+the code of the apps, so they have no window frame and no status bar.
+[The gallery](docs/screenshots/README.md) has every screen and state, in the
+light and the dark color scheme.
 
 ![The popup of the Chrome extension, with saved links](docs/screenshots/extension-popup-links.png)
 
 The popup of the Chrome extension, with saved links. Chrome extension 0.10.0.
 
-![The options page of the Chrome extension, connected to a server](docs/screenshots/extension-options-connected.png)
+![The popup of the Chrome extension, in the dark color scheme](docs/screenshots/extension-popup-links-dark.png)
 
-The options page of the Chrome extension, connected to a server. Chrome extension 0.10.0.
+The popup of the Chrome extension, in the dark color scheme. Chrome extension 0.10.0.
 
 ![The web app, with the devices and the saved links of an account](docs/screenshots/web-signed-in-light.png)
 
 The web app, with the devices and the saved links of an account. Web app 0.4.0.
 
-![The web app in the dark color scheme, with the token of a new device (a placeholder)](docs/screenshots/web-add-device-dark.png)
+![The admin site in the dark color scheme, with synthetic accounts](docs/screenshots/admin-accounts-dark.png)
 
-The web app in the dark color scheme, with the token of a new device (a placeholder). Web app 0.4.0.
+The admin site in the dark color scheme, with synthetic accounts. Admin app 0.2.0.
+
+![The desktop app on macOS, with a search and the details of a link](docs/screenshots/desktop-details-light.png)
+
+The desktop app on macOS, with a search and the details of a link. Desktop app 0.3.0.
+
+![The desktop app in the dark color scheme, with saved links](docs/screenshots/desktop-links-dark.png)
+
+The desktop app in the dark color scheme, with saved links. Desktop app 0.3.0.
+
+![The mobile app for iOS and Android, with saved links](docs/screenshots/mobile-links-light.png)
+
+The mobile app for iOS and Android, with saved links. Mobile app 0.4.0.
+
+![The sync screen of the mobile app, in the dark color scheme](docs/screenshots/mobile-sync-connected-dark.png)
+
+The sync screen of the mobile app, in the dark color scheme. Mobile app 0.4.0.
 <!-- generated:screenshots:end -->
 
 ## Architecture

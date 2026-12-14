@@ -213,22 +213,22 @@ class ScreenshotsBlockTest(RepositoryCopy):
     def test_gh46_ac17_each_shown_image_is_in_the_gallery(self) -> None:
         for file, component, _ in overview.SHOWN:
             self.assertTrue((ROOT / overview.GALLERY / file).is_file(), file)
-            self.assertIn(component, overview.COMPONENTS)
+            self.assertIn(component, overview.GALLERY_COMPONENTS)
         (self.root / overview.GALLERY / overview.SHOWN[0][0]).unlink()
         with self.assertRaises(overview.OverviewError):
             self.render()
 
 
     def test_gh66_ac5_the_block_names_the_six_versions(self) -> None:
-        for name in overview.COMPONENTS:
+        for name in overview.GALLERY_COMPONENTS:
             self.edit(f"{overview.GALLERY}/README.md", f"- {name} ", f"- {name} 9.9.9-test-")
         block = overview.screenshots_block(self.root)
         self.assertEqual(
-            overview.COMPONENTS,
+            overview.GALLERY_COMPONENTS,
             ("Chrome extension", "Web app", "Admin app", "Server", "Desktop app", "Mobile app"),
         )
         intro = block.split("\n\n", 1)[0].replace("\n", " ")
-        for name in overview.COMPONENTS:
+        for name in overview.GALLERY_COMPONENTS:
             self.assertRegex(intro, rf"(?i)\b{name} 9\.9\.9-test-")
 
     def test_gh66_ac5_a_gallery_page_without_a_version_is_an_error(self) -> None:

@@ -315,7 +315,7 @@ def stack_block(root: Path) -> str:
 # --- the screenshots block --------------------------------------------------
 
 # The components that the "Made from" block of the gallery page names.
-COMPONENTS = ("Chrome extension", "Web app", "Admin app", "Server", "Desktop app", "Mobile app")
+GALLERY_COMPONENTS = ("Chrome extension", "Web app", "Admin app", "Server", "Desktop app", "Mobile app")
 
 # The images that the README shows: the file and the component that the
 # caption names. Each surface is here (GH66-AC6), and three of them have a
@@ -339,7 +339,7 @@ def gallery_versions(root: Path) -> dict[str, str]:
         raise OverviewError(f"{GALLERY}/README.md does not exist. Run `mise run screenshots`.")
     text = page.read_text(encoding="utf-8")
     versions = {}
-    for name in COMPONENTS:
+    for name in GALLERY_COMPONENTS:
         match = re.search(rf"^- {name} (\S+)$", text, re.MULTILINE)
         if not match:
             raise OverviewError(f"{GALLERY}/README.md does not name the version of: {name}.")

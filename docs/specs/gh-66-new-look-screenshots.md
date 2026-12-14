@@ -4,6 +4,8 @@ Issue: [#66](https://github.com/NakamaDevs/atode/issues/66).
 Milestone: `Tooling and setup`. It changes no component, so it has no
 release.
 
+Status: done. The gallery was made on 2026-12-14 from commit `2215d4b`.
+
 All facts were read on 2026-12-14.
 
 ## Goal

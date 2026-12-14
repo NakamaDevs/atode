@@ -12,14 +12,25 @@ placeholder, and the extension ID on the sign-in page becomes
 `<extension id>`. `visible-text.txt` records the text of each image, and
 `mise run verify` scans it.
 
+Headless Chrome makes the images of the extension, the web app, the admin
+site, and the sign-in page. Widget tests of the Flutter apps draw the
+images of the desktop app and the mobile app from the code of the apps
+(`e2e/capture/flutter/`). Those images have no window frame, no status
+bar, and no keyboard. The mobile app has the same screens on iOS and on
+Android, so it has one set of images. Its server in these tests is not
+real: `https://atode.example/` or `https://atode.example.com/`.
+
 <!-- made-from:start -->
-Made on 2026-12-14 from commit `edd5395 (with local changes)`:
+Made on 2026-12-14 from commit `2215d4b`:
 
 - Chrome extension 0.10.0
 - Web app 0.4.0
 - Admin app 0.2.0
 - Server 0.11.0
+- Desktop app 0.3.0
+- Mobile app 0.4.0
 - Chrome/158.0.8127.108
+- Flutter 3.50.2
 <!-- made-from:end -->
 
 Each image has a fixed width and a device scale factor of 2. The
@@ -177,3 +188,119 @@ The page where a person lets the Chrome extension sign in.
 ![The sign-in page of a client, in the dark color scheme](sign-in-page-dark.png)
 
 The sign-in page of a client, in the dark color scheme.
+
+## Desktop app (macOS)
+
+Width: 1200 logical pixels.
+
+### `desktop-sign-in-light.png`
+
+![The desktop app before sign-in](desktop-sign-in-light.png)
+
+The desktop app before sign-in.
+
+### `desktop-sign-in-dark.png`
+
+![The desktop app before sign-in, in the dark color scheme](desktop-sign-in-dark.png)
+
+The desktop app before sign-in, in the dark color scheme.
+
+### `desktop-links-light.png`
+
+![The desktop app with saved links, after a good sync](desktop-links-light.png)
+
+The desktop app with saved links, after a good sync.
+
+### `desktop-links-dark.png`
+
+![The desktop app with saved links, in the dark color scheme](desktop-links-dark.png)
+
+The desktop app with saved links, in the dark color scheme.
+
+### `desktop-details-light.png`
+
+![The desktop app with a search and the details of a link](desktop-details-light.png)
+
+The desktop app with a search and the details of a link.
+
+### `desktop-details-dark.png`
+
+![The desktop app with a search and the details of a link, in the dark color scheme](desktop-details-dark.png)
+
+The desktop app with a search and the details of a link, in the dark color scheme.
+
+### `desktop-save-light.png`
+
+![The dialog of the desktop app that saves a link](desktop-save-light.png)
+
+The dialog of the desktop app that saves a link.
+
+### `desktop-save-dark.png`
+
+![The dialog of the desktop app that saves a link, in the dark color scheme](desktop-save-dark.png)
+
+The dialog of the desktop app that saves a link, in the dark color scheme.
+
+### `desktop-settings-light.png`
+
+![The settings of the desktop app, with the local MCP server](desktop-settings-light.png)
+
+The settings of the desktop app, with the local MCP server.
+
+### `desktop-settings-dark.png`
+
+![The settings of the desktop app, in the dark color scheme](desktop-settings-dark.png)
+
+The settings of the desktop app, in the dark color scheme.
+
+## Mobile app (iOS and Android)
+
+Width: 390 logical pixels.
+
+### `mobile-empty-light.png`
+
+![The mobile app before the first share](mobile-empty-light.png)
+
+The mobile app before the first share.
+
+### `mobile-empty-dark.png`
+
+![The mobile app before the first share, in the dark color scheme](mobile-empty-dark.png)
+
+The mobile app before the first share, in the dark color scheme.
+
+### `mobile-links-light.png`
+
+![The mobile app with saved links, after a share and a good sync](mobile-links-light.png)
+
+The mobile app with saved links, after a share and a good sync.
+
+### `mobile-links-dark.png`
+
+![The mobile app with saved links, in the dark color scheme](mobile-links-dark.png)
+
+The mobile app with saved links, in the dark color scheme.
+
+### `mobile-sync-light.png`
+
+![The sync screen of the mobile app before setup](mobile-sync-light.png)
+
+The sync screen of the mobile app before setup.
+
+### `mobile-sync-dark.png`
+
+![The sync screen of the mobile app before setup, in the dark color scheme](mobile-sync-dark.png)
+
+The sync screen of the mobile app before setup, in the dark color scheme.
+
+### `mobile-sync-connected-light.png`
+
+![The sync screen of the mobile app after a good connection](mobile-sync-connected-light.png)
+
+The sync screen of the mobile app after a good connection.
+
+### `mobile-sync-connected-dark.png`
+
+![The sync screen of the mobile app after a good connection, in the dark color scheme](mobile-sync-connected-dark.png)
+
+The sync screen of the mobile app after a good connection, in the dark color scheme.

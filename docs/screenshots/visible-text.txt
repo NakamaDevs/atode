@@ -13,7 +13,7 @@ No links saved yet.
 
 Atode
 
-Synced at 07:34.
+Synced at 08:42.
 
 Night trains across Europe: a route map
 travel.example.net
@@ -50,7 +50,7 @@ Delete
 
 Atode
 
-Sync waits: too many requests. Next try at 07:34.
+Sync waits: too many requests. Next try at 08:42.
 
 Why the sky is dark at night
 science.example.net
@@ -136,7 +136,7 @@ Delete
 
 Atode
 
-Synced at 07:34.
+Synced at 08:42.
 
 Night trains across Europe: a route map
 travel.example.net
@@ -686,3 +686,255 @@ Allow with a passkey
 Sign in with GitHub
 
 Deny
+
+## desktop-sign-in-light.png
+
+Atode
+Sign in to read and save your links on this computer.
+Server
+https://atode.example/
+Sign in
+Your browser opens the sign-in page of the server.
+Use a token instead
+
+## desktop-sign-in-dark.png
+
+Atode
+Sign in to read and save your links on this computer.
+Server
+https://atode.example/
+Sign in
+Your browser opens the sign-in page of the server.
+Use a token instead
+
+## desktop-links-light.png
+
+Atode
+Search titles and URLs
+Unread
+Read
+Archived
+Dart on the desktop
+https://example.com/dart-on-the-desktop
+A reading list that stays
+https://example.com/reading-list
+Offline first, sync later
+https://example.net/offline-first
+Flutter on Linux
+https://example.org/flutter-on-linux
+Synced.
+https://atode.example/
+
+## desktop-links-dark.png
+
+Atode
+Search titles and URLs
+Unread
+Read
+Archived
+Dart on the desktop
+https://example.com/dart-on-the-desktop
+A reading list that stays
+https://example.com/reading-list
+Offline first, sync later
+https://example.net/offline-first
+Flutter on Linux
+https://example.org/flutter-on-linux
+Synced.
+https://atode.example/
+
+## desktop-details-light.png
+
+Atode
+offline
+Unread
+Read
+Archived
+Offline first, sync later
+Offline first, sync later
+https://example.net/offline-first
+https://example.net/offline-first
+Saved 2026-12-12 03:00
+Synced
+Open
+Mark as read
+Archive
+Synced.
+https://atode.example/
+
+## desktop-details-dark.png
+
+Atode
+offline
+Unread
+Read
+Archived
+Offline first, sync later
+Offline first, sync later
+https://example.net/offline-first
+https://example.net/offline-first
+Saved 2026-12-12 03:00
+Synced
+Open
+Mark as read
+Archive
+Synced.
+https://atode.example/
+
+## desktop-save-light.png
+
+Atode
+Search titles and URLs
+Unread
+Read
+Archived
+Dart on the desktop
+https://example.com/dart-on-the-desktop
+A reading list that stays
+https://example.com/reading-list
+Offline first, sync later
+https://example.net/offline-first
+Flutter on Linux
+Save a link
+https://example.org/flutter-on-linux
+URL
+https://example.org/a-new-link
+Cancel
+Save
+Synced.
+https://atode.example/
+
+## desktop-save-dark.png
+
+Atode
+Search titles and URLs
+Unread
+Read
+Archived
+Dart on the desktop
+https://example.com/dart-on-the-desktop
+A reading list that stays
+https://example.com/reading-list
+Offline first, sync later
+https://example.net/offline-first
+Flutter on Linux
+Save a link
+https://example.org/flutter-on-linux
+URL
+https://example.org/a-new-link
+Cancel
+Save
+Synced.
+https://atode.example/
+
+## desktop-settings-light.png
+
+Settings
+Account
+Server
+https://atode.example/
+Sign out
+Local MCP server
+Let assistants on this computer use Atode
+When this is off, "atode mcp serve" does not start.
+Add the server to Claude Code with this line:
+claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve
+The MCP server is not signed in.
+Sign in the MCP server
+
+## desktop-settings-dark.png
+
+Settings
+Account
+Server
+https://atode.example/
+Sign out
+Local MCP server
+Let assistants on this computer use Atode
+When this is off, "atode mcp serve" does not start.
+Add the server to Claude Code with this line:
+claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve
+The MCP server is not signed in.
+Sign in the MCP server
+
+## mobile-empty-light.png
+
+Atode
+No saved links yet.
+Share a link to Atode from another app.
+
+## mobile-empty-dark.png
+
+Atode
+No saved links yet.
+Share a link to Atode from another app.
+
+## mobile-links-light.png
+
+Atode
+A reading list that stays
+example.com
+Offline first, sync later
+example.net
+A share sheet in Flutter
+example.org
+Dart on the phone
+example.com
+Share to Atode
+example.org
+Saved
+Synced at 03:00.
+
+## mobile-links-dark.png
+
+Atode
+A reading list that stays
+example.com
+Offline first, sync later
+example.net
+A share sheet in Flutter
+example.org
+Dart on the phone
+example.com
+Share to Atode
+example.org
+Saved
+Synced at 03:00.
+
+## mobile-sync-light.png
+
+Sync
+Server URL
+Token
+Save
+
+## mobile-sync-dark.png
+
+Sync
+Server URL
+Token
+Save
+
+## mobile-sync-connected-light.png
+
+Sync
+https://atode.example.com/
+A token is saved.
+Disconnect
+Server URL
+https://atode.example.com
+Token
+Save
+Connected.
+
+## mobile-sync-connected-dark.png
+
+Sync
+https://atode.example.com/
+A token is saved.
+Disconnect
+Server URL
+https://atode.example.com
+Token
+Save
+Connected.
