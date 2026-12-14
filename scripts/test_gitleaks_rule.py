@@ -84,6 +84,13 @@ class GitleaksRuleTest(unittest.TestCase):
             with self.subTest(middle=middle[:12]):
                 self.assertEqual(scan(self.manifest_with(middle)), 1)
 
+    def test_gh56_a_key_with_escaped_slashes_in_the_manifest_is_a_finding(self) -> None:
+        # JSON can write "/" as "\\/". A random test value, not a key.
+        middle = "fykeN0Gmqd8Pb7yn0SPvi1yB/bIP5f9tN3OfilEws8bamme3wj8s9rCaKb86vpPB"
+        text = self.manifest_with(middle).replace("/", "\\/")
+        self.assertIn("\\/", text)
+        self.assertEqual(scan(text), 1)
+
     def test_m8_ac3_the_rule_is_in_the_config(self) -> None:
         self.assertIn('id = "atode-api-token"', CONFIG.read_text(encoding="utf-8"))
 

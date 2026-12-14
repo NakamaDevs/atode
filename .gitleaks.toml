@@ -17,17 +17,18 @@ description = "Atode API token"
 regex = '''\batode_[A-Za-z0-9_-]{43}(?:[^A-Za-z0-9_-]|$)'''
 keywords = ["atode_"]
 
-# The `key` field of a Chrome extension manifest (#53, #56): a DER public key
+# The `key` field of a Chrome extension manifest (#53, #56): a DER RSA key
 # in base64, which starts with "MII". The generic-api-key rule also matches
 # it, but that rule drops a finding when the value holds one of its
-# stopwords (for example "team", "file", or "host"), about 1.7% of random
-# keys. This rule has no stopwords and no entropy limit, so every other
-# value in the field is a finding. The allowlist below allows only the
-# extension's own public key.
+# stopwords (for example "team", "file", or "host"): 1.6% of the random
+# keys of the test, more for a fully random key. This rule has no stopwords
+# and no entropy limit. It finds every JSON "key" value that starts with
+# "MII" and has at least 100 base64 characters, also with "/" written as
+# "\/". The allowlist below allows only the extension's own public key.
 [[rules]]
 id = "chrome-manifest-key"
 description = "A key in the key field of a Chrome extension manifest"
-regex = '''"key"\s*:\s*"(MII[A-Za-z0-9+/]{100,}={0,2})"'''
+regex = '''"key"\s*:\s*"(MII(?:[A-Za-z0-9+/]|\\/){100,}={0,2})"'''
 secretGroup = 1
 keywords = ["mii"]
 
