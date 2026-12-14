@@ -52,6 +52,20 @@ class ExportOptionsTest(unittest.TestCase):
         self.assertIs(options["manageAppVersionAndBuildNumber"], False)
 
 
+class XcodeProjectTest(unittest.TestCase):
+    def test_gh21_ac1_the_app_and_the_extension_have_the_team(self) -> None:
+        project = (Path(__file__).resolve().parents[1] / "apps/mobile/ios/Runner.xcodeproj/project.pbxproj").read_text(
+            encoding="utf-8"
+        )
+        # Debug, Profile and Release of the Runner and ShareExtension targets.
+        for entitlements in ("Runner/Runner.entitlements", "ShareExtension/ShareExtension.entitlements"):
+            with self.subTest(entitlements):
+                blocks = [b for b in project.split("buildSettings = {")[1:] if f"CODE_SIGN_ENTITLEMENTS = {entitlements};" in b]
+                self.assertEqual(len(blocks), 3)
+                for block in blocks:
+                    self.assertIn("DEVELOPMENT_TEAM = SZP43QR59Q;", block.split("};")[0])
+
+
 @unittest.skipIf(shutil.which("openssl") is None, "openssl is not on PATH")
 class TokenTest(unittest.TestCase):
     def setUp(self) -> None:

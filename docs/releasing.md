@@ -88,7 +88,18 @@ screenshot first.
    runs only in this workflow, which starts by hand on `main`, and never
    for a pull request. The binary is not signed with a Developer ID; that
    is an owner step.
-4. **Publish** (`contents: write`): when the component has a macOS build,
+4. **Upload to TestFlight** (read only): only for `mobile`, after Verify
+   and the macOS build pass (#21). `mise run mobile:testflight` archives
+   the iOS app and uploads it to TestFlight for internal testing only.
+   `xcodebuild` makes the certificates and profiles in Apple's cloud with
+   the App Store Connect API key (signing option A). The job writes the key
+   from the `APP_STORE_CONNECT_KEY_P8` secret to a mode 600 file and
+   deletes it in its last step. The build number is
+   `GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT`, so each upload has a
+   larger number. The job then waits until App Store Connect has processed
+   the build, and prints its TestFlight state and its beta groups. Nothing
+   submits to App Review.
+5. **Publish** (`contents: write`): when the component has a macOS build,
    it first writes `SHA256SUMS` again, with one line for every archive. Then
    it moves the `Unreleased` lines under `## [<version>] - <today>`,
    commits that, and pushes it to `main`. When
@@ -99,7 +110,9 @@ screenshot first.
    commit, and the run URL. The assets are the evidence files (not
    `NOTES.md`) and the built files.
 
-A failure in prepare, verify, or the macOS build publishes nothing. If the
+A failure in prepare, verify, the macOS build, or the TestFlight upload
+publishes nothing. When the upload passed and a later job failed, re-run
+only the failed jobs, so the same build is not uploaded again. If the
 push to `main` fails three times, or fails for another reason, the workflow
 stops before the tag. Start it again.
 

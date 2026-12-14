@@ -158,6 +158,10 @@ run = "scripts/mobile-build.sh"
 description = "Build the iOS simulator app of the mobile app into build/mobile/ (atode-mobile-<version>-ios-simulator.zip); the release workflow runs it on macOS (#19)"
 run = "scripts/mobile-build-ios.sh"
 
+[tasks."mobile:testflight"]
+description = "Archive the iOS app and upload it to TestFlight for internal testing, then wait for App Store Connect; needs ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID and ATODE_IOS_TEAM; the testflight job of the release workflow runs it (#21)"
+run = "scripts/mobile-testflight.sh"
+
 [tasks."mobile:e2e:ios"]
 description = "GH19-AC1 to AC7 on the iOS simulator, headless: the Pigeon integration test, a Maestro share from Safari, and the inbox on start and resume; writes build/evidence/mobile-ios-e2e-output.txt and screenshots (#19; local only, needs Xcode)"
 run = "mise --cd apps/mobile install --quiet http:maestro && python scripts/mobile_ios_e2e.py"

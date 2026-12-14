@@ -940,7 +940,7 @@ class WorkflowFileTest(unittest.TestCase):
                 self.assertTrue(uses, name)
                 for line in job.splitlines():
                     if f"secrets.{name}" in line:
-                        self.assertRegex(line, rf"^\s+[A-Z_]+: \$\{{\{{ secrets\.{name} \}}\}}$")
+                        self.assertRegex(line, rf"^\s+[A-Z0-9_]+: \$\{{\{{ secrets\.{name} \}}\}}$")
         write = job[job.index("- name: Write the API key"):job.index("- name: Upload to TestFlight")]
         self.assertIn("umask 077", write)
         self.assertIn('mktemp -d "$RUNNER_TEMP/', write)

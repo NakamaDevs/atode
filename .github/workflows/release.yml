@@ -167,12 +167,61 @@ jobs:
           path: ${{ needs.prepare.outputs.macos_assets }}
           if-no-files-found: error
 
+  # The mobile release (#21) uploads the iOS app to TestFlight for internal
+  # testing. Signing option A (owner, 2026-12-14): xcodebuild makes the
+  # certificates and profiles in Apple's cloud with the App Store Connect
+  # API key. The key exists only as a mode 600 file in $RUNNER_TEMP, and
+  # the last step deletes it. Publish waits for this job, so a failed upload
+  # gives no tag.
+  testflight:
+    name: Upload to TestFlight
+    needs: [prepare, verify, macos]
+    if: ${{ !cancelled() && inputs.component == 'mobile' && needs.verify.result == 'success' && needs.macos.result == 'success' }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: python
+      - name: Trust the mobile app's Flutter pin
+        run: |
+          mise trust apps/mobile/mise.toml
+          xcodebuild -version
+      - name: Write the API key
+        env:
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+        run: |
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/asc.XXXXXX")
+          printf '%s\n' "$KEY_P8" > "$dir/AuthKey.p8"
+          chmod 600 "$dir/AuthKey.p8"
+          echo "ASC_KEY_DIR=$dir" >> "$GITHUB_ENV"
+          echo "ASC_KEY_PATH=$dir/AuthKey.p8" >> "$GITHUB_ENV"
+      - name: Upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ATODE_IOS_TEAM: SZP43QR59Q
+        run: mise run mobile:testflight
+      - name: Delete the API key
+        if: always()
+        run: |
+          if [ -n "${ASC_KEY_DIR:-}" ]; then
+            rm -rf "$ASC_KEY_DIR"
+          fi
+
   publish:
     name: Tag and publish
-    needs: [prepare, verify, macos]
+    needs: [prepare, verify, macos, testflight]
     # A skipped job in `needs` skips this job too, so the rule is explicit:
-    # verify passed, and the macOS build passed or the component has none.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') }}
+    # verify passed, the macOS build passed or the component has none, and
+    # the TestFlight upload passed or the component is not mobile.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') && (needs.testflight.result == 'success' || needs.testflight.result == 'skipped') }}
     runs-on: ubuntu-latest
     # The only job that writes: it pushes the changelog commit to main, pushes
     # the tag, and creates the release.

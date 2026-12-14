@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The iOS app goes to TestFlight (#21). Each mobile release uploads a build
+  for the internal testers of the "Owner" group. Install it from the
+  TestFlight app. The Android APK is still a file on the release page.
+
 ## [0.4.0] - 2026-12-14
 
 - The screens use shad and the Atode theme (#60): zinc with a cyan accent,
