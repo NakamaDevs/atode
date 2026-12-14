@@ -59,6 +59,17 @@ backup (#71) carry the field unchanged.
   of a map, and the size rule runs on the result.
 - **`atode list --json` always has `customAttributes`**, also `{}`, so
   the JSON shape of a link does not depend on its content.
+- **Compare sorts keys first.** The server adds `source` after the keys
+  of a namespace value. A compare of the raw encodings then saw a value
+  with a key after `source` as changed on every run. `sameCustomAttributes`
+  and `compareCustomAttributes` now sort the keys before they compare.
+- **The sender is namespace-neutral.** `ImportSender(namespace:)` sends
+  `ImportItem(link, value)` for any source. GoodLinks is the first user;
+  a second source needs no server change (GH41-AC20).
+- **A value over the limit does not stop the link.** The importer checks
+  the size with room for `source` and `importedAt`. A value that is too
+  large is not sent; the link is stored and the value is counted as
+  skipped (GH41-AC22).
 
 ## Steps
 
@@ -220,111 +231,228 @@ A test proves a criterion when its name starts with the criterion ID.
 
 ### atode_core
 
-- **GH41-AC1** `Link` has `customAttributes`, an unmodifiable map, `{}`
-  by default. `toJson` writes it when it is not empty, so a link with
-  none keeps the stored JSON of before GH-41. `fromJson` reads it; a JSON
-  object with no `customAttributes` key (an old local copy) reads as
-  `{}`.
-- **GH41-AC2** Validation refuses, with `ArgumentError` (or
-  `FormatException` from `fromJson`): a bad namespace name, more than 32
-  namespaces, a namespace value that is not an object, depth over 16, a
-  non-finite number, a value that is not JSON, and a canonical encoding
-  over 65,536 bytes. A link at exactly 65,536 bytes passes.
-- **GH41-AC3** The canonical encoding sorts keys at every level. Two maps
-  with the same content in another key order give equal links with equal
-  hash codes.
-- **GH41-AC4** `copyWith` keeps or replaces `customAttributes`;
-  `markRead`, `archive`, and the others keep it.
+```gherkin
+Scenario: GH41-AC1 A link carries customAttributes
+  Given a Link with no customAttributes
+  When the link is made, written with toJson, and read with fromJson
+  Then customAttributes is an unmodifiable empty map
+  And toJson writes the key only when the map is not empty
+  And a JSON object with no customAttributes key reads as an empty map
+```
+
+```gherkin
+Scenario: GH41-AC2 Validation refuses attributes that break a limit
+  Given a customAttributes value
+  When a Link is made with it, or fromJson reads it
+  Then a bad namespace name, more than 32 namespaces, or a namespace value that is not an object is refused
+  And depth over 16, a number that is not finite, a value that is not JSON, or NUL in a string is refused
+  And an integer outside plus or minus 2^53 - 1, or a canonical encoding over 65,536 bytes, is refused
+  And the refusal is ArgumentError, or FormatException from fromJson
+  And a value of exactly 65,536 bytes passes
+```
+
+```gherkin
+Scenario: GH41-AC3 The canonical encoding ignores key order
+  Given two maps with the same content in another key order
+  When two links are made with them
+  Then the links are equal and have equal hash codes
+  And the canonical encoding sorts the keys at every level
+```
+
+```gherkin
+Scenario: GH41-AC4 Link changes keep the attributes
+  Given a link with customAttributes
+  When copyWith, markRead, archive, or another change runs
+  Then the attributes stay the same
+  And copyWith with customAttributes replaces them
+```
 
 ### atode_sync
 
-- **GH41-AC5** `LinkState` has `attributesChangedAt` (default `savedAt`,
-  not before `savedAt`). `LinkState.created` sets it to `savedAt`.
-- **GH41-AC6** `mergeLinkStates`: the later attributes clock wins the
-  whole object; equal clocks pick the longer canonical text, then the
-  larger; the result is the same in both merge orders. Other fields
-  merge as before.
-- **GH41-AC7** `clampTo` clamps `attributesChangedAt`.
+```gherkin
+Scenario: GH41-AC5 A link state has an attributes clock
+  Given a LinkState
+  When it is made with no attributesChangedAt
+  Then attributesChangedAt is savedAt
+  And a value before savedAt is refused
+```
+
+```gherkin
+Scenario: GH41-AC6 The later attributes clock wins the whole object
+  Given two states of one link with different attributes
+  When mergeLinkStates merges them in both orders
+  Then the later attributes clock gives the whole object
+  And on equal clocks the longer canonical text wins, then the larger
+  And both orders give the same result, and other fields merge as before
+```
+
+```gherkin
+Scenario: GH41-AC7 clampTo clamps the attributes clock
+  Given a state with an attributesChangedAt after the limit
+  When clampTo runs
+  Then attributesChangedAt is the limit
+```
 
 ### Server
 
-- **GH41-AC8** The migration adds `customAttributes jsonb NOT NULL
-  DEFAULT '{}'` and `attributesChangedAt` to `link`, and the GIN index
-  with `jsonb_path_ops`. A test reads `information_schema.columns` and
-  `pg_indexes` and checks the type `jsonb` and the operator class. An
-  existing row gets `{}`.
-- **GH41-AC9** A `@>` query on the column finds exactly the links whose
-  attributes contain a given object, and `EXPLAIN` on a table with enough
-  rows shows the index in use (with `enable_seqscan = off`).
-- **GH41-AC10** `link.save` stores the `customAttributes` of a new link,
-  and `link.list`, `link.changes`, and the save outcome return them
-  unchanged (canonical text). A save of a stored link does not change
-  them.
-- **GH41-AC11** `link.update` merges by GH41-AC6. A state with no
-  attributes and no clock (an old client) does not remove stored
-  attributes.
-- **GH41-AC12** `link.putAttributes`: replaces one namespace, keeps the
-  others, sets `source` and `importedAt`, sets the clock and a new
-  `changeSeq`; a repeat with the same value is `unchanged` and keeps
-  `changeSeq`; a missing link or a tombstone is `notFound`; the link's
-  own fields never change.
-- **GH41-AC13** `link.putAttributes` refuses, and changes nothing, more
-  than 100 items, a bad namespace, a value that is not an object, or a
-  result that fails GH41-AC2 (`InvalidAttributesRequest`).
-- **GH41-AC14** The server refuses a `customAttributes` that fails
-  GH41-AC2 in `save` and `update` (`InvalidSaveRequest`,
-  `InvalidUpdateRequest`).
+```gherkin
+Scenario: GH41-AC8 The migration adds a jsonb column and a GIN index
+  Given a database with the migration applied
+  When a test reads information_schema.columns and pg_indexes
+  Then link has customAttributes of type jsonb, not null, with the default '{}'
+  And link has attributesChangedAt
+  And link_custom_attributes_idx is a gin index with jsonb_path_ops
+  And a row that was written with no customAttributes has '{}'
+```
+
+```gherkin
+Scenario: GH41-AC9 A containment query uses the index
+  Given links with different attributes
+  When a query filters with "customAttributes" @> an object
+  Then it finds exactly the links whose attributes contain the object
+  And EXPLAIN with enable_seqscan off shows link_custom_attributes_idx
+```
+
+```gherkin
+Scenario: GH41-AC10 Save and the sync calls carry the attributes
+  Given a new link with customAttributes
+  When link.save stores it
+  Then link.list, link.changes, and the save outcome return the same canonical text
+  And a save of a stored link does not change its attributes
+```
+
+```gherkin
+Scenario: GH41-AC11 Update merges the attributes
+  Given a stored link with attributes
+  When link.update sends a state
+  Then the attributes merge by GH41-AC6
+  And a state from an old client, with no attributes and no clock, keeps the stored attributes
+```
+
+```gherkin
+Scenario: GH41-AC12 putAttributes replaces one namespace
+  Given a stored link with two namespaces
+  When link.putAttributes sends a value for one namespace
+  Then that namespace is replaced, with source and importedAt set by the server
+  And the other namespace and the link fields do not change
+  And the clock and the changeSeq move
+  And a repeat with an equal value, in any key order, is unchanged and keeps the changeSeq
+  And a missing link or a tombstone is notFound
+```
+
+```gherkin
+Scenario: GH41-AC13 putAttributes refuses a bad request
+  Given a putAttributes request
+  When it has more than 100 items, a bad namespace, a value that is not an object, or a result that fails GH41-AC2
+  Then the server answers InvalidAttributesRequest
+  And it changes nothing
+```
+
+```gherkin
+Scenario: GH41-AC14 Save and update refuse bad attributes
+  Given a save or an update with customAttributes that fail GH41-AC2
+  When the server reads it
+  Then save answers InvalidSaveRequest and update answers InvalidUpdateRequest
+```
 
 ### Clients
 
-- **GH41-AC15** The client mapping (`atode_client`) carries the field
-  and the clock both ways. Wire text that is not valid gives
-  `FormatException`.
-- **GH41-AC16** The CLI and `atode_local` sync keep the attributes of a
-  pulled link in the local copy, and a push of a local change (read,
-  tags) does not remove them on the server.
-- **GH41-AC17** `atode list --json` prints `customAttributes` of each
-  link.
+```gherkin
+Scenario: GH41-AC15 The client mapping carries the attributes
+  Given a link with attributes and an attributes clock
+  When atode_client maps it to the wire and back
+  Then the attributes and the clock are the same
+  And wire text that is not valid gives FormatException
+```
+
+```gherkin
+Scenario: GH41-AC16 Local sync keeps the attributes
+  Given a pulled link with attributes
+  When the CLI or atode_local keeps it and later pushes a local change
+  Then the local copy has the attributes
+  And the push does not remove them on the server
+```
+
+```gherkin
+Scenario: GH41-AC17 The list command prints the attributes
+  Given a link with attributes
+  When atode list --json runs
+  Then each link has customAttributes
+```
 
 ### Production
 
-- **GH41-AC18** The server release runs the migration in production. A
-  read-only SQL check on the production database shows the column type
-  `jsonb` and the index. A `link.list` call of the E2E test account
-  (GH-61) still works, and a released Chrome extension still syncs.
-- **GH41-AC19** The rollback step is written in
-  `evidence/<server tag>/` before the deploy, and was checked on a local
-  database: the old server image runs against the migrated database,
-  because it does not read or write the new columns (a `NOT NULL` column
-  with a default does not break its inserts).
+```gherkin
+Scenario: GH41-AC18 Production runs the migration
+  Given the server release with the migration is deployed
+  When a read-only SQL check runs on the production database
+  Then customAttributes is jsonb and link_custom_attributes_idx exists
+  And link.list of the E2E test account works
+  And a released Chrome extension still syncs
+```
+
+```gherkin
+Scenario: GH41-AC19 The rollback step is safe
+  Given the rollback step in evidence/<server tag>/
+  When the old server image runs against a migrated local database
+  Then it starts and serves, because it does not read or write the new columns
+```
 
 ## Acceptance criteria: step 2 (import)
 
-Step 2 refines these before its build.
+```gherkin
+Scenario: GH41-AC20 A second source needs no server change
+  Given a sender for the namespace of a test source
+  When it sends links with namespace values
+  Then the server stores each value under that namespace
+  And the namespace of another source does not change
+```
 
-- **GH41-AC20** The importer has a `ImportSource` interface: read pages
-  of source records, map one record to a `Link` and a namespace value.
-  GoodLinks is the first implementation. A test source proves that a
-  second source needs no server change.
-- **GH41-AC21** The GoodLinks namespace `goodlinks` holds `fields`: every
-  key of the GoodLinks link object as the CLI gave it, also unknown keys;
-  and `highlights`: every highlight object of the link as
-  `highlight search` gave it, sorted by `id`.
-- **GH41-AC22** The import calls `link.save` (new links), then
-  `link.putAttributes` for every mapped link. It never changes the link
-  fields of a stored link (owner decision 6).
-- **GH41-AC23** The import runs only `link search`, `highlight search`,
-  and `link content --auto-download false`. A test with the fake
-  `goodlinks` fails on any other subcommand or on a missing
-  `--auto-download false`.
-- **GH41-AC24** Article text goes to its own table through its own call,
-  keyed by the account, the normalized URL, and the source, with the
-  format (`markdown`), the byte length, and a SHA-256.
-- **GH41-AC25** The real read-only run on the owner's library gives
-  counts only: links read, mapped, created, already stored, attributes
-  updated or unchanged, not found, highlights, articles stored, articles
-  not cached. No title, URL, or text goes into the repository or an
-  issue.
+```gherkin
+Scenario: GH41-AC21 The goodlinks namespace keeps all GoodLinks data
+  Given a GoodLinks link with known fields, an unknown field, and highlights
+  When the import maps it
+  Then fields holds every key of the link object as the CLI gave it
+  And highlights holds every highlight object of the link, sorted by id
+  And the import reads the highlights with highlight search only
+```
+
+```gherkin
+Scenario: GH41-AC22 The import never changes a stored link
+  Given a link that the account already holds
+  When the import sends it
+  Then link.save leaves the link as it is
+  And link.putAttributes adds or replaces only the goodlinks namespace
+  And a second run counts every value as unchanged
+  And a value over the limit stores the link with no namespace, and is counted
+```
+
+```gherkin
+Scenario: GH41-AC23 The import uses only read-only GoodLinks commands
+  Given the fake goodlinks that fails on any other subcommand
+  When the import runs
+  Then it runs only link search and highlight search
+```
+
+```gherkin
+Scenario: GH41-AC24 A checkpoint of an older version starts again
+  Given a checkpoint of schema 1
+  When the import starts
+  Then it reads the library from the start
+  And it prints a note
+```
+
+```gherkin
+Scenario: GH41-AC25 The real run gives counts only
+  Given the owner's GoodLinks library
+  When the read-only import runs
+  Then the evidence holds counts only
+  And no title, URL, or text goes into the repository or an issue
+```
+
+Article text (Markdown from `link content --auto-download false`) is a
+later change, with its own table and a second migration. It is ordered
+with the coordinator after step 1 is live.
 
 ## Risks
 
@@ -337,6 +465,16 @@ Step 2 refines these before its build.
   `serverpod create-migration` does not know the column. A later
   migration that recreates `link` would drop it. The migration test
   (GH41-AC8) runs on every verify, so such a migration fails it.
+  Each later migration writes a new `definition.sql` from the model, and
+  a new database applies only that file. So each later migration must
+  add the two lines of Decision 5 to its `definition.sql` by hand. The
+  test database is new, so GH41-AC8 fails when a migration forgets them.
+- **Start warning.** On each start, Serverpod 4.2.0 compares the database
+  with the model (`verifyDatabaseIntegrity`) and logs: `Table "link" is
+  not like the target database: Missing Column "customAttributes"`, then
+  `Database does not match target state.` The check only logs; the
+  server starts and serves (GH41-AC18). This is the one expected warning.
+  Any other mismatch in that log is real drift.
 - **Serverpod 4 (#63).** Its migration `20261214102304395` goes to
   production first. This migration is made after it, with Serverpod 4
   tooling, so its timestamp sorts after it (coordinator, 2026-12-14).

@@ -8,6 +8,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- Links from the server carry `customAttributes` (#41). The MCP tools do
+  not show or change them yet.
+
 ### Changed
 
 - The Serverpod client is 4.2.0, from 3.4.13 (#63). An HTTP error from the

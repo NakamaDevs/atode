@@ -20,6 +20,8 @@ lines under the new version. See `docs/releasing.md`.
   component does not change what it does.
 - The Serverpod client is 4.2.0, from 3.4.13 (#63). The behavior does not
   change.
+- Links from the server carry `customAttributes` (#41). The app does not
+  show or change them yet.
 
 ## [0.3.0] - 2026-12-14
 

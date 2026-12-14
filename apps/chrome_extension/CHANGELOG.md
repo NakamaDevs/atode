@@ -14,6 +14,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 - The Serverpod client is 4.2.0, from 3.4.13 (#63). An HTTP error from the
   server and a network failure are now different error types. The behavior
   does not change.
+- The local copy keeps `customAttributes` of each link from the server
+  (#41). The app does not show or change them yet.
 
 ## [0.10.0] - 2026-12-14
 

@@ -10,6 +10,8 @@ lines under the new version. See `docs/releasing.md`.
 
 - The Serverpod client is 4.2.0, from 3.4.13 (#63). The behavior does not
   change.
+- The local copy keeps `customAttributes` of each link from the server
+  (#41). The app does not show or change them yet.
 
 ## [0.5.0] - 2026-12-14
 

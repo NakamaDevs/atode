@@ -9,6 +9,8 @@ change also needs a line in the changelog of each client.
 
 ### Added
 
+- The local copy keeps `customAttributes` and its clock of each link (#41).
+  A local change (read, tags) does not remove them on the server.
 - `SettingsCredentialStore` keeps the refresh token in the sync settings
   and the access token in a second storage area (#54).
 - `SyncSettings.parseServerUrl` and `SyncSettings.withToken` (#54).
