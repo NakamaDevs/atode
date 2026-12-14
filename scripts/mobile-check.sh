@@ -11,11 +11,6 @@
 # the PATH. Every Flutter call runs with analytics off.
 set -eu
 root=$(git rev-parse --show-toplevel)
-# The theme package first (#60): its tests check the two themes and the
-# bundled Inter files.
-if [ "${1:-}" != pigeon ]; then
-  "$root/scripts/theme-check.sh" mobile
-fi
 cd "$root/apps/mobile"
 export FLUTTER_SUPPRESS_ANALYTICS=true
 mise install --quiet http:flutter
@@ -41,6 +36,20 @@ if [ "${1:-}" = pigeon ]; then
   pigeon
   exit 0
 fi
+
+# The theme package first (#60): its tests check the two themes and the
+# bundled Inter files. These are the steps of scripts/theme-check.sh with
+# the Flutter pin of this app: the release job of the mobile app trusts
+# only apps/mobile/mise.toml.
+bin=$(dirname "$(mise which flutter)")
+(
+  cd "$root/packages/atode_theme"
+  rm -rf build
+  "$bin/flutter" pub get --enforce-lockfile --suppress-analytics
+  "$bin/flutter" analyze --fatal-infos --suppress-analytics
+  "$bin/dart" format --output=none --set-exit-if-changed lib test
+  "$bin/flutter" test --suppress-analytics
+)
 # `flutter test` does not see that a file left an asset folder of a
 # package. The old copy must not hide a missing font (GH60-AC13).
 rm -rf build/unit_test_assets
