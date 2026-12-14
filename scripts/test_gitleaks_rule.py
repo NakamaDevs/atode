@@ -59,14 +59,30 @@ class GitleaksRuleTest(unittest.TestCase):
     def test_gh53_the_public_key_of_the_manifest_is_not_a_finding(self) -> None:
         self.assertEqual(scan(MANIFEST.read_text(encoding="utf-8")), 0)
 
-    def test_gh53_another_key_in_the_manifest_is_a_finding(self) -> None:
+    def manifest_with(self, middle: str) -> str:
+        """The manifest with [middle] in place of a part of the key: the same
+        length and alphabet."""
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
         key = manifest["key"]
-        # The same length and alphabet, with the middle part random.
-        middle = base64.b64encode(os.urandom(48)).decode()
         manifest["key"] = key[:100] + middle + key[100 + len(middle) :]
         self.assertNotEqual(manifest["key"], key)
-        self.assertEqual(scan(json.dumps(manifest, indent=2)), 1)
+        return json.dumps(manifest, indent=2)
+
+    def test_gh53_another_key_in_the_manifest_is_a_finding(self) -> None:
+        middle = base64.b64encode(os.urandom(48)).decode()
+        self.assertEqual(scan(self.manifest_with(middle)), 1)
+
+    def test_gh56_a_key_with_a_stopword_in_the_manifest_is_a_finding(self) -> None:
+        # Random test values, not keys. With the next part of the key, each
+        # holds a stopword of the built-in generic-api-key rule (team, file,
+        # host), so that rule alone drops the finding (#56).
+        for middle in (
+            "GDoTCHZOeO33RGU3Bsj6Cc0L8RRIVteAMNwn4QJ9+8Xuge9AmwnJ+Br02KiZUEYp",
+            "fykeN0Gmqd8Pb7yn0SPvi1yB/bIP5f9tN3OfilEws8bamme3wj8s9rCaKb86vpPB",
+            "1mNNMwopFvTrJB4IN29PtwA2G97/Mv0g0HA4R2HeCaGFDMfEE9chOSTDwt3z2iio",
+        ):
+            with self.subTest(middle=middle[:12]):
+                self.assertEqual(scan(self.manifest_with(middle)), 1)
 
     def test_m8_ac3_the_rule_is_in_the_config(self) -> None:
         self.assertIn('id = "atode-api-token"', CONFIG.read_text(encoding="utf-8"))
