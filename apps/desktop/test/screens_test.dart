@@ -361,6 +361,40 @@ void main() {
     }
   });
 
+  testWidgets('GH69-AC9 a search hides checked links from the delete', (
+    tester,
+  ) async {
+    final app = TestApp();
+    await app.signInBefore();
+    final urls = [
+      'https://example.com/alpha',
+      'https://example.com/beta',
+      'https://example.com/gamma',
+    ];
+    await archived(app, urls);
+    await show(tester, app);
+    await tester.tap(find.text('Archived'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('select-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete selected (3)'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('search')), 'beta');
+    await tester.pumpAndSettle();
+    expect(find.text('Delete selected (1)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('delete-selected')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete 1 archived link?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-delete')));
+    await tester.pumpAndSettle();
+
+    await app.timers.elapse(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(app.server.states[urls[1]]!.isDeleted, isTrue);
+    expect(app.server.states[urls[0]]!.isDeleted, isFalse);
+    expect(app.server.states[urls[2]]!.isDeleted, isFalse);
+  });
+
   testWidgets('GH30-AC10 the details open the link in the browser', (
     tester,
   ) async {
