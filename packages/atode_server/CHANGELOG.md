@@ -32,6 +32,11 @@ under the new version. See `docs/releasing.md`.
   logs the origin that the passkey signed.
 - The migration `20261214221021772-ios-passkey-client` adds the optional
   `clientId` column to `auth_challenge`.
+- `deploy/compose.yaml` sets `ATODE_IOS_APP_IDS` to
+  `SZP43QR59Q.com.nakamadevs.atode`, so
+  `/.well-known/apple-app-site-association` names the iOS app (#22). The
+  smoke check tests that file, an iOS challenge, and the refusal of a
+  made-up iOS answer.
 
 ## [0.12.0] - 2026-12-14
 

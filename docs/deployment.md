@@ -567,6 +567,12 @@ its log has "Failed to apply database migrations" at each start. That line
 is expected then. An account that has only a passkey cannot sign in to the
 web app on the older release, and its device sessions keep working.
 
+The same applies below `server-v0.12.0` (GH-22). Its migration adds one
+optional column to `auth_challenge`. An older release logs "Failed to apply
+database migrations" at each start, and works as before. The iOS app cannot
+sign in with a passkey on it, and an iOS device session that it made keeps
+working.
+
 ## Rate limits and bot blocks
 
 Spec: [M9](specs/m9-rate-limiting.md). Issue:

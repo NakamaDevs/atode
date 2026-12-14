@@ -67,9 +67,16 @@ services:
     # of its manifest fixes. The sign-in hand-off redirects to
     # https://<id>.chromiumapp.org/oauth for this ID only (#53). The ID is
     # public.
+    # ATODE_IOS_APP_IDS: the iOS app, <team id>.<bundle id>, for
+    # /.well-known/apple-app-site-association (#22). Public by design.
+    # ATODE_IOS_PASSKEY_ORIGINS: the origin that the iOS app sends in a
+    # passkey sign-in. Empty refuses every iOS sign-in and logs the signed
+    # origin, which measures it on a real phone (GH22-AC1).
     environment:
       ATODE_LEGACY_HOSTS: atode-hdd.exe.xyz
       ATODE_EXTENSION_IDS: hcmmleoimidfhekojfiemiehkocohfod
+      ATODE_IOS_APP_IDS: SZP43QR59Q.com.nakamadevs.atode
+      ATODE_IOS_PASSKEY_ORIGINS: ""
     # 8090 is the admin port (#13). Only loopback: exe.dev keeps the port
     # private, so its login guards the admin site (GH13-AC1 to AC4).
     ports:

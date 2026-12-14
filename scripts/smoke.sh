@@ -206,6 +206,36 @@ code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
 { [ "$code" = 403 ] || refused "$code"; } && ok=yes || ok=no
 check "$ok" "a passkey sign-in with a made-up answer is refused ($code)"
 
+# The iOS app (GH22-AC17): the Apple file names it, an app-bound challenge
+# works, and a made-up answer for the app is refused. The challenge row
+# expires by itself.
+apple=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code} %{content_type}' \
+  "$url/.well-known/apple-app-site-association" || true)
+if [ "$apple" = "200 application/json" ] &&
+  grep -q '"webcredentials":{"apps":\["SZP43QR59Q.com.nakamadevs.atode"' "$work/body"; then
+  check yes "the Apple file names the iOS app for passkeys ($apple)"
+else
+  check no "the Apple file answered $apple, or does not name SZP43QR59Q.com.nakamadevs.atode"
+fi
+printf '%s' '{"purpose":"sign-in","client_id":"atode-ios"}' >"$work/options"
+code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' --header 'Content-Type: application/json' \
+  --data "@$work/options" "$url/auth/passkey/options" || true)
+if [ "$code" = 200 ] && grep -q '"challenge":"' "$work/body"; then
+  check yes "the iOS app gets a passkey challenge ($code)"
+elif [ "$code" = 429 ]; then
+  check yes "the passkey options are rate limited, so they are not checked ($code)"
+else
+  check no "the iOS app gets no passkey challenge ($code)"
+fi
+printf '%s' '{"id":"AAAAAAAAAAAAAAAAAAAAAA","clientDataJSON":"e30","authenticatorData":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","signature":"AAAA","userHandle":"","client_id":"atode-ios","label":"Smoke"}' >"$work/passkey"
+code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' --header 'Content-Type: application/json' \
+  --data "@$work/passkey" "$url/auth/passkey/sign-in" || true)
+{ [ "$code" = 403 ] || refused "$code"; } && ok=yes || ok=no
+check "$ok" "an iOS passkey sign-in with a made-up answer is refused ($code)"
+
 # Recovery by email (GH55-AC22). The address check needs a web session. A
 # recovery request for an address of no account gets the same answer as
 # for a real one, and sends nothing. The address is in a reserved domain.

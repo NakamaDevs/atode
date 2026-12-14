@@ -85,8 +85,20 @@ case $url in
     echo "curl authorize" >>"$FAKE_LOG"
     printf '' >"$out"; printf '%s' "${FAKE_AUTHORIZE:-400 }"; exit 0 ;;
   */auth/passkey/sign-in)
+    case $(cat "${data#@}") in
+      *atode-ios*) echo "curl passkey app" >>"$FAKE_LOG"
+        printf '' >"$out"; printf '%s' "${FAKE_APP_PASSKEY_CODE:-403}"; exit 0 ;;
+    esac
     echo "curl passkey" >>"$FAKE_LOG"
     printf '' >"$out"; printf '%s' "${FAKE_PASSKEY_CODE:-403}"; exit 0 ;;
+  */auth/passkey/options)
+    echo "curl passkey options" >>"$FAKE_LOG"
+    printf '%s' "${FAKE_OPTIONS_BODY-{\"challenge\":\"abc\",\"rpId\":\"atode.nakamadevs.com\"\}}" >"$out"
+    printf '%s' "${FAKE_OPTIONS_CODE:-200}"; exit 0 ;;
+  */.well-known/apple-app-site-association)
+    echo "curl apple" >>"$FAKE_LOG"
+    printf '%s' "${FAKE_APPLE_BODY-{\"webcredentials\":{\"apps\":[\"SZP43QR59Q.com.nakamadevs.atode\"]\}\}}" >"$out"
+    printf '%s' "${FAKE_APPLE_CODE:-200} ${FAKE_APPLE_TYPE-application/json}"; exit 0 ;;
   */auth/email/status)
     echo "curl email status" >>"$FAKE_LOG"
     printf '' >"$out"; printf '%s' "${FAKE_EMAIL_STATUS_CODE:-401}"; exit 0 ;;
@@ -537,6 +549,26 @@ class SmokeTest(unittest.TestCase):
             result = self.smoke(**extra)
             self.assertNotEqual(result.returncode, 0, extra)
             self.assertIn("FAIL the web app font", result.stdout, extra)
+
+    def test_GH22_AC17_the_ios_app_routes(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS the Apple file names the iOS app for passkeys (200 application/json)", result.stdout)
+        self.assertIn("PASS the iOS app gets a passkey challenge (200)", result.stdout)
+        self.assertIn("PASS an iOS passkey sign-in with a made-up answer is refused (403)", result.stdout)
+
+    def test_GH22_AC17_fails_without_the_ios_app(self) -> None:
+        for extra, line in (
+            ({"FAKE_APPLE_CODE": "404"}, "FAIL the Apple file"),
+            ({"FAKE_APPLE_TYPE": "text/plain"}, "FAIL the Apple file"),
+            ({"FAKE_APPLE_BODY": '{"webcredentials":{"apps":[]}}'}, "FAIL the Apple file"),
+            ({"FAKE_OPTIONS_CODE": "400"}, "FAIL the iOS app gets"),
+            ({"FAKE_OPTIONS_BODY": "{}"}, "FAIL the iOS app gets"),
+            ({"FAKE_APP_PASSKEY_CODE": "200"}, "FAIL an iOS passkey sign-in"),
+        ):
+            result = self.smoke(**extra)
+            self.assertNotEqual(result.returncode, 0, extra)
+            self.assertIn(line, result.stdout, extra)
 
     def test_M7_AC9_fails_when_a_call_without_the_token_works(self) -> None:
         result = self.smoke(FAKE_NOAUTH_CODE="200")
