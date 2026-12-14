@@ -323,6 +323,127 @@ void main() {
     });
   });
 
+  group('GH69-AC3 to AC5: the archive of the web session', () {
+    final day = DateTime.utc(2026, 12, 1);
+
+    LinkData saved(String path, int days, {bool archived = false}) =>
+        LinkData(
+          url: 'https://example.com/$path',
+          normalizedUrl: 'https://example.com/$path',
+          title: path,
+          savedAt: day.add(Duration(days: days)),
+          tags: [],
+          favorite: false,
+          archivedAt: archived ? day.add(const Duration(days: 9)) : null,
+          source: 'chromeExtension',
+        );
+
+    String key(String path) => 'https://example.com/$path';
+
+    /// An account (GitHub user [githubUserId]) and a token client of it,
+    /// with archived links a1 to a3, live links l1 and l2, and a deleted
+    /// archived link d1.
+    Future<Client> seeded(int githubUserId) async {
+      final client = await db(
+        (session) async => Accounts(session).createClient(
+          (await Accounts(session).findOrCreate(
+            githubUserId: githubUserId,
+            githubLogin: 'user$githubUserId',
+          )).id!,
+          'Laptop',
+        ),
+      );
+      final token = tokenClient(client.token);
+      await token.link.save([
+        saved('a1', 1, archived: true),
+        saved('a2', 3, archived: true),
+        saved('a3', 2, archived: true),
+        saved('l1', 4),
+        saved('l2', 5),
+        saved('d1', 6, archived: true),
+      ]);
+      final d1 = saved('d1', 6, archived: true);
+      await token.link.update([
+        LinkStateData(
+          link: d1,
+          readChangedAt: d1.savedAt,
+          archivedChangedAt: d1.archivedAt!,
+          tagsChangedAt: d1.savedAt,
+          favoriteChangedAt: d1.savedAt,
+          deletedAt: day.add(const Duration(days: 10)),
+        ),
+      ]);
+      return token;
+    }
+
+    test('archivedLinks gives the archived links, newest first', () async {
+      await seeded(321);
+      final client = await browser(await signIn(321));
+      final all = await client.account.archivedLinks(0, 500);
+      expect([for (final l in all) l.title], ['a2', 'a3', 'a1']);
+      final page = await client.account.archivedLinks(1, 1);
+      expect([for (final l in page) l.title], ['a3']);
+      for (final (offset, limit) in [(0, 0), (0, 501), (-1, 10)]) {
+        await expectLater(
+          client.account.archivedLinks(offset, limit),
+          throwsA(isA<InvalidListRequest>()),
+          reason: '$offset, $limit',
+        );
+      }
+    });
+
+    test('deleteArchivedLinks makes tombstones of archived links only', () async {
+      final token = await seeded(322);
+      final before = await token.link.changes(null, 500);
+      final client = await browser(await signIn(322));
+
+      final deleted = await client.account.deleteArchivedLinks([
+        key('a1'),
+        key('a2'),
+        key('l1'),
+        key('d1'),
+        key('unknown'),
+      ]);
+
+      expect(deleted.toSet(), {key('a1'), key('a2')});
+      expect([
+        for (final l in await client.account.archivedLinks(0, 500)) l.title,
+      ], ['a3']);
+      final live = await token.link.list(null, 500);
+      expect({for (final l in live.links) l.title}, {'a3', 'l1', 'l2'});
+      final after = await token.link.changes(before.cursor, 500);
+      expect({
+        for (final s in after.states)
+          if (s.deletedAt != null) s.link.title,
+      }, {'a1', 'a2'});
+      expect(after.states, hasLength(2));
+      final rows = await db(
+        (session) => server.LinkRow.db.find(
+          session,
+          where: (t) => t.normalizedUrl.inSet({key('a1'), key('a2')}),
+        ),
+      );
+      expect(rows, hasLength(2));
+      expect(rows.every((r) => r.deletedAt != null), isTrue);
+    });
+
+    test('a request with no session or with 101 keys is refused', () async {
+      await seeded(323);
+      await expectLater(
+        (await browser(null)).account.deleteArchivedLinks([key('a1')]),
+        unauthenticated,
+      );
+      final client = await browser(await signIn(323));
+      await expectLater(
+        client.account.deleteArchivedLinks([
+          for (var i = 0; i < 101; i++) key('x$i'),
+        ]),
+        throwsA(isA<InvalidUpdateRequest>()),
+      );
+      expect(await client.account.archivedLinks(0, 500), hasLength(3));
+    });
+  });
+
   group('M10-AC7: POST /auth/sign-out', () {
     Future<HttpClientResponse> signOut(String? cookie, String? from) async {
       final http = HttpClient();
