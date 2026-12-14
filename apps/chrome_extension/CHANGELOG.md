@@ -8,6 +8,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- The popup only archives (#69). It has no Delete button. Delete archived
+  links in the web app, the desktop app, the mobile app, or with
+  `atode delete`. The extension drops them at its next sync.
 - The shared client package can now send its server calls through an HTTP
   client that the app selects (#21). Only the mobile app uses that. This
   component does not change what it does.

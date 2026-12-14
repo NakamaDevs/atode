@@ -120,6 +120,21 @@ Future<String> saveAndSync(String name) async {
 }
 
 /// Opens the popup, clicks [action] on the row of [url], and closes it.
+/// Sends [message] to the worker from the popup page, as an extension page
+/// can. The popup has no Delete since GH-69, so a delete comes this way.
+Future<Map<String, Object?>> sendToWorker(Map<String, Object?> message) async {
+  final popup = await chrome.openPopup();
+  try {
+    final reply = await popup.evaluate<Map<dynamic, dynamic>>(
+      '(m) => chrome.runtime.sendMessage(m)',
+      args: [message],
+    );
+    return reply.cast<String, Object?>();
+  } finally {
+    await popup.close();
+  }
+}
+
 Future<void> clickInPopup(String url, String action) async {
   final popup = await chrome.openPopup();
   await popup.bringToFront();
@@ -198,11 +213,32 @@ void main() {
   });
 
   test(
-    'M11-AC20 (3): a delete in the popup is a tombstone on the server',
+    'M11-AC20 (3): a delete in the extension is a tombstone on the server',
     () async {
       final url = await saveAndSync('m11-delete-here');
+      // GH69-AC14: the worker refuses a live link, then deletes it when
+      // it is archived.
+      expect(
+        await sendToWorker({
+          'type': 'delete',
+          'normalizedUrl': normalizeUrl(url),
+        }),
+        {'error': 'Archive the link first.'},
+      );
+      await clickInPopup(url, 'archive');
+      await serverStateOf(
+        url,
+        (s) => s.link.isArchived,
+        'The server never got the archive.',
+      );
       deletedLinks[normalizeUrl(url)] = (await localLinks())[normalizeUrl(url)];
-      await clickInPopup(url, 'delete');
+      expect(
+        await sendToWorker({
+          'type': 'delete',
+          'normalizedUrl': normalizeUrl(url),
+        }),
+        {'ok': true},
+      );
       await serverStateOf(
         url,
         (s) => s.isDeleted,

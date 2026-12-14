@@ -80,7 +80,6 @@ class _PopupViewState extends State<PopupView> {
                 )
               : _button('read', 'Mark read', () => controller.toggleRead(row)),
           _button('archive', 'Archive', () => controller.archive(row)),
-          _button('delete', 'Delete', () => controller.delete(row)),
         ]),
       ],
     );

@@ -306,9 +306,11 @@ void main() {
       containsPair('archivedAt', isNotNull),
     );
 
-    await clickAction(popup, pageUrl('a'), 'delete');
+    // GH69-AC13: the popup only archives. It has no Delete.
+    expect(await popup.$OrNull('[data-action="delete"]'), isNull);
+    await clickAction(popup, pageUrl('a'), 'archive');
     await popup.waitForSelector('[data-test="empty"]');
-    expect((await storedLinks()).keys, [pageUrl('b')]);
+    expect((await storedLinks()).keys.toSet(), {pageUrl('a'), pageUrl('b')});
     await popup.close();
   });
 }

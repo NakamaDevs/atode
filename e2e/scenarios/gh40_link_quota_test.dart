@@ -145,8 +145,22 @@ void main() {
         isNot(contains(normalizeUrl(fourth))),
       );
 
-      // The user makes room: a delete of a synced link.
-      await popup.click('${row(urls.first)} [data-action="delete"]');
+      // The user makes room: an archive, then a delete of a synced link.
+      // The popup only archives (GH-69), so the delete is a worker message,
+      // as an extension page sends it.
+      await popup.click('${row(urls.first)} [data-action="archive"]');
+      // The account is full, so the archive waits in the queue with the
+      // fourth link. The delete then goes first in the same push.
+      await popup.waitForSelector(row(urls.first), hidden: true);
+      expect(
+        await popup.evaluate<Map<dynamic, dynamic>>(
+          '(m) => chrome.runtime.sendMessage(m)',
+          args: [
+            {'type': 'delete', 'normalizedUrl': normalizeUrl(urls.first)},
+          ],
+        ),
+        {'ok': true},
+      );
       await ExtensionHarness.eventually(
         () async => (await liveOnServer()).contains(fourth),
         reason: 'The fourth link never reached the server.',

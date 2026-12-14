@@ -115,7 +115,6 @@ final class PopupController {
 
   Future<void> archive(LinkRow row) => _change('archive', row);
 
-  Future<void> delete(LinkRow row) => _change('delete', row);
 
   Future<void> _change(String type, LinkRow row) async {
     String? notice;

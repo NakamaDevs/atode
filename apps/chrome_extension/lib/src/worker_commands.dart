@@ -14,7 +14,8 @@ import 'tab_saver.dart';
 ///
 /// - `save` with `tab` (`id`, `url`, `title`): replies `{outcome: name}`.
 /// - `markRead`, `markUnread`, `archive`, `delete` with `normalizedUrl`:
-///   replies `{ok: true}`.
+///   replies `{ok: true}`. `delete` takes only an archived link; the popup
+///   does not send it (GH69-AC13, GH69-AC14).
 /// - `saveSettings` with `serverUrl` and `token`, and `clearSettings`: see
 ///   [SettingsCommands].
 /// - `beginSignIn`, `finishSignIn`, and `account`: see [SignInCommands].
@@ -84,9 +85,10 @@ final class WorkerCommands {
           if (key is! String) return _error('A delete needs normalizedUrl.');
           return await _oneAtATime(() async {
             final link = await store.find(key);
-            if (link == null || !await store.delete(key)) {
-              return _error('No link for $key.');
-            }
+            if (link == null) return _error('No link for $key.');
+            // A client deletes only archived links (GH69-AC14).
+            if (!link.isArchived) return _error('Archive the link first.');
+            if (!await store.delete(key)) return _error('No link for $key.');
             await _tell(() => onDeleted?.call(link, _clock()));
             return {'ok': true};
           });
