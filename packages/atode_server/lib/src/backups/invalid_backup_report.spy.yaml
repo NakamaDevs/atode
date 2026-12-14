@@ -1,0 +1,4 @@
+### A backup report that the server refuses. It kept nothing (GH71-AC12).
+exception: InvalidBackupReport
+fields:
+  message: String

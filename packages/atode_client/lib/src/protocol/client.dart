@@ -20,6 +20,10 @@ import 'package:atode_client/src/protocol/accounts/device_tokens.dart'
     as _iydaifav;
 import 'package:atode_client/src/protocol/accounts/new_client_token.dart'
     as _iuibmyd4;
+import 'package:atode_client/src/protocol/backups/backup_report_data.dart'
+    as _ic8kn6qa;
+import 'package:atode_client/src/protocol/backups/backup_report_info.dart'
+    as _iemnl8ow;
 import 'package:atode_client/src/protocol/links/attributes_result.dart'
     as _iz5ioleu;
 import 'package:atode_client/src/protocol/links/attributes_update.dart'
@@ -135,6 +139,15 @@ class EndpointAccount extends _isc.EndpointRef {
         {},
       );
 
+  /// The last backup report of each client of the account that is not
+  /// revoked, in the order of the clients (GH71-AC13).
+  _ida.Future<List<_iemnl8ow.BackupReportInfo>> listBackupReports() =>
+      caller.callServerEndpoint<List<_iemnl8ow.BackupReportInfo>>(
+        'account',
+        'listBackupReports',
+        {},
+      );
+
   /// Creates a client with [label] and returns its token, once.
   _ida.Future<_iuibmyd4.NewClientToken> createClient(String label) =>
       caller.callServerEndpoint<_iuibmyd4.NewClientToken>(
@@ -194,6 +207,24 @@ class EndpointDevice extends _isc.EndpointRef {
       caller.callServerEndpoint<_iydaifav.DeviceTokens>('device', 'refresh', {
         'token': token,
       });
+}
+
+/// Takes the backup reports of devices (GH71-AC11, AC12). Every call needs
+/// a device token, like the link endpoint. A report never holds link data.
+/// {@category Endpoint}
+class EndpointBackup extends _isc.EndpointRef {
+  EndpointBackup(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'backup';
+
+  /// Keeps [report] as the last report of the client of the token. A
+  /// report that is not newer than the kept one changes nothing.
+  ///
+  /// Throws [InvalidBackupReport], and keeps nothing, when a field is not
+  /// valid.
+  _ida.Future<void> report(_ic8kn6qa.BackupReportData report) =>
+      caller.callServerEndpoint<void>('backup', 'report', {'report': report});
 }
 
 /// Saves, changes, and deletes links, and reads the change feed of the
@@ -302,12 +333,15 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointDevice device = EndpointDevice(this);
 
+  late final EndpointBackup backup = EndpointBackup(this);
+
   late final EndpointLink link = EndpointLink(this);
 
   @override
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
     'account': account,
     'device': device,
+    'backup': backup,
     'link': link,
   };
 

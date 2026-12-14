@@ -10,6 +10,8 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:atode_server/src/generated/backups/backup_report_data.dart'
+    as _ilpsiu64;
 import 'package:atode_server/src/generated/links/attributes_update.dart'
     as _ixnofejf;
 import 'package:atode_server/src/generated/links/link_data.dart' as _ikshofeo;
@@ -19,6 +21,7 @@ import 'package:serverpod/serverpod.dart' as _is;
 
 import '../accounts/account_endpoint.dart' as _izzfgwyn;
 import '../accounts/device_endpoint.dart' as _ir51a7e0;
+import '../backups/backup_endpoint.dart' as _i96fuewi;
 import '../links/link_endpoint.dart' as _iu7d81qv;
 
 class Endpoints extends _is.EndpointDispatch {
@@ -33,6 +36,7 @@ class Endpoints extends _is.EndpointDispatch {
       'account': _izzfgwyn.AccountEndpoint()
         ..initialize(server, 'account', null),
       'device': _ir51a7e0.DeviceEndpoint()..initialize(server, 'device', null),
+      'backup': _i96fuewi.BackupEndpoint()..initialize(server, 'backup', null),
       'link': _iu7d81qv.LinkEndpoint()..initialize(server, 'link', null),
     };
     connectors['account'] = _is.EndpointConnector(
@@ -153,6 +157,13 @@ class Endpoints extends _is.EndpointDispatch {
                 session,
               ),
         ),
+        'listBackupReports': _is.MethodConnector(
+          name: 'listBackupReports',
+          params: {},
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint)
+                  .listBackupReports(session),
+        ),
         'createClient': _is.MethodConnector(
           name: 'createClient',
           params: {
@@ -240,6 +251,27 @@ class Endpoints extends _is.EndpointDispatch {
               (endpoints['device'] as _ir51a7e0.DeviceEndpoint).refresh(
                 session,
                 params['token'],
+              ),
+        ),
+      },
+    );
+    connectors['backup'] = _is.EndpointConnector(
+      name: 'backup',
+      endpoint: endpoints['backup']!,
+      methodConnectors: {
+        'report': _is.MethodConnector(
+          name: 'report',
+          params: {
+            'report': _is.ParameterDescription(
+              name: 'report',
+              type: _is.getType<_ilpsiu64.BackupReportData>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['backup'] as _i96fuewi.BackupEndpoint).report(
+                session,
+                params['report'],
               ),
         ),
       },

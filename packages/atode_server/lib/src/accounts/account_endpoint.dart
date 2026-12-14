@@ -185,6 +185,35 @@ class AccountEndpoint extends Endpoint {
     ];
   }
 
+  /// The last backup report of each client of the account that is not
+  /// revoked, in the order of the clients (GH71-AC13).
+  Future<List<BackupReportInfo>> listBackupReports(Session session) async {
+    final accountId = await _accountId(session);
+    final rows = await session.db.unsafeQuery(
+      'SELECT b."clientId"::text, c."label", b."device", b."at", b."ok", '
+      'b."linkCount", b."error", b."appVersion", b."name", b."receivedAt" '
+      'FROM backup_report b JOIN client c ON c."id" = b."clientId" '
+      'WHERE b."accountId" = @account AND c."accountId" = @account '
+      'AND c."revokedAt" IS NULL ORDER BY c."createdAt", c."id"',
+      parameters: QueryParameters.named({'account': accountId.uuid}),
+    );
+    return [
+      for (final row in rows)
+        BackupReportInfo(
+          clientId: UuidValue.withValidation(row[0]! as String),
+          clientLabel: row[1]! as String,
+          device: row[2]! as String,
+          at: (row[3]! as DateTime).toUtc(),
+          ok: row[4]! as bool,
+          linkCount: row[5]! as int,
+          error: row[6] as String?,
+          appVersion: row[7]! as String,
+          name: row[8] as String?,
+          receivedAt: (row[9]! as DateTime).toUtc(),
+        ),
+    ];
+  }
+
   /// Creates a client with [label] and returns its token, once.
   Future<NewClientToken> createClient(Session session, String label) async {
     final accountId = await _accountId(session);

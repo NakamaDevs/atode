@@ -10,6 +10,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- A device reports each backup with `backup.report`, and the web session
+  reads the last report of each client with `account.listBackupReports`
+  (#71). A report has no link data. The new `backup_report` table keeps one
+  row for each client. The migration `20261215001801185-backup-reports`
+  adds it.
 - Each link has `customAttributes`, a `jsonb` object of namespaces for data
   that has no own column, and an `attributesChangedAt` clock (#41). The
   migration `20261214205842728-custom-attributes` adds both columns and a

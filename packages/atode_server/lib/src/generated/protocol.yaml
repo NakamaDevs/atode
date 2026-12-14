@@ -8,6 +8,7 @@ account:
   - archivedLinks:
   - deleteArchivedLinks:
   - listClients:
+  - listBackupReports:
   - createClient:
   - rotateToken:
   - revokeClient:
@@ -15,6 +16,8 @@ account:
 device:
   - start:
   - refresh:
+backup:
+  - report:
 link:
   - save:
   - putAttributes:

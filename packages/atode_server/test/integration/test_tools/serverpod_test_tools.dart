@@ -22,6 +22,10 @@ import 'package:atode_server/src/generated/accounts/device_tokens.dart'
     as _ikgdyrrp;
 import 'package:atode_server/src/generated/accounts/new_client_token.dart'
     as _ilsekdeo;
+import 'package:atode_server/src/generated/backups/backup_report_data.dart'
+    as _ilpsiu64;
+import 'package:atode_server/src/generated/backups/backup_report_info.dart'
+    as _iavchdxh;
 import 'package:atode_server/src/generated/links/attributes_result.dart'
     as _izo64med;
 import 'package:atode_server/src/generated/links/attributes_update.dart'
@@ -174,6 +178,8 @@ class TestEndpoints {
 
   late final _DeviceEndpoint device;
 
+  late final _BackupEndpoint backup;
+
   late final _LinkEndpoint link;
 }
 
@@ -186,6 +192,7 @@ class _InternalTestEndpoints extends TestEndpoints
   ) {
     account = _AccountEndpoint(endpoints, serializationManager);
     device = _DeviceEndpoint(endpoints, serializationManager);
+    backup = _BackupEndpoint(endpoints, serializationManager);
     link = _LinkEndpoint(endpoints, serializationManager);
   }
 }
@@ -459,6 +466,34 @@ class _AccountEndpoint {
     });
   }
 
+  _ida.Future<List<_iavchdxh.BackupReportInfo>> listBackupReports(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'account',
+            method: 'listBackupReports',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'account',
+          methodName: 'listBackupReports',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<List<_iavchdxh.BackupReportInfo>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
   _ida.Future<_ilsekdeo.NewClientToken> createClient(
     _ist.TestSessionBuilder sessionBuilder,
     String label,
@@ -631,6 +666,43 @@ class _DeviceEndpoint {
           _localUniqueSession,
           _localCallContext.arguments,
         ) as _ida.Future<_ikgdyrrp.DeviceTokens>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _BackupEndpoint {
+  _BackupEndpoint(this._endpointDispatch, this._serializationManager);
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<void> report(
+    _ist.TestSessionBuilder sessionBuilder,
+    _ilpsiu64.BackupReportData report,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'backup',
+            method: 'report',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'backup',
+          methodName: 'report',
+          parameters: _ist.testObjectToJson({'report': report}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<void>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

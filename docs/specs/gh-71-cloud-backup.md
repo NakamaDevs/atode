@@ -2,7 +2,7 @@
 
 Issue: [#71](https://github.com/NakamaDevs/atode/issues/71).
 Spike: [2026-12-14-cloud-backup.md](../research/2026-12-14-cloud-backup.md).
-Status: step 1 (macOS) in progress.
+Status: step 1 (macOS) done in desktop 0.4.0. Step 4 in progress.
 
 ## Goal
 
@@ -25,8 +25,10 @@ has after its last sync.
 | 3 | Android app | Google Drive, folder `Atode Backups`, scope `drive.file` | A Google Cloud project and an OAuth client for Android |
 | 4 | Server and web app | The web app shows the last report of each device | None |
 
-This spec has the criteria of step 1 and of the format. Steps 2 to 4 get
-their criteria when they start.
+This spec has the criteria of the format, of step 1, and of step 4.
+Steps 2 and 3 get their criteria when they start. Step 4 needs no owner
+step. Its server part deploys only after #22, #69, #41, and #51, as the
+coordinator set (2026-12-14).
 
 ### The format (all steps)
 
@@ -169,9 +171,72 @@ Scenario: GH71-AC10 Evidence in iCloud Drive
   And the check of GH71-AC3 passes on it
 ```
 
+### Step 4: devices report, the web app shows
+
+The web app cannot read iCloud Drive or Google Drive. So each device tells
+the server about each backup, and the web app shows the last report of
+each device.
+
+- A device calls `backup.report` with its device token after each backup,
+  good or failed. The server keeps one row for each client: the last
+  report. The report has the time, the result, the link count, the folder
+  name, the SHA-256 of `links.json`, the app version, the format version,
+  and for a failure the reason. It never has a link, a title, or a URL.
+- The account endpoint, with the web session, gets `listBackupReports`:
+  the last report of each client of the account that is not revoked, with
+  the label of the client.
+- The web app shows a "Backups" section on the account page.
+- The desktop app sends the report when it is signed in. A report that
+  fails, for example on a server without the method, does not change the
+  result of the backup. The reason of a failure has the home folder as
+  `~`.
+
+```gherkin
+Scenario: GH71-AC11 A device reports a backup
+  Given a client with a device token
+  When it calls backup.report with a good backup
+  Then the server keeps the report as the last report of that client
+  And a newer report replaces it
+  And a report older than the kept one changes nothing
+```
+
+```gherkin
+Scenario: GH71-AC12 The server refuses a report that is not valid
+  Given a client with a device token
+  When it calls backup.report with a negative link count, a text that is too long, a SHA-256 that is not 64 hex digits, or a time more than 5 minutes in the future
+  Then the server answers InvalidBackupReport
+  And it keeps nothing
+```
+
+```gherkin
+Scenario: GH71-AC13 The account sees only its own reports
+  Given two accounts whose clients reported backups
+  When the web session of one account calls account.listBackupReports
+  Then it gets the last report of each of its clients that is not revoked, with the client label
+  And no report of the other account
+```
+
+```gherkin
+Scenario: GH71-AC14 The web app shows the backups
+  Given the account page of the web app
+  When the account has backup reports
+  Then the Backups section shows for each device the time, good or failed with the reason, and the link count
+  And with no report it says that no device reported a backup yet
+```
+
+```gherkin
+Scenario: GH71-AC15 The desktop app reports each backup
+  Given the desktop app is signed in
+  When a backup ends, good or failed
+  Then the app calls backup.report with the result and no link data
+  And a failed report does not change the result of the backup
+```
+
 ## Validation plan
 
 - Unit tests in `packages/atode_backup` for GH71-AC1 to AC6, with a
   temporary folder and synthetic links.
 - Widget and controller tests of the desktop app for GH71-AC7 to AC9.
 - GH71-AC10 after the owner approves the write.
+- Server integration tests for GH71-AC11 to AC13, web app tests for
+  GH71-AC14, and desktop tests for GH71-AC15.

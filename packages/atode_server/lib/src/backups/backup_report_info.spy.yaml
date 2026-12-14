@@ -1,0 +1,14 @@
+### The last backup report of one client, for the web app (GH71-AC13).
+class: BackupReportInfo
+fields:
+  clientId: UuidValue
+  ### The label of the client, such as "Desktop on macOS".
+  clientLabel: String
+  device: String
+  at: DateTime
+  ok: bool
+  linkCount: int
+  error: String?
+  appVersion: String
+  name: String?
+  receivedAt: DateTime

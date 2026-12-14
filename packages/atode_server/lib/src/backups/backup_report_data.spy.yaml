@@ -1,0 +1,17 @@
+### The report that a device sends after a backup (GH71-AC11). It has no
+### link, no title, and no URL.
+class: BackupReportData
+fields:
+  ### The device part of the folder name, such as `desktop-macos`.
+  device: String
+  at: DateTime
+  ok: bool
+  linkCount: int
+  ### Why the backup failed, or null.
+  error: String?
+  appVersion: String
+  formatVersion: int
+  ### The folder name of a good backup.
+  name: String?
+  ### The hex SHA-256 of links.json of a good backup.
+  linksSha256: String?

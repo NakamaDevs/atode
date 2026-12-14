@@ -13,6 +13,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:atode_server/src/generated/accounts/client_info.dart'
     as _iqyrbb21;
+import 'package:atode_server/src/generated/backups/backup_report_info.dart'
+    as _iavchdxh;
 import 'package:atode_server/src/generated/links/attributes_result.dart'
     as _izo64med;
 import 'package:atode_server/src/generated/links/attributes_update.dart'
@@ -38,6 +40,10 @@ import 'accounts/invalid_client_request.dart' as _irqiwgde;
 import 'accounts/new_client_token.dart' as _icp4qt0l;
 import 'accounts/token_not_traded.dart' as _irb1jzea;
 import 'accounts/web_session_row.dart' as _io66u663;
+import 'backups/backup_report_data.dart' as _i59znhl5;
+import 'backups/backup_report_info.dart' as _isi9ttla;
+import 'backups/backup_report_row.dart' as _i1zkdmt8;
+import 'backups/invalid_backup_report.dart' as _i68db5xv;
 import 'email/email_send_row.dart' as _i89xfdnn;
 import 'email/email_verification_row.dart' as _ibi4w7kt;
 import 'handoff/authorization_request_row.dart' as _ipx0feh0;
@@ -71,6 +77,10 @@ export 'accounts/invalid_client_request.dart';
 export 'accounts/new_client_token.dart';
 export 'accounts/token_not_traded.dart';
 export 'accounts/web_session_row.dart';
+export 'backups/backup_report_data.dart';
+export 'backups/backup_report_info.dart';
+export 'backups/backup_report_row.dart';
+export 'backups/invalid_backup_report.dart';
 export 'email/email_send_row.dart';
 export 'email/email_verification_row.dart';
 export 'handoff/authorization_request_row.dart';
@@ -118,6 +128,10 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_icp4qt0l.NewClientToken>,
           _is.getType<_irb1jzea.TokenNotTraded>,
           _is.getType<_io66u663.WebSessionRow>,
+          _is.getType<_i59znhl5.BackupReportData>,
+          _is.getType<_isi9ttla.BackupReportInfo>,
+          _is.getType<_i1zkdmt8.BackupReportRow>,
+          _is.getType<_i68db5xv.InvalidBackupReport>,
           _is.getType<_i89xfdnn.EmailSendRow>,
           _is.getType<_ibi4w7kt.EmailVerificationRow>,
           _is.getType<_ipx0feh0.AuthorizationRequestRow>,
@@ -151,6 +165,10 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_icp4qt0l.NewClientToken?>,
           _is.getType<_irb1jzea.TokenNotTraded?>,
           _is.getType<_io66u663.WebSessionRow?>,
+          _is.getType<_i59znhl5.BackupReportData?>,
+          _is.getType<_isi9ttla.BackupReportInfo?>,
+          _is.getType<_i1zkdmt8.BackupReportRow?>,
+          _is.getType<_i68db5xv.InvalidBackupReport?>,
           _is.getType<_i89xfdnn.EmailSendRow?>,
           _is.getType<_ibi4w7kt.EmailVerificationRow?>,
           _is.getType<_ipx0feh0.AuthorizationRequestRow?>,
@@ -180,6 +198,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_ikshofeo.LinkData>>,
           _is.getType<List<String>>,
           _is.getType<List<_iqyrbb21.ClientInfo>>,
+          _is.getType<List<_iavchdxh.BackupReportInfo>>,
           _is.getType<List<_ilgttil8.SaveOutcome>>,
           _is.getType<List<_izo64med.AttributesResult>>,
           _is.getType<List<_ixnofejf.AttributesUpdate>>,
@@ -198,6 +217,10 @@ class Protocol extends _is.DatabaseSerializationManager
           'NewClientToken',
           'TokenNotTraded',
           'WebSessionRow',
+          'BackupReportData',
+          'BackupReportInfo',
+          'BackupReportRow',
+          'InvalidBackupReport',
           'EmailSendRow',
           'EmailVerificationRow',
           'AuthorizationRequestRow',
@@ -645,6 +668,134 @@ class Protocol extends _is.DatabaseSerializationManager
             _isp.IndexElementDefinition(
               type: _isp.IndexElementDefinitionType.column,
               definition: 'codeHash',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'backup_report',
+      dartName: 'BackupReportRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'random',
+        ),
+        _isp.ColumnDefinition(
+          name: 'clientId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'accountId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'device',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'ok',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'linkCount',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'error',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'appVersion',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'formatVersion',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'linksSha256',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'receivedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'backup_report_fk_0',
+          columns: ['clientId'],
+          referenceTable: 'client',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'backup_report_client_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'clientId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'backup_report_account_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'accountId',
             ),
           ],
           type: 'btree',
@@ -1588,6 +1739,18 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _io66u663.WebSessionRow) {
       return _io66u663.WebSessionRow.fromJson(data) as T;
     }
+    if (t == _i59znhl5.BackupReportData) {
+      return _i59znhl5.BackupReportData.fromJson(data) as T;
+    }
+    if (t == _isi9ttla.BackupReportInfo) {
+      return _isi9ttla.BackupReportInfo.fromJson(data) as T;
+    }
+    if (t == _i1zkdmt8.BackupReportRow) {
+      return _i1zkdmt8.BackupReportRow.fromJson(data) as T;
+    }
+    if (t == _i68db5xv.InvalidBackupReport) {
+      return _i68db5xv.InvalidBackupReport.fromJson(data) as T;
+    }
     if (t == _i89xfdnn.EmailSendRow) {
       return _i89xfdnn.EmailSendRow.fromJson(data) as T;
     }
@@ -1692,6 +1855,24 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_io66u663.WebSessionRow?>()) {
       return (data != null ? _io66u663.WebSessionRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i59znhl5.BackupReportData?>()) {
+      return (data != null ? _i59znhl5.BackupReportData.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_isi9ttla.BackupReportInfo?>()) {
+      return (data != null ? _isi9ttla.BackupReportInfo.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i1zkdmt8.BackupReportRow?>()) {
+      return (data != null ? _i1zkdmt8.BackupReportRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i68db5xv.InvalidBackupReport?>()) {
+      return (data != null
+              ? _i68db5xv.InvalidBackupReport.fromJson(data)
+              : null)
           as T;
     }
     if (t == _is.getType<_i89xfdnn.EmailSendRow?>()) {
@@ -1819,6 +2000,12 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<_iavchdxh.BackupReportInfo>) {
+      return (data as List)
+              .map((e) => deserialize<_iavchdxh.BackupReportInfo>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_ilgttil8.SaveOutcome>) {
       return (data as List)
               .map((e) => deserialize<_ilgttil8.SaveOutcome>(e))
@@ -1869,6 +2056,10 @@ class Protocol extends _is.DatabaseSerializationManager
       _icp4qt0l.NewClientToken => 'NewClientToken',
       _irb1jzea.TokenNotTraded => 'TokenNotTraded',
       _io66u663.WebSessionRow => 'WebSessionRow',
+      _i59znhl5.BackupReportData => 'BackupReportData',
+      _isi9ttla.BackupReportInfo => 'BackupReportInfo',
+      _i1zkdmt8.BackupReportRow => 'BackupReportRow',
+      _i68db5xv.InvalidBackupReport => 'InvalidBackupReport',
       _i89xfdnn.EmailSendRow => 'EmailSendRow',
       _ibi4w7kt.EmailVerificationRow => 'EmailVerificationRow',
       _ipx0feh0.AuthorizationRequestRow => 'AuthorizationRequestRow',
@@ -1927,6 +2118,14 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'TokenNotTraded';
       case _io66u663.WebSessionRow():
         return 'WebSessionRow';
+      case _i59znhl5.BackupReportData():
+        return 'BackupReportData';
+      case _isi9ttla.BackupReportInfo():
+        return 'BackupReportInfo';
+      case _i1zkdmt8.BackupReportRow():
+        return 'BackupReportRow';
+      case _i68db5xv.InvalidBackupReport():
+        return 'InvalidBackupReport';
       case _i89xfdnn.EmailSendRow():
         return 'EmailSendRow';
       case _ibi4w7kt.EmailVerificationRow():
@@ -2017,6 +2216,18 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'WebSessionRow') {
       return deserialize<_io66u663.WebSessionRow>(data['data']);
+    }
+    if (dataClassName == 'BackupReportData') {
+      return deserialize<_i59znhl5.BackupReportData>(data['data']);
+    }
+    if (dataClassName == 'BackupReportInfo') {
+      return deserialize<_isi9ttla.BackupReportInfo>(data['data']);
+    }
+    if (dataClassName == 'BackupReportRow') {
+      return deserialize<_i1zkdmt8.BackupReportRow>(data['data']);
+    }
+    if (dataClassName == 'InvalidBackupReport') {
+      return deserialize<_i68db5xv.InvalidBackupReport>(data['data']);
     }
     if (dataClassName == 'EmailSendRow') {
       return deserialize<_i89xfdnn.EmailSendRow>(data['data']);
@@ -2112,6 +2323,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return _itqlx4a0.DeviceSessionRow.t;
       case _io66u663.WebSessionRow:
         return _io66u663.WebSessionRow.t;
+      case _i1zkdmt8.BackupReportRow:
+        return _i1zkdmt8.BackupReportRow.t;
       case _i89xfdnn.EmailSendRow:
         return _i89xfdnn.EmailSendRow.t;
       case _ibi4w7kt.EmailVerificationRow:

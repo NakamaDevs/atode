@@ -1,0 +1,32 @@
+### The last backup report of one client (GH-71). One row for each client:
+### a newer report changes the row. It never holds link data.
+class: BackupReportRow
+serverOnly: true
+table: backup_report
+fields:
+  id: UuidValue?, defaultPersist=random
+  client: ClientRow?, relation(onDelete=Cascade)
+  ### The account of the client, for the list of the web app.
+  accountId: UuidValue
+  ### The device part of the folder name, such as `desktop-macos`.
+  device: String
+  ### When the backup ran, by the clock of the device.
+  at: DateTime
+  ok: bool
+  linkCount: int
+  ### Why the backup failed, or null.
+  error: String?
+  appVersion: String
+  formatVersion: int
+  ### The folder name of a good backup.
+  name: String?
+  ### The hex SHA-256 of links.json of a good backup.
+  linksSha256: String?
+  ### When the server got the report.
+  receivedAt: DateTime
+indexes:
+  backup_report_client_idx:
+    fields: clientId
+    unique: true
+  backup_report_account_idx:
+    fields: accountId
