@@ -274,3 +274,15 @@ Scenario: GH21-AC17 Use the TLS of iOS for the calls
 Proof: `scripts/tls_client_hello.py`, with the result in
 `evidence/mobile-ios-url-session-2026-12-14/`. The sync E2E
 (`mise run mobile:e2e:sync ios`) shows that the calls still work.
+
+```gherkin
+Scenario: GH21-AC18 Print the crypto inventory of the signed archive
+  Given the testflight job made the signed archive
+  When the job continues
+  Then the job log has the crypto inventory of that archive
+  And the upload does not start if the app has no URLSession client
+```
+
+Proof: `scripts/test_mobile_ios_plist.py` (the order of the steps) and the
+log of the release run. The owner asked for this on 2026-12-14, to compare
+the signed build with the record.

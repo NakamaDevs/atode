@@ -22,7 +22,15 @@ plist() {
 }
 echo "App: $(plist CFBundleIdentifier) $(plist CFBundleShortVersionString) ($(plist CFBundleVersion))"
 echo "ITSAppUsesNonExemptEncryption: $(plist ITSAppUsesNonExemptEncryption)"
-echo "Signature: $(codesign -dv "$app" 2>&1 | head -1 | sed 's/^.*: //')"
+# A signed app: its identifier, team, and signing authorities. An app with
+# no signature: the message of codesign.
+signature=$(codesign -dvv "$app" 2>&1 || true)
+if echo "$signature" | grep -q '^TeamIdentifier='; then
+  echo "Signature:"
+  echo "$signature" | grep -E '^(Identifier|TeamIdentifier|Authority)=' | sed 's/^/  /'
+else
+  echo "Signature: $(echo "$signature" | head -1 | sed 's/^.*: //')"
+fi
 
 imports='from (CryptoKit|Security|LocalAuthentication|Network|CFNetwork)\)|_CC_|_CCCrypt|_CCHmac|_SSL[A-Z]|_nw_|NSURLSession'
 # Each framework of the app, so a new one cannot stay out of the list.

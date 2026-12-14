@@ -362,8 +362,9 @@ locked package.
   expected to be the same, but the SHA-256 of each binary changes. To
   check it, run `scripts/mobile-ios-crypto-inventory.sh` on the archive of
   the release job, and compare the libraries, the imports, and the UUIDs
-  with the saved output. The job deletes its archive now, so this needs a
-  step in the job.
+  with the saved output. Since 2026-12-14 the testflight job prints that
+  inventory in its log before the upload (GH21-AC18), and it stops if the
+  app has no `URLSession` client. Nobody compared a log yet.
 - **The build that CI makes.** CI uses a hosted macOS runner. Its Xcode can
   differ from the Xcode of this audit. The Flutter and Dart versions are
   pinned, so the engine and BoringSSL are the same.

@@ -91,6 +91,20 @@ for bundle in "$built" "$extension"; do
   echo "archive: $id $short ($number), App Group group.com.nakamadevs.atode"
 done
 
+# The crypto inventory of the signed archive, in the job log (#21). Compare
+# it with the saved output of the unsigned archive: see
+# docs/mobile-export-compliance.md. It reads files only.
+echo "== Crypto inventory of the signed archive"
+scripts/mobile-ios-crypto-inventory.sh "$archive"
+echo "== End of the crypto inventory"
+# The answer ITSAppUsesNonExemptEncryption = NO needs the URLSession client
+# in the app (GH21-AC18). Stop before the upload if it is not there.
+if ! strings -a "$built/Frameworks/App.framework/App" |
+  grep -q -F 'package:cupertino_http/src/cupertino_client.dart'; then
+  echo "mobile-testflight.sh: the app does not contain the URLSession client." >&2
+  exit 1
+fi
+
 python3 scripts/testflight.py export-options --team "$ATODE_IOS_TEAM" >"$work/ExportOptions.plist"
 xcodebuild -exportArchive -archivePath "$archive" \
   -exportOptionsPlist "$work/ExportOptions.plist" \

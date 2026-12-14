@@ -29,5 +29,19 @@ class EncryptionAnswerTest(unittest.TestCase):
         self.assertEqual(plist.get("NSAppTransportSecurity"), {"NSAllowsLocalNetworking": True})
 
 
+class SignedArchiveInventoryTest(unittest.TestCase):
+    def test_the_release_prints_the_inventory_before_the_upload(self) -> None:
+        """GH21-AC18: the job log has the crypto inventory of the signed
+        archive, and the upload does not start without the URLSession
+        client in the app."""
+        text = (ROOT / "scripts" / "mobile-testflight.sh").read_text(encoding="utf-8")
+        inventory = text.index('scripts/mobile-ios-crypto-inventory.sh "$archive"')
+        guard = text.index("package:cupertino_http/src/cupertino_client.dart")
+        upload = text.index("xcodebuild -exportArchive")
+        self.assertLess(text.index("archive -quiet"), inventory)
+        self.assertLess(inventory, guard)
+        self.assertLess(guard, upload)
+
+
 if __name__ == "__main__":
     unittest.main()
