@@ -92,7 +92,7 @@ flowchart LR
 ```
 
 - **Chrome extension** (`apps/chrome_extension`): Saves a link, keeps it in `chrome.storage`, and syncs it with the server.
-- **Web app** (`apps/web`): Shows the newest links of an account and manages its devices and tokens.
+- **Web app** (`apps/web`): Shows the newest links of an account, deletes archived links, and manages its devices and tokens.
 - **exe.dev proxy** (`docs/deployment.md`): The HTTPS proxy of the exe.dev VM. It forwards each request to port 8080 of the server.
 - **Atode server** (`packages/atode_server`): A Serverpod server. It serves the API and the web app files on one port.
 - **Postgres** (`deploy/compose.yaml`): Holds the links, accounts, clients, token hashes, and web sessions.
@@ -218,7 +218,7 @@ flowchart LR
 - **Web app files** (`packages/atode_server/lib/src/web/web_files.dart`): Serves the built web app from memory, with a Content-Security-Policy.
 - **GitHub sign-in** (`packages/atode_server/lib/src/auth/github_sign_in.dart`): The `/auth/github` routes: the OAuth redirect, the code exchange, and the session cookie.
 - **Link endpoint** (`packages/atode_server/lib/src/links/link_endpoint.dart`): Saves, changes, and deletes links, and gives the change feed of the account of the token.
-- **Account endpoint** (`packages/atode_server/lib/src/accounts/account_endpoint.dart`): The calls of the web app, with the session cookie: the account, its clients, and its newest links.
+- **Account endpoint** (`packages/atode_server/lib/src/accounts/account_endpoint.dart`): The calls of the web app, with the session cookie: the account, its clients, its newest links, and its archived links.
 - **Postgres link store** (`packages/atode_server/lib/src/links/postgres_link_store.dart`): Reads and writes the link states of one account in Postgres.
 - **Link state merge** (`packages/atode_sync/lib/src/link_state.dart`): Merges two states of a link by the time of each field, so every client gets the same result.
 - **Accounts + sessions** (`packages/atode_server/lib/src/accounts/accounts.dart`): Accounts, clients, and API tokens. `web_sessions.dart` next to it holds the web sessions.

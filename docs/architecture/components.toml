@@ -18,7 +18,7 @@ what = "Saves a link, keeps it in `chrome.storage`, and syncs it with the server
 
 [components.web-app]
 file = "apps/web"
-what = "Shows the newest links of an account and manages its devices and tokens"
+what = "Shows the newest links of an account, deletes archived links, and manages its devices and tokens"
 
 [components.exe-proxy]
 file = "docs/deployment.md"
@@ -58,7 +58,7 @@ what = "Saves, changes, and deletes links, and gives the change feed of the acco
 
 [components.account-endpoint]
 file = "packages/atode_server/lib/src/accounts/account_endpoint.dart"
-what = "The calls of the web app, with the session cookie: the account, its clients, and its newest links"
+what = "The calls of the web app, with the session cookie: the account, its clients, its newest links, and its archived links"
 
 [components.link-store]
 file = "packages/atode_server/lib/src/links/postgres_link_store.dart"

@@ -1,9 +1,9 @@
 # Architecture
 
 Atode has two clients and one server. The Chrome extension saves links and
-syncs them. The web app shows the newest links and manages the clients of an
-account. The server stores the links in Postgres and signs people in with
-a passkey, or with GitHub as a second way.
+syncs them. The web app shows the newest links, deletes archived links, and
+manages the clients of an account. The server stores the links in Postgres
+and signs people in with a passkey, or with GitHub as a second way.
 
 [![The Atode architecture map](images/architecture-map.png)](https://www.celesketch.com/p/e76zdv232fptivur7a2d2d6c61a6704e)
 
@@ -19,7 +19,7 @@ Replace `docs/images/architecture-map.png` after a change to the top level.
 | Part | Code | What it does |
 | --- | --- | --- |
 | Chrome extension | `apps/chrome_extension` | Saves a link, keeps it in `chrome.storage`, and syncs it |
-| Web app | `apps/web` | Lists the newest links and manages clients and tokens |
+| Web app | `apps/web` | Lists the newest links, deletes archived links, and manages clients and tokens |
 | CLI | `packages/atode_cli` | Saves, lists, and searches links from a terminal, with a local copy that it syncs ([cli.md](cli.md)) |
 | Atode server | `packages/atode_server` | Serves the API and the web app files on one port |
 | Shared packages | `packages/atode_core`, `packages/atode_sync`, `packages/atode_client` | The link model, the sync contract, and the server client |
