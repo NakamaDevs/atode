@@ -98,9 +98,18 @@ class PostgresLinkStore implements LinkStore {
         orderBy: (t) => t.normalizedUrl,
         transaction: transaction,
       );
+      if (rows.isEmpty) return const <String>[];
+      // The store gives the rows their `customAttributes` (GH-41). The
+      // update below does not write that column, so a tombstone keeps it.
+      final stored = await PostgresLinkStore(
+        session,
+        accountId: accountId,
+        clientId: rows.first.clientId,
+      )._withAttributes(rows, transaction);
       final deleted = <String>[];
-      for (final row in rows) {
-        final current = row.toState();
+      for (final link in stored) {
+        final row = link.row;
+        final current = link.toState();
         final merged = mergeLinkStates(
           current,
           current.copyWith(deletedAt: _atLeast(at, current.link.savedAt)),
