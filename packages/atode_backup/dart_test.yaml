@@ -1,0 +1,3 @@
+# Shared packages must run on the VM and in a browser. The folder writer
+# uses dart:io, so its test file has @TestOn('vm').
+platforms: [vm, chrome]
