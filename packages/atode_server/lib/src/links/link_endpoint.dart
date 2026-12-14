@@ -62,6 +62,71 @@ class LinkEndpoint extends Endpoint {
     ];
   }
 
+  /// The most writes one [putAttributes] call takes.
+  static const maxAttributesBatch = 100;
+
+  /// Replaces one namespace of the `customAttributes` of each link, and
+  /// returns one result for each write, in request order (GH41-AC12).
+  ///
+  /// Only the named namespace changes. The server sets its `source` to the
+  /// namespace and its `importedAt` to the server's time. A link that is
+  /// missing or deleted gives [AttributesResult.notFound]; the call never
+  /// brings back a deleted link and never changes a link's own fields.
+  ///
+  /// Throws [InvalidAttributesRequest], and changes nothing, when there are
+  /// more than [maxAttributesBatch] writes, a namespace name or a value is
+  /// not valid, or a result breaks a rule of GH41-AC2 (GH41-AC13).
+  Future<List<AttributesResult>> putAttributes(
+    Session session,
+    List<AttributesUpdate> updates,
+  ) async {
+    if (updates.length > maxAttributesBatch) {
+      throw InvalidAttributesRequest(
+        message:
+            'A putAttributes call takes at most $maxAttributesBatch writes, '
+            'not ${updates.length}.',
+      );
+    }
+    final writes =
+        <
+          ({String normalizedUrl, String namespace, Map<String, Object?> value})
+        >[];
+    for (final (index, update) in updates.indexed) {
+      // The name first: it has only [a-z0-9_-], so it is safe in JSON text.
+      if (!customAttributesNamespace.hasMatch(update.namespace)) {
+        throw InvalidAttributesRequest(
+          message: 'Write $index: the namespace is not valid.',
+        );
+      }
+      final Map<String, Object?> value;
+      try {
+        // Checked as the one namespace of a map, by the GH41-AC2 rules.
+        final checked = decodeCustomAttributes(
+          '{"${update.namespace}":${update.value}}',
+        );
+        if (checked.length != 1) {
+          throw const FormatException('the value is not one JSON object');
+        }
+        value = checked[update.namespace]! as Map<String, Object?>;
+      } on FormatException catch (error) {
+        throw InvalidAttributesRequest(
+          message: 'Write $index: ${error.message}',
+        );
+      }
+      writes.add((
+        normalizedUrl: update.normalizedUrl,
+        namespace: update.namespace,
+        value: value,
+      ));
+    }
+    try {
+      return await _store(session)
+          .putAttributes(writes, now: DateTime.now().toUtc());
+    } on ArgumentError catch (error) {
+      throw InvalidAttributesRequest(message: '${error.message}.');
+    }
+  }
+
   /// The most states one [update] call takes.
   static const maxUpdateBatch = 100;
 
@@ -83,7 +148,7 @@ class LinkEndpoint extends Endpoint {
     final page = rows.take(limit).toList();
     return LinkPage(
       links: [for (final row in page) row.toLink().toData()],
-      cursor: _encodeCursor(page.isEmpty ? after : page.last.changeSeq),
+      cursor: _encodeCursor(page.isEmpty ? after : page.last.row.changeSeq),
       hasMore: rows.length > limit,
     );
   }
@@ -140,7 +205,7 @@ class LinkEndpoint extends Endpoint {
     final page = rows.take(limit).toList();
     return ChangePage(
       states: [for (final row in page) row.toState().toData()],
-      cursor: _encodeCursor(page.isEmpty ? after : page.last.changeSeq),
+      cursor: _encodeCursor(page.isEmpty ? after : page.last.row.changeSeq),
       hasMore: rows.length > limit,
     );
   }

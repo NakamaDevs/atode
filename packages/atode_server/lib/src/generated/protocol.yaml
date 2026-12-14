@@ -15,6 +15,7 @@ device:
   - refresh:
 link:
   - save:
+  - putAttributes:
   - list:
   - update:
   - changes:

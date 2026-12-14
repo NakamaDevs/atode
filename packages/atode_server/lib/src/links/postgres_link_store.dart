@@ -64,7 +64,7 @@ class PostgresLinkStore implements LinkStore {
     UuidValue client,
     Transaction transaction,
   ) async {
-    await LinkRow.db.insertRow(
+    final row = await LinkRow.db.insertRow(
       _session,
       state.toRow(
         accountId: accountId,
@@ -73,6 +73,7 @@ class PostgresLinkStore implements LinkStore {
       ),
       transaction: transaction,
     );
+    await _writeAttributes(row.id!, state.link, transaction);
   }
 
   Future<void> _replace(
@@ -90,6 +91,40 @@ class PostgresLinkStore implements LinkStore {
       )..id = stored.id,
       transaction: transaction,
     );
+    await _writeAttributes(stored.id!, state.link, transaction);
+  }
+
+  /// Writes the `jsonb` column that the generated model does not have
+  /// (GH-41 spec, Decision 5), in the transaction of the row write.
+  Future<void> _writeAttributes(
+    int id,
+    Link link,
+    Transaction transaction,
+  ) => _session.db.unsafeExecute(
+    'UPDATE link SET "customAttributes" = @attributes::jsonb WHERE id = @id',
+    parameters: QueryParameters.named({
+      'attributes': link.customAttributesJson,
+      'id': id,
+    }),
+    transaction: transaction,
+  );
+
+  /// The rows of [rows] with their `customAttributes`, in the same order.
+  Future<List<StoredLink>> _withAttributes(
+    List<LinkRow> rows,
+    Transaction? transaction,
+  ) async {
+    if (rows.isEmpty) return const [];
+    final result = await _session.db.unsafeQuery(
+      'SELECT id, "customAttributes"::text FROM link '
+      'WHERE id = ANY(@ids::bigint[])',
+      parameters: QueryParameters.named({
+        'ids': [for (final row in rows) row.id!],
+      }),
+      transaction: transaction,
+    );
+    final byId = {for (final row in result) row[0]! as int: row[1]! as String};
+    return [for (final row in rows) StoredLink(row, byId[row.id]!)];
   }
 
   /// Throws [LinkQuotaExceededException] when this transaction added
@@ -131,29 +166,33 @@ class PostgresLinkStore implements LinkStore {
   ///
   /// Throws [LinkQuotaExceededException], and stores nothing, when the new
   /// links take the account above its limit (GH40-AC3).
-  Future<List<SaveResult>> saveAll(List<Link> links) => _write((
-    transaction,
-  ) async {
-    final results = <SaveResult>[];
-    var added = 0;
-    for (final link in links) {
-      final stored = await _findRow(link.normalizedUrl, transaction);
-      final deletedAt = stored?.deletedAt;
-      if (stored == null) {
-        await _insert(LinkState.created(link), clientId, transaction);
-        results.add(SaveResult(link: link, created: true));
-        added++;
-      } else if (deletedAt != null && link.savedAt.isAfter(deletedAt)) {
-        await _replace(stored, LinkState.created(link), clientId, transaction);
-        results.add(SaveResult(link: link, created: true));
-        added++;
-      } else {
-        results.add(SaveResult(link: stored.toLink(), created: false));
-      }
-    }
-    await _checkQuota(added, transaction);
-    return results;
-  });
+  Future<List<SaveResult>> saveAll(List<Link> links) =>
+      _write((transaction) async {
+        final results = <SaveResult>[];
+        var added = 0;
+        for (final link in links) {
+          final stored = await _findRow(link.normalizedUrl, transaction);
+          final deletedAt = stored?.row.deletedAt;
+          if (stored == null) {
+            await _insert(LinkState.created(link), clientId, transaction);
+            results.add(SaveResult(link: link, created: true));
+            added++;
+          } else if (deletedAt != null && link.savedAt.isAfter(deletedAt)) {
+            await _replace(
+              stored.row,
+              LinkState.created(link),
+              clientId,
+              transaction,
+            );
+            results.add(SaveResult(link: link, created: true));
+            added++;
+          } else {
+            results.add(SaveResult(link: stored.toLink(), created: false));
+          }
+        }
+        await _checkQuota(added, transaction);
+        return results;
+      });
 
   /// Merges each of [states] into the stored link of its key, in one
   /// transaction, and returns the merged state of each, in order (M11-AC5
@@ -163,30 +202,31 @@ class PostgresLinkStore implements LinkStore {
   /// Throws [LinkQuotaExceededException], and changes nothing, when the
   /// states add more live links than they delete and the account is then
   /// above its limit (GH40-AC8 to AC11).
-  Future<List<LinkState>> mergeAll(List<LinkState> states) =>
-      _write((transaction) async {
-        final results = <LinkState>[];
-        var added = 0;
-        for (final incoming in states) {
-          final stored = await _findRow(incoming.key, transaction);
-          if (stored == null) {
-            await _insert(incoming, clientId, transaction);
-            results.add(incoming);
-            if (incoming.deletedAt == null) added++;
-            continue;
-          }
-          final current = stored.toState();
-          final merged = mergeLinkStates(current, incoming);
-          if (merged != current) {
-            await _replace(stored, merged, stored.clientId, transaction);
-            if (current.deletedAt != null && merged.deletedAt == null) added++;
-            if (current.deletedAt == null && merged.deletedAt != null) added--;
-          }
-          results.add(merged);
-        }
-        await _checkQuota(added, transaction);
-        return results;
-      });
+  Future<List<LinkState>> mergeAll(List<LinkState> states) => _write((
+    transaction,
+  ) async {
+    final results = <LinkState>[];
+    var added = 0;
+    for (final incoming in states) {
+      final stored = await _findRow(incoming.key, transaction);
+      if (stored == null) {
+        await _insert(incoming, clientId, transaction);
+        results.add(incoming);
+        if (incoming.deletedAt == null) added++;
+        continue;
+      }
+      final current = stored.toState();
+      final merged = mergeLinkStates(current, incoming);
+      if (merged != current) {
+        await _replace(stored.row, merged, stored.row.clientId, transaction);
+        if (current.deletedAt != null && merged.deletedAt == null) added++;
+        if (current.deletedAt == null && merged.deletedAt != null) added--;
+      }
+      results.add(merged);
+    }
+    await _checkQuota(added, transaction);
+    return results;
+  });
 
   @override
   Future<List<Link>> list({bool includeArchived = false, int? limit}) => listOf(
@@ -222,28 +262,41 @@ class PostgresLinkStore implements LinkStore {
     );
     final order = [for (final row in ids) row.first! as int];
     if (order.isEmpty) return List.unmodifiable(const <Link>[]);
-    final rows = await LinkRow.db.find(
+    final rows = await session.db.unsafeQuery(
+      'SELECT id, "customAttributes"::text FROM link '
+      'WHERE id = ANY(@ids::bigint[])',
+      parameters: QueryParameters.named({'ids': order}),
+    );
+    final attributes = {
+      for (final row in rows) row[0]! as int: row[1]! as String,
+    };
+    final found = await LinkRow.db.find(
       session,
       where: (t) => t.id.inSet(order.toSet()),
     );
-    final byId = {for (final row in rows) row.id!: row};
-    return List.unmodifiable([for (final id in order) byId[id]!.toLink()]);
+    final byId = {for (final row in found) row.id!: row};
+    return List.unmodifiable([
+      for (final id in order) StoredLink(byId[id]!, attributes[id]!).toLink(),
+    ]);
   }
 
   /// Returns up to [limit] rows of the account that changed after position
   /// [after], in change order. Tombstones come only with [includeDeleted].
-  Future<List<LinkRow>> feed({
+  Future<List<StoredLink>> feed({
     required int after,
     required int limit,
     bool includeDeleted = false,
-  }) => LinkRow.db.find(
-    _session,
-    where: (t) {
-      final changed = (t.changeSeq > after) & t.accountId.equals(accountId);
-      return includeDeleted ? changed : changed & t.deletedAt.equals(null);
-    },
-    orderBy: (t) => t.changeSeq,
-    limit: limit,
+  }) async => _withAttributes(
+    await LinkRow.db.find(
+      _session,
+      where: (t) {
+        final changed = (t.changeSeq > after) & t.accountId.equals(accountId);
+        return includeDeleted ? changed : changed & t.deletedAt.equals(null);
+      },
+      orderBy: (t) => t.changeSeq,
+      limit: limit,
+    ),
+    null,
   );
 
   /// The highest position `link_id_seq` has given out, to any account, or
@@ -260,8 +313,10 @@ class PostgresLinkStore implements LinkStore {
 
   @override
   Future<Link?> find(String normalizedUrl) async {
-    final row = await _findRow(normalizedUrl, null);
-    return row == null || row.deletedAt != null ? null : row.toLink();
+    final stored = await _findRow(normalizedUrl, null);
+    return stored == null || stored.row.deletedAt != null
+        ? null
+        : stored.toLink();
   }
 
   /// Replaces the fields of a live link and moves it to the end of the
@@ -269,20 +324,21 @@ class PostgresLinkStore implements LinkStore {
   @override
   Future<void> update(Link link) => _write((transaction) async {
     final stored = await _findRow(link.normalizedUrl, transaction);
-    if (stored == null || stored.deletedAt != null) {
+    if (stored == null || stored.row.deletedAt != null) {
       throw LinkNotFoundException(link.normalizedUrl);
     }
     final state = stored.toState();
     await _replace(
-      stored,
+      stored.row,
       LinkState(
         link: link,
         readChangedAt: _atLeast(state.readChangedAt, link.savedAt),
         archivedChangedAt: _atLeast(state.archivedChangedAt, link.savedAt),
         tagsChangedAt: _atLeast(state.tagsChangedAt, link.savedAt),
         favoriteChangedAt: _atLeast(state.favoriteChangedAt, link.savedAt),
+        attributesChangedAt: _atLeast(state.attributesChangedAt, link.savedAt),
       ),
-      stored.clientId,
+      stored.row.clientId,
       transaction,
     );
   });
@@ -291,27 +347,82 @@ class PostgresLinkStore implements LinkStore {
   @override
   Future<bool> delete(String normalizedUrl) => _write((transaction) async {
     final stored = await _findRow(normalizedUrl, transaction);
-    if (stored == null || stored.deletedAt != null) return false;
+    if (stored == null || stored.row.deletedAt != null) return false;
     final state = stored.toState();
     await _replace(
-      stored,
+      stored.row,
       state.copyWith(
         deletedAt: _atLeast(DateTime.now().toUtc(), state.link.savedAt),
       ),
-      stored.clientId,
+      stored.row.clientId,
       transaction,
     );
     return true;
   });
 
-  Future<LinkRow?> _findRow(String normalizedUrl, Transaction? transaction) =>
-      LinkRow.db.findFirstRow(
-        _session,
-        where: (t) =>
-            t.accountId.equals(accountId) &
-            t.normalizedUrl.equals(normalizedUrl),
-        transaction: transaction,
+  /// Replaces one namespace of the `customAttributes` of live links, in one
+  /// transaction (GH41-AC12). Returns one result for each write, in order.
+  ///
+  /// The stored value gets `source` (the namespace) and `importedAt` ([now],
+  /// when the rest changed). The link's own fields and the other namespaces
+  /// never change. Throws [ArgumentError], and changes nothing, when a
+  /// result breaks a rule of `checkCustomAttributes`.
+  Future<List<AttributesResult>> putAttributes(
+    List<({String normalizedUrl, String namespace, Map<String, Object?> value})>
+    writes, {
+    required DateTime now,
+  }) => _write((transaction) async {
+    final results = <AttributesResult>[];
+    final stamp = now.toUtc().toIso8601String();
+    for (final write in writes) {
+      final stored = await _findRow(write.normalizedUrl, transaction);
+      if (stored == null || stored.row.deletedAt != null) {
+        results.add(AttributesResult.notFound);
+        continue;
+      }
+      final state = stored.toState();
+      final current = state.link.customAttributes;
+      final wanted = {...write.value, 'source': write.namespace}
+        ..remove('importedAt');
+      final old = current[write.namespace];
+      final oldWithout = old is Map<String, Object?>
+          ? ({...old}..remove('importedAt'))
+          : null;
+      if (oldWithout != null && sameCustomAttributes(oldWithout, wanted)) {
+        results.add(AttributesResult.unchanged);
+        continue;
+      }
+      final attributes = checkCustomAttributes({
+        ...current,
+        write.namespace: {...wanted, 'importedAt': stamp},
+      });
+      await _replace(
+        stored.row,
+        state.copyWith(
+          link: state.link.copyWith(customAttributes: attributes),
+          attributesChangedAt: _atLeast(now.toUtc(), state.link.savedAt),
+        ),
+        stored.row.clientId,
+        transaction,
       );
+      results.add(AttributesResult.updated);
+    }
+    return results;
+  });
+
+  Future<StoredLink?> _findRow(
+    String normalizedUrl,
+    Transaction? transaction,
+  ) async {
+    final row = await LinkRow.db.findFirstRow(
+      _session,
+      where: (t) =>
+          t.accountId.equals(accountId) & t.normalizedUrl.equals(normalizedUrl),
+      transaction: transaction,
+    );
+    if (row == null) return null;
+    return (await _withAttributes([row], transaction)).single;
+  }
 }
 
 DateTime _atLeast(DateTime time, DateTime floor) =>

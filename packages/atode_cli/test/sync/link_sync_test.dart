@@ -430,4 +430,45 @@ void main() {
       'link',
     });
   });
+
+  test('GH41-AC16: a pulled link keeps its customAttributes, and a local '
+      'change does not remove them on the server', () async {
+    await sync.saveLocal(link(1));
+    await run();
+    const attributes = {
+      'goodlinks': {
+        'fields': {'id': 'g1', 'wordCount': 1200},
+        'source': 'goodlinks',
+      },
+    };
+    final importedAt = DateTime.utc(2026, 12, 9, 12, 30);
+    server.put(
+      LinkState.created(link(1)).copyWith(
+        link: link(1).copyWith(customAttributes: attributes),
+        attributesChangedAt: importedAt,
+      ),
+    );
+
+    await run();
+    expect(
+      (await store.find(link(1).normalizedUrl))!.customAttributes,
+      attributes,
+    );
+
+    now = DateTime.utc(2026, 12, 9, 13);
+    await sync.changeLocal(
+      link(1).normalizedUrl,
+      (current) => current.markRead(now),
+      now,
+    );
+    await run();
+
+    final stored = server.states[link(1).normalizedUrl]!;
+    expect(stored.link.readAt, now);
+    expect(stored.link.customAttributes, attributes);
+    expect(stored.attributesChangedAt, importedAt);
+    final local = await store.find(link(1).normalizedUrl);
+    expect(local!.customAttributes, attributes);
+    expect(local.readAt, now);
+  });
 }

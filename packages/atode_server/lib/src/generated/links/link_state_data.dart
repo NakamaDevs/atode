@@ -25,6 +25,7 @@ abstract class LinkStateData
     required this.archivedChangedAt,
     required this.tagsChangedAt,
     required this.favoriteChangedAt,
+    this.attributesChangedAt,
     this.deletedAt,
   });
 
@@ -34,6 +35,7 @@ abstract class LinkStateData
     required DateTime archivedChangedAt,
     required DateTime tagsChangedAt,
     required DateTime favoriteChangedAt,
+    DateTime? attributesChangedAt,
     DateTime? deletedAt,
   }) = _LinkStateDataImpl;
 
@@ -54,6 +56,11 @@ abstract class LinkStateData
       favoriteChangedAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['favoriteChangedAt'],
       ),
+      attributesChangedAt: jsonSerialization['attributesChangedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['attributesChangedAt'],
+            ),
       deletedAt: jsonSerialization['deletedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['deletedAt']),
@@ -70,6 +77,10 @@ abstract class LinkStateData
 
   DateTime favoriteChangedAt;
 
+  /// When customAttributes last changed (GH-41). Null from a client that
+  /// does not know the field; it reads as the link's savedAt.
+  DateTime? attributesChangedAt;
+
   /// When the link was deleted, or null for a live link.
   DateTime? deletedAt;
 
@@ -82,6 +93,7 @@ abstract class LinkStateData
     DateTime? archivedChangedAt,
     DateTime? tagsChangedAt,
     DateTime? favoriteChangedAt,
+    DateTime? attributesChangedAt = const _is.$UndefinedDateTime(),
     DateTime? deletedAt = const _is.$UndefinedDateTime(),
   });
   @override
@@ -93,6 +105,8 @@ abstract class LinkStateData
       'archivedChangedAt': archivedChangedAt.toJson(),
       'tagsChangedAt': tagsChangedAt.toJson(),
       'favoriteChangedAt': favoriteChangedAt.toJson(),
+      if (attributesChangedAt != null)
+        'attributesChangedAt': attributesChangedAt?.toJson(),
       if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
     };
   }
@@ -106,6 +120,8 @@ abstract class LinkStateData
       'archivedChangedAt': archivedChangedAt.toJson(),
       'tagsChangedAt': tagsChangedAt.toJson(),
       'favoriteChangedAt': favoriteChangedAt.toJson(),
+      if (attributesChangedAt != null)
+        'attributesChangedAt': attributesChangedAt?.toJson(),
       if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
     };
   }
@@ -123,6 +139,7 @@ class _LinkStateDataImpl extends LinkStateData {
     required DateTime archivedChangedAt,
     required DateTime tagsChangedAt,
     required DateTime favoriteChangedAt,
+    DateTime? attributesChangedAt,
     DateTime? deletedAt,
   }) : super._(
          link: link,
@@ -130,6 +147,7 @@ class _LinkStateDataImpl extends LinkStateData {
          archivedChangedAt: archivedChangedAt,
          tagsChangedAt: tagsChangedAt,
          favoriteChangedAt: favoriteChangedAt,
+         attributesChangedAt: attributesChangedAt,
          deletedAt: deletedAt,
        );
 
@@ -143,6 +161,7 @@ class _LinkStateDataImpl extends LinkStateData {
     DateTime? archivedChangedAt,
     DateTime? tagsChangedAt,
     DateTime? favoriteChangedAt,
+    DateTime? attributesChangedAt = const _is.$UndefinedDateTime(),
     DateTime? deletedAt = const _is.$UndefinedDateTime(),
   }) {
     return LinkStateData(
@@ -151,6 +170,9 @@ class _LinkStateDataImpl extends LinkStateData {
       archivedChangedAt: archivedChangedAt ?? this.archivedChangedAt,
       tagsChangedAt: tagsChangedAt ?? this.tagsChangedAt,
       favoriteChangedAt: favoriteChangedAt ?? this.favoriteChangedAt,
+      attributesChangedAt: attributesChangedAt is _is.UndefinedSentinel
+          ? this.attributesChangedAt
+          : attributesChangedAt,
       deletedAt: deletedAt is _is.UndefinedSentinel
           ? this.deletedAt
           : deletedAt,

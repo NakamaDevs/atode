@@ -88,4 +88,25 @@ void main() {
       }
     });
   });
+
+  test('GH41-AC16: a link keeps its customAttributes after a reopen', () async {
+    final area = FakeStorageArea();
+    final link =
+        Link.capture(
+          url: 'https://example.com/a',
+          title: 'Synthetic link 000001',
+          savedAt: DateTime.utc(2026, 12, 14),
+          source: LinkSource.goodLinks,
+        ).copyWith(
+          customAttributes: {
+            'goodlinks': {
+              'fields': {'id': 'g1', 'wordCount': 1200},
+            },
+          },
+        );
+    await StorageAreaLinkStore(area).save(link);
+    final reopened = await StorageAreaLinkStore(area).find(link.normalizedUrl);
+    expect(reopened, link);
+    expect(reopened!.customAttributes, link.customAttributes);
+  });
 }

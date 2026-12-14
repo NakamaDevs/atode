@@ -39,6 +39,7 @@ abstract class LinkRow
     required this.archivedChangedAt,
     required this.tagsChangedAt,
     required this.favoriteChangedAt,
+    this.attributesChangedAt,
     this.deletedAt,
     required this.changeSeq,
     required this.accountId,
@@ -62,6 +63,7 @@ abstract class LinkRow
     required DateTime archivedChangedAt,
     required DateTime tagsChangedAt,
     required DateTime favoriteChangedAt,
+    DateTime? attributesChangedAt,
     DateTime? deletedAt,
     required int changeSeq,
     required _is.UuidValue accountId,
@@ -100,6 +102,11 @@ abstract class LinkRow
       favoriteChangedAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['favoriteChangedAt'],
       ),
+      attributesChangedAt: jsonSerialization['attributesChangedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['attributesChangedAt'],
+            ),
       deletedAt: jsonSerialization['deletedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['deletedAt']),
@@ -160,6 +167,12 @@ abstract class LinkRow
   /// When favorite last changed (M11).
   DateTime favoriteChangedAt;
 
+  /// When customAttributes last changed (GH-41), or null for savedAt.
+  /// The customAttributes column itself is jsonb and is not in this model:
+  /// the GH-41 migration adds it by hand, and PostgresLinkStore reads and
+  /// writes it with SQL (GH-41 spec, Decision 5).
+  DateTime? attributesChangedAt;
+
   /// When the link was deleted, or null. A deleted row is a tombstone (M11).
   DateTime? deletedAt;
 
@@ -197,6 +210,7 @@ abstract class LinkRow
     DateTime? archivedChangedAt,
     DateTime? tagsChangedAt,
     DateTime? favoriteChangedAt,
+    DateTime? attributesChangedAt = const _is.$UndefinedDateTime(),
     DateTime? deletedAt = const _is.$UndefinedDateTime(),
     int? changeSeq,
     _is.UuidValue? accountId,
@@ -222,6 +236,8 @@ abstract class LinkRow
       'archivedChangedAt': archivedChangedAt.toJson(),
       'tagsChangedAt': tagsChangedAt.toJson(),
       'favoriteChangedAt': favoriteChangedAt.toJson(),
+      if (attributesChangedAt != null)
+        'attributesChangedAt': attributesChangedAt?.toJson(),
       if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
       'changeSeq': changeSeq,
       'accountId': accountId.toJson(),
@@ -295,6 +311,7 @@ class _LinkRowImpl extends LinkRow {
     required DateTime archivedChangedAt,
     required DateTime tagsChangedAt,
     required DateTime favoriteChangedAt,
+    DateTime? attributesChangedAt,
     DateTime? deletedAt,
     required int changeSeq,
     required _is.UuidValue accountId,
@@ -316,6 +333,7 @@ class _LinkRowImpl extends LinkRow {
          archivedChangedAt: archivedChangedAt,
          tagsChangedAt: tagsChangedAt,
          favoriteChangedAt: favoriteChangedAt,
+         attributesChangedAt: attributesChangedAt,
          deletedAt: deletedAt,
          changeSeq: changeSeq,
          accountId: accountId,
@@ -343,6 +361,7 @@ class _LinkRowImpl extends LinkRow {
     DateTime? archivedChangedAt,
     DateTime? tagsChangedAt,
     DateTime? favoriteChangedAt,
+    DateTime? attributesChangedAt = const _is.$UndefinedDateTime(),
     DateTime? deletedAt = const _is.$UndefinedDateTime(),
     int? changeSeq,
     _is.UuidValue? accountId,
@@ -367,6 +386,9 @@ class _LinkRowImpl extends LinkRow {
       archivedChangedAt: archivedChangedAt ?? this.archivedChangedAt,
       tagsChangedAt: tagsChangedAt ?? this.tagsChangedAt,
       favoriteChangedAt: favoriteChangedAt ?? this.favoriteChangedAt,
+      attributesChangedAt: attributesChangedAt is _is.UndefinedSentinel
+          ? this.attributesChangedAt
+          : attributesChangedAt,
       deletedAt: deletedAt is _is.UndefinedSentinel
           ? this.deletedAt
           : deletedAt,
@@ -425,6 +447,9 @@ class LinkRowUpdateTable extends _is.UpdateTable<LinkRowTable> {
   _is.ColumnValue<DateTime, DateTime> favoriteChangedAt(DateTime value) =>
       _is.ColumnValue(table.favoriteChangedAt, value);
 
+  _is.ColumnValue<DateTime, DateTime> attributesChangedAt(DateTime? value) =>
+      _is.ColumnValue(table.attributesChangedAt, value);
+
   _is.ColumnValue<DateTime, DateTime> deletedAt(DateTime? value) =>
       _is.ColumnValue(table.deletedAt, value);
 
@@ -455,6 +480,7 @@ class LinkRowTable extends _is.Table<int?> {
     archivedChangedAt = _is.ColumnDateTime('archivedChangedAt', this);
     tagsChangedAt = _is.ColumnDateTime('tagsChangedAt', this);
     favoriteChangedAt = _is.ColumnDateTime('favoriteChangedAt', this);
+    attributesChangedAt = _is.ColumnDateTime('attributesChangedAt', this);
     deletedAt = _is.ColumnDateTime('deletedAt', this);
     changeSeq = _is.ColumnInt('changeSeq', this);
     accountId = _is.ColumnUuid('accountId', this);
@@ -492,6 +518,12 @@ class LinkRowTable extends _is.Table<int?> {
 
   /// When favorite last changed (M11).
   late final _is.ColumnDateTime favoriteChangedAt;
+
+  /// When customAttributes last changed (GH-41), or null for savedAt.
+  /// The customAttributes column itself is jsonb and is not in this model:
+  /// the GH-41 migration adds it by hand, and PostgresLinkStore reads and
+  /// writes it with SQL (GH-41 spec, Decision 5).
+  late final _is.ColumnDateTime attributesChangedAt;
 
   /// When the link was deleted, or null. A deleted row is a tombstone (M11).
   late final _is.ColumnDateTime deletedAt;
@@ -551,6 +583,7 @@ class LinkRowTable extends _is.Table<int?> {
     archivedChangedAt,
     tagsChangedAt,
     favoriteChangedAt,
+    attributesChangedAt,
     deletedAt,
     changeSeq,
     accountId,

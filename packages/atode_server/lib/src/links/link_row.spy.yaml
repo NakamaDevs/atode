@@ -22,6 +22,11 @@ fields:
   tagsChangedAt: DateTime
   ### When favorite last changed (M11).
   favoriteChangedAt: DateTime
+  ### When customAttributes last changed (GH-41), or null for savedAt.
+  ### The customAttributes column itself is jsonb and is not in this model:
+  ### the GH-41 migration adds it by hand, and PostgresLinkStore reads and
+  ### writes it with SQL (GH-41 spec, Decision 5).
+  attributesChangedAt: DateTime?
   ### When the link was deleted, or null. A deleted row is a tombstone (M11).
   deletedAt: DateTime?
   ### The row's position in the change feed, from link_id_seq (M11).

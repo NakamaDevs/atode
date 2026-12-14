@@ -1,0 +1,4 @@
+### A putAttributes call the server refuses. It changed none of its links.
+exception: InvalidAttributesRequest
+fields:
+  message: String

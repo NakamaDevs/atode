@@ -10,6 +10,8 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:atode_server/src/generated/links/attributes_update.dart'
+    as _ixnofejf;
 import 'package:atode_server/src/generated/links/link_data.dart' as _ikshofeo;
 import 'package:atode_server/src/generated/links/link_state_data.dart'
     as _ind7eirx;
@@ -225,6 +227,21 @@ class Endpoints extends _is.EndpointDispatch {
               (endpoints['link'] as _iu7d81qv.LinkEndpoint).save(
                 session,
                 params['links'],
+              ),
+        ),
+        'putAttributes': _is.MethodConnector(
+          name: 'putAttributes',
+          params: {
+            'updates': _is.ParameterDescription(
+              name: 'updates',
+              type: _is.getType<List<_ixnofejf.AttributesUpdate>>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['link'] as _iu7d81qv.LinkEndpoint).putAttributes(
+                session,
+                params['updates'],
               ),
         ),
         'list': _is.MethodConnector(

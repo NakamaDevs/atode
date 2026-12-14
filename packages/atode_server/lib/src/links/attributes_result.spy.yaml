@@ -1,0 +1,10 @@
+### What link.putAttributes did with one write (GH-41).
+enum: AttributesResult
+serialized: byName
+values:
+  ### The namespace changed, and the link moved in the change feed.
+  - updated
+  ### The namespace already had this value. Nothing changed.
+  - unchanged
+  ### The account has no live link with this key. Nothing changed.
+  - notFound

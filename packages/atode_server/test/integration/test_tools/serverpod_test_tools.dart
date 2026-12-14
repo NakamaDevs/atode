@@ -22,6 +22,10 @@ import 'package:atode_server/src/generated/accounts/device_tokens.dart'
     as _ikgdyrrp;
 import 'package:atode_server/src/generated/accounts/new_client_token.dart'
     as _ilsekdeo;
+import 'package:atode_server/src/generated/links/attributes_result.dart'
+    as _izo64med;
+import 'package:atode_server/src/generated/links/attributes_update.dart'
+    as _ixnofejf;
 import 'package:atode_server/src/generated/links/change_page.dart' as _iotyinum;
 import 'package:atode_server/src/generated/links/link_data.dart' as _ikshofeo;
 import 'package:atode_server/src/generated/links/link_page.dart' as _i2qhy14w;
@@ -605,6 +609,35 @@ class _LinkEndpoint {
           _localUniqueSession,
           _localCallContext.arguments,
         ) as _ida.Future<List<_ilgttil8.SaveOutcome>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_izo64med.AttributesResult>> putAttributes(
+    _ist.TestSessionBuilder sessionBuilder,
+    List<_ixnofejf.AttributesUpdate> updates,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'link',
+            method: 'putAttributes',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'link',
+          methodName: 'putAttributes',
+          parameters: _ist.testObjectToJson({'updates': updates}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<List<_izo64med.AttributesResult>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

@@ -7,5 +7,8 @@ fields:
   archivedChangedAt: DateTime
   tagsChangedAt: DateTime
   favoriteChangedAt: DateTime
+  ### When customAttributes last changed (GH-41). Null from a client that
+  ### does not know the field; it reads as the link's savedAt.
+  attributesChangedAt: DateTime?
   ### When the link was deleted, or null for a live link.
   deletedAt: DateTime?

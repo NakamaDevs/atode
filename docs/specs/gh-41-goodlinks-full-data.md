@@ -44,6 +44,22 @@ backup (#71) carry the field unchanged.
    #63 is on `main`, with Serverpod 4 tooling, and ships after production
    runs Serverpod 4 (coordinator, 2026-12-14).
 
+## What the build changed
+
+- **`toJson` leaves out an empty map.** The atode_local snapshot test of
+  the 0.6.0 storage (GH17-AC6) found that a rewrite of an old link added
+  `"customAttributes": {}`. A link with no attributes now keeps its JSON
+  of before GH-41, and 148,120 empty links do not each grow by 22 bytes.
+- **A web client cannot tell `1.0` from `1`, and `jsonb` refuses
+  `\u0000`.** The canonical form writes an integral double as an integer,
+  and validation refuses NUL characters, lone surrogates, and integers
+  outside ±(2^53 − 1).
+- **`putAttributes` checks the name before it parses the value.** The
+  name has only `[a-z0-9_-]`, so the value is parsed as the one namespace
+  of a map, and the size rule runs on the result.
+- **`atode list --json` always has `customAttributes`**, also `{}`, so
+  the JSON shape of a link does not depend on its content.
+
 ## Steps
 
 | Step | What | Release |
@@ -205,8 +221,10 @@ A test proves a criterion when its name starts with the criterion ID.
 ### atode_core
 
 - **GH41-AC1** `Link` has `customAttributes`, an unmodifiable map, `{}`
-  by default. `toJson` writes it, and `fromJson` reads it; a JSON object
-  with no `customAttributes` key (an old local copy) reads as `{}`.
+  by default. `toJson` writes it when it is not empty, so a link with
+  none keeps the stored JSON of before GH-41. `fromJson` reads it; a JSON
+  object with no `customAttributes` key (an old local copy) reads as
+  `{}`.
 - **GH41-AC2** Validation refuses, with `ArgumentError` (or
   `FormatException` from `fromJson`): a bad namespace name, more than 32
   namespaces, a namespace value that is not an object, depth over 16, a

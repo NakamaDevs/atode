@@ -13,6 +13,10 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:atode_client/src/protocol/accounts/client_info.dart'
     as _ic7508e8;
+import 'package:atode_client/src/protocol/links/attributes_result.dart'
+    as _iz5ioleu;
+import 'package:atode_client/src/protocol/links/attributes_update.dart'
+    as _i00h7h1x;
 import 'package:atode_client/src/protocol/links/link_data.dart' as _ihr6x9py;
 import 'package:atode_client/src/protocol/links/link_state_data.dart'
     as _i796pnt3;
@@ -27,7 +31,10 @@ import 'accounts/device_tokens.dart' as _i5nc32gq;
 import 'accounts/invalid_client_request.dart' as _irqiwgde;
 import 'accounts/new_client_token.dart' as _icp4qt0l;
 import 'accounts/token_not_traded.dart' as _irb1jzea;
+import 'links/attributes_result.dart' as _i61jef07;
+import 'links/attributes_update.dart' as _i5opvpfz;
 import 'links/change_page.dart' as _igaoatkm;
+import 'links/invalid_attributes_request.dart' as _ijkl4edi;
 import 'links/invalid_list_request.dart' as _irlvw18e;
 import 'links/invalid_save_request.dart' as _inf45dli;
 import 'links/invalid_update_request.dart' as _ids5wzwf;
@@ -44,7 +51,10 @@ export 'accounts/device_tokens.dart';
 export 'accounts/invalid_client_request.dart';
 export 'accounts/new_client_token.dart';
 export 'accounts/token_not_traded.dart';
+export 'links/attributes_result.dart';
+export 'links/attributes_update.dart';
 export 'links/change_page.dart';
+export 'links/invalid_attributes_request.dart';
 export 'links/invalid_list_request.dart';
 export 'links/invalid_save_request.dart';
 export 'links/invalid_update_request.dart';
@@ -76,7 +86,10 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_irqiwgde.InvalidClientRequest>,
           _isc.getType<_icp4qt0l.NewClientToken>,
           _isc.getType<_irb1jzea.TokenNotTraded>,
+          _isc.getType<_i61jef07.AttributesResult>,
+          _isc.getType<_i5opvpfz.AttributesUpdate>,
           _isc.getType<_igaoatkm.ChangePage>,
+          _isc.getType<_ijkl4edi.InvalidAttributesRequest>,
           _isc.getType<_irlvw18e.InvalidListRequest>,
           _isc.getType<_inf45dli.InvalidSaveRequest>,
           _isc.getType<_ids5wzwf.InvalidUpdateRequest>,
@@ -93,7 +106,10 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_irqiwgde.InvalidClientRequest?>,
           _isc.getType<_icp4qt0l.NewClientToken?>,
           _isc.getType<_irb1jzea.TokenNotTraded?>,
+          _isc.getType<_i61jef07.AttributesResult?>,
+          _isc.getType<_i5opvpfz.AttributesUpdate?>,
           _isc.getType<_igaoatkm.ChangePage?>,
+          _isc.getType<_ijkl4edi.InvalidAttributesRequest?>,
           _isc.getType<_irlvw18e.InvalidListRequest?>,
           _isc.getType<_inf45dli.InvalidSaveRequest?>,
           _isc.getType<_ids5wzwf.InvalidUpdateRequest?>,
@@ -111,6 +127,8 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_ihr6x9py.LinkData>>,
           _isc.getType<List<_ic7508e8.ClientInfo>>,
           _isc.getType<List<_ij47cii7.SaveOutcome>>,
+          _isc.getType<List<_iz5ioleu.AttributesResult>>,
+          _isc.getType<List<_i00h7h1x.AttributesUpdate>>,
           _isc.getType<List<_i796pnt3.LinkStateData>>,
         ],
         modules: const [],
@@ -121,7 +139,10 @@ class Protocol extends _isc.SerializationManager
           'InvalidClientRequest',
           'NewClientToken',
           'TokenNotTraded',
+          'AttributesResult',
+          'AttributesUpdate',
           'ChangePage',
+          'InvalidAttributesRequest',
           'InvalidListRequest',
           'InvalidSaveRequest',
           'InvalidUpdateRequest',
@@ -174,8 +195,17 @@ class Protocol extends _isc.SerializationManager
     if (t == _irb1jzea.TokenNotTraded) {
       return _irb1jzea.TokenNotTraded.fromJson(data) as T;
     }
+    if (t == _i61jef07.AttributesResult) {
+      return _i61jef07.AttributesResult.fromJson(data) as T;
+    }
+    if (t == _i5opvpfz.AttributesUpdate) {
+      return _i5opvpfz.AttributesUpdate.fromJson(data) as T;
+    }
     if (t == _igaoatkm.ChangePage) {
       return _igaoatkm.ChangePage.fromJson(data) as T;
+    }
+    if (t == _ijkl4edi.InvalidAttributesRequest) {
+      return _ijkl4edi.InvalidAttributesRequest.fromJson(data) as T;
     }
     if (t == _irlvw18e.InvalidListRequest) {
       return _irlvw18e.InvalidListRequest.fromJson(data) as T;
@@ -230,8 +260,22 @@ class Protocol extends _isc.SerializationManager
       return (data != null ? _irb1jzea.TokenNotTraded.fromJson(data) : null)
           as T;
     }
+    if (t == _isc.getType<_i61jef07.AttributesResult?>()) {
+      return (data != null ? _i61jef07.AttributesResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i5opvpfz.AttributesUpdate?>()) {
+      return (data != null ? _i5opvpfz.AttributesUpdate.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_igaoatkm.ChangePage?>()) {
       return (data != null ? _igaoatkm.ChangePage.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ijkl4edi.InvalidAttributesRequest?>()) {
+      return (data != null
+              ? _ijkl4edi.InvalidAttributesRequest.fromJson(data)
+              : null)
+          as T;
     }
     if (t == _isc.getType<_irlvw18e.InvalidListRequest?>()) {
       return (data != null ? _irlvw18e.InvalidListRequest.fromJson(data) : null)
@@ -312,6 +356,18 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
+    if (t == List<_iz5ioleu.AttributesResult>) {
+      return (data as List)
+              .map((e) => deserialize<_iz5ioleu.AttributesResult>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i00h7h1x.AttributesUpdate>) {
+      return (data as List)
+              .map((e) => deserialize<_i00h7h1x.AttributesUpdate>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_i796pnt3.LinkStateData>) {
       return (data as List)
               .map((e) => deserialize<_i796pnt3.LinkStateData>(e))
@@ -329,7 +385,10 @@ class Protocol extends _isc.SerializationManager
       _irqiwgde.InvalidClientRequest => 'InvalidClientRequest',
       _icp4qt0l.NewClientToken => 'NewClientToken',
       _irb1jzea.TokenNotTraded => 'TokenNotTraded',
+      _i61jef07.AttributesResult => 'AttributesResult',
+      _i5opvpfz.AttributesUpdate => 'AttributesUpdate',
       _igaoatkm.ChangePage => 'ChangePage',
+      _ijkl4edi.InvalidAttributesRequest => 'InvalidAttributesRequest',
       _irlvw18e.InvalidListRequest => 'InvalidListRequest',
       _inf45dli.InvalidSaveRequest => 'InvalidSaveRequest',
       _ids5wzwf.InvalidUpdateRequest => 'InvalidUpdateRequest',
@@ -366,8 +425,14 @@ class Protocol extends _isc.SerializationManager
         return 'NewClientToken';
       case _irb1jzea.TokenNotTraded():
         return 'TokenNotTraded';
+      case _i61jef07.AttributesResult():
+        return 'AttributesResult';
+      case _i5opvpfz.AttributesUpdate():
+        return 'AttributesUpdate';
       case _igaoatkm.ChangePage():
         return 'ChangePage';
+      case _ijkl4edi.InvalidAttributesRequest():
+        return 'InvalidAttributesRequest';
       case _irlvw18e.InvalidListRequest():
         return 'InvalidListRequest';
       case _inf45dli.InvalidSaveRequest():
@@ -416,8 +481,17 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'TokenNotTraded') {
       return deserialize<_irb1jzea.TokenNotTraded>(data['data']);
     }
+    if (dataClassName == 'AttributesResult') {
+      return deserialize<_i61jef07.AttributesResult>(data['data']);
+    }
+    if (dataClassName == 'AttributesUpdate') {
+      return deserialize<_i5opvpfz.AttributesUpdate>(data['data']);
+    }
     if (dataClassName == 'ChangePage') {
       return deserialize<_igaoatkm.ChangePage>(data['data']);
+    }
+    if (dataClassName == 'InvalidAttributesRequest') {
+      return deserialize<_ijkl4edi.InvalidAttributesRequest>(data['data']);
     }
     if (dataClassName == 'InvalidListRequest') {
       return deserialize<_irlvw18e.InvalidListRequest>(data['data']);

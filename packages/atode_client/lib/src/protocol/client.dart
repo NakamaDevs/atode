@@ -20,6 +20,10 @@ import 'package:atode_client/src/protocol/accounts/device_tokens.dart'
     as _iydaifav;
 import 'package:atode_client/src/protocol/accounts/new_client_token.dart'
     as _iuibmyd4;
+import 'package:atode_client/src/protocol/links/attributes_result.dart'
+    as _iz5ioleu;
+import 'package:atode_client/src/protocol/links/attributes_update.dart'
+    as _i00h7h1x;
 import 'package:atode_client/src/protocol/links/change_page.dart' as _iq04zb5p;
 import 'package:atode_client/src/protocol/links/link_data.dart' as _ihr6x9py;
 import 'package:atode_client/src/protocol/links/link_page.dart' as _imxvqyh1;
@@ -186,6 +190,25 @@ class EndpointLink extends _isc.EndpointRef {
   ) => caller.callServerEndpoint<List<_ij47cii7.SaveOutcome>>('link', 'save', {
     'links': links,
   });
+
+  /// Replaces one namespace of the `customAttributes` of each link, and
+  /// returns one result for each write, in request order (GH41-AC12).
+  ///
+  /// Only the named namespace changes. The server sets its `source` to the
+  /// namespace and its `importedAt` to the server's time. A link that is
+  /// missing or deleted gives [AttributesResult.notFound]; the call never
+  /// brings back a deleted link and never changes a link's own fields.
+  ///
+  /// Throws [InvalidAttributesRequest], and changes nothing, when there are
+  /// more than [maxAttributesBatch] writes, a namespace name or a value is
+  /// not valid, or a result breaks a rule of GH41-AC2 (GH41-AC13).
+  _ida.Future<List<_iz5ioleu.AttributesResult>> putAttributes(
+    List<_i00h7h1x.AttributesUpdate> updates,
+  ) => caller.callServerEndpoint<List<_iz5ioleu.AttributesResult>>(
+    'link',
+    'putAttributes',
+    {'updates': updates},
+  );
 
   /// Returns the live links that changed after [cursor], in change order,
   /// at most [limit]. A link that changed after the cursor comes again

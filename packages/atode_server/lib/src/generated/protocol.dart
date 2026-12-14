@@ -13,6 +13,10 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:atode_server/src/generated/accounts/client_info.dart'
     as _iqyrbb21;
+import 'package:atode_server/src/generated/links/attributes_result.dart'
+    as _izo64med;
+import 'package:atode_server/src/generated/links/attributes_update.dart'
+    as _ixnofejf;
 import 'package:atode_server/src/generated/links/link_data.dart' as _ikshofeo;
 import 'package:atode_server/src/generated/links/link_state_data.dart'
     as _ind7eirx;
@@ -37,7 +41,10 @@ import 'accounts/web_session_row.dart' as _io66u663;
 import 'email/email_send_row.dart' as _i89xfdnn;
 import 'email/email_verification_row.dart' as _ibi4w7kt;
 import 'handoff/authorization_request_row.dart' as _ipx0feh0;
+import 'links/attributes_result.dart' as _i61jef07;
+import 'links/attributes_update.dart' as _i5opvpfz;
 import 'links/change_page.dart' as _igaoatkm;
+import 'links/invalid_attributes_request.dart' as _ijkl4edi;
 import 'links/invalid_list_request.dart' as _irlvw18e;
 import 'links/invalid_save_request.dart' as _inf45dli;
 import 'links/invalid_update_request.dart' as _ids5wzwf;
@@ -67,7 +74,10 @@ export 'accounts/web_session_row.dart';
 export 'email/email_send_row.dart';
 export 'email/email_verification_row.dart';
 export 'handoff/authorization_request_row.dart';
+export 'links/attributes_result.dart';
+export 'links/attributes_update.dart';
 export 'links/change_page.dart';
+export 'links/invalid_attributes_request.dart';
 export 'links/invalid_list_request.dart';
 export 'links/invalid_save_request.dart';
 export 'links/invalid_update_request.dart';
@@ -111,7 +121,10 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i89xfdnn.EmailSendRow>,
           _is.getType<_ibi4w7kt.EmailVerificationRow>,
           _is.getType<_ipx0feh0.AuthorizationRequestRow>,
+          _is.getType<_i61jef07.AttributesResult>,
+          _is.getType<_i5opvpfz.AttributesUpdate>,
           _is.getType<_igaoatkm.ChangePage>,
+          _is.getType<_ijkl4edi.InvalidAttributesRequest>,
           _is.getType<_irlvw18e.InvalidListRequest>,
           _is.getType<_inf45dli.InvalidSaveRequest>,
           _is.getType<_ids5wzwf.InvalidUpdateRequest>,
@@ -141,7 +154,10 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i89xfdnn.EmailSendRow?>,
           _is.getType<_ibi4w7kt.EmailVerificationRow?>,
           _is.getType<_ipx0feh0.AuthorizationRequestRow?>,
+          _is.getType<_i61jef07.AttributesResult?>,
+          _is.getType<_i5opvpfz.AttributesUpdate?>,
           _is.getType<_igaoatkm.ChangePage?>,
+          _is.getType<_ijkl4edi.InvalidAttributesRequest?>,
           _is.getType<_irlvw18e.InvalidListRequest?>,
           _is.getType<_inf45dli.InvalidSaveRequest?>,
           _is.getType<_ids5wzwf.InvalidUpdateRequest?>,
@@ -164,6 +180,8 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_ikshofeo.LinkData>>,
           _is.getType<List<_iqyrbb21.ClientInfo>>,
           _is.getType<List<_ilgttil8.SaveOutcome>>,
+          _is.getType<List<_izo64med.AttributesResult>>,
+          _is.getType<List<_ixnofejf.AttributesUpdate>>,
           _is.getType<List<_ind7eirx.LinkStateData>>,
         ],
         modules: const [_isp.Protocol.new],
@@ -182,7 +200,10 @@ class Protocol extends _is.DatabaseSerializationManager
           'EmailSendRow',
           'EmailVerificationRow',
           'AuthorizationRequestRow',
+          'AttributesResult',
+          'AttributesUpdate',
           'ChangePage',
+          'InvalidAttributesRequest',
           'InvalidListRequest',
           'InvalidSaveRequest',
           'InvalidUpdateRequest',
@@ -1157,6 +1178,12 @@ class Protocol extends _is.DatabaseSerializationManager
           dartType: 'DateTime',
         ),
         _isp.ColumnDefinition(
+          name: 'attributesChangedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
           name: 'deletedAt',
           columnType: _isp.ColumnType.timestampWithoutTimeZone,
           isNullable: true,
@@ -1563,8 +1590,17 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _ipx0feh0.AuthorizationRequestRow) {
       return _ipx0feh0.AuthorizationRequestRow.fromJson(data) as T;
     }
+    if (t == _i61jef07.AttributesResult) {
+      return _i61jef07.AttributesResult.fromJson(data) as T;
+    }
+    if (t == _i5opvpfz.AttributesUpdate) {
+      return _i5opvpfz.AttributesUpdate.fromJson(data) as T;
+    }
     if (t == _igaoatkm.ChangePage) {
       return _igaoatkm.ChangePage.fromJson(data) as T;
+    }
+    if (t == _ijkl4edi.InvalidAttributesRequest) {
+      return _ijkl4edi.InvalidAttributesRequest.fromJson(data) as T;
     }
     if (t == _irlvw18e.InvalidListRequest) {
       return _irlvw18e.InvalidListRequest.fromJson(data) as T;
@@ -1666,8 +1702,22 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
+    if (t == _is.getType<_i61jef07.AttributesResult?>()) {
+      return (data != null ? _i61jef07.AttributesResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i5opvpfz.AttributesUpdate?>()) {
+      return (data != null ? _i5opvpfz.AttributesUpdate.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_igaoatkm.ChangePage?>()) {
       return (data != null ? _igaoatkm.ChangePage.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ijkl4edi.InvalidAttributesRequest?>()) {
+      return (data != null
+              ? _ijkl4edi.InvalidAttributesRequest.fromJson(data)
+              : null)
+          as T;
     }
     if (t == _is.getType<_irlvw18e.InvalidListRequest?>()) {
       return (data != null ? _irlvw18e.InvalidListRequest.fromJson(data) : null)
@@ -1765,6 +1815,18 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<_izo64med.AttributesResult>) {
+      return (data as List)
+              .map((e) => deserialize<_izo64med.AttributesResult>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ixnofejf.AttributesUpdate>) {
+      return (data as List)
+              .map((e) => deserialize<_ixnofejf.AttributesUpdate>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_ind7eirx.LinkStateData>) {
       return (data as List)
               .map((e) => deserialize<_ind7eirx.LinkStateData>(e))
@@ -1800,7 +1862,10 @@ class Protocol extends _is.DatabaseSerializationManager
       _i89xfdnn.EmailSendRow => 'EmailSendRow',
       _ibi4w7kt.EmailVerificationRow => 'EmailVerificationRow',
       _ipx0feh0.AuthorizationRequestRow => 'AuthorizationRequestRow',
+      _i61jef07.AttributesResult => 'AttributesResult',
+      _i5opvpfz.AttributesUpdate => 'AttributesUpdate',
       _igaoatkm.ChangePage => 'ChangePage',
+      _ijkl4edi.InvalidAttributesRequest => 'InvalidAttributesRequest',
       _irlvw18e.InvalidListRequest => 'InvalidListRequest',
       _inf45dli.InvalidSaveRequest => 'InvalidSaveRequest',
       _ids5wzwf.InvalidUpdateRequest => 'InvalidUpdateRequest',
@@ -1858,8 +1923,14 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'EmailVerificationRow';
       case _ipx0feh0.AuthorizationRequestRow():
         return 'AuthorizationRequestRow';
+      case _i61jef07.AttributesResult():
+        return 'AttributesResult';
+      case _i5opvpfz.AttributesUpdate():
+        return 'AttributesUpdate';
       case _igaoatkm.ChangePage():
         return 'ChangePage';
+      case _ijkl4edi.InvalidAttributesRequest():
+        return 'InvalidAttributesRequest';
       case _irlvw18e.InvalidListRequest():
         return 'InvalidListRequest';
       case _inf45dli.InvalidSaveRequest():
@@ -1946,8 +2017,17 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'AuthorizationRequestRow') {
       return deserialize<_ipx0feh0.AuthorizationRequestRow>(data['data']);
     }
+    if (dataClassName == 'AttributesResult') {
+      return deserialize<_i61jef07.AttributesResult>(data['data']);
+    }
+    if (dataClassName == 'AttributesUpdate') {
+      return deserialize<_i5opvpfz.AttributesUpdate>(data['data']);
+    }
     if (dataClassName == 'ChangePage') {
       return deserialize<_igaoatkm.ChangePage>(data['data']);
+    }
+    if (dataClassName == 'InvalidAttributesRequest') {
+      return deserialize<_ijkl4edi.InvalidAttributesRequest>(data['data']);
     }
     if (dataClassName == 'InvalidListRequest') {
       return deserialize<_irlvw18e.InvalidListRequest>(data['data']);

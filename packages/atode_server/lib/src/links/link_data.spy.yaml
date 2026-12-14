@@ -11,3 +11,6 @@ fields:
   archivedAt: DateTime?
   ### The name of a `LinkSource` value, for example chromeExtension.
   source: String
+  ### The canonical JSON text of the link's customAttributes (GH-41). Null
+  ### from a client that does not know the field; it reads as `{}`.
+  customAttributes: String?

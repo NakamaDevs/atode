@@ -16,6 +16,7 @@ extension LinkToData on Link {
     readAt: readAt,
     archivedAt: archivedAt,
     source: source.name,
+    customAttributes: customAttributesJson,
   );
 }
 
@@ -39,6 +40,10 @@ extension LinkDataToLink on LinkData {
         readAt: readAt,
         archivedAt: archivedAt,
         source: linkSource,
+        // A server before GH-41 sends no attributes.
+        customAttributes: customAttributes == null
+            ? const {}
+            : decodeCustomAttributes(customAttributes!),
       );
     } on ArgumentError catch (error) {
       throw FormatException('Invalid link: ${error.message}');
@@ -55,6 +60,7 @@ extension LinkStateToData on LinkState {
     archivedChangedAt: archivedChangedAt,
     tagsChangedAt: tagsChangedAt,
     favoriteChangedAt: favoriteChangedAt,
+    attributesChangedAt: attributesChangedAt,
     deletedAt: deletedAt,
   );
 }
@@ -72,6 +78,7 @@ extension LinkStateDataToState on LinkStateData {
         archivedChangedAt: archivedChangedAt,
         tagsChangedAt: tagsChangedAt,
         favoriteChangedAt: favoriteChangedAt,
+        attributesChangedAt: attributesChangedAt,
         deletedAt: deletedAt,
       );
     } on ArgumentError catch (error) {

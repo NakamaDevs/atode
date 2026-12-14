@@ -205,7 +205,9 @@ final class Link {
     'readAt': readAt?.toIso8601String(),
     'archivedAt': archivedAt?.toIso8601String(),
     'source': source.name,
-    'customAttributes': customAttributes,
+    // Left out when empty, so a link with none keeps the JSON of before
+    // GH-41 (GH41-AC1).
+    if (customAttributes.isNotEmpty) 'customAttributes': customAttributes,
   };
 
   @override

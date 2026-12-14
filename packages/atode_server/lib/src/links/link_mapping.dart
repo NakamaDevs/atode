@@ -18,6 +18,7 @@ extension LinkToData on Link {
     readAt: readAt,
     archivedAt: archivedAt,
     source: source.name,
+    customAttributes: customAttributesJson,
   );
 }
 
@@ -35,21 +36,32 @@ extension LinkDataToLink on LinkData {
     readAt: readAt,
     archivedAt: archivedAt,
     source: source,
+    customAttributes: customAttributes,
   );
 }
 
-/// Builds the core [Link] and the sync [LinkState] from a table row.
-extension LinkRowToLink on LinkRow {
+/// A `link` row with the text of its `customAttributes` column, which the
+/// generated [LinkRow] does not have (GH-41 spec, Decision 5).
+final class StoredLink {
+  const StoredLink(this.row, this.customAttributes);
+
+  final LinkRow row;
+
+  /// The `jsonb` value as Postgres writes it: valid JSON, but not in the
+  /// canonical form.
+  final String customAttributes;
+
   /// Throws [FormatException] when a stored row is not a valid state.
   LinkState toState() {
     try {
       return LinkState(
         link: toLink(),
-        readChangedAt: readChangedAt,
-        archivedChangedAt: archivedChangedAt,
-        tagsChangedAt: tagsChangedAt,
-        favoriteChangedAt: favoriteChangedAt,
-        deletedAt: deletedAt,
+        readChangedAt: row.readChangedAt,
+        archivedChangedAt: row.archivedChangedAt,
+        tagsChangedAt: row.tagsChangedAt,
+        favoriteChangedAt: row.favoriteChangedAt,
+        attributesChangedAt: row.attributesChangedAt,
+        deletedAt: row.deletedAt,
       );
     } on ArgumentError catch (error) {
       throw FormatException('Invalid stored link state: ${error.message}');
@@ -58,15 +70,16 @@ extension LinkRowToLink on LinkRow {
 
   /// Throws [FormatException] when a stored row is not a valid link.
   Link toLink() => _link(
-    url: url,
-    normalizedUrl: normalizedUrl,
-    title: title,
-    savedAt: savedAt,
-    tags: tags,
-    favorite: favorite,
-    readAt: readAt,
-    archivedAt: archivedAt,
-    source: source,
+    url: row.url,
+    normalizedUrl: row.normalizedUrl,
+    title: row.title,
+    savedAt: row.savedAt,
+    tags: row.tags,
+    favorite: row.favorite,
+    readAt: row.readAt,
+    archivedAt: row.archivedAt,
+    source: row.source,
+    customAttributes: customAttributes,
   );
 }
 
@@ -80,6 +93,7 @@ Link _link({
   required DateTime? readAt,
   required DateTime? archivedAt,
   required String source,
+  required String? customAttributes,
 }) {
   final linkSource = LinkSource.values.asNameMap()[source];
   if (linkSource == null) {
@@ -96,6 +110,9 @@ Link _link({
       readAt: readAt,
       archivedAt: archivedAt,
       source: linkSource,
+      customAttributes: customAttributes == null
+          ? const {}
+          : decodeCustomAttributes(customAttributes),
     );
   } on ArgumentError catch (error) {
     throw FormatException('Invalid link: ${error.message}');
@@ -124,6 +141,7 @@ extension LinkStateToData on LinkState {
     archivedChangedAt: archivedChangedAt,
     tagsChangedAt: tagsChangedAt,
     favoriteChangedAt: favoriteChangedAt,
+    attributesChangedAt: attributesChangedAt,
     deletedAt: deletedAt,
     changeSeq: changeSeq,
     accountId: accountId,
@@ -136,6 +154,7 @@ extension LinkStateToData on LinkState {
     archivedChangedAt: archivedChangedAt,
     tagsChangedAt: tagsChangedAt,
     favoriteChangedAt: favoriteChangedAt,
+    attributesChangedAt: attributesChangedAt,
     deletedAt: deletedAt,
   );
 }
@@ -153,6 +172,7 @@ extension LinkStateDataToState on LinkStateData {
         archivedChangedAt: archivedChangedAt,
         tagsChangedAt: tagsChangedAt,
         favoriteChangedAt: favoriteChangedAt,
+        attributesChangedAt: attributesChangedAt,
         deletedAt: deletedAt,
       );
     } on ArgumentError catch (error) {

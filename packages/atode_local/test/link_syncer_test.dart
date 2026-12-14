@@ -1473,6 +1473,46 @@ void main() {
       },
     );
   });
+
+  group('GH41-AC16: customAttributes', () {
+    test('a pulled link keeps them, and a local change does not remove them '
+        'on the server', () async {
+      await configure();
+      final a = link('a');
+      await store.save(a);
+      await syncer.linkCreated(a.normalizedUrl);
+      await syncer.requestSync();
+
+      const attributes = {
+        'goodlinks': {
+          'fields': {'id': 'g1'},
+          'source': 'goodlinks',
+        },
+      };
+      final importedAt = noon.add(const Duration(minutes: 30));
+      server.put(
+        LinkState.created(a).copyWith(
+          link: a.copyWith(customAttributes: attributes),
+          attributesChangedAt: importedAt,
+        ),
+      );
+      await syncer.requestSync();
+      final pulled = (await store.find(a.normalizedUrl))!;
+      expect(pulled.customAttributes, attributes);
+
+      final read = pulled.markRead(noon.add(const Duration(hours: 1)));
+      await store.update(read);
+      await syncer.linkChanged(
+        pulled,
+        read,
+        noon.add(const Duration(hours: 1)),
+      );
+      final stored = server.stateOf(a.normalizedUrl)!;
+      expect(stored.link.readAt, read.readAt);
+      expect(stored.link.customAttributes, attributes);
+      expect(stored.attributesChangedAt, importedAt);
+    });
+  });
 }
 
 /// Settings in memory, as a client that keeps its token apart would give.

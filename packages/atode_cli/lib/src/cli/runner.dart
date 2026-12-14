@@ -461,6 +461,8 @@ Map<String, Object?> _view(Link link) => {
   'favorite': link.favorite,
   'tags': link.tags,
   'source': link.source.name,
+  // Unchanged, by namespace (GH41-AC17).
+  'customAttributes': link.customAttributes,
 };
 
 /// A time of day in the time zone of the person: `HH:MM:SS`.

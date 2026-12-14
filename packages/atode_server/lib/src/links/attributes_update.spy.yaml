@@ -1,0 +1,11 @@
+### One write of link.putAttributes (GH-41): the namespace of one link and
+### its new value.
+class: AttributesUpdate
+fields:
+  ### The key of the link, as atode_core normalizeUrl gives it.
+  normalizedUrl: String
+  ### The namespace to replace, for example goodlinks.
+  namespace: String
+  ### The new value of the namespace: the JSON text of an object. The server
+  ### sets its "source" and "importedAt" members.
+  value: String

@@ -26,6 +26,7 @@ abstract class LinkData
     this.readAt,
     this.archivedAt,
     required this.source,
+    this.customAttributes,
   });
 
   factory LinkData({
@@ -38,6 +39,7 @@ abstract class LinkData
     DateTime? readAt,
     DateTime? archivedAt,
     required String source,
+    String? customAttributes,
   }) = _LinkDataImpl;
 
   factory LinkData.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -57,6 +59,7 @@ abstract class LinkData
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['archivedAt']),
       source: jsonSerialization['source'] as String,
+      customAttributes: jsonSerialization['customAttributes'] as String?,
     );
   }
 
@@ -79,6 +82,10 @@ abstract class LinkData
   /// The name of a `LinkSource` value, for example chromeExtension.
   String source;
 
+  /// The canonical JSON text of the link's customAttributes (GH-41). Null
+  /// from a client that does not know the field; it reads as `{}`.
+  String? customAttributes;
+
   /// Returns a shallow copy of this [LinkData]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -92,6 +99,7 @@ abstract class LinkData
     DateTime? readAt = const _is.$UndefinedDateTime(),
     DateTime? archivedAt = const _is.$UndefinedDateTime(),
     String? source,
+    String? customAttributes,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -106,6 +114,7 @@ abstract class LinkData
       if (readAt != null) 'readAt': readAt?.toJson(),
       if (archivedAt != null) 'archivedAt': archivedAt?.toJson(),
       'source': source,
+      if (customAttributes != null) 'customAttributes': customAttributes,
     };
   }
 
@@ -122,6 +131,7 @@ abstract class LinkData
       if (readAt != null) 'readAt': readAt?.toJson(),
       if (archivedAt != null) 'archivedAt': archivedAt?.toJson(),
       'source': source,
+      if (customAttributes != null) 'customAttributes': customAttributes,
     };
   }
 
@@ -130,6 +140,8 @@ abstract class LinkData
     return _is.SerializationManager.encode(this);
   }
 }
+
+class _Undefined {}
 
 class _LinkDataImpl extends LinkData {
   _LinkDataImpl({
@@ -142,6 +154,7 @@ class _LinkDataImpl extends LinkData {
     DateTime? readAt,
     DateTime? archivedAt,
     required String source,
+    String? customAttributes,
   }) : super._(
          url: url,
          normalizedUrl: normalizedUrl,
@@ -152,6 +165,7 @@ class _LinkDataImpl extends LinkData {
          readAt: readAt,
          archivedAt: archivedAt,
          source: source,
+         customAttributes: customAttributes,
        );
 
   /// Returns a shallow copy of this [LinkData]
@@ -168,6 +182,7 @@ class _LinkDataImpl extends LinkData {
     DateTime? readAt = const _is.$UndefinedDateTime(),
     DateTime? archivedAt = const _is.$UndefinedDateTime(),
     String? source,
+    Object? customAttributes = _Undefined,
   }) {
     return LinkData(
       url: url ?? this.url,
@@ -181,6 +196,9 @@ class _LinkDataImpl extends LinkData {
           ? this.archivedAt
           : archivedAt,
       source: source ?? this.source,
+      customAttributes: customAttributes is String?
+          ? customAttributes
+          : this.customAttributes,
     );
   }
 }

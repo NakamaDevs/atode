@@ -49,6 +49,10 @@ void main() {
       expect(Link.fromJson(json), link);
     });
 
+    test('GH41-AC1: toJson leaves out an empty map', () {
+      expect(_link().toJson().containsKey('customAttributes'), isFalse);
+    });
+
     test('GH41-AC1: an old local copy with no key reads as empty', () {
       final json = _link().toJson()..remove('customAttributes');
       expect(Link.fromJson(json).customAttributes, isEmpty);

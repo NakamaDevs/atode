@@ -735,6 +735,19 @@ void main() {
     });
   });
 
+  test('GH41-AC17: list --json prints customAttributes unchanged', () async {
+    const attributes = {
+      'goodlinks': {
+        'fields': {'id': 'g1', 'author': 'Synthetic Author', 'wordCount': 7},
+        'source': 'goodlinks',
+      },
+    };
+    await seed([remote(1).copyWith(customAttributes: attributes)]);
+    expect(await h.run(['list', '--json']), 0, reason: '${h.err}');
+    final links = (h.json['links']! as List).cast<Map<String, Object?>>();
+    expect(links.single['customAttributes'], attributes);
+  });
+
   group('GH34-AC16: --json', () {
     test('every command writes one document with the schema', () async {
       expect(await h.run(['login', '--token', '--json']), 0);
@@ -762,6 +775,7 @@ void main() {
           'favorite': false,
           'tags': <String>[],
           'source': 'manual',
+          'customAttributes': <String, Object?>{},
         },
         'sync': {
           'status': 'synced',
