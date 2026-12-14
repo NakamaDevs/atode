@@ -357,6 +357,12 @@ final class AtodeService {
     ], _clock().toUtc());
   }
 
+  /// Deletes the archived links of [normalizedUrls] and queues the
+  /// deletes, for an app that already holds the links (GH69-AC9). A key
+  /// of a live link or of no link is skipped. Returns the deleted links.
+  Future<List<Link>> deleteArchivedKeys(Iterable<String> normalizedUrls) =>
+      links.deleteArchivedLocal(normalizedUrls, _clock().toUtc());
+
   Future<Link> _change(
     String refOrUrl,
     Link Function(Link link, DateTime at) change,

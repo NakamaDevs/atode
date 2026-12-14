@@ -15,6 +15,10 @@ lines under the new version. See `docs/releasing.md`.
   `manifest.json`, which holds the size and SHA-256 of each file. The
   newest 7 backups stay. A failed backup keeps the older ones. The app
   makes a due backup only while it runs.
+- The Archived tab deletes links (#69). Each row has Delete and a check
+  box. "Select all" and "Delete selected" delete many links in one action.
+  The app asks first and says how many links go. A delete cannot be
+  undone. The other devices drop the links at their next sync.
 - The shared client package can now send its server calls through an HTTP
   client that the app selects (#21). Only the mobile app uses that. This
   component does not change what it does.

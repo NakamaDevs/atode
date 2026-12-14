@@ -58,6 +58,9 @@ final class DesktopController extends ChangeNotifier {
   /// The normalized URL of the link in the details pane.
   String? selected;
 
+  /// The normalized URLs of the checked archived links (GH69-AC9).
+  Set<String> checked = {};
+
   var busy = false;
 
   /// Whether a sync runs. The timers and the sync button can start one
@@ -221,6 +224,36 @@ final class DesktopController extends ChangeNotifier {
   Future<void> archive(Link link) =>
       _change(() => service.archive(link.normalizedUrl));
 
+  /// Checks the archived [link], or clears its check box.
+  void toggleChecked(Link link) {
+    if (!checked.remove(link.normalizedUrl)) checked.add(link.normalizedUrl);
+    notifyListeners();
+  }
+
+  /// Checks every shown archived link, or none when all are checked.
+  void checkAll() {
+    final all = {
+      for (final link in links)
+        if (link.isArchived) link.normalizedUrl,
+    };
+    checked = checked.containsAll(all) && all.isNotEmpty ? {} : all;
+    notifyListeners();
+  }
+
+  /// Deletes the archived links of [keys] in the local copy, and queues
+  /// the deletes for the next sync (GH69-AC9). The caller asks first.
+  Future<void> deleteArchived(Iterable<String> keys) async {
+    message = null;
+    final gone = {
+      for (final link in await service.deleteArchivedKeys(keys))
+        link.normalizedUrl,
+    };
+    checked = checked.difference(gone);
+    if (gone.contains(selected)) selected = null;
+    _scheduler.changed();
+    await refresh();
+  }
+
   Future<void> _change(Future<Link> Function() change) async {
     message = null;
     try {
@@ -239,6 +272,7 @@ final class DesktopController extends ChangeNotifier {
 
   Future<void> setFilter(LinkFilter value) async {
     filter = value;
+    checked = {};
     await refresh();
   }
 

@@ -355,6 +355,37 @@ class _LinksScreenState extends State<LinksScreen> {
     );
   }
 
+  /// Asks before the archived links of [keys] go, then deletes them
+  /// (GH69-AC9).
+  Future<void> _askDelete(List<String> keys) async {
+    if (keys.isEmpty) return;
+    final count = keys.length;
+    final confirmed = await showShadDialog<bool>(
+      context: context,
+      builder: (context) => ShadDialog.alert(
+        title: Text(
+          count == 1
+              ? 'Delete 1 archived link?'
+              : 'Delete $count archived links?',
+        ),
+        description: const Text('This cannot be undone.'),
+        actions: [
+          ShadButton.outline(
+            key: const Key('cancel-delete'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ShadButton.destructive(
+            key: const Key('confirm-delete'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await controller.deleteArchived(keys);
+  }
+
   void _settings() => Navigator.of(context).push(
     ShadPageRoute<void>(
       builder: (context) => SettingsScreen(controller: controller),
@@ -465,7 +496,7 @@ class _LinksScreenState extends State<LinksScreen> {
         }, style: _muted(ShadTheme.of(context))),
       );
     }
-    return ListView.builder(
+    final list = ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 4),
       itemCount: links.length,
       itemBuilder: (context, index) {
@@ -476,8 +507,45 @@ class _LinksScreenState extends State<LinksScreen> {
           synced: !controller.unsynced.contains(link.normalizedUrl),
           selected: link.normalizedUrl == controller.selected,
           controller: controller,
+          onDelete: () => _askDelete([link.normalizedUrl]),
         );
       },
+    );
+    if (controller.filter != LinkFilter.archived) return list;
+    final checked = controller.checked.length;
+    final allChecked = links.every(
+      (link) => controller.checked.contains(link.normalizedUrl),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+          child: Row(
+            children: [
+              ShadCheckbox(
+                key: const Key('select-all'),
+                value: allChecked,
+                onChanged: (_) => controller.checkAll(),
+                label: const Text('Select all'),
+              ),
+              const Spacer(),
+              ShadButton.destructive(
+                key: const Key('delete-selected'),
+                size: ShadButtonSize.sm,
+                enabled: checked > 0,
+                onPressed: () => _askDelete([
+                  for (final link in links)
+                    if (controller.checked.contains(link.normalizedUrl))
+                      link.normalizedUrl,
+                ]),
+                child: Text('Delete selected ($checked)'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: list),
+      ],
     );
   }
 }
@@ -491,12 +559,16 @@ class LinkTile extends StatefulWidget {
     required this.synced,
     required this.selected,
     required this.controller,
+    this.onDelete,
   });
 
   final Link link;
   final bool synced;
   final bool selected;
   final DesktopController controller;
+
+  /// Asks to delete the link. An archived link only shows it (GH69-AC9).
+  final VoidCallback? onDelete;
 
   @override
   State<LinkTile> createState() => _LinkTileState();
@@ -548,6 +620,18 @@ class _LinkTileState extends State<LinkTile> {
               padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
               child: Row(
                 children: [
+                  if (link.isArchived) ...[
+                    Semantics(
+                      label:
+                          'Select ${link.title.isEmpty ? link.url : link.title}',
+                      child: ShadCheckbox(
+                        key: const Key('check'),
+                        value: controller.checked.contains(link.normalizedUrl),
+                        onChanged: (_) => controller.toggleChecked(link),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -606,6 +690,13 @@ class _LinkTileState extends State<LinkTile> {
                       label: 'Archive',
                       icon: const Icon(LucideIcons.archive),
                       onPressed: () => controller.archive(link),
+                    ),
+                  if (link.isArchived && widget.onDelete != null)
+                    _IconAction(
+                      buttonKey: const Key('delete'),
+                      label: 'Delete',
+                      icon: const Icon(LucideIcons.trash2),
+                      onPressed: widget.onDelete,
                     ),
                 ],
               ),
