@@ -18,6 +18,9 @@ under the new version. See `docs/releasing.md`.
 - The Serverpod client is 4.2.0, from 3.4.13 (#63). An HTTP error from the
   server and a network failure are now different error types. The behavior
   does not change.
+- The CLI has `atode delete` for archived links (#69). The MCP server gets
+  no delete tool: a delete cannot be undone, and a tool call has no
+  confirmation that a person sees. `docs/mcp.md` says so.
 - `atode_core` has a new reporter for `sentry local`, for development
   builds only (#36). The MCP server does not import it, so the MCP server does not change.
 

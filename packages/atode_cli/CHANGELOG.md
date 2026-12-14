@@ -19,6 +19,9 @@ under the new version. See `docs/releasing.md`.
   found, skipped). A checkpoint of
   an older version makes the next run read the library from the start.
 - `atode list --json` prints `customAttributes` of each link (#41).
+- `atode delete <ref-or-url>...` deletes archived links, then syncs (#69).
+  It refuses a link that is not archived and then deletes nothing. A
+  delete cannot be undone.
 
 ### Changed
 

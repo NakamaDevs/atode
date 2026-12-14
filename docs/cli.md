@@ -193,6 +193,7 @@ than a keyring: other processes of the same user can read it.
 | `atode read <ref-or-url>` | Marks the link as read, then syncs. |
 | `atode unread <ref-or-url>` | Marks the link as not read, then syncs. |
 | `atode archive <ref-or-url>` | Archives the link, then syncs. |
+| `atode delete <ref-or-url>...` | Deletes archived links, then syncs. It cannot be undone, and it asks no question. If one argument names a link that is not archived, it deletes nothing and stops with exit code 1: archive the link first (#69). The other devices drop the links at their next sync. |
 | `atode sync` | Sends local changes and gets the changes of other devices. |
 | `atode import goodlinks` | Copies a GoodLinks library to the account. See [Import from GoodLinks](#import-from-goodlinks). |
 | `atode login`, `logout`, `whoami` | See [Sign in](#sign-in). |
@@ -220,7 +221,7 @@ you give `--title`.
 
 ## Sync
 
-`save`, `read`, `unread`, and `archive` write to the local copy first and
+`save`, `read`, `unread`, `archive`, and `delete` write to the local copy first and
 then sync. If the sync fails, the change stays in a queue, the command
 still exits with code 0, and the next sync sends it. `list`, `search`, and
 `open` never call the server; run `atode sync` to get the changes of your
@@ -420,6 +421,7 @@ A link:
 | `list`, `search` | `links` (and `query` for `search`) |
 | `save` | `created`, `link`, `sync` |
 | `read`, `unread`, `archive` | `link`, `sync` |
+| `delete` | `deleted` (the deleted links), `sync` |
 | `open` | `link` |
 | `sync` | `sync` |
 | `login`, `whoami` | `serverUrl`, `profile`, `vault` |

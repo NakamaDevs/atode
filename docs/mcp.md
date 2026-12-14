@@ -53,6 +53,11 @@ error. A missing field means on.
 | `get_link` | `ref_or_url` | Returns one link. |
 | `set_link_state` | `ref_or_url`, `state` (`read`, `unread`, or `archived`) | Changes one link. `unread` does not take a link out of the archive. |
 
+No tool deletes a link (#69). A delete cannot be undone, and a tool call
+comes from a model with no confirmation that a person sees. Archive a link
+with `set_link_state`, then delete it in an Atode app or with
+`atode delete`.
+
 A link in a result has `ref`, `url`, `normalizedUrl`, `title`, `state`,
 `savedAt`, `readAt`, `archivedAt`, `favorite`, `tags`, and `source`. The
 `ref` is the same 8 characters that `atode list` shows. A tool takes 4 or

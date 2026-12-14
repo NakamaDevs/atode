@@ -212,6 +212,38 @@ final class LinkSync {
         return true;
       });
 
+  /// Deletes the stored archived links of [normalizedUrls] with one write
+  /// of the store and one of the queue, and queues their deletes with the
+  /// time [at] (GH69-AC8). A key of a live link or of no link is skipped.
+  /// Returns the deleted links.
+  Future<List<Link>> deleteArchivedLocal(
+    Iterable<String> normalizedUrls,
+    DateTime at,
+  ) => lock.run(() async {
+    final stored = await store.readAll();
+    final links = [
+      for (final key in normalizedUrls.toSet())
+        if (stored[key] case final link? when link.isArchived) link,
+    ];
+    if (links.isEmpty) return links;
+    final keys = {for (final link in links) link.normalizedUrl};
+    await _mutate(
+      (s) => s.copyWith(
+        pending: [
+          for (final key in s.pending)
+            if (!keys.contains(key)) key,
+        ],
+        changes: {
+          ...s.changes,
+          for (final link in links)
+            link.normalizedUrl: PendingChange.deleted(link, at.toUtc()),
+        },
+      ),
+    );
+    await store.apply(remove: keys);
+    return links;
+  });
+
   /// Syncs with the server at [serverUrl] through [backend].
   ///
   /// A `429` keeps the queue. The run then waits and tries again, up to

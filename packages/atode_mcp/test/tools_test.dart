@@ -224,6 +224,14 @@ void main() {
       }
     });
 
+    test('GH69-AC10: no tool deletes a link', () async {
+      final tools = (await connection.listTools(ListToolsRequest())).tools;
+      for (final tool in tools) {
+        expect(tool.name, isNot(contains('delete')));
+        expect(tool.description!.toLowerCase(), isNot(contains('delete')));
+      }
+    });
+
     test('the server gives its name, its version, and instructions', () async {
       final server = await connect();
       expect(server.serverInfo!.name, 'atode');

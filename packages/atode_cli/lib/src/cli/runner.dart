@@ -171,6 +171,12 @@ final _commands = <_Command>[
   const _Command('unread', '<ref-or-url>', 'Mark a link as not read.', _none),
   const _Command('archive', '<ref-or-url>', 'Archive a link.', _none),
   const _Command(
+    'delete',
+    '<ref-or-url>...',
+    'Delete archived links. This cannot be undone.',
+    _none,
+  ),
+  const _Command(
     'sync',
     '',
     'Send local changes and get the changes of other devices.',
@@ -379,6 +385,15 @@ Future<int> runAtode(
         'No link matches that ref or URL.',
       ),
     );
+  } on LinkNotArchivedException catch (error) {
+    final ref = linkRef(error.link);
+    return fail(
+      _Failure(
+        ExitCodes.usage,
+        'not_archived',
+        '$ref is not archived. Archive it first: atode archive $ref',
+      ),
+    );
   } on LinkNotUniqueException catch (error) {
     return fail(
       _Failure(
@@ -500,6 +515,7 @@ final class _Run {
     'read' => change('Marked read', service.markRead),
     'unread' => change('Marked unread', service.markUnread),
     'archive' => change('Archived', service.archive),
+    'delete' => delete(),
     'sync' => sync(),
     'import' => importGoodLinks(),
     'mcp' => mcp(),
@@ -736,6 +752,34 @@ final class _Run {
       'link': _view(link),
       'sync': _syncView(outcome),
     });
+    return ExitCodes.success;
+  }
+
+  Future<int> delete() async {
+    if (args.rest.isEmpty) {
+      throw _usage('atode delete takes one or more refs or URLs.');
+    }
+    final deleted = await service.deleteArchived(args.rest);
+    final outcome = await _syncAfterWrite();
+    final note = switch (outcome?.status) {
+      SyncStatus.synced => 'Synced.',
+      null => 'Will sync after "atode login".',
+      _ => 'Will sync later (${_reason(outcome!)}).',
+    };
+    final count = deleted.length == 1
+        ? '1 archived link'
+        : '${deleted.length} archived links';
+    emit(
+      [
+        for (final link in deleted)
+          'Deleted: ${linkRef(link)}  ${_title(link)}.',
+        'Deleted $count. $note',
+      ].join('\n'),
+      {
+        'deleted': [for (final link in deleted) _view(link)],
+        'sync': _syncView(outcome),
+      },
+    );
     return ExitCodes.success;
   }
 

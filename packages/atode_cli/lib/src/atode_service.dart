@@ -75,6 +75,17 @@ final class LinkNotUniqueException implements Exception {
   String toString() => 'LinkNotUniqueException';
 }
 
+/// A link that a delete names is not archived (GH69-AC8).
+final class LinkNotArchivedException implements Exception {
+  const LinkNotArchivedException(this.query, this.link);
+
+  final String query;
+  final Link link;
+
+  @override
+  String toString() => 'LinkNotArchivedException';
+}
+
 /// Saves, finds, changes, and syncs the links of one profile.
 ///
 /// This is the surface that the commands, the Alfred workflow (#28), the
@@ -328,6 +339,23 @@ final class AtodeService {
     refOrUrl,
     (link, at) => link.isArchived ? link : link.archive(at),
   );
+
+  /// Deletes the archived links that [refsOrUrls] name, and queues the
+  /// deletes (GH69-AC8). Checks every argument first: it throws
+  /// [NoSuchLinkException], [LinkNotUniqueException], or
+  /// [LinkNotArchivedException], and deletes nothing, when one of them
+  /// does not name one archived link. Returns the deleted links.
+  Future<List<Link>> deleteArchived(List<String> refsOrUrls) async {
+    final found = <Link>[];
+    for (final query in refsOrUrls) {
+      final link = await find(query);
+      if (!link.isArchived) throw LinkNotArchivedException(query, link);
+      found.add(link);
+    }
+    return links.deleteArchivedLocal([
+      for (final link in found) link.normalizedUrl,
+    ], _clock().toUtc());
+  }
 
   Future<Link> _change(
     String refOrUrl,
