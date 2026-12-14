@@ -1,0 +1,12 @@
+python3 -m unittest -v scripts.test_desktop_package
+test_gh30_ac12_a_bundle_with_no_atode_binary_fails (scripts.test_desktop_package.LinuxPackageTest.test_gh30_ac12_a_bundle_with_no_atode_binary_fails) ... ok
+test_gh30_ac12_the_atode_binary_must_be_executable (scripts.test_desktop_package.LinuxPackageTest.test_gh30_ac12_the_atode_binary_must_be_executable) ... ok
+test_gh30_ac19_a_second_run_replaces_the_old_assets (scripts.test_desktop_package.LinuxPackageTest.test_gh30_ac19_a_second_run_replaces_the_old_assets) ... ok
+test_gh30_ac19_writes_the_deb_the_tarball_and_sums (scripts.test_desktop_package.LinuxPackageTest.test_gh30_ac19_writes_the_deb_the_tarball_and_sums) ... ok
+test_gh30_ac12_the_macos_app_needs_resources_bin_atode (scripts.test_desktop_package.MacPackageTest.test_gh30_ac12_the_macos_app_needs_resources_bin_atode) ... ok
+test_gh30_ac18_writes_the_dmg (scripts.test_desktop_package.MacPackageTest.test_gh30_ac18_writes_the_dmg) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 16.482s
+
+OK
