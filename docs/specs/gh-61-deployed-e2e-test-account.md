@@ -1,6 +1,6 @@
 # GH-61 spec: the deployed E2E uses a test account
 
-Issue: [#61](https://github.com/NakamaDevs/atode/issues/61). Status: built.
+Issue: [#61](https://github.com/NakamaDevs/atode/issues/61). Status: done.
 
 ## Problem
 
@@ -130,3 +130,13 @@ the coordinator's go first.
 2. `mise run verify`, `mise run e2e`.
 3. `mise run e2e:deployed` on the deployed server. Then read-only queries:
    no test account, and no link under a local test root in any account.
+
+## Result
+
+- `mise run e2e:deployed` passed in the test account: 20 passed, 19
+  skipped. After the run, the database had no test account, and the other
+  account had the same number of live links.
+- One `link.update` call with four tombstones removed the old links: the
+  three of the issue and `http://127.0.0.1:64304/pushed` of the same run.
+  The desktop app dropped the four links at its next sync. No live row of
+  the account changed.
