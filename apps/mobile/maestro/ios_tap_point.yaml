@@ -1,0 +1,8 @@
+# Tap the Atode item of the share sheet. The share sheet is a remote view,
+# and Maestro gets wrong coordinates for its items, so the E2E finds the
+# point and passes it in (GH-19 spec, decision 9).
+appId: com.apple.mobilesafari
+---
+- tapOn:
+    point: ${POINT}
+- waitForAnimationToEnd

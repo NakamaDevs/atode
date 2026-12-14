@@ -8,6 +8,18 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The app ID is now `com.nakamadevs.atode` on Android and iOS, the owner's
+  final ID. 0.1.0 used the provisional `dev.nakamadevs.atode`: a phone with
+  0.1.0 must uninstall it first.
+- The iOS app (#19), as a simulator build: share a page from Safari or
+  another app to Atode. A small Share Extension with no Flutter writes the
+  share to an inbox in the App Group `group.com.nakamadevs.atode`, and the
+  app saves it when it starts or comes back. A bad inbox file moves to
+  `rejected/`. A device build and TestFlight need the owner's team (#21).
+- `mise run mobile:package:ios` builds
+  `atode-mobile-<version>-ios-simulator.zip`, and `mise run mobile:e2e:ios`
+  runs the iOS checks on the simulator with Maestro 2.13.0.
+
 ## [0.1.0] - 2026-12-13
 
 - The first mobile app, for Android (#18): share a link to Atode from

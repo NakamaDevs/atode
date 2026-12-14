@@ -1,0 +1,12 @@
+# GH19-AC2: open the share sheet of the page that Safari shows. The E2E
+# (scripts/mobile_ios_e2e.py) opens the page first with simctl openurl.
+appId: com.apple.mobilesafari
+---
+- extendedWaitUntil:
+    visible: ${PAGE_TITLE}
+    timeout: 30000
+- tapOn:
+    id: MoreMenuButton
+- tapOn:
+    id: ShareButton
+- waitForAnimationToEnd

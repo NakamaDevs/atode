@@ -1,4 +1,4 @@
-package dev.nakamadevs.atode
+package com.nakamadevs.atode
 
 import android.content.Intent
 import android.os.Bundle
@@ -72,6 +72,9 @@ class MainActivity : FlutterActivity(), ShareHost, AppHost {
     }
 
     override fun dataFolder(): String = filesDir.absolutePath
+
+    // Android has no App Group inbox: shares arrive as intents.
+    override fun inboxFolder(): String? = null
 
     override fun onDestroy() {
         scope.cancel()

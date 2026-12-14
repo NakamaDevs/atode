@@ -23,6 +23,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  integration_test:
+    sdk: flutter
   lints: 6.1.0
   # Platform-channel mode (V2 spec). 30.0.4 is from 2026-11-17. The
   # generated files are committed, and mobile:check fails when they drift.

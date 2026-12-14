@@ -115,14 +115,15 @@ int _deepHash(Object? value) {
 class SharedItem {
   SharedItem({this.text, this.url, this.subject});
 
-  /// The shared text: `EXTRA_TEXT` on Android.
+  /// The shared text: `EXTRA_TEXT` on Android, the plain text item on iOS.
   String? text;
 
   /// The shared URL, when the platform gives one apart from the text. Null
-  /// on Android: Dart finds the URL in [text].
+  /// on Android: Dart finds the URL in [text]. The URL item on iOS.
   String? url;
 
-  /// The title of the shared item: `EXTRA_SUBJECT` on Android.
+  /// The title of the shared item: `EXTRA_SUBJECT` on Android, the item's
+  /// title or content text on iOS.
   String? subject;
 
   List<Object?> _toList() {
@@ -210,7 +211,8 @@ class ShareHost {
 
   final String pigeonVar_messageChannelSuffix;
 
-  /// Returns the share that started the activity once, then null.
+  /// Returns the share that started the activity once, then null. Always
+  /// null on iOS: the Share Extension writes to the inbox instead.
   Future<SharedItem?> takePendingShare() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.atode_mobile.ShareHost.takePendingShare$pigeonVar_messageChannelSuffix';
@@ -305,5 +307,26 @@ class AppHost {
       isNullValid: false,
     );
     return pigeonVar_replyValue! as String;
+  }
+
+  /// The inbox folder in the App Group container, where the iOS Share
+  /// Extension writes one JSON file for each share (V2-AC13). Null on
+  /// Android, and null when the App Group container is not available.
+  Future<String?> inboxFolder() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.atode_mobile.AppHost.inboxFolder$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as String?;
   }
 }

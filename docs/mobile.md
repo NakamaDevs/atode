@@ -1,9 +1,9 @@
 # The Atode mobile app
 
-Version 0.1.0 is for Android only (#18). It saves a link that you share to
-Atode from another app, with or without a network. It has no sign-in and no
-sync yet: #20 adds them, and then the links that you saved go to your
-server. iOS comes with #19.
+The app saves a link that you share to Atode from another app, with or
+without a network. Version 0.1.0 is for Android only (#18). Version 0.2.0
+adds iOS as a simulator build (#19). It has no sign-in and no sync yet:
+#20 adds them, and then the links that you saved go to your server.
 
 ## Install on Android
 
@@ -24,11 +24,26 @@ final, for TestFlight and Play. Release 0.1.0 used the provisional
 `dev.nakamadevs.atode`. That is a different app for the phone: uninstall
 0.1.0 before you install a later release.
 
+## Install on the iOS simulator
+
+A device build needs the owner's Apple team, and comes with #21. The
+release has a simulator build: `atode-mobile-<version>-ios-simulator.zip`.
+
+1. Check the download with `shasum -a 256 -c SHA256SUMS`.
+2. Unzip it: `ditto -x -k atode-mobile-<version>-ios-simulator.zip .`
+3. Install `Atode.app` on a booted simulator:
+   `xcrun simctl install booted Atode.app`.
+
 ## Save a link
 
-In Chrome or another app, open the share menu and choose **Atode**. Atode
-opens, shows **Saved** at the bottom, and puts the link at the top of the
-list. A link that is already in the list shows **Already saved**. A share
+On Android, in Chrome or another app, open the share menu and choose
+**Atode**. Atode opens, shows **Saved** at the bottom, and puts the link at
+the top of the list.
+
+On iOS, in Safari or another app, open the share sheet and choose
+**Atode**. The share sheet shows **Saved to Atode** and closes. The next
+time that you open Atode, or come back to it, it saves the link and shows
+**Saved**. A link that is already in the list shows **Already saved**. A share
 with no `http` or `https` link shows **No link to save**.
 
 The title is the title that the other app shares, else the text around the
@@ -45,9 +60,21 @@ in `apps/mobile/mise.toml`. The root `mise run verify` does not need it.
 | `mise run mobile:pigeon` | Write the Pigeon output of `apps/mobile/pigeons/share.dart` again |
 | `mise run mobile:package` | Build `build/mobile/atode-mobile-<version>.apk` and `SHA256SUMS` |
 | `mise run mobile:e2e` | The emulator E2E: cold and warm shares, and a share from Chrome with no network |
+| `mise run mobile:package:ios` | Build `build/mobile/atode-mobile-<version>-ios-simulator.zip` (needs Xcode) |
+| `mise run mobile:e2e:ios` | The simulator E2E: the Pigeon integration test, a share from Safari with Maestro, and the inbox on start and on resume |
 
 `mobile:e2e` needs the Android SDK, Android CLI, and the AVD
 `Pixel_9_API_35` (set `ATODE_MOBILE_AVD` for another one). When no device
 is connected, it starts the emulator with no window and stops it at the
 end. It writes `build/evidence/mobile-e2e-output.txt` and the screenshots in
 `build/evidence/mobile/`.
+
+`mobile:e2e:ios` needs Xcode with the iOS 27.2 simulator `iPhone 18 Pro`
+(set `ATODE_IOS_DEVICE` and `ATODE_IOS_RUNTIME` for another one). It
+installs Maestro 2.13.0 from the pin in `apps/mobile/mise.toml`. When the
+simulator is not booted, it boots it with no window (`xcrun simctl boot`)
+and shuts it down at the end. It writes
+`build/evidence/mobile-ios-e2e-output.txt` and the screenshots in
+`build/evidence/mobile-ios/`. The flow taps the Atode item of the share
+sheet by its position, so another device can need
+`ATODE_IOS_APP_ROW_Y`.

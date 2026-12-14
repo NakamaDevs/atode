@@ -209,7 +209,7 @@ internal testing track.
 | Item | Needed by | Notes |
 |---|---|---|
 | Bundle ID and application ID | iOS issue, Android issue | Decided by the owner on 2026-12-14: `com.nakamadevs.atode` and `com.nakamadevs.atode.ShareExtension`. Release 0.1.0 used the provisional `dev.nakamadevs.atode` |
-| App Group ID | iOS issue for a device; to confirm for the simulator | Decided by the owner on 2026-12-14: `group.com.nakamadevs.atode`. Flutter's guide says App Groups need an Apple developer account sign-in in Xcode |
+| App Group ID | iOS issue for a device; to confirm for the simulator | Decided by the owner on 2026-12-14: `group.com.nakamadevs.atode`. It works on the simulator with no team (#19). A device build needs the owner's team to register it |
 | Apple Developer Program membership and Team ID | Device builds, TestFlight | Registers the two bundle IDs and the App Group |
 | App Store Connect app record and internal testers | TestFlight | |
 | Google Play Console account and app record | Internal testing track | |

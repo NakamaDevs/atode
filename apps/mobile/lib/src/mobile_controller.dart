@@ -56,12 +56,17 @@ final class MobileController extends ChangeNotifier {
   }
 
   /// Saves the link of a share and sets [status] (V2-AC7).
-  Future<void> receive(SharedItem item) async {
+  ///
+  /// Returns false only when the save failed, so the iOS inbox keeps the
+  /// file for the next try (GH19-AC6).
+  Future<bool> receive(SharedItem item) async {
     final found = linkFromShare(item);
+    var handled = true;
     if (found == null) {
       status = 'No link to save';
     } else {
       final outcome = await _saver.save(url: found.url, title: found.title);
+      handled = outcome != SaveOutcome.failed;
       status = switch (outcome) {
         SaveOutcome.created => 'Saved',
         SaveOutcome.duplicate => 'Already saved',
@@ -75,6 +80,7 @@ final class MobileController extends ChangeNotifier {
       // Keep the list that the screen shows.
     }
     notifyListeners();
+    return handled;
   }
 }
 

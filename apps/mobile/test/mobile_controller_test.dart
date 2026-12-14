@@ -61,8 +61,21 @@ void main() {
 
   test('a store that fails gives "The link was not saved."', () async {
     final controller = controllerFor(_BrokenArea());
-    await controller.receive(SharedItem(text: 'https://example.com/x'));
+    final handled = await controller.receive(
+      SharedItem(text: 'https://example.com/x'),
+    );
     expect(controller.status, 'The link was not saved.');
+    expect(handled, isFalse, reason: 'GH19-AC6 keeps the inbox file');
+  });
+
+  test('GH19-AC6 every other result is handled', () async {
+    final controller = controllerFor(memoryArea());
+    expect(await controller.receive(SharedItem(text: 'no link')), isTrue);
+    final url = SharedItem(url: 'https://example.com/ios');
+    expect(await controller.receive(url), isTrue);
+    expect(controller.status, 'Saved');
+    expect(await controller.receive(url), isTrue);
+    expect(controller.status, 'Already saved');
   });
 }
 

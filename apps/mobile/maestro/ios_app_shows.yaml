@@ -1,0 +1,9 @@
+# The app shows the share result and the saved page (GH19-AC3, GH19-AC5).
+# A list row has one label, the title and then the host on a new line, so
+# the check matches the title at the start of the label.
+appId: com.nakamadevs.atode
+---
+- extendedWaitUntil:
+    visible: ${STATUS}
+    timeout: 30000
+- assertVisible: '${PAGE_TITLE}[\s\S]*'

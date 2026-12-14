@@ -12,3 +12,13 @@ bin_path = "flutter/bin"
 [tools."http:flutter".platforms]
 macos-arm64 = { url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.2-stable.zip", checksum = "sha256:b68ccf5b6632f71ab0c8c7071e9e5017880933a311c164a51c7d03719f7d9578" }
 linux-x64 = { url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.2-stable.tar.xz", checksum = "sha256:7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462" }
+
+# Maestro drives the iOS share sheet in the simulator E2E (#19). 2.13.0 is
+# from 2026-11-27, so it left the 7-day quarantine on 2026-12-04. The
+# checksum is the one in the release's checksums_sha256.txt. Only
+# `mise run mobile:e2e:ios` installs it; the release job does not.
+[tools."http:maestro"]
+version = "2.13.0"
+url = "https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.13.0/maestro.zip"
+checksum = "sha256:ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+bin_path = "maestro/bin"

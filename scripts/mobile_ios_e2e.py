@@ -1,0 +1,323 @@
+"""Mobile app E2E on the iOS simulator (#19, GH19-AC1 to AC7).
+
+Builds the simulator zip (mise run mobile:package:ios), and checks:
+
+1. GH19-AC7: the integration test calls the Swift host through Pigeon.
+2. GH19-AC1: the zipped app installs with no team, and simctl lists its
+   App Group container.
+3. GH19-AC2, V2-AC12: Maestro shares a synthetic page from Safari to Atode;
+   the extension writes one inbox file; the extension links no Flutter.
+4. GH19-AC3, GH19-AC4, V2-AC13: a cold start saves the file once, deletes
+   it, and moves a bad file to rejected/.
+5. GH19-AC5: a second share while the app is in the background is saved
+   on resume, in the same process.
+
+The simulator boots headless (`xcrun simctl boot`, no Simulator window)
+when it is not booted, and shuts down at the end when this script booted
+it. All data is synthetic: pages that this script serves on 127.0.0.1.
+Output: build/evidence/mobile-ios-e2e-output.txt and the screenshots in
+build/evidence/mobile-ios/.
+"""
+
+from __future__ import annotations
+
+import datetime
+import http.server
+import json
+import os
+import secrets
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = ROOT / "apps" / "mobile"
+FLOWS = APP / "maestro"
+BUNDLE = "com.nakamadevs.atode"
+GROUP = "group.com.nakamadevs.atode"
+DEVICE_NAME = os.environ.get("ATODE_IOS_DEVICE", "iPhone 18 Pro")
+RUNTIME = os.environ.get("ATODE_IOS_RUNTIME", "iOS 27.2")
+EVIDENCE = ROOT / "build" / "evidence"
+SHOTS = EVIDENCE / "mobile-ios"
+OUTPUT = EVIDENCE / "mobile-ios-e2e-output.txt"
+# The row of app icons in the share sheet of the pinned device, as a share
+# of the screen height (GH-19 spec, decision 9).
+APP_ROW_Y = float(os.environ.get("ATODE_IOS_APP_ROW_Y", "0.75"))
+
+_log_lines: list[str] = []
+
+
+def log(line: str = "") -> None:
+    print(line, flush=True)
+    _log_lines.append(line)
+
+
+class Failure(Exception):
+    pass
+
+
+def check(ok: bool, what: str) -> None:
+    if not ok:
+        raise Failure(what)
+    log(f"  ok: {what}")
+
+
+def run(*args: str, cwd: Path | None = None, check_exit: bool = True, timeout: float = 900) -> str:
+    done = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    if check_exit and done.returncode != 0:
+        tail = (done.stdout + done.stderr).strip()[-1500:]
+        raise Failure(f"{' '.join(args[:5])} ... exited {done.returncode}:\n{tail}")
+    return done.stdout
+
+
+def simctl(*args: str, check_exit: bool = True) -> str:
+    return run("xcrun", "simctl", *args, check_exit=check_exit)
+
+
+def mise_env() -> dict[str, str]:
+    env = dict(os.environ)
+    env.update(
+        MISE_EXEC_AUTO_INSTALL="false",
+        FLUTTER_SUPPRESS_ANALYTICS="true",
+        MAESTRO_CLI_NO_ANALYTICS="1",
+        MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED="true",
+    )
+    return env
+
+
+def in_app(*args: str, timeout: float = 900) -> str:
+    done = subprocess.run(
+        ["mise", "exec", "--", *args], cwd=APP, env=mise_env(), capture_output=True, text=True, timeout=timeout
+    )
+    if done.returncode != 0:
+        tail = (done.stdout + done.stderr).strip()[-2000:]
+        raise Failure(f"{' '.join(args[:4])} ... exited {done.returncode}:\n{tail}")
+    return done.stdout
+
+
+def maestro(device: str, flow: str, **env: str) -> None:
+    args = ["maestro", "--device", device, "test"]
+    for key, value in env.items():
+        args += ["-e", f"{key}={value}"]
+    in_app(*args, str(FLOWS / flow), timeout=300)
+
+
+def screenshot(device: str, name: str) -> None:
+    simctl("io", device, "screenshot", str(SHOTS / f"{name}.png"))
+    log(f"  screenshot: build/evidence/mobile-ios/{name}.png")
+
+
+def find_device() -> tuple[str, str]:
+    data = json.loads(simctl("list", "devices", "available", "--json"))
+    for runtime, devices in data["devices"].items():
+        name = runtime.rsplit(".", 1)[-1].replace("iOS-", "iOS ").replace("-", ".")
+        if name != RUNTIME:
+            continue
+        for device in devices:
+            if device["name"] == DEVICE_NAME:
+                return device["udid"], device["state"]
+    raise Failure(f"no available {DEVICE_NAME} simulator with {RUNTIME}")
+
+
+def group_folder(device: str) -> Path:
+    return Path(simctl("get_app_container", device, BUNDLE, GROUP).strip())
+
+
+def inbox_files(inbox: Path) -> list[Path]:
+    if not inbox.is_dir():
+        return []
+    return sorted(p for p in inbox.iterdir() if p.is_file() and not p.name.startswith("."))
+
+
+def wait_for(what: str, test, timeout: float = 30):
+    deadline = time.monotonic() + timeout
+    while True:
+        value = test()
+        if value:
+            return value
+        if time.monotonic() > deadline:
+            raise Failure(f"timed out after {timeout:.0f}s: {what}")
+        time.sleep(0.5)
+
+
+def atode_point(device: str) -> str:
+    """The point of the Atode item in the open share sheet.
+
+    The share sheet's labels have the right x and a wrong y in the
+    hierarchy, so x comes from the label and y from the pinned app row.
+    """
+    raw = in_app("maestro", "--device", device, "hierarchy", timeout=300)
+    tree = json.loads(raw[raw.index("{") :])
+    found: list[tuple[float, float, float, float]] = []
+    width = 0.0
+
+    def walk(node: dict) -> None:
+        nonlocal width
+        attrs = node.get("attributes", {})
+        bounds = attrs.get("bounds", "")
+        if bounds.startswith("[0,0]") and not width:
+            right = bounds.split("][")[1].rstrip("]").split(",")
+            width = float(right[0])
+        label = attrs.get("text") or attrs.get("accessibilityText") or ""
+        if label == "Atode" and attrs.get("resource-id") == "cellTitleLabel":
+            left, right = bounds.strip("[]").split("][")
+            x1, y1 = (float(v) for v in left.split(","))
+            x2, y2 = (float(v) for v in right.split(","))
+            found.append((x1, y1, x2, y2))
+        for child in node.get("children", []):
+            walk(child)
+
+    walk(tree)
+    if not found or not width:
+        raise Failure("the share sheet has no Atode item")
+    x1, _, x2, _ = found[0]
+    return f"{round((x1 + x2) / 2 / width * 100)}%,{round(APP_ROW_Y * 100)}%"
+
+
+class Pages(http.server.BaseHTTPRequestHandler):
+    titles: dict[str, str] = {}
+
+    def do_GET(self) -> None:  # noqa: N802 (http.server name)
+        title = self.titles.get(self.path)
+        if title is None:
+            self.send_error(404)
+            return
+        body = (
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width'>"
+            f"<title>{title}</title></head><body><h1>{title}</h1>"
+            "<p>Synthetic page for the Atode iOS E2E.</p></body></html>"
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args) -> None:
+        pass
+
+
+def share_from_safari(device: str, url: str, title: str, shot: str) -> None:
+    simctl("openurl", device, url)
+    maestro(device, "ios_open_share_sheet.yaml", PAGE_TITLE=title)
+    screenshot(device, shot)
+    point = atode_point(device)
+    log(f"  the Atode item is at {point}")
+    maestro(device, "ios_tap_point.yaml", POINT=point)
+
+
+def main() -> int:
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    for old in SHOTS.glob("*.png"):
+        old.unlink()
+    token = secrets.token_hex(3)
+    log(f"Atode mobile iOS E2E, {datetime.datetime.now(datetime.UTC):%Y-%m-%d %H:%M:%SZ}, run {token}")
+    log(f"Commit: {run('git', 'rev-parse', '--short', 'HEAD', cwd=ROOT).strip()}")
+    log(f"Xcode: {' '.join(run('xcodebuild', '-version').split())}")
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Pages)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    first = (f"/ios-first-{token}.html", f"Synthetic iOS share {token} one")
+    second = (f"/ios-second-{token}.html", f"Synthetic iOS share {token} two")
+    Pages.titles = dict([first, second])
+
+    device, state = find_device()
+    booted_here = state != "Booted"
+    try:
+        log(f"Device: {DEVICE_NAME}, {RUNTIME} ({device})")
+        if booted_here:
+            log("Booting the simulator headless (simctl boot, no Simulator window) ...")
+            simctl("boot", device)
+        simctl("bootstatus", device, "-b")
+
+        log("Building the simulator zip (mise run mobile:package:ios) ...")
+        subprocess.run(["mise", "run", "mobile:package:ios"], cwd=ROOT, check=True)
+        version = next(
+            line.split(":", 1)[1].strip()
+            for line in (APP / "pubspec.yaml").read_text().splitlines()
+            if line.startswith("version:")
+        )
+        zipped = ROOT / "build" / "mobile" / f"atode-mobile-{version}-ios-simulator.zip"
+        check(zipped.is_file(), f"{zipped.name} exists")
+
+        log("GH19-AC7: the integration test on the simulator")
+        simctl("uninstall", device, BUNDLE, check_exit=False)
+        out = in_app(
+            "flutter", "test", "integration_test/ios_inbox_test.dart", "-d", device, "--suppress-analytics"
+        )
+        check("All tests passed!" in out, "integration_test/ios_inbox_test.dart passed")
+        simctl("uninstall", device, BUNDLE, check_exit=False)
+
+        log("GH19-AC1: the zipped app installs with no team")
+        with tempfile.TemporaryDirectory() as unpacked:
+            run("ditto", "-x", "-k", str(zipped), unpacked)
+            bundle = Path(unpacked) / "Atode.app"
+            linked = run("otool", "-L", str(bundle / "PlugIns/ShareExtension.appex/ShareExtension"))
+            check("flutter" not in linked.lower(), "the extension binary links no Flutter framework")
+            simctl("install", device, str(bundle))
+        group = group_folder(device)
+        check(group.is_dir(), f"simctl lists the {GROUP} container")
+        inbox = group / "inbox"
+
+        log("GH19-AC2: share a page from Safari")
+        share_from_safari(device, base + first[0], first[1], "ios-1-share-sheet")
+        files = wait_for("one inbox file", lambda: inbox_files(inbox), timeout=20)
+        check(len(files) == 1, "the extension wrote one inbox file")
+        record = json.loads(files[0].read_text())
+        log(f"  inbox file {files[0].name}: {json.dumps(record, sort_keys=True)}")
+        check(record.get("v") == 1, "the file has v 1")
+        check(record.get("url") == base + first[0], "the file has the page URL")
+        check(record.get("subject") == first[1], "the file has the page title")
+        screenshot(device, "ios-2-after-share")
+
+        log("GH19-AC3, GH19-AC4: a cold start saves the file and rejects a bad one")
+        bad = inbox / "BAD0BAD0-0000-4000-8000-000000000019.json"
+        bad.write_text("{not json")
+        simctl("terminate", device, BUNDLE, check_exit=False)
+        pid = simctl("launch", device, BUNDLE).strip().rsplit(" ", 1)[-1]
+        maestro(device, "ios_app_shows.yaml", STATUS="Saved", PAGE_TITLE=first[1])
+        check(True, f'the app shows "Saved" and "{first[1]}"')
+        wait_for("an empty inbox", lambda: not inbox_files(inbox), timeout=15)
+        check(True, "the inbox file is gone")
+        check((inbox / "rejected" / bad.name).is_file(), "the bad file is in rejected/")
+        screenshot(device, "ios-3-app-saved")
+
+        log("GH19-AC5: a share while the app is in the background is saved on resume")
+        share_from_safari(device, base + second[0], second[1], "ios-4-second-share-sheet")
+        wait_for("the second inbox file", lambda: inbox_files(inbox), timeout=20)
+        check(len(inbox_files(inbox)) == 1, "the extension wrote one more inbox file")
+        again = simctl("launch", device, BUNDLE).strip().rsplit(" ", 1)[-1]
+        check(again == pid, f"the app resumed in the same process ({pid})")
+        maestro(device, "ios_app_shows.yaml", STATUS="Saved", PAGE_TITLE=second[1])
+        maestro(device, "ios_app_shows.yaml", STATUS="Saved", PAGE_TITLE=first[1])
+        check(True, "the app shows both pages")
+        wait_for("an empty inbox", lambda: not inbox_files(inbox), timeout=15)
+        check(True, "the second inbox file is gone")
+        screenshot(device, "ios-5-app-resumed")
+
+        log("PASS: all iOS checks passed.")
+        return 0
+    except (Failure, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        log(f"FAIL: {error}")
+        try:
+            screenshot(device, "ios-failure")
+        except Failure:
+            pass
+        return 1
+    finally:
+        server.shutdown()
+        if booted_here:
+            simctl("shutdown", device, check_exit=False)
+            log("Shut down the simulator that this run booted.")
+        OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+        OUTPUT.write_text("\n".join(_log_lines) + "\n")
+        print(f"Wrote {OUTPUT.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

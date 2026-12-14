@@ -21,7 +21,7 @@ export MISE_EXEC_AUTO_INSTALL=false
 flutter() {
   mise exec -- flutter "$@"
 }
-generated="lib/src/pigeon/share_api.g.dart android/app/src/main/kotlin/dev/nakamadevs/atode/ShareApi.g.kt"
+generated="lib/src/pigeon/share_api.g.dart android/app/src/main/kotlin/com/nakamadevs/atode/ShareApi.g.kt ios/Runner/ShareApi.g.swift"
 
 pigeon() {
   mise exec -- dart run pigeon --input pigeons/share.dart
@@ -37,7 +37,26 @@ if [ "${1:-}" = pigeon ]; then
   exit 0
 fi
 flutter analyze --fatal-infos --suppress-analytics
-mise exec -- dart format --output=none --set-exit-if-changed lib test pigeons
+
+# GH19-AC8: the Share Extension is one Swift file of at most 120 lines,
+# with no Flutter (V2-AC14).
+set -- ios/ShareExtension/*.swift
+if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
+  echo "mobile-check.sh: ios/ShareExtension must have exactly one Swift file." >&2
+  exit 1
+fi
+lines=$(wc -l <"$1" | tr -d ' ')
+if [ "$lines" -gt 120 ]; then
+  echo "mobile-check.sh: $1 has $lines lines; the limit is 120." >&2
+  exit 1
+fi
+# The E2E also checks that the built extension links no Flutter framework.
+if grep -E -q '^[[:space:]]*import[[:space:]]+Flutter' "$1"; then
+  echo "mobile-check.sh: ios/ShareExtension must not use Flutter." >&2
+  exit 1
+fi
+echo "Share Extension: one Swift file, $lines lines, no Flutter."
+mise exec -- dart format --output=none --set-exit-if-changed lib test integration_test pigeons
 flutter test --suppress-analytics
 
 # The Pigeon drift check: generate again, then compare with Git.

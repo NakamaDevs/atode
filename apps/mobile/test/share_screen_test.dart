@@ -1,4 +1,5 @@
 import 'package:atode_mobile/src/pigeon/share_api.g.dart';
+import 'package:atode_mobile/src/share_inbox.dart';
 import 'package:atode_mobile/src/ui/atode_app.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,4 +84,59 @@ void main() {
     expect(find.text('https://example.org/p/q'), findsOneWidget);
     expect(find.text('example.org'), findsOneWidget);
   });
+
+  testWidgets('GH19-AC3 the inbox is read on start', (tester) async {
+    answerPendingShare(tester, null);
+    final inbox = _MemoryInbox([
+      SharedItem(url: 'https://example.com/ios', subject: 'Synthetic iOS'),
+    ]);
+    await tester.pumpWidget(
+      AtodeMobileApp(controller: controllerFor(memoryArea()), inbox: inbox),
+    );
+    await tester.pumpAndSettle();
+    expect(inbox.drains, 1);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('Synthetic iOS'), findsOneWidget);
+  });
+
+  testWidgets('GH19-AC5 the inbox is read again on resume', (tester) async {
+    answerPendingShare(tester, null);
+    final inbox = _MemoryInbox([]);
+    await tester.pumpWidget(
+      AtodeMobileApp(controller: controllerFor(memoryArea()), inbox: inbox),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No saved links yet.'), findsOneWidget);
+
+    inbox.items.add(SharedItem(url: 'https://example.com/resume'));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(inbox.drains, 2);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
+  });
+}
+
+/// An inbox in memory: each drain hands over the items once.
+final class _MemoryInbox implements ShareInboxReader {
+  _MemoryInbox(this.items);
+
+  final List<SharedItem> items;
+  int drains = 0;
+
+  @override
+  Future<void> drain(Future<bool> Function(SharedItem item) receive) async {
+    drains++;
+    final now = [...items];
+    items.clear();
+    for (final item in now) {
+      await receive(item);
+    }
+  }
 }

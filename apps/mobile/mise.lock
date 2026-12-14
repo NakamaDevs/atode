@@ -14,3 +14,16 @@ url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/linu
 [tools."http:flutter"."platforms.macos-arm64"]
 checksum = "sha256:b68ccf5b6632f71ab0c8c7071e9e5017880933a311c164a51c7d03719f7d9578"
 url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.2-stable.zip"
+
+[[tools."http:maestro"]]
+version = "2.13.0"
+backend = "http:maestro"
+specifiers = ["2.13.0"]
+
+[tools."http:maestro"."platforms.linux-x64"]
+checksum = "sha256:ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+url = "https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.13.0/maestro.zip"
+
+[tools."http:maestro"."platforms.macos-arm64"]
+checksum = "sha256:ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff"
+url = "https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.13.0/maestro.zip"

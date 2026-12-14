@@ -508,8 +508,8 @@ def write_sums(assets: Path) -> bool:
             if Path(name).name != name or not (folder / name).is_file():
                 raise ReleaseError(f"SHA256SUMS names {name!r}, but that file is not in the assets.")
         # The macOS job adds .tar.gz archives (#50) and the .dmg of the
-        # desktop app (#30).
-        names |= {p.name for p in folder.iterdir() if p.is_file() and p.name.endswith((".tar.gz", ".dmg"))}
+        # desktop app (#30), and the iOS simulator .zip of the mobile app (#19).
+        names |= {p.name for p in folder.iterdir() if p.is_file() and p.name.endswith((".tar.gz", ".dmg", "-ios-simulator.zip"))}
         lines = [f"{hashlib.sha256((folder / name).read_bytes()).hexdigest()}  {name}\n" for name in sorted(names)]
         path.write_text("".join(lines), encoding="utf-8")
     return True

@@ -5,18 +5,28 @@ import 'package:material_ui/material_ui.dart';
 
 import '../mobile_controller.dart';
 import '../pigeon/share_api.g.dart';
+import '../share_inbox.dart';
 
 /// The app: the saved links, and the result of the last share.
 ///
 /// When it starts, it listens for warm shares (V2-AC10), then takes the
-/// share that started it, once (V2-AC9). Shares are saved one at a time.
+/// share that started it, once (V2-AC9). On iOS it reads the App Group
+/// inbox on start and on resume (V2-AC13). Shares are saved one at a time.
 class AtodeMobileApp extends StatefulWidget {
-  const AtodeMobileApp({super.key, required this.controller, this.host});
+  const AtodeMobileApp({
+    super.key,
+    required this.controller,
+    this.host,
+    this.inbox,
+  });
 
   final MobileController controller;
 
   /// The platform side. Null uses the real channel.
   final ShareHost? host;
+
+  /// The iOS share inbox, or null when the platform has none.
+  final ShareInboxReader? inbox;
 
   @override
   State<AtodeMobileApp> createState() => _AtodeMobileAppState();
@@ -25,6 +35,7 @@ class AtodeMobileApp extends StatefulWidget {
 class _AtodeMobileAppState extends State<AtodeMobileApp>
     implements ShareReceiver {
   Future<void> _queue = Future.value();
+  AppLifecycleListener? _lifecycle;
 
   MobileController get _controller => widget.controller;
 
@@ -42,13 +53,20 @@ class _AtodeMobileAppState extends State<AtodeMobileApp>
       final pending = await (widget.host ?? ShareHost()).takePendingShare();
       if (pending != null) await _controller.receive(pending);
     });
+    if (widget.inbox != null) {
+      _readInbox();
+      _lifecycle = AppLifecycleListener(onResume: _readInbox);
+    }
   }
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
     ShareReceiver.setUp(null);
     super.dispose();
   }
+
+  void _readInbox() => _enqueue(() => widget.inbox!.drain(_controller.receive));
 
   @override
   void onShare(SharedItem item) => _enqueue(() => _controller.receive(item));

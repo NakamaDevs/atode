@@ -122,6 +122,7 @@ jobs:
 
   # Dart cross-compiles only to Linux, so a component with a macos_build
   # task in releases.toml (the CLI, #50) gets its macOS arm64 archive here.
+  # The mobile app (#19) builds its iOS simulator zip here.
   # The owner decided on #34: a macOS job only in this workflow, which starts
   # by hand on main, and never for a pull request. No self-hosted Mac runner
   # is registered for this repository, so the job uses the hosted one.
@@ -149,6 +150,13 @@ jobs:
       - name: Trust the desktop app's Flutter pin
         if: inputs.component == 'desktop'
         run: mise trust apps/desktop/mise.toml
+      # The iOS simulator build (#19) uses the Flutter pin of the mobile app
+      # and the Xcode of the runner image.
+      - name: Trust the mobile app's Flutter pin
+        if: inputs.component == 'mobile'
+        run: |
+          mise trust apps/mobile/mise.toml
+          xcodebuild -version
       - name: Build the macOS assets
         env:
           BUILD: ${{ needs.prepare.outputs.macos_build }}

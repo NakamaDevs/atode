@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.nakamadevs.atode"
+    namespace = "com.nakamadevs.atode"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,9 +15,9 @@ android {
     }
 
     defaultConfig {
-        // Provisional (V2 spec, Q5): the owner confirms it before the first
-        // Play upload in #21. It matches dev.nakamadevs.atode.desktop.
-        applicationId = "dev.nakamadevs.atode"
+        // The owner's final app ID (2026-12-14), the same on iOS, for Play
+        // and TestFlight. 0.1.0 used the provisional dev.nakamadevs.atode.
+        applicationId = "com.nakamadevs.atode"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

@@ -795,6 +795,24 @@ class SumsTest(unittest.TestCase):
             [f"{hashlib.sha256(data).hexdigest()}  {name}" for name, data in sorted(assets.items())],
         )
 
+    def test_gh19_ac9_adds_the_ios_simulator_zip_of_the_mobile_app(self) -> None:
+        import hashlib
+
+        # The Linux job lists the APK; the macOS job adds the simulator zip.
+        assets = {
+            "atode-mobile-0.2.0-ios-simulator.zip": b"zip",
+            "atode-mobile-0.2.0.apk": b"apk",
+        }
+        for name, data in assets.items():
+            self.write(name, data)
+        self.write("SHA256SUMS", b"stale  atode-mobile-0.2.0.apk\n")
+        self.assertTrue(release.write_sums(self.dir))
+        lines = (self.dir / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(
+            lines,
+            [f"{hashlib.sha256(data).hexdigest()}  {name}" for name, data in sorted(assets.items())],
+        )
+
     def test_gh50_ac4_fails_when_a_listed_file_is_missing(self) -> None:
         self.write("a.tar.gz", b"a")
         for name in ("gone.tar.gz", "../outside.tar.gz"):

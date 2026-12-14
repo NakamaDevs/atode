@@ -32,7 +32,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = "dev.nakamadevs.atode"
+PACKAGE = "com.nakamadevs.atode"
 ACTIVITY = f"{PACKAGE}/.MainActivity"
 AVD = os.environ.get("ATODE_MOBILE_AVD", "Pixel_9_API_35")
 EVIDENCE = ROOT / "build" / "evidence"
