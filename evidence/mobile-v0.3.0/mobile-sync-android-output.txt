@@ -1,0 +1,42 @@
+Starting the local server ...
+Starting the emulator Pixel_9_API_35 headless ...
+Atode mobile sync E2E on android (GH20-AC7)
+date:    2026-12-14T11:34:18Z
+commit:  adde5ce8f1676ad7a6c594ecbad9aeb30b16aa30
+device:  Pixel_9_API_35, Android 15
+server:  http://localhost:53842/ (local, new database, random token of 64 characters)
+run:     b583557e
+app: atode-mobile-0.3.0.apk (release APK)
+
+GH20-AC3: a wrong token
+  ok: the app shows "The server refused the token."
+  screenshot: build/evidence/mobile-sync/android-1-refused.png
+
+GH20-AC1 GH20-AC3: the run token
+  ok: the app shows "Connected." and "A token is saved."
+  ok: no text on the screen holds the token
+  screenshot: build/evidence/mobile-sync/android-2-connected.png
+
+GH20-AC4 GH20-AC7: a shared link reaches the server
+  ok: the server has the shared link
+
+GH20-AC4 GH20-AC7: a link from another client shows after a pull
+  ok: another client saved a link
+  ok: the list shows the link and "Synced at"
+  screenshot: build/evidence/mobile-sync/android-3-synced.png
+
+V2-AC15: the token is in no app log or file
+  ok: no file or log line in the app log (logcat) holds the run token
+
+GH20-AC6: Disconnect
+  ok: the app shows "Sync is off."
+  screenshot: build/evidence/mobile-sync/android-4-disconnected.png
+
+GH20-AC3 on https://atode.nakamadevs.com/: a wrong, synthetic token over https
+  ok: the deployed server refused the token, and the app shows "The server refused the token."
+  screenshot: build/evidence/mobile-sync/android-5-deployed-refused.png
+  ok: Disconnect removed the synthetic token
+
+Maestro debug files with the run token: 3 (deleted with the folder)
+The local server stopped and its database was dropped.
+PASS: all sync checks passed.
