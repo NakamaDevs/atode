@@ -1,11 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
 import '../mobile_controller.dart';
 import 'parts.dart';
 
-/// Paste a server URL and a token, check the connection, or disconnect
-/// (GH20-AC1 to GH20-AC3, GH20-AC6).
+/// Sign in with a passkey on iOS (GH22-AC11), or paste a server URL and a
+/// token, check the connection, or disconnect (GH20-AC1 to GH20-AC3,
+/// GH20-AC6).
 ///
 /// The token field is a password field, and it is empty after Save. The
 /// screen never shows the saved token.
@@ -29,7 +31,28 @@ class _SyncScreenState extends State<SyncScreen> {
   @override
   void initState() {
     super.initState();
-    _url.text = widget.controller.serverUrl ?? '';
+    _url.text = widget.controller.serverUrl ?? defaultServerUrl;
+  }
+
+  /// The Atode server, for a person who does not run their own.
+  static const defaultServerUrl = 'https://atode.nakamadevs.com/';
+
+  /// The passkey sheet is on iOS only for now. Android follows after #67.
+  bool get _passkeys => defaultTargetPlatform == TargetPlatform.iOS;
+
+  Future<void> _passkey() async {
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final message = await widget.controller.signInWithPasskey(
+      serverUrl: _url.text,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _message = message;
+    });
   }
 
   @override
@@ -83,12 +106,17 @@ class _SyncScreenState extends State<SyncScreen> {
         listenable: widget.controller,
         builder: (context, _) {
           final serverUrl = widget.controller.serverUrl;
+          final account = widget.controller.accountName;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
               if (serverUrl != null) ...[
                 Text(serverUrl, key: const ValueKey('saved-url')),
-                const Text('A token is saved.'),
+                Text(
+                  account == null
+                      ? 'A token is saved.'
+                      : 'Signed in as $account.',
+                ),
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -112,6 +140,21 @@ class _SyncScreenState extends State<SyncScreen> {
                   autocorrect: false,
                 ),
               ),
+              if (_passkeys) ...[
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ShadButton(
+                    key: const ValueKey('passkey-sign-in'),
+                    enabled: !_busy,
+                    onPressed: _passkey,
+                    leading: const Icon(LucideIcons.keyRound),
+                    child: const Text('Sign in with a passkey'),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const Text('Or use a token instead'),
+              ],
               const SizedBox(height: 12),
               Field(
                 label: 'Token',

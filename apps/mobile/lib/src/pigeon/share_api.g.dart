@@ -167,6 +167,78 @@ class SharedItem {
   }
 }
 
+/// The answer of the passkey sheet of the system (GH22-AC12). Each value
+/// is base64url text without padding, as the server reads it.
+class PasskeyAssertion {
+  PasskeyAssertion({
+    required this.credentialId,
+    required this.clientDataJson,
+    required this.authenticatorData,
+    required this.signature,
+    this.userHandle,
+  });
+
+  String credentialId;
+
+  String clientDataJson;
+
+  String authenticatorData;
+
+  String signature;
+
+  String? userHandle;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      credentialId,
+      clientDataJson,
+      authenticatorData,
+      signature,
+      userHandle,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PasskeyAssertion decode(Object result) {
+    result as List<Object?>;
+    return PasskeyAssertion(
+      credentialId: result[0]! as String,
+      clientDataJson: result[1]! as String,
+      authenticatorData: result[2]! as String,
+      signature: result[3]! as String,
+      userHandle: result[4] as String?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PasskeyAssertion || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(credentialId, other.credentialId) &&
+        _deepEquals(clientDataJson, other.clientDataJson) &&
+        _deepEquals(authenticatorData, other.authenticatorData) &&
+        _deepEquals(signature, other.signature) &&
+        _deepEquals(userHandle, other.userHandle);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PasskeyAssertion(credentialId: $credentialId, clientDataJson: $clientDataJson, authenticatorData: $authenticatorData, signature: $signature, userHandle: $userHandle)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -176,6 +248,9 @@ class _PigeonCodec extends StandardMessageCodec {
       buffer.putInt64(value);
     } else if (value is SharedItem) {
       buffer.putUint8(129);
+      writeValue(buffer, value.encode());
+    } else if (value is PasskeyAssertion) {
+      buffer.putUint8(130);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -187,6 +262,8 @@ class _PigeonCodec extends StandardMessageCodec {
     switch (type) {
       case 129:
         return SharedItem.decode(readValue(buffer)!);
+      case 130:
+        return PasskeyAssertion.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -328,5 +405,51 @@ class AppHost {
       isNullValid: true,
     );
     return pigeonVar_replyValue as String?;
+  }
+}
+
+/// The passkey sheet of the system (GH-22). iOS only for now: Android
+/// follows after #67.
+class PasskeyHost {
+  /// Constructor for [PasskeyHost]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  PasskeyHost({
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) : pigeonVar_binaryMessenger = binaryMessenger,
+       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+           ? '.$messageChannelSuffix'
+           : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Shows the sheet for [relyingPartyId] with [challenge], base64url
+  /// text. Fails with the code `canceled` when the person closes the
+  /// sheet, `unsupported` before iOS 16, and `failed` otherwise.
+  Future<PasskeyAssertion> signIn(
+    String relyingPartyId,
+    String challenge,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.atode_mobile.PasskeyHost.signIn$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[relyingPartyId, challenge],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as PasskeyAssertion;
   }
 }

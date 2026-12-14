@@ -240,11 +240,71 @@ struct SharedItem: Hashable, CustomStringConvertible {
   }
 }
 
+/// The answer of the passkey sheet of the system (GH22-AC12). Each value
+/// is base64url text without padding, as the server reads it.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PasskeyAssertion: Hashable, CustomStringConvertible {
+  var credentialId: String
+  var clientDataJson: String
+  var authenticatorData: String
+  var signature: String
+  var userHandle: String? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PasskeyAssertion? {
+    let credentialId = pigeonVar_list[0] as! String
+    let clientDataJson = pigeonVar_list[1] as! String
+    let authenticatorData = pigeonVar_list[2] as! String
+    let signature = pigeonVar_list[3] as! String
+    let userHandle: String? = nilOrValue(pigeonVar_list[4])
+
+    return PasskeyAssertion(
+      credentialId: credentialId,
+      clientDataJson: clientDataJson,
+      authenticatorData: authenticatorData,
+      signature: signature,
+      userHandle: userHandle
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      credentialId,
+      clientDataJson,
+      authenticatorData,
+      signature,
+      userHandle,
+    ]
+  }
+  static func == (lhs: PasskeyAssertion, rhs: PasskeyAssertion) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return ShareApiPigeonInternal.deepEquals(lhs.credentialId, rhs.credentialId) && ShareApiPigeonInternal.deepEquals(lhs.clientDataJson, rhs.clientDataJson) && ShareApiPigeonInternal.deepEquals(lhs.authenticatorData, rhs.authenticatorData) && ShareApiPigeonInternal.deepEquals(lhs.signature, rhs.signature) && ShareApiPigeonInternal.deepEquals(lhs.userHandle, rhs.userHandle)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PasskeyAssertion")
+    ShareApiPigeonInternal.deepHash(value: credentialId, hasher: &hasher)
+    ShareApiPigeonInternal.deepHash(value: clientDataJson, hasher: &hasher)
+    ShareApiPigeonInternal.deepHash(value: authenticatorData, hasher: &hasher)
+    ShareApiPigeonInternal.deepHash(value: signature, hasher: &hasher)
+    ShareApiPigeonInternal.deepHash(value: userHandle, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PasskeyAssertion(credentialId: \(String(describing: credentialId)), clientDataJson: \(String(describing: clientDataJson)), authenticatorData: \(String(describing: authenticatorData)), signature: \(String(describing: signature)), userHandle: \(String(describing: userHandle)))"
+  }
+}
+
 private class ShareApiPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
     case 129:
       return SharedItem.fromList(self.readValue() as! [Any?])
+    case 130:
+      return PasskeyAssertion.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -255,6 +315,9 @@ private class ShareApiPigeonCodecWriter: FlutterStandardWriter {
   override func writeValue(_ value: Any) {
     if let value = value as? SharedItem {
       super.writeByte(129)
+      super.writeValue(value.toList())
+    } else if let value = value as? PasskeyAssertion {
+      super.writeByte(130)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -275,6 +338,7 @@ private class ShareApiPigeonCodecReaderWriter: FlutterStandardReaderWriter {
 class ShareApiPigeonCodec: FlutterStandardMessageCodec, @unchecked Sendable {
   static let shared = ShareApiPigeonCodec(readerWriter: ShareApiPigeonCodecReaderWriter())
 }
+
 
 /// The share that started the app (cold start, V2-AC9).
 ///
@@ -393,6 +457,46 @@ class AppHostSetup {
       }
     } else {
       inboxFolderChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// The passkey sheet of the system (GH-22). iOS only for now: Android
+/// follows after #67.
+///
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol PasskeyHost {
+  /// Shows the sheet for [relyingPartyId] with [challenge], base64url
+  /// text. Fails with the code `canceled` when the person closes the
+  /// sheet, `unsupported` before iOS 16, and `failed` otherwise.
+  func signIn(relyingPartyId: String, challenge: String) async throws -> PasskeyAssertion
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class PasskeyHostSetup {
+  static var codec: FlutterStandardMessageCodec { ShareApiPigeonCodec.shared }
+  /// Sets up an instance of `PasskeyHost` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: PasskeyHost?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// Shows the sheet for [relyingPartyId] with [challenge], base64url
+    /// text. Fails with the code `canceled` when the person closes the
+    /// sheet, `unsupported` before iOS 16, and `failed` otherwise.
+    let signInChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.PasskeyHost.signIn\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      signInChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let relyingPartyIdArg = args[0] as! String
+        let challengeArg = args[1] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.signIn(relyingPartyId: relyingPartyIdArg, challenge: challengeArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      signInChannel.setMessageHandler(nil)
     }
   }
 }

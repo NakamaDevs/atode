@@ -1,10 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:atode_client/atode_client.dart'
+    show DeviceCredential, HandoffResult, PostForm, revokeDevice;
 
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:flutter/foundation.dart';
 
+import 'passkey_sign_in.dart';
 import 'pigeon/share_api.g.dart';
 import 'server_connection.dart';
 import 'share_text.dart';
@@ -21,17 +27,26 @@ final class MobileController extends ChangeNotifier {
     this._settings,
     this._credentials,
     this._check,
+    this._secrets,
+    this._passkeys,
+    this._postJson,
+    this._postForm,
+    this._clock,
   );
 
   /// A controller with the links in [area] and the secrets in [secrets].
   ///
-  /// [open] and [check] reach the server. Null uses the real server.
+  /// [open], [check], [postJson], and [postForm] reach the server, and
+  /// [passkeys] shows the passkey sheet. Null uses the real ones.
   factory MobileController.open(
     StorageArea area, {
     required StorageArea secrets,
     DateTime Function()? clock,
     OpenBackend? open,
     CheckServer? check,
+    PasskeyPlatform? passkeys,
+    PostJson? postJson,
+    PostForm? postForm,
   }) {
     final store = StorageAreaLinkStore(area);
     final settings = StorageAreaSyncSettings(secrets);
@@ -60,8 +75,20 @@ final class MobileController extends ChangeNotifier {
       settings,
       credentials,
       check ?? (s) => checkServerpod(s, credentials),
+      secrets,
+      passkeys ?? PigeonPasskeys(),
+      postJson ?? transportPostJson,
+      postForm ?? transportPostForm,
+      clock ?? DateTime.now,
     );
   }
+
+  /// The account of a passkey sign-in, with the session it is for, so a
+  /// pasted token never shows a name (GH-22).
+  static const accountKey = 'atode.account.v1';
+
+  /// The installation ID of this app, made one time (GH22-AC7).
+  static const installationKey = 'atode.installation.v1';
 
   final LinkStore _store;
   final LinkSaver _saver;
@@ -69,6 +96,15 @@ final class MobileController extends ChangeNotifier {
   final SyncSettingsStore _settings;
   final SettingsCredentialStore _credentials;
   final CheckServer _check;
+  final StorageArea _secrets;
+  final PasskeyPlatform _passkeys;
+  final PostJson _postJson;
+  final PostForm _postForm;
+  final DateTime Function() _clock;
+
+  /// The account name of a passkey sign-in, or null for a pasted token
+  /// and when sync is off.
+  String? accountName;
 
   /// The saved links, newest first, archived ones included.
   List<Link> links = const [];
@@ -167,6 +203,68 @@ final class MobileController extends ChangeNotifier {
     return (message: result.message, stored: true);
   }
 
+  /// Signs in with a passkey of this phone, stores the device session in
+  /// the secure store only, and syncs (GH22-AC12). Returns the message of
+  /// the sync screen. A sign-in that fails stores nothing (GH22-AC13).
+  Future<String> signInWithPasskey({required String serverUrl}) async {
+    final String url;
+    try {
+      url = SyncSettings.parseServerUrl(serverUrl);
+    } on FormatException catch (error) {
+      return error.message;
+    }
+    if (!Uri.parse(url).isScheme('https') &&
+        !loopbackHosts.contains(Uri.parse(url).host)) {
+      return httpOnlyLoopback;
+    }
+    final HandoffResult result;
+    try {
+      result = await passkeySignIn(
+        serverUrl: url,
+        platform: _passkeys,
+        post: _postJson,
+        installationId: await _installationId(),
+        clock: _clock,
+      );
+    } on PasskeyException catch (error) {
+      return error.failure.message;
+    }
+    final next = SyncSettings.parse(
+      serverUrl: url,
+      token: result.credential.token,
+    );
+    await _credentials.forget();
+    await _settings.write(next);
+    // The read inside the lock tells the store which settings the pair is
+    // for.
+    await _credentials.locked(() async {
+      await _credentials.read();
+      await _credentials.write(result.credential);
+    });
+    await _secrets.set(accountKey, {
+      'name': result.accountName,
+      'session': result.credential.sessionId,
+    });
+    await _readSync();
+    notifyListeners();
+    final check = await _check(next);
+    unawaited(_syncer.settingsChanged(next).then((_) => _show()));
+    return 'Signed in as ${result.accountName}. ${check.message}';
+  }
+
+  Future<String> _installationId() async {
+    final stored = await _secrets.get(installationKey);
+    if (stored is String && _installation.hasMatch(stored)) return stored;
+    final random = Random.secure();
+    final id = base64Url
+        .encode([for (var i = 0; i < 24; i++) random.nextInt(256)])
+        .replaceAll('=', '');
+    await _secrets.set(installationKey, id);
+    return id;
+  }
+
+  static final _installation = RegExp(r'^[A-Za-z0-9_-]{8,64}$');
+
   /// The hosts of this phone, the only ones that plain `http` may reach.
   static const loopbackHosts = {'localhost', '127.0.0.1', '::1'};
 
@@ -175,7 +273,16 @@ final class MobileController extends ChangeNotifier {
 
   /// Removes the settings and the access token. The links stay
   /// (GH20-AC6).
+  ///
+  /// After a passkey sign-in it first signs the device out on the server,
+  /// and deletes the session also when that call fails (GH22-AC15). A
+  /// pasted token is not revoked: the person may use it elsewhere.
   Future<void> disconnect() async {
+    final current = await _readSettings();
+    if (current != null && await _passkeySession(current) != null) {
+      await revokeDevice(current.serverUrl, current.token, _postForm);
+    }
+    await _secrets.remove(accountKey);
     await _settings.clear();
     await _credentials.forget();
     await _syncer.settingsChanged(null);
@@ -190,8 +297,26 @@ final class MobileController extends ChangeNotifier {
     }
   }
 
+  /// The account of [settings] when a passkey sign-in stored them, or
+  /// null.
+  Future<String?> _passkeySession(SyncSettings settings) async {
+    try {
+      final stored = await _secrets.get(accountKey);
+      final session = DeviceCredential(token: settings.token).sessionId;
+      if (stored is! Map || session == null || stored['session'] != session) {
+        return null;
+      }
+      final name = stored['name'];
+      return name is String ? name : null;
+    } on Object {
+      return null;
+    }
+  }
+
   Future<void> _readSync() async {
-    serverUrl = (await _readSettings())?.serverUrl;
+    final settings = await _readSettings();
+    serverUrl = settings?.serverUrl;
+    accountName = settings == null ? null : await _passkeySession(settings);
     try {
       syncLine = serverUrl == null ? null : syncText(await _syncer.view());
     } on Object {

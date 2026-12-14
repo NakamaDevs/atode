@@ -66,6 +66,16 @@ class XcodeProjectTest(unittest.TestCase):
                     self.assertIn("DEVELOPMENT_TEAM = SZP43QR59Q;", block.split("};")[0])
 
 
+    def test_gh22_the_app_has_the_passkey_domain_only(self) -> None:
+        ios = Path(__file__).resolve().parents[1] / "apps/mobile/ios"
+        with (ios / "Runner/Runner.entitlements").open("rb") as file:
+            runner = plistlib.load(file)
+        self.assertEqual(runner["com.apple.developer.associated-domains"], ["webcredentials:atode.nakamadevs.com"])
+        self.assertEqual(runner["com.apple.security.application-groups"], ["group.com.nakamadevs.atode"])
+        # The Share Extension signs nobody in.
+        with (ios / "ShareExtension/ShareExtension.entitlements").open("rb") as file:
+            self.assertNotIn("com.apple.developer.associated-domains", plistlib.load(file))
+
 @unittest.skipIf(shutil.which("openssl") is None, "openssl is not on PATH")
 class TokenTest(unittest.TestCase):
     def setUp(self) -> None:

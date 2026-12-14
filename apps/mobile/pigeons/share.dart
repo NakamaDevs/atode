@@ -53,3 +53,32 @@ abstract class AppHost {
   /// Android, and null when the App Group container is not available.
   String? inboxFolder();
 }
+
+/// The answer of the passkey sheet of the system (GH22-AC12). Each value
+/// is base64url text without padding, as the server reads it.
+class PasskeyAssertion {
+  PasskeyAssertion({
+    required this.credentialId,
+    required this.clientDataJson,
+    required this.authenticatorData,
+    required this.signature,
+    this.userHandle,
+  });
+
+  String credentialId;
+  String clientDataJson;
+  String authenticatorData;
+  String signature;
+  String? userHandle;
+}
+
+/// The passkey sheet of the system (GH-22). iOS only for now: Android
+/// follows after #67.
+@HostApi()
+abstract class PasskeyHost {
+  /// Shows the sheet for [relyingPartyId] with [challenge], base64url
+  /// text. Fails with the code `canceled` when the person closes the
+  /// sheet, `unsupported` before iOS 16, and `failed` otherwise.
+  @async
+  PasskeyAssertion signIn(String relyingPartyId, String challenge);
+}

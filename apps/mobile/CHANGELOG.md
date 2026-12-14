@@ -17,6 +17,14 @@ lines under the new version. See `docs/releasing.md`.
   select some or all and delete them in one action. The app asks first and
   says how many links go. A delete cannot be undone. The other devices
   drop the links at their next sync.
+- On iOS, the Sync screen has "Sign in with a passkey" (#22). It uses a
+  passkey that you made in the Atode web app, and the server
+  `https://atode.nakamadevs.com/` unless you type another one. The phone
+  keeps the device session in the Keychain only. "Disconnect" then signs
+  this phone out on the server too. The token path stays as it was, below
+  the passkey button. Android gets the passkey button after #67.
+- The app has the associated domain `webcredentials:atode.nakamadevs.com`,
+  so iOS lets it use the passkeys of that host.
 
 ## [0.5.0] - 2026-12-14
 

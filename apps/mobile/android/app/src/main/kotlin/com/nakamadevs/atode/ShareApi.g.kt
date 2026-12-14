@@ -258,12 +258,75 @@ data class SharedItem (
     return "SharedItem(text=$text, url=$url, subject=$subject)"
   }
 }
+
+/**
+ * The answer of the passkey sheet of the system (GH22-AC12). Each value
+ * is base64url text without padding, as the server reads it.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class PasskeyAssertion (
+  val credentialId: String,
+  val clientDataJson: String,
+  val authenticatorData: String,
+  val signature: String,
+  val userHandle: String? = null
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PasskeyAssertion {
+      val credentialId = pigeonVar_list[0] as String
+      val clientDataJson = pigeonVar_list[1] as String
+      val authenticatorData = pigeonVar_list[2] as String
+      val signature = pigeonVar_list[3] as String
+      val userHandle = pigeonVar_list[4] as String?
+      return PasskeyAssertion(credentialId, clientDataJson, authenticatorData, signature, userHandle)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      credentialId,
+      clientDataJson,
+      authenticatorData,
+      signature,
+      userHandle,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PasskeyAssertion
+    return ShareApiPigeonUtils.deepEquals(this.credentialId, other.credentialId) && ShareApiPigeonUtils.deepEquals(this.clientDataJson, other.clientDataJson) && ShareApiPigeonUtils.deepEquals(this.authenticatorData, other.authenticatorData) && ShareApiPigeonUtils.deepEquals(this.signature, other.signature) && ShareApiPigeonUtils.deepEquals(this.userHandle, other.userHandle)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + ShareApiPigeonUtils.deepHash(this.credentialId)
+    result = 31 * result + ShareApiPigeonUtils.deepHash(this.clientDataJson)
+    result = 31 * result + ShareApiPigeonUtils.deepHash(this.authenticatorData)
+    result = 31 * result + ShareApiPigeonUtils.deepHash(this.signature)
+    result = 31 * result + ShareApiPigeonUtils.deepHash(this.userHandle)
+    return result
+  }
+  override fun toString(): String {
+    return "PasskeyAssertion(credentialId=$credentialId, clientDataJson=$clientDataJson, authenticatorData=$authenticatorData, signature=$signature, userHandle=$userHandle)"
+  }
+}
 private open class ShareApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
       129.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           SharedItem.fromList(it)
+        }
+      }
+      130.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PasskeyAssertion.fromList(it)
         }
       }
       else -> super.readValueOfType(type, buffer)
@@ -275,10 +338,15 @@ private open class ShareApiPigeonCodec : StandardMessageCodec() {
         stream.write(129)
         writeValue(stream, value.toList())
       }
+      is PasskeyAssertion -> {
+        stream.write(130)
+        writeValue(stream, value.toList())
+      }
       else -> super.writeValue(stream, value)
     }
   }
 }
+
 
 /**
  * The share that started the app (cold start, V2-AC9).
@@ -400,6 +468,52 @@ interface AppHost {
               ShareApiPigeonUtils.wrapError(exception)
             }
             reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}
+/**
+ * The passkey sheet of the system (GH-22). iOS only for now: Android
+ * follows after #67.
+ *
+ * Generated interface from Pigeon that represents a handler of messages from Flutter.
+ */
+interface PasskeyHost {
+  /**
+   * Shows the sheet for [relyingPartyId] with [challenge], base64url
+   * text. Fails with the code `canceled` when the person closes the
+   * sheet, `unsupported` before iOS 16, and `failed` otherwise.
+   */
+  suspend fun signIn(relyingPartyId: String, challenge: String): PasskeyAssertion
+
+  companion object {
+    /** The codec used by PasskeyHost. */
+    val codec: MessageCodec<Any?> by lazy {
+      ShareApiPigeonCodec()
+    }
+    /** Sets up an instance of `PasskeyHost` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: PasskeyHost?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.atode_mobile.PasskeyHost.signIn$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val relyingPartyIdArg = args[0] as String
+            val challengeArg = args[1] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.signIn(relyingPartyIdArg, challengeArg))
+              } catch (exception: Throwable) {
+                ShareApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
           }
         } else {
           channel.setMessageHandler(null)
