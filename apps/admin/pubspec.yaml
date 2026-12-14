@@ -1,6 +1,6 @@
 name: atode_admin
 description: The Atode admin app, written in Dart with Jaspr (issue #13).
-version: 0.1.0
+version: 0.2.0
 publish_to: none
 resolution: workspace
 
