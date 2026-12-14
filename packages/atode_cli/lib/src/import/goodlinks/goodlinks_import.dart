@@ -219,6 +219,7 @@ final class GoodLinksImport {
           final sources = <GoodLinksLink>[];
           var attributesSkipped = 0;
           var highlightCount = 0;
+          var bytes = 0;
           final skipped = <SkipReason, int>{};
           var suspect = 0;
           var duplicates = 0;
@@ -234,9 +235,11 @@ final class GoodLinksImport {
               case Mapped(:final link, :final suspectDate):
                 final ofLink = byLink[source.id] ?? const [];
                 final value = goodLinksAttributes(source, ofLink);
-                final fits = fitsNamespace(goodLinksNamespace, value);
+                final size = namespaceBytes(goodLinksNamespace, value);
+                final fits = size != null;
                 if (fits) {
                   highlightCount += ofLink.length;
+                  bytes += size;
                 } else {
                   attributesSkipped++;
                   skippedIds.add((
@@ -278,6 +281,7 @@ final class GoodLinksImport {
             attributesSkipped:
                 attributesSkipped + sent.attributesRefused.length,
             highlights: highlightCount,
+            attributesBytes: bytes,
           );
         });
         if (step.warning != null) warnings.add(step.warning!);

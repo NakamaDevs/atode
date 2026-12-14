@@ -599,6 +599,20 @@ Future<void> main(List<String> a) async {
       expect(summary.end, ImportEnd.finished);
       expect(summary.counts.highlights, 9);
       expect(sink.attributes, hasLength(12));
+      // The size of the sent values, as a dry run shows it before a write.
+      expect(
+        summary.counts.attributesBytes,
+        [
+          for (final of in sink.attributes.values)
+            utf8
+                .encode(
+                  encodeCustomAttributes({
+                    goodLinksNamespace: of[goodLinksNamespace]!,
+                  }),
+                )
+                .length,
+        ].reduce((a, b) => a + b),
+      );
       final raw = jsonDecode(
         library.answer(const [
           'link',

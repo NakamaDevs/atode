@@ -26,6 +26,7 @@ final class ImportCounts {
     this.attributesNotFound = 0,
     this.attributesSkipped = 0,
     this.highlights = 0,
+    this.attributesBytes = 0,
   });
 
   factory ImportCounts.fromJson(Map<String, Object?> json) {
@@ -56,6 +57,7 @@ final class ImportCounts {
       attributesNotFound: optional('attributesNotFound'),
       attributesSkipped: optional('attributesSkipped'),
       highlights: optional('highlights'),
+      attributesBytes: optional('attributesBytes'),
     );
   }
 
@@ -99,6 +101,10 @@ final class ImportCounts {
   /// Highlights put into a namespace value that the import sent.
   final int highlights;
 
+  /// The UTF-8 bytes of the namespace values that fit, in canonical form:
+  /// about what the local copy of each client grows by.
+  final int attributesBytes;
+
   int get skipped => notHttp + invalid + refused;
 
   ImportCounts add({
@@ -115,6 +121,7 @@ final class ImportCounts {
     int attributesNotFound = 0,
     int attributesSkipped = 0,
     int highlights = 0,
+    int attributesBytes = 0,
   }) => ImportCounts(
     pages: this.pages + pages,
     read: this.read + read,
@@ -131,6 +138,7 @@ final class ImportCounts {
     attributesNotFound: this.attributesNotFound + attributesNotFound,
     attributesSkipped: this.attributesSkipped + attributesSkipped,
     highlights: this.highlights + highlights,
+    attributesBytes: this.attributesBytes + attributesBytes,
   );
 
   Map<String, Object?> toJson() => {
@@ -149,6 +157,7 @@ final class ImportCounts {
     'attributesNotFound': attributesNotFound,
     'attributesSkipped': attributesSkipped,
     'highlights': highlights,
+    'attributesBytes': attributesBytes,
   };
 }
 

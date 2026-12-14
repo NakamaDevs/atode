@@ -212,6 +212,7 @@ void main() {
             '  skipped:        5 (not-http 5, invalid 0, refused 0)\n'
             '  suspect dates:  0\n'
             '  highlights:     0\n'
+            '  GoodLinks size: 394.1 KiB\n'
             '  GoodLinks data: 995 updated, 0 unchanged, 0 not found '
             '(deleted in Atode), 0 skipped\n',
       );
@@ -268,6 +269,7 @@ void main() {
             '  skipped:        5 (not-http 5, invalid 0)\n'
             '  suspect dates:  0\n'
             '  highlights:     0\n'
+            '  GoodLinks size: 394.9 KiB\n'
             '  URLs that another link of the library already has: 4\n',
       );
       expect('${h.out}', isNot(contains('new:')));

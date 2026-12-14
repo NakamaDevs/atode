@@ -331,6 +331,7 @@ then 130.
 | `skipped`, `refused` | The server refused the link. |
 | `suspect dates` | Links with a saved time before 2000. They are imported with that time. |
 | `highlights` | Highlights put into the `goodlinks` namespace of a link. |
+| `GoodLinks size` | The size of the `goodlinks` namespace values, in canonical JSON. Each client's local copy grows by about this much. A dry run shows it before any write. |
 | `GoodLinks data` | The `goodlinks` namespace of each link: `updated` (new or changed), `unchanged` (the same as before), `not found` (the link was deleted in Atode, so it stays deleted), and `skipped` (larger than 64 KiB, or refused; the link itself is stored). |
 
 ### What the import does not keep

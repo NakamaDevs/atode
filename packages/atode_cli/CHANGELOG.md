@@ -14,8 +14,9 @@ under the new version. See `docs/releasing.md`.
   field of the link object and every highlight, in the `goodlinks`
   namespace of `customAttributes`. It reads highlights with
   `highlight search`, a read-only command. It never changes a link that the
-  account already holds. The summary counts the highlights and the
-  namespace values (updated, unchanged, not found, skipped). A checkpoint of
+  account already holds. The summary counts the highlights, the size
+  of the namespace values, and their results (updated, unchanged, not
+  found, skipped). A checkpoint of
   an older version makes the next run read the library from the start.
 - `atode list --json` prints `customAttributes` of each link (#41).
 

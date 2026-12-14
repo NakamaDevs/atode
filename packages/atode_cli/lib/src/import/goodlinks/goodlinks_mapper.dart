@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:atode_client/atode_client.dart' show LinkDataToLink, LinkToData;
 import 'package:atode_core/atode_core.dart';
 
@@ -112,7 +114,12 @@ Map<String, Object?> goodLinksAttributes(
 /// Whether [value] fits as the namespace [namespace] of an otherwise empty
 /// `customAttributes`, with room for the `source` and `importedAt` that the
 /// server adds (GH41-AC2).
-bool fitsNamespace(String namespace, Map<String, Object?> value) {
+bool fitsNamespace(String namespace, Map<String, Object?> value) =>
+    namespaceBytes(namespace, value) != null;
+
+/// The UTF-8 bytes of [value] as the namespace [namespace], in canonical
+/// form, or null when it does not fit (see [fitsNamespace]).
+int? namespaceBytes(String namespace, Map<String, Object?> value) {
   try {
     checkCustomAttributes({
       namespace: {
@@ -121,8 +128,8 @@ bool fitsNamespace(String namespace, Map<String, Object?> value) {
         'importedAt': '2026-12-14T00:00:00.000000Z',
       },
     });
-    return true;
+    return utf8.encode(encodeCustomAttributes({namespace: value})).length;
   } on ArgumentError {
-    return false;
+    return null;
   }
 }

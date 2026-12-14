@@ -335,6 +335,7 @@ extension _ImportGoodLinks on _Run {
       'suspectDates': counts.suspectDates,
       if (summary.dryRun) 'duplicateUrls': counts.duplicateUrls,
       'highlights': counts.highlights,
+      'attributesBytes': counts.attributesBytes,
       if (!summary.dryRun)
         'attributes': {
           'namespace': goodLinksNamespace,
@@ -356,6 +357,10 @@ extension _ImportGoodLinks on _Run {
         ],
     };
   }
+
+  static String _size(int bytes) => bytes < 1 << 20
+      ? '${(bytes / 1024).toStringAsFixed(1)} KiB'
+      : '${(bytes / (1 << 20)).toStringAsFixed(1)} MiB';
 
   String _summaryText(ImportSummary summary) {
     final counts = summary.counts;
@@ -384,6 +389,7 @@ extension _ImportGoodLinks on _Run {
       ),
       row('suspect dates:', counts.suspectDates),
       row('highlights:', counts.highlights),
+      row('GoodLinks size:', _size(counts.attributesBytes)),
       if (!summary.dryRun)
         row(
           'GoodLinks data:',
