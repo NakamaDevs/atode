@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-14
+
 ### Changed
 
 - The CSP of the web app, the admin site, and the sign-in pages allows
