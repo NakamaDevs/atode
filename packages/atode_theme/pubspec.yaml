@@ -39,6 +39,10 @@ dependency_overrides:
   # google_fonts needs it. 1.13.0 (2026-12-07) was inside the quarantine
   # when the apps pinned 1.12.0.
   material_ui: 1.12.0
+  # google_fonts brings path_provider. 2.3.0 and later of its Android part
+  # need the jni plugin, which adds native code to the Linux build too.
+  # 2.2.23 (2026-03-25) uses a platform channel and needs no jni.
+  path_provider_android: 2.2.23
   # shad needs these. slang 4.19.4 (2026-12-12) and
   # two_dimensional_scrollables 0.5.8 (2026-12-11) are inside the
   # quarantine.
