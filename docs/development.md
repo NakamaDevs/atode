@@ -326,6 +326,16 @@ start. A `create_migration` tool call writes files in
 database of the session. Never point a session at a database with real
 data.
 
+### Lines added by hand to a migration
+
+A new database gets only the `definition.sql` of the newest migration.
+Some SQL is not in a model, such as the `customAttributes` column of
+`link` (GH-41 spec, Decision 5). `mise run server:generate
+create-migration` leaves it out of each new `definition.sql`, so copy
+those lines from the earlier migration into the new one. The list is in
+`scripts/test_migration_hand_lines.py`, and `mise run verify` fails when
+the newest `definition.sql` does not have them.
+
 `scripts/serverpod.sh` runs the CLI from the lockfile of
 `tools/serverpod_cli`, with `--no-analytics`. To change the CLI version,
 change `tools/serverpod_cli/pubspec.yaml`, run `dart pub get` there, and
