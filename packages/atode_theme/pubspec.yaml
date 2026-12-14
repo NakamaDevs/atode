@@ -1,0 +1,53 @@
+# The Atode theme for the Flutter apps (#60): the light and dark shad
+# themes, the Inter files, and their license. Like the apps, it is not a
+# member of the pub workspace: verify and CI have no Flutter. It has its
+# own pubspec.lock, and scripts/theme-check.sh checks it.
+name: atode_theme
+description: The Atode theme for the Flutter apps.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.1
+  flutter: 3.50.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # 9.0.0 is from 2026-09-28. The apps turn off its downloads
+  # (useBundledFonts), and the Inter files come from fonts/.
+  google_fonts: 9.0.0
+  http: 1.6.0
+  # The NakamaDevs fork of serverpod/shad at the commit of version 1.0.2
+  # (2026-10-30). Its lib/ is the same as the pub.dev archive. MIT.
+  shad:
+    git:
+      url: https://github.com/NakamaDevs/shad.git
+      ref: f122003f3a4a4056f5cda2141f2eafbeb932c5b0
+
+dev_dependencies:
+  crypto: 3.0.8
+  flutter_test:
+    sdk: flutter
+  lints: 6.1.0
+
+# These keep versions that passed the 7-day quarantine, as in the apps.
+dependency_overrides:
+  # material_ui needs it. 1.1.8 (2026-12-07) is inside the quarantine.
+  cupertino_ui: 1.1.7
+  http_parser: 4.1.2
+  # google_fonts needs it. 1.13.0 (2026-12-07) was inside the quarantine
+  # when the apps pinned 1.12.0.
+  material_ui: 1.12.0
+  # shad needs these. slang 4.19.4 (2026-12-12) and
+  # two_dimensional_scrollables 0.5.8 (2026-12-11) are inside the
+  # quarantine.
+  slang: 4.19.3
+  two_dimensional_scrollables: 0.5.7
+  web: 1.1.1
+
+flutter:
+  # google_fonts finds a font in the assets by its file name. OFL.txt is
+  # the license of Inter, and it must be in each app bundle.
+  assets:
+    - fonts/
