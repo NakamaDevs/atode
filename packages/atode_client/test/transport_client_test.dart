@@ -87,7 +87,7 @@ void main() {
       expect(seen[1].authorization, seen[0].authorization);
       expect(jsonDecode(seen[1].body), jsonDecode(seen[0].body));
       expect(seen[0].method, 'POST');
-      expect(seen[0].path, '/account');
+      expect(seen[0].path, '/account/recentLinks');
       expect(seen[0].authorization, 'Bearer synthetic-key');
     },
   );
@@ -104,7 +104,7 @@ void main() {
     addTearDown(client.close);
     await client.account.recentLinks(1);
     expect(sent!.headers.containsKey('authorization'), isFalse);
-    expect(jsonDecode(sent!.body), containsPair('method', 'recentLinks'));
+    expect(sent!.url.path, '/account/recentLinks');
   });
 
   test('GH21-AC13: a call with no result reads no body', () async {
@@ -166,7 +166,7 @@ void main() {
     await expectLater(
       client.account.recentLinks(1),
       throwsA(
-        isA<ServerpodClientException>().having(
+        isA<ServerpodClientHttpException>().having(
           (error) => error.statusCode,
           'statusCode',
           401,
@@ -185,7 +185,7 @@ void main() {
     await expectLater(
       client.account.recentLinks(1),
       throwsA(
-        isA<ServerpodClientException>().having(
+        isA<ServerpodClientHttpException>().having(
           (error) => error.statusCode,
           'statusCode',
           500,
@@ -204,13 +204,7 @@ void main() {
     addTearDown(client.close);
     await expectLater(
       client.account.recentLinks(1),
-      throwsA(
-        isA<ServerpodClientException>().having(
-          (error) => error.statusCode,
-          'statusCode',
-          -1,
-        ),
-      ),
+      throwsA(isA<ServerpodClientNetworkException>()),
     );
   });
 
@@ -236,7 +230,7 @@ void main() {
     await expectLater(
       stock.account.recentLinks(1),
       throwsA(
-        isA<ServerpodClientException>().having(
+        isA<ServerpodClientHttpException>().having(
           (error) => error.statusCode,
           'statusCode',
           500,
@@ -250,13 +244,7 @@ void main() {
     addTearDown(late.close);
     await expectLater(
       late.account.recentLinks(1),
-      throwsA(
-        isA<ServerpodClientException>().having(
-          (error) => error.statusCode,
-          'statusCode',
-          -1,
-        ),
-      ),
+      throwsA(isA<ServerpodClientNetworkException>()),
     );
   });
 
@@ -278,7 +266,7 @@ void main() {
     );
     addTearDown(calls.close);
     await expectLater(calls.start('atode_synthetic'), throwsA(anything));
-    expect(paths, ['/device']);
+    expect(paths, ['/device/start']);
   });
 }
 

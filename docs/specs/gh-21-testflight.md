@@ -206,10 +206,10 @@ How the app does it:
   response and no cookie goes to the disk. Each other platform gets
   `IOClient` (`dart:io`). Android stays on `dart:io` until #67 decides
   differently.
-- **This is a bridge.** `serverpod_client` 3.4.13 has no parameter for an
-  HTTP client. Serverpod 4 has `httpClientOverride` on the generated
-  client. The upgrade (#63) replaces `TransportClient` with that
-  parameter.
+- **The Serverpod client makes the call.** Since the upgrade to
+  `serverpod_client` 4.2.0 (#63), `TransportClient` passes the HTTP client
+  to `httpClientOverride` of the generated client. It no longer copies the
+  call logic.
 
 App Transport Security now applies to the calls on iOS. `http://` works
 only for a local address (`NSAllowsLocalNetworking` in `Info.plist`). The

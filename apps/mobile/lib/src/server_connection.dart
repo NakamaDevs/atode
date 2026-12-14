@@ -52,7 +52,7 @@ Future<ServerCheck> checkServerpod(
     await client.link.list(null, 1);
     return ServerCheck.connected;
   } on Object catch (error) {
-    return error is ServerpodClientException && error.statusCode == 401
+    return error is ServerpodClientHttpException && error.statusCode == 401
         ? ServerCheck.unauthenticated
         : ServerCheck.unreachable;
   } finally {

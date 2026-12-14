@@ -58,9 +58,9 @@ WebSocket, a cookie error message, a shared session, and
 
 Limits of the change:
 
-- `TransportClient` copies the call logic of `serverpod_client` 3.4.13.
-  A contract test compares the two. Serverpod 4 has `httpClientOverride`
-  on the generated client, and #63 replaces the class with it.
+- `TransportClient` passes the HTTP client of the app to
+  `httpClientOverride` of the generated client (`serverpod_client` 4.2.0,
+  #63). The call logic is the logic of the Serverpod client.
 - Android keeps `dart:io` and BoringSSL. This record does not cover the
   Android app (#67).
 - The Chrome extension, the CLI, the web app, and the desktop app do not
