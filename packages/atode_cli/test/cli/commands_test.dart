@@ -595,6 +595,51 @@ void main() {
       expect(await h.run(['read', '2DCE0A4C']), 0);
     });
 
+    test('GH69-AC8: delete removes archived links and sends the '
+        'tombstones', () async {
+      final archivedAt = DateTime.utc(2026, 12, 2);
+      final a = remote(1, url: 'https://example.com/a', title: 'Alpha');
+      final b = remote(2, url: 'https://example.com/b', title: 'Beta');
+      await seed([a.archive(archivedAt), b.archive(archivedAt)]);
+      h.now = DateTime.utc(2026, 12, 9, 13);
+
+      expect(
+        await h.run(['delete', linkRef(a), 'https://example.com/b']),
+        0,
+        reason: '${h.err}',
+      );
+      expect(
+        '${h.out}',
+        'Deleted: ${linkRef(a)}  Alpha.\n'
+            'Deleted: ${linkRef(b)}  Beta.\n'
+            'Deleted 2 archived links. Synced.\n',
+      );
+      expect(h.server.states['https://example.com/a']!.deletedAt, h.now);
+      expect(h.server.states['https://example.com/b']!.deletedAt, h.now);
+      expect(await h.run(['list', '--all']), 0);
+      expect('${h.out}', isNot(contains('Alpha')));
+    });
+
+    test('GH69-AC8: delete refuses a live link and changes nothing', () async {
+      final archivedAt = DateTime.utc(2026, 12, 2);
+      final a = remote(1, url: 'https://example.com/a', title: 'Alpha');
+      final live = remote(2, url: 'https://example.com/live', title: 'Live');
+      await seed([a.archive(archivedAt), live]);
+
+      expect(await h.run(['delete', linkRef(a), linkRef(live)]), 1);
+      expect(
+        '${h.err}',
+        contains(
+          '${linkRef(live)} is not archived. Archive it first: '
+          'atode archive ${linkRef(live)}',
+        ),
+      );
+      expect(h.server.states['https://example.com/a']!.deletedAt, isNull);
+      expect(await h.run(['list', '--all']), 0);
+      expect('${h.out}', allOf(contains('Alpha'), contains('Live')));
+      expect(await h.run(['delete']), 1);
+    });
+
     test('GH34-AC15: a change with no network is queued, exit 0', () async {
       await seed([remote(1, url: 'https://example.com/a', title: 'Alpha')]);
       h.reachable = false;
