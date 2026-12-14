@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_desktop/src/backup.dart';
 import 'package:atode_desktop/src/desktop_controller.dart';
 import 'package:atode_desktop/src/mcp_control.dart';
 import 'package:atode_desktop/src/sync_scheduler.dart';
@@ -188,7 +189,12 @@ final class FakeMcp implements McpControl {
 /// Everything one test needs: a service on memory, a fake server, and the
 /// controller on fake timers.
 final class TestApp {
-  TestApp({TestVault? vault, this.signIn}) : vault = vault ?? TestVault() {
+  TestApp({
+    TestVault? vault,
+    this.signIn,
+    bool backup = false,
+    this.backupPlace,
+  }) : vault = vault ?? TestVault() {
     service = AtodeService(
       profile: 'desktop',
       area: area,
@@ -205,12 +211,25 @@ final class TestApp {
       },
       mcp: mcp,
       scheduler: (sync) => SyncScheduler(sync: sync, startTimer: timers.start),
+      backup: backup
+          ? (sync) => DesktopBackup(
+              area: area,
+              place: backupPlace,
+              device: 'desktop-macos',
+              sync: sync,
+              clock: () => DateTime.utc(2026, 12, 14, 21),
+              startTimer: timers.start,
+            )
+          : null,
       defaultServerUrl: serverUrl,
     );
   }
 
   final area = MemoryArea();
   final TestVault vault;
+
+  /// The backup folder, or null for a Mac with iCloud Drive off.
+  final Directory? backupPlace;
   final server = FakeServer();
   final timers = FakeTimers();
   final mcp = FakeMcp();

@@ -5,6 +5,7 @@ import 'package:atode_core/atode_core.dart';
 import 'package:flutter/foundation.dart';
 
 import 'mcp_control.dart';
+import 'backup.dart';
 import 'sync_scheduler.dart';
 
 /// The three lists of the main screen.
@@ -23,8 +24,10 @@ final class DesktopController extends ChangeNotifier {
     required this.mcp,
     required String defaultServerUrl,
     SyncScheduler Function(Future<void> Function() sync)? scheduler,
+    DesktopBackup Function(Future<void> Function() sync)? backup,
   }) : serverUrl = defaultServerUrl {
     _scheduler = (scheduler ?? (sync) => SyncScheduler(sync: sync))(syncNow);
+    this.backup = backup?.call(_syncBeforeBackup)?..onChange = notifyListeners;
   }
 
   final AtodeService service;
@@ -32,6 +35,10 @@ final class DesktopController extends ChangeNotifier {
   final SignIn Function(String token) tokenSignIn;
   final McpControl mcp;
   late final SyncScheduler _scheduler;
+
+  /// The scheduled backup (GH-71), or null on a system with no backup
+  /// place.
+  late final DesktopBackup? backup;
 
   /// Null until [load] knows.
   bool? signedIn;
@@ -89,6 +96,25 @@ final class DesktopController extends ChangeNotifier {
     mcpEnabled = await mcp.enabled();
     await refresh();
     if (signedIn == true) _scheduler.start();
+    // A backup has the local copy, so it runs also when signed out.
+    await backup?.load();
+    backup?.start();
+  }
+
+  /// A backup syncs first when the profile is signed in, so it has the
+  /// newest data (GH71-AC8).
+  Future<void> _syncBeforeBackup() async {
+    if (signedIn == true) await syncNow();
+  }
+
+  Future<void> setBackupEnabled(bool on) async => backup?.setEnabled(on);
+
+  Future<void> setBackupInterval(BackupInterval interval) async =>
+      backup?.setInterval(interval);
+
+  /// "Back up now" (GH71-AC9).
+  Future<void> backupNow() async {
+    await backup?.now();
   }
 
   /// Reads the links of [filter] and [query] from the local copy.
@@ -284,6 +310,7 @@ final class DesktopController extends ChangeNotifier {
   @override
   void dispose() {
     _scheduler.stop();
+    backup?.stop();
     super.dispose();
   }
 }

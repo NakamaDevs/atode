@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:atode_cli/atode_cli.dart';
+import 'package:atode_desktop/src/backup.dart';
 import 'package:atode_desktop/src/ui/atode_app.dart';
 import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/services.dart';
@@ -330,6 +331,84 @@ void main() {
       tester.widget<ShadSwitch>(find.byKey(const Key('mcp-switch'))).value,
       isFalse,
     );
+  });
+
+  testWidgets('GH71-AC9 settings show the backup: switch, interval, place, '
+      'and the last result', (tester) async {
+    final app = TestApp(
+      backup: true,
+      backupPlace: Directory('/Users/test/iCloud/Atode Backups'),
+    );
+    app.area.values[DesktopBackup.storageKey] = {
+      'enabled': false,
+      'interval': 'day',
+      'lastAt': '2026-12-14T20:00:00.000Z',
+      'lastGoodAt': '2026-12-14T20:00:00.000Z',
+      'lastName': 'atode-backup-20261214T200000Z-desktop-macos',
+      'lastError': null,
+    };
+    await app.signInBefore();
+    await show(tester, app);
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Backup'), findsOneWidget);
+    expect(find.text('/Users/test/iCloud/Atode Backups'), findsOneWidget);
+    final last = DateTime.utc(
+      2026,
+      12,
+      14,
+      20,
+    ).toLocal().toIso8601String().substring(0, 16).replaceFirst('T', ' ');
+    expect(find.text('Last backup: $last, good.'), findsOneWidget);
+    expect(find.byKey(const Key('backup-now')), findsOneWidget);
+
+    final toggle = find.byKey(const Key('backup-switch'));
+    expect(tester.widget<ShadSwitch>(toggle).value, isFalse);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ShadSwitch>(toggle).value, isTrue);
+    expect(
+      (app.area.values[DesktopBackup.storageKey]! as Map)['enabled'],
+      isTrue,
+    );
+
+    await tester.ensureVisible(find.text('Every week'));
+    await tester.tap(find.text('Every week'));
+    await tester.pumpAndSettle();
+    expect(
+      (app.area.values[DesktopBackup.storageKey]! as Map)['interval'],
+      'week',
+    );
+  });
+
+  testWidgets('GH71-AC7 GH71-AC9 with iCloud Drive off, "Back up now" shows '
+      'the reason', (tester) async {
+    final app = TestApp(backup: true);
+    await app.signInBefore();
+    await show(tester, app);
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('No backup yet.'), findsOneWidget);
+    expect(find.text('iCloud Drive is off on this Mac.'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('backup-now')));
+    await tester.tap(find.byKey(const Key('backup-now')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('failed: iCloud Drive is off on this Mac.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('GH71-AC9 an app with no backup shows no backup section', (
+    tester,
+  ) async {
+    final app = TestApp();
+    await app.signInBefore();
+    await show(tester, app);
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Backup'), findsNothing);
   });
 
   testWidgets('GH30-AC4 sign out goes back to the sign-in screen and keeps '

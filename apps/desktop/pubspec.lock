@@ -17,6 +17,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.13.1"
+  atode_backup:
+    dependency: "direct main"
+    description:
+      path: "../../packages/atode_backup"
+      relative: true
+    source: path
+    version: "0.0.0"
   atode_cli:
     dependency: "direct main"
     description:

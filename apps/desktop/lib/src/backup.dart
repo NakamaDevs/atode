@@ -1,0 +1,255 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:atode_backup/atode_backup.dart';
+import 'package:atode_cli/atode_cli.dart';
+
+import 'sync_scheduler.dart' show StartTimer;
+import 'version.dart';
+
+/// The iCloud Drive folder of the person on this Mac, as Finder shows it.
+const icloudDriveFolder = 'Library/Mobile Documents/com~apple~CloudDocs';
+
+/// The folder of the backups in iCloud Drive.
+const backupFolderName = 'Atode Backups';
+
+/// Names another iCloud Drive folder, for a test profile.
+const icloudDriveVariable = 'ATODE_DESKTOP_ICLOUD_DRIVE';
+
+/// The backup place in iCloud Drive (GH71-AC7), or null when iCloud Drive
+/// is off on this Mac. The app has no sandbox, so it writes in the iCloud
+/// Drive folder as in any folder, and the system uploads the files.
+Directory? icloudBackupPlace({
+  required String home,
+  required Map<String, String> environment,
+}) {
+  final drive = Directory(
+    environment[icloudDriveVariable] ?? '$home/$icloudDriveFolder',
+  );
+  if (!drive.existsSync()) return null;
+  return Directory('${drive.path}/$backupFolderName');
+}
+
+/// How often a scheduled backup runs.
+enum BackupInterval {
+  day(Duration(days: 1), 'Every day'),
+  week(Duration(days: 7), 'Every week');
+
+  const BackupInterval(this.duration, this.label);
+
+  final Duration duration;
+  final String label;
+}
+
+/// The backup settings and the result of the last backup, kept in the
+/// profile.
+final class BackupStatus {
+  var enabled = false;
+  var interval = BackupInterval.day;
+
+  /// When the last backup ran, good or not.
+  DateTime? lastAt;
+
+  /// When the last good backup ran.
+  DateTime? lastGoodAt;
+
+  /// The folder name of the last good backup.
+  String? lastName;
+
+  /// Why the last backup failed, or null after a good one.
+  String? lastError;
+
+  Map<String, Object?> toJson() => {
+    'enabled': enabled,
+    'interval': interval.name,
+    'lastAt': lastAt?.toIso8601String(),
+    'lastGoodAt': lastGoodAt?.toIso8601String(),
+    'lastName': lastName,
+    'lastError': lastError,
+  };
+
+  static BackupStatus fromJson(Object? json) {
+    final status = BackupStatus();
+    if (json is! Map) return status;
+    DateTime? time(Object? value) =>
+        value is String ? DateTime.tryParse(value)?.toUtc() : null;
+    status
+      ..enabled = json['enabled'] == true
+      ..interval =
+          BackupInterval.values.asNameMap()[json['interval']] ??
+          BackupInterval.day
+      ..lastAt = time(json['lastAt'])
+      ..lastGoodAt = time(json['lastGoodAt'])
+      ..lastName = json['lastName'] is String
+          ? json['lastName'] as String
+          : null
+      ..lastError = json['lastError'] is String
+          ? json['lastError'] as String
+          : null;
+    return status;
+  }
+}
+
+/// The scheduled backup of the desktop app (GH71-AC7, GH71-AC8).
+///
+/// While the app runs, it checks at [start] and then each [check] whether
+/// a backup is due. A backup first tries a sync, then writes each stored
+/// link record as it is to a new folder in [place].
+final class DesktopBackup {
+  DesktopBackup({
+    required this.area,
+    required this.place,
+    required this.device,
+    required this.sync,
+    DateTime Function()? clock,
+    StartTimer? startTimer,
+    this.check = const Duration(hours: 1),
+    this.keep = 7,
+  }) : _clock = clock ?? DateTime.now,
+       _startTimer = startTimer ?? Timer.new;
+
+  /// The key of the status in the profile.
+  static const storageKey = 'atode.desktop.backup.v1';
+
+  final StorageArea area;
+
+  /// The backup folder, or null when iCloud Drive is off.
+  final Directory? place;
+  final String device;
+  final Future<void> Function() sync;
+  final Duration check;
+  final int keep;
+  final DateTime Function() _clock;
+  final StartTimer _startTimer;
+
+  var status = BackupStatus();
+
+  /// Whether a backup runs now.
+  var running = false;
+
+  /// Called after each change of [status] or [running].
+  void Function()? onChange;
+
+  Timer? _timer;
+  Future<void> _last = Future.value();
+
+  /// Completes when the last backup that the schedule started ends.
+  Future<void> get idle => _last;
+
+  Future<void> load() async {
+    status = BackupStatus.fromJson(await area.get(storageKey));
+    onChange?.call();
+  }
+
+  Future<void> setEnabled(bool on) => _store(() => status.enabled = on);
+
+  Future<void> setInterval(BackupInterval interval) =>
+      _store(() => status.interval = interval);
+
+  /// Whether a scheduled backup is due at [now].
+  bool due(DateTime now) {
+    if (!status.enabled) return false;
+    final last = status.lastGoodAt;
+    return last == null ||
+        !now.difference(last).isNegative &&
+            now.difference(last) >= status.interval.duration;
+  }
+
+  /// Checks now, and each [check] from now on.
+  void start() {
+    if (_timer != null) return;
+    _arm();
+    _scheduled();
+  }
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _arm() {
+    _timer = _startTimer(check, () {
+      _arm();
+      _scheduled();
+    });
+  }
+
+  void _scheduled() {
+    final run = runIfDue();
+    _last = run.then<void>((_) {}, onError: (Object _) {});
+  }
+
+  /// Makes a backup when one is due. Returns null when none is due.
+  Future<BackupResult?> runIfDue() async => due(_clock()) ? now() : null;
+
+  /// Makes a backup now, as "Back up now" does.
+  Future<BackupResult> now() async {
+    if (running) return const BackupFailed('A backup runs already.');
+    running = true;
+    onChange?.call();
+    try {
+      final result = await _backup();
+      final at = _clock().toUtc();
+      status.lastAt = at;
+      switch (result) {
+        case BackupWritten(:final name):
+          status
+            ..lastGoodAt = at
+            ..lastName = name
+            ..lastError = null;
+        case BackupFailed(:final reason):
+          status.lastError = reason;
+      }
+      await area.set(storageKey, status.toJson());
+      return result;
+    } finally {
+      running = false;
+      onChange?.call();
+    }
+  }
+
+  Future<BackupResult> _backup() async {
+    final place = this.place;
+    // iCloud Drive can go off while the app runs.
+    if (place == null || !place.parent.existsSync()) {
+      return const BackupFailed('iCloud Drive is off on this Mac.');
+    }
+    try {
+      await sync();
+    } on Object {
+      // The backup has the copy of this Mac, synced or not.
+    }
+    final Object? stored;
+    try {
+      stored = await area.get(StorageAreaLinkStore.storageKey);
+    } on Object catch (error) {
+      return BackupFailed('The links could not be read: $error');
+    }
+    if (stored != null && stored is! Map) {
+      return const BackupFailed(
+        'The stored links are not a JSON object. Nothing was written.',
+      );
+    }
+    try {
+      await place.create();
+    } on FileSystemException catch (error) {
+      return BackupFailed('${place.path} could not be made: ${error.message}');
+    }
+    final content = buildBackup(
+      records: {
+        for (final entry in (stored as Map? ?? const {}).entries)
+          '${entry.key}': entry.value,
+      },
+      createdAt: _clock(),
+      device: device,
+      appVersion: desktopVersion,
+    );
+    return BackupFolder(place, keep: keep).write(content);
+  }
+
+  Future<void> _store(void Function() change) async {
+    change();
+    await area.set(storageKey, status.toJson());
+    onChange?.call();
+  }
+}

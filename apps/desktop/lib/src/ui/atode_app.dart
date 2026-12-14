@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
+import '../backup.dart';
 import '../clipboard_url.dart';
 import '../desktop_controller.dart';
 import '../mcp_control.dart';
@@ -937,6 +938,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ],
+                  if (controller.backup case final backup?) ...[
+                    const SizedBox(height: 24),
+                    _BackupSection(controller: controller, backup: backup),
+                  ],
                   if (controller.message case final message?) ...[
                     const SizedBox(height: 16),
                     Text(
@@ -953,4 +958,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ],
     ),
   );
+}
+
+/// The scheduled backup to iCloud Drive (GH71-AC9).
+class _BackupSection extends StatelessWidget {
+  const _BackupSection({required this.controller, required this.backup});
+
+  final DesktopController controller;
+  final DesktopBackup backup;
+
+  static String _time(DateTime time) =>
+      time.toLocal().toIso8601String().substring(0, 16).replaceFirst('T', ' ');
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final status = backup.status;
+    final place = backup.place;
+    final good = status.lastGoodAt;
+    final last = switch ((status.lastAt, status.lastError)) {
+      (null, _) => 'No backup yet.',
+      (final at?, null) => 'Last backup: ${_time(at)}, good.',
+      (final at?, final error?) =>
+        'Last backup: ${_time(at)}, failed: $error'
+            '${good == null ? '' : ' Last good backup: ${_time(good)}.'}',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Backup', style: theme.textTheme.large),
+        const SizedBox(height: 12),
+        ShadSwitch(
+          key: const Key('backup-switch'),
+          value: status.enabled,
+          onChanged: controller.setBackupEnabled,
+          label: const Text('Back up all links to iCloud Drive on a schedule'),
+          sublabel: const Text(
+            'Each backup is a folder with links.json and manifest.json. '
+            'The newest 7 stay.',
+          ),
+        ),
+        const SizedBox(height: 12),
+        ShadRadioGroup<BackupInterval>(
+          key: ValueKey(status.interval),
+          initialValue: status.interval,
+          enabled: status.enabled,
+          onChanged: (value) {
+            if (value != null) controller.setBackupInterval(value);
+          },
+          items: [
+            for (final interval in BackupInterval.values)
+              ShadRadio(value: interval, label: Text(interval.label)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text('Place', style: theme.textTheme.small),
+        const SizedBox(height: 4),
+        if (place != null)
+          _Selectable(place.path, style: _muted(theme))
+        else
+          Text('iCloud Drive is off on this Mac.', style: _muted(theme)),
+        const SizedBox(height: 12),
+        Text(
+          last,
+          style: status.lastError == null
+              ? null
+              : DefaultTextStyle.of(context).style
+                    .copyWith(color: theme.colorScheme.destructive),
+        ),
+        const SizedBox(height: 8),
+        ShadButton.outline(
+          key: const Key('backup-now'),
+          enabled: !backup.running,
+          onPressed: controller.backupNow,
+          child: Text(backup.running ? 'Backing up' : 'Back up now'),
+        ),
+      ],
+    );
+  }
 }

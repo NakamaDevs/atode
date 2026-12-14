@@ -8,6 +8,13 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- Scheduled backup to iCloud Drive on macOS (#71). Settings has a switch,
+  "Every day" or "Every week", "Back up now", the place, and the result of
+  the last backup. Each backup is a folder in `iCloud Drive/Atode Backups`
+  with `links.json`, which holds each stored link record as it is, and
+  `manifest.json`, which holds the size and SHA-256 of each file. The
+  newest 7 backups stay. A failed backup keeps the older ones. The app
+  makes a due backup only while it runs.
 - The shared client package can now send its server calls through an HTTP
   client that the app selects (#21). Only the mobile app uses that. This
   component does not change what it does.

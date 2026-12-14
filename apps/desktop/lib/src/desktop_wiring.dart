@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart' show HandoffClients;
 
+import 'backup.dart';
 import 'desktop_controller.dart';
 import 'mcp_control.dart';
 
@@ -72,5 +73,18 @@ Future<DesktopController> openDesktop({
       profile: mcpProfile,
       environment: variables,
     ),
+    // GH-71: iCloud Drive is on macOS only. The device name holds the
+    // profile, so a test profile never deletes a backup of the app.
+    backup: operatingSystem == 'macos'
+        ? (sync) => DesktopBackup(
+            area: service.settings.area,
+            place: icloudBackupPlace(
+              home: variables['HOME'] ?? '',
+              environment: variables,
+            ),
+            device: name == 'desktop' ? 'desktop-macos' : 'desktop-macos-$name',
+            sync: sync,
+          )
+        : null,
   );
 }

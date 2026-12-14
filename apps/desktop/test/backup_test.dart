@@ -1,0 +1,296 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:atode_backup/atode_backup.dart';
+import 'package:atode_cli/atode_cli.dart';
+import 'package:atode_desktop/src/backup.dart';
+import 'package:atode_desktop/src/version.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fake_timers.dart';
+import 'support.dart';
+
+/// Synthetic records as the store keeps them, one with fields that the
+/// Link model of today does not know.
+final storedLinks = <String, Object?>{
+  'https://example.com/a': {
+    'url': 'https://example.com/a',
+    'normalizedUrl': 'https://example.com/a',
+    'title': 'A synthetic link',
+    'savedAt': '2026-12-01T08:00:00.000Z',
+    'tags': ['one'],
+    'favorite': false,
+    'source': 'manual',
+  },
+  'https://example.org/b': {
+    'url': 'https://example.org/b',
+    'normalizedUrl': 'https://example.org/b',
+    'title': 'Another synthetic link',
+    'savedAt': '2026-12-02T08:00:00.000Z',
+    'tags': <String>[],
+    'favorite': true,
+    'readAt': '2026-12-03T08:00:00.000Z',
+    'source': 'goodlinks',
+    'customAttributes': {
+      'goodlinks': {
+        'fields': {'author': 'A. Writer'},
+      },
+    },
+  },
+};
+
+void main() {
+  late Directory home;
+  late Directory icloud;
+  late MemoryArea area;
+  late FakeTimers timers;
+  late DateTime now;
+  late int syncs;
+
+  setUp(() {
+    home = Directory.systemTemp.createTempSync('atode-backup-home-');
+    addTearDown(() => home.deleteSync(recursive: true));
+    icloud = Directory(
+      '${home.path}/Library/Mobile Documents/com~apple~CloudDocs',
+    )..createSync(recursive: true);
+    area = MemoryArea()..values[StorageAreaLinkStore.storageKey] = storedLinks;
+    timers = FakeTimers();
+    now = DateTime.utc(2026, 12, 14, 21);
+    syncs = 0;
+  });
+
+  DesktopBackup backup({Directory? place, Future<void> Function()? sync}) =>
+      DesktopBackup(
+        area: area,
+        place: place ?? Directory('${icloud.path}/Atode Backups'),
+        device: 'desktop-macos',
+        sync: sync ?? () async => syncs++,
+        clock: () => now,
+        startTimer: timers.start,
+      );
+
+  List<String> written() {
+    final folder = Directory('${icloud.path}/Atode Backups');
+    if (!folder.existsSync()) return [];
+    return [
+      for (final entry in folder.listSync())
+        entry.uri.pathSegments.lastWhere((s) => s.isNotEmpty),
+    ]..sort();
+  }
+
+  group('GH71-AC7: the place', () {
+    test('is Atode Backups in iCloud Drive', () {
+      expect(
+        icloudBackupPlace(home: home.path, environment: const {})?.path,
+        '${icloud.path}/Atode Backups',
+      );
+    });
+
+    test('is null when iCloud Drive is off', () {
+      icloud.deleteSync(recursive: true);
+      expect(icloudBackupPlace(home: home.path, environment: const {}), isNull);
+    });
+
+    test('can come from ATODE_DESKTOP_ICLOUD_DRIVE, for a test profile', () {
+      final other = Directory('${home.path}/other')..createSync();
+      expect(
+        icloudBackupPlace(
+          home: home.path,
+          environment: {'ATODE_DESKTOP_ICLOUD_DRIVE': other.path},
+        )?.path,
+        '${other.path}/Atode Backups',
+      );
+    });
+
+    test('with no iCloud Drive, a backup fails and says why', () async {
+      final control = DesktopBackup(
+        area: area,
+        place: null,
+        device: 'desktop-macos',
+        sync: () async => syncs++,
+        clock: () => now,
+        startTimer: timers.start,
+      );
+      await control.load();
+      final result = await control.now();
+      expect(result, isA<BackupFailed>());
+      expect(control.status.lastError, 'iCloud Drive is off on this Mac.');
+      expect(written(), isEmpty);
+    });
+  });
+
+  group('a backup', () {
+    test('GH71-AC1: carries each stored record exactly', () async {
+      final control = backup();
+      await control.load();
+      final result = await control.now();
+      expect(result, isA<BackupWritten>(), reason: control.status.lastError);
+      final path = (result as BackupWritten).path;
+      final links = jsonDecode(File('$path/links.json').readAsStringSync());
+      expect(links, [
+        storedLinks['https://example.com/a'],
+        storedLinks['https://example.org/b'],
+      ]);
+      final manifest =
+          jsonDecode(File('$path/manifest.json').readAsStringSync()) as Map;
+      expect(manifest['appVersion'], desktopVersion);
+      expect(manifest['device'], 'desktop-macos');
+      expect(syncs, 1);
+    });
+
+    test('a failed sync does not stop the backup', () async {
+      final control = backup(
+        sync: () async => throw const SocketException('offline'),
+      );
+      await control.load();
+      expect(await control.now(), isA<BackupWritten>());
+    });
+
+    test(
+      'the status stays in the profile, and a failure keeps the last good time',
+      () async {
+        final control = backup();
+        await control.load();
+        await control.setEnabled(true);
+        await control.setInterval(BackupInterval.week);
+        await control.now();
+        final good = control.status.lastGoodAt;
+        expect(good, now);
+        expect(control.status.lastError, isNull);
+
+        now = now.add(const Duration(hours: 1));
+        area.values[StorageAreaLinkStore.storageKey] = 'not a map';
+        expect(await control.now(), isA<BackupFailed>());
+        expect(control.status.lastGoodAt, good);
+        expect(control.status.lastAt, now);
+        expect(control.status.lastError, contains('not a JSON object'));
+
+        final again = backup();
+        await again.load();
+        expect(again.status.enabled, isTrue);
+        expect(again.status.interval, BackupInterval.week);
+        expect(again.status.lastGoodAt, good);
+        expect(again.status.lastError, contains('not a JSON object'));
+        expect(written(), hasLength(1));
+      },
+    );
+
+    test('an empty store is a backup of 0 links', () async {
+      area.values.remove(StorageAreaLinkStore.storageKey);
+      final control = backup();
+      await control.load();
+      final result = await control.now();
+      expect((result as BackupWritten).linkCount, 0);
+    });
+  });
+
+  group('GH71-AC8: the schedule', () {
+    Future<DesktopBackup> started({
+      required Duration age,
+      bool enabled = true,
+    }) async {
+      final control = backup();
+      await control.load();
+      await control.setEnabled(enabled);
+      control.status.lastGoodAt = now.subtract(age);
+      control.start();
+      await timers.elapse(Duration.zero);
+      await control.idle;
+      return control;
+    }
+
+    test('a backup 25 hours old is due at start', () async {
+      final control = await started(age: const Duration(hours: 25));
+      expect(written(), hasLength(1));
+      expect(syncs, 1);
+      control.stop();
+    });
+
+    test(
+      'a backup 23 hours old is not due; the hourly check makes it later',
+      () async {
+        final control = await started(age: const Duration(hours: 23));
+        expect(written(), isEmpty);
+        now = now.add(const Duration(hours: 1));
+        await timers.elapse(const Duration(hours: 1));
+        await control.idle;
+        expect(written(), hasLength(1));
+        now = now.add(const Duration(hours: 1));
+        await timers.elapse(const Duration(hours: 1));
+        await control.idle;
+        expect(written(), hasLength(1), reason: 'the next one is due in a day');
+        control.stop();
+        expect(timers.waiting, 0);
+      },
+    );
+
+    test('off makes no backup', () async {
+      final control = await started(
+        age: const Duration(days: 30),
+        enabled: false,
+      );
+      await timers.elapse(const Duration(hours: 3));
+      await control.idle;
+      expect(written(), isEmpty);
+      control.stop();
+    });
+
+    test('no backup yet is due', () async {
+      final control = backup();
+      await control.load();
+      await control.setEnabled(true);
+      control.start();
+      await timers.elapse(Duration.zero);
+      await control.idle;
+      expect(written(), hasLength(1));
+      control.stop();
+    });
+
+    test('a week interval waits a week', () async {
+      final control = backup();
+      await control.load();
+      await control.setEnabled(true);
+      await control.setInterval(BackupInterval.week);
+      control.status.lastGoodAt = now.subtract(const Duration(days: 6));
+      control.start();
+      await timers.elapse(Duration.zero);
+      await control.idle;
+      expect(written(), isEmpty);
+      control.stop();
+    });
+
+    test('a failed backup is tried again at the next hourly check', () async {
+      final control = backup(
+        place: Directory('${home.path}/no-such/Atode Backups'),
+      );
+      await control.load();
+      await control.setEnabled(true);
+      control.start();
+      await timers.elapse(Duration.zero);
+      await control.idle;
+      expect(control.status.lastError, 'iCloud Drive is off on this Mac.');
+      expect(syncs, 0, reason: 'no sync when there is no place');
+      await timers.elapse(const Duration(hours: 1));
+      await control.idle;
+      expect(control.status.lastAt, isNotNull);
+      Directory('${home.path}/no-such').createSync();
+      now = now.add(const Duration(hours: 1));
+      await timers.elapse(const Duration(hours: 1));
+      await control.idle;
+      expect(control.status.lastError, isNull);
+      expect(syncs, 1);
+      control.stop();
+    });
+  });
+
+  test('desktopVersion is the version in pubspec.yaml', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(
+      RegExp(
+        r'^version: (\S+)$',
+        multiLine: true,
+      ).firstMatch(pubspec)!.group(1),
+      desktopVersion,
+    );
+  });
+}

@@ -11,6 +11,7 @@ environment:
   flutter: 3.50.2
 
 dependencies:
+  atode_backup: any
   atode_cli: any
   atode_client: any
   atode_core: any
@@ -60,6 +61,8 @@ dependency_overrides:
   two_dimensional_scrollables: 0.5.7
   uuid: 4.6.0
   web: 1.1.1
+  atode_backup:
+    path: ../../packages/atode_backup
   atode_cli:
     path: ../../packages/atode_cli
   atode_client:

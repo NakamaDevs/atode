@@ -103,6 +103,32 @@ The app syncs at start, when its window gets focus, 2 seconds after a
 change, and every 5 minutes. A link that the server does not have yet shows
 "Not synced". The status line at the bottom shows the last sync result.
 
+## Backup to iCloud Drive (macOS)
+
+Settings has a backup section (#71). Turn on the switch, and pick
+"Every day" or "Every week". While the app runs, it checks at start and
+then each hour. When the last good backup is older than the interval, the
+app syncs and then writes a backup. "Back up now" writes one at once.
+
+The place is `iCloud Drive/Atode Backups`, which is
+`~/Library/Mobile Documents/com~apple~CloudDocs/Atode Backups`. The system
+uploads the files to iCloud. When iCloud Drive is off on the Mac, the app
+says so and writes nothing.
+
+Each backup is a folder `atode-backup-<UTC time>-desktop-macos` with two
+files:
+
+- `links.json`: each stored link record as it is, sorted by the normalized
+  URL.
+- `manifest.json`: the format version, the time, the app version, the link
+  count, and the size and SHA-256 of `links.json`.
+
+Check a backup with no Atode code: `shasum -a 256 links.json` must give
+the `sha256` in `manifest.json`. The newest 7 backups stay. A failed
+backup keeps the older ones. A closed app makes no backup; the next start
+makes the one that is due. The format is in
+[gh-71-cloud-backup.md](specs/gh-71-cloud-backup.md).
+
 ## The local MCP server
 
 The app holds the `atode` binary of the CLI: at
