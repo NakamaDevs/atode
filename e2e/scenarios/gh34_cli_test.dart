@@ -256,8 +256,11 @@ void main() {
         'favorite',
         'tags',
         'source',
+        // GH41-AC17: always there, also when empty.
+        'customAttributes',
       });
       expect(link['ref'], matches(RegExp(r'^[0-9a-f]{8}$')));
+      expect(link['customAttributes'], <String, Object?>{});
     }
   });
 

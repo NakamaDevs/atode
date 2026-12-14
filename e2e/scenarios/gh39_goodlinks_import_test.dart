@@ -52,6 +52,7 @@ final library = SyntheticLibrary.generate(
   read: 10,
   starred: 10,
   tagged: 20,
+  highlights: 30,
   marker: marker,
 );
 const fakeEnvironment = {
@@ -61,6 +62,7 @@ const fakeEnvironment = {
   'FAKE_GOODLINKS_READ': '10',
   'FAKE_GOODLINKS_STARRED': '10',
   'FAKE_GOODLINKS_TAGGED': '20',
+  'FAKE_GOODLINKS_HIGHLIGHTS': '30',
   'FAKE_GOODLINKS_MARKER': marker,
 };
 
@@ -285,10 +287,54 @@ void main() {
     expect(favorites, greaterThanOrEqualTo(9));
     expect(tagged, greaterThanOrEqualTo(19));
 
-    // GoodLinks got only "link search" requests.
-    for (final line in File(requestLog).readAsLinesSync()) {
-      expect(line, startsWith('link search --sort oldest-saved '));
+    // GH41-AC21, GH41-AC22: the real server holds the goodlinks namespace
+    // of each link: every field as GoodLinks gave it, and its highlights.
+    final page = jsonDecode(
+      library.answer(const [
+        'link',
+        'search',
+        '--sort',
+        'oldest-saved',
+        '--limit',
+        '1000',
+      ]).stdout,
+    ) as Map<String, Object?>;
+    final raw = {
+      for (final object in (page['data']! as List).cast<Map<String, Object?>>())
+        object['url']! as String: object,
+    };
+    var highlights = 0;
+    for (final entry in expected.entries) {
+      final stored = states[entry.key]!.link.customAttributes;
+      expect(stored.keys, ['goodlinks'], reason: entry.key);
+      final value = stored['goodlinks']! as Map<String, Object?>;
+      final fields = raw[entry.value.url]!;
+      expect(value['fields'], fields, reason: entry.key);
+      expect(value['source'], 'goodlinks');
+      expect(value['importedAt'], isA<String>());
+      final ofLink = [
+        for (final h in library.highlights)
+          if (h['linkID'] == fields['id']) h,
+      ]..sort((a, b) => (a['id']! as String).compareTo(b['id']! as String));
+      expect(value['highlights'], ofLink, reason: entry.key);
+      highlights += ofLink.length;
     }
+    print('server: $highlights highlights in the goodlinks namespace');
+    expect(highlights, greaterThan(0));
+
+    // GoodLinks got only the read-only "link search" and "highlight search"
+    // requests (GH39-AC1, GH41-AC23).
+    final lines = File(requestLog).readAsLinesSync();
+    for (final line in lines) {
+      expect(
+        line,
+        anyOf(
+          startsWith('link search --sort oldest-saved '),
+          startsWith('highlight search --sort oldest '),
+        ),
+      );
+    }
+    expect(lines.where((l) => l.startsWith('highlight search')), isNotEmpty);
   });
 
   test('GH39-AC42: a second run stores no new link', () async {
