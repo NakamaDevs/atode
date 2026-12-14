@@ -475,6 +475,14 @@ with the coordinator after step 1 is live.
   `Database does not match target state.` The check only logs; the
   server starts and serves (GH41-AC18). This is the one expected warning.
   Any other mismatch in that log is real drift.
+- **Rollback logs an error.** A release from before this migration
+  starts with `--apply-migrations` and finds a migration version that it
+  does not know. Serverpod 4.2.0 logs `Failed to apply database
+  migrations` and `DB has migration version … not found in the project
+  files`, and the server keeps starting. The older release does not read
+  or write the new columns. A local test on 2026-12-14 proved this: the
+  link tests of `ca27c2df` passed on a migrated database, and its server
+  started and answered (GH41-AC19). The rollback keeps the columns.
 - **Serverpod 4 (#63).** Its migration `20261214102304395` goes to
   production first. This migration is made after it, with Serverpod 4
   tooling, so its timestamp sorts after it (coordinator, 2026-12-14).
