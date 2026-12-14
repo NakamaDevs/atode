@@ -101,6 +101,15 @@ Future<CleanupCount> cleanUp(Session session, {DateTime? now}) async {
           'DELETE FROM invite WHERE "usedAt" <= @day '
           'OR "canceledAt" <= @day OR "expiresAt" <= @day',
         );
+    // The MCP clients that nobody uses (GH51-AC10): a registered client
+    // with no session a day after its registration, and a metadata
+    // document with no session a day after its last fetch.
+    await old(
+      'DELETE FROM oauth_client o '
+      'WHERE coalesce(o."fetchedAt", o."createdAt") <= @day '
+      'AND NOT EXISTS (SELECT 1 FROM client c '
+      'WHERE c."oauthClientId" = o."clientId")',
+    );
     // The rows of the recovery email (GH55-AC20): the count of sent
     // messages, and address checks past their end.
     await old('DELETE FROM email_send WHERE "createdAt" <= @day');

@@ -9,6 +9,7 @@ import '../accounts/device_sessions.dart';
 import '../auth/token.dart';
 import '../generated/protocol.dart';
 import 'client_registry.dart';
+import 'mcp_clients.dart';
 
 /// How long a person has to sign in after the authorize request
 /// (GH53-AC24).
@@ -34,8 +35,9 @@ typedef AuthorizeRequest = ({
 /// only its hash is stored.
 typedef PendingRequest = ({AuthorizationRequestRow row, String cookie});
 
-/// The answer of the token route for a code that was good.
-typedef Exchanged = ({IssuedTokens tokens, String accountName});
+/// The answer of the token route for a code that was good. [mcp] is true
+/// when the tokens are MCP tokens (GH-51).
+typedef Exchanged = ({IssuedTokens tokens, String accountName, bool mcp});
 
 /// Why the authorize request cannot go on. With [redirect] true the client
 /// gets the error on its redirect URI. If not, the redirect URI is not
@@ -75,6 +77,11 @@ AuthorizeRequest readAuthorize(
   if (query['response_type'] != 'code') {
     throw const AuthorizeRefused('unsupported_response_type', redirect: true);
   }
+  // A token of these clients is for no resource but the Atode endpoints
+  // (GH51-AC15).
+  if (query.containsKey('resource')) {
+    throw const AuthorizeRefused('invalid_target', redirect: true);
+  }
   if (state == null ||
       !_state.hasMatch(state) ||
       challenge == null ||
@@ -92,6 +99,49 @@ AuthorizeRequest readAuthorize(
     codeChallenge: challenge,
     label: label.isEmpty ? (defaultLabel?.call(kind) ?? kind.name) : label,
     installationId: installation,
+  );
+}
+
+/// Checks the query of `GET /oauth/authorize` for the MCP client [client]
+/// (GH51-AC11, AC15). [resource] is the MCP resource of the server.
+///
+/// Throws [AuthorizeRefused].
+AuthorizeRequest readMcpAuthorize(
+  OauthClientRow client,
+  Map<String, String> query, {
+  required String resource,
+}) {
+  final redirectUri = query['redirect_uri'];
+  if (redirectUri == null ||
+      !redirectAllowed(client.redirectUris, redirectUri)) {
+    throw const AuthorizeRefused('invalid_request', redirect: false);
+  }
+  if (query['response_type'] != 'code') {
+    throw const AuthorizeRefused('unsupported_response_type', redirect: true);
+  }
+  final state = query['state'];
+  final challenge = query['code_challenge'];
+  if (state == null ||
+      !_state.hasMatch(state) ||
+      challenge == null ||
+      !_challenge.hasMatch(challenge) ||
+      query['code_challenge_method'] != 'S256') {
+    throw const AuthorizeRefused('invalid_request', redirect: true);
+  }
+  final asked = query['resource'];
+  if (asked != null && asked != resource) {
+    throw const AuthorizeRefused('invalid_target', redirect: true);
+  }
+  if (!scopeAllowed(query['scope'])) {
+    throw const AuthorizeRefused('invalid_scope', redirect: true);
+  }
+  return (
+    kind: (id: client.clientId, redirect: RedirectKind.mcp, name: client.name),
+    redirectUri: redirectUri,
+    state: state,
+    codeChallenge: challenge,
+    label: client.name,
+    installationId: null,
   );
 }
 
@@ -207,13 +257,15 @@ class Handoff {
     UuidValue requestId,
     UuidValue accountId, {
     DateTime? now,
+    String method = 'github',
   }) async {
     final form = _randomText();
     final changed = await _session.db.unsafeExecute(
       'UPDATE authorization_request SET "accountId" = @account::uuid, '
-      '"method" = \'github\', "formHash" = @form WHERE id = @id::uuid '
+      '"method" = @method, "formHash" = @form WHERE id = @id::uuid '
       'AND "closedAt" IS NULL AND "codeHash" IS NULL AND "createdAt" > @limit',
       parameters: QueryParameters.named({
+        'method': method,
         'account': accountId.uuid,
         'form': hashToken(form),
         'id': requestId.uuid,
@@ -373,19 +425,23 @@ class Handoff {
         transaction: transaction,
       );
       if (account == null) return null;
+      // An MCP client gets an MCP session: its tokens work only on /mcp
+      // (GH51-AC15).
+      final mcp = isMcpClientId(row.clientKind);
       final client = await Accounts(_session).signInClient(
         account.id!,
-        kind: row.clientKind,
+        kind: mcp ? mcpClientKind : row.clientKind,
         label: row.label,
         installationId: row.installationId,
         method: row.method ?? 'passkey',
         now: time,
         transaction: transaction,
+        oauthClientId: mcp ? row.clientKind : null,
       );
       final tokens = await DeviceSessions(
         _session,
         random: _random,
-      ).issue(client.id!, now: time, transaction: transaction);
+      ).issue(client.id!, now: time, transaction: transaction, mcp: mcp);
       // An installation that signs in again keeps its client. An older
       // code of it must not end this new sign-in when someone replays it.
       await _session.db.unsafeExecute(
@@ -403,6 +459,7 @@ class Handoff {
       return (
         tokens: tokens,
         accountName: account.displayName ?? account.githubLogin ?? '',
+        mcp: mcp,
       );
     });
   }
@@ -414,14 +471,15 @@ class Handoff {
     final time = now ?? DateTime.now().toUtc();
     final hash = hashToken(token);
     UuidValue? clientId;
-    final sessionId = refreshTokenSessionId(token);
+    final sessionId =
+        refreshTokenSessionId(token) ?? mcpRefreshTokenSessionId(token);
     if (sessionId != null) {
       final row = await DeviceSessionRow.db.findById(
         _session,
         UuidValue.fromString(sessionId),
       );
       if (row != null && row.refreshHash == hash) clientId = row.clientId;
-    } else if (looksLikeAccessToken(token)) {
+    } else if (looksLikeAccessToken(token) || looksLikeMcpAccessToken(token)) {
       final row = await DeviceSessionRow.db.findFirstRow(
         _session,
         where: (t) => t.accessHash.equals(hash),

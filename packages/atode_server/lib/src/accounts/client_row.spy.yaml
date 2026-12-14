@@ -21,6 +21,9 @@ fields:
   installationId: String?
   ### How the person signed in for it: `passkey`, `github`, or `token`.
   method: String?
+  ### The `client_id` of the MCP client of an MCP session (GH-51). Null
+  ### for every other client.
+  oauthClientId: String?
 indexes:
   client_account_idx:
     fields: accountId

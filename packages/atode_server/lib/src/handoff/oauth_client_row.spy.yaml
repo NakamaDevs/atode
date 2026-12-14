@@ -1,0 +1,25 @@
+### One MCP client (GH-51): what it said about itself in its Client ID
+### Metadata Document or in its registration. Nobody checked the name.
+class: OauthClientRow
+serverOnly: true
+table: oauth_client
+fields:
+  id: UuidValue?, defaultPersist=random
+  ### The `client_id`: the URL of the metadata document, or
+  ### `atode-dcr-` and 43 characters for a registered client.
+  clientId: String
+  ### `cimd` or `dcr`.
+  source: String
+  name: String
+  redirectUris: List<String>
+  ### When the server last got the metadata document. Null for a
+  ### registered client.
+  fetchedAt: DateTime?
+  ### The hex SHA-256 of the client address that registered it, for the
+  ### limit of registrations of one address.
+  addressHash: String?
+  createdAt: DateTime
+indexes:
+  oauth_client_client_id_idx:
+    fields: clientId
+    unique: true

@@ -58,7 +58,7 @@ final _printable = RegExp(r'^[\x21-\x7e]+$');
 // the direction of text, the zero-width characters, and the Unicode tag
 // characters. A client name with one of them can draw on the consent page.
 final _control = RegExp(
-  r'[\x00-\x1f\x7f-\x9f؜​-‏ -‮⁠-⁩﻿'
+  r'[\x00-\x1f\x7f-\x9f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff'
   r'\u{e0000}-\u{e007f}]',
   unicode: true,
 );
@@ -301,3 +301,9 @@ McpClientInfo readRegistration(Object? json) {
   }
   return (name: name, redirectUris: uris.cast<String>().toList());
 }
+
+/// Whether [clientId] is the `client_id` of an MCP client: a registered
+/// client, or the URL of a metadata document. A fixed client of GH-53,
+/// such as `atode-cli`, is not.
+bool isMcpClientId(String clientId) =>
+    isDcrClientId(clientId) || readClientIdUrl(clientId) != null;

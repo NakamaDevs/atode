@@ -15,6 +15,10 @@ enum RedirectKind {
   /// `http://127.0.0.1:<port>/callback` or `http://[::1]:<port>/callback`
   /// (RFC 8252 section 7.3).
   loopback,
+
+  /// A redirect URI from the registration of an MCP client (GH-51). The
+  /// registry does not check it.
+  mcp,
 }
 
 /// One kind of client.
@@ -88,6 +92,8 @@ final class ClientRegistry {
       case RedirectKind.loopback:
         final port = _loopbackRedirect.firstMatch(redirectUri)?.group(2);
         return port != null && int.parse(port) <= 65535;
+      case RedirectKind.mcp:
+        return false;
     }
   }
 
@@ -97,7 +103,8 @@ final class ClientRegistry {
     final uri = Uri.parse(redirectUri);
     return switch (kind.redirect) {
       RedirectKind.extension => 'extension ${uri.host.split('.').first}',
-      RedirectKind.loopback => '${uri.host} port ${uri.port}',
+      RedirectKind.loopback ||
+      RedirectKind.mcp => '${uri.host} port ${uri.port}',
     };
   }
 }

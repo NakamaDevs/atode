@@ -226,7 +226,7 @@ void main() {
         document({'client_name': 7}),
         document({'client_name': 'a' * 81}),
         document({'client_name': 'Evil\nAtode'}),
-        document({'client_name': 'Evil‮edotA'}),
+        document({'client_name': 'Evil\u202eedotA'}),
         document({'redirect_uris': null}),
         document({'redirect_uris': const <Object?>[]}),
         document({'redirect_uris': 'http://localhost/callback'}),

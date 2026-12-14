@@ -71,6 +71,71 @@ String consentPage({
       '<p id="status" role="status"></p>',
 );
 
+/// What an MCP client asks for (GH51-AC12). Any person can make an MCP
+/// client, so the page says that nobody checked the name, and shows where
+/// the client comes from and where the sign-in goes.
+String _mcpWho({
+  required String name,
+  required String source,
+  required String target,
+  required bool loopback,
+}) =>
+    '<dl>'
+    '<dt>Client</dt><dd id="client">${_escape.convert(name)}</dd>'
+    '<dt>From</dt><dd id="source">${_escape.convert(source)}</dd>'
+    '<dt>Returns to</dt><dd id="target">${_escape.convert(target)}</dd>'
+    '<dt>Gets</dt><dd id="access">Read, save, and change the links of '
+    'this account.</dd>'
+    '</dl>'
+    '<p class="note" id="unchecked">This name comes from the client. Atode '
+    'did not check it.</p>'
+    '${loopback ? '<p class="note" id="loopback">Any program on this '
+              'computer can receive this sign-in.</p>' : ''}'
+    '<p class="note">Only continue if you started this sign-in.</p>';
+
+/// The page of `GET /oauth/authorize` for an MCP client (GH51-AC12): who
+/// asks, a passkey first, GitHub second, and Deny. A sign-in is not the
+/// consent: the consent page comes after it.
+String mcpSignInPage({
+  required String name,
+  required String source,
+  required String target,
+  required bool loopback,
+}) => _shell(
+  'Sign in to Atode',
+  '<h1>Connect to Atode</h1>'
+      '<p>This MCP client asks to use your Atode account:</p>'
+      '${_mcpWho(name: name, source: source, target: target, loopback: loopback)}'
+      '<p><button id="passkey" class="primary" type="button">'
+      'Sign in with a passkey</button></p>'
+      '<p><a id="github" class="button" href="/auth/github/start?for=handoff">'
+      'Sign in with GitHub</a></p>'
+      '<p><button id="deny" type="button">Deny</button></p>'
+      '<p id="status" role="status"></p>',
+);
+
+/// The consent page of an MCP client (GH51-AC12): Allow or Deny. [form] is
+/// the one-time value that Allow sends back.
+String mcpConsentPage({
+  required String name,
+  required String source,
+  required String target,
+  required bool loopback,
+  required String account,
+  required String form,
+}) => _shell(
+  'Allow this client?',
+  '<h1>Allow this client?</h1>'
+      '<p>You are signed in as '
+      '<strong id="account">${_escape.convert(account)}</strong>. This '
+      'MCP client asks to use your Atode account:</p>'
+      '${_mcpWho(name: name, source: source, target: target, loopback: loopback)}'
+      '<p><button id="allow" class="primary" type="button" '
+      'data-consent="${_escape.convert(form)}">Allow</button></p>'
+      '<p><button id="deny" type="button">Deny</button></p>'
+      '<p id="status" role="status"></p>',
+);
+
 /// A page for a sign-in that cannot go on.
 String errorPage(String title, String text) => _shell(
   title,

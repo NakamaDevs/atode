@@ -62,9 +62,14 @@ path. The server gets the document from that URL.
   accepts only status 200 and a JSON body, and reads at most 5 KiB.
 - The document must have `client_id` equal to the URL, a `client_name`,
   and `redirect_uris`. `token_endpoint_auth_method`, when present, must be
-  `none`.
+  `none`, and the document must have no `client_secret`.
+- A redirect URI that Atode does not support, such as one with an
+  application scheme, is left out. A document with no redirect URI that
+  Atode supports is refused.
 - A good document stays in the database for 1 hour. A failure is not
   stored.
+- Only a page load (`Sec-Fetch-Dest: document`, or no such header) starts
+  a fetch.
 - One client address starts at most 10 fetches in 10 minutes.
 
 **Dynamic Client Registration** (RFC 7591), which the 2026-07-28 revision
@@ -74,16 +79,17 @@ marks as deprecated. `POST /oauth/register` takes `redirect_uris`,
 
 - One client address registers at most 5 clients in 1 hour, and the server
   holds at most 500 registered clients that have no session.
-- The cleanup deletes a registered client that has no session 24 hours
-  after its registration.
+- The cleanup deletes an MCP client that has no session 24 hours after
+  its registration or its last fetch.
 
 **Redirect URIs of an MCP client.** Each is one of:
 
-- `https://…`, with no fragment. The authorize request must give it
-  exactly.
+- `https://…`. The authorize request must give it exactly.
 - `http://localhost…`, `http://127.0.0.1…`, or `http://[::1]…`. The port
   of the authorize request can be different from the registered one
-  (RFC 8252). The path must be the same.
+  (RFC 8252). The host and the path must be the same.
+
+No redirect URI has a query, a fragment, or user info.
 
 A client has at most 10 redirect URIs, each of at most 512 characters.
 
@@ -117,8 +123,10 @@ The code goes to the redirect URI only after "Allow".
   token is `atode_mr_<session id><43 characters>`. The token forms are
   different from `atode_at_` and `atode_rt_`. So the Serverpod endpoints do
   not know an MCP token, and `/mcp` does not know any other token.
-- The session row also has the audience `mcp`. Each check reads the form
-  and the audience.
+- The client row of an MCP session has the kind `mcp`, and the
+  `client_id` of its MCP client. Each check reads the token form and the
+  kind, so a token of one kind does nothing to a session of the other
+  kind.
 - The one scope is `links`. A request for any other scope gets
   `invalid_scope`.
 - `POST /oauth/token` takes `grant_type=refresh_token` for an MCP session.
@@ -132,9 +140,17 @@ The code goes to the redirect URI only after "Allow".
 - The server answers `server/discover`, `tools/list`, and `tools/call`
   with `handleStreamableHttpRequest` of `dart_mcp` 0.6.0-beta.0, as in the
   spike. It keeps no MCP session between requests.
+- That function serves a `dart:io` request, and Serverpod gives another
+  type. So the route checks the method, the origin, the token, and the
+  size. It then sends the request to an HTTP server of its own on a
+  loopback port, where the SDK answers. A request reaches a tool there
+  only with a one-time ticket of the route, so no other program of the
+  computer can use the loopback port. The alternative was a copy of the
+  SDK's header and envelope checks, which a later SDK version can change.
 - The tools run on a `LinkPort` over the link store of the account. A save
   has the source `manual`. The port has no queue, so the `sync` value of a
-  result is absent.
+  result is null. A state change uses the merge of M11, with a new clock
+  only for the field that changed.
 - `GET` and `DELETE` on `/mcp` answer 405. The server sends no event
   stream.
 - A request with an `Origin` header passes only when the origin is the
@@ -148,8 +164,11 @@ The code goes to the redirect URI only after "Allow".
 - A request with no token or a bad token counts as a failed
   authentication of M9.
 - Each `tools/call` counts as one request of the token limit of M9.
-- `save_link` counts as one item of the item limit of #38, and the link
-  limit of the account (#40) applies.
+- The link limit of the account (#40) applies to `save_link`. A save in a
+  full account is a tool error that names the limit.
+- GH29-AC18 names an item limit of #38. #38 became the batch calls, and
+  the server has no item limit. The link limit of #40 is the limit of
+  saved items.
 
 ### 7. Not in this spec
 
@@ -242,7 +261,7 @@ Scenario: GH51-AC7 Refuse a bad metadata answer
 
 Scenario: GH51-AC7 Refuse a bad metadata document
   Given the server fetched a JSON object
-  When client_id is not the URL, client_name is missing, redirect_uris is missing or empty, a redirect URI breaks the rules, or token_endpoint_auth_method is not none
+  When client_id is not the URL, client_name is missing or has a control character, redirect_uris is missing or has no URI that Atode supports, or token_endpoint_auth_method is not none
   Then the browser gets an error page
   And the server stores no client
 ```
@@ -276,10 +295,10 @@ Scenario: GH51-AC10 Limit registrations
   Then the answer is 429 and the server stores no client
 
 Scenario: GH51-AC10 Delete a registration that nobody used
-  Given a registered client has no session and is 24 hours old
+  Given an MCP client has no session, and its registration or last fetch is 24 hours old
   When the cleanup runs
   Then the client is deleted
-  And a registered client with a session stays
+  And an MCP client with a session stays
 ```
 
 ### Authorize and consent
@@ -418,9 +437,9 @@ Scenario: GH51-AC21 Refuse other methods and large bodies
 
 ```gherkin
 Scenario: GH51-AC22 Count tool calls against the limits
-  Given the token limit of M9 and the item limit of #38 are small
+  Given the token limit of M9 and the link limit of #40 are small
   When a client calls tools up to a limit
-  Then each tools/call counts as one request and each save_link as one item
+  Then each tools/call counts as one request of the token limit
   And the call over the limit gets 429
   And save_link in a full account is a tool error that names the limit
 ```
@@ -471,15 +490,16 @@ production scenario is an owner step.
 
 ## Data
 
-- `oauth_client`: one row for each MCP client. `clientId` (unique), `kind`
-  (`cimd` or `dcr`), `name`, `redirectUris`, `fetchedAt` for a metadata
-  document, `addressHash` of the registering address, `createdAt`.
-- `authorization_request`: adds `audience` (null or `mcp`).
-- `device_session`: adds `audience` (null or `mcp`).
-- `client`: an MCP session has the kind `mcp` and the method of the
-  sign-in.
+- `oauth_client`: one row for each MCP client. `clientId` (unique),
+  `source` (`cimd` or `dcr`), `name`, `redirectUris`, `fetchedAt` for a
+  metadata document, `addressHash` of the registering address,
+  `createdAt`.
+- `client`: adds `oauthClientId`. An MCP session has the kind `mcp`, the
+  method of the sign-in, and the `client_id` of its MCP client.
+- `authorization_request`: no change. `clientKind` holds the `client_id`
+  of the MCP client.
 
-One migration adds the table and the two columns. It changes no row.
+One migration adds the table and the column. It changes no row.
 
 ## Settings
 

@@ -43,6 +43,18 @@ under the new version. See `docs/releasing.md`.
   smoke check tests that file, an iOS challenge, and the refusal of a
   made-up iOS answer.
 
+### Added
+
+- The server has a remote MCP endpoint, `POST /mcp`, with the five link
+  tools of the local MCP server (#51). An MCP client signs in through the
+  browser with MCP authorization: the server publishes protected resource
+  metadata, takes Client ID Metadata Documents and Dynamic Client
+  Registration, and always shows a consent page for an MCP client. An MCP
+  token works only on `/mcp`. A new migration adds the table
+  `oauth_client` and the column `client.oauthClientId`. It changes no row.
+  `ATODE_MCP=off` turns the endpoint off, and `ATODE_MCP_ORIGINS` names
+  more origins whose pages can call it.
+
 ## [0.12.0] - 2026-12-14
 
 - The shared client package can now send its server calls through an HTTP

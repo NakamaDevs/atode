@@ -19,12 +19,15 @@ import 'src/email/email_sender.dart';
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
 import 'src/handoff/client_registry.dart';
+import 'src/handoff/metadata_fetcher.dart';
 import 'src/handoff/sign_in_routes.dart';
 import 'src/passkeys/passkey_config.dart';
 import 'src/guard/guard_config.dart';
 import 'src/guard/guard_middleware.dart';
 import 'src/guard/request_guard.dart';
 import 'src/links/link_quota.dart';
+import 'src/mcp/mcp_config.dart';
+import 'src/mcp/mcp_route.dart';
 import 'src/telemetry/sentry_local.dart';
 import 'src/telemetry/tracing.dart';
 import 'src/web/legacy_host.dart';
@@ -91,6 +94,7 @@ Future<Serverpod> startServer(
   void Function(String line)? guardLog,
   void Function(String line)? quotaLog,
   EmailSender? emailSender,
+  MetadataFetcher? metadataFetcher,
   Tracer? tracer,
   SentryLocalConfig? sentryLocal,
 }) async {
@@ -119,6 +123,10 @@ Future<Serverpod> startServer(
         : publicOrigin(pod),
   );
   final registry = ClientRegistry.fromEnvironment(env);
+  // The remote MCP endpoint and its authorization (GH-51). A bad origin
+  // stops the server here.
+  final mcp = readMcpSettings(env, fetcher: metadataFetcher);
+  stderr.writeln(mcp == null ? 'Remote MCP: off.' : 'Remote MCP: on.');
   // The email settings too: a half-set sender stops the server (GH55-AC14).
   final emailConfig = readEmailConfig(
     pod.getPassword,
@@ -161,9 +169,12 @@ Future<Serverpod> startServer(
       pod,
       config: () => readPasskeyConfig(env, publicOrigin: publicOrigin(pod)),
       registry: registry,
+      mcp: mcp,
       warn: signInWarning,
     ),
   );
+  // The remote MCP endpoint (GH-51).
+  if (mcp != null) pod.server.addMiddleware(mcpRoute(pod, mcp));
   // The recovery email of an account and the two links (GH-55).
   pod.server.addMiddleware(
     emailRoutes(

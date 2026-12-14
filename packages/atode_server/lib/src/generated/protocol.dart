@@ -47,6 +47,7 @@ import 'backups/invalid_backup_report.dart' as _i68db5xv;
 import 'email/email_send_row.dart' as _i89xfdnn;
 import 'email/email_verification_row.dart' as _ibi4w7kt;
 import 'handoff/authorization_request_row.dart' as _ipx0feh0;
+import 'handoff/oauth_client_row.dart' as _ioefv2ws;
 import 'links/attributes_result.dart' as _i61jef07;
 import 'links/attributes_update.dart' as _i5opvpfz;
 import 'links/change_page.dart' as _igaoatkm;
@@ -84,6 +85,7 @@ export 'backups/invalid_backup_report.dart';
 export 'email/email_send_row.dart';
 export 'email/email_verification_row.dart';
 export 'handoff/authorization_request_row.dart';
+export 'handoff/oauth_client_row.dart';
 export 'links/attributes_result.dart';
 export 'links/attributes_update.dart';
 export 'links/change_page.dart';
@@ -135,6 +137,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i89xfdnn.EmailSendRow>,
           _is.getType<_ibi4w7kt.EmailVerificationRow>,
           _is.getType<_ipx0feh0.AuthorizationRequestRow>,
+          _is.getType<_ioefv2ws.OauthClientRow>,
           _is.getType<_i61jef07.AttributesResult>,
           _is.getType<_i5opvpfz.AttributesUpdate>,
           _is.getType<_igaoatkm.ChangePage>,
@@ -172,6 +175,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i89xfdnn.EmailSendRow?>,
           _is.getType<_ibi4w7kt.EmailVerificationRow?>,
           _is.getType<_ipx0feh0.AuthorizationRequestRow?>,
+          _is.getType<_ioefv2ws.OauthClientRow?>,
           _is.getType<_i61jef07.AttributesResult?>,
           _is.getType<_i5opvpfz.AttributesUpdate?>,
           _is.getType<_igaoatkm.ChangePage?>,
@@ -191,8 +195,8 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_icmrygps.PasskeyInfo?>,
           _is.getType<_iif1h9oj.PasskeyRow?>,
           _is.getType<_ilaw0co6.RecoveryCodeRow?>,
-          _is.getType<List<_iqbaac7h.LinkStateData>>,
           _is.getType<List<String>>,
+          _is.getType<List<_iqbaac7h.LinkStateData>>,
           _is.getType<List<_irdcztoh.LinkData>>,
           _is.getType<List<_i6r3d3yh.PasskeyInfo>>,
           _is.getType<List<_ikshofeo.LinkData>>,
@@ -224,6 +228,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'EmailSendRow',
           'EmailVerificationRow',
           'AuthorizationRequestRow',
+          'OauthClientRow',
           'AttributesResult',
           'AttributesUpdate',
           'ChangePage',
@@ -866,6 +871,12 @@ class Protocol extends _is.DatabaseSerializationManager
           isNullable: true,
           dartType: 'String?',
         ),
+        _isp.ColumnDefinition(
+          name: 'oauthClientId',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -1427,6 +1438,80 @@ class Protocol extends _is.DatabaseSerializationManager
       managed: true,
     ),
     _isp.TableDefinition(
+      name: 'oauth_client',
+      dartName: 'OauthClientRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'random',
+        ),
+        _isp.ColumnDefinition(
+          name: 'clientId',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'source',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'redirectUris',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<String>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'fetchedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'addressHash',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'oauth_client_client_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'clientId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
       name: 'passkey',
       dartName: 'PasskeyRow',
       schema: 'public',
@@ -1760,6 +1845,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _ipx0feh0.AuthorizationRequestRow) {
       return _ipx0feh0.AuthorizationRequestRow.fromJson(data) as T;
     }
+    if (t == _ioefv2ws.OauthClientRow) {
+      return _ioefv2ws.OauthClientRow.fromJson(data) as T;
+    }
     if (t == _i61jef07.AttributesResult) {
       return _i61jef07.AttributesResult.fromJson(data) as T;
     }
@@ -1890,6 +1978,10 @@ class Protocol extends _is.DatabaseSerializationManager
               : null)
           as T;
     }
+    if (t == _is.getType<_ioefv2ws.OauthClientRow?>()) {
+      return (data != null ? _ioefv2ws.OauthClientRow.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_i61jef07.AttributesResult?>()) {
       return (data != null ? _i61jef07.AttributesResult.fromJson(data) : null)
           as T;
@@ -1964,14 +2056,14 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null ? _ilaw0co6.RecoveryCodeRow.fromJson(data) : null)
           as T;
     }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
     if (t == List<_iqbaac7h.LinkStateData>) {
       return (data as List)
               .map((e) => deserialize<_iqbaac7h.LinkStateData>(e))
               .toList()
           as T;
-    }
-    if (t == List<String>) {
-      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
     if (t == List<_irdcztoh.LinkData>) {
       return (data as List)
@@ -2063,6 +2155,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _i89xfdnn.EmailSendRow => 'EmailSendRow',
       _ibi4w7kt.EmailVerificationRow => 'EmailVerificationRow',
       _ipx0feh0.AuthorizationRequestRow => 'AuthorizationRequestRow',
+      _ioefv2ws.OauthClientRow => 'OauthClientRow',
       _i61jef07.AttributesResult => 'AttributesResult',
       _i5opvpfz.AttributesUpdate => 'AttributesUpdate',
       _igaoatkm.ChangePage => 'ChangePage',
@@ -2132,6 +2225,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'EmailVerificationRow';
       case _ipx0feh0.AuthorizationRequestRow():
         return 'AuthorizationRequestRow';
+      case _ioefv2ws.OauthClientRow():
+        return 'OauthClientRow';
       case _i61jef07.AttributesResult():
         return 'AttributesResult';
       case _i5opvpfz.AttributesUpdate():
@@ -2238,6 +2333,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'AuthorizationRequestRow') {
       return deserialize<_ipx0feh0.AuthorizationRequestRow>(data['data']);
     }
+    if (dataClassName == 'OauthClientRow') {
+      return deserialize<_ioefv2ws.OauthClientRow>(data['data']);
+    }
     if (dataClassName == 'AttributesResult') {
       return deserialize<_i61jef07.AttributesResult>(data['data']);
     }
@@ -2331,6 +2429,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return _ibi4w7kt.EmailVerificationRow.t;
       case _ipx0feh0.AuthorizationRequestRow:
         return _ipx0feh0.AuthorizationRequestRow.t;
+      case _ioefv2ws.OauthClientRow:
+        return _ioefv2ws.OauthClientRow.t;
       case _ighihfvz.LinkRow:
         return _ighihfvz.LinkRow.t;
       case _ix48g5bk.AuthChallengeRow:

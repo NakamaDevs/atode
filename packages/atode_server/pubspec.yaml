@@ -10,11 +10,16 @@ environment:
 
 dependencies:
   atode_core: any
+  # The five link tools of the remote /mcp endpoint (GH-51).
+  atode_mcp: any
   atode_sync: any
   # 6.5.4 was published on 2026-11-27. It reads the passkey data (GH-53).
   cbor: 6.5.4
   # 3.0.8 was published on 2026-10-26, outside the 7-day quarantine.
   crypto: 3.0.8
+  # The same beta that atode_mcp pins. It was published on 2026-11-18. See
+  # docs/research/2026-12-09-mcp-client-spike.md.
+  dart_mcp: 0.6.0-beta.0
   # 4.0.0 was published on 2025-02-19. It checks the ES256 and RS256
   # signatures of passkeys in pure Dart (GH-53).
   pointycastle: 4.0.0

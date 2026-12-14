@@ -124,6 +124,7 @@ class Accounts {
     required String method,
     required DateTime now,
     required Transaction transaction,
+    String? oauthClientId,
   }) async {
     if (installationId != null) {
       final known = await ClientRow.db.findFirstRow(
@@ -154,6 +155,7 @@ class Accounts {
         kind: kind,
         installationId: installationId,
         method: method,
+        oauthClientId: oauthClientId,
       ),
       transaction: transaction,
     );

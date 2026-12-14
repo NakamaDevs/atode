@@ -18,8 +18,11 @@ import '../passkeys/passkey_config.dart';
 import '../passkeys/passkeys.dart';
 import '../passkeys/webauthn.dart';
 import '../web/web_files.dart' show webContentSecurityPolicy;
+import '../mcp/mcp_config.dart';
 import 'client_registry.dart';
 import 'handoff.dart';
+import 'mcp_client_store.dart';
+import 'mcp_clients.dart';
 import 'sign_in_pages.dart';
 
 /// The cookie that ties a browser to one pending hand-off (GH-53). It is
@@ -42,6 +45,7 @@ Middleware signInRoutes(
   Serverpod pod, {
   required PasskeyConfig Function() config,
   required ClientRegistry registry,
+  McpSettings? mcp,
   Random? random,
   void Function(String message)? warn,
 }) {
@@ -56,7 +60,7 @@ Middleware signInRoutes(
         path.startsWith('/.well-known/');
     if (!known) return next(request);
     final settings = resolved ??= config();
-    final routes = _Routes(pod, settings, registry, source, log);
+    final routes = _Routes(pod, settings, registry, mcp, source, log);
     final handler = routes.find(request.method, path);
     if (handler == null) {
       // A path of these routes with another method.
@@ -76,11 +80,22 @@ Middleware signInRoutes(
 typedef _Handler = Future<Response> Function(Session session, Request request);
 
 final class _Routes {
-  _Routes(this.pod, this.config, this.registry, this.random, this.warn);
+  _Routes(
+    this.pod,
+    this.config,
+    this.registry,
+    this.mcp,
+    this.random,
+    this.warn,
+  );
 
   final Serverpod pod;
   final PasskeyConfig config;
   final ClientRegistry registry;
+
+  /// Null when the remote MCP endpoint is off: then the server knows no
+  /// MCP client (GH-51).
+  final McpSettings? mcp;
   final Random random;
   final void Function(String message) warn;
 
@@ -97,6 +112,11 @@ final class _Routes {
     '/oauth/page.js': {Method.get: _script},
     '/oauth/page.css': {Method.get: _style},
     '/.well-known/oauth-authorization-server': {Method.get: _metadata},
+    if (mcp != null) ...{
+      '/oauth/register': {Method.post: _anyOrigin(_registerClient)},
+      '/.well-known/oauth-protected-resource': {Method.get: _resource},
+      '/.well-known/oauth-protected-resource/mcp': {Method.get: _resource},
+    },
     '/.well-known/apple-app-site-association': {Method.get: _apple},
     '/.well-known/assetlinks.json': {Method.get: _android},
   };
@@ -127,6 +147,25 @@ final class _Routes {
   );
 
   Handoff _handoff(Session session) => Handoff(session, random: random);
+
+  McpClients _mcpClients(Session session) =>
+      McpClients(session, fetcher: mcp!.fetcher, random: random);
+
+  /// Whether [clientId] can be an MCP client of this server.
+  bool _isMcp(String? clientId) =>
+      mcp != null &&
+      clientId != null &&
+      registry.kind(clientId) == null &&
+      isMcpClientId(clientId);
+
+  /// Where an MCP client comes from, for the pages: the host of its
+  /// metadata document, or that it registered itself.
+  String _sourceOf(OauthClientRow client) => client.source == 'cimd'
+      ? Uri.parse(client.clientId).host
+      : 'registered by itself';
+
+  bool _isLoopback(String redirectUri) =>
+      Uri.parse(redirectUri).scheme == 'http';
 
   /// A browser sends `Origin` on every POST. It must be the server's own.
   /// A client that is not a browser sends none.
@@ -288,6 +327,21 @@ final class _Routes {
           cookies: [await _newSession(session, result.accountId)],
         );
       }
+      // An MCP client always gets the consent page: nobody checked its
+      // name, so the passkey prompt is not the consent (GH51-AC12).
+      final pending = await AuthorizationRequestRow.db.findById(
+        session,
+        requestId,
+      );
+      if (pending != null && isMcpClientId(pending.clientKind)) {
+        final form = await _handoff(session)
+            .signedIn(requestId, result.accountId, method: 'passkey');
+        if (form == null) return _refused('no_request', HttpStatus.badRequest);
+        return jsonAnswer(HttpStatus.ok, {
+          'ok': true,
+          'redirect': '/oauth/consent',
+        });
+      }
       // A hand-off: the passkey prompt is the consent (GH53-AC22). It
       // makes no web session.
       final redirect = await _handoff(session)
@@ -447,8 +501,31 @@ final class _Routes {
   Future<Response> _authorize(Session session, Request request) async {
     final AuthorizeRequest authorize;
     final query = request.url.queryParameters;
+    final destination = request.headers['sec-fetch-dest']?.firstOrNull;
+    OauthClientRow? mcpClient;
     try {
-      authorize = readAuthorize(registry, query);
+      if (_isMcp(query['client_id'])) {
+        // Only a page load makes the server fetch a metadata document.
+        if (destination != null && destination != 'document') {
+          throw const AuthorizeRefused('invalid_request', redirect: false);
+        }
+        final lookup = await _mcpClients(session).find(
+          query['client_id']!,
+          address: currentGuardRequest()?.client.key ?? 'none',
+        );
+        if (lookup.limited) return tooManyFailures();
+        mcpClient = lookup.client;
+        if (mcpClient == null) {
+          throw const AuthorizeRefused('invalid_request', redirect: false);
+        }
+        authorize = readMcpAuthorize(
+          mcpClient,
+          query,
+          resource: mcpResource(origin),
+        );
+      } else {
+        authorize = readAuthorize(registry, query);
+      }
     } on AuthorizeRefused catch (refused) {
       if (!refused.redirect) {
         // The redirect URI is not trusted: never send the browser there.
@@ -476,7 +553,6 @@ final class _Routes {
     }
     // Only a page load starts a request. An image or a script of another
     // site must not use up the requests of this address (GH53-AC29).
-    final destination = request.headers['sec-fetch-dest']?.firstOrNull;
     if (destination != null && destination != 'document') {
       return _page(
         errorPage(
@@ -494,11 +570,18 @@ final class _Routes {
     );
     if (pending == null) return tooManyFailures();
     return _page(
-      signInPage(
-        client: authorize.kind.name,
-        label: authorize.label,
-        target: registry.describe(authorize.kind, authorize.redirectUri),
-      ),
+      mcpClient == null
+          ? signInPage(
+              client: authorize.kind.name,
+              label: authorize.label,
+              target: registry.describe(authorize.kind, authorize.redirectUri),
+            )
+          : mcpSignInPage(
+              name: mcpClient.name,
+              source: _sourceOf(mcpClient),
+              target: registry.describe(authorize.kind, authorize.redirectUri),
+              loopback: _isLoopback(authorize.redirectUri),
+            ),
       cookie: _handoffCookie(pending.cookie),
     );
   }
@@ -508,7 +591,14 @@ final class _Routes {
     final handoff = _handoff(session);
     final pending = await handoff.pending(readCookie(request, handoffCookie));
     final accountId = pending?.accountId;
-    if (pending == null || accountId == null || pending.method != 'github') {
+    final mcpClient = pending != null && _isMcp(pending.clientKind)
+        ? await _mcpClients(session).known(pending.clientKind)
+        : null;
+    // A fixed client has this page only after GitHub. An MCP client has it
+    // after each sign-in (GH51-AC12).
+    if (pending == null ||
+        accountId == null ||
+        (mcpClient == null && pending.method != 'github')) {
       return _page(
         errorPage(
           'This sign-in has ended.',
@@ -517,11 +607,35 @@ final class _Routes {
         status: HttpStatus.badRequest,
       );
     }
-    final kind = registry.kind(pending.clientKind)!;
+    final kind = registry.kind(pending.clientKind);
     final account = await AccountRow.db.findById(session, accountId);
     // A new form value for each page: the one before stops working.
-    final form = await handoff.signedIn(pending.id!, accountId);
+    final form = await handoff.signedIn(
+      pending.id!,
+      accountId,
+      method: pending.method ?? 'github',
+    );
     if (form == null || account == null) {
+      return _page(
+        errorPage('This sign-in has ended.', 'Start the sign-in again.'),
+        status: HttpStatus.badRequest,
+      );
+    }
+    final name = account.githubLogin ?? account.displayName ?? '';
+    if (mcpClient != null) {
+      final target = Uri.parse(pending.redirectUri);
+      return _page(
+        mcpConsentPage(
+          name: mcpClient.name,
+          source: _sourceOf(mcpClient),
+          target: '${target.host} port ${target.port}',
+          loopback: _isLoopback(pending.redirectUri),
+          account: name,
+          form: form,
+        ),
+      );
+    }
+    if (kind == null) {
       return _page(
         errorPage('This sign-in has ended.', 'Start the sign-in again.'),
         status: HttpStatus.badRequest,
@@ -532,7 +646,7 @@ final class _Routes {
         client: kind.name,
         label: pending.label,
         target: registry.describe(kind, pending.redirectUri),
-        account: account.githubLogin ?? account.displayName ?? '',
+        account: name,
         form: form,
       ),
     );
@@ -564,6 +678,9 @@ final class _Routes {
   Future<Response> _token(Session session, Request request) async {
     final form = await readForm(request);
     if (form == null) return _oauthError('invalid_request');
+    if (form['grant_type'] == 'refresh_token' && mcp != null) {
+      return _refresh(session, form);
+    }
     if (form['grant_type'] != 'authorization_code') {
       return _oauthError('unsupported_grant_type');
     }
@@ -577,6 +694,16 @@ final class _Routes {
         clientId == null) {
       return _oauthError('invalid_request');
     }
+    // Only an MCP client asks for a resource, and only for the MCP
+    // resource of this server (GH51-AC15).
+    final resource = form['resource'];
+    if (resource != null &&
+        !(_isMcp(clientId) && resource == mcpResource(origin))) {
+      return _oauthError('invalid_target');
+    }
+    if (isMcpClientId(clientId) && !_isMcp(clientId)) {
+      return _oauthError('invalid_client');
+    }
     return countedAttempt(() async {
       final result = await _handoff(session).exchange(
         code: code,
@@ -585,6 +712,7 @@ final class _Routes {
         clientId: clientId,
       );
       if (result == null) throw FailedAttempt(_oauthError('invalid_grant'));
+      if (result.mcp) return _mcpTokens(result.tokens);
       return jsonAnswer(
         HttpStatus.ok,
         {
@@ -599,6 +727,88 @@ final class _Routes {
     });
   }
 
+  Response _mcpTokens(IssuedTokens tokens) => jsonAnswer(
+    HttpStatus.ok,
+    {
+      'access_token': tokens.accessToken,
+      'refresh_token': tokens.refreshToken,
+      'token_type': 'Bearer',
+      'expires_in': accessLifetime.inSeconds,
+      'scope': mcpScope,
+    },
+    more: const {'pragma': 'no-cache'},
+  );
+
+  /// The refresh of an MCP session (GH51-AC17). The token rotates: the
+  /// one before works only inside the grace time of GH-54, and a reuse
+  /// after it ends the session.
+  Future<Response> _refresh(Session session, Map<String, String> form) async {
+    final token = form['refresh_token'];
+    final clientId = form['client_id'];
+    if (token == null || clientId == null) {
+      return _oauthError('invalid_request');
+    }
+    if (!scopeAllowed(form['scope'])) return _oauthError('invalid_scope');
+    final resource = form['resource'];
+    if (resource != null && resource != mcpResource(origin)) {
+      return _oauthError('invalid_target');
+    }
+    return countedAttempt(() async {
+      final tokens = await DeviceSessions(
+        session,
+        random: random,
+      ).refresh(token, mcpClientId: clientId);
+      if (tokens == null) throw FailedAttempt(_oauthError('invalid_grant'));
+      return _mcpTokens(tokens);
+    });
+  }
+
+  /// Dynamic Client Registration of an MCP client (RFC 7591, GH51-AC9).
+  Future<Response> _registerClient(Session session, Request request) async {
+    Response refused(String error) =>
+        jsonAnswer(HttpStatus.badRequest, {'error': error});
+    final body = await readJson(request);
+    final McpClientInfo info;
+    try {
+      info = readRegistration(body);
+    } on RegistrationRefused catch (error) {
+      return refused(error.error);
+    }
+    final client = await _mcpClients(session)
+        .register(info, address: currentGuardRequest()?.client.key ?? 'none');
+    if (client == null) return tooManyFailures();
+    return jsonAnswer(HttpStatus.created, {
+      'client_id': client.clientId,
+      'client_id_issued_at': client.createdAt.millisecondsSinceEpoch ~/ 1000,
+      'client_name': client.name,
+      'redirect_uris': client.redirectUris,
+      'token_endpoint_auth_method': 'none',
+      'grant_types': ['authorization_code', 'refresh_token'],
+      'response_types': ['code'],
+      'scope': mcpScope,
+    });
+  }
+
+  /// The protected resource metadata of `/mcp` (RFC 9728, GH51-AC1).
+  Future<Response> _resource(Session session, Request request) async =>
+      Response.ok(
+        body: Body.fromString(
+          jsonEncode({
+            'resource': mcpResource(origin),
+            'authorization_servers': [origin.toString()],
+            'scopes_supported': [mcpScope],
+            'bearer_methods_supported': ['header'],
+            'resource_name': 'Atode',
+          }),
+          mimeType: MimeType.json,
+        ),
+        headers: Headers.build((h) {
+          h['cache-control'] = ['no-cache'];
+          h['x-content-type-options'] = ['nosniff'];
+          h['access-control-allow-origin'] = ['*'];
+        }),
+      );
+
   Response _oauthError(String error) =>
       jsonAnswer(HttpStatus.badRequest, {'error': error});
 
@@ -608,7 +818,9 @@ final class _Routes {
     if (token == null || token.isEmpty) return _oauthError('invalid_request');
     if (looksLikeToken(token) ||
         looksLikeAccessToken(token) ||
-        refreshTokenSessionId(token) != null) {
+        refreshTokenSessionId(token) != null ||
+        looksLikeMcpAccessToken(token) ||
+        mcpRefreshTokenSessionId(token) != null) {
       await _handoff(session).revoke(token);
     }
     return jsonAnswer(HttpStatus.ok, const <String, Object>{});
@@ -624,10 +836,18 @@ final class _Routes {
           'token_endpoint': at('/oauth/token'),
           'revocation_endpoint': at('/oauth/revoke'),
           'response_types_supported': ['code'],
-          'grant_types_supported': ['authorization_code'],
+          'grant_types_supported': [
+            'authorization_code',
+            if (mcp != null) 'refresh_token',
+          ],
           'code_challenge_methods_supported': ['S256'],
           'token_endpoint_auth_methods_supported': ['none'],
           'authorization_response_iss_parameter_supported': true,
+          if (mcp != null) ...{
+            'registration_endpoint': at('/oauth/register'),
+            'client_id_metadata_document_supported': true,
+            'scopes_supported': [mcpScope],
+          },
         }),
         mimeType: MimeType.json,
       ),

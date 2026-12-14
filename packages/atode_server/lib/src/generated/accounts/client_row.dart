@@ -32,6 +32,7 @@ abstract class ClientRow
     this.kind,
     this.installationId,
     this.method,
+    this.oauthClientId,
   });
 
   factory ClientRow({
@@ -45,6 +46,7 @@ abstract class ClientRow
     String? kind,
     String? installationId,
     String? method,
+    String? oauthClientId,
   }) = _ClientRowImpl;
 
   factory ClientRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -71,6 +73,7 @@ abstract class ClientRow
       kind: jsonSerialization['kind'] as String?,
       installationId: jsonSerialization['installationId'] as String?,
       method: jsonSerialization['method'] as String?,
+      oauthClientId: jsonSerialization['oauthClientId'] as String?,
     );
   }
 
@@ -108,6 +111,10 @@ abstract class ClientRow
   /// How the person signed in for it: `passkey`, `github`, or `token`.
   String? method;
 
+  /// The `client_id` of the MCP client of an MCP session (GH-51). Null
+  /// for every other client.
+  String? oauthClientId;
+
   @override
   _is.Table<_is.UuidValue?> get table => t;
 
@@ -125,6 +132,7 @@ abstract class ClientRow
     String? kind,
     String? installationId,
     String? method,
+    String? oauthClientId,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -140,6 +148,7 @@ abstract class ClientRow
       if (kind != null) 'kind': kind,
       if (installationId != null) 'installationId': installationId,
       if (method != null) 'method': method,
+      if (oauthClientId != null) 'oauthClientId': oauthClientId,
     };
   }
 
@@ -195,6 +204,7 @@ class _ClientRowImpl extends ClientRow {
     String? kind,
     String? installationId,
     String? method,
+    String? oauthClientId,
   }) : super._(
          id: id,
          accountId: accountId,
@@ -206,6 +216,7 @@ class _ClientRowImpl extends ClientRow {
          kind: kind,
          installationId: installationId,
          method: method,
+         oauthClientId: oauthClientId,
        );
 
   /// Returns a shallow copy of this [ClientRow]
@@ -223,6 +234,7 @@ class _ClientRowImpl extends ClientRow {
     Object? kind = _Undefined,
     Object? installationId = _Undefined,
     Object? method = _Undefined,
+    Object? oauthClientId = _Undefined,
   }) {
     return ClientRow(
       id: id is _is.UndefinedSentinel ? this.id : id,
@@ -241,6 +253,9 @@ class _ClientRowImpl extends ClientRow {
           ? installationId
           : this.installationId,
       method: method is String? ? method : this.method,
+      oauthClientId: oauthClientId is String?
+          ? oauthClientId
+          : this.oauthClientId,
     );
   }
 }
@@ -272,6 +287,9 @@ class ClientRowUpdateTable extends _is.UpdateTable<ClientRowTable> {
 
   _is.ColumnValue<String, String> method(String? value) =>
       _is.ColumnValue(table.method, value);
+
+  _is.ColumnValue<String, String> oauthClientId(String? value) =>
+      _is.ColumnValue(table.oauthClientId, value);
 }
 
 class ClientRowTable extends _is.Table<_is.UuidValue?> {
@@ -285,6 +303,7 @@ class ClientRowTable extends _is.Table<_is.UuidValue?> {
     kind = _is.ColumnString('kind', this);
     installationId = _is.ColumnString('installationId', this);
     method = _is.ColumnString('method', this);
+    oauthClientId = _is.ColumnString('oauthClientId', this);
   }
 
   late final ClientRowUpdateTable updateTable;
@@ -316,6 +335,10 @@ class ClientRowTable extends _is.Table<_is.UuidValue?> {
   /// How the person signed in for it: `passkey`, `github`, or `token`.
   late final _is.ColumnString method;
 
+  /// The `client_id` of the MCP client of an MCP session (GH-51). Null
+  /// for every other client.
+  late final _is.ColumnString oauthClientId;
+
   _iivzj9fr.AccountRowTable get account {
     if (_account != null) return _account!;
     _account = _is.createRelationTable(
@@ -340,6 +363,7 @@ class ClientRowTable extends _is.Table<_is.UuidValue?> {
     kind,
     installationId,
     method,
+    oauthClientId,
   ];
 
   @override

@@ -4,6 +4,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../auth/token.dart';
 import '../generated/protocol.dart';
+import '../handoff/mcp_clients.dart';
 import 'accounts.dart';
 
 /// How long an access token works after it was issued (GH54-AC4).
@@ -106,6 +107,7 @@ class DeviceSessions {
     UuidValue clientId, {
     required Transaction transaction,
     DateTime? now,
+    bool mcp = false,
   }) async {
     final time = now ?? DateTime.now().toUtc();
     await DeviceSessionRow.db.deleteWhere(
@@ -114,7 +116,7 @@ class DeviceSessions {
       transaction: transaction,
     );
     final id = const Uuid().v4obj();
-    final tokens = _newPair(id);
+    final tokens = _newPair(id, mcp: mcp);
     await DeviceSessionRow.db.insertRow(
       _session,
       DeviceSessionRow(
@@ -140,20 +142,36 @@ class DeviceSessions {
   /// (GH54-AC6).
   ///
   /// Returns null when the server refuses the token.
-  Future<IssuedTokens?> refresh(String refreshToken, {DateTime? now}) async {
-    final id = refreshTokenSessionId(refreshToken);
+  Future<IssuedTokens?> refresh(
+    String refreshToken, {
+    DateTime? now,
+    String? mcpClientId,
+  }) async {
+    final mcp = mcpClientId != null;
+    final id = mcp
+        ? mcpRefreshTokenSessionId(refreshToken)
+        : refreshTokenSessionId(refreshToken);
     if (id == null) return null;
     final time = now ?? DateTime.now().toUtc();
     final presented = hashToken(refreshToken);
     final sessionId = UuidValue.fromString(id);
-    final tokens = _newPair(sessionId);
+    final tokens = _newPair(sessionId, mcp: mcp);
     return _session.db.transaction((transaction) async {
       final found = await DeviceSessionRow.db.findById(
         _session,
         sessionId,
+        include: DeviceSessionRow.include(client: ClientRow.include()),
         transaction: transaction,
       );
       if (found == null) return null;
+      // A token of one kind does nothing to a session of the other kind,
+      // and an MCP token works only for the MCP client that got it
+      // (GH51-AC17).
+      final client = found.client;
+      if ((client?.kind == mcpClientKind) != mcp ||
+          (mcp && client?.oauthClientId != mcpClientId)) {
+        return null;
+      }
       if (isIdle(found.lastUsedAt, time)) {
         await DeviceSessionRow.db.deleteRow(
           _session,
@@ -206,8 +224,15 @@ class DeviceSessions {
   ///
   /// Records the use in `lastUsedAt`, at most once each
   /// [Accounts.lastUsedPrecision].
-  Future<TokenOwner?> authenticate(String accessToken, {DateTime? now}) async {
-    if (!looksLikeAccessToken(accessToken)) return null;
+  Future<TokenOwner?> authenticate(
+    String accessToken, {
+    DateTime? now,
+    bool mcp = false,
+  }) async {
+    final formed = mcp
+        ? looksLikeMcpAccessToken(accessToken)
+        : looksLikeAccessToken(accessToken);
+    if (!formed) return null;
     final row = await DeviceSessionRow.db.findFirstRow(
       _session,
       where: (t) => t.accessHash.equals(hashToken(accessToken)),
@@ -215,6 +240,9 @@ class DeviceSessions {
     );
     final client = row?.client;
     if (row == null || client == null || client.revokedAt != null) return null;
+    // An MCP session works only on /mcp, and no other session works there
+    // (GH51-AC15).
+    if ((client.kind == mcpClientKind) != mcp) return null;
     final time = now ?? DateTime.now().toUtc();
     if (time.difference(row.accessIssuedAt) >= accessLifetime) return null;
     if (isIdle(row.lastUsedAt, time)) return null;
@@ -228,8 +256,16 @@ class DeviceSessions {
     return (accountId: client.accountId, clientId: client.id!);
   }
 
-  IssuedTokens _newPair(UuidValue sessionId) => (
-    accessToken: generateAccessToken(random: _random),
-    refreshToken: generateRefreshToken(sessionId.uuid, random: _random),
-  );
+  IssuedTokens _newPair(UuidValue sessionId, {bool mcp = false}) => mcp
+      ? (
+          accessToken: generateMcpAccessToken(random: _random),
+          refreshToken: generateMcpRefreshToken(
+            sessionId.uuid,
+            random: _random,
+          ),
+        )
+      : (
+          accessToken: generateAccessToken(random: _random),
+          refreshToken: generateRefreshToken(sessionId.uuid, random: _random),
+        );
 }
