@@ -11,9 +11,9 @@ lines under the new version. See `docs/releasing.md`.
 - The app ID is now `com.nakamadevs.atode.desktop` on macOS and Linux, the
   owner's choice of 2026-12-14 (#59). 0.2.0 used
   `dev.nakamadevs.atode.desktop`. The links and the sign-in stay. After the
-  update, macOS can ask once for the login password to let Atode read its
-  Keychain item: choose Always Allow. If the app shows the sign-in, sign
-  in once. The Linux `.desktop` entry now matches the window by this ID.
+  update, macOS can ask for the login password once for each Keychain
+  item: Atode for `desktop`, and the bundled `atode` for `mcp`. Choose
+  Always Allow. If the app shows the sign-in, sign in once. The Linux `.desktop` entry now matches the window by this ID.
 
 ## [0.2.0] - 2026-12-14
 

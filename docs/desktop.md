@@ -8,7 +8,7 @@ can search your links. The spec is
 
 The app ID is `com.nakamadevs.atode.desktop` on macOS and Linux.
 
-Windows is not supported in v0.2. It is the milestone `Desktop app v2`.
+Windows is not supported in v0.3. It is the milestone `Desktop app v2`.
 
 ## Install on macOS
 
@@ -34,10 +34,12 @@ the sign-in is the login Keychain item with the service
 `dev.nakamadevs.atode` and the account `desktop`, and that does not
 change.
 
-The app has no Developer ID signature, so macOS can ask once for your
-login password, so that Atode can read that item. Enter it and choose
-**Always Allow**. If you choose **Deny**, or the app shows the sign-in
-screen, sign in once. There is no old item to remove.
+The app has no Developer ID signature, so macOS can ask for your login
+password once for each Keychain item that a new build reads. Atode asks
+for the `desktop` item. The bundled `atode` (the MCP server) can ask for
+the `mcp` item, also when an MCP client starts it. Enter the password and
+choose **Always Allow** each time. If you choose **Deny**, or the app shows
+the sign-in screen, sign in once. There is no old item to remove.
 
 ## Install on Linux
 

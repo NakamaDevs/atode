@@ -46,8 +46,9 @@ macOS ties a Keychain entry to the app. We read the code and the installed
 3. **No old item to remove.** The issue asks to remove the old Keychain
    item on the first start. There is no item of the old ID: the app keeps
    using the same item. Removing it would force a sign-in for no reason.
-4. **What the owner sees after the update.** macOS can ask once for the
-   login password, so that Atode can read its Keychain entry. Enter it and
+4. **What the owner sees after the update.** macOS can ask for the login
+   password once for each item that a new build reads: Atode for the
+   `desktop` item, and the bundled `atode` for the `mcp` item. Enter it and
    choose **Always Allow**. If the person chooses **Deny**, or the app
    shows the sign-in screen, sign in once. The release notes say this.
 5. **Linux window matching.** The `.desktop` entry gets
