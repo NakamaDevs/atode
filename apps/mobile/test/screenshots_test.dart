@@ -1,0 +1,165 @@
+/// GH60-AC16: draws the screens of the mobile app in the light and the
+/// dark theme, with synthetic links on atode.example, and writes a PNG
+/// file for each. It opens no window, and it needs no device.
+///
+/// It runs only when ATODE_SHOTS names a folder:
+///
+///     ATODE_SHOTS=/path/to/folder flutter test test/screenshots_test.dart
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:atode_core/atode_core.dart';
+import 'package:atode_local/atode_local.dart';
+import 'package:atode_mobile/src/mobile_controller.dart';
+import 'package:atode_sync/atode_sync.dart';
+import 'package:atode_mobile/src/pigeon/share_api.g.dart';
+import 'package:atode_mobile/src/ui/atode_app.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support.dart';
+
+final _shots = Platform.environment['ATODE_SHOTS'];
+final _frame = GlobalKey();
+
+const _url = 'https://atode.example';
+const _token = 'synthetic-token-0123456789-abcdefghijklmnop';
+
+/// The Material app on Android draws text in Roboto and its icons in
+/// MaterialIcons. A widget test has neither until they are loaded.
+Future<void> _loadFonts() async {
+  final cache =
+      '${Platform.environment['FLUTTER_ROOT']!}'
+      '/bin/cache/artifacts/material_fonts';
+  Future<ByteData> bytes(String name) async =>
+      ByteData.sublistView(await File('$cache/$name').readAsBytes());
+  await (FontLoader('Roboto')
+        ..addFont(bytes('Roboto-Regular.ttf'))
+        ..addFont(bytes('Roboto-Medium.ttf')))
+      .load();
+  await (FontLoader(
+    'MaterialIcons',
+  )..addFont(bytes('MaterialIcons-Regular.otf'))).load();
+}
+
+/// Waits for the fonts that the app loads by itself. The Material app
+/// loads none.
+Future<void> _settleFonts(WidgetTester tester) => tester.pumpAndSettle();
+
+const _links = [
+  ('dart-on-the-phone', 'Dart on the phone'),
+  ('flutter-share-sheet', 'A share sheet in Flutter'),
+  ('offline-first', 'Offline first, sync later'),
+  ('reading-list', 'A reading list that stays'),
+];
+
+void main() {
+  /// Draws one screen in each brightness. [connected] starts the app with
+  /// saved sync settings and four links on the server. [act] brings the
+  /// app to the screen.
+  void screen(
+    String name, {
+    bool connected = false,
+    Future<void> Function(WidgetTester tester)? act,
+  }) {
+    for (final brightness in Brightness.values) {
+      testWidgets('GH60-AC16 $name, ${brightness.name}', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        debugDisableShadows = false;
+        tester.view.physicalSize = const Size(780, 1560);
+        tester.view.devicePixelRatio = 2;
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        await tester.runAsync(_loadFonts);
+
+        final secrets = memoryArea();
+        final server = FakeServer();
+        if (connected) {
+          secrets.values[StorageAreaSyncSettings.key] = jsonEncode({
+            'serverUrl': '$_url/',
+            'token': _token,
+          });
+          var minute = 0;
+          for (final (path, title) in _links) {
+            server.put(
+              LinkState.created(
+                Link.capture(
+                  url: '$_url/$path',
+                  title: title,
+                  savedAt: DateTime.utc(2026, 12, 14, 8, minute++),
+                  source: LinkSource.manual,
+                ),
+              ),
+            );
+          }
+        }
+        final MobileController controller = controllerFor(
+          memoryArea(),
+          secrets: secrets,
+          server: server,
+        );
+        answerPendingShare(tester, null);
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: _frame,
+            child: AtodeMobileApp(controller: controller),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await act?.call(tester);
+        await tester.pumpAndSettle();
+        await _settleFonts(tester);
+
+        await tester.runAsync(() async {
+          final boundary =
+              _frame.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final image = await boundary.toImage(pixelRatio: 2);
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          final file = File('${_shots!}/$name-${brightness.name}.png');
+          await file.parent.create(recursive: true);
+          await file.writeAsBytes(png!.buffer.asUint8List());
+        });
+        debugDisableShadows = true;
+        debugDefaultTargetPlatformOverride = null;
+      }, skip: _shots == null);
+    }
+  }
+
+  screen('mobile-empty');
+
+  screen(
+    'mobile-links',
+    connected: true,
+    act: (tester) async {
+      await sendShare(
+        tester,
+        SharedItem(text: 'Share to Atode $_url/share-to-atode'),
+      );
+      await settleSync(tester);
+    },
+  );
+
+  screen(
+    'mobile-sync',
+    act: (tester) => tester.tap(find.byKey(const ValueKey('open-sync'))),
+  );
+
+  screen(
+    'mobile-sync-connected',
+    act: (tester) async {
+      await tester.tap(find.byKey(const ValueKey('open-sync')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('server-url')), _url);
+      await tester.enterText(find.byKey(const ValueKey('token')), _token);
+      await tester.tap(find.byKey(const ValueKey('save-sync')));
+    },
+  );
+}
