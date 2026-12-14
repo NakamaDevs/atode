@@ -1,11 +1,13 @@
 # GH-13 spec: private admin site for accounts and clients
 
 Issue: [#13](https://github.com/NakamaDevs/atode/issues/13).
-Releases: `admin-v0.1.0` for `apps/admin`, and the next `server-v` release
-after `server-v0.7.0` for the server. Milestone: Web app v1.
+Releases: `admin-v0.1.0` for `apps/admin`, and `server-v0.10.1` for the
+server. Milestone: Web app v1.
 
-Status: accepted. The owner decided on 2026-12-09: "#13 all recommended".
-See [Owner answers](#owner-answers).
+Status: done. The owner decided on 2026-12-09: "#13 all recommended".
+See [Owner answers](#owner-answers). The owner confirmed GH13-AC19 on
+2026-12-14. The evidence is in `evidence/admin-v0.1.0/` and
+`evidence/server-v0.10.1/`.
 
 ## Goal
 
