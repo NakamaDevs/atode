@@ -77,6 +77,8 @@ void main() {
     expect(Surface.popup.width, 360);
     expect(Surface.options.width, 800);
     expect(Surface.web.width, 1000);
+    expect(Surface.admin.width, 1000);
+    expect(Surface.signIn.width, 600);
     expect(scale, 2);
   });
 

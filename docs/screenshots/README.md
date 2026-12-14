@@ -7,22 +7,24 @@ The data is synthetic. The account is `demo`, the links are on `example.com`,
 `example.org`, and `example.net`, and the server is a local one with a new
 database. The capture changes two values in the page before it takes an
 image: the server URL of the options page becomes
-`https://atode.example.com/`, and the token of a new device becomes a
-placeholder. `visible-text.txt` records the text of each image, and
+`https://atode.example.com/`, the token of a new device becomes a
+placeholder, and the extension ID on the sign-in page becomes
+`<extension id>`. `visible-text.txt` records the text of each image, and
 `mise run verify` scans it.
 
 <!-- made-from:start -->
-Made on 2026-12-10 from commit `002ce47`:
+Made on 2026-12-14 from commit `d3a1e3e (with local changes)`:
 
-- Chrome extension 0.6.1
-- Web app 0.1.2
-- Server 0.7.0
+- Chrome extension 0.9.0
+- Web app 0.3.0
+- Admin app 0.1.0
+- Server 0.10.1
 - Chrome/158.0.8127.108
 <!-- made-from:end -->
 
 Each image has a fixed width and a device scale factor of 2. The
-extension has one color scheme. The web app follows the color scheme of the
-system, so its main states have a light and a dark image.
+pages follow the color scheme of the system, so the main states have a light
+and a dark image.
 
 ## Chrome extension: popup
 
@@ -52,6 +54,12 @@ The popup while sync waits after "too many requests" (429).
 
 The popup when the account on the server is full.
 
+### `extension-popup-links-dark.png`
+
+![The popup with links, in the dark color scheme](extension-popup-links-dark.png)
+
+The popup with links, in the dark color scheme.
+
 ## Chrome extension: options page
 
 Width: 800 CSS pixels.
@@ -73,6 +81,12 @@ The options page after the server refused the token.
 ![The options page after a good connection](extension-options-connected.png)
 
 The options page after a good connection.
+
+### `extension-options-connected-dark.png`
+
+![The options page after a good connection, in the dark color scheme](extension-options-connected-dark.png)
+
+The options page after a good connection, in the dark color scheme.
 
 ## Web app
 
@@ -131,3 +145,35 @@ The confirmation before a device is revoked.
 ![The message for a new device with no name](web-error-light.png)
 
 The message for a new device with no name.
+
+## Admin site
+
+Width: 1000 CSS pixels.
+
+### `admin-accounts-light.png`
+
+![The admin site with the accounts, the invites, and the devices](admin-accounts-light.png)
+
+The admin site with the accounts, the invites, and the devices.
+
+### `admin-accounts-dark.png`
+
+![The admin site, in the dark color scheme](admin-accounts-dark.png)
+
+The admin site, in the dark color scheme.
+
+## Sign-in page of a client
+
+Width: 600 CSS pixels.
+
+### `sign-in-page-light.png`
+
+![The page where a person lets the Chrome extension sign in](sign-in-page-light.png)
+
+The page where a person lets the Chrome extension sign in.
+
+### `sign-in-page-dark.png`
+
+![The sign-in page of a client, in the dark color scheme](sign-in-page-dark.png)
+
+The sign-in page of a client, in the dark color scheme.

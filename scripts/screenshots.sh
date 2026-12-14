@@ -13,6 +13,7 @@ fi
 cd "$(git rev-parse --show-toplevel)"
 mise run extension:build
 mise run web:build
+mise run admin:build
 mise run server:db:up
 commit=$(git rev-parse --short HEAD)
 # Untracked files count too: a new source file changes what the images show.

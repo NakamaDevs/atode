@@ -7,7 +7,9 @@ library;
 enum Surface {
   popup('Chrome extension: popup', 360),
   options('Chrome extension: options page', 800),
-  web('Web app', 1000);
+  web('Web app', 1000),
+  admin('Admin site', 1000),
+  signIn('Sign-in page of a client', 600);
 
   const Surface(this.title, this.width);
 
@@ -61,6 +63,11 @@ const shots = [
     'The popup when the account on the server is full',
   ),
   Shot(
+    'extension-popup-links-dark.png',
+    Surface.popup,
+    'The popup with links, in the dark color scheme',
+  ),
+  Shot(
     'extension-options-first-run.png',
     Surface.options,
     'The options page before setup, with the default server',
@@ -76,6 +83,11 @@ const shots = [
     'extension-options-connected.png',
     Surface.options,
     'The options page after a good connection',
+  ),
+  Shot(
+    'extension-options-connected-dark.png',
+    Surface.options,
+    'The options page after a good connection, in the dark color scheme',
   ),
   Shot('web-signed-out-light.png', Surface.web, 'The web app with no session'),
   Shot(
@@ -118,6 +130,26 @@ const shots = [
     Surface.web,
     'The message for a new device with no name',
   ),
+  Shot(
+    'admin-accounts-light.png',
+    Surface.admin,
+    'The admin site with the accounts, the invites, and the devices',
+  ),
+  Shot(
+    'admin-accounts-dark.png',
+    Surface.admin,
+    'The admin site, in the dark color scheme',
+  ),
+  Shot(
+    'sign-in-page-light.png',
+    Surface.signIn,
+    'The page where a person lets the Chrome extension sign in',
+  ),
+  Shot(
+    'sign-in-page-dark.png',
+    Surface.signIn,
+    'The sign-in page of a client, in the dark color scheme',
+  ),
 ];
 
 /// The entry for [file]. Throws [ArgumentError] for a file that is not in
@@ -152,10 +184,11 @@ this page by hand. The list is `e2e/lib/screenshot_list.dart`.
 
 The data is synthetic. The account is `demo`, the links are on `example.com`,
 `example.org`, and `example.net`, and the server is a local one with a new
-database. The capture changes two values in the page before it takes an
+database. The capture changes three values in the page before it takes an
 image: the server URL of the options page becomes
-`https://atode.example.com/`, and the token of a new device becomes a
-placeholder. `visible-text.txt` records the text of each image, and
+`https://atode.example.com/`, the token of a new device becomes a
+placeholder, and the extension ID on the sign-in page becomes
+`<extension id>`. `visible-text.txt` records the text of each image, and
 `mise run verify` scans it.
 
 $_madeFromStart
@@ -163,8 +196,8 @@ $madeFrom
 $_madeFromEnd
 
 Each image has a fixed width and a device scale factor of $scale. The
-extension has one color scheme. The web app follows the color scheme of the
-system, so its main states have a light and a dark image.
+pages follow the color scheme of the system, so the main states have a light
+and a dark image.
 ''');
   for (final surface in Surface.values) {
     out.write('\n## ${surface.title}\n\nWidth: ${surface.width} CSS pixels.\n');

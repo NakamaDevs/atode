@@ -64,6 +64,9 @@ const birdSongs = (
   title: "A beginner's guide to bird songs",
 );
 
+/// The ID of our extension, from the manifest key (GH-53).
+const extensionId = 'hcmmleoimidfhekojfiemiehkocohfod';
+
 /// The link limit of the local server: every link but [birdSongs].
 const limit = 6;
 
@@ -76,6 +79,10 @@ void main() {
     final web = p.join(root, 'build', 'web');
     if (!File(p.join(web, 'main.dart.js')).existsSync()) {
       fail('Run `mise run web:build` first: $web has no main.dart.js.');
+    }
+    final admin = p.join(root, 'build', 'admin');
+    if (!File(p.join(admin, 'main.dart.js')).existsSync()) {
+      fail('Run `mise run admin:build` first: $admin has no main.dart.js.');
     }
 
     final github = await StubGitHub.start()
@@ -92,6 +99,13 @@ void main() {
         'ATODE_ALLOWED_GITHUB_IDS': '1',
         'ATODE_WEB_DIR': web,
         'ATODE_MAX_LINKS_PER_ACCOUNT': '$limit',
+        // The admin site (GH-65): the stub accepts one client id.
+        'SERVERPOD_PASSWORD_githubAdminClientId': StubGitHub.clientId,
+        'SERVERPOD_PASSWORD_githubAdminClientSecret': StubGitHub.clientSecret,
+        'ATODE_ADMIN_GITHUB_IDS': '1',
+        'ATODE_ADMIN_DIR': admin,
+        // The sign-in page of the extension (GH-65).
+        'ATODE_EXTENSION_IDS': extensionId,
       },
     );
     await server.setUp();
@@ -200,6 +214,32 @@ void main() {
       reason: 'The server never got "${link.title}" in the wanted state.',
     );
 
+    /// Sets the color scheme of [page] to [value].
+    Future<void> schemeOf(Page page, String value) async {
+      await page.devTools.client.send('Emulation.setEmulatedMedia', {
+        'features': [
+          {'name': 'prefers-color-scheme', 'value': value},
+        ],
+      });
+      expect(
+        await page.evaluate<bool>(
+          '(v) => matchMedia(`(prefers-color-scheme: \${v})`).matches',
+          args: [value],
+        ),
+        isTrue,
+        reason: 'Chrome did not take the $value color scheme.',
+      );
+    }
+
+    /// Takes [light], then [dark] in the dark color scheme (GH-65).
+    Future<void> captureBoth(Page page, String light, String dark) async {
+      await schemeOf(page, 'light');
+      await capture(page, light);
+      await schemeOf(page, 'dark');
+      await capture(page, dark);
+      await schemeOf(page, 'light');
+    }
+
     // A normal tab, so the worker has an active tab for its badge.
     final anchor = await chrome.openPage('anchor');
 
@@ -273,7 +313,16 @@ void main() {
     await fill(options, '[data-test="token"]', server.token);
     await click(options, '[data-action="save"]');
     await waitForText(options, '[data-test="notice"]', 'Connected.');
-    await captureOptions('extension-options-connected.png');
+    await options.evaluate<void>(
+      '(url) => { document.querySelector(\'[data-test="server-url"]\')'
+      '.value = url; }',
+      args: [placeholderServerUrl],
+    );
+    await captureBoth(
+      options,
+      'extension-options-connected.png',
+      'extension-options-connected-dark.png',
+    );
     await options.close();
 
     // --- The popup with links ---------------------------------------------
@@ -305,7 +354,11 @@ void main() {
     await click(popup, '${row(sourdough)} [data-action="read"]');
     await popup.waitForSelector('${row(sourdough)}.read');
     await waitForText(popup, '[data-test="sync-status"]', 'Synced at');
-    await capture(popup, 'extension-popup-links.png');
+    await captureBoth(
+      popup,
+      'extension-popup-links.png',
+      'extension-popup-links-dark.png',
+    );
     await popup.close();
     await waitOnServer(sourdough, where: (link) => link.readAt != null);
 
@@ -361,21 +414,7 @@ void main() {
     addTearDown(context.close);
     final page = await sized(await context.newPage(), Surface.web, height: 700);
 
-    Future<void> scheme(String value) async {
-      await page.devTools.client.send('Emulation.setEmulatedMedia', {
-        'features': [
-          {'name': 'prefers-color-scheme', 'value': value},
-        ],
-      });
-      expect(
-        await page.evaluate<bool>(
-          '(v) => matchMedia(`(prefers-color-scheme: \${v})`).matches',
-          args: [value],
-        ),
-        isTrue,
-        reason: 'Chrome did not take the $value color scheme.',
-      );
-    }
+    Future<void> scheme(String value) => schemeOf(page, value);
 
     /// Takes the light image [name]`-light.png`, and the dark one too when
     /// the list has it.
@@ -460,6 +499,68 @@ void main() {
     await waitForText(page, '[data-test="notice"]', 'Give the client a name');
     await captureWeb('web-error');
 
+    // --- The admin site (GH-65) -------------------------------------------
+
+    final adminPage = await sized(
+      await context.newPage(),
+      Surface.admin,
+      height: 700,
+    );
+    await adminPage.goto(server.adminUrl, wait: Until.networkIdle);
+    await adminPage.waitForSelector('[data-action="sign-in"]', visible: true);
+    github
+      ..userId = 1
+      ..login = 'demo';
+    await adminPage.bringToFront();
+    await Future.wait([
+      adminPage.waitForNavigation(wait: Until.networkIdle),
+      adminPage.click('[data-action="sign-in"]'),
+    ]);
+    await adminPage.waitForSelector('td.login', visible: true);
+    await captureBoth(
+      adminPage,
+      'admin-accounts-light.png',
+      'admin-accounts-dark.png',
+    );
+    await adminPage.close();
+
+    // --- The sign-in page of a client (GH-65) ----------------------------
+
+    final signInPage = await sized(
+      await context.newPage(),
+      Surface.signIn,
+      height: 600,
+    );
+    final authorize = Uri.parse(server.url).resolve('/oauth/authorize').replace(
+      queryParameters: {
+        'response_type': 'code',
+        // The extension: a loopback client would show an IP address.
+        'client_id': 'atode-chrome-extension',
+        'redirect_uri': 'https://$extensionId.chromiumapp.org/oauth',
+        'state': 'gh65-screenshot-state',
+        // The base64url SHA-256 of a verifier that this run never uses.
+        'code_challenge': 'yCXFS0Ys8We3uTuvCuwJfvf1d495GTL-VdRq8AbsC5s',
+        'code_challenge_method': 'S256',
+        'label': 'Chrome on macOS',
+      },
+    );
+    await signInPage.goto('$authorize', wait: Until.networkIdle);
+    await signInPage.waitForSelector('#client', visible: true);
+    // The scan takes the 32 letters of the ID for a token, so the page shows
+    // a placeholder in its place.
+    await signInPage.evaluate<void>(
+      '''(id) => { for (const dd of document.querySelectorAll('dd')) {
+        dd.textContent = dd.textContent.replaceAll(id, '<extension id>');
+      } }''',
+      args: [extensionId],
+    );
+    await captureBoth(
+      signInPage,
+      'sign-in-page-light.png',
+      'sign-in-page-dark.png',
+    );
+    await signInPage.close();
+
     // --- Write the gallery --------------------------------------------------
 
     expect(texts.keys.toSet(), {for (final shot in shots) shot.file});
@@ -474,6 +575,7 @@ void main() {
       '',
       '- Chrome extension ${version('apps/chrome_extension/pubspec.yaml')}',
       '- Web app ${version('apps/web/pubspec.yaml')}',
+      '- Admin app ${version('apps/admin/pubspec.yaml')}',
       '- Server ${version('packages/atode_server/pubspec.yaml')}',
       '- $chromeVersion',
     ].join('\n');

@@ -13,7 +13,7 @@ No links saved yet.
 
 Atode
 
-Synced at 21:42.
+Synced at 06:58.
 
 Night trains across Europe: a route map
 travel.example.net
@@ -50,7 +50,7 @@ Delete
 
 Atode
 
-Sync waits: too many requests. Next try at 21:42.
+Sync waits: too many requests. Next try at 06:58.
 
 Why the sky is dark at night
 science.example.net
@@ -132,6 +132,43 @@ Mark read
 Archive
 Delete
 
+## extension-popup-links-dark.png
+
+Atode
+
+Synced at 06:58.
+
+Night trains across Europe: a route map
+travel.example.net
+Open
+Mark read
+Archive
+Delete
+How a sourdough starter works
+bakery.example.org
+Open
+Mark unread
+Archive
+Delete
+A field guide to tide pools
+www.example.com
+Open
+Mark read
+Archive
+Delete
+Twelve rules for readable code
+blog.example.com
+Open
+Mark read
+Archive
+Delete
+The history of the pencil
+www.example.org
+Open
+Mark read
+Archive
+Delete
+
 ## extension-options-first-run.png
 
 Atode sync
@@ -139,11 +176,16 @@ Atode sync
 Links you save here go to your Atode server, and links saved elsewhere come back. Without a server, links stay in this browser.
 
 Server URL
+Sign in
+
+Sign in opens a window of your Atode server. You sign in there with a passkey or with GitHub.
+
+Use a token instead
 API token
 Save
 Turn off sync
 
-The token is stored in this Chrome profile only. Use https for a server that is not on this computer.
+For a token: make one for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
 https://atode.nakamadevs.com/
 
 ## extension-options-token-refused.png
@@ -153,13 +195,21 @@ Atode sync
 Links you save here go to your Atode server, and links saved elsewhere come back. Without a server, links stay in this browser.
 
 Server URL
+Sign in
+
+Sign in opens a window of your Atode server. You sign in there with a passkey or with GitHub.
+
+Use a token instead
 API token
+
+This browser is signed in. Leave the token empty to keep the sign-in. Paste a new token to change it.
+
 Save
 Turn off sync
 
 The server refused the token.
 
-The token is stored in this Chrome profile only. Use https for a server that is not on this computer.
+For a token: make one for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
 https://atode.example.com/
 
 ## extension-options-connected.png
@@ -169,13 +219,45 @@ Atode sync
 Links you save here go to your Atode server, and links saved elsewhere come back. Without a server, links stay in this browser.
 
 Server URL
+Sign in
+
+Sign in opens a window of your Atode server. You sign in there with a passkey or with GitHub.
+
+Use a token instead
 API token
+
+This browser is signed in. Leave the token empty to keep the sign-in. Paste a new token to change it.
+
 Save
 Turn off sync
 
 Connected.
 
-The token is stored in this Chrome profile only. Use https for a server that is not on this computer.
+For a token: make one for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
+https://atode.example.com/
+
+## extension-options-connected-dark.png
+
+Atode sync
+
+Links you save here go to your Atode server, and links saved elsewhere come back. Without a server, links stay in this browser.
+
+Server URL
+Sign in
+
+Sign in opens a window of your Atode server. You sign in there with a passkey or with GitHub.
+
+Use a token instead
+API token
+
+This browser is signed in. Leave the token empty to keep the sign-in. Paste a new token to change it.
+
+Save
+Turn off sync
+
+Connected.
+
+For a token: make one for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
 https://atode.example.com/
 
 ## web-signed-out-light.png
@@ -184,7 +266,9 @@ Atode
 
 Sign in to see your saved links and your devices.
 
-Sign in with GitHub
+Sign in with a passkeySign in with GitHub
+
+Lost your passkey? Use your recovery code or your email.
 
 ## web-signed-out-dark.png
 
@@ -192,7 +276,9 @@ Atode
 
 Sign in to see your saved links and your devices.
 
-Sign in with GitHub
+Sign in with a passkeySign in with GitHub
+
+Lost your passkey? Use your recovery code or your email.
 
 ## web-not-invited-light.png
 
@@ -202,36 +288,47 @@ This GitHub account is not invited to Atode. Ask the owner for an invitation.
 
 Sign in to see your saved links and your devices.
 
-Sign in with GitHub
+Sign in with a passkeySign in with GitHub
+
+Lost your passkey? Use your recovery code or your email.
 
 ## web-signed-in-light.png
 
 Atode
 demo
 Sign out
+Sign-in
+
+No passkeys yet. You sign in with GitHub.
+
+Add a passkey
+Recovery email
+
+This server sends no email.
+
 Devices
-Migrated clientAdded 2026-12-09 · last used 2026-12-09
+Migrated clientAdded 2026-12-14 · last used 2026-12-14
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used never · revoked
+Old phoneAdded 2026-12-14 · last used never · revoked
 New device
 Add device
 Saved links
 Why the sky is dark at night
 science.example.net
-2026-12-09
+2026-12-14
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-09
+2026-12-14
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-09
+2026-12-14
 read
 A field guide to tide pools
 www.example.com
-2026-12-09
+2026-12-14
 unread
 Twelve rules for readable code
 blog.example.com
@@ -248,29 +345,38 @@ Work laptop
 Atode
 demo
 Sign out
+Sign-in
+
+No passkeys yet. You sign in with GitHub.
+
+Add a passkey
+Recovery email
+
+This server sends no email.
+
 Devices
-Migrated clientAdded 2026-12-09 · last used 2026-12-09
+Migrated clientAdded 2026-12-14 · last used 2026-12-14
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used never · revoked
+Old phoneAdded 2026-12-14 · last used never · revoked
 New device
 Add device
 Saved links
 Why the sky is dark at night
 science.example.net
-2026-12-09
+2026-12-14
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-09
+2026-12-14
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-09
+2026-12-14
 read
 A field guide to tide pools
 www.example.com
-2026-12-09
+2026-12-14
 unread
 Twelve rules for readable code
 blog.example.com
@@ -294,12 +400,21 @@ You will not see this token again. Copy it into the client now.
 atode_<placeholder>
 Copy
 Done
+Sign-in
+
+No passkeys yet. You sign in with GitHub.
+
+Add a passkey
+Recovery email
+
+This server sends no email.
+
 Devices
-Migrated clientAdded 2026-12-09 · last used 2026-12-09
+Migrated clientAdded 2026-12-14 · last used 2026-12-14
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used never · revoked
-Work laptopAdded 2026-12-09 · last used never
+Old phoneAdded 2026-12-14 · last used never · revoked
+Work laptopAdded 2026-12-14 · last used never
 Rotate token
 Revoke
 New device
@@ -307,19 +422,19 @@ Add device
 Saved links
 Why the sky is dark at night
 science.example.net
-2026-12-09
+2026-12-14
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-09
+2026-12-14
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-09
+2026-12-14
 read
 A field guide to tide pools
 www.example.com
-2026-12-09
+2026-12-14
 unread
 Twelve rules for readable code
 blog.example.com
@@ -343,12 +458,21 @@ You will not see this token again. Copy it into the client now.
 atode_<placeholder>
 Copy
 Done
+Sign-in
+
+No passkeys yet. You sign in with GitHub.
+
+Add a passkey
+Recovery email
+
+This server sends no email.
+
 Devices
-Migrated clientAdded 2026-12-09 · last used 2026-12-09
+Migrated clientAdded 2026-12-14 · last used 2026-12-14
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used never · revoked
-Work laptopAdded 2026-12-09 · last used never
+Old phoneAdded 2026-12-14 · last used never · revoked
+Work laptopAdded 2026-12-14 · last used never
 Rotate token
 Revoke
 New device
@@ -356,19 +480,19 @@ Add device
 Saved links
 Why the sky is dark at night
 science.example.net
-2026-12-09
+2026-12-14
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-09
+2026-12-14
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-09
+2026-12-14
 read
 A field guide to tide pools
 www.example.com
-2026-12-09
+2026-12-14
 unread
 Twelve rules for readable code
 blog.example.com
@@ -385,12 +509,21 @@ Work laptop
 Atode
 demo
 Sign out
+Sign-in
+
+No passkeys yet. You sign in with GitHub.
+
+Add a passkey
+Recovery email
+
+This server sends no email.
+
 Devices
-Migrated clientAdded 2026-12-09 · last used 2026-12-09
+Migrated clientAdded 2026-12-14 · last used 2026-12-14
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used never · revoked
-Work laptopAdded 2026-12-09 · last used never
+Old phoneAdded 2026-12-14 · last used never · revoked
+Work laptopAdded 2026-12-14 · last used never
 This device stops syncing at once.
 Revoke now
 Cancel
@@ -399,19 +532,19 @@ Add device
 Saved links
 Why the sky is dark at night
 science.example.net
-2026-12-09
+2026-12-14
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-09
+2026-12-14
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-09
+2026-12-14
 read
 A field guide to tide pools
 www.example.com
-2026-12-09
+2026-12-14
 unread
 Twelve rules for readable code
 blog.example.com
@@ -431,12 +564,21 @@ Sign out
 
 Give the client a name, for example "Work laptop".
 
+Sign-in
+
+No passkeys yet. You sign in with GitHub.
+
+Add a passkey
+Recovery email
+
+This server sends no email.
+
 Devices
-Migrated clientAdded 2026-12-09 · last used 2026-12-09
+Migrated clientAdded 2026-12-14 · last used 2026-12-14
 Rotate token
 Revoke
-Old phoneAdded 2026-12-09 · last used never · revoked
-Work laptopAdded 2026-12-09 · last used never
+Old phoneAdded 2026-12-14 · last used never · revoked
+Work laptopAdded 2026-12-14 · last used never
 Rotate token
 Revoke
 New device
@@ -444,19 +586,19 @@ Add device
 Saved links
 Why the sky is dark at night
 science.example.net
-2026-12-09
+2026-12-14
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-09
+2026-12-14
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-09
+2026-12-14
 read
 A field guide to tide pools
 www.example.com
-2026-12-09
+2026-12-14
 unread
 Twelve rules for readable code
 blog.example.com
@@ -466,3 +608,81 @@ The history of the pencil
 www.example.org
 2026-11-14
 archived
+
+## admin-accounts-light.png
+
+Atode admin
+demo
+Sign out
+Accounts
+GitHub login	Created	Links	Devices	
+demo	2026-12-14	6	2	Devices
+Invites
+
+An invite link lets one new person make an account with a passkey.
+
+Note
+Make an invite link
+
+No invites.
+Who is it for?
+
+## admin-accounts-dark.png
+
+Atode admin
+demo
+Sign out
+Accounts
+GitHub login	Created	Links	Devices	
+demo	2026-12-14	6	2	Devices
+Invites
+
+An invite link lets one new person make an account with a passkey.
+
+Note
+Make an invite link
+
+No invites.
+Who is it for?
+
+## sign-in-page-light.png
+
+Connect to Atode
+
+This client asks to use your Atode account:
+
+Client
+Chrome extension
+Name
+Chrome on macOS
+Returns to
+extension <extension id>
+
+Only continue if you started this sign-in on your own computer.
+
+Allow with a passkey
+
+Sign in with GitHub
+
+Deny
+
+## sign-in-page-dark.png
+
+Connect to Atode
+
+This client asks to use your Atode account:
+
+Client
+Chrome extension
+Name
+Chrome on macOS
+Returns to
+extension <extension id>
+
+Only continue if you started this sign-in on your own computer.
+
+Allow with a passkey
+
+Sign in with GitHub
+
+Deny
