@@ -438,9 +438,11 @@ Proof: manual by the owner, with screenshots.
 None of these values is a secret. They go in `deploy/compose.yaml`.
 
 The upload key is a PKCS12 keystore, alias `upload`, RSA 4096, subject
-`CN=Atode, O=NakamaDevs`, valid until 2056-12-06. The owner keeps the
-keystore and its password in 1Password. The repository holds only the
-fingerprint.
+`CN=Atode, O=NakamaDevs`, valid until 2056-12-06. It is only in the
+1Password vault `prj_nakamadevs_homelab`: the document "Atode Android
+upload keystore" and the password item "Atode Android upload keystore
+password". The repository holds only the fingerprint. A signing step reads
+both from 1Password, and keeps no copy after the build.
 
 ## What needs the owner
 
