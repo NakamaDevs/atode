@@ -730,7 +730,11 @@ class _AppViewState extends State<AppView> {
               disabled: _c.busy || _c.selected.isEmpty,
               attributes: {'data-action': 'delete-selected'},
               onClick: _c.askDeleteSelected,
-              [Component.text('Delete selected (${_c.selected.length})')],
+              [
+                Component.text(
+                  'Delete selected (${groupedNumber(_c.selected.length)})',
+                ),
+              ],
             ),
           ]),
           ul([
