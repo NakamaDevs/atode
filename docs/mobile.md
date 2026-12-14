@@ -75,6 +75,20 @@ Plain `http` works only for a server on this phone (`localhost` or
 `127.0.0.1`). The E2E uses that with `adb reverse`. Other servers need
 `https`.
 
+## Look, font, and licenses
+
+The app draws its screens with [shad](https://github.com/serverpod/shad)
+and the Atode theme of `packages/atode_theme` (#60,
+[specs/gh-60-shad-ui.md](specs/gh-60-shad-ui.md)). It shows the light or
+the dark theme as the system setting says.
+
+The font is Inter. Its files are in the app, so the app never gets a font
+from the network, and it sends no request to Google. Inter has the SIL
+Open Font License 1.1. The license text is in the app at
+`flutter_assets/packages/atode_theme/fonts/OFL.txt`.
+
+The list bounces at its top on Android and on iOS. Pull it down to sync.
+
 ## Build and test
 
 All commands run from the repository root. Flutter 3.50.2 comes from the pin

@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:atode_core/atode_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:atode_theme/atode_theme.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shad/shad.dart';
 
 import '../mobile_controller.dart';
 import '../pigeon/share_api.g.dart';
 import '../share_inbox.dart';
+import 'parts.dart';
 import 'sync_screen.dart';
 
 /// The app: the saved links, and the result of the last share.
@@ -84,14 +87,20 @@ class _AtodeMobileAppState extends State<AtodeMobileApp>
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ShadApp(
     title: 'Atode',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorSchemeSeed: const Color(0xFF3F51B5)),
-    darkTheme: ThemeData(
-      colorSchemeSeed: const Color(0xFF3F51B5),
-      brightness: Brightness.dark,
-    ),
+    theme: atodeLightTheme,
+    darkTheme: atodeDarkTheme,
+    themeMode: ShadThemeMode.system,
+    // shad gives plain text no font. This makes Inter the font of each
+    // text that names no style (GH60-AC13).
+    builder: (context, child) {
+      final theme = ShadTheme.of(context);
+      return DefaultTextStyle(
+        style: theme.textTheme.p.copyWith(color: theme.colorScheme.foreground),
+        child: child!,
+      );
+    },
     home: ListenableBuilder(
       listenable: _controller,
       builder: (context, _) => LinksScreen(controller: _controller),
@@ -106,32 +115,36 @@ class LinksScreen extends StatelessWidget {
 
   final MobileController controller;
 
+  // The list bounces on Android too: PullToSync reads how far it is pulled.
+  static const _physics = BouncingScrollPhysics(
+    parent: AlwaysScrollableScrollPhysics(),
+  );
+
   @override
   Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
     final links = controller.links;
     final lines = [?controller.status, ?controller.syncLine];
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Atode'),
-        actions: [
-          IconButton(
-            key: const ValueKey('open-sync'),
-            tooltip: 'Sync settings',
-            icon: const Icon(Icons.sync),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => SyncScreen(controller: controller),
-              ),
+    return AppScreen(
+      title: 'Atode',
+      actions: [
+        IconAction(
+          buttonKey: const ValueKey('open-sync'),
+          label: 'Sync settings',
+          icon: const Icon(LucideIcons.refreshCw),
+          onPressed: () => Navigator.of(context).push(
+            ShadPageRoute<void>(
+              builder: (_) => SyncScreen(controller: controller),
             ),
           ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: controller.sync,
+        ),
+      ],
+      body: PullToSync(
+        onSync: controller.sync,
         child: links.isEmpty
             ? ListView(
                 key: const ValueKey('links'),
-                physics: const AlwaysScrollableScrollPhysics(),
+                physics: _physics,
                 padding: const EdgeInsets.all(24),
                 children: const [
                   SizedBox(height: 120),
@@ -145,36 +158,31 @@ class LinksScreen extends StatelessWidget {
               )
             : ListView.separated(
                 key: const ValueKey('links'),
-                physics: const AlwaysScrollableScrollPhysics(),
+                physics: _physics,
+                padding: EdgeInsets.zero,
                 itemCount: links.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
+                separatorBuilder: (_, _) =>
+                    const ShadSeparator.horizontal(margin: EdgeInsets.zero),
                 itemBuilder: (context, i) => _LinkRow(link: links[i]),
               ),
       ),
-      bottomNavigationBar: lines.isEmpty
+      bottom: lines.isEmpty
           ? null
-          : SafeArea(
-              child: Container(
-                key: const ValueKey('status'),
-                color: Theme.of(context).colorScheme.secondaryContainer,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final line in lines)
-                      Text(
-                        line,
-                        style: TextStyle(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSecondaryContainer,
-                        ),
-                      ),
-                  ],
+          : ColoredBox(
+              key: const ValueKey('status'),
+              color: theme.colorScheme.muted,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [for (final line in lines) Text(line)],
+                  ),
                 ),
               ),
             ),
@@ -189,15 +197,28 @@ class _LinkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
     final host = Uri.tryParse(link.url)?.host ?? '';
-    return ListTile(
+    // One node for the row: it reads the title, a line break, and the
+    // host, as the Material list tile did (GH60-AC15).
+    return MergeSemantics(
       key: const ValueKey('link-row'),
-      title: Text(
-        link.title.isEmpty ? link.url : link.title,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              link.title.isEmpty ? link.url : link.title,
+              style: theme.textTheme.p.copyWith(fontWeight: FontWeight.w500),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(host, style: mutedStyle(theme)),
+          ],
+        ),
       ),
-      subtitle: Text(host),
     );
   }
 }

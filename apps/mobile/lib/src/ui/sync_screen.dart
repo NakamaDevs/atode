@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shad/shad.dart';
 
 import '../mobile_controller.dart';
+import 'parts.dart';
 
 /// Paste a server URL and a token, check the connection, or disconnect
 /// (GH20-AC1 to GH20-AC3, GH20-AC6).
@@ -19,6 +21,8 @@ class SyncScreen extends StatefulWidget {
 class _SyncScreenState extends State<SyncScreen> {
   final _url = TextEditingController();
   final _token = TextEditingController();
+  final _urlFocus = FocusNode();
+  final _tokenFocus = FocusNode();
   String? _message;
   var _busy = false;
 
@@ -32,6 +36,8 @@ class _SyncScreenState extends State<SyncScreen> {
   void dispose() {
     _url.dispose();
     _token.dispose();
+    _urlFocus.dispose();
+    _tokenFocus.dispose();
     super.dispose();
   }
 
@@ -64,8 +70,14 @@ class _SyncScreenState extends State<SyncScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Sync')),
+  Widget build(BuildContext context) => AppScreen(
+    title: 'Sync',
+    leading: IconAction(
+      buttonKey: const ValueKey('sync-back'),
+      label: 'Back',
+      icon: const Icon(LucideIcons.arrowLeft),
+      onPressed: () => Navigator.of(context).maybePop(),
+    ),
     body: ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
@@ -79,36 +91,46 @@ class _SyncScreenState extends State<SyncScreen> {
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
-                child: OutlinedButton(
+                child: ShadButton.outline(
                   key: const ValueKey('disconnect'),
-                  onPressed: _busy ? null : _disconnect,
+                  enabled: !_busy,
+                  onPressed: _disconnect,
                   child: const Text('Disconnect'),
                 ),
               ),
               const SizedBox(height: 24),
             ],
-            TextField(
-              key: const ValueKey('server-url'),
-              controller: _url,
-              keyboardType: TextInputType.url,
-              autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Server URL'),
+            Field(
+              label: 'Server URL',
+              focusNode: _urlFocus,
+              child: ShadInput(
+                key: const ValueKey('server-url'),
+                controller: _url,
+                focusNode: _urlFocus,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+              ),
             ),
             const SizedBox(height: 12),
-            TextField(
-              key: const ValueKey('token'),
-              controller: _token,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: const InputDecoration(labelText: 'Token'),
+            Field(
+              label: 'Token',
+              focusNode: _tokenFocus,
+              child: ShadInput(
+                key: const ValueKey('token'),
+                controller: _token,
+                focusNode: _tokenFocus,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+              ),
             ),
             const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton(
+              child: ShadButton(
                 key: const ValueKey('save-sync'),
-                onPressed: _busy ? null : _save,
+                enabled: !_busy,
+                onPressed: _save,
                 child: const Text('Save'),
               ),
             ),

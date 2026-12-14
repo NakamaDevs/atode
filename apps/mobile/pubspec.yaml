@@ -15,19 +15,27 @@ dependencies:
   atode_core: any
   atode_local: any
   atode_sync: any
+  # The Atode shad themes and the Inter files (#60).
+  atode_theme: any
   flutter:
     sdk: flutter
   # The Keychain on iOS and Keystore-encrypted values on Android (V2-AC15,
   # GH-20 spec). 11.2.0 and its platform packages are from 2026-09-16 or
   # earlier.
   flutter_secure_storage: 11.2.0
-  # Flutter 3.47 moved the Material widgets out of the SDK into this
-  # package of the flutter.dev publisher. 1.12.0 is from 2026-11-30.
-  material_ui: 1.12.0
+  # The UI widgets (#60): the NakamaDevs fork of serverpod/shad at the
+  # commit of version 1.0.2 (2026-10-30), the same pin as in atode_theme.
+  shad:
+    git:
+      url: https://github.com/NakamaDevs/shad.git
+      ref: f122003f3a4a4056f5cda2141f2eafbeb932c5b0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # The tests check that no font load fails (GH60-AC13). The same version
+  # as in atode_theme.
+  google_fonts: 9.0.0
   integration_test:
     sdk: flutter
   lints: 6.1.0
@@ -43,6 +51,19 @@ dependency_overrides:
   cupertino_ui: 1.1.7
   http: 1.6.0
   http_parser: 4.1.2
+  # google_fonts needs it; the app has no Material widget. 1.12.0 is from
+  # 2026-11-30, and 1.13.0 (2026-12-07) was inside the quarantine at the
+  # time of the pin.
+  material_ui: 1.12.0
+  # google_fonts brings path_provider. 2.3.0 and later of its Android part
+  # need the jni plugin. 2.2.23 (2026-03-25) uses a platform channel and
+  # needs no jni.
+  path_provider_android: 2.2.23
+  # shad needs these. slang 4.19.4 (2026-12-12) and
+  # two_dimensional_scrollables 0.5.8 (2026-12-11) are inside the
+  # quarantine.
+  slang: 4.19.3
+  two_dimensional_scrollables: 0.5.7
   uuid: 4.6.0
   web: 1.1.1
   atode_client:
@@ -53,6 +74,5 @@ dependency_overrides:
     path: ../../packages/atode_local
   atode_sync:
     path: ../../packages/atode_sync
-
-flutter:
-  uses-material-design: true
+  atode_theme:
+    path: ../../packages/atode_theme

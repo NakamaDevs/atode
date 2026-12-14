@@ -9,7 +9,8 @@ import 'support.dart';
 void main() {
   testWidgets('the list is empty before the first share', (tester) async {
     answerPendingShare(tester, null);
-    await tester.pumpWidget(
+    await pumpApp(
+      tester,
       AtodeMobileApp(controller: controllerFor(memoryArea())),
     );
     await tester.pumpAndSettle();
@@ -23,7 +24,8 @@ void main() {
       tester,
       SharedItem(text: 'https://example.com/cold', subject: 'Synthetic cold'),
     );
-    await tester.pumpWidget(
+    await pumpApp(
+      tester,
       AtodeMobileApp(controller: controllerFor(memoryArea())),
     );
     await tester.pumpAndSettle();
@@ -33,7 +35,8 @@ void main() {
     expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
 
     // A rebuild does not ask again.
-    await tester.pumpWidget(
+    await pumpApp(
+      tester,
       AtodeMobileApp(controller: controllerFor(memoryArea())),
     );
     await tester.pumpAndSettle();
@@ -45,7 +48,8 @@ void main() {
     tester,
   ) async {
     answerPendingShare(tester, null);
-    await tester.pumpWidget(
+    await pumpApp(
+      tester,
       AtodeMobileApp(controller: controllerFor(memoryArea())),
     );
     await tester.pumpAndSettle();
@@ -69,7 +73,8 @@ void main() {
     tester,
   ) async {
     answerPendingShare(tester, SharedItem(text: 'no link'));
-    await tester.pumpWidget(
+    await pumpApp(
+      tester,
       AtodeMobileApp(controller: controllerFor(memoryArea())),
     );
     await tester.pumpAndSettle();
@@ -79,7 +84,8 @@ void main() {
 
   testWidgets('a row shows the host under the title', (tester) async {
     answerPendingShare(tester, SharedItem(text: 'https://example.org/p/q'));
-    await tester.pumpWidget(
+    await pumpApp(
+      tester,
       AtodeMobileApp(controller: controllerFor(memoryArea())),
     );
     await tester.pumpAndSettle();
@@ -93,7 +99,8 @@ void main() {
     final inbox = _MemoryInbox([
       SharedItem(url: 'https://example.com/ios', subject: 'Synthetic iOS'),
     ]);
-    await tester.pumpWidget(
+    await pumpApp(
+      tester,
       AtodeMobileApp(controller: controllerFor(memoryArea()), inbox: inbox),
     );
     await tester.pumpAndSettle();
@@ -106,7 +113,8 @@ void main() {
   testWidgets('GH19-AC5 the inbox is read again on resume', (tester) async {
     answerPendingShare(tester, null);
     final inbox = _MemoryInbox([]);
-    await tester.pumpWidget(
+    await pumpApp(
+      tester,
       AtodeMobileApp(controller: controllerFor(memoryArea()), inbox: inbox),
     );
     await tester.pumpAndSettle();

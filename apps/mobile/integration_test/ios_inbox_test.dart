@@ -10,6 +10,7 @@ import 'package:atode_mobile/src/mobile_controller.dart';
 import 'package:atode_mobile/src/pigeon/share_api.g.dart';
 import 'package:atode_mobile/src/share_inbox.dart';
 import 'package:atode_mobile/src/ui/atode_app.dart';
+import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -46,6 +47,8 @@ void main() {
         secrets: FakeStorageArea(),
       );
 
+      // As main does: Inter comes from the app, never from the network.
+      useBundledFonts();
       await tester.pumpWidget(
         AtodeMobileApp(controller: controller, inbox: ShareInbox(inbox)),
       );

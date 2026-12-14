@@ -6,7 +6,10 @@ import 'package:atode_mobile/src/mobile_controller.dart';
 import 'package:atode_mobile/src/pigeon/share_api.g.dart';
 import 'package:atode_mobile/src/server_connection.dart';
 import 'package:atode_sync/atode_sync.dart';
+import 'package:atode_theme/atode_theme.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 const takeChannel =
     'dev.flutter.pigeon.atode_mobile.ShareHost.takePendingShare';
@@ -112,4 +115,29 @@ FakeStorageArea memoryArea() => FakeStorageArea();
 Future<void> settleSync(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 3));
   await tester.pumpAndSettle();
+}
+
+/// Shows [app] and waits for it, with the fonts as in the real app.
+Future<void> pumpApp(WidgetTester tester, Widget app) async {
+  useBundledFonts();
+  await tester.pumpWidget(app);
+  await tester.pumpAndSettle();
+  await settleFonts(tester);
+}
+
+/// google_fonts loads Inter from the assets in real time. This waits for
+/// each load, so that none ends after the test.
+Future<void> settleFonts(WidgetTester tester) async {
+  for (var round = 0; round < 2; round++) {
+    var done = false;
+    void finish([Object? _]) => done = true;
+    GoogleFonts.pendingFonts().then(finish, onError: finish);
+    for (var i = 0; i < 400 && !done; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+  }
 }

@@ -41,6 +41,16 @@ if [ ! -d "$built/PlugIns/ShareExtension.appex" ]; then
   echo "mobile-build-ios.sh: $built has no ShareExtension.appex." >&2
   exit 1
 fi
+# GH60-AC14: the app holds the Inter files of the theme package and their
+# license, so it needs no font from the network.
+assets=$built/Frameworks/App.framework/flutter_assets
+for file in OFL.txt Inter-Regular.ttf Inter-Medium.ttf Inter-SemiBold.ttf \
+  Inter-Bold.ttf Inter-ExtraBold.ttf Inter-Italic.ttf; do
+  if ! cmp -s "packages/atode_theme/fonts/$file" "$assets/packages/atode_theme/fonts/$file"; then
+    echo "mobile-build-ios.sh: the app does not hold packages/atode_theme/fonts/$file." >&2
+    exit 1
+  fi
+done
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 ditto "$built" "$stage/Atode.app"

@@ -10,7 +10,8 @@ import 'package:atode_mobile/src/server_connection.dart';
 import 'package:atode_mobile/src/ui/atode_app.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shad/shad.dart';
 
 import 'support.dart';
 
@@ -58,7 +59,7 @@ void main() {
 
   Future<void> start(WidgetTester tester, MobileController c) async {
     answerPendingShare(tester, null);
-    await tester.pumpWidget(AtodeMobileApp(controller: c));
+    await pumpApp(tester, AtodeMobileApp(controller: c));
     await tester.pumpAndSettle();
   }
 
@@ -85,7 +86,7 @@ void main() {
     }
     expect(find.text('A token is saved.'), findsOneWidget);
     expect(find.text('$_url/'), findsOneWidget);
-    final field = tester.widget<TextField>(find.byKey(const ValueKey('token')));
+    final field = tester.widget<ShadInput>(find.byKey(const ValueKey('token')));
     expect(field.controller!.text, isEmpty);
     expect(field.obscureText, isTrue);
     expect(find.textContaining(_token), findsNothing);
@@ -117,7 +118,7 @@ void main() {
       expect(find.text(reason), findsOneWidget);
       expect(secrets.values, isEmpty);
       expect(checks, isEmpty);
-      final field = tester.widget<TextField>(
+      final field = tester.widget<ShadInput>(
         find.byKey(const ValueKey('token')),
       );
       expect(field.controller!.text, token);
@@ -237,7 +238,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(secrets.values, isEmpty);
     expect(find.text('A token is saved.'), findsNothing);
-    await tester.pageBack();
+    await tester.tap(find.byKey(const ValueKey('sync-back')));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic kept'), findsOneWidget);
     expect(find.textContaining('Synced at'), findsNothing);

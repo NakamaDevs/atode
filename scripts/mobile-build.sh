@@ -33,9 +33,21 @@ export MISE_EXEC_AUTO_INSTALL=false
 (cd "$app" && mise exec -- flutter build apk --release \
   --build-name "$version" --build-number "$build_number" --suppress-analytics)
 
+# GH60-AC14: the APK holds the Inter files of the theme package and their
+# license, so the app needs no font from the network.
+built=$app/build/app/outputs/flutter-apk/app-release.apk
+for file in OFL.txt Inter-Regular.ttf Inter-Medium.ttf Inter-SemiBold.ttf \
+  Inter-Bold.ttf Inter-ExtraBold.ttf Inter-Italic.ttf; do
+  if ! unzip -p "$built" "assets/flutter_assets/packages/atode_theme/fonts/$file" |
+    cmp -s - "packages/atode_theme/fonts/$file"; then
+    echo "mobile-build.sh: the APK does not hold packages/atode_theme/fonts/$file." >&2
+    exit 1
+  fi
+done
+
 mkdir -p "$out"
 apk=atode-mobile-$version.apk
-cp "$app/build/app/outputs/flutter-apk/app-release.apk" "$out/$apk"
+cp "$built" "$out/$apk"
 (
   cd "$out"
   if command -v sha256sum >/dev/null 2>&1; then

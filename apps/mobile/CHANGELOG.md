@@ -8,6 +8,14 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The screens use shad and the Atode theme (#60): zinc with a cyan accent,
+  the luma style, and the Inter font. The app shows the light or the dark
+  theme as the system setting says. The functions of the app are the same.
+- Inter is in the app with its license (OFL 1.1). The app never gets a font
+  from the network.
+- The list bounces at its top on Android too. Pull it down to sync, as
+  before.
+
 ## [0.3.0] - 2026-12-14
 
 - Sync with your Atode server (#20): paste the server URL and a device

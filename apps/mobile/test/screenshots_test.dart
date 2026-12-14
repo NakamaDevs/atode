@@ -15,6 +15,7 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_mobile/src/mobile_controller.dart';
 import 'package:atode_sync/atode_sync.dart';
+import 'package:atode_theme/atode_theme.dart';
 import 'package:atode_mobile/src/pigeon/share_api.g.dart';
 import 'package:atode_mobile/src/ui/atode_app.dart';
 import 'package:flutter/foundation.dart';
@@ -31,26 +32,22 @@ final _frame = GlobalKey();
 const _url = 'https://atode.example';
 const _token = 'synthetic-token-0123456789-abcdefghijklmnop';
 
-/// The Material app on Android draws text in Roboto and its icons in
-/// MaterialIcons. A widget test has neither until they are loaded.
+/// A widget test has only its test font. This loads each font of the font
+/// manifest (the Lucide icons). Inter comes from google_fonts and the
+/// assets of the theme package, as in the app.
 Future<void> _loadFonts() async {
-  final cache =
-      '${Platform.environment['FLUTTER_ROOT']!}'
-      '/bin/cache/artifacts/material_fonts';
-  Future<ByteData> bytes(String name) async =>
-      ByteData.sublistView(await File('$cache/$name').readAsBytes());
-  await (FontLoader('Roboto')
-        ..addFont(bytes('Roboto-Regular.ttf'))
-        ..addFont(bytes('Roboto-Medium.ttf')))
-      .load();
-  await (FontLoader(
-    'MaterialIcons',
-  )..addFont(bytes('MaterialIcons-Regular.otf'))).load();
+  final manifest = jsonDecode(
+    await rootBundle.loadString('FontManifest.json'),
+  ) as List<Object?>;
+  for (final entry in manifest.cast<Map<String, Object?>>()) {
+    final loader = FontLoader(entry['family']! as String);
+    for (final font
+        in (entry['fonts']! as List<Object?>).cast<Map<String, Object?>>()) {
+      loader.addFont(rootBundle.load(font['asset']! as String));
+    }
+    await loader.load();
+  }
 }
-
-/// Waits for the fonts that the app loads by itself. The Material app
-/// loads none.
-Future<void> _settleFonts(WidgetTester tester) => tester.pumpAndSettle();
 
 const _links = [
   ('dart-on-the-phone', 'Dart on the phone'),
@@ -78,6 +75,7 @@ void main() {
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearAllTestValues);
         await tester.runAsync(_loadFonts);
+        useBundledFonts();
 
         final secrets = memoryArea();
         final server = FakeServer();
@@ -115,7 +113,7 @@ void main() {
         await tester.pumpAndSettle();
         await act?.call(tester);
         await tester.pumpAndSettle();
-        await _settleFonts(tester);
+        await settleFonts(tester);
 
         await tester.runAsync(() async {
           final boundary =
