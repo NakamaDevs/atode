@@ -1,0 +1,9 @@
+
+Sharing for VM 'atode-hdd'
+URL: https://atode-hdd.exe.xyz/
+Port: 8080
+Mode: PUBLIC - Anyone can access this VM without authentication
+
+Note: This VM is publicly accessible. Individual shares are not needed.
+To make it private, use: share set-private atode-hdd
+
