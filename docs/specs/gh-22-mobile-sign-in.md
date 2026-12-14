@@ -1,0 +1,489 @@
+# GH-22 spec: sign in to the mobile app with a passkey
+
+Issue: [#22](https://github.com/NakamaDevs/atode/issues/22).
+Milestone: Mobile app v1. Components: server and mobile.
+Builds on: [GH-53](gh-53-client-sign-in.md) (passkeys and the browser
+hand-off), [GH-54](gh-54-refresh-tokens.md) (the device session), and
+[v2-mobile-app.md](v2-mobile-app.md) (the app, #18 to #21).
+
+History:
+
+- 2026-12-08: the issue asked for GitHub sign-in with a custom-scheme
+  redirect.
+- 2026-12-14: rewritten for the sign-in that #53 built. The owner asked to
+  continue the mobile app on 2026-12-14.
+
+## Goal
+
+A person signs in to the phone app one time, with the passkey sheet of the
+system: a face, a fingerprint, or the phone code. The app gets its own
+device session and keeps it in the Keychain or the Keystore. No password,
+no token to copy, and no code that another app can catch.
+
+"Sign in with GitHub" stays as a second way. It opens the browser hand-off
+of #53. "Use a token instead" from #20 stays as the last way.
+
+## Owner decisions that this spec follows
+
+| Date | Decision | Where |
+|---|---|---|
+| 2026-12-08 | A browser-style sign-in is the main way to connect a client. A pasted token is the fallback (#20) | #22 comment |
+| 2026-12-10 | Passkeys are the default sign-in. GitHub stays as a second option | #53, [GH-53](gh-53-client-sign-in.md#owner-decisions-that-this-spec-follows) |
+| 2026-12-10 | Native Sign in with Apple and Google sign-in: not now. GH-53 Part G waits for a later yes | [GH-53 owner answers](gh-53-client-sign-in.md#owner-answers), question 2 |
+| 2026-12-10 | "I really don't like cookie based auth", "specially for the mobile apps". The apps get a bearer device session | #53 |
+| 2026-12-10 | Sign in one time for each device (#54) | #54 |
+| 2026-12-10 | The phone step of the passkey spike (GH53-AC3) moves to #22 | #22 comment |
+| 2026-12-14 | Continue the mobile app | relayed by the coordinator |
+
+The 2026-12-10 comment on #22 about Sign in with Apple and Google sign-in
+was before the owner answered #53. The #53 answer ("not now") is the later
+decision. This spec follows it.
+
+## Scope and non-goals
+
+In scope:
+
+- The phone step of the spike: GH22-AC1 (was GH53-AC3).
+- Server: the app path of the passkey routes, which gives a device
+  session to an app (GH-53 named it, and did not build it).
+- Server: two new hand-off clients, `atode-ios` and `atode-android`, with an
+  `https` redirect on our host that only our app can receive.
+- Server: the `applinks` part of the Apple file, for that redirect.
+- App: "Sign in with a passkey", "Sign in with GitHub", "Use a token
+  instead", sign-out, and the device session in secure storage.
+
+Non-goals:
+
+- Making an account in the app. A new person opens the invite link in the
+  browser of the phone (GH53-AC11). The passkey that the phone makes there
+  is in iCloud Keychain or Google Password Manager, so the app can use it.
+- Adding a passkey, the recovery code, and the recovery email in the app.
+  The web app does these (#53, #55).
+- Native Sign in with Apple and Google sign-in (GH-53 Part G).
+- The share extension. It never reads the token (v2 decision 6).
+- TestFlight and the Play track (#21). App Store review rules (see
+  [Risks](#risks)).
+
+## Research
+
+Read on 2026-12-14 from the repository. Platform facts come from GH-53
+(read on 2026-12-10) unless a line says otherwise.
+
+### What the server has today
+
+- `POST /auth/passkey/options` and `POST /auth/passkey/sign-in` give a web
+  session cookie, or continue a hand-off. They give no device session to
+  an app. GH-53 records this gap in "Two choices that this spec makes from
+  the evidence".
+- `ATODE_PASSKEY_ORIGINS` takes `android:apk-key-hash:<43 base64url
+  characters>`. It has no entry form for an iOS app, because the iOS origin
+  is not known (GH53-AC3 did not run).
+- `/.well-known/apple-app-site-association` has `webcredentials` only, from
+  `ATODE_IOS_APP_IDS` (`<team id>.<bundle id>`). It has no `applinks`.
+- `/.well-known/assetlinks.json` has `handle_all_urls` and
+  `get_login_creds`, from `ATODE_ANDROID_APPS`
+  (`<package>=<SHA-256 fingerprint>`).
+- The hand-off registry
+  (`packages/atode_server/lib/src/handoff/client_registry.dart`) has two
+  redirect kinds: the extension and loopback. It has no app kind.
+
+### The app today
+
+- Application ID `dev.nakamadevs.atode`, provisional (GH-18 decision 5).
+  The bundle ID is proposed with the same value (v2 Q5).
+- The release APK is signed with the debug key of the runner, so each
+  release has a different certificate (GH-18 decision 6). A passkey origin
+  and an app link both depend on the certificate. So a stable signing key
+  is a precondition of this issue on Android.
+- iOS: a simulator build only. A device build, and an associated domain
+  even on the simulator, need the Apple team of the owner (v2 Q5).
+- #20 builds the token storage in `flutter_secure_storage` (V2-AC15).
+  This issue stores the device session in the same store.
+
+### The platform APIs
+
+| Need | iOS | Android |
+|---|---|---|
+| Passkey sheet | `ASAuthorizationPlatformPublicKeyCredentialProvider`, relying party `atode.nakamadevs.com` | Credential Manager, `GetPublicKeyCredentialOption` |
+| Bind the app to the host | Associated domain `webcredentials:atode.nakamadevs.com` and the Apple file | `assetlinks.json` with `get_login_creds` |
+| Origin in `clientDataJSON` | Not documented. A forum report says `https://<rp id>`. GH22-AC1 measures it | `android:apk-key-hash:<base64url SHA-256 of the signing certificate>` |
+| Browser for the hand-off | `ASWebAuthenticationSession` with an `https` callback (iOS 17.4 and later) | Auth Tab with an `https` redirect (Chrome 137 and later), else a Custom Tab and a verified App Link |
+| Redirect that only our app gets | The `https` callback needs the associated domain. A universal link needs `applinks` in the Apple file | A verified App Link needs `handle_all_urls` and `autoVerify` |
+| Secure storage | Keychain, `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` | Keystore-backed cipher, excluded from Auto Backup |
+
+The iOS 17.4 and Chrome 137 versions are from memory of the Apple and
+Chrome documents, not read again on 2026-12-14. GH22-AC2 checks them on the
+simulator and the emulator before the app code.
+
+Sources: [associated domains](https://developer.apple.com/documentation/xcode/supporting-associated-domains),
+[ASWebAuthenticationSession](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession),
+[Credential Manager prerequisites](https://developer.android.com/identity/credential-manager/prerequisites),
+[Auth Tab](https://developer.chrome.com/docs/android/custom-tabs/guide-auth-tab),
+[App Links](https://developer.android.com/training/app-links/verify-android-applinks),
+[RFC 8252 section 7.2](https://www.rfc-editor.org/rfc/rfc8252#section-7.2)
+("claimed https scheme" redirects).
+
+### Why not a custom scheme
+
+Any app can register `atode://`. On Android the system can give the
+redirect to the other app, and on iOS the result is not defined. With a
+custom scheme alone, another app can catch the code. PKCE protects the
+exchange, but the hand-off would still depend on one guard only. An
+`https` redirect on our host goes to our app only, because Apple and Google
+check the files on our host first. If the check fails, the redirect opens
+our own page in the browser, and the code goes back to our server only.
+
+## Design
+
+### Sign-in at a glance
+
+```text
+"Sign in with a passkey"  POST /auth/passkey/options {client_id}
+                          -> passkey sheet of the system (RP atode.nakamadevs.com)
+                          -> POST /auth/passkey/sign-in {client_id, label, installation_id}
+                          -> device session (#54) in the body
+"Sign in with GitHub"     browser hand-off (#53) with an https redirect on our host
+                          -> one-time code with PKCE -> POST /oauth/token -> device session
+"Use a token instead"     paste (#20), as today
+```
+
+### The passkey path (server)
+
+- `POST /auth/passkey/options` takes an optional `client_id`. With
+  `atode-ios` or `atode-android`, the challenge is bound to that client kind.
+  A challenge for an app kind never gives a cookie or a hand-off redirect.
+- `POST /auth/passkey/sign-in` takes `client_id`, `label`, and
+  `installation_id` with the assertion. When the challenge is bound to an
+  app kind, the answer is a device session in the body, with
+  `Cache-Control: no-store`, and no cookie.
+- The origin must be an app origin of that kind on the server list.
+  Android: an `android:apk-key-hash:` entry of `ATODE_PASSKEY_ORIGINS`. iOS:
+  the origin that GH22-AC1 records. A browser origin with a challenge
+  that is not bound to an app never gets a token (GH-53 rule).
+- If GH22-AC1 shows that iOS sends `https://atode.nakamadevs.com`, the
+  server cannot tell the iOS app from a page of our host by the origin.
+  Then the iOS rule is: the web origin, plus a challenge bound to
+  `atode-ios`, plus no web session cookie on the request. See
+  [Risks](#risks).
+
+### The hand-off path (server)
+
+Two new rows in the client registry, with a new redirect kind `app`:
+
+| `client_id` | Redirect URI | Name on the page |
+|---|---|---|
+| `atode-ios` | `https://atode.nakamadevs.com/app/oauth/ios` | iPhone app |
+| `atode-android` | `https://atode.nakamadevs.com/app/oauth/android` | Android app |
+
+The host is the host of the public origin, so a local stack uses its own
+host. The match is exact: no other path, query, fragment, or port.
+
+- `GET /app/oauth/ios` and `GET /app/oauth/android` answer a static page:
+  "Go back to the Atode app". The page never shows the code, and it has
+  `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. The browser
+  gets this page only when the app did not catch the redirect.
+- The Apple file adds `applinks` with these two paths only, for the apps of
+  `ATODE_IOS_APP_IDS`.
+
+### The app
+
+- The sign-in screen has three buttons, in this order: "Sign in with a
+  passkey", "Sign in with GitHub", and "Use a token instead".
+- The passkey path uses one Flutter package for both platforms, pinned and
+  7 or more days old. GH-53 names
+  [`passkeys`](https://pub.dev/packages/passkeys) 2.24.2. The build checks
+  it again, and may use Pigeon to the platform APIs instead (v2 decision 3).
+- The hand-off path uses `HandoffRequest` from `package:atode_client`. The
+  app writes no PKCE, `state`, or `iss` code of its own.
+- The device session is a `DeviceCredential` (#54), refreshed by
+  `DeviceAuth`, kept in the #20 store in `flutter_secure_storage`.
+- The label is `<device model> app`, for example "iPhone app". The
+  installation ID is random, made one time, and kept in the same store.
+- "Sign out" calls `/oauth/revoke`, then deletes the session from the
+  store, also when the server does not answer.
+
+## Acceptance criteria
+
+A test proves a criterion when its name starts with the criterion ID.
+Server tests run the real server against Postgres, with the software
+authenticator of GH-53 for the app origins. App tests use a fake of the
+platform passkey API and a fake browser. Proof levels: unit, integration,
+E2E (emulator or simulator against the local stack), deployed, and manual.
+
+### Part A. Spike on real phones (first; no product code on `main`)
+
+The spike writes `docs/research/<date>-phone-passkey-spike.md`. It uses a
+development build that is not released. The build makes its own challenge,
+so it needs no server change. It needs the two well-known files on
+`atode.nakamadevs.com` with the development app IDs.
+
+```gherkin
+Scenario: GH22-AC1 Record the passkey origin of each phone
+  Given the development build has the associated domain or the asset link for atode.nakamadevs.com
+  And the server serves the two well-known files for the development app IDs
+  When the owner makes a passkey and signs in with it on an iPhone and on an Android phone
+  Then the record has the exact clientDataJSON origin of each phone, for the registration and the sign-in
+  And the record has the COSE algorithm of each key
+  And the record has the OS version, the phone model, and the password manager that kept the passkey
+  And the Android origin is the base64url SHA-256 of the signing certificate in the record
+```
+
+Proof: manual on real phones, with screenshots. It replaces GH53-AC3.
+
+```gherkin
+Scenario: GH22-AC2 Check the https redirect of the hand-off on both platforms
+  Given a development build opens the hand-off with an https redirect on the test host
+  When the hand-off redirects to that address
+  Then the record says if ASWebAuthenticationSession on the simulator gives the redirect to the app
+  And the record says if the Auth Tab or a verified App Link on the emulator gives it to the app
+  And the record names the lowest iOS and Chrome versions that each path needs
+```
+
+Proof: manual on the simulator and the emulator, recorded. The result sets
+the minimum OS versions in the app.
+
+### Part B. Server
+
+```gherkin
+Scenario: GH22-AC3 Bind a passkey challenge to an app client
+  Given a request to POST /auth/passkey/options with client_id atode-ios or atode-android
+  When the server makes the challenge
+  Then the challenge is bound to that client kind
+  And an unknown client_id gets 400 and no challenge
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH22-AC4 Give an Android app a device session for a passkey
+  Given a challenge bound to atode-android
+  And an assertion with an android:apk-key-hash origin from ATODE_PASSKEY_ORIGINS
+  When the app posts it to /auth/passkey/sign-in with a label and an installation ID
+  Then the answer is a device session in the body with Cache-Control: no-store
+  And the answer sets no cookie
+  And the device shows in the device list with the label
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH22-AC5 Give an iOS app a device session for a passkey
+  Given a challenge bound to atode-ios
+  And an assertion with the iOS origin that GH22-AC1 recorded
+  When the app posts it to /auth/passkey/sign-in with a label and an installation ID
+  Then the answer is a device session in the body with Cache-Control: no-store
+  And the answer sets no cookie
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH22-AC6 Refuse a token to every other origin and challenge
+  Given an assertion that is valid in all other checks
+  When the origin is not an app origin of the bound client kind, or the challenge is not bound to an app
+  Then the route gives no device session
+  And a web origin with an unbound challenge still gets the web session cookie, as in GH-53
+  And an app-bound challenge with a web session cookie on the request gets 400
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH22-AC7 Reuse the device row of an installation
+  Given an app installation signed in before with the same installation ID
+  When it signs in again by either path
+  Then the server reuses its row in the device list
+  And the older tokens of that installation stop working
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH22-AC8 Accept only the exact https redirect of each app client
+  Given the registry has atode-ios and atode-android with the redirect kind app
+  When it checks a redirect URI
+  Then it accepts only https://<public host>/app/oauth/ios for atode-ios
+  And it accepts only https://<public host>/app/oauth/android for atode-android
+  And it refuses a custom scheme, another host, a port, a query, a fragment, user info, and a trailing slash
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH22-AC9 Show a safe page when the app does not catch the redirect
+  Given the browser opens /app/oauth/ios or /app/oauth/android with a code and a state
+  When the server answers
+  Then the page says to go back to the app and does not show the code or the state
+  And the answer has Referrer-Policy: no-referrer and Cache-Control: no-store
+```
+
+Proof: integration.
+
+```gherkin
+Scenario: GH22-AC10 Add the app redirect paths to the Apple file
+  Given ATODE_IOS_APP_IDS has one or more app IDs
+  When a client requests /.well-known/apple-app-site-association
+  Then the file keeps webcredentials for those apps
+  And it has applinks for those apps with the paths /app/oauth/ios and /app/oauth/android only
+  And the route still answers 200 with application/json and no redirect, as in GH53-AC18
+```
+
+Proof: integration, and the deployed check of GH22-AC17.
+
+### Part C. App
+
+```gherkin
+Scenario: GH22-AC11 Show the three sign-in ways in order
+  Given the app has no device session and no token
+  When the sign-in screen opens
+  Then it shows Sign in with a passkey, Sign in with GitHub, and Use a token instead, in this order
+```
+
+Proof: widget test, and screenshots on the simulator and the emulator.
+
+```gherkin
+Scenario: GH22-AC12 Sign in with a passkey
+  Given the platform passkey API returns an assertion for the challenge of the server
+  When the person selects Sign in with a passkey
+  Then the app posts the assertion with its client_id, label, and installation ID
+  And it stores the device session in secure storage only
+  And it shows the account name and starts a sync
+```
+
+Proof: unit with a fake passkey API and a fake server.
+
+```gherkin
+Scenario: GH22-AC13 Recover from a cancelled or failed passkey sheet
+  Given the person cancels the passkey sheet, or the phone has no passkey for the host
+  When the platform API returns
+  Then the app stores nothing and stays on the sign-in screen
+  And it offers Sign in with GitHub and the invite instructions when the phone has no passkey
+```
+
+Proof: unit.
+
+```gherkin
+Scenario: GH22-AC14 Sign in with GitHub through the hand-off
+  Given the app starts a HandoffRequest with its client_id and https redirect
+  When the platform browser returns the redirect with a code, the same state, and the server iss
+  Then the app trades the code with its verifier and stores the device session in secure storage only
+  And a wrong state, a wrong iss, an error, or a cancel stores nothing
+```
+
+Proof: unit with a fake browser, and E2E per GH22-AC16.
+
+```gherkin
+Scenario: GH22-AC15 Keep the device session secret and sign out
+  Given the app has a device session
+  When the person selects Sign out
+  Then the app revokes the session on the server and deletes it from secure storage
+  And it deletes the session also when the revoke call fails
+  And no token, code, verifier, or assertion is in a log, a screenshot, an inbox file, or the file-backed store
+  And on iOS the Keychain item is this-device-only, and on Android the store is excluded from Auto Backup
+```
+
+Proof: unit, and a search of the E2E logs and the app data folder.
+
+### Part D. End to end and deployed
+
+```gherkin
+Scenario: GH22-AC16 Sign in end to end on the emulator and the simulator
+  Given the local stack with a stub GitHub and a synthetic account
+  When the app signs in with GitHub on the Android emulator and on the iOS simulator
+  Then the app syncs a shared link with the device session
+  And the web app shows the device in the device list
+  And Revoke in the web app makes the next sync of the app ask for sign-in again
+```
+
+Proof: E2E with screenshots. The iOS run needs the Apple team ID for the
+associated domain. Until the owner gives it, the iOS run is not done and the
+release notes say so. The Android run sets the App Link state with
+`adb shell pm set-app-links`, because the emulator cannot verify a local
+host.
+
+```gherkin
+Scenario: GH22-AC17 Check the deployed server for the app routes
+  Given the server is deployed with ATODE_IOS_APP_IDS and ATODE_ANDROID_APPS set
+  When mise run smoke and mise run e2e:deployed run
+  Then both well-known files answer 200 with application/json and no redirect
+  And the Apple file has the applinks paths
+  And /app/oauth/android answers the safe page with no-store
+  And an app-bound challenge with a made-up assertion gets 403
+```
+
+Proof: deployed.
+
+```gherkin
+Scenario: GH22-AC18 Sign in on the owner's real phones
+  Given a signed build of the app on the owner's iPhone and Android phone
+  When the owner signs in with a passkey and, as a second test, with GitHub
+  Then each phone syncs a link and shows in the device list
+  And the owner revokes one phone in the web app and that phone asks for sign-in again
+```
+
+Proof: manual by the owner, with screenshots.
+
+## Configuration
+
+| Variable | Value for production | Who gives it |
+|---|---|---|
+| `ATODE_IOS_APP_IDS` | `<team id>.dev.nakamadevs.atode` | Owner: the Apple team ID |
+| `ATODE_ANDROID_APPS` | `dev.nakamadevs.atode=<SHA-256 of each signing certificate>` | Owner: the upload key, and the Play app signing key when #21 enrolls it |
+| `ATODE_PASSKEY_ORIGINS` | the `android:apk-key-hash:` of each certificate, and the iOS origin if GH22-AC1 shows one that is not the web origin | Agent, from GH22-AC1 and the fingerprints |
+
+None of these values is a secret. They go in `deploy/compose.yaml`.
+
+## What needs the owner
+
+| Item | Needed by | Why an agent cannot do it |
+|---|---|---|
+| Apple Developer Program team ID, and a confirmed bundle ID | GH22-AC1, AC16 (iOS), AC18 | An associated domain needs a provisioning profile of the team, also on the simulator |
+| A stable Android signing key: an upload keystore in 1Password, and later the Play app signing fingerprint | GH22-AC1, AC4, AC16, AC18 | The debug key of each runner changes, and the origin and the App Link depend on the key. 1Password items are the owner's |
+| A confirmed application ID `dev.nakamadevs.atode` | All | Passkeys and links bind to it. A later change ends them |
+| An iPhone and an Android phone, each with a screen lock and a password manager | GH22-AC1, AC18 | Real authenticators. Simulators and emulators do not prove the origin |
+
+## Risks
+
+- **The iOS origin may be the web origin.** Then the server cannot tell the
+  iOS app from a page on `atode.nakamadevs.com` by the origin. A script
+  that runs on our host (an XSS defect) could then ask for an
+  `atode-ios` challenge and get a device session. The same script could
+  already act with the web session of the person, so the new exposure is
+  that the session lasts longer and survives a sign-out of the web app.
+  The rule in GH22-AC6 (no web session cookie on the request) closes the
+  easy path only. App Attest would close it fully, and is not in scope.
+- **The Android key binds everything.** A new upload key, or Play app
+  signing, changes the origin and the App Link. The server list must have
+  every certificate in use before a build with it ships.
+- **Apple's file cache.** A change to the Apple file can take up to a day
+  to reach phones. Developer mode on the development build avoids the
+  cache for the spike only.
+- **App Store rules.** Guideline 5.1.1(v) asks for account deletion in an
+  app with accounts. Guideline 4.8 is about third-party sign-in, and the
+  app shows a GitHub button. Neither applies to internal TestFlight. A
+  public listing must check both. A public listing is out of scope (v2).
+- **Minimum OS versions.** The `https` callback needs a recent iOS and a
+  recent Chrome (see GH22-AC2). Older phones use the passkey path or the
+  token.
+
+## Validation plan
+
+1. Spike: GH22-AC1 (owner's phones) and GH22-AC2 (simulator and
+   emulator). The record goes to `docs/research/`.
+2. Server tests first: GH22-AC3 to AC10, each test failing before the code.
+3. App tests first: GH22-AC11 to AC15.
+4. E2E: GH22-AC16 on the emulator, and on the simulator when the team ID
+   is there.
+5. Deploy, `mise run smoke`, and `mise run e2e:deployed`: GH22-AC17.
+6. Owner: GH22-AC18.
+
+Releases: a server minor version, and a mobile minor version after #20.
+Not automatic: GH22-AC1, AC2, and AC18.
+
+## Order with other issues
+
+- #19 and #20 come first. #20 builds the secure store and "Use a token
+  instead".
+- The server part (Part B) does not wait for the app. It can ship before
+  #20, without the iOS origin rule of GH22-AC5.
+- GH22-AC5 waits for GH22-AC1.

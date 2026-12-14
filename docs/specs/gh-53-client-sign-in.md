@@ -364,6 +364,8 @@ Scenario: GH53-AC3 Record native phone origins
 
 Proof: manual on real devices. This needs
 the owner's phones and the Apple team, so the owner can move it to #22.
+The owner moved it on 2026-12-10. It is now GH22-AC1 in
+[gh-22-mobile-sign-in.md](gh-22-mobile-sign-in.md).
 
 ```gherkin
 Scenario: GH53-AC4 Verify real authenticators

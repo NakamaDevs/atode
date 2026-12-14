@@ -35,8 +35,9 @@ All facts were read on 2026-12-08.
    Keystore-backed cipher on Android. The share extension never reads the
    token, so the app needs no shared keychain access group.
 7. **Sign-in in the first releases is paste.** The user creates a client in
-   the web app (#12), copies the token, and pastes it into the app. GitHub
-   sign-in on the phone is a later issue.
+   the web app (#12), copies the token, and pastes it into the app. Sign-in
+   with a passkey, and GitHub as a second way, is #22
+   ([gh-22-mobile-sign-in.md](gh-22-mobile-sign-in.md)).
 8. **Agents test with Android CLI, `xcrun simctl`, and Maestro,** and attach
    screenshots as evidence.
 9. **The first releases are local builds** attached to GitHub releases. The
@@ -158,10 +159,10 @@ part is `onCreate`, `onNewIntent`, and `configureFlutterEngine` in
   The token key is excluded from Auto Backup.
 - **Sign-in:** M8 gives a token only through the web app's `createClient`,
   shown once (M8-AC14). The first releases ask the user to paste it, as the
-  extension options page does (M5-AC1). GitHub sign-in on the phone needs a
-  new server route that hands a client token to the app (for example a
-  custom-scheme redirect with PKCE). The M8 routes set a web session cookie,
-  not a token, so this is a server change and a separate issue.
+  extension options page does (M5-AC1). Update 2026-12-14: #53 built
+  passkeys and a browser hand-off for clients. #22 uses them, with an
+  `https` redirect on our host and not a custom scheme. See
+  [gh-22-mobile-sign-in.md](gh-22-mobile-sign-in.md).
 
 ### Q4. How do agents test it end to end?
 
@@ -538,4 +539,4 @@ Proof: workflow run and store screenshots.
 | 3 | [#19](https://github.com/NakamaDevs/atode/issues/19) iOS Share Extension with an App Group inbox | V2-AC12 to AC14 | `mobile-v0.2.0` (adds the iOS simulator build) |
 | 4 | [#20](https://github.com/NakamaDevs/atode/issues/20) Paste a token and sync | V2-AC15 to AC17 | `mobile-v0.3.0`, after #19 |
 | 5 | [#21](https://github.com/NakamaDevs/atode/issues/21) TestFlight and the Play internal testing track | V2-AC18 | `mobile-v1.0.0` |
-| 6 | [#22](https://github.com/NakamaDevs/atode/issues/22) GitHub sign-in on the phone | to be specified | server and mobile |
+| 6 | [#22](https://github.com/NakamaDevs/atode/issues/22) Passkey sign-in in the mobile app | GH22-AC1 to AC18 in [gh-22-mobile-sign-in.md](gh-22-mobile-sign-in.md) | server and mobile |
