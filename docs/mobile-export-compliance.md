@@ -42,7 +42,9 @@ Commit `fd79dfd` does it (spec: GH21-AC12 to AC17 in
 | BoringSSL is still in `Flutter.framework` | Verified | The inventory: the same engine binary (same SHA-256). Each Flutter app has it |
 | The app snapshot still has the `dart:io` TLS classes | Verified | Strings `_SecureFilterImpl` and `serverpod_client_io.dart`. The generated client makes a `dart:io` client that no call uses |
 | `google_fonts`, the only other package with an HTTP client, makes no call | Verified before, not checked again | `atode_theme` refuses each font download (GH60-AC13) |
-| The signed archive, the CI build, a real device | Not checked | The same limits as in [Not checked](#not-checked) |
+| The signed archive of the CI build has the same libraries, imports, engine UUID, and Dart code marks as the unsigned archive | Verified | Release run 49362636486, build 0.5.0 (5801). Only the build number, the signature, and each SHA-256 differ. `crypto-inventory-signed-archive.txt` |
+| App Store Connect has the answer | Verified | The same run printed `usesNonExemptEncryption=False`, `processingState=VALID`, and `internalBuildState=IN_BETA_TESTING` |
+| A real device sends the ClientHello of `URLSession` | Not checked | The ClientHello test ran on the simulator only |
 
 So the calls of the iOS app now use the TLS of iOS: Apple's first row. The
 copy of BoringSSL in the Flutter engine is in the binary, and the app's
@@ -364,7 +366,9 @@ locked package.
   the release job, and compare the libraries, the imports, and the UUIDs
   with the saved output. Since 2026-12-14 the testflight job prints that
   inventory in its log before the upload (GH21-AC18), and it stops if the
-  app has no `URLSession` client. Nobody compared a log yet.
+  app has no `URLSession` client. The first comparison is in
+  [After the change](#after-the-change-fd79dfd): no difference in the
+  libraries or the imports.
 - **The build that CI makes.** CI uses a hosted macOS runner. Its Xcode can
   differ from the Xcode of this audit. The Flutter and Dart versions are
   pinned, so the engine and BoringSSL are the same.

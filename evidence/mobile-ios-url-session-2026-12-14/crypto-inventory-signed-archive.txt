@@ -1,0 +1,205 @@
+App: com.nakamadevs.atode 0.5.0 (5801)
+ITSAppUsesNonExemptEncryption: false
+Signature:
+  Identifier=com.nakamadevs.atode
+  Authority=Apple Development: Created via API (***)
+  Authority=Apple Worldwide Developer Relations Certification Authority
+  Authority=Apple Root CA
+  TeamIdentifier=SZP43QR59Q
+
+== Runner
+architectures: arm64
+sha256: 377b5f3eca05efdb9af1e8ec0c839c1d860cabc1a37128dbbd78691236d82b17
+defined external symbols: 1
+libraries that are not in /usr/lib/swift:
+  /System/Library/Frameworks/Foundation.framework/Foundation
+  /usr/lib/libobjc.A.dylib
+  /usr/lib/libSystem.B.dylib
+  /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+  /System/Library/Frameworks/CryptoKit.framework/CryptoKit
+  /System/Library/Frameworks/LocalAuthentication.framework/LocalAuthentication
+  /System/Library/Frameworks/Security.framework/Security
+  /System/Library/Frameworks/UIKit.framework/UIKit
+  /usr/lib/libc++.1.dylib
+  @rpath/Flutter.framework/Flutter
+imported crypto and network symbols:
+  _$s9CryptoKit12SymmetricKeyV15withUnsafeBytesyxxSWKXEKlF (from CryptoKit)
+  _$s9CryptoKit12SymmetricKeyV4dataACx_tc10Foundation15ContiguousBytesRzlufC (from CryptoKit)
+  _$s9CryptoKit12SymmetricKeyV4sizeAcA0cD4SizeV_tcfC (from CryptoKit)
+  _$s9CryptoKit12SymmetricKeyVMa (from CryptoKit)
+  _$s9CryptoKit16SymmetricKeySizeV7bits256ACvgZ (from CryptoKit)
+  _$s9CryptoKit16SymmetricKeySizeVMa (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO4open_5using10Foundation4DataVAE9SealedBoxV_AA12SymmetricKeyVtKFZ (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO4seal_5using5nonceAE9SealedBoxVx_AA12SymmetricKeyVAE5NonceVSgtK10Foundation12DataProtocolRzlFZ (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO5NonceV10Foundation15ContiguousBytesAAMc (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO5NonceV4dataAGx_tKc10Foundation12DataProtocolRzlufC (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO5NonceVAGycfC (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO5NonceVMa (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO5NonceVMn (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO9SealedBoxV10ciphertext10Foundation4DataVvg (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO9SealedBoxV3tag10Foundation4DataVvg (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO9SealedBoxV5nonce10ciphertext3tagAgE5NonceV_xq_tKc10Foundation12DataProtocolRzAmNR_r0_lufC (from CryptoKit)
+  _$s9CryptoKit3AESO3GCMO9SealedBoxVMa (from CryptoKit)
+  _OBJC_CLASS_$_LAContext (from LocalAuthentication)
+  _SecAccessControlCreateWithFlags (from Security)
+  _SecCopyErrorMessageString (from Security)
+  _SecItemAdd (from Security)
+  _SecItemCopyMatching (from Security)
+  _SecItemDelete (from Security)
+  _SecItemUpdate (from Security)
+  _SecKeyCopyPublicKey (from Security)
+  _SecKeyCreateDecryptedData (from Security)
+  _SecKeyCreateEncryptedData (from Security)
+  _SecKeyCreateRandomKey (from Security)
+  _SecKeyIsAlgorithmSupported (from Security)
+  _kSecAttrAccessControl (from Security)
+  _kSecAttrAccessGroup (from Security)
+  _kSecAttrAccessible (from Security)
+  _kSecAttrAccessibleAfterFirstUnlock (from Security)
+  _kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly (from Security)
+  _kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly (from Security)
+  _kSecAttrAccessibleWhenUnlocked (from Security)
+  _kSecAttrAccessibleWhenUnlockedThisDeviceOnly (from Security)
+  _kSecAttrAccount (from Security)
+  _kSecAttrApplicationTag (from Security)
+  _kSecAttrComment (from Security)
+  _kSecAttrDescription (from Security)
+  _kSecAttrIsInvisible (from Security)
+  _kSecAttrIsNegative (from Security)
+  _kSecAttrIsPermanent (from Security)
+  _kSecAttrKeySizeInBits (from Security)
+  _kSecAttrKeyType (from Security)
+  _kSecAttrKeyTypeECSECPrimeRandom (from Security)
+  _kSecAttrLabel (from Security)
+  _kSecAttrService (from Security)
+  _kSecAttrSynchronizable (from Security)
+  _kSecAttrTokenID (from Security)
+  _kSecAttrTokenIDSecureEnclave (from Security)
+  _kSecClass (from Security)
+  _kSecClassGenericPassword (from Security)
+  _kSecClassKey (from Security)
+  _kSecKeyAlgorithmECIESEncryptionCofactorX963SHA256AESGCM (from Security)
+  _kSecMatchLimit (from Security)
+  _kSecMatchLimitAll (from Security)
+  _kSecMatchLimitOne (from Security)
+  _kSecPrivateKeyAttrs (from Security)
+  _kSecReturnAttributes (from Security)
+  _kSecReturnData (from Security)
+  _kSecReturnPersistentRef (from Security)
+  _kSecReturnRef (from Security)
+  _kSecUseAuthenticationContext (from Security)
+  _kSecUseAuthenticationUI (from Security)
+  _kSecValueData (from Security)
+
+== Frameworks/App.framework/App
+architectures: arm64
+sha256: d9a7ec558b0d39fb9956f725472a9bc0340ddaeae288f7fa9487eba08ccb1885
+defined external symbols: 2
+libraries that are not in /usr/lib/swift:
+  @rpath/App.framework/App
+  /usr/lib/libSystem.B.dylib
+imported crypto and network symbols:
+
+== Frameworks/cupertino_http.framework/cupertino_http
+architectures: arm64
+sha256: 1939587a9c9f8e6f90f21306fbe3685286ee25f8be7a48f08a373a84c991c2e9
+defined external symbols: 81
+libraries that are not in /usr/lib/swift:
+  @rpath/cupertino_http.framework/cupertino_http
+  /System/Library/Frameworks/Foundation.framework/Foundation
+  /System/Library/Frameworks/Security.framework/Security
+  /usr/lib/libobjc.A.dylib
+  /usr/lib/libSystem.B.dylib
+imported crypto and network symbols:
+
+== Frameworks/Flutter.framework/Flutter
+architectures: arm64
+sha256: 91322cf7500c1a01e7fcbaae95a6af8b7cf65a1b583699e8c9386d9379a4fd19
+defined external symbols: 135
+libraries that are not in /usr/lib/swift:
+  @rpath/Flutter.framework/Flutter
+  /usr/lib/libSystem.B.dylib
+  /usr/lib/libobjc.A.dylib
+  /System/Library/Frameworks/AudioToolbox.framework/AudioToolbox
+  /System/Library/Frameworks/CoreMedia.framework/CoreMedia
+  /System/Library/Frameworks/CoreVideo.framework/CoreVideo
+  /System/Library/Frameworks/IOSurface.framework/IOSurface
+  /System/Library/Frameworks/QuartzCore.framework/QuartzCore
+  /System/Library/Frameworks/WebKit.framework/WebKit
+  /System/Library/Frameworks/UIKit.framework/UIKit
+  /System/Library/Frameworks/Foundation.framework/Foundation
+  /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+  /System/Library/Frameworks/ImageIO.framework/ImageIO
+  /System/Library/Frameworks/MobileCoreServices.framework/MobileCoreServices
+  /System/Library/Frameworks/CoreServices.framework/CoreServices
+  /System/Library/Frameworks/CoreGraphics.framework/CoreGraphics
+  /System/Library/Frameworks/CoreText.framework/CoreText
+  /System/Library/Frameworks/Metal.framework/Metal
+  /System/Library/Frameworks/MetalPerformanceShaders.framework/MetalPerformanceShaders
+  /System/Library/Frameworks/Security.framework/Security
+  /System/Library/Frameworks/Accessibility.framework/Accessibility
+  /System/Library/Frameworks/SwiftUI.framework/SwiftUI
+  /System/Library/Frameworks/_Translation_SwiftUI.framework/_Translation_SwiftUI
+  /usr/lib/libc++.1.dylib
+  /usr/lib/libc++abi.dylib
+imported crypto and network symbols:
+  _SecCertificateCreateWithData (from Security)
+  _SecPolicyCreateSSL (from Security)
+  _SecRandomCopyBytes (from Security)
+  _SecTrustCreateWithCertificates (from Security)
+  _SecTrustGetTrustResult (from Security)
+  _SecTrustSetAnchorCertificates (from Security)
+  _SecTrustSetAnchorCertificatesOnly (from Security)
+  _kSecRandomDefault (from Security)
+
+== Frameworks/objective_c.framework/objective_c
+architectures: arm64
+sha256: e0165944280c74219122ad68f20c3c1c7b7b56f81cfb0b05ed968dc28c5154a9
+defined external symbols: 191
+libraries that are not in /usr/lib/swift:
+  @rpath/objective_c.framework/objective_c
+  /System/Library/Frameworks/Foundation.framework/Foundation
+  /usr/lib/libSystem.B.dylib
+  /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+  /usr/lib/libobjc.A.dylib
+imported crypto and network symbols:
+
+== PlugIns/ShareExtension.appex/ShareExtension
+architectures: arm64
+sha256: cbdbc4c8aefd600ec642f8e3cc47a0b993802a4b283446704f140ef27126b539
+defined external symbols: 1
+libraries that are not in /usr/lib/swift:
+  /System/Library/Frameworks/Foundation.framework/Foundation
+  /usr/lib/libobjc.A.dylib
+  /usr/lib/libSystem.B.dylib
+  /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+  /System/Library/Frameworks/UIKit.framework/UIKit
+  /usr/lib/libc++.1.dylib
+imported crypto and network symbols:
+
+== TLS library in the Flutter engine
+strings with a BoringSSL source path: 154
+strings that name a TLS cipher suite: 42
+engine UUID: 4C4C444F-5555-3144-A1AD-617E685FE335
+dSYM UUID:   4C4C444F-5555-3144-A1AD-617E685FE335
+TLS and cipher functions in the dSYM:
+  _CRYPTO_chacha_20 at 000000000041e4f0
+  _EVP_aead_aes_128_gcm at 00000000003febf8
+  _EVP_aead_aes_256_gcm at 00000000003ff624
+  _EVP_aead_chacha20_poly1305 at 000000000041e5d4
+  _SSL_do_handshake at 000000000047692c
+  _SSL_read at 0000000000476f00
+  _SSL_write at 00000000004776e4
+  _X25519 at 0000000000424590
+  _aes_hw_encrypt at 000000000000c4c0
+
+== Dart code in the app snapshot (strings)
+package:serverpod_client/src/serverpod_client_io.dart: 1
+_SecureFilterImpl: 2
+package:crypto/src/sha256.dart: 1
+package:flutter_secure_storage: 10
+pointycastle: 0
+package:encrypt: 0
+package:cryptography: 0
+package:cupertino_http/src/cupertino_client.dart: 1
+package:atode_client/src/transport_client.dart: 1

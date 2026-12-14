@@ -27,6 +27,6 @@ This folder has the evidence for the move of the iOS server calls to
 | Swift tests of the host (`mise run mobile:test:ios`) | 4 passed | `mobile-ios-swift-tests-output.txt` |
 | `scripts/mobile-ios-crypto-inventory.sh` on the unsigned archive | `ITSAppUsesNonExemptEncryption` is `false`. `cupertino_http.framework` is new. The engine binary did not change | `crypto-inventory-unsigned-archive.txt` |
 | `mise run mobile:package` (the Android APK) | built | no file |
+| The same inventory on the signed archive of release run 49362636486 (build 5801, hosted macOS runner) | The same libraries, imports, engine UUID, and Dart code marks. The build number, the signature, and each SHA-256 differ | `crypto-inventory-signed-archive.txt` |
 
-Not checked: the signed archive of the release job, a real device, and the
-build that CI makes.
+Not checked: a real device.
