@@ -98,6 +98,24 @@ final class StorageAreaLinkStore implements LinkStore {
     await _write(snapshot);
     return true;
   });
+
+  /// Removes the links stored for [normalizedUrls] with one read and at
+  /// most one write (GH69-AC1). Returns the keys that had a link. A key
+  /// with no readable link is left as it is.
+  Future<Set<String>> deleteAll(Iterable<String> normalizedUrls) =>
+      _serial(() async {
+        final snapshot = await _read();
+        final removed = {
+          for (final key in normalizedUrls)
+            if (snapshot.link(key) != null) key,
+        };
+        if (removed.isEmpty) return removed;
+        for (final key in removed) {
+          snapshot.raw.remove(key);
+        }
+        await _write(snapshot);
+        return removed;
+      });
 }
 
 /// The stored map, with each readable entry decoded on demand.

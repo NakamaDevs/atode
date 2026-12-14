@@ -12,6 +12,7 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'serial_lock.dart';
+import 'storage_area_link_store.dart';
 import 'storage_area.dart';
 import 'sync_settings.dart';
 
@@ -472,6 +473,57 @@ final class LinkSyncer {
         PendingChange.deleted(link, at.toUtc()),
         sync: sync,
       );
+
+  /// Deletes the archived links of [normalizedUrls] and starts a sync that
+  /// it does not wait for (GH69-AC1). A key of a live link or of no link
+  /// is skipped: a client deletes only archived links. All tombstones go
+  /// into the sync state with one write, before the links leave the store,
+  /// so a stop in between still sends them. Returns the count of deleted
+  /// links. Do not call it while holding the store lock.
+  Future<int> deleteArchived(Iterable<String> normalizedUrls) async {
+    final wanted = normalizedUrls.toSet();
+    final at = _clock().toUtc();
+    final deleted = await _storeLock.run(() async {
+      final links = [
+        for (final link in await store.list(includeArchived: true))
+          if (link.isArchived && wanted.contains(link.normalizedUrl)) link,
+      ];
+      if (links.isEmpty) return links;
+      final keys = {for (final link in links) link.normalizedUrl};
+      await _mutate((s) async {
+        final changes = {...s.changes};
+        for (final link in links) {
+          final change = PendingChange.deleted(link, at);
+          final earlier = changes[link.normalizedUrl];
+          changes[link.normalizedUrl] = earlier == null
+              ? change
+              : earlier.then(change);
+        }
+        return s.copyWith(
+          unsynced: [
+            for (final key in s.unsynced)
+              if (!keys.contains(key)) key,
+          ],
+          pending: [
+            for (final key in s.pending)
+              if (!keys.contains(key)) key,
+          ],
+          changes: changes,
+        );
+      });
+      final local = store;
+      if (local is StorageAreaLinkStore) {
+        await local.deleteAll(keys);
+      } else {
+        for (final key in keys) {
+          await local.delete(key);
+        }
+      }
+      return links;
+    });
+    if (deleted.isNotEmpty) unawaited(_syncSoon());
+    return deleted.length;
+  }
 
   Future<void> _record(
     String key,
