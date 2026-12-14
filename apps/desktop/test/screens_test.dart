@@ -279,6 +279,88 @@ void main() {
     expect(state.link.isRead, isFalse);
   });
 
+  Future<void> archived(TestApp app, List<String> urls) async {
+    for (final url in urls) {
+      await saveLocally(app, url);
+      await app.service.archive(url);
+    }
+  }
+
+  testWidgets('GH69-AC9 delete one archived link after the confirmation', (
+    tester,
+  ) async {
+    final app = TestApp();
+    await app.signInBefore();
+    await archived(app, ['https://example.com/a', 'https://example.com/b']);
+    await saveLocally(app, 'https://example.com/live');
+    await show(tester, app);
+    // A live link has no delete and no check box.
+    expect(find.byKey(const Key('delete')), findsNothing);
+    expect(find.byKey(const Key('check')), findsNothing);
+
+    await tester.tap(find.text('Archived'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('delete')), findsNWidgets(2));
+    expect(find.byKey(const Key('check')), findsNWidgets(2));
+    expect(find.byKey(const Key('select-all')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('delete')).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete 1 archived link?'), findsOneWidget);
+    expect(find.text('This cannot be undone.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('cancel-delete')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('link-tile')), findsNWidgets(2));
+
+    await tester.tap(find.byKey(const Key('delete')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirm-delete')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('link-tile')), findsOneWidget);
+
+    await app.timers.elapse(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    final deleted = [
+      for (final url in ['https://example.com/a', 'https://example.com/b'])
+        if (app.server.states[url]?.isDeleted ?? false) url,
+    ];
+    expect(deleted, hasLength(1));
+    expect(app.server.states['https://example.com/live']!.isDeleted, isFalse);
+  });
+
+  testWidgets('GH69-AC9 select all and delete the archived links', (
+    tester,
+  ) async {
+    final app = TestApp();
+    await app.signInBefore();
+    final urls = [for (var i = 0; i < 3; i++) 'https://example.com/$i'];
+    await archived(app, urls);
+    await show(tester, app);
+    await tester.tap(find.text('Archived'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete selected (0)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('check')).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete selected (1)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('select-all')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete selected (3)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('delete-selected')));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete 3 archived links?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-delete')));
+    await tester.pumpAndSettle();
+    expect(find.text('No archived links.'), findsOneWidget);
+
+    await app.timers.elapse(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    for (final url in urls) {
+      expect(app.server.states[url]!.isDeleted, isTrue, reason: url);
+    }
+  });
+
   testWidgets('GH30-AC10 the details open the link in the browser', (
     tester,
   ) async {
