@@ -19,8 +19,10 @@ not given one yet. Each release can have a different debug key. To install
 a later release, uninstall the earlier one first. That removes the links
 saved on the phone, because 0.1.0 does not sync.
 
-The application ID, `dev.nakamadevs.atode`, is provisional until the first
-Play upload (#21).
+The application ID is `com.nakamadevs.atode` (owner, 2026-12-14). It is
+final, for TestFlight and Play. Release 0.1.0 used the provisional
+`dev.nakamadevs.atode`. That is a different app for the phone: uninstall
+0.1.0 before you install a later release.
 
 ## Save a link
 

@@ -36,6 +36,8 @@ Release: `mobile-v0.1.0`, an Android APK. Milestone: Mobile app v1.
 5. **Application ID `dev.nakamadevs.atode`, provisional.** The owner has
    not confirmed it. It becomes permanent at the first Play upload (#21).
    The release notes say it is provisional.
+   Update 2026-12-14: the owner chose `com.nakamadevs.atode` as the final
+   ID. Release 0.1.0 has the old ID; later releases have the new one.
 6. **The APK is signed with the debug key of the build machine.** The
    owner has no upload key for us. The release job runs on a fresh runner,
    so each release has a different debug key: to update, uninstall the old

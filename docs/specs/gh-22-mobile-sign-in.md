@@ -12,6 +12,9 @@ History:
   redirect.
 - 2026-12-14: rewritten for the sign-in that #53 built. The owner asked to
   continue the mobile app on 2026-12-14.
+- 2026-12-14: the owner gave the Apple team ID `SZP43QR59Q` (Individual).
+  A team ID is public: it is in the Apple file. The owner also chose the
+  app ID `com.nakamadevs.atode`. The Android key is still open.
 
 ## Goal
 
@@ -89,14 +92,16 @@ Read on 2026-12-14 from the repository. Platform facts come from GH-53
 
 ### The app today
 
-- Application ID `dev.nakamadevs.atode`, provisional (GH-18 decision 5).
-  The bundle ID is proposed with the same value (v2 Q5).
+- The iOS bundle ID and the Android application ID are
+  `com.nakamadevs.atode`, final (owner, 2026-12-14). Release 0.1.0 used
+  the provisional `dev.nakamadevs.atode` (GH-18 decision 5).
 - The release APK is signed with the debug key of the runner, so each
   release has a different certificate (GH-18 decision 6). A passkey origin
   and an app link both depend on the certificate. So a stable signing key
   is a precondition of this issue on Android.
 - iOS: a simulator build only. A device build, and an associated domain
-  even on the simulator, need the Apple team of the owner (v2 Q5).
+  even on the simulator, need the Apple team of the owner (v2 Q5). The
+  team ID is `SZP43QR59Q` (owner, 2026-12-14).
 - #20 builds the token storage in `flutter_secure_storage` (V2-AC15).
   This issue stores the device session in the same store.
 
@@ -395,11 +400,10 @@ Scenario: GH22-AC16 Sign in end to end on the emulator and the simulator
   And Revoke in the web app makes the next sync of the app ask for sign-in again
 ```
 
-Proof: E2E with screenshots. The iOS run needs the Apple team ID for the
-associated domain. Until the owner gives it, the iOS run is not done and the
-release notes say so. The Android run sets the App Link state with
-`adb shell pm set-app-links`, because the emulator cannot verify a local
-host.
+Proof: E2E with screenshots. The iOS run signs the build with the team
+`SZP43QR59Q` for the associated domain. The Android run sets the App Link
+state with `adb shell pm set-app-links`, because the emulator cannot verify
+a local host.
 
 ```gherkin
 Scenario: GH22-AC17 Check the deployed server for the app routes
@@ -427,8 +431,8 @@ Proof: manual by the owner, with screenshots.
 
 | Variable | Value for production | Who gives it |
 |---|---|---|
-| `ATODE_IOS_APP_IDS` | `<team id>.dev.nakamadevs.atode` | Owner: the Apple team ID |
-| `ATODE_ANDROID_APPS` | `dev.nakamadevs.atode=<SHA-256 of each signing certificate>` | Owner: the upload key, and the Play app signing key when #21 enrolls it |
+| `ATODE_IOS_APP_IDS` | `SZP43QR59Q.com.nakamadevs.atode` | Given (owner, 2026-12-14) |
+| `ATODE_ANDROID_APPS` | `com.nakamadevs.atode=<SHA-256 of each signing certificate>` | Owner: the upload key, and the Play app signing key when #21 enrolls it |
 | `ATODE_PASSKEY_ORIGINS` | the `android:apk-key-hash:` of each certificate, and the iOS origin if GH22-AC1 shows one that is not the web origin | Agent, from GH22-AC1 and the fingerprints |
 
 None of these values is a secret. They go in `deploy/compose.yaml`.
@@ -437,9 +441,7 @@ None of these values is a secret. They go in `deploy/compose.yaml`.
 
 | Item | Needed by | Why an agent cannot do it |
 |---|---|---|
-| Apple Developer Program team ID, and a confirmed bundle ID | GH22-AC1, AC16 (iOS), AC18 | An associated domain needs a provisioning profile of the team, also on the simulator |
 | A stable Android signing key: an upload keystore in 1Password, and later the Play app signing fingerprint | GH22-AC1, AC4, AC16, AC18 | The debug key of each runner changes, and the origin and the App Link depend on the key. 1Password items are the owner's |
-| A confirmed application ID `dev.nakamadevs.atode` | All | Passkeys and links bind to it. A later change ends them |
 | An iPhone and an Android phone, each with a screen lock and a password manager | GH22-AC1, AC18 | Real authenticators. Simulators and emulators do not prove the origin |
 
 ## Risks
@@ -472,8 +474,7 @@ None of these values is a secret. They go in `deploy/compose.yaml`.
    emulator). The record goes to `docs/research/`.
 2. Server tests first: GH22-AC3 to AC10, each test failing before the code.
 3. App tests first: GH22-AC11 to AC15.
-4. E2E: GH22-AC16 on the emulator, and on the simulator when the team ID
-   is there.
+4. E2E: GH22-AC16 on the emulator and on the simulator.
 5. Deploy, `mise run smoke`, and `mise run e2e:deployed`: GH22-AC17.
 6. Owner: GH22-AC18.
 
