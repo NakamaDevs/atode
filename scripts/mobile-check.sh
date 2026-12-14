@@ -56,6 +56,30 @@ if grep -E -q '^[[:space:]]*import[[:space:]]+Flutter' "$1"; then
   exit 1
 fi
 echo "Share Extension: one Swift file, $lines lines, no Flutter."
+
+# GH20-AC8: Android backup and device transfer leave out the secure store.
+res=android/app/src/main/res/xml
+manifest=android/app/src/main/AndroidManifest.xml
+for rule in 'android:fullBackupContent="@xml/backup_rules"' \
+  'android:dataExtractionRules="@xml/data_extraction_rules"'; do
+  if ! grep -F -q "$rule" "$manifest"; then
+    echo "mobile-check.sh: $manifest must set $rule." >&2
+    exit 1
+  fi
+done
+for prefs in FlutterSecureStorage.xml FlutterSecureKeyStorage.xml; do
+  exclude="<exclude domain=\"sharedpref\" path=\"$prefs\"/>"
+  for file in "$res/backup_rules.xml" "$res/data_extraction_rules.xml"; do
+    want=1
+    case "$file" in *data_extraction*) want=2 ;; esac
+    found=$(grep -F -c "$exclude" "$file" || true)
+    if [ "$found" -ne "$want" ]; then
+      echo "mobile-check.sh: $file must exclude $prefs ($want times)." >&2
+      exit 1
+    fi
+  done
+done
+echo "Android backup: the secure store is excluded."
 mise exec -- dart format --output=none --set-exit-if-changed lib test integration_test pigeons
 flutter test --suppress-analytics
 

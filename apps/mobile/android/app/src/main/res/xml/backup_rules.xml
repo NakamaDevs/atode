@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Auto Backup before Android 12 (GH20-AC8). The secure store stays out:
+     its Keystore key never leaves the phone, so a restored value could not
+     be read. The links in the app's files can go to a backup. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml"/>
+    <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml"/>
+</full-backup-content>

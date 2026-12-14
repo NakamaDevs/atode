@@ -8,6 +8,13 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- Sync with your Atode server (#20): paste the server URL and a device
+  token. The token stays in the Keychain on iOS and in the Keystore-backed
+  store on Android, and Android backup leaves it out. The app syncs on
+  start, on resume, after a save, and on pull to refresh, and shows the
+  sync result with no token and no server text. The release APK now has
+  the INTERNET permission.
+
 ## [0.2.0] - 2026-12-14
 
 - The app ID is now `com.nakamadevs.atode` on Android and iOS, the owner's

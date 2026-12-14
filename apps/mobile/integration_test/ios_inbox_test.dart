@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:atode_local/testing.dart';
 import 'package:atode_mobile/src/file_storage_area.dart';
 import 'package:atode_mobile/src/mobile_controller.dart';
 import 'package:atode_mobile/src/pigeon/share_api.g.dart';
@@ -40,7 +41,10 @@ void main() {
         );
       final store = Directory.systemTemp.createTempSync('atode-it-');
       addTearDown(() => store.deleteSync(recursive: true));
-      final controller = MobileController.open(FileStorageArea(store.path));
+      final controller = MobileController.open(
+        FileStorageArea(store.path),
+        secrets: FakeStorageArea(),
+      );
 
       await tester.pumpWidget(
         AtodeMobileApp(controller: controller, inbox: ShareInbox(inbox)),

@@ -38,6 +38,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(calls(), 1);
+    await settleSync(tester);
   });
 
   testWidgets('V2-AC10 a warm share through ShareReceiver is saved once', (
@@ -61,6 +62,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Already saved'), findsOneWidget);
     expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
+    await settleSync(tester);
   });
 
   testWidgets('V2-AC7 a share with no link shows "No link to save"', (
@@ -83,6 +85,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('https://example.org/p/q'), findsOneWidget);
     expect(find.text('example.org'), findsOneWidget);
+    await settleSync(tester);
   });
 
   testWidgets('GH19-AC3 the inbox is read on start', (tester) async {
@@ -97,6 +100,7 @@ void main() {
     expect(inbox.drains, 1);
     expect(find.text('Saved'), findsOneWidget);
     expect(find.text('Synthetic iOS'), findsOneWidget);
+    await settleSync(tester);
   });
 
   testWidgets('GH19-AC5 the inbox is read again on resume', (tester) async {
@@ -120,6 +124,7 @@ void main() {
     expect(inbox.drains, 2);
     expect(find.text('Saved'), findsOneWidget);
     expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
+    await settleSync(tester);
   });
 }
 

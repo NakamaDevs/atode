@@ -6,42 +6,69 @@ import 'package:atode_sync/atode_sync.dart';
 import 'package:flutter/foundation.dart';
 
 import 'pigeon/share_api.g.dart';
+import 'server_connection.dart';
 import 'share_text.dart';
 
-/// The state of the app: the saved links and the status line.
+/// The state of the app: the saved links, the status line, and sync.
 ///
-/// Version 0.1.0 has no sign-in and no sync (#20). A new link is still
-/// recorded as a link to push in the extension's `SyncState`, so #20 pushes
-/// it with no migration (V2-AC8, GH18-AC4).
+/// The token and the server URL stay in [secrets], the secure store
+/// (V2-AC15). The links and the sync state stay in the file-backed store.
 final class MobileController extends ChangeNotifier {
-  MobileController._(this._store, this._saver);
+  MobileController._(
+    this._store,
+    this._saver,
+    this._syncer,
+    this._settings,
+    this._credentials,
+    this._check,
+  );
 
-  /// A controller on [area].
+  /// A controller with the links in [area] and the secrets in [secrets].
+  ///
+  /// [open] and [check] reach the server. Null uses the real server.
   factory MobileController.open(
     StorageArea area, {
+    required StorageArea secrets,
     DateTime Function()? clock,
+    OpenBackend? open,
+    CheckServer? check,
   }) {
     final store = StorageAreaLinkStore(area);
+    final settings = StorageAreaSyncSettings(secrets);
+    final credentials = SettingsCredentialStore(settings, secrets);
     final syncer = LinkSyncer(
       store: store,
-      settings: const _NoSettings(),
+      settings: settings,
       state: SyncStateStore(area),
-      open: (_) => throw StateError('This version does not sync.'),
+      open: open ?? (s) => openServerpodBackend(s, credentials),
       clock: clock,
-      timer: (_, _) => _NoTimer(),
     );
+    late final MobileController controller;
     final saver = LinkSaver(
       store,
-      // No source names the phone yet: see the GH-18 spec, decision 1.
+      // Not a new source name: see the GH-20 spec, decision 9.
       source: LinkSource.manual,
       clock: clock,
-      onCreated: (link) => unawaited(syncer.linkCreated(link.normalizedUrl)),
+      onCreated: (link) => unawaited(
+        syncer.linkCreated(link.normalizedUrl).then((_) => controller._show()),
+      ),
     );
-    return MobileController._(store, saver);
+    return controller = MobileController._(
+      store,
+      saver,
+      syncer,
+      settings,
+      credentials,
+      check ?? (s) => checkServerpod(s, credentials),
+    );
   }
 
   final LinkStore _store;
   final LinkSaver _saver;
+  final LinkSyncer _syncer;
+  final SyncSettingsStore _settings;
+  final SettingsCredentialStore _credentials;
+  final CheckServer _check;
 
   /// The saved links, newest first.
   List<Link> links = const [];
@@ -49,10 +76,107 @@ final class MobileController extends ChangeNotifier {
   /// The result of the last share, or null before the first one.
   String? status;
 
-  /// Reads the saved links.
+  /// The server URL of the saved settings, or null when sync is off. The
+  /// token never leaves the secure store.
+  String? serverUrl;
+
+  /// The sync line, or null when sync is off. It never holds a token or a
+  /// server message (V2-AC17).
+  String? syncLine;
+
+  /// Reads the saved links and the sync state.
   Future<void> load() async {
     links = await _store.list(includeArchived: true);
+    await _readSync();
     notifyListeners();
+  }
+
+  /// Syncs now when sync is on, then shows the result (GH20-AC4). Never
+  /// throws.
+  Future<void> sync() async {
+    if (await _readSettings() == null) return;
+    await _syncer.requestSync();
+    await _show();
+  }
+
+  /// Checks and stores the settings, then syncs. Returns the message for
+  /// the sync screen (GH20-AC1 to GH20-AC3).
+  ///
+  /// Invalid input stores nothing and returns the reason.
+  Future<String> connect({
+    required String serverUrl,
+    required String token,
+  }) async {
+    final SyncSettings next;
+    try {
+      next = SyncSettings.parse(serverUrl: serverUrl, token: token);
+    } on FormatException catch (error) {
+      return error.message;
+    }
+    await _credentials.forget();
+    await _settings.write(next);
+    await _readSync();
+    notifyListeners();
+    final result = await _check(next);
+    unawaited(_syncer.settingsChanged(next).then((_) => _show()));
+    return result.message;
+  }
+
+  /// Removes the settings and the access token. The links stay
+  /// (GH20-AC6).
+  Future<void> disconnect() async {
+    await _settings.clear();
+    await _credentials.forget();
+    await _syncer.settingsChanged(null);
+    await _show();
+  }
+
+  Future<SyncSettings?> _readSettings() async {
+    try {
+      return await _settings.read();
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> _readSync() async {
+    serverUrl = (await _readSettings())?.serverUrl;
+    try {
+      syncLine = serverUrl == null ? null : syncText(await _syncer.view());
+    } on Object {
+      syncLine = null;
+    }
+  }
+
+  /// Reads the links and the sync state again, for example after a sync.
+  Future<void> _show() async {
+    try {
+      links = await _store.list(includeArchived: true);
+    } on Object {
+      // Keep the list that the screen shows.
+    }
+    await _readSync();
+    notifyListeners();
+  }
+
+  /// The sync line for [view], with the time in local time. The same text
+  /// as the extension popup.
+  static String syncText(SyncView view) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final retryAt = view.retryAt?.toLocal();
+    if (retryAt != null) {
+      return 'Sync waits: too many requests. '
+          'Next try at ${two(retryAt.hour)}:${two(retryAt.minute)}.';
+    }
+    if (view.error != null) return 'Sync failed: ${view.error}.';
+    final at = view.syncedAt?.toLocal();
+    if (at == null) return 'Not synced yet.';
+    final synced = 'Synced at ${two(at.hour)}:${two(at.minute)}.';
+    // Changes that the server refused and the sync dropped (GH38-AC13).
+    final unsynced = view.unsynced;
+    if (unsynced == 0) return synced;
+    return '$synced $unsynced ${unsynced == 1 ? 'link' : 'links'} '
+        'could not sync.';
   }
 
   /// Saves the link of a share and sets [status] (V2-AC7).
@@ -82,30 +206,4 @@ final class MobileController extends ChangeNotifier {
     notifyListeners();
     return handled;
   }
-}
-
-/// No server and no token in this version.
-final class _NoSettings implements SyncSettingsStore {
-  const _NoSettings();
-
-  @override
-  Future<SyncSettings?> read() async => null;
-
-  @override
-  Future<void> write(SyncSettings settings) async {}
-
-  @override
-  Future<void> clear() async {}
-}
-
-/// The sync timer of [LinkSyncer] never fires in this version.
-final class _NoTimer implements Timer {
-  @override
-  void cancel() {}
-
-  @override
-  bool get isActive => false;
-
-  @override
-  int get tick => 0;
 }

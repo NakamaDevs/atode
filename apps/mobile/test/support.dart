@@ -1,16 +1,78 @@
+import 'dart:io';
+
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_local/testing.dart';
 import 'package:atode_mobile/src/mobile_controller.dart';
 import 'package:atode_mobile/src/pigeon/share_api.g.dart';
+import 'package:atode_mobile/src/server_connection.dart';
+import 'package:atode_sync/atode_sync.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const takeChannel =
     'dev.flutter.pigeon.atode_mobile.ShareHost.takePendingShare';
 const shareChannel = 'dev.flutter.pigeon.atode_mobile.ShareReceiver.onShare';
 
-/// A store area in memory, and a controller on it.
-MobileController controllerFor(StorageArea area) =>
-    MobileController.open(area, clock: () => DateTime.utc(2026, 12, 13, 9));
+/// A controller on [area], with its secrets in [secrets] (a new area in
+/// memory when null), [server] as the sync server, and [check] as the
+/// connection check.
+MobileController controllerFor(
+  StorageArea area, {
+  StorageArea? secrets,
+  FakeServer? server,
+  CheckServer? check,
+}) => MobileController.open(
+  area,
+  secrets: secrets ?? FakeStorageArea(),
+  clock: () => DateTime.utc(2026, 12, 13, 9),
+  open: (_) => (backend: server ?? FakeServer(), close: () {}),
+  check: check ?? (_) async => ServerCheck.connected,
+);
+
+/// A server in memory that merges states as the real one does. When
+/// [failure] is set, every call throws it.
+final class FakeServer implements SyncBackend {
+  final states = <String, LinkState>{};
+  final _log = <String>[];
+  Object? failure;
+
+  void put(LinkState state) {
+    final stored = states[state.key];
+    states[state.key] = stored == null ? state : mergeLinkStates(stored, state);
+    _log.add(state.key);
+  }
+
+  @override
+  Future<List<LinkState>> pushStates(Iterable<LinkState> incoming) async {
+    if (failure case final error?) throw error;
+    return [
+      for (final state in incoming.toList())
+        () {
+          put(state);
+          return states[state.key]!;
+        }(),
+    ];
+  }
+
+  @override
+  Future<StatePage> pullChanges(String? cursor) async {
+    if (failure case final error?) throw error;
+    final from = cursor == null ? 0 : int.parse(cursor);
+    return StatePage(
+      states: [
+        for (final key in <String>{..._log.skip(from)}) states[key]!,
+      ],
+      cursor: '${_log.length}',
+      hasMore: false,
+    );
+  }
+
+  @override
+  Future<void> push(Iterable<Object?> links) =>
+      throw const SocketException('push');
+
+  @override
+  Future<SyncPage> pull(String? cursor) => throw const SocketException('pull');
+}
 
 /// Answers `ShareHost.takePendingShare` like MainActivity: [pending] once,
 /// then null. Returns how many times Dart asked.
@@ -44,3 +106,10 @@ Future<void> sendShare(WidgetTester tester, SharedItem item) async {
 }
 
 FakeStorageArea memoryArea() => FakeStorageArea();
+
+/// Lets the sync that a save starts run to its end. The syncer waits two
+/// seconds for more saves first (GH38-AC10).
+Future<void> settleSync(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 3));
+  await tester.pumpAndSettle();
+}

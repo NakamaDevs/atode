@@ -2,8 +2,8 @@
 
 The app saves a link that you share to Atode from another app, with or
 without a network. Version 0.1.0 is for Android only (#18). Version 0.2.0
-adds iOS as a simulator build (#19). It has no sign-in and no sync yet:
-#20 adds them, and then the links that you saved go to your server.
+adds iOS as a simulator build (#19). Version 0.3.0 syncs with your Atode
+server through a token that you paste (#20).
 
 ## Install on Android
 
@@ -48,6 +48,32 @@ with no `http` or `https` link shows **No link to save**.
 
 The title is the title that the other app shares, else the text around the
 link.
+
+## Sync with your server
+
+1. Make a device token on the server's web page, or with `atode login`.
+2. In Atode, tap the sync button at the top right.
+3. Enter the server URL, for example `https://atode.nakamadevs.com/`, and
+   paste the token. Tap **Save**.
+
+The screen shows **Connected.**, **The server refused the token.**, or
+**Could not reach the server.**. The token field is then empty. The screen
+shows only the server URL and **A token is saved.**
+
+The app keeps the token in the Keychain on iOS, and in Android's encrypted
+store with a Keystore key. It never writes the token to a file or a log.
+Android backup leaves the token out, so a restored phone needs a new token.
+The share extension never sees the token.
+
+The app syncs when it starts, when it comes back, a few seconds after a
+save, and when you pull the list down. The line at the bottom shows
+**Synced at 10:42.**, or **Sync failed:** and a short reason. A failed sync
+does not stop saves: the links go to the server at the next sync.
+**Disconnect** removes the token. The links stay on the phone.
+
+Plain `http` works only for a server on this phone (`localhost` or
+`127.0.0.1`). The E2E uses that with `adb reverse`. Other servers need
+`https`.
 
 ## Build and test
 
