@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 - The app ID is now `com.nakamadevs.atode.desktop` on macOS and Linux, the
   owner's choice of 2026-12-14 (#59). 0.2.0 used
   `dev.nakamadevs.atode.desktop`. The links and the sign-in stay. After the
