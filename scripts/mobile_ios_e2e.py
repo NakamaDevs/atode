@@ -179,6 +179,13 @@ def atode_point(device: str) -> str:
     return f"{round((x1 + x2) / 2 / width * 100)}%,{round(APP_ROW_Y * 100)}%"
 
 
+def _try_point(device: str) -> str | None:
+    try:
+        return atode_point(device)
+    except Failure:
+        return None
+
+
 class Pages(http.server.BaseHTTPRequestHandler):
     titles: dict[str, str] = {}
 
@@ -207,7 +214,8 @@ def share_from_safari(device: str, url: str, title: str, shot: str) -> None:
     simctl("openurl", device, url)
     maestro(device, "ios_open_share_sheet.yaml", PAGE_TITLE=title)
     screenshot(device, shot)
-    point = atode_point(device)
+    # The sheet can still fill in after the flow ends: read it again.
+    point = wait_for("the Atode item in the share sheet", lambda: _try_point(device), timeout=20)
     log(f"  the Atode item is at {point}")
     maestro(device, "ios_tap_point.yaml", POINT=point)
     check(True, 'the extension showed "Saved to Atode" and closed')
@@ -252,7 +260,8 @@ def main() -> int:
         simctl("uninstall", device, OLD_BUNDLE, check_exit=False)
         simctl("uninstall", device, BUNDLE, check_exit=False)
         out = in_app(
-            "flutter", "test", "integration_test/ios_inbox_test.dart", "-d", device, "--suppress-analytics"
+            "flutter", "test", "integration_test/ios_inbox_test.dart", "-d", device, "--suppress-analytics",
+            timeout=300,
         )
         check("All tests passed!" in out, "integration_test/ios_inbox_test.dart passed")
         simctl("uninstall", device, BUNDLE, check_exit=False)
