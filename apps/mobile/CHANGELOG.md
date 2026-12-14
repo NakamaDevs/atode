@@ -12,6 +12,8 @@ lines under the new version. See `docs/releasing.md`.
   change.
 - The local copy keeps `customAttributes` of each link from the server
   (#41). The app does not show or change them yet.
+- The shared client package knows the new archive calls of the web app
+  (#69). The mobile app does not use them.
 
 ## [0.5.0] - 2026-12-14
 

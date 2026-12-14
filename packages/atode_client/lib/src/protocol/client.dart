@@ -101,6 +101,32 @@ class EndpointAccount extends _isc.EndpointRef {
         {'limit': limit},
       );
 
+  /// The archived links of the account that are not deleted, in the order
+  /// of [recentLinks], from [offset], at most [limit] (GH69-AC3).
+  ///
+  /// Throws [InvalidListRequest] when [offset] is below 0 or [limit] is
+  /// not between 1 and [LinkEndpoint.maxListLimit].
+  _ida.Future<List<_ihr6x9py.LinkData>> archivedLinks(int offset, int limit) =>
+      caller.callServerEndpoint<List<_ihr6x9py.LinkData>>(
+        'account',
+        'archivedLinks',
+        {'offset': offset, 'limit': limit},
+      );
+
+  /// Deletes the archived links of [normalizedUrls]: each gets a tombstone
+  /// that the other clients receive at their next sync (GH69-AC4). A key
+  /// of a missing, live, or deleted link is skipped. Returns the deleted
+  /// keys. Nothing runs SQL `DELETE`.
+  ///
+  /// Throws [InvalidUpdateRequest], and deletes nothing, when there are
+  /// more than [LinkEndpoint.maxUpdateBatch] keys (GH69-AC5).
+  _ida.Future<List<String>> deleteArchivedLinks(List<String> normalizedUrls) =>
+      caller.callServerEndpoint<List<String>>(
+        'account',
+        'deleteArchivedLinks',
+        {'normalizedUrls': normalizedUrls},
+      );
+
   /// The account's clients, oldest first. Never a token or a hash.
   _ida.Future<List<_ic7508e8.ClientInfo>> listClients() =>
       caller.callServerEndpoint<List<_ic7508e8.ClientInfo>>(

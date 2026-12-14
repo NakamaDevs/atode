@@ -39,9 +39,17 @@ class PostgresLinkStore implements LinkStore {
   /// The advisory lock key for writes to the `link` table ("Atod").
   static const _writeLock = 0x41746f64;
 
-  Future<T> _write<T>(Future<T> Function(Transaction transaction) body) {
-    return _session.db.transaction((transaction) async {
-      await _session.db.unsafeExecute(
+  Future<T> _write<T>(Future<T> Function(Transaction transaction) body) =>
+      _writeIn(_session, body);
+
+  /// Runs [body] in a transaction that holds the write lock of the `link`
+  /// table.
+  static Future<T> _writeIn<T>(
+    Session session,
+    Future<T> Function(Transaction transaction) body,
+  ) {
+    return session.db.transaction((transaction) async {
+      await session.db.unsafeExecute(
         'SELECT pg_advisory_xact_lock($_writeLock)',
         transaction: transaction,
       );
@@ -51,12 +59,66 @@ class PostgresLinkStore implements LinkStore {
 
   /// The next position in the change feed. The ids of new rows come from
   /// the same sequence, so every M4 and M8 cursor stays valid.
-  Future<int> _nextChangeSeq(Transaction transaction) async {
-    final result = await _session.db.unsafeQuery(
+  Future<int> _nextChangeSeq(Transaction transaction) =>
+      _nextChangeSeqIn(_session, transaction);
+
+  static Future<int> _nextChangeSeqIn(
+    Session session,
+    Transaction transaction,
+  ) async {
+    final result = await session.db.unsafeQuery(
       "SELECT nextval('link_id_seq')",
       transaction: transaction,
     );
     return result.first.first! as int;
+  }
+
+  /// Makes a tombstone at [at] of each archived live link of [accountId]
+  /// whose key is in [normalizedUrls], in one transaction, and returns the
+  /// keys of those links (GH69-AC4). A missing, live, or deleted link does
+  /// not change. The row stays, with `deletedAt` and a new `changeSeq`, so
+  /// the change feed gives the tombstone to every client. It merges like
+  /// [mergeAll], and needs no client, so the web app deletes with it.
+  static Future<List<String>> deleteArchivedOf(
+    Session session, {
+    required UuidValue accountId,
+    required Iterable<String> normalizedUrls,
+    required DateTime at,
+  }) {
+    final keys = normalizedUrls.toSet();
+    if (keys.isEmpty) return Future.value(const []);
+    return _writeIn(session, (transaction) async {
+      final rows = await LinkRow.db.find(
+        session,
+        where: (t) =>
+            t.accountId.equals(accountId) &
+            t.normalizedUrl.inSet(keys) &
+            t.deletedAt.equals(null) &
+            t.archivedAt.notEquals(null),
+        orderBy: (t) => t.normalizedUrl,
+        transaction: transaction,
+      );
+      final deleted = <String>[];
+      for (final row in rows) {
+        final current = row.toState();
+        final merged = mergeLinkStates(
+          current,
+          current.copyWith(deletedAt: _atLeast(at, current.link.savedAt)),
+        );
+        if (merged == current) continue;
+        await LinkRow.db.updateRow(
+          session,
+          merged.toRow(
+            accountId: accountId,
+            clientId: row.clientId,
+            changeSeq: await _nextChangeSeqIn(session, transaction),
+          )..id = row.id,
+          transaction: transaction,
+        );
+        deleted.add(row.normalizedUrl);
+      }
+      return deleted;
+    });
   }
 
   Future<void> _insert(
@@ -242,22 +304,30 @@ class PostgresLinkStore implements LinkStore {
     Session session, {
     required UuidValue accountId,
     bool includeArchived = false,
+    bool onlyArchived = false,
+    int offset = 0,
     int? limit,
   }) async {
     if (limit != null && limit < 0) {
       throw ArgumentError.value(limit, 'limit', 'must not be negative');
+    }
+    if (offset < 0) {
+      throw ArgumentError.value(offset, 'offset', 'must not be negative');
     }
     // Order by the code units of the normalized url (COLLATE "C"), as
     // compareForList does, whatever the collation of the database.
     final ids = await session.db.unsafeQuery(
       'SELECT id FROM link WHERE "accountId" = @account '
       'AND "deletedAt" IS NULL '
-      '${includeArchived ? '' : 'AND "archivedAt" IS NULL '}'
+      '${onlyArchived ? 'AND "archivedAt" IS NOT NULL ' : ''}'
+      '${includeArchived || onlyArchived ? '' : 'AND "archivedAt" IS NULL '}'
       'ORDER BY "savedAt" DESC, "normalizedUrl" COLLATE "C" ASC '
-      '${limit == null ? '' : 'LIMIT @limit'}',
+      '${limit == null ? '' : 'LIMIT @limit '}'
+      '${offset == 0 ? '' : 'OFFSET @offset'}',
       parameters: QueryParameters.named({
         'account': accountId.uuid,
         'limit': ?limit,
+        if (offset != 0) 'offset': offset,
       }),
     );
     final order = [for (final row in ids) row.first! as int];

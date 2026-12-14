@@ -111,6 +111,40 @@ class Endpoints extends _is.EndpointDispatch {
                 params['limit'],
               ),
         ),
+        'archivedLinks': _is.MethodConnector(
+          name: 'archivedLinks',
+          params: {
+            'offset': _is.ParameterDescription(
+              name: 'offset',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'limit': _is.ParameterDescription(
+              name: 'limit',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).archivedLinks(
+                session,
+                params['offset'],
+                params['limit'],
+              ),
+        ),
+        'deleteArchivedLinks': _is.MethodConnector(
+          name: 'deleteArchivedLinks',
+          params: {
+            'normalizedUrls': _is.ParameterDescription(
+              name: 'normalizedUrls',
+              type: _is.getType<List<String>>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint)
+                  .deleteArchivedLinks(session, params['normalizedUrls']),
+        ),
         'listClients': _is.MethodConnector(
           name: 'listClients',
           params: {},

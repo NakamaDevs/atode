@@ -125,6 +125,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_irdcztoh.LinkData>>,
           _isc.getType<List<_ii38wkd0.PasskeyInfo>>,
           _isc.getType<List<_ihr6x9py.LinkData>>,
+          _isc.getType<List<String>>,
           _isc.getType<List<_ic7508e8.ClientInfo>>,
           _isc.getType<List<_ij47cii7.SaveOutcome>>,
           _isc.getType<List<_iz5ioleu.AttributesResult>>,
@@ -343,6 +344,9 @@ class Protocol extends _isc.SerializationManager
               .map((e) => deserialize<_ihr6x9py.LinkData>(e))
               .toList()
           as T;
+    }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
     if (t == List<_ic7508e8.ClientInfo>) {
       return (data as List)

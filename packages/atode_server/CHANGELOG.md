@@ -18,6 +18,10 @@ under the new version. See `docs/releasing.md`.
   namespace of stored links and never changes their other fields. Serverpod
   logs one expected warning on start, `Missing Column "customAttributes"`,
   because the column is not in the model.
+- The web app can list the archived links and delete them (#69):
+  `account.archivedLinks` and `account.deleteArchivedLinks`. A delete
+  takes only archived links, at most 100 in one call. It keeps the row as
+  a tombstone, so the other clients drop the link at their next sync.
 
 ## [0.12.0] - 2026-12-14
 

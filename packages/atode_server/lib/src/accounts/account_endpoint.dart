@@ -103,6 +103,62 @@ class AccountEndpoint extends Endpoint {
     return [for (final link in links) link.toData()];
   }
 
+  /// The archived links of the account that are not deleted, in the order
+  /// of [recentLinks], from [offset], at most [limit] (GH69-AC3).
+  ///
+  /// Throws [InvalidListRequest] when [offset] is below 0 or [limit] is
+  /// not between 1 and [LinkEndpoint.maxListLimit].
+  Future<List<LinkData>> archivedLinks(
+    Session session,
+    int offset,
+    int limit,
+  ) async {
+    final accountId = await _accountId(session);
+    if (offset < 0 || limit < 1 || limit > LinkEndpoint.maxListLimit) {
+      throw InvalidListRequest(
+        message:
+            'The offset must be 0 or more, and the limit between 1 and '
+            '${LinkEndpoint.maxListLimit}, not $offset and $limit.',
+      );
+    }
+    final links = await PostgresLinkStore.listOf(
+      session,
+      accountId: accountId,
+      includeArchived: true,
+      onlyArchived: true,
+      offset: offset,
+      limit: limit,
+    );
+    return [for (final link in links) link.toData()];
+  }
+
+  /// Deletes the archived links of [normalizedUrls]: each gets a tombstone
+  /// that the other clients receive at their next sync (GH69-AC4). A key
+  /// of a missing, live, or deleted link is skipped. Returns the deleted
+  /// keys. Nothing runs SQL `DELETE`.
+  ///
+  /// Throws [InvalidUpdateRequest], and deletes nothing, when there are
+  /// more than [LinkEndpoint.maxUpdateBatch] keys (GH69-AC5).
+  Future<List<String>> deleteArchivedLinks(
+    Session session,
+    List<String> normalizedUrls,
+  ) async {
+    final accountId = await _accountId(session);
+    if (normalizedUrls.length > LinkEndpoint.maxUpdateBatch) {
+      throw InvalidUpdateRequest(
+        message:
+            'A delete takes at most ${LinkEndpoint.maxUpdateBatch} links, '
+            'not ${normalizedUrls.length}.',
+      );
+    }
+    return PostgresLinkStore.deleteArchivedOf(
+      session,
+      accountId: accountId,
+      normalizedUrls: normalizedUrls,
+      at: DateTime.now().toUtc(),
+    );
+  }
+
   /// The account's clients, oldest first. Never a token or a hash.
   Future<List<ClientInfo>> listClients(Session session) async {
     final accountId = await _accountId(session);

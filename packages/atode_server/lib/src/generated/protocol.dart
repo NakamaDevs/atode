@@ -178,6 +178,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_irdcztoh.LinkData>>,
           _is.getType<List<_i6r3d3yh.PasskeyInfo>>,
           _is.getType<List<_ikshofeo.LinkData>>,
+          _is.getType<List<String>>,
           _is.getType<List<_iqyrbb21.ClientInfo>>,
           _is.getType<List<_ilgttil8.SaveOutcome>>,
           _is.getType<List<_izo64med.AttributesResult>>,
@@ -1802,6 +1803,9 @@ class Protocol extends _is.DatabaseSerializationManager
               .map((e) => deserialize<_ikshofeo.LinkData>(e))
               .toList()
           as T;
+    }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
     if (t == List<_iqyrbb21.ClientInfo>) {
       return (data as List)

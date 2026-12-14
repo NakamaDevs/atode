@@ -5,6 +5,8 @@ account:
   - deletePasskey:
   - newRecoveryCode:
   - recentLinks:
+  - archivedLinks:
+  - deleteArchivedLinks:
   - listClients:
   - createClient:
   - rotateToken:
