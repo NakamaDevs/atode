@@ -1,0 +1,107 @@
+Resolving dependencies...
+Downloading packages...
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  http 1.6.0 (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.13.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+10 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing atode_theme...                                        
+No issues found! (ran in 1.8s)
+Formatted 2 files (0 changed) in 0.02 seconds.
+00:00 +0: loading packages/atode_theme/test/theme_test.dart
+00:00 +0: GH60-AC2 the light theme is the theme of the owner
+00:00 +1: GH60-AC3 the dark theme matches the light theme
+00:00 +2: GH60-AC4 each bundled Inter file is the file that google_fonts 9.0.0 names
+00:00 +3: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +4: GH60-AC5 no request starts, also for a weight that is not in the package
+00:00 +5: GH60-AC6 the license of Inter is an asset and a license entry
+00:00 +6: All tests passed!
+Flutter 3.50.2 • channel stable • https://github.com/flutter/flutter.git
+Framework • revision 7ba05ddf9b (10 days ago) • 2026-12-04 15:16:04 -0800
+Engine • hash 30b324ad2b91dcbebcffcb12b29235730e06170e (revision 243fd89367) (11 days ago) • 2026-12-02 22:13:26.000Z
+Tools • Dart 3.14.2 • DevTools 2.61.0
+Resolving dependencies...
+Downloading packages...
+! atode_cli 0.6.0 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_mcp 0.3.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.13.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+  serverpod_client 3.4.13 (4.2.0 available)
+  serverpod_serialization 3.4.13 (4.2.0 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+  vector_math 2.4.3 (2.4.4 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+14 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing desktop...                                            
+No issues found! (ran in 2.1s)
+Formatted 16 files (0 changed) in 0.06 seconds.
+00:00 +0: loading apps/desktop/test/profile_store_test.dart
+00:00 +0: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +1: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +2: apps/desktop/test/sync_scheduler_test.dart: GH30-AC11 syncs when the window gets focus
+00:00 +3: apps/desktop/test/sync_scheduler_test.dart: GH30-AC11 syncs when the window gets focus
+00:00 +4: apps/desktop/test/profile_store_test.dart: GH30-AC13 the set-up line names the bundled binary and the mcp profile
+00:00 +5: apps/desktop/test/profile_store_test.dart: GH30-AC13 the set-up line names the bundled binary and the mcp profile
+00:00 +6: apps/desktop/test/profile_store_test.dart: GH30-AC13 the set-up line names the bundled binary and the mcp profile
+00:00 +7: apps/desktop/test/sync_scheduler_test.dart: GH30-AC11 stop cancels the timers
+00:00 +8: apps/desktop/test/profile_store_test.dart: GH30-AC14 the switch of the app is the mcp_enabled field that atode mcp serve reads
+00:00 +9: apps/desktop/test/profile_store_test.dart: GH30-AC14 the switch of the app is the mcp_enabled field that atode mcp serve reads
+00:00 +10: apps/desktop/test/profile_store_test.dart: GH30-AC4 the device label names the system
+00:00 +11: apps/desktop/test/clipboard_url_test.dart: GH30-AC9 takes an http or https URL from the clipboard text
+00:00 +12: apps/desktop/test/clipboard_url_test.dart: GH30-AC9 text with no http or https URL gives nothing
+00:00 +13: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~1: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~2: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~3: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~4: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~5: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~6: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~7: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~8: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~9: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~10: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~11: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:00 +13 ~12: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +14 ~12: apps/desktop/test/screens_test.dart: GH30-AC4 "Use a token instead" signs in with the pasted token
+00:02 +15 ~12: apps/desktop/test/screens_test.dart: GH30-AC4 a failed sign-in shows its message and stays on the sign-in screen
+00:02 +16 ~12: apps/desktop/test/screens_test.dart: GH30-AC5 the token is in the vault, and in no stored value or screen
+00:03 +17 ~12: apps/desktop/test/screens_test.dart: GH30-AC6 with no Secret Service, sign-in names it and keeps no token
+00:03 +18 ~12: apps/desktop/test/screens_test.dart: GH30-AC8 with no network, a saved URL shows at once as not synced, and syncs when the network returns
+00:04 +19 ~12: apps/desktop/test/screens_test.dart: GH30-AC9 the save screen takes the URL from the clipboard
+00:04 +20 ~12: apps/desktop/test/screens_test.dart: GH30-AC9 clipboard text with no URL leaves the field empty
+00:04 +21 ~12: apps/desktop/test/screens_test.dart: GH30-AC8 a URL that is not http or https shows an error
+00:05 +22 ~12: apps/desktop/test/screens_test.dart: GH30-AC10 search shows the matches of every word
+00:05 +23 ~12: apps/desktop/test/screens_test.dart: GH30-AC10 read, unread, and archive work from the list and the details, and each change syncs
+00:05 +24 ~12: apps/desktop/test/screens_test.dart: GH30-AC10 the details open the link in the browser
+00:05 +25 ~12: apps/desktop/test/screens_test.dart: GH30-AC13 settings show the MCP switch, the set-up line, and the sign-in of the mcp profile
+00:05 +26 ~12: apps/desktop/test/screens_test.dart: GH30-AC14 the switch writes mcp_enabled: false to the mcp profile
+00:06 +27 ~12: apps/desktop/test/screens_test.dart: GH30-AC4 sign out goes back to the sign-in screen and keeps the links
+00:06 +28 ~12: apps/desktop/test/screens_test.dart: GH30-AC11 a vault error in a sync shows on the status line, and a later good sync replaces it
+00:06 +29 ~12: apps/desktop/test/screens_test.dart: GH30-AC11 a timer sync that fails on the vault shows it
+00:06 +30 ~12: apps/desktop/test/screens_test.dart: GH60-AC7 the app follows the system brightness
+00:06 +31 ~12: apps/desktop/test/screens_test.dart: GH60-AC8 the root of the app is ShadApp with the Atode themes
+00:06 +32 ~12: apps/desktop/test/screens_test.dart: GH60-AC8 no file of lib imports a Material or Cupertino library
+00:06 +33 ~12: apps/desktop/test/screens_test.dart: GH60-AC9 each icon button keeps its tooltip text as its semantic label
+00:06 +34 ~12: apps/desktop/test/screens_test.dart: GH60-AC4 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:07 +35 ~12: All tests passed!

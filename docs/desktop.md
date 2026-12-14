@@ -6,7 +6,7 @@ It also holds the local MCP server, so an assistant on the same computer
 can search your links. The spec is
 [specs/gh-30-desktop-app.md](specs/gh-30-desktop-app.md).
 
-Windows is not supported in v0.1. It is the milestone `Desktop app v2`.
+Windows is not supported in v0.2. It is the milestone `Desktop app v2`.
 
 ## Install on macOS
 

@@ -153,7 +153,7 @@ Material menu with "Copy" on a right-click is not there.
 ### Screenshots
 
 `apps/desktop/test/screenshots_test.dart` draws the five screens of the
-#30 evidence in the light and the dark theme, with synthetic links on
+#30 evidence and the save dialog in the light and the dark theme, with synthetic links on
 `atode.example`, and writes PNG files when `ATODE_SHOTS` names a folder. It
 runs in `flutter test`, so it opens no window. The "before" files come
 from the same test on the Material app, at the commit before the change.
