@@ -186,8 +186,16 @@ mise run e2e:link-quota:deployed  # build/evidence/link-quota-deployed-output.tx
   unknown `atode_` token gets 401, and that `save` and then `list` work with
   the token. It checks that `/` serves the web app with its
   Content-Security-Policy, and that `/auth/github/start` redirects to GitHub, or
-  answers 503 before `github-oauth.env` exists. It deletes its
-  smoke link (`https://atode-smoke.example/<time>`) from the database after.
+  answers 503 before `github-oauth.env` exists. The token is the one of the
+  "Migrated client" of the owner's account, so the smoke link
+  (`https://atode-smoke.example/<time>`) is in that account. The check
+  deletes the link through `link.update` with a tombstone right after `list`
+  reads it back, so the link is live for a few seconds. The change feed gives
+  the tombstone to each app that synced the link. An exit trap sends the
+  tombstone when the check stops after the save, and each run first deletes
+  the smoke links that a killed run left. The check never deletes a row with
+  SQL ([#64](https://github.com/NakamaDevs/atode/issues/64)). Each run leaves
+  one tombstone row in the owner's account.
   It runs `ssh exe.dev share show atode-hdd`, writes the output to
   `build/evidence/share-show-output.txt`, and fails when a port other than
   8080 is public, or when 8080 is not public (GH13-AC1, GH13-AC2). It
@@ -224,8 +232,9 @@ mise run e2e:link-quota:deployed  # build/evidence/link-quota-deployed-output.tx
   Smoke checks the ports. Read the users, links, and teams in
   `share-show-output.txt` yourself.
 
-Smoke and E2E links can reach a client that syncs while the check runs. The
-cleanup removes them only from the server.
+A smoke link can reach an app that syncs while the check runs. Its
+tombstone then deletes it in that app too. The deployed E2E and the link
+limit check use test accounts, so their links reach no app of a person.
 
 Logs and state:
 

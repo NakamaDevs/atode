@@ -1,8 +1,9 @@
-"""Tests for scripts/smoke.sh (M7-AC9, M7-AC10). Run with `mise run scripts:test`.
+"""Tests for scripts/smoke.sh (M7-AC9, M7-AC10, GH-64). Run with `mise run scripts:test`.
 
 The script runs with fake `curl` and `ssh`. The fake curl answers like the
 Atode server: 401 without the right bearer token, and `save` and `list`
-with it. It remembers saved urls in a state file.
+with it, and `update` with a tombstone. It remembers saved urls in a
+state file, and a tombstone removes the url from it.
 """
 
 from __future__ import annotations
@@ -101,6 +102,10 @@ case $url in
     case $body in
       *'"method":"refresh"'*)
         echo "curl device refresh" >>"$FAKE_LOG"
+        if [ -n "${FAKE_KILL_AT_REFRESH:-}" ]; then
+          # Stop the smoke script: the parent of this subshell.
+          kill -TERM "$(ps -o ppid= -p "$PPID" | tr -d ' ')"
+        fi
         printf '' >"$out"; printf '%s' "${FAKE_REFRESH_CODE:-401}"; exit 0 ;;
       *'"method":"start"'*"$FAKE_TOKEN"*)
         echo "curl device start" >>"$FAKE_LOG"
@@ -118,6 +123,26 @@ case $data in
     url=$(printf '%s' "$data" | sed 's/.*"url":"\([^"]*\)".*/\1/')
     echo "$url" >>"$FAKE_STATE"
     printf '[{"__className__":"SaveOutcome","link":{"url":"%s"},"created":true}]' "$url" >"$out" ;;
+  *'"method":"update"'*)
+    if [ -n "${FAKE_UPDATE_CODE:-}" ]; then
+      printf '' >"$out"; printf '%s' "$FAKE_UPDATE_CODE"; exit 0
+    fi
+    states=""
+    for u in $(printf '%s' "$data" | grep -o '"url":"[^"]*"' | sed 's/"url":"//; s/"$//'); do
+      state=$(printf '%s' "$data" | grep -o "\"url\":\"$u\"[^}]*}[^}]*}")
+      case $state in
+        *'"deletedAt":"'*) deleted=yes ;;
+        *) deleted=no ;;
+      esac
+      echo "curl update $u deleted=$deleted" >>"$FAKE_LOG"
+      if [ "$deleted" = yes ]; then
+        grep -vxF "$u" "$FAKE_STATE" >"$FAKE_STATE.new" || true
+        mv "$FAKE_STATE.new" "$FAKE_STATE"
+        # The order of the fields of a LinkStateData answer of the server.
+        states="$states{\"__className__\":\"LinkStateData\",\"link\":{\"__className__\":\"LinkData\",\"url\":\"$u\",\"normalizedUrl\":\"$u\",\"title\":\"Atode smoke check\",\"savedAt\":\"2026-12-14T00:00:00.000Z\",\"tags\":[],\"favorite\":false,\"source\":\"manual\"},\"readChangedAt\":\"2026-12-14T00:00:00.000Z\",\"archivedChangedAt\":\"2026-12-14T00:00:00.000Z\",\"tagsChangedAt\":\"2026-12-14T00:00:00.000Z\",\"favoriteChangedAt\":\"2026-12-14T00:00:00.000Z\",\"deletedAt\":\"2026-12-14T00:00:01.000Z\"},"
+      fi
+    done
+    printf '[%s]' "${states%,}" >"$out" ;;
   *'"method":"list"'*)
     echo "curl list $(printf '%s' "$data" | sed 's/.*"cursor":\([^,]*\),.*/cursor=\1/')" >>"$FAKE_LOG"
     if [ "${FAKE_LIST_PAGES:-0}" = 1 ]; then
@@ -283,6 +308,70 @@ class SmokeTest(unittest.TestCase):
         ):
             self.assertIn(line, output)
         self.assertEqual(result.stdout, output)
+
+    def updates(self) -> list[str]:
+        return [line for line in self.log.read_text().splitlines() if line.startswith("curl update ")]
+
+    def test_GH64_AC1_the_smoke_link_gets_a_tombstone(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        output = (self.evidence / "smoke-output.txt").read_text()
+        self.assertIn("PASS the smoke link is deleted with a tombstone (200)", output)
+        self.assertIn("PASS list no longer holds the smoke link", output)
+        updates = self.updates()
+        self.assertEqual(len(updates), 1, updates)
+        self.assertRegex(updates[0], r"^curl update https://atode-smoke\.example/\d{8}T\d{6}Z deleted=yes$")
+        self.assertNotIn("atode-smoke.example", self.state.read_text())
+        log = self.log.read_text()
+        self.assertLess(log.index("cursor=null"), log.index("curl update "))
+
+    def test_GH64_AC2_a_stopped_run_still_sends_the_tombstone(self) -> None:
+        result = self.smoke(FAKE_KILL_AT_REFRESH="1")
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        updates = self.updates()
+        self.assertEqual(len(updates), 1, self.log.read_text())
+        self.assertIn("deleted=yes", updates[0])
+        self.assertNotIn("atode-smoke.example", self.state.read_text())
+        self.assertIn("the smoke link is deleted with a tombstone", result.stdout)
+
+    def test_GH64_AC3_links_of_a_killed_run_get_a_tombstone(self) -> None:
+        left = "https://atode-smoke.example/20261201T000000Z"
+        self.state.write_text(left + "\n")
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        updates = self.updates()
+        self.assertEqual(updates[0], f"curl update {left} deleted=yes", updates)
+        self.assertEqual(len(updates), 2, updates)
+        self.assertIn("INFO 1 smoke link of an earlier run is deleted with a tombstone", result.stdout)
+        log = self.log.read_text()
+        self.assertLess(log.index(f"curl update {left}"), log.index("curl device refresh"))
+
+    def test_GH64_AC3_no_earlier_link_sends_no_extra_update(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("earlier run", result.stdout)
+
+    def test_GH64_AC4_no_sql_delete(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("psql", self.log.read_text())
+        script = (ROOT / "scripts" / "smoke.sh").read_text(encoding="utf-8")
+        self.assertNotIn("DELETE FROM", script)
+        self.assertNotIn("psql", script)
+
+    def test_GH64_AC5_a_failed_tombstone_fails_the_check(self) -> None:
+        result = self.smoke(FAKE_UPDATE_CODE="500")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertRegex(
+            result.stdout,
+            r"FAIL the tombstone of https://atode-smoke\.example/\d{8}T\d{6}Z answered 500",
+        )
+
+    def test_GH64_AC6_the_documents(self) -> None:
+        text = (ROOT / "docs" / "deployment.md").read_text(encoding="utf-8")
+        self.assertIn("Migrated client", text)
+        self.assertIn("tombstone", text)
+        self.assertNotIn("smoke link (`https://atode-smoke.example/<time>`) from the database", text)
 
     def test_GH53_AC36_the_sign_in_routes_answer(self) -> None:
         result = self.smoke()
@@ -464,12 +553,6 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS list with the token holds the saved link", result.stdout)
         self.assertIn('curl list cursor="1"', self.log.read_text())
-
-    def test_M7_AC9_removes_the_smoke_link_afterwards(self) -> None:
-        self.smoke()
-        calls = self.log.read_text()
-        self.assertIn("DELETE FROM link WHERE url LIKE", calls)
-        self.assertIn("https://atode-smoke.example/", calls)
 
     def test_M7_AC10_never_prints_or_logs_the_token(self) -> None:
         result = self.smoke()

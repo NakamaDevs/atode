@@ -7,10 +7,15 @@
 # GitHub, or answer 503 before the OAuth App exists; `save` with the token
 # (the migrated client's) must work, and `list` must then hold
 # the saved link. The token comes over ssh into a variable and a mode-600
-# header file, and is never printed. The smoke link
-# (https://atode-smoke.example/<time>) is deleted from the database
-# afterwards, so it does not reach the owner's extension. A client that
-# syncs during the run can still get it.
+# header file, and is never printed.
+#
+# The token is the one of the "Migrated client" of the owner's account. So
+# the smoke link (https://atode-smoke.example/<time>) is deleted through
+# link.update with a tombstone right after list reads it back (GH-64). The
+# change feed gives the tombstone to each app that synced the link. An exit
+# trap sends the tombstone when the script stops after the save, and each
+# run first deletes the smoke links that a killed run left. The script never
+# deletes a row with SQL.
 #
 # It checks that `ssh exe.dev share show` marks only port 8080 public.
 # Last, it checks that no file in the evidence directory holds the token.
@@ -31,9 +36,11 @@ evidence=${ATODE_EVIDENCE_DIR:-build/evidence}
 mkdir -p "$evidence"
 out=$evidence/smoke-output.txt
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
 : >"$out"
 failed=0
+# The smoke link of this run: "saved" after the save call, "deleted" after
+# its tombstone.
+smoke_link=none
 
 say() {
   printf '%s\n' "$*" | tee -a "$out"
@@ -67,6 +74,57 @@ call() { # call <header file> <json body>; prints the HTTP code, body in $work/b
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 smoke_url="https://atode-smoke.example/$stamp"
 now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+
+smoke_links() { # prints the url of each smoke link that list holds
+  cursor=null
+  pages=0
+  while [ "$pages" -lt 50 ]; do
+    pages=$((pages + 1))
+    code=$(call good '{"cursor":'"$cursor"',"limit":500,"method":"list"}')
+    [ "$code" = 200 ] || return 1
+    grep -o '"url":"https://atode-smoke\.example/[0-9TZ]*"' "$work/body" |
+      sed 's/^"url":"//; s/"$//' || true
+    grep -q '"hasMore":true' "$work/body" || return 0
+    cursor='"'$(sed -n 's/.*"cursor":"\([^"]*\)".*/\1/p' "$work/body")'"'
+  done
+}
+
+# tombstone <url>...: sends one link.update with a tombstone of each url and
+# prints the HTTP code. The answer is in $work/body. The merge rule of M11
+# keeps the first save and the later deletedAt, and a delete beats every
+# change, so the stored link becomes a tombstone.
+tombstone() {
+  when=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+  states=
+  for link in "$@"; do
+    states="$states${states:+,}"'{"link":{"url":"'$link'","normalizedUrl":"'$link'","title":"Atode smoke check","savedAt":"'$when'","tags":[],"favorite":false,"source":"manual"},"readChangedAt":"'$when'","archivedChangedAt":"'$when'","tagsChangedAt":"'$when'","favoriteChangedAt":"'$when'","deletedAt":"'$when'"}'
+  done
+  call good '{"states":['"$states"'],"method":"update"}'
+}
+
+# delete_smoke_link: sends the tombstone of the smoke link of this run, once.
+delete_smoke_link() {
+  [ "$smoke_link" = saved ] || return 0
+  smoke_link=deleted
+  code=$(tombstone "$smoke_url")
+  # The call holds one state, so the answer holds one state. The server
+  # leaves out a deletedAt that is null.
+  if [ "$code" = 200 ] && grep -qF "\"url\":\"$smoke_url\"" "$work/body" &&
+    grep -q '"deletedAt":"' "$work/body"; then
+    check yes "the smoke link is deleted with a tombstone ($code)"
+  else
+    check no "the tombstone of $smoke_url answered $code; the next smoke run deletes it"
+  fi
+}
+
+# GH64-AC2: a run that stops after the save still sends the tombstone.
+# shellcheck disable=SC2329 # the EXIT trap below calls it.
+finish() {
+  delete_smoke_link || true
+  rm -rf "$work"
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
 
 say "Atode smoke check of $url, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 list='{"cursor":null,"limit":500,"method":"list"}'
@@ -169,7 +227,25 @@ else
   check no "a recovery request answered $code, not 200 with ok or 503 email_off"
 fi
 
+# GH64-AC3: delete the smoke links that a killed run left.
+if earlier=$(smoke_links) && [ -n "$earlier" ]; then
+  # shellcheck disable=SC2086 # one argument for each url; a url has no space.
+  count=$(printf '%s\n' $earlier | wc -l | tr -d ' ')
+  # shellcheck disable=SC2086
+  code=$(tombstone $earlier)
+  if [ "$code" = 200 ]; then
+    if [ "$count" = 1 ]; then
+      say "INFO 1 smoke link of an earlier run is deleted with a tombstone"
+    else
+      say "INFO $count smoke links of earlier runs are deleted with a tombstone"
+    fi
+  else
+    check no "the tombstone of $count smoke links of earlier runs answered $code"
+  fi
+fi
+
 save='{"links":[{"url":"'$smoke_url'","normalizedUrl":"'$smoke_url'","title":"Atode smoke check","savedAt":"'$now'","tags":[],"favorite":false,"source":"manual"}],"method":"save"}'
+smoke_link=saved
 code=$(call good "$save")
 [ "$code" = 200 ] && grep -q "\"url\":\"$smoke_url\"" "$work/body" && ok=yes || ok=no
 check "$ok" "save with the token works ($code)"
@@ -200,19 +276,16 @@ else
 fi
 rm -f "$work/start"
 
-# Page through list until the smoke link shows or no page follows.
+# Page through list until no page follows.
 found=no
-cursor=null
-pages=0
-while [ "$pages" -lt 50 ]; do
-  pages=$((pages + 1))
-  code=$(call good '{"cursor":'"$cursor"',"limit":500,"method":"list"}')
-  [ "$code" = 200 ] || break
-  if grep -q "\"url\":\"$smoke_url\"" "$work/body"; then found=yes; break; fi
-  grep -q '"hasMore":true' "$work/body" || break
-  cursor='"'$(sed -n 's/.*"cursor":"\([^"]*\)".*/\1/p' "$work/body")'"'
-done
+smoke_links >"$work/links" && grep -qxF "$smoke_url" "$work/links" && found=yes
 check "$found" "list with the token holds the saved link"
+
+# GH64-AC1: delete the smoke link now, so it is live for a few seconds only.
+delete_smoke_link
+gone=no
+smoke_links >"$work/links" && ! grep -qxF "$smoke_url" "$work/links" && gone=yes
+check "$gone" "list no longer holds the smoke link"
 
 # GH31-AC11: the old name still answers API calls, and sends browser paths
 # to the public URL.
@@ -269,14 +342,6 @@ if [ "$admin" = 401 ] && tr -d '\r' <"$work/admin-headers" |
   check yes "the admin port asks for the exe.dev login ($admin)"
 else
   check no "the admin port answered $admin without the exe.dev login"
-fi
-
-# Remove the smoke link. The pattern holds only the fixed smoke prefix.
-# shellcheck disable=SC2029 # expanded here on purpose; no secret in it.
-if ssh "$host" "cd atode/current && docker compose exec -T postgres psql --username atode --dbname atode --quiet --command \"DELETE FROM link WHERE url LIKE 'https://atode-smoke.example/%'\"" >/dev/null; then
-  say "INFO the smoke link is deleted from the database"
-else
-  say "WARN could not delete the smoke link; delete https://atode-smoke.example/ rows by hand"
 fi
 
 leaks=$(grep -rlF -- "$token" "$evidence" 2>/dev/null || true)
