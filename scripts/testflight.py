@@ -132,6 +132,9 @@ def status(api: Api, app_id: str, version: str, build: str, timeout: int, interv
         except urllib.error.HTTPError as error:
             print(f"App Store Connect answered HTTP {error.code} for the build list.", flush=True)
             found = []
+        except urllib.error.URLError as error:
+            print(f"App Store Connect could not be reached: {error.reason}", flush=True)
+            found = []
         if found:
             build_id = found[0]["id"]
             attributes = found[0]["attributes"]
@@ -151,18 +154,22 @@ def status(api: Api, app_id: str, version: str, build: str, timeout: int, interv
     print(f"usesNonExemptEncryption={attributes.get('usesNonExemptEncryption')}", flush=True)
     internal = ""
     for _ in range(20):
-        detail = api.get(f"/v1/builds/{build_id}/buildBetaDetail")["data"]["attributes"]
+        try:
+            detail = api.get(f"/v1/builds/{build_id}/buildBetaDetail")["data"]["attributes"]
+        except urllib.error.URLError as error:
+            print(f"buildBetaDetail: {getattr(error, 'code', error.reason)}", flush=True)
+            break
         internal = detail.get("internalBuildState", "")
         if internal != "PROCESSING":
             break
         time.sleep(interval)
-    print(f"internalBuildState={internal}", flush=True)
+    print(f"internalBuildState={internal or 'unknown'}", flush=True)
     try:
         groups = api.get("/v1/betaGroups", {"filter[app]": app_id, "filter[builds]": build_id})["data"]
         names = sorted(group["attributes"]["name"] for group in groups)
         print(f"betaGroups={', '.join(names) or '(none)'}", flush=True)
-    except urllib.error.HTTPError as error:
-        print(f"betaGroups: App Store Connect answered HTTP {error.code}", flush=True)
+    except urllib.error.URLError as error:
+        print(f"betaGroups: {getattr(error, 'code', error.reason)}", flush=True)
     if internal == "MISSING_EXPORT_COMPLIANCE":
         print("::warning::The build waits for the export compliance answer in App Store Connect.", flush=True)
     return 0
