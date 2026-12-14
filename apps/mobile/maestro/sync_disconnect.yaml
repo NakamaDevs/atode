@@ -1,0 +1,9 @@
+# GH20-AC6: remove the token at the end of the run.
+appId: com.nakamadevs.atode
+---
+- tapOn: "Sync settings"
+- tapOn: "Disconnect"
+- extendedWaitUntil:
+    visible: "Sync is off."
+    timeout: 10000
+- assertNotVisible: "A token is saved."

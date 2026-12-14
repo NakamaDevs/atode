@@ -1,0 +1,17 @@
+# GH20-AC7: open the sync screen, enter the server URL and the token, and
+# wait for the result. The token comes from the environment variable
+# MAESTRO_ATODE_TOKEN, never from a command-line argument.
+appId: com.nakamadevs.atode
+---
+- tapOn: "Sync settings"
+- tapOn: "Server URL"
+- eraseText: 120
+- inputText: ${SERVER_URL}
+- tapOn: "Token"
+- eraseText: 120
+- inputText: ${MAESTRO_ATODE_TOKEN}
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: ${EXPECT}
+    timeout: 30000
+- assertVisible: "A token is saved."

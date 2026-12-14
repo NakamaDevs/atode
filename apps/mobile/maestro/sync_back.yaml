@@ -1,0 +1,13 @@
+# Go back from the sync screen to the list. On Android the first "Back" can
+# close the keyboard, so the flow taps it again when the list is not there.
+appId: com.nakamadevs.atode
+---
+- tapOn: "Back"
+- runFlow:
+    when:
+      notVisible: "Sync settings"
+    commands:
+      - tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Sync settings"
+    timeout: 10000

@@ -162,6 +162,10 @@ run = "scripts/mobile-build-ios.sh"
 description = "GH19-AC1 to AC7 on the iOS simulator, headless: the Pigeon integration test, a Maestro share from Safari, and the inbox on start and resume; writes build/evidence/mobile-ios-e2e-output.txt and screenshots (#19; local only, needs Xcode)"
 run = "mise --cd apps/mobile install --quiet http:maestro && python scripts/mobile_ios_e2e.py"
 
+[tasks."mobile:e2e:sync"]
+description = "GH20-AC7: sync the app with a local server on the Android emulator or the iOS simulator, headless; run with android or ios; writes build/evidence/mobile-sync-<platform>-output.txt and screenshots (#20; local only, needs Docker)"
+run = "mise run server:db:up && mise --cd apps/mobile install --quiet http:maestro && python scripts/mobile_sync_e2e.py"
+
 [tasks."mobile:e2e"]
 description = "GH18-AC1 to AC3 on the emulator: install the release APK, send cold and warm ACTION_SEND intents, and share a page from Chrome offline; writes build/evidence/mobile-e2e-output.txt and screenshots (#18; local only)"
 run = "python scripts/mobile_e2e.py"

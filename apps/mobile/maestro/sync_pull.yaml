@@ -1,0 +1,12 @@
+# GH20-AC4, GH20-AC7: pull the list down, then wait for a link from another
+# client and the sync line.
+appId: com.nakamadevs.atode
+---
+- swipe:
+    start: 50%, 30%
+    end: 50%, 75%
+    duration: 800
+- extendedWaitUntil:
+    visible: '${TITLE}[\s\S]*'
+    timeout: 30000
+- assertVisible: 'Synced at [0-9]{2}:[0-9]{2}\.[\s\S]*'

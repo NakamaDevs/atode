@@ -88,6 +88,7 @@ in `apps/mobile/mise.toml`. The root `mise run verify` does not need it.
 | `mise run mobile:e2e` | The emulator E2E: cold and warm shares, and a share from Chrome with no network |
 | `mise run mobile:package:ios` | Build `build/mobile/atode-mobile-<version>-ios-simulator.zip` (needs Xcode) |
 | `mise run mobile:e2e:ios` | The simulator E2E: the Pigeon integration test, a share from Safari with Maestro, and the inbox on start and on resume |
+| `mise run mobile:e2e:sync android` or `ios` | The sync E2E with a local server: a wrong token, the run token, a shared link to the server, a link from another client after a pull, and Disconnect |
 
 `mobile:e2e` needs the Android SDK, Android CLI, and the AVD
 `Pixel_9_API_35` (set `ATODE_MOBILE_AVD` for another one). When no device
@@ -104,3 +105,14 @@ and shuts it down at the end. It writes
 `build/evidence/mobile-ios/`. The flow taps the Atode item of the share
 sheet by its position, so another device can need
 `ATODE_IOS_APP_ROW_Y`.
+
+`mobile:e2e:sync` needs Docker (OrbStack on macOS) and the device of the
+other two tasks. It starts a local server with a new database and a random
+token, through `e2e/bin/mobile_sync_server.dart`, and drops the database at
+the end. It gives the token to Maestro only in the environment variable
+`MAESTRO_ATODE_TOKEN`, and writes `<token>` in place of it in the output.
+Maestro's own debug files hold the typed token, so the script deletes them.
+On iOS the share goes through the inbox file that the extension writes: the
+share sheet is proven in `mobile:e2e:ios`. It writes
+`build/evidence/mobile-sync-<platform>-output.txt` and the screenshots in
+`build/evidence/mobile-sync/`.
