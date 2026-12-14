@@ -242,6 +242,11 @@ class IosDevice(Device):
             for path in folder.rglob("*"):
                 if path.is_file() and token.encode() in path.read_bytes():
                     found.append(str(path.relative_to(folder)))
+        # The unified log of the app process for this run.
+        device_log = self.simctl("spawn", self.maestro_id, "log", "show", "--last", "20m",
+                                 "--predicate", 'process == "Runner"', "--style", "compact")
+        if token in device_log:
+            found.append("device log")
         return found
 
     def stop(self) -> None:
@@ -362,8 +367,8 @@ def main() -> int:
 
         log("V2-AC15: the token is in no app log or file")
         leaks = device.leaks(server.token)
-        check(not leaks, f"{'no app log' if platform == 'android' else 'no file in the app containers'} "
-                         f"holds the token {leaks or ''}".strip())
+        where = "the app log (logcat)" if platform == "android" else "the app containers and the app log"
+        check(not leaks, f"no file or log line in {where} holds the run token {leaks or ''}".strip())
         log()
 
         log("GH20-AC6: Disconnect")

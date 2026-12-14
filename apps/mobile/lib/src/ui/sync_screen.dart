@@ -40,16 +40,16 @@ class _SyncScreenState extends State<SyncScreen> {
       _busy = true;
       _message = null;
     });
-    final message = await widget.controller.connect(
+    final result = await widget.controller.connect(
       serverUrl: _url.text,
       token: _token.text,
     );
     if (!mounted) return;
-    final saved = widget.controller.serverUrl != null;
     setState(() {
       _busy = false;
-      _message = message;
-      if (saved) _token.clear();
+      _message = result.message;
+      // Refused input keeps the token, so the person can correct the URL.
+      if (result.stored) _token.clear();
     });
   }
 

@@ -104,6 +104,12 @@ void main() {
       'short',
       'The token needs at least 32 characters.',
     ),
+    (
+      'plain http to a host that is not this phone',
+      'http://nas.local:8080',
+      _token,
+      'Use https. Plain http works only for a server on this phone.',
+    ),
   ]) {
     testWidgets('GH20-AC2 refuses $name', (tester) async {
       await start(tester, controller());
@@ -111,8 +117,25 @@ void main() {
       expect(find.text(reason), findsOneWidget);
       expect(secrets.values, isEmpty);
       expect(checks, isEmpty);
+      final field = tester.widget<TextField>(
+        find.byKey(const ValueKey('token')),
+      );
+      expect(field.controller!.text, token);
     });
   }
+
+  test('the sync line names the app, not the extension', () {
+    expect(
+      MobileController.syncText((
+        on: true,
+        syncedAt: null,
+        error: 'the server sent a link the extension cannot read',
+        retryAt: null,
+        unsynced: 0,
+      )),
+      'Sync failed: the server sent a link the app cannot read.',
+    );
+  });
 
   for (final (result, message) in [
     (ServerCheck.connected, 'Connected.'),

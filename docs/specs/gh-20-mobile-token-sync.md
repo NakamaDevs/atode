@@ -54,7 +54,9 @@ Release: `mobile-v0.3.0`. Milestone: Mobile app v1.
 8. **Plain `http` only for the local machine.** A real server uses `https`.
    The E2E server runs on the host with `http`, so Android allows cleartext
    only for `localhost` and `127.0.0.1` (a network security config), and
-   iOS sets `NSAllowsLocalNetworking`.
+   iOS sets `NSAllowsLocalNetworking`. That iOS key also allows `.local`
+   hosts, so the app itself refuses `http` to any host that is not
+   `localhost`, `127.0.0.1` or `::1`, and stores nothing.
 9. **The source of a phone link stays `manual`.** GH-18 decision 1 asked
    #20 to pick a new value. The server, the CLI, the extension, and the
    desktop app still refuse a source name that they do not know, so a new
@@ -79,10 +81,11 @@ Proof: widget test.
 
 ```gherkin
 Scenario: GH20-AC2 Refuse invalid settings
-  Given the URL is not an http or https URL with a host, or the token is shorter than 32 characters
+  Given the URL is not an http or https URL with a host, or it is an http URL to a host that is not this phone, or the token is shorter than 32 characters
   When I tap Save
   Then the screen shows the reason
   And the secure store holds nothing
+  And the token field keeps the token
 ```
 
 Proof: widget test.

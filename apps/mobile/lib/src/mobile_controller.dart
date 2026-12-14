@@ -100,10 +100,13 @@ final class MobileController extends ChangeNotifier {
   }
 
   /// Checks and stores the settings, then syncs. Returns the message for
-  /// the sync screen (GH20-AC1 to GH20-AC3).
+  /// the sync screen, and whether the settings were stored (GH20-AC1 to
+  /// GH20-AC3).
   ///
-  /// Invalid input stores nothing and returns the reason.
-  Future<String> connect({
+  /// Invalid input stores nothing and returns the reason. Plain `http` is
+  /// only for a server on this phone (GH-20 spec, decision 8): iOS lets
+  /// `http` reach `.local` hosts too, so the app refuses them here.
+  Future<({String message, bool stored})> connect({
     required String serverUrl,
     required String token,
   }) async {
@@ -111,7 +114,11 @@ final class MobileController extends ChangeNotifier {
     try {
       next = SyncSettings.parse(serverUrl: serverUrl, token: token);
     } on FormatException catch (error) {
-      return error.message;
+      return (message: error.message, stored: false);
+    }
+    final url = Uri.parse(next.serverUrl);
+    if (url.isScheme('http') && !loopbackHosts.contains(url.host)) {
+      return (message: httpOnlyLoopback, stored: false);
     }
     await _credentials.forget();
     await _settings.write(next);
@@ -119,8 +126,14 @@ final class MobileController extends ChangeNotifier {
     notifyListeners();
     final result = await _check(next);
     unawaited(_syncer.settingsChanged(next).then((_) => _show()));
-    return result.message;
+    return (message: result.message, stored: true);
   }
+
+  /// The hosts of this phone, the only ones that plain `http` may reach.
+  static const loopbackHosts = {'localhost', '127.0.0.1', '::1'};
+
+  static const httpOnlyLoopback =
+      'Use https. Plain http works only for a server on this phone.';
 
   /// Removes the settings and the access token. The links stay
   /// (GH20-AC6).
@@ -168,7 +181,10 @@ final class MobileController extends ChangeNotifier {
       return 'Sync waits: too many requests. '
           'Next try at ${two(retryAt.hour)}:${two(retryAt.minute)}.';
     }
-    if (view.error != null) return 'Sync failed: ${view.error}.';
+    // The shared text names the extension, its first client.
+    if (view.error case final error?) {
+      return 'Sync failed: ${error.replaceAll('the extension', 'the app')}.';
+    }
     final at = view.syncedAt?.toLocal();
     if (at == null) return 'Not synced yet.';
     final synced = 'Synced at ${two(at.hour)}:${two(at.minute)}.';
