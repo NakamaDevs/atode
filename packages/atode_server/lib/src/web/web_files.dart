@@ -34,8 +34,7 @@ const appPages = ['/invite', '/recover', '/verify-email', '/recover-email'];
 
 /// One file of the web app, held in memory.
 class WebFile {
-  WebFile._(this.bytes, this.mimeType)
-    : etag = '"${sha256.convert(bytes)}"';
+  WebFile._(this.bytes, this.mimeType) : etag = '"${sha256.convert(bytes)}"';
 
   final Uint8List bytes;
   final MimeType mimeType;

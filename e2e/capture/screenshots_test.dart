@@ -531,19 +531,21 @@ void main() {
       Surface.signIn,
       height: 600,
     );
-    final authorize = Uri.parse(server.url).resolve('/oauth/authorize').replace(
-      queryParameters: {
-        'response_type': 'code',
-        // The extension: a loopback client would show an IP address.
-        'client_id': 'atode-chrome-extension',
-        'redirect_uri': 'https://$extensionId.chromiumapp.org/oauth',
-        'state': 'gh65-screenshot-state',
-        // The base64url SHA-256 of a verifier that this run never uses.
-        'code_challenge': 'yCXFS0Ys8We3uTuvCuwJfvf1d495GTL-VdRq8AbsC5s',
-        'code_challenge_method': 'S256',
-        'label': 'Chrome on macOS',
-      },
-    );
+    final authorize = Uri.parse(server.url)
+        .resolve('/oauth/authorize')
+        .replace(
+          queryParameters: {
+            'response_type': 'code',
+            // The extension: a loopback client would show an IP address.
+            'client_id': 'atode-chrome-extension',
+            'redirect_uri': 'https://$extensionId.chromiumapp.org/oauth',
+            'state': 'gh65-screenshot-state',
+            // The base64url SHA-256 of a verifier that this run never uses.
+            'code_challenge': 'yCXFS0Ys8We3uTuvCuwJfvf1d495GTL-VdRq8AbsC5s',
+            'code_challenge_method': 'S256',
+            'label': 'Chrome on macOS',
+          },
+        );
     await signInPage.goto('$authorize', wait: Until.networkIdle);
     await signInPage.waitForSelector('#client', visible: true);
     // The scan takes the 32 letters of the ID for a token, so the page shows
