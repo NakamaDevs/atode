@@ -1,6 +1,6 @@
 # GH-51 spec: the remote MCP endpoint with MCP authorization
 
-Issue: [#51](https://github.com/NakamaDevs/atode/issues/51). Status: spec.
+Issue: [#51](https://github.com/NakamaDevs/atode/issues/51). Status: built and tested on a local server. Not deployed.
 
 This spec is the second half of
 [gh-29-mcp-server.md](gh-29-mcp-server.md). It replaces the remote criteria
@@ -470,10 +470,15 @@ Scenario: GH51-AC24 Confirm production access
   And the evidence holds no token, code, or account data
 ```
 
-Proof: unit tests for the URL, address, document, and redirect rules.
-Integration tests on a database for the routes, with a fake fetcher and a
-fake resolver. A local E2E with the `dart_mcp` client. The run with Claude
-Code on a local server is manual evidence in a research note. The
+Proof: unit tests for the URL, address, document, and redirect rules
+(`test/mcp_clients_test.dart`) and for the fetcher
+(`test/metadata_fetcher_test.dart`). Integration tests on a database for
+the routes, with the real fetcher behind a fake name lookup, a software
+passkey, the stub GitHub, and the `dart_mcp` client over HTTP
+(`test/integration/mcp_authorization_test.dart`, `mcp_limits_test.dart`,
+and `mcp_off_test.dart`). The run with Claude Code on a local server is
+manual evidence in
+[the research note](../research/2026-12-14-claude-code-remote-mcp.md). The
 production scenario is an owner step.
 
 ## Mapping to GH-29
