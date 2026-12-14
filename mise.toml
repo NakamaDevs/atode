@@ -130,6 +130,10 @@ run = "python scripts/alfred_build.py"
 description = "Compile the atode CLI on an Apple Silicon Mac into build/cli/atode-cli-<version>-macos-arm64.tar.gz; the release workflow runs it (#50)"
 run = "scripts/cli-build.sh macos"
 
+[tasks."flutter:analyze"]
+description = "Analyze the desktop and mobile apps with the Flutter pin of each app; verify runs it, the app tests stay in desktop:check and mobile:check (GH-71)"
+run = "scripts/flutter-analyze.sh"
+
 [tasks."desktop:check"]
 description = "Analyze, format-check, and test the desktop app with the Flutter pin of apps/desktop/mise.toml (#30; not in verify)"
 run = "scripts/desktop-check.sh"
@@ -234,7 +238,7 @@ run = ["mise run governance:test", "mise run security:secrets:staged"]
 
 [tasks.verify]
 description = "Run organization gates; append repository-specific tests"
-run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run lint:gherkin", "mise run scripts:test", "mise run release:check", "mise run server:db:up", "mise run dart"]
+run = ["mise run governance:test", "mise run security:secrets", "actionlint", "mise run lint:shell", "mise run lint:gherkin", "mise run scripts:test", "mise run release:check", "mise run flutter:analyze", "mise run server:db:up", "mise run dart"]
 
 [tasks.dev]
 description = "Start the local development stack with Aspire: Postgres, the web and admin builds, a stub GitHub, the server on 8190 and 8191, and the dashboard (#35, #48; needs Docker)"
