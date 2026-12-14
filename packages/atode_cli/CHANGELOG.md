@@ -8,6 +8,17 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `atode import goodlinks` keeps all GoodLinks data of each link (#41): every
+  field of the link object and every highlight, in the `goodlinks`
+  namespace of `customAttributes`. It reads highlights with
+  `highlight search`, a read-only command. It never changes a link that the
+  account already holds. The summary counts the highlights and the
+  namespace values (updated, unchanged, not found, skipped). A checkpoint of
+  an older version makes the next run read the library from the start.
+- `atode list --json` prints `customAttributes` of each link (#41).
+
 ### Changed
 
 - The Serverpod client is 4.2.0, from 3.4.13 (#63). An HTTP error from the

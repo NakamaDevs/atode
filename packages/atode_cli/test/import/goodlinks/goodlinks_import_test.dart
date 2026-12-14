@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:atode_cli/src/import/goodlinks/goodlinks_cli.dart';
+import 'package:atode_cli/src/import/goodlinks/goodlinks_highlights.dart';
 import 'package:atode_cli/src/import/goodlinks/goodlinks_import.dart';
+import 'package:atode_cli/src/import/goodlinks/goodlinks_mapper.dart';
 import 'package:atode_cli/src/import/goodlinks/goodlinks_pager.dart';
 import 'package:atode_cli/src/import/goodlinks/import_checkpoint.dart';
 import 'package:atode_cli/src/import/goodlinks/import_sender.dart';
@@ -98,7 +100,13 @@ void main() {
       credential: mark,
       sender: dryRun
           ? null
-          : ImportSender(sink, burst: 1 << 30, delay: (_) async {}),
+          : ImportSender(
+              sink,
+              namespace: goodLinksNamespace,
+              burst: 1 << 30,
+              delay: (_) async {},
+            ),
+      highlights: () => readGoodLinksHighlights(cli),
       clock: () => DateTime.utc(2026, 12, 10, 12),
     );
   }
@@ -199,7 +207,7 @@ void main() {
     final second = await importer(library).run();
     expect(second.end, ImportEnd.finished);
     expect(second.resumed, isTrue);
-    expect(library.requests.first, [
+    expect(library.linkRequests.first, [
       'link',
       'search',
       '--sort',
@@ -265,7 +273,7 @@ void main() {
     final second = await importer(library).run();
     expect(second.end, ImportEnd.finished);
     final offsets = [
-      for (final request in library.requests)
+      for (final request in library.linkRequests)
         if (request.contains('--offset')) request.last,
     ];
     expect(offsets, ['0', '250', '500']);
@@ -337,8 +345,8 @@ void main() {
       final again = await importer(library).run();
       expect(again.end, ImportEnd.finished);
       expect(again.resumed, isFalse);
-      expect(library.requests, hasLength(1));
-      expect(library.requests.single, contains('--added-after'));
+      expect(library.linkRequests, hasLength(1));
+      expect(library.linkRequests.single, contains('--added-after'));
       expect(again.counts.read, 0);
       expect(again.counts.created, 0);
 
@@ -462,14 +470,14 @@ Future<void> main(List<String> a) async {
       final real = File(p.join(temp.path, 'import', 'goodlinks.json'))
           .readAsStringSync();
 
-      // The dry run stops in its third request.
+      // The dry run stops in its third page. Request 1 reads highlights.
       var requests = 0;
       final stopped = await importer(
         library,
         dryRun: true,
         run: (arguments, timeout) async {
           requests++;
-          return requests >= 3
+          return requests >= 4
               ? const GoodLinksOutput(
                   1,
                   '',
@@ -582,6 +590,142 @@ Future<void> main(List<String> a) async {
     tags: 'slow',
     timeout: const Timeout(Duration(minutes: 30)),
   );
+
+  group('GH-41', () {
+    test('GH41-AC21: the goodlinks namespace keeps every field and every '
+        'highlight, sorted by id', () async {
+      final library = SyntheticLibrary.generate(count: 12, highlights: 9);
+      final summary = await importer(library).run();
+      expect(summary.end, ImportEnd.finished);
+      expect(summary.counts.highlights, 9);
+      expect(sink.attributes, hasLength(12));
+      final raw = jsonDecode(
+        library.answer(const [
+          'link',
+          'search',
+          '--sort',
+          'oldest-saved',
+          '--limit',
+          '1000',
+        ]).stdout,
+      ) as Map<String, Object?>;
+      for (final object
+          in (raw['data']! as List).cast<Map<String, Object?>>()) {
+        final link = sink.stored.values.singleWhere(
+          (link) => link.url == object['url'],
+        );
+        final value = sink.attributes[link.normalizedUrl]![goodLinksNamespace]!;
+        // Every key as the CLI gave it, also one that Atode does not know.
+        expect(value['fields'], object);
+        final highlights = (value['highlights']! as List)
+            .cast<Map<String, Object?>>();
+        expect(
+          highlights,
+          library.highlights.where((h) => h['linkID'] == object['id']),
+        );
+        final ids = [for (final h in highlights) h['id']! as String];
+        expect(ids, [...ids]..sort());
+      }
+      expect(
+        sink.attributes.values.any(
+          (of) => (of[goodLinksNamespace]!['fields']! as Map).containsKey(
+            'futureField',
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test('GH41-AC22: a stored link keeps its fields; a second run changes no '
+        'namespace', () async {
+      final library = SyntheticLibrary.generate(count: 20, highlights: 4);
+      final first = library.links.first;
+      // The account already holds the first URL, read and with its own title.
+      final held = Link.capture(
+        url: first.url,
+        title: 'Kept title',
+        savedAt: DateTime.utc(2020),
+        source: LinkSource.manual,
+      ).markRead(DateTime.utc(2021));
+      sink.stored[held.normalizedUrl] = held;
+
+      var summary = await importer(library).run();
+      expect(summary.counts.created, 19);
+      expect(summary.counts.alreadyStored, 1);
+      expect(summary.counts.attributesUpdated, 20);
+      expect(sink.stored[held.normalizedUrl], same(held));
+      expect(sink.attributes[held.normalizedUrl], contains(goodLinksNamespace));
+
+      summary = await importer(library).run(restart: true);
+      expect(summary.counts.attributesUpdated, 0);
+      expect(summary.counts.attributesUnchanged, 20);
+    });
+
+    test('GH41-AC22: a namespace over the limit stores the link with no '
+        'namespace, and counts it', () async {
+      final library = SyntheticLibrary.generate(count: 3);
+      final big = SyntheticLibrary(
+        library.links,
+        highlights: [
+          {
+            'id': 'h1',
+            'linkID': library.links[1].id,
+            'content': 'x' * 70000,
+            'createdAt': goodLinksTime(DateTime.utc(2026)),
+          },
+        ],
+      );
+      final summary = await importer(big).run();
+      expect(summary.end, ImportEnd.finished);
+      expect(summary.counts.created, 3);
+      expect(summary.counts.attributesUpdated, 2);
+      expect(summary.counts.attributesSkipped, 1);
+      expect(summary.counts.highlights, 0);
+      expect(summary.skippedIds.single.reason, SkipReason.attributesTooLarge);
+      expect(summary.skippedIds.single.id, library.links[1].id);
+    });
+
+    test('GH41-AC20: a second source uses the same sender and keeps the '
+        'goodlinks namespace', () async {
+      final library = SyntheticLibrary.generate(count: 5);
+      await importer(library).run();
+      final other = ImportSender(
+        sink,
+        namespace: 'test-source',
+        burst: 1 << 30,
+        delay: (_) async {},
+      );
+      final result = await other.sendItems([
+        for (final link in sink.stored.values.toList())
+          ImportItem(link, {'rank': 1}),
+      ]);
+      expect(result.attributesUpdated, 5);
+      for (final of in sink.attributes.values) {
+        expect(of.keys, unorderedEquals([goodLinksNamespace, 'test-source']));
+      }
+    });
+
+    test('GH41-AC24: a checkpoint of schema 1 starts from the beginning, '
+        'with a note', () async {
+      final library = SyntheticLibrary.generate(count: 8);
+      await importer(library).run();
+      final file = File(p.join(temp.path, 'import', 'goodlinks.json'));
+      final old = checkpointFile()..['schema'] = 1;
+      (old['counts']! as Map)
+        ..remove('attributesUpdated')
+        ..remove('highlights');
+      file.writeAsStringSync(jsonEncode(old));
+      sink.attributes.clear();
+
+      final summary = await importer(library).run();
+      expect(summary.end, ImportEnd.finished);
+      expect(summary.resumed, isFalse);
+      expect(summary.counts.read, 8);
+      expect(summary.counts.attributesUpdated, 8);
+      expect(summary.warnings.join(), contains('from the start'));
+      expect(checkpointFile()['schema'], ImportCheckpoint.schema);
+    });
+  });
 }
 
 final class _CountingOnlySink implements ImportSink {

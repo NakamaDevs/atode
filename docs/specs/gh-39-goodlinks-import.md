@@ -178,7 +178,7 @@ A test proves a criterion when its name starts with the criterion ID.
 Scenario: GH39-AC1 Read GoodLinks without changing it
   Given an import needs to start goodlinks
   When the importer requests library data
-  Then it uses only link search with an argument list and no shell
+  Then it uses only link search and highlight search (GH-41), with an argument list and no shell
   And it never starts link add, link edit, link delete, highlight edit, link content or mcp-server
 ```
 

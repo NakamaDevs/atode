@@ -137,6 +137,12 @@ final class SyntheticLibrary {
   /// does: `link search` with `--sort oldest-saved`, `--limit` from 1 to
   /// 1,000, `--offset`, and a strict `--added-after` and `--added-before`.
   /// Any other subcommand is an error, and so is any other option.
+  /// The `link search` requests, in order: a run also reads highlights.
+  List<List<String>> get linkRequests => [
+    for (final request in requests)
+      if (request.first == 'link') request,
+  ];
+
   GoodLinksOutput answer(List<String> arguments) {
     requests.add(arguments);
     if (arguments.length >= 2 &&

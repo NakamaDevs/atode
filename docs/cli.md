@@ -237,8 +237,11 @@ server.
 
 `atode import goodlinks` copies every link of a GoodLinks library to your
 Atode account: the URL, the title, the saved time, the read time, the
-star (as favorite), and the tags. It never changes GoodLinks: it starts
-the `goodlinks` CLI only with `link search`.
+star (as favorite), and the tags. It also keeps all other GoodLinks data
+of each link in the `goodlinks` namespace of `customAttributes`: every
+field of the link (for example the summary, the author, and the word
+count) and every highlight. It never changes GoodLinks: it starts the
+`goodlinks` CLI only with `link search` and `highlight search`.
 
 Conditions:
 
@@ -278,6 +281,7 @@ GoodLinks import, dry run, finished. Nothing was sent.
   to send:        995
   skipped:        5 (not-http 5, invalid 0)
   suspect dates:  0
+  highlights:     12
   URLs that another link of the library already has: 0
 ```
 
@@ -326,13 +330,18 @@ then 130.
 | `skipped`, `invalid` | Atode cannot use the URL. |
 | `skipped`, `refused` | The server refused the link. |
 | `suspect dates` | Links with a saved time before 2000. They are imported with that time. |
+| `highlights` | Highlights put into the `goodlinks` namespace of a link. |
+| `GoodLinks data` | The `goodlinks` namespace of each link: `updated` (new or changed), `unchanged` (the same as before), `not found` (the link was deleted in Atode, so it stays deleted), and `skipped` (larger than 64 KiB, or refused; the link itself is stored). |
 
 ### What the import does not keep
 
-- The summary, the author, the word count, the highlights, and the text of
-  an article ([#41](https://github.com/NakamaDevs/atode/issues/41)).
+- The text of an article. A later change adds it
+  ([#41](https://github.com/NakamaDevs/atode/issues/41)).
 - The read time, the star, and the tags of a link that the account
-  already holds.
+  already holds. The import adds or replaces only the `goodlinks`
+  namespace of that link.
+- A link whose URL is not `http` or `https`. Its GoodLinks data has no
+  link to go with.
 - A link that you deleted in Atode after its saved time in GoodLinks. It
   stays deleted.
 
