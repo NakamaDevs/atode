@@ -8,6 +8,10 @@ contain and use, with the evidence for each statement. It is input for the
 owner's export compliance answer. It is not that answer, and it is not
 legal advice. No agent gives the answer to Apple.
 
+The record has two parts. [After the change](#after-the-change-fd79dfd)
+is the state of the app now. The other sections are the audit of commit
+`8e1ea0d`, before the change. They stay as the reason for the change.
+
 Each statement has one of three labels:
 
 - **Verified**: a command in this record showed it.
@@ -15,7 +19,55 @@ Each statement has one of three labels:
   can miss.
 - **Not checked**: nobody looked, or the check was not possible here.
 
-## Result in short
+## After the change (`fd79dfd`)
+
+The owner read the audit and decided on 2026-12-14:
+
+1. `ITSAppUsesNonExemptEncryption`: "Please set as NO for now".
+2. The App Store in France: "No".
+3. "Move the HTTPS calls to URLSession with cupertino_http, if there's no
+   documented issues by using it". Android stays supported, with one way
+   to make a call in the code.
+
+Commit `fd79dfd` does it (spec: GH21-AC12 to AC17 in
+`docs/specs/gh-21-testflight.md`).
+
+| Statement | Label | Evidence |
+|---|---|---|
+| The `Info.plist` of the app has `ITSAppUsesNonExemptEncryption` = `false` | Verified | `scripts/test_mobile_ios_plist.py`, and the inventory of the new archive |
+| On iOS each call to the server goes through `URLSession` | Verified in the source and on the simulator | `apps/mobile/lib/src/transport.dart` and `apps/mobile/test/transport_test.dart`. The ClientHello test below |
+| The app sends the ClientHello of the Apple clients, and not the one of `dart:io` | Verified on the simulator | Shapes `fb2f8823b76f` and `b4936095057e`, on a port that only the app used. Safari and `nscurl` send the same two: `URLSession` tries one more time with a fallback value. Before the change the app sent `0131f9b2852a` |
+| The calls still work | Verified | `mise run mobile:e2e:sync ios` and `mise run mobile:e2e:sync android` pass with a local server |
+| The request is the request of `serverpod_client` | Verified | The contract test in `packages/atode_client/test/transport_client_test.dart` |
+| BoringSSL is still in `Flutter.framework` | Verified | The inventory: the same engine binary (same SHA-256). Each Flutter app has it |
+| The app snapshot still has the `dart:io` TLS classes | Verified | Strings `_SecureFilterImpl` and `serverpod_client_io.dart`. The generated client makes a `dart:io` client that no call uses |
+| `google_fonts`, the only other package with an HTTP client, makes no call | Verified before, not checked again | `atode_theme` refuses each font download (GH60-AC13) |
+| The signed archive, the CI build, a real device | Not checked | The same limits as in [Not checked](#not-checked) |
+
+So the calls of the iOS app now use the TLS of iOS: Apple's first row. The
+copy of BoringSSL in the Flutter engine is in the binary, and the app's
+calls do not use it. Whether that copy matters for the answer is the
+owner's judgment. The owner gave the answer `NO`.
+
+`cupertino_http` 3.2.0 (2026-11-30) has 6 open issues in `dart-lang/http`
+on 2026-12-14. None is about a plain HTTPS POST: they are about
+WebSocket, a cookie error message, a shared session, and
+`badCertificateCallback`, which the app does not use.
+
+Limits of the change:
+
+- `TransportClient` copies the call logic of `serverpod_client` 3.4.13.
+  A contract test compares the two. Serverpod 4 has `httpClientOverride`
+  on the generated client, and #63 replaces the class with it.
+- Android keeps `dart:io` and BoringSSL. This record does not cover the
+  Android app (#67).
+- The Chrome extension, the CLI, the web app, and the desktop app do not
+  change.
+
+Evidence: `evidence/mobile-ios-url-session-2026-12-14/`. The archive is
+again iOS Release arm64, 0.5.0 build 1, **not signed**, not uploaded.
+
+## Result in short (audit of `8e1ea0d`)
 
 1. **Verified: the app's HTTPS does not use the TLS of iOS.** The Serverpod
    client uses `dart:io`. The TLS library of `dart:io` is BoringSSL, and it
@@ -78,7 +130,9 @@ second row. By Apple's table, the second row needs the French declaration
 only for distribution on the App Store in France. The first build goes to
 TestFlight internal testing only.
 
-This record does not decide these points. They are the owner's:
+The audit did not decide these points. They are the owner's. For the
+first two, see the decisions in
+[After the change](#after-the-change-fd79dfd):
 
 - which answers the owner gives in App Store Connect, and the value of
   `ITSAppUsesNonExemptEncryption`;
@@ -90,7 +144,7 @@ One technical option changes the result. If the app made its HTTPS calls
 through `URLSession` (for example with `package:cupertino_http`), its TLS
 would be the TLS of iOS. BoringSSL would still be in `Flutter.framework`,
 but the app would not use it for its calls. That is a product change with
-its own tests. This audit did not make it.
+its own tests. The audit did not make it. Commit `fd79dfd` made it later.
 
 ## What was built
 

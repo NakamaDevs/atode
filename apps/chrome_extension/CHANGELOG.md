@@ -8,6 +8,10 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- The shared client package can now send its server calls through an HTTP
+  client that the app selects (#21). Only the mobile app uses that. This
+  component does not change what it does.
+
 ## [0.10.0] - 2026-12-14
 
 ### Changed

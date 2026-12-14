@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The shared client package can now send its server calls through an HTTP
+  client that the app selects (#21). Only the mobile app uses that. This
+  component does not change what it does.
+
 ## [0.3.0] - 2026-12-14
 
 - The app ID is now `com.nakamadevs.atode.desktop` on macOS and Linux, the

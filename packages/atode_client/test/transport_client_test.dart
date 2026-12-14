@@ -244,8 +244,12 @@ void main() {
       ),
     );
     await server.close(force: true);
+    // A new client, so no open connection of the old one is in use: the
+    // port has no listener now.
+    final late = Client(url);
+    addTearDown(late.close);
     await expectLater(
-      stock.account.recentLinks(1),
+      late.account.recentLinks(1),
       throwsA(
         isA<ServerpodClientException>().having(
           (error) => error.statusCode,
