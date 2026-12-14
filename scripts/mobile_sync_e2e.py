@@ -44,6 +44,9 @@ GROUP = "group.com.nakamadevs.atode"
 AVD = os.environ.get("ATODE_MOBILE_AVD", "Pixel_9_API_35")
 IOS_DEVICE = os.environ.get("ATODE_IOS_DEVICE", "iPhone 18 Pro")
 IOS_RUNTIME = os.environ.get("ATODE_IOS_RUNTIME", "iOS 27.2")
+# Optional: a deployed server that gets one wrong, synthetic token. It
+# proves the https path with no real token to create or revoke.
+DEPLOYED_URL = os.environ.get("ATODE_SYNC_DEPLOYED_URL", "")
 EVIDENCE = ROOT / "build" / "evidence"
 SHOTS = EVIDENCE / "mobile-sync"
 
@@ -375,6 +378,20 @@ def main() -> int:
         maestro("sync_disconnect.yaml")
         check(True, 'the app shows "Sync is off."')
         device.screenshot("4-disconnected")
+        maestro("sync_back.yaml")
+
+        if DEPLOYED_URL:
+            log()
+            log(f"GH20-AC3 on {DEPLOYED_URL}: a wrong, synthetic token over https")
+            probe = secrets.token_hex(24)
+            _secrets.append(probe)
+            maestro("sync_connect.yaml", token=probe, SERVER_URL=DEPLOYED_URL,
+                    EXPECT="The server refused the token\\.")
+            check(True, 'the deployed server refused the token, and the app shows "The server refused the token."')
+            device.screenshot("5-deployed-refused")
+            maestro("sync_back.yaml")
+            maestro("sync_disconnect.yaml")
+            check(True, "Disconnect removed the synthetic token")
     except Exception as error:  # noqa: BLE001 - every failure ends the run
         failed = redact(str(error))
         log(f"FAIL: {failed}")
