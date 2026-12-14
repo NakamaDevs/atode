@@ -132,6 +132,12 @@ final class FakeApi implements AtodeApi {
       throw UnsupportedError('save');
 
   @override
+  Future<List<AttributesResult>> putAttributes(
+    String namespace,
+    List<AttributesWrite> writes,
+  ) => throw UnsupportedError('putAttributes');
+
+  @override
   void close() {}
 }
 
