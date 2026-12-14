@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 - Sync with your Atode server (#20): paste the server URL and a device
   token. The token stays in the Keychain on iOS and in the Keystore-backed
   store on Android, and Android backup leaves it out. The app syncs on
