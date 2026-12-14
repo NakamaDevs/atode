@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:atode_client/atode_client.dart' show ServerpodClientException;
+import 'package:atode_client/atode_client.dart'
+    show ServerpodClientUnknownHttpException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_local/testing.dart';
@@ -204,7 +205,7 @@ void main() {
     tester,
   ) async {
     connected();
-    server.failure = const ServerpodClientException(
+    server.failure = ServerpodClientUnknownHttpException(
       'synthetic server text: token $_token is revoked',
       401,
     );
