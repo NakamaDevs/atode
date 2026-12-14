@@ -5,7 +5,7 @@ this page by hand. The list is `e2e/lib/screenshot_list.dart`.
 
 The data is synthetic. The account is `demo`, the links are on `example.com`,
 `example.org`, and `example.net`, and the server is a local one with a new
-database. The capture changes two values in the page before it takes an
+database. The capture changes three values in the page before it takes an
 image: the server URL of the options page becomes
 `https://atode.example.com/`, the token of a new device becomes a
 placeholder, and the extension ID on the sign-in page becomes
@@ -13,7 +13,7 @@ placeholder, and the extension ID on the sign-in page becomes
 `mise run verify` scans it.
 
 <!-- made-from:start -->
-Made on 2026-12-14 from commit `d3a1e3e (with local changes)`:
+Made on 2026-12-14 from commit `ee92c4e (with local changes)`:
 
 - Chrome extension 0.9.0
 - Web app 0.3.0
