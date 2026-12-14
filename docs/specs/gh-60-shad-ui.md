@@ -1,0 +1,315 @@
+# GH-60 spec: the desktop and mobile UI with shad and the Atode theme
+
+Issue: [#60](https://github.com/NakamaDevs/atode/issues/60).
+Milestones: `Desktop app v1` and `Mobile app v1`. Releases:
+`desktop-v0.2.0` first, then the next mobile version.
+
+All facts were read on 2026-12-14.
+
+## Goal
+
+The desktop app and the mobile app draw their screens with
+[shad](https://github.com/serverpod/shad) and one Atode theme. The apps do
+the same things as before. They never get a font from the network.
+
+## The theme
+
+The owner gave the light theme (2026-12-14):
+
+```dart
+ShadThemeData(
+  brightness: Brightness.light,
+  colorScheme: const ShadZincColorScheme.light().applyAccentScheme(
+    ShadAccentScheme.cyanLight,
+  ),
+  radius: BorderRadius.circular(5.8),
+  textTheme: ShadTextTheme.fromGoogleFont(GoogleFonts.inter),
+  style: ShadStyleTokens.luma,
+)
+```
+
+The dark theme has the same radius, text theme, and style, with
+`Brightness.dark` and
+`const ShadZincColorScheme.dark().applyAccentScheme(ShadAccentScheme.cyanDark)`.
+The app uses the light or the dark theme as the system setting says.
+
+## Scope and order
+
+1. The shared theme package and the desktop app (this part, release
+   `desktop-v0.2.0`).
+2. The mobile app, after #19 and #20 are on `main`, in a second worktree.
+   Until then, this work does not change `apps/mobile`.
+
+Not in scope: new screens, new functions, a theme switch in the settings,
+and a change to the web app, the admin app, or the extension.
+
+## Decisions
+
+### One theme package
+
+The theme is in `packages/atode_theme`, a Flutter package that both apps
+use by path. It holds the two themes, the Inter files, the license of
+Inter, and the function that turns off font downloads. It is not a member
+of the pub workspace, for the same reason as the apps: `verify` and CI
+have no Flutter. It has its own `pubspec.lock`, and
+`scripts/theme-check.sh` checks it. `scripts/desktop-check.sh` runs that
+script first, so `mise run desktop:check` and the desktop release job
+check the theme too.
+
+### shad comes from the NakamaDevs fork
+
+`shad` is a Git dependency on `https://github.com/NakamaDevs/shad.git` at
+commit `f122003f3a4a4056f5cda2141f2eafbeb932c5b0`. That commit is version
+1.0.2 of upstream `serverpod/shad`. Its `lib/` and `pubspec.yaml` are the
+same as the pub.dev archive `shad-1.0.2.tar.gz` (SHA-256
+`f99604bb239b14ba5b0815161df444e1a54fac1fa6e8cf2d6c63919c30c848dc`,
+published 2026-10-30). The fork is public, and
+`~/Developer/nakamadevs/shad` is a local clone. The license is MIT.
+
+Reason: the owner asked on 2026-12-14 to use the NakamaDevs forks of
+`shad` and `shadcn_jaspr`, so that a deleted upstream repository does not
+stop a build. A full commit SHA is a stronger pin than a version. To go
+back to pub.dev, replace the `git:` block with `shad: 1.0.2`.
+
+### Other new versions
+
+Every new version is at least 7 days old on 2026-12-14.
+
+| Package | Version | Published | Note |
+|---|---|---|---|
+| `google_fonts` | 9.0.0 | 2026-09-28 | direct |
+| `slang` | 4.19.3 | 2026-12-01 | override: 4.19.4 is from 2026-12-12 |
+| `two_dimensional_scrollables` | 0.5.7 | 2026-12-01 | override: 0.5.8 is from 2026-12-11 |
+| `lucide_icons_flutter` | 4.0.5 | 2026-11-27 | the icons of shad |
+| `path_provider` | 2.1.6 | 2026-06-15 | `google_fonts` needs it |
+
+`scripts/theme-check.sh` resolves with `--enforce-lockfile`. The lock files
+give the other versions and their hashes.
+
+`google_fonts` brings `path_provider`, the first plugin of the desktop
+app. `google_fonts` calls it only to keep a downloaded font, and the apps
+download none. The #30 decision "no plugin" was about token storage, and
+that part does not change.
+
+### Inter is in the package, and no font comes from the network
+
+- `packages/atode_theme/fonts/` holds six static Inter files: Regular,
+  Medium, SemiBold, Bold, ExtraBold, and Italic. These are the weights
+  that shad 1.0.2 uses. Each file is the file that `google_fonts` 9.0.0
+  names for that variant, with the same SHA-256
+  (`https://fonts.gstatic.com/s/a/<sha256>.ttf`, read one time on
+  2026-12-14).
+- `google_fonts` finds a font in the assets by its file name before it
+  tries the network. `useBundledFonts()` sets
+  `GoogleFonts.config.allowRuntimeFetching = false` and gives
+  `google_fonts` an HTTP client that refuses every request. Each app calls
+  it before `runApp`.
+- A text style with a weight that is not in the package would fall back to
+  the system font. The tests fail when `google_fonts` reports a font that
+  it could not load.
+- `fonts/OFL.txt` is the SIL Open Font License 1.1 of Inter, from
+  `google/fonts` at commit `97b86ff6f36da243cc5de16185f9e82eebec2970`
+  (`ofl/inter/OFL.txt`). It is an asset of the package, so it is in each
+  app bundle. `useBundledFonts()` also adds it to Flutter's
+  `LicenseRegistry`.
+
+### The desktop screens
+
+`apps/desktop/lib` uses `package:shad/shad.dart` and no Material import.
+`ShadApp` replaces `MaterialApp`. shad has no app bar and no list tile, so
+the app has small widgets of its own for the title bar and the link row.
+The icons are Lucide icons.
+
+| Before (Material) | After (shad) |
+|---|---|
+| `MaterialApp`, `ThemeData` | `ShadApp` with `atodeLightTheme` and `atodeDarkTheme` |
+| `TextField` | `ShadInput` |
+| `FilledButton`, `OutlinedButton`, `TextButton` | `ShadButton`, `ShadButton.outline`, `ShadButton.ghost` |
+| `IconButton` with `tooltip` | `ShadIconButton.ghost` in a `ShadTooltip`, with a key and a semantic label |
+| `SegmentedButton` | `ShadTabs` (tab bar only) |
+| `AlertDialog`, `showDialog` | `ShadDialog`, `showShadDialog` |
+| `SwitchListTile` | `ShadSwitch` with a label and a second line |
+| `CircularProgressIndicator`, `LinearProgressIndicator` | `ShadSpinner`, `ShadProgress` |
+| `Divider`, `VerticalDivider` | `ShadSeparator` |
+| `MaterialPageRoute` | `ShadPageRoute` |
+
+Each text, key, and action stays. The tests found the icon buttons by
+their Material tooltip. They now find them by key: `save-link`, `sync-now`,
+`open-settings`, `mark-read`, `mark-unread`, `archive`, `copy-setup-line`,
+and `settings-back`. The tooltip texts stay the same.
+
+### Screenshots
+
+`apps/desktop/test/screenshots_test.dart` draws the five screens of the
+#30 evidence in the light and the dark theme, with synthetic links on
+`atode.example`, and writes PNG files when `ATODE_SHOTS` names a folder. It
+runs in `flutter test`, so it opens no window. The "before" files come
+from the same test on the Material app, at the commit before the change.
+
+The macOS E2E (`mise run desktop:e2e`) opens the app window. It runs only
+after the coordinator knows.
+
+## Acceptance criteria
+
+A test proves a criterion when its name starts with the criterion ID.
+
+### Theme package
+
+```gherkin
+Scenario: GH60-AC1 Pin the new dependencies
+  Given packages/atode_theme and apps/desktop name shad and google_fonts
+  When the check tasks resolve them with --enforce-lockfile
+  Then shad is the NakamaDevs fork at commit f122003f3a4a4056f5cda2141f2eafbeb932c5b0
+  And google_fonts is 9.0.0
+  And no new version is younger than 7 days on 2026-12-14
+```
+
+Proof: task output, and the table above.
+
+```gherkin
+Scenario: GH60-AC2 Give the light theme of the owner
+  Given the atode_theme package
+  When an app reads atodeLightTheme
+  Then it is light, with zinc light and the cyan light accent
+  And its radius is 5.8, its style is luma, and its text is Inter from google_fonts
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH60-AC3 Give the matching dark theme
+  Given the atode_theme package
+  When an app reads atodeDarkTheme
+  Then it is dark, with zinc dark and the cyan dark accent
+  And its radius, style, and text theme are those of the light theme
+```
+
+Proof: unit test.
+
+```gherkin
+Scenario: GH60-AC4 Use Inter from the package
+  Given useBundledFonts ran
+  When a screen draws text in each weight of the theme
+  Then google_fonts loads each Inter file from the assets and reports no font that it could not load
+  And each bundled file has the SHA-256 that google_fonts 9.0.0 names
+```
+
+Proof: widget test and unit test.
+
+```gherkin
+Scenario: GH60-AC5 Send no request for a font
+  Given useBundledFonts ran
+  When a screen draws text, also in a weight that is not in the package
+  Then runtime fetching is off
+  And no HTTP request starts
+```
+
+Proof: widget test with an HTTP client that counts.
+
+```gherkin
+Scenario: GH60-AC6 Ship the license of Inter
+  Given an app uses the atode_theme package
+  When the app is built
+  Then the bundle holds packages/atode_theme/fonts/OFL.txt
+  And the license list of the app has an entry for Inter with that text
+```
+
+Proof: unit test, and a check of the built bundle in
+`scripts/desktop-build.sh`.
+
+### Desktop
+
+```gherkin
+Scenario: GH60-AC7 Follow the system brightness
+  Given the desktop app is open
+  When the system setting is light, and then dark
+  Then the app shows atodeLightTheme, and then atodeDarkTheme
+```
+
+Proof: widget test.
+
+```gherkin
+Scenario: GH60-AC8 Draw the desktop screens with shad only
+  Given the source of apps/desktop/lib
+  When a test reads each file
+  Then no file imports material_ui, cupertino_ui, or a Material library of Flutter
+  And the app's root is ShadApp
+```
+
+Proof: unit test and widget test.
+
+```gherkin
+Scenario: GH60-AC9 Keep the behavior of the desktop app
+  Given the widget tests of #30
+  When they run against the shad screens, with the new keys for the icon buttons
+  Then each one passes with the same checks
+  And each icon button keeps its tooltip text as its semantic label
+```
+
+Proof: `mise run desktop:check`.
+
+```gherkin
+Scenario: GH60-AC10 Show the screens before and after
+  Given synthetic links on atode.example
+  When the screenshot test runs at the commit before the change and at the release commit
+  Then evidence/desktop-v0.2.0 has each of the five screens before and after, light and dark
+```
+
+Proof: the PNG files.
+
+```gherkin
+Scenario: GH60-AC11 Pass the desktop E2E and the builds
+  Given the shad screens
+  When mise run desktop:e2e runs on macOS and the release job builds macOS and Linux
+  Then GH30-AC15 passes with its checks unchanged
+  And the packages are built and the Linux self-check passes
+```
+
+Proof: E2E output and the release job.
+
+### Mobile (second part)
+
+```gherkin
+Scenario: GH60-AC12 Draw the mobile screens with the same theme
+  Given #19 and #20 are on main
+  When the mobile app uses atode_theme and shad
+  Then GH60-AC4 to AC9 hold for apps/mobile, with its own tests and screenshots
+```
+
+Proof: `mise run mobile:check`, the mobile E2E, and the mobile release.
+This part gets its criteria in an update of this spec before the work
+starts.
+
+## End outputs
+
+- `packages/atode_theme/` and `scripts/theme-check.sh`.
+- `apps/desktop` on shad, version 0.2.0, with a `CHANGELOG.md` entry.
+- `releases.toml`: the desktop component watches `packages/atode_theme`
+  and `scripts/theme-check.sh`.
+- `docs/desktop.md`: the font and the license.
+- `evidence/desktop-v0.2.0/`: check output, E2E output, and the before and
+  after screenshots.
+
+## Validation plan
+
+1. Theme tests fail first (AC2 to AC6), then the package.
+2. The "before" screenshots from the Material app (AC10).
+3. Desktop tests fail first with the new keys and the shad root (AC7 to
+   AC9), then the screens.
+4. `mise run desktop:check`, `mise run verify`, and a local macOS build
+   with the bundle check (AC6).
+5. `mise run desktop:e2e` on macOS (AC11), after the coordinator knows.
+6. The release job for `desktop-v0.2.0` builds macOS and Linux.
+
+Not automatic: a look at each screenshot, and the start of the released
+app on a second computer.
+
+## Risks
+
+- `path_provider` adds native code to the macOS and Linux builds. The
+  local macOS build and the release job show if it builds. The Linux
+  build is checked only in the release job.
+- shad 1.0.2 is new (2026-10-30). The fork and the commit pin keep the
+  build stable.
+- A later text style in a weight that is not bundled shows in the system
+  font. The AC4 test catches it only on a screen that a test draws.
