@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:atode_theme/atode_theme.dart';
+import 'package:flutter/widgets.dart';
 
 import 'src/desktop_wiring.dart';
 import 'src/self_check.dart';
@@ -9,6 +10,9 @@ import 'src/ui/atode_app.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Inter comes from the assets only, and no font request starts
+  // (GH60-AC4, GH60-AC5).
+  useBundledFonts();
   final controller = await openDesktop(
     environment: Platform.environment,
     executable: Platform.resolvedExecutable,

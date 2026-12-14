@@ -1,13 +1,16 @@
 import 'package:atode_core/atode_core.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shad/shad.dart';
 
 import '../clipboard_url.dart';
 import '../desktop_controller.dart';
 import '../mcp_control.dart';
 
 /// The Atode desktop app: sign-in, the link list with details, save, and
-/// settings.
+/// settings. It draws with shad and the Atode themes, and it follows the
+/// brightness of the system (GH60-AC7).
 class AtodeDesktopApp extends StatelessWidget {
   const AtodeDesktopApp({
     super.key,
@@ -21,21 +24,29 @@ class AtodeDesktopApp extends StatelessWidget {
   final void Function(String url) openUrl;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ShadApp(
     title: 'Atode',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorSchemeSeed: const Color(0xFF3F51B5)),
-    darkTheme: ThemeData(
-      colorSchemeSeed: const Color(0xFF3F51B5),
-      brightness: Brightness.dark,
-    ),
+    theme: atodeLightTheme,
+    darkTheme: atodeDarkTheme,
+    themeMode: ShadThemeMode.system,
+    // shad gives plain text no font. This makes Inter the font of each
+    // text that names no style (GH60-AC4).
+    builder: (context, child) {
+      final theme = ShadTheme.of(context);
+      return DefaultTextStyle(
+        style: theme.textTheme.muted.copyWith(
+          color: theme.colorScheme.foreground,
+        ),
+        child: child!,
+      );
+    },
     home: _FocusWatcher(
       controller: controller,
       child: ListenableBuilder(
         listenable: controller,
         builder: (context, _) => switch (controller.signedIn) {
-          null => const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+          null => const Center(
+            child: SizedBox.square(dimension: 24, child: ShadSpinner()),
           ),
           false => SignInScreen(controller: controller),
           true => LinksScreen(controller: controller, openUrl: openUrl),
@@ -44,6 +55,10 @@ class AtodeDesktopApp extends StatelessWidget {
     ),
   );
 }
+
+/// The style of text that is less important than the text near it.
+TextStyle _muted(ShadThemeData theme) =>
+    theme.textTheme.muted.copyWith(color: theme.colorScheme.mutedForeground);
 
 /// Tells the controller when the window gets focus (GH30-AC11).
 class _FocusWatcher extends StatefulWidget {
@@ -77,6 +92,123 @@ class _FocusWatcherState extends State<_FocusWatcher> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// The bar at the top of a screen: an optional button, the title, and the
+/// actions.
+class _TitleBar extends StatelessWidget {
+  const _TitleBar({required this.title, this.leading, this.actions = const []});
+
+  final String title;
+  final Widget? leading;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+    child: Row(
+      children: [
+        if (leading case final leading?) ...[leading, const SizedBox(width: 8)],
+        Expanded(
+          child: Text(
+            title,
+            style: ShadTheme.of(context).textTheme.h4,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        for (final action in actions) ...[const SizedBox(width: 4), action],
+      ],
+    ),
+  );
+}
+
+/// A button with an icon only. [label] is its tooltip and its semantic
+/// label (GH60-AC9), and [buttonKey] is the key that the tests use.
+class _IconAction extends StatelessWidget {
+  const _IconAction({
+    required this.buttonKey,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final String label;
+  final Widget icon;
+
+  /// Null turns the button off.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => ShadTooltip(
+    builder: (context) => Text(label),
+    // The label is here and not in `semanticLabel` of the button: that
+    // parameter gives a node with the label and no tap action, so a
+    // screen reader could not press the button.
+    child: Semantics(
+      container: true,
+      label: label,
+      button: true,
+      enabled: onPressed != null,
+      onTap: onPressed,
+      child: ExcludeSemantics(
+        child: ShadIconButton.ghost(
+          key: buttonKey,
+          icon: icon,
+          enabled: onPressed != null,
+          onPressed: onPressed,
+        ),
+      ),
+    ),
+  );
+}
+
+/// A text field with its name above it.
+class _Field extends StatelessWidget {
+  const _Field({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(label, style: ShadTheme.of(context).textTheme.small),
+      const SizedBox(height: 6),
+      child,
+    ],
+  );
+}
+
+/// Text that the person can select with the mouse and copy.
+class _Selectable extends StatefulWidget {
+  const _Selectable(this.text, {this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  State<_Selectable> createState() => _SelectableState();
+}
+
+class _SelectableState extends State<_Selectable> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SelectableRegion(
+    focusNode: _focus,
+    selectionControls: emptyTextSelectionControls,
+    child: Text(widget.text, style: widget.style),
+  );
+}
+
 /// The first screen of a fresh install (GH30-AC4).
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key, required this.controller});
@@ -102,84 +234,81 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-    final theme = Theme.of(context);
-    return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Atode', style: theme.textTheme.headlineMedium),
+    final theme = ShadTheme.of(context);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Atode', style: theme.textTheme.h2),
+              const SizedBox(height: 8),
+              Text(
+                'Sign in to read and save your links on this computer.',
+                style: _muted(theme),
+              ),
+              const SizedBox(height: 24),
+              _Field(
+                label: 'Server',
+                child: ShadInput(key: const Key('server'), controller: _server),
+              ),
+              const SizedBox(height: 16),
+              if (!_withToken) ...[
+                ShadButton(
+                  enabled: !controller.busy,
+                  onPressed: () => controller.signInWithBrowser(_server.text),
+                  child: const Text('Sign in'),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Your browser opens the sign-in page of the server.',
+                  style: _muted(theme),
+                ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Sign in to read and save your links on this computer.',
+                ShadButton.ghost(
+                  onPressed: () => setState(() => _withToken = true),
+                  child: const Text('Use a token instead'),
                 ),
-                const SizedBox(height: 24),
-                TextField(
-                  key: const Key('server'),
-                  controller: _server,
-                  decoration: const InputDecoration(labelText: 'Server'),
-                ),
-                const SizedBox(height: 16),
-                if (!_withToken) ...[
-                  FilledButton(
-                    onPressed: controller.busy
-                        ? null
-                        : () => controller.signInWithBrowser(_server.text),
-                    child: const Text('Sign in'),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Your browser opens the sign-in page of the server.',
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => setState(() => _withToken = true),
-                    child: const Text('Use a token instead'),
-                  ),
-                ] else ...[
-                  TextField(
+              ] else ...[
+                _Field(
+                  label: 'Token from the web app',
+                  child: ShadInput(
                     key: const Key('token'),
                     controller: _token,
                     obscureText: true,
                     autocorrect: false,
                     enableSuggestions: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Token from the web app',
-                    ),
                   ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: controller.busy
-                        ? null
-                        : () => controller.signInWithToken(
-                            _token.text,
-                            _server.text,
-                          ),
-                    child: const Text('Sign in with the token'),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() => _withToken = false),
-                    child: const Text('Sign in in the browser'),
-                  ),
-                ],
-                if (controller.busy) ...[
-                  const SizedBox(height: 16),
-                  const LinearProgressIndicator(),
-                ],
-                if (controller.message case final message?) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    message,
-                    style: TextStyle(color: theme.colorScheme.error),
-                  ),
-                ],
+                ),
+                const SizedBox(height: 16),
+                ShadButton(
+                  enabled: !controller.busy,
+                  onPressed: () =>
+                      controller.signInWithToken(_token.text, _server.text),
+                  child: const Text('Sign in with the token'),
+                ),
+                const SizedBox(height: 8),
+                ShadButton.ghost(
+                  onPressed: () => setState(() => _withToken = false),
+                  child: const Text('Sign in in the browser'),
+                ),
               ],
-            ),
+              if (controller.busy) ...[
+                const SizedBox(height: 16),
+                const ShadProgress(),
+              ],
+              if (controller.message case final message?) ...[
+                const SizedBox(height: 16),
+                Text(
+                  message,
+                  style: DefaultTextStyle.of(context).style
+                      .copyWith(color: theme.colorScheme.destructive),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -216,7 +345,7 @@ class _LinksScreenState extends State<LinksScreen> {
   Future<void> _save() async {
     final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
     if (!mounted) return;
-    await showDialog<void>(
+    await showShadDialog<void>(
       context: context,
       builder: (context) => SaveDialog(
         controller: controller,
@@ -226,104 +355,97 @@ class _LinksScreenState extends State<LinksScreen> {
   }
 
   void _settings() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
+    ShadPageRoute<void>(
       builder: (context) => SettingsScreen(controller: controller),
     ),
   );
 
   @override
   Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
     final selected = controller.selectedLink;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Atode'),
-        actions: [
-          IconButton(
-            tooltip: 'Save a link',
-            icon: const Icon(Icons.add_link),
-            onPressed: _save,
-          ),
-          IconButton(
-            tooltip: 'Sync now',
-            icon: controller.syncing
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.sync),
-            onPressed: controller.syncing ? null : controller.syncNow,
-          ),
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: _settings,
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('search'),
-                    controller: _search,
-                    onChanged: controller.setQuery,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: 'Search titles and URLs',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                SegmentedButton<LinkFilter>(
-                  segments: const [
-                    ButtonSegment(
-                      value: LinkFilter.unread,
-                      label: Text('Unread'),
-                    ),
-                    ButtonSegment(value: LinkFilter.read, label: Text('Read')),
-                    ButtonSegment(
-                      value: LinkFilter.archived,
-                      label: Text('Archived'),
-                    ),
-                  ],
-                  selected: {controller.filter},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (value) =>
-                      controller.setFilter(value.single),
-                ),
-              ],
+    return Column(
+      children: [
+        _TitleBar(
+          title: 'Atode',
+          actions: [
+            _IconAction(
+              buttonKey: const Key('save-link'),
+              label: 'Save a link',
+              icon: const Icon(LucideIcons.plus),
+              onPressed: _save,
             ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(flex: 3, child: _list(context)),
-                if (selected != null) ...[
-                  const VerticalDivider(width: 1),
-                  Expanded(
-                    flex: 2,
-                    child: LinkDetails(
-                      link: selected,
-                      synced: !controller.unsynced.contains(
-                        selected.normalizedUrl,
-                      ),
-                      controller: controller,
-                      openUrl: widget.openUrl,
-                    ),
+            _IconAction(
+              buttonKey: const Key('sync-now'),
+              label: 'Sync now',
+              icon: controller.syncing
+                  ? const SizedBox.square(dimension: 16, child: ShadSpinner())
+                  : const Icon(LucideIcons.refreshCw),
+              onPressed: controller.syncing ? null : controller.syncNow,
+            ),
+            _IconAction(
+              buttonKey: const Key('open-settings'),
+              label: 'Settings',
+              icon: const Icon(LucideIcons.settings),
+              onPressed: _settings,
+            ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: ShadInput(
+                  key: const Key('search'),
+                  controller: _search,
+                  onChanged: controller.setQuery,
+                  leading: Icon(
+                    LucideIcons.search,
+                    size: 16,
+                    color: theme.colorScheme.mutedForeground,
                   ),
+                  placeholder: const Text('Search titles and URLs'),
+                ),
+              ),
+              const SizedBox(width: 16),
+              ShadTabs<LinkFilter>(
+                value: controller.filter,
+                onChanged: controller.setFilter,
+                tabs: const [
+                  ShadTab(value: LinkFilter.unread, child: Text('Unread')),
+                  ShadTab(value: LinkFilter.read, child: Text('Read')),
+                  ShadTab(value: LinkFilter.archived, child: Text('Archived')),
                 ],
-              ],
-            ),
+              ),
+            ],
           ),
-          _StatusLine(controller: controller),
-        ],
-      ),
+        ),
+        const ShadSeparator.horizontal(margin: EdgeInsets.zero),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 3, child: _list(context)),
+              if (selected != null) ...[
+                const ShadSeparator.vertical(margin: EdgeInsets.zero),
+                Expanded(
+                  flex: 2,
+                  child: LinkDetails(
+                    link: selected,
+                    synced: !controller.unsynced.contains(
+                      selected.normalizedUrl,
+                    ),
+                    controller: controller,
+                    openUrl: widget.openUrl,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        _StatusLine(controller: controller),
+      ],
     );
   }
 
@@ -339,10 +461,11 @@ class _LinksScreenState extends State<LinksScreen> {
           (true, LinkFilter.unread) => 'No unread links.',
           (true, LinkFilter.read) => 'No read links.',
           (true, LinkFilter.archived) => 'No archived links.',
-        }),
+        }, style: _muted(ShadTheme.of(context))),
       );
     }
     return ListView.builder(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       itemCount: links.length,
       itemBuilder: (context, index) {
         final link = links[index];
@@ -358,8 +481,9 @@ class _LinksScreenState extends State<LinksScreen> {
   }
 }
 
-/// One row of the list, with the read and archive buttons.
-class LinkTile extends StatelessWidget {
+/// One row of the list, with the read and archive buttons. A click, or
+/// Enter or Space on the focused row, selects the link.
+class LinkTile extends StatefulWidget {
   const LinkTile({
     super.key,
     required this.link,
@@ -374,76 +498,130 @@ class LinkTile extends StatelessWidget {
   final DesktopController controller;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    selected: selected,
-    title: Text(
-      link.title.isEmpty ? link.url : link.title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-    subtitle: Row(
-      children: [
-        Flexible(
-          // With no title, the first line is the URL, so this line names
-          // only its host.
-          child: Text(
-            link.title.isEmpty
-                ? (Uri.tryParse(link.url)?.host ?? '')
-                : link.url,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+  State<LinkTile> createState() => _LinkTileState();
+}
+
+class _LinkTileState extends State<LinkTile> {
+  var _hovered = false;
+  var _focused = false;
+
+  void _select() => widget.controller.select(widget.link);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final link = widget.link;
+    final controller = widget.controller;
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowHoverHighlight: (value) => setState(() => _hovered = value),
+      onShowFocusHighlight: (value) => setState(() => _focused = value),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            _select();
+            return null;
+          },
+        ),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _select,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: widget.selected
+                  ? theme.colorScheme.accent
+                  : _hovered
+                  ? theme.colorScheme.muted
+                  : null,
+              borderRadius: theme.radius,
+              border: Border.all(
+                color: _focused
+                    ? theme.colorScheme.ring
+                    : const Color(0x00000000),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          link.title.isEmpty ? link.url : link.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.small.copyWith(
+                            color: widget.selected
+                                ? theme.colorScheme.accentForeground
+                                : theme.colorScheme.foreground,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Flexible(
+                              // With no title, the first line is the URL,
+                              // so this line names only its host.
+                              child: Text(
+                                link.title.isEmpty
+                                    ? (Uri.tryParse(link.url)?.host ?? '')
+                                    : link.url,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _muted(theme),
+                              ),
+                            ),
+                            if (!widget.synced) ...[
+                              const SizedBox(width: 8),
+                              const _NotSynced(),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!link.isArchived)
+                    link.isRead
+                        ? _IconAction(
+                            buttonKey: const Key('mark-unread'),
+                            label: 'Mark as unread',
+                            icon: const Icon(LucideIcons.mail),
+                            onPressed: () => controller.setRead(link, false),
+                          )
+                        : _IconAction(
+                            buttonKey: const Key('mark-read'),
+                            label: 'Mark as read',
+                            icon: const Icon(LucideIcons.check),
+                            onPressed: () => controller.setRead(link, true),
+                          ),
+                  if (!link.isArchived)
+                    _IconAction(
+                      buttonKey: const Key('archive'),
+                      label: 'Archive',
+                      icon: const Icon(LucideIcons.archive),
+                      onPressed: () => controller.archive(link),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
-        if (!synced) ...[const SizedBox(width: 8), const _NotSynced()],
-      ],
-    ),
-    onTap: () => controller.select(link),
-    trailing: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (!link.isArchived)
-          link.isRead
-              ? IconButton(
-                  tooltip: 'Mark as unread',
-                  icon: const Icon(Icons.mark_email_unread_outlined),
-                  onPressed: () => controller.setRead(link, false),
-                )
-              : IconButton(
-                  tooltip: 'Mark as read',
-                  icon: const Icon(Icons.done),
-                  onPressed: () => controller.setRead(link, true),
-                ),
-        if (!link.isArchived)
-          IconButton(
-            tooltip: 'Archive',
-            icon: const Icon(Icons.archive_outlined),
-            onPressed: () => controller.archive(link),
-          ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _NotSynced extends StatelessWidget {
   const _NotSynced();
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-        child: Text(
-          'Not synced',
-          style: TextStyle(fontSize: 11, color: scheme.onTertiaryContainer),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const ShadBadge.secondary(child: Text('Not synced'));
 }
 
 /// The details pane of one link.
@@ -463,7 +641,8 @@ class LinkDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = ShadTheme.of(context);
+    final facts = _muted(theme);
     String day(DateTime time) => time
         .toLocal()
         .toIso8601String()
@@ -472,43 +651,45 @@ class LinkDetails extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        SelectableText(
+        _Selectable(
           link.title.isEmpty ? link.url : link.title,
-          style: theme.textTheme.titleLarge,
+          style: theme.textTheme.h4,
         ),
         const SizedBox(height: 8),
-        SelectableText(link.url),
+        _Selectable(link.url, style: theme.textTheme.small),
         const SizedBox(height: 16),
-        Text('Saved ${day(link.savedAt)}'),
-        if (link.readAt case final readAt?) Text('Read ${day(readAt)}'),
+        Text('Saved ${day(link.savedAt)}', style: facts),
+        if (link.readAt case final readAt?)
+          Text('Read ${day(readAt)}', style: facts),
         if (link.archivedAt case final archivedAt?)
-          Text('Archived ${day(archivedAt)}'),
-        if (link.tags.isNotEmpty) Text('Tags: ${link.tags.join(', ')}'),
-        Text(synced ? 'Synced' : 'Not synced'),
+          Text('Archived ${day(archivedAt)}', style: facts),
+        if (link.tags.isNotEmpty)
+          Text('Tags: ${link.tags.join(', ')}', style: facts),
+        Text(synced ? 'Synced' : 'Not synced', style: facts),
         const SizedBox(height: 16),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            FilledButton.icon(
+            ShadButton(
               onPressed: () => openUrl(link.url),
-              icon: const Icon(Icons.open_in_new),
-              label: const Text('Open'),
+              leading: const Icon(LucideIcons.externalLink),
+              child: const Text('Open'),
             ),
             if (link.isRead)
-              OutlinedButton(
+              ShadButton.outline(
                 key: const Key('details-unread'),
                 onPressed: () => controller.setRead(link, false),
                 child: const Text('Mark as unread'),
               )
             else
-              OutlinedButton(
+              ShadButton.outline(
                 key: const Key('details-read'),
                 onPressed: () => controller.setRead(link, true),
                 child: const Text('Mark as read'),
               ),
             if (!link.isArchived)
-              OutlinedButton(
+              ShadButton.outline(
                 key: const Key('details-archive'),
                 onPressed: () => controller.archive(link),
                 child: const Text('Archive'),
@@ -527,10 +708,11 @@ class _StatusLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
     final text = controller.message ?? controller.syncStatus;
     final waiting = controller.unsynced.length;
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
+    return ColoredBox(
+      color: theme.colorScheme.muted,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(
@@ -542,7 +724,10 @@ class _StatusLine extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            Text(waiting == 0 ? controller.serverUrl : '$waiting not synced'),
+            Text(
+              waiting == 0 ? controller.serverUrl : '$waiting not synced',
+              style: _muted(theme),
+            ),
           ],
         ),
       ),
@@ -586,25 +771,45 @@ class _SaveDialogState extends State<SaveDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => ShadDialog(
     title: const Text('Save a link'),
-    content: SizedBox(
-      width: 480,
-      child: TextField(
-        key: const Key('url'),
-        controller: _url,
-        autofocus: true,
-        onSubmitted: (_) => _save(),
-        decoration: InputDecoration(labelText: 'URL', errorText: _error),
-      ),
-    ),
     actions: [
-      TextButton(
+      ShadButton.ghost(
         onPressed: () => Navigator.of(context).pop(),
         child: const Text('Cancel'),
       ),
-      FilledButton(onPressed: _save, child: const Text('Save')),
+      ShadButton(onPressed: _save, child: const Text('Save')),
     ],
+    child: SizedBox(
+      width: 480,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Field(
+              label: 'URL',
+              child: ShadInput(
+                key: const Key('url'),
+                controller: _url,
+                autofocus: true,
+                onSubmitted: (_) => _save(),
+              ),
+            ),
+            if (_error case final error?) ...[
+              const SizedBox(height: 6),
+              Text(
+                error,
+                style: ShadTheme.of(context).textTheme.small.copyWith(
+                  color: ShadTheme.of(context).colorScheme.destructive,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
   );
 }
 
@@ -628,87 +833,124 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Settings')),
-    body: ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final theme = Theme.of(context);
-        final status = controller.mcpStatus;
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text('Account', style: theme.textTheme.titleMedium),
-            ListTile(
-              title: const Text('Server'),
-              subtitle: Text(controller.serverUrl),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton(
-                onPressed: () async {
-                  await controller.signOut();
-                  if (context.mounted) Navigator.of(context).pop();
-                },
-                child: const Text('Sign out'),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text('Local MCP server', style: theme.textTheme.titleMedium),
-            SwitchListTile(
-              title: const Text('Let assistants on this computer use Atode'),
-              subtitle: const Text(
-                'When this is off, "atode mcp serve" does not start.',
-              ),
-              value: controller.mcpEnabled,
-              onChanged: controller.setMcpEnabled,
-              key: const Key('mcp-switch'),
-            ),
-            const SizedBox(height: 8),
-            const Text('Add the server to Claude Code with this line:'),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: SelectableText(
-                    controller.mcp.setupLine,
-                    style: const TextStyle(fontFamily: 'monospace'),
+  Widget build(BuildContext context) => ColoredBox(
+    color: ShadTheme.of(context).colorScheme.background,
+    child: Column(
+      children: [
+        _TitleBar(
+          title: 'Settings',
+          leading: _IconAction(
+            buttonKey: const Key('settings-back'),
+            label: 'Back',
+            icon: const Icon(LucideIcons.arrowLeft),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        Expanded(
+          child: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final theme = ShadTheme.of(context);
+              final status = controller.mcpStatus;
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                children: [
+                  Text('Account', style: theme.textTheme.large),
+                  const SizedBox(height: 12),
+                  Text('Server', style: theme.textTheme.small),
+                  const SizedBox(height: 4),
+                  Text(controller.serverUrl, style: _muted(theme)),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ShadButton.outline(
+                      onPressed: () async {
+                        await controller.signOut();
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                      child: const Text('Sign out'),
+                    ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Copy the set-up line',
-                  icon: const Icon(Icons.copy),
-                  onPressed: () => Clipboard.setData(
-                    ClipboardData(text: controller.mcp.setupLine),
+                  const SizedBox(height: 24),
+                  Text('Local MCP server', style: theme.textTheme.large),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ShadSwitch(
+                      key: const Key('mcp-switch'),
+                      value: controller.mcpEnabled,
+                      onChanged: controller.setMcpEnabled,
+                      label: const Text(
+                        'Let assistants on this computer use Atode',
+                      ),
+                      sublabel: const Text(
+                        'When this is off, "atode mcp serve" does not start.',
+                      ),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(switch (status) {
-              null => 'Checking the MCP server.',
-              McpStatus(available: false, :final message) =>
-                message ?? 'The MCP server is not in this build.',
-              McpStatus(signedIn: true, :final serverUrl, :final message) =>
-                'The MCP server is signed in on ${serverUrl ?? 'its server'}.'
-                    '${message == null ? '' : ' $message'}',
-              McpStatus() => 'The MCP server is not signed in.',
-            }),
-            if (status != null && status.available && !status.signedIn)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton(
-                  onPressed: controller.busy ? null : controller.signInMcp,
-                  child: const Text('Sign in the MCP server'),
-                ),
-              ),
-            if (controller.message case final message?) ...[
-              const SizedBox(height: 16),
-              Text(message, style: TextStyle(color: theme.colorScheme.error)),
-            ],
-          ],
-        );
-      },
+                  const SizedBox(height: 16),
+                  const Text('Add the server to Claude Code with this line:'),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _Selectable(
+                          controller.mcp.setupLine,
+                          style: const TextStyle(fontFamily: 'monospace'),
+                        ),
+                      ),
+                      _IconAction(
+                        buttonKey: const Key('copy-setup-line'),
+                        label: 'Copy the set-up line',
+                        icon: const Icon(LucideIcons.copy),
+                        onPressed: () => Clipboard.setData(
+                          ClipboardData(text: controller.mcp.setupLine),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(switch (status) {
+                    null => 'Checking the MCP server.',
+                    McpStatus(available: false, :final message) =>
+                      message ?? 'The MCP server is not in this build.',
+                    McpStatus(
+                      signedIn: true,
+                      :final serverUrl,
+                      :final message,
+                    ) =>
+                      'The MCP server is signed in on '
+                          '${serverUrl ?? 'its server'}.'
+                          '${message == null ? '' : ' $message'}',
+                    McpStatus() => 'The MCP server is not signed in.',
+                  }),
+                  if (status != null &&
+                      status.available &&
+                      !status.signedIn) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ShadButton(
+                        enabled: !controller.busy,
+                        onPressed: controller.signInMcp,
+                        child: const Text('Sign in the MCP server'),
+                      ),
+                    ),
+                  ],
+                  if (controller.message case final message?) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      message,
+                      style: DefaultTextStyle.of(context).style
+                          .copyWith(color: theme.colorScheme.destructive),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+      ],
     ),
   );
 }

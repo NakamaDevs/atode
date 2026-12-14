@@ -1,12 +1,27 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_desktop/src/ui/atode_app.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shad/shad.dart';
 
 import 'support.dart';
+
+/// Counts each HTTP client that code under test makes through dart:io.
+final class _CountingOverrides extends HttpOverrides {
+  var clients = 0;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    clients++;
+    return super.createHttpClient(context);
+  }
+}
 
 void main() {
   String? clipboardText;
@@ -33,10 +48,26 @@ void main() {
         return null;
       },
     );
+    useBundledFonts();
     await tester.pumpWidget(
       AtodeDesktopApp(controller: app.controller, openUrl: opened.add),
     );
     await app.controller.load();
+    await tester.pumpAndSettle();
+    // google_fonts loads Inter from the assets in real time. Wait for it,
+    // so that no load ends after the test.
+    for (var round = 0; round < 2; round++) {
+      var done = false;
+      void finish([Object? _]) => done = true;
+      GoogleFonts.pendingFonts().then(finish, onError: finish);
+      for (var i = 0; i < 400 && !done; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump();
+      }
+      expect(done, isTrue, reason: 'the font loads did not end');
+    }
     await tester.pumpAndSettle();
   }
 
@@ -98,7 +129,7 @@ void main() {
     expect(app.vault.tokens['desktop'], contains(fakeToken));
     expect(jsonEncode(app.area.values), isNot(contains(fakeToken)));
     expect(jsonEncode(app.mcp.area.values), isNot(contains(fakeToken)));
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const Key('open-settings')));
     await tester.pumpAndSettle();
     expect(find.textContaining(fakeToken), findsNothing);
     expect(find.textContaining('atode_test_'), findsNothing);
@@ -121,7 +152,7 @@ void main() {
     await app.signInBefore();
     app.server.offline = true;
     await show(tester, app);
-    await tester.tap(find.byTooltip('Save a link'));
+    await tester.tap(find.byKey(const Key('save-link')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('url')),
@@ -149,9 +180,9 @@ void main() {
     await app.signInBefore();
     await show(tester, app);
     clipboardText = 'see https://example.com/from-clipboard now';
-    await tester.tap(find.byTooltip('Save a link'));
+    await tester.tap(find.byKey(const Key('save-link')));
     await tester.pumpAndSettle();
-    final field = tester.widget<TextField>(find.byKey(const Key('url')));
+    final field = tester.widget<ShadInput>(find.byKey(const Key('url')));
     expect(field.controller!.text, 'https://example.com/from-clipboard');
   });
 
@@ -162,9 +193,9 @@ void main() {
     await app.signInBefore();
     await show(tester, app);
     clipboardText = 'no link here';
-    await tester.tap(find.byTooltip('Save a link'));
+    await tester.tap(find.byKey(const Key('save-link')));
     await tester.pumpAndSettle();
-    final field = tester.widget<TextField>(find.byKey(const Key('url')));
+    final field = tester.widget<ShadInput>(find.byKey(const Key('url')));
     expect(field.controller!.text, isEmpty);
   });
 
@@ -174,7 +205,7 @@ void main() {
     final app = TestApp();
     await app.signInBefore();
     await show(tester, app);
-    await tester.tap(find.byTooltip('Save a link'));
+    await tester.tap(find.byKey(const Key('save-link')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('url')), 'ftp://example.com/');
     await tester.tap(find.text('Save'));
@@ -211,7 +242,7 @@ void main() {
     await app.timers.elapse(const Duration(seconds: 1));
     final before = app.server.calls;
 
-    await tester.tap(find.byTooltip('Mark as read'));
+    await tester.tap(find.byKey(const Key('mark-read')));
     await tester.pumpAndSettle();
     expect(find.text('No unread links.'), findsOneWidget);
     await tester.tap(find.text('Read'));
@@ -226,7 +257,7 @@ void main() {
 
     await tester.tap(find.text('Unread'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Archive'));
+    await tester.tap(find.byKey(const Key('archive')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Archived'));
     await tester.pumpAndSettle();
@@ -259,14 +290,14 @@ void main() {
     final app = TestApp();
     await app.signInBefore();
     await show(tester, app);
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const Key('open-settings')));
     await tester.pumpAndSettle();
 
     final toggle = find.byKey(const Key('mcp-switch'));
-    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(tester.widget<ShadSwitch>(toggle).value, isTrue);
     expect(find.text(app.mcp.setupLine), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Copy the set-up line'));
+    await tester.tap(find.byKey(const Key('copy-setup-line')));
     await tester.pumpAndSettle();
     expect(clipboardText, app.mcp.setupLine);
 
@@ -282,14 +313,14 @@ void main() {
     final app = TestApp();
     await app.signInBefore();
     await show(tester, app);
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const Key('open-settings')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('mcp-switch')));
     await tester.pumpAndSettle();
     final settings = app.mcp.area.values[ProfileSettings.key]! as Map;
     expect(settings[ProfileSettings.mcpEnabledField], isFalse);
     expect(
-      tester.widget<SwitchListTile>(find.byKey(const Key('mcp-switch'))).value,
+      tester.widget<ShadSwitch>(find.byKey(const Key('mcp-switch'))).value,
       isFalse,
     );
   });
@@ -300,7 +331,7 @@ void main() {
     await app.signInBefore();
     await saveLocally(app, 'https://example.com/kept');
     await show(tester, app);
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const Key('open-settings')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
@@ -315,13 +346,13 @@ void main() {
     await app.signInBefore();
     await show(tester, app);
     app.vault.locked = true;
-    await tester.tap(find.byTooltip('Sync now'));
+    await tester.tap(find.byKey(const Key('sync-now')));
     await tester.pumpAndSettle();
     expect(find.text('The macOS Keychain is locked.'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     app.vault.locked = false;
-    await tester.tap(find.byTooltip('Sync now'));
+    await tester.tap(find.byKey(const Key('sync-now')));
     await tester.pumpAndSettle();
     expect(find.text('The macOS Keychain is locked.'), findsNothing);
     expect(find.text('Synced.'), findsOneWidget);
@@ -337,5 +368,167 @@ void main() {
     await app.timers.elapse(const Duration(minutes: 5));
     await tester.pumpAndSettle();
     expect(find.text('The macOS Keychain is locked.'), findsOneWidget);
+  });
+
+  testWidgets('GH60-AC7 the app follows the system brightness', (tester) async {
+    final app = TestApp();
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await show(tester, app);
+    final context = tester.element(find.text('Use a token instead'));
+    expect(ShadTheme.of(context).brightness, Brightness.light);
+    expect(ShadTheme.of(context).colorScheme, atodeLightTheme.colorScheme);
+    expect(ShadTheme.of(context).radius, atodeLightTheme.radius);
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    final dark = tester.element(find.text('Use a token instead'));
+    expect(ShadTheme.of(dark).brightness, Brightness.dark);
+    expect(ShadTheme.of(dark).colorScheme, atodeDarkTheme.colorScheme);
+  });
+
+  testWidgets('GH60-AC8 the root of the app is ShadApp with the Atode '
+      'themes', (tester) async {
+    await show(tester, TestApp());
+    final root = tester.widget<ShadApp>(find.byType(ShadApp));
+    expect(root.theme, atodeLightTheme);
+    expect(root.darkTheme, atodeDarkTheme);
+    expect(root.themeMode ?? ShadThemeMode.system, ShadThemeMode.system);
+  });
+
+  test('GH60-AC8 no file of lib imports a Material or Cupertino library', () {
+    final files = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'))
+        .toList();
+    expect(files, isNotEmpty);
+    final banned = RegExp(
+      r'''import\s+['"]package:(material_ui|cupertino_ui|flutter/material\.dart|flutter/cupertino\.dart|shad/material\.dart)''',
+    );
+    for (final file in files) {
+      expect(
+        banned.hasMatch(file.readAsStringSync()),
+        isFalse,
+        reason: file.path,
+      );
+    }
+  });
+
+  testWidgets('GH60-AC9 each icon button keeps its tooltip text as its '
+      'semantic label', (tester) async {
+    final handle = tester.ensureSemantics();
+    final app = TestApp();
+    await app.signInBefore();
+    await saveLocally(app, 'https://example.com/one');
+    await saveLocally(app, 'https://example.com/two', read: true);
+    await show(tester, app);
+    for (final (key, label) in [
+      ('save-link', 'Save a link'),
+      ('sync-now', 'Sync now'),
+      ('open-settings', 'Settings'),
+      ('mark-read', 'Mark as read'),
+      ('archive', 'Archive'),
+    ]) {
+      expect(
+        tester.getSemantics(find.byKey(Key(key))),
+        isSemantics(
+          label: label,
+          isButton: true,
+          hasTapAction: true,
+          isEnabled: true,
+        ),
+        reason: key,
+      );
+    }
+    await tester.tap(find.text('Read'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Mark as unread'), findsOneWidget);
+    expect(find.byKey(const Key('mark-unread')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Copy the set-up line'), findsOneWidget);
+    expect(find.byKey(const Key('copy-setup-line')), findsOneWidget);
+    expect(find.byKey(const Key('settings-back')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('search')), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('GH60-AC4 the screens load Inter from the theme package, and '
+      'google_fonts reports no font that it could not load', (tester) async {
+    final printed = <String>[];
+    final before = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+    addTearDown(() => debugPrint = before);
+    final overrides = _CountingOverrides();
+    final beforeHttp = HttpOverrides.current;
+    HttpOverrides.global = overrides;
+    addTearDown(() => HttpOverrides.global = beforeHttp);
+
+    final app = TestApp();
+    await app.signInBefore();
+    await saveLocally(app, 'https://example.com/one');
+    await show(tester, app);
+    Future<void> settleFonts() async {
+      for (var round = 0; round < 2; round++) {
+        var done = false;
+        void finish([Object? _]) => done = true;
+        GoogleFonts.pendingFonts().then(finish, onError: finish);
+        for (var i = 0; i < 400 && !done; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump();
+        }
+        expect(done, isTrue, reason: 'the font loads did not end');
+      }
+    }
+
+    /// Each text on the screen is in Inter, the icons are in the Lucide
+    /// font, and the set-up line is in a fixed-width font.
+    void expectInter() {
+      final texts = tester.widgetList<RichText>(find.byType(RichText));
+      expect(texts, isNotEmpty);
+      for (final text in texts) {
+        final family = text.text.style?.fontFamily;
+        expect(
+          family,
+          anyOf(startsWith('Inter'), contains('Lucide'), 'monospace'),
+          reason: text.text.toPlainText(),
+        );
+      }
+    }
+
+    await settleFonts();
+    expectInter();
+    await tester.tap(find.byKey(const ValueKey('link-tile')));
+    await tester.pumpAndSettle();
+    await settleFonts();
+    expectInter();
+    await tester.tap(find.byKey(const Key('save-link')));
+    await tester.pumpAndSettle();
+    await settleFonts();
+    expectInter();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    await settleFonts();
+    expectInter();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await settleFonts();
+    expectInter();
+    debugPrint = before;
+
+    expect(printed.where((line) => line.contains('google_fonts')), isEmpty);
+    expect(GoogleFonts.config.allowRuntimeFetching, isFalse);
+    expect(overrides.clients, 0);
+    final license = await tester.runAsync(
+      () => rootBundle.loadString(interLicenseAsset),
+    );
+    expect(license, contains('SIL OPEN FONT LICENSE Version 1.1'));
   });
 }

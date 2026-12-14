@@ -46,6 +46,21 @@ and run `atode-desktop` in it. Install GTK 3, EGL and GLES 2 (`libegl1` and `lib
 `atode-desktop --self-check` opens the window, reads the profile, runs the
 bundled `atode --version`, and exits with 0 when all of it works.
 
+## Look, font, and licenses
+
+The app draws its screens with [shad](https://github.com/serverpod/shad)
+and the Atode theme of `packages/atode_theme` (#60,
+[specs/gh-60-shad-ui.md](specs/gh-60-shad-ui.md)). It shows the light or
+the dark theme as the system setting says.
+
+The font is Inter. Its files are in the app, so the app never gets a font
+from the network, and it sends no request to Google. Inter has the SIL
+Open Font License 1.1. The license text is in the app at
+`flutter_assets/packages/atode_theme/fonts/OFL.txt`.
+
+To select text in the details or the set-up line, drag over it, and copy
+with the keyboard.
+
 ## Sign in
 
 Select **Sign in**. Your browser opens the sign-in page of the server, as

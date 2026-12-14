@@ -82,14 +82,21 @@ Every new version is at least 7 days old on 2026-12-14.
 | `two_dimensional_scrollables` | 0.5.7 | 2026-12-01 | override: 0.5.8 is from 2026-12-11 |
 | `lucide_icons_flutter` | 4.0.5 | 2026-11-27 | the icons of shad |
 | `path_provider` | 2.1.6 | 2026-06-15 | `google_fonts` needs it |
+| `path_provider_android` | 2.2.23 | 2026-03-25 | override: 2.3.0 and later need the `jni` plugin |
 
 `scripts/theme-check.sh` resolves with `--enforce-lockfile`. The lock files
 give the other versions and their hashes.
 
 `google_fonts` brings `path_provider`, the first plugin of the desktop
-app. `google_fonts` calls it only to keep a downloaded font, and the apps
-download none. The #30 decision "no plugin" was about token storage, and
-that part does not change.
+app. `google_fonts` calls it only to look for a font that an earlier
+download kept, and the apps download none. The #30 decision "no plugin"
+was about token storage, and that part does not change.
+
+`path_provider_android` 2.3.0 and later need the `jni` plugin. `jni` is
+also a Linux plugin, so it would add native code to the Linux desktop
+build. Version 2.2.23 uses a platform channel, and it keeps `jni` out of
+each build. On macOS, `path_provider_foundation` 2.6.0 uses `objective_c`
+with a build hook.
 
 ### Inter is in the package, and no font comes from the network
 

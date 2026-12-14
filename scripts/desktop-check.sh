@@ -4,8 +4,12 @@
 #
 # Flutter comes from the pin in apps/desktop/mise.toml (GH30-AC1), never
 # from the PATH. Every Flutter call runs with analytics off.
+#
+# The theme package of the app comes first (#60, scripts/theme-check.sh).
 set -eu
-cd "$(git rev-parse --show-toplevel)/apps/desktop"
+root=$(git rev-parse --show-toplevel)
+"$root/scripts/theme-check.sh"
+cd "$root/apps/desktop"
 export FLUTTER_SUPPRESS_ANALYTICS=true
 mise install --quiet http:flutter
 flutter() {

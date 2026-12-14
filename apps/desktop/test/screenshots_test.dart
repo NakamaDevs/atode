@@ -7,15 +7,18 @@
 ///     ATODE_SHOTS=/path/to/folder flutter test test/screenshots_test.dart
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:atode_desktop/src/ui/atode_app.dart';
+import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
 
 import 'support.dart';
@@ -23,31 +26,51 @@ import 'support.dart';
 final _shots = Platform.environment['ATODE_SHOTS'];
 final _frame = GlobalKey();
 
-/// The Material app on macOS draws text in the system font and its icons
-/// in MaterialIcons. A widget test has neither until they are loaded.
+/// A widget test has only its test font. This loads each font of the font
+/// manifest (the Lucide icons), and a fixed-width font of the system for
+/// the set-up line. Inter comes from google_fonts and the assets of the
+/// theme package, as in the app.
 Future<void> _loadFonts() async {
-  final cache = p.join(
-    Platform.environment['FLUTTER_ROOT']!,
-    'bin/cache/artifacts/material_fonts',
-  );
-  Future<ByteData> bytes(String path) async =>
-      ByteData.sublistView(await File(path).readAsBytes());
-  await (FontLoader(
-    '.AppleSystemUIFont',
-  )..addFont(bytes('/System/Library/Fonts/SFNS.ttf'))).load();
-  await (FontLoader(
-    'MaterialIcons',
-  )..addFont(bytes(p.join(cache, 'MaterialIcons-Regular.otf')))).load();
-  await (FontLoader(
-    'monospace',
-  )..addFont(bytes('/System/Library/Fonts/SFNSMono.ttf'))).load();
+  final manifest = jsonDecode(
+    await rootBundle.loadString('FontManifest.json'),
+  ) as List<Object?>;
+  for (final entry in manifest.cast<Map<String, Object?>>()) {
+    final loader = FontLoader(entry['family']! as String);
+    for (final font
+        in (entry['fonts']! as List<Object?>).cast<Map<String, Object?>>()) {
+      loader.addFont(rootBundle.load(font['asset']! as String));
+    }
+    await loader.load();
+  }
+  await (FontLoader('monospace')..addFont(
+        File('/System/Library/Fonts/SFNSMono.ttf')
+            .readAsBytes()
+            .then(ByteData.sublistView),
+      ))
+      .load();
+}
+
+/// Waits until google_fonts has loaded each font that the screen asked for.
+Future<void> _settleFonts(WidgetTester tester) async {
+  for (var round = 0; round < 2; round++) {
+    var done = false;
+    void finish([Object? _]) => done = true;
+    GoogleFonts.pendingFonts().then(finish, onError: finish);
+    for (var i = 0; i < 400 && !done; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await tester.pump();
+    }
+    expect(done, isTrue, reason: 'the font loads did not end');
+  }
 }
 
 Future<void> _openSave(WidgetTester tester) =>
-    tester.tap(find.byTooltip('Save a link'));
+    tester.tap(find.byKey(const Key('save-link')));
 
 Future<void> _openSettings(WidgetTester tester) =>
-    tester.tap(find.byTooltip('Settings'));
+    tester.tap(find.byKey(const Key('open-settings')));
 
 const _links = [
   ('https://atode.example/dart-on-the-desktop', 'Dart on the desktop'),
@@ -80,6 +103,7 @@ void main() {
           (call) async => null,
         );
 
+        useBundledFonts();
         final app = TestApp();
         await arrange?.call(app);
         await tester.pumpWidget(
@@ -91,6 +115,8 @@ void main() {
         await app.controller.load();
         await tester.pumpAndSettle();
         await act?.call(tester, app);
+        await tester.pumpAndSettle();
+        await _settleFonts(tester);
         await tester.pumpAndSettle();
 
         await tester.runAsync(() async {

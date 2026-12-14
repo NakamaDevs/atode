@@ -23,10 +23,11 @@ import 'dart:ui' as ui;
 import 'package:atode_desktop/src/desktop_controller.dart';
 import 'package:atode_desktop/src/desktop_wiring.dart';
 import 'package:atode_desktop/src/ui/atode_app.dart';
+import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 const server = String.fromEnvironment('ATODE_E2E_SERVER');
@@ -104,6 +105,7 @@ void main() {
       ),
     ))!;
     _controller = controller;
+    useBundledFonts();
     await tester.pumpWidget(
       RepaintBoundary(
         key: _frame,
@@ -137,7 +139,7 @@ void main() {
       ('flutter-linux', 'Synthetic: Flutter on Linux'),
       ('offline-first', 'Synthetic: Offline first'),
     ]) {
-      await tester.tap(find.byTooltip('Save a link'));
+      await tester.tap(find.byKey(const Key('save-link')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('url')), '$base/$path');
       await tester.tap(find.text('Save'));
@@ -186,7 +188,7 @@ void main() {
     await until(tester, () => controller.links.isEmpty);
 
     await search('offline-first', 1);
-    await tester.tap(find.byTooltip('Archive'));
+    await tester.tap(find.byKey(const Key('archive')));
     await until(tester, () => controller.links.isEmpty);
     await search('', 1);
     await tester.runAsync(controller.syncNow);
@@ -200,7 +202,7 @@ void main() {
     await shot(tester, 'desktop-unread');
     print('marked $base/dart-desktop read, archived $base/offline-first');
 
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const Key('open-settings')));
     await until(tester, () => controller.mcpStatus != null);
     await tester.pumpAndSettle();
     expect(find.textContaining('mcp serve'), findsWidgets);

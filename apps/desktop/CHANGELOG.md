@@ -8,6 +8,14 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The screens use shad and the Atode theme (#60): zinc with a cyan accent,
+  the luma style, and the Inter font. The app shows the light or the dark
+  theme as the system setting says. The functions of the app are the same.
+- Inter is in the app with its license (OFL 1.1). The app never gets a font
+  from the network.
+- The text in the details and the set-up line has no menu on a right-click
+  now. Select it with the mouse, and copy with the keyboard.
+
 ## [0.1.0] - 2026-12-12
 
 - The first desktop app for macOS and Linux (#30): sign in in the browser or

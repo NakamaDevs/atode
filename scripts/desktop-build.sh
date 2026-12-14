@@ -8,6 +8,7 @@
 #                            (GH30-AC18)
 #
 # It runs scripts/desktop-check.sh first. Then it builds the Flutter bundle,
+# checks that the bundle holds the Inter files and their license (GH60-AC6),
 # compiles the atode binary of packages/atode_cli into it (GH30-AC12), and
 # packages it with scripts/desktop_package.py. On Linux it starts the built
 # app with --self-check under xvfb-run when xvfb-run is there (GH30-AC16),
@@ -54,10 +55,21 @@ export FLUTTER_SUPPRESS_ANALYTICS=true
 if [ "$mode" = macos ]; then
   bundle=$app/build/macos/Build/Products/Release/Atode.app
   binary=$bundle/Contents/Resources/bin/atode
+  assets=$bundle/Contents/Frameworks/App.framework/Resources/flutter_assets
 else
   bundle=$app/build/linux/x64/release/bundle
   binary=$bundle/bin/atode
+  assets=$bundle/data/flutter_assets
 fi
+# GH60-AC4 and GH60-AC6: the bundle holds the Inter files of the theme
+# package and their license, so the app needs no font from the network.
+for file in OFL.txt Inter-Regular.ttf Inter-Medium.ttf Inter-SemiBold.ttf \
+  Inter-Bold.ttf Inter-ExtraBold.ttf Inter-Italic.ttf; do
+  if ! cmp -s "packages/atode_theme/fonts/$file" "$assets/packages/atode_theme/fonts/$file"; then
+    echo "desktop-build.sh: the bundle does not hold packages/atode_theme/fonts/$file." >&2
+    exit 1
+  fi
+done
 mkdir -p "$(dirname "$binary")"
 # The workspace Dart of the root mise.toml compiles the CLI, as
 # scripts/cli-build.sh does.
