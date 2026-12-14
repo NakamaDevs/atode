@@ -8,7 +8,7 @@ All facts were read on 2026-12-14.
 
 Status: the desktop part is released as
 [desktop-v0.2.0](https://github.com/NakamaDevs/atode/releases/tag/desktop-v0.2.0)
-(GH60-AC1 to AC11). The mobile part (GH60-AC12) is not started.
+(GH60-AC1 to AC11). The mobile part (GH60-AC12 to AC17) is in work.
 
 ## Goal
 
@@ -285,16 +285,65 @@ Proof: E2E output and the release job.
 
 ### Mobile (second part)
 
+The mobile app has two screens: the saved links and the sync settings. The
+release is `mobile-v0.4.0`.
+
+Decisions for the mobile screens:
+
+- Each key of the tests stays: `open-sync`, `links`, `link-row`, `status`,
+  `saved-url`, `disconnect`, `server-url`, `token`, `save-sync`, and
+  `sync-message`. The texts stay the same.
+- The Maestro flows and the Android E2E find parts of the screen by their
+  accessibility text. So the icon button reads "Sync settings", the back
+  button reads "Back", and a row reads "<title>\n<host>" as one node.
+- A shad input has its label above the field. A tap on the label "Server
+  URL" or "Token" puts the cursor in its field, as a tap on the Material
+  label did.
+- shad has no pull-to-refresh. The list has its own: a pull down of 72
+  logical pixels or more starts a sync, and a spinner shows while the sync
+  runs. The list bounces at its top on Android too.
+- `path_provider` is new in the app. Its Android part stays at 2.2.23, so
+  the app gets no `jni` plugin.
+
 ```gherkin
-Scenario: GH60-AC12 Draw the mobile screens with the same theme
-  Given #19 and #20 are on main
-  When the mobile app uses atode_theme and shad
-  Then GH60-AC4 to AC9 hold for apps/mobile, with its own tests and screenshots
+Scenario: GH60-AC12 Draw the mobile screens with the Atode theme
+  Given the system has a light or a dark setting
+  When the mobile app starts
+  Then its root is ShadApp with atodeLightTheme and atodeDarkTheme
+  And the theme follows the system setting
+  And no file of apps/mobile/lib imports a Material or Cupertino library
+
+Scenario: GH60-AC13 Use the bundled Inter in the mobile app
+  When the two screens are drawn in a widget test
+  Then each text is in Inter
+  And google_fonts reports no font that it could not load
+  And the test makes no HTTP client
+
+Scenario: GH60-AC14 Ship the license of Inter in the mobile packages
+  When mobile:package builds the APK, or mobile:package:ios builds the app
+  Then the build fails unless the package holds OFL.txt and the six Inter files
+
+Scenario: GH60-AC15 Keep the behavior of the mobile app
+  When the tests of #18, #19, and #20 run
+  Then each of them passes with the same keys and texts
+  And the icon button has the label "Sync settings" with a tap action
+  And the back button has the label "Back" with a tap action
+  And a row is one node that reads the title, a line break, and the host
+  And a tap on the label of a field puts the cursor in that field
+  And a pull down on the list starts a sync
+
+Scenario: GH60-AC16 Show the mobile screens before and after
+  When the screenshot test runs before and after the change
+  Then four screens exist in the light and the dark theme for each
+  And each file holds synthetic data only
+
+Scenario: GH60-AC17 Pass the mobile E2E on the emulator and the simulator
+  When mobile:e2e, mobile:e2e:ios, and mobile:e2e:sync (android and ios) run
+  Then each of them passes with its checks and its Maestro flows unchanged
 ```
 
-Proof: `mise run mobile:check`, the mobile E2E, and the mobile release.
-This part gets its criteria in an update of this spec before the work
-starts.
+Proof: `mise run mobile:check`, the build scripts, the PNG files, the E2E
+output, and the mobile release.
 
 ## End outputs
 
