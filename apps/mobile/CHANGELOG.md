@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
 - The iOS app goes to TestFlight (#21). Each mobile release uploads a build
   for the internal testers of the "Owner" group. Install it from the
   TestFlight app. The Android APK is still a file on the release page.
