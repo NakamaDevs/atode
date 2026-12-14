@@ -82,6 +82,34 @@ class FakeApi implements AccountApi {
     ),
   );
 
+  /// The archived links that archivedLinks pages through (GH-69).
+  List<LinkData> archived = [];
+
+  @override
+  Future<List<LinkData>> archivedLinks(int offset, int limit) =>
+      _answer('archivedLinks($offset, $limit)', () {
+        final end = offset + limit;
+        return archived.sublist(
+          offset.clamp(0, archived.length),
+          end.clamp(0, archived.length),
+        );
+      });
+
+  @override
+  Future<List<String>> deleteArchivedLinks(List<String> normalizedUrls) =>
+      _answer('deleteArchivedLinks(${normalizedUrls.length})', () {
+        final keys = normalizedUrls.toSet();
+        final gone = [
+          for (final l in archived)
+            if (keys.contains(l.normalizedUrl)) l.normalizedUrl,
+        ];
+        archived = [
+          for (final l in archived)
+            if (!keys.contains(l.normalizedUrl)) l,
+        ];
+        return gone;
+      });
+
   @override
   Future<void> revokeClient(UuidValue clientId) =>
       _answer('revokeClient($clientId)', () {
@@ -281,4 +309,134 @@ void main() {
       expect(changes, greaterThan(0));
     });
   });
+
+  group('GH69-AC6 and AC7: the archive view', () {
+    final archivedAt = DateTime.utc(2026, 12, 9);
+    List<LinkData> archived(int count) => [
+      for (var i = 0; i < count; i++) _link('a$i', archivedAt: archivedAt),
+    ];
+
+    Future<void> openArchive(int count) async {
+      api.archived = archived(count);
+      await controller.start();
+      api.calls.clear();
+      await controller.openArchive();
+    }
+
+    test('reads every page of the archive', () async {
+      await openArchive(1001);
+      expect(api.calls, [
+        'archivedLinks(0, 500)',
+        'archivedLinks(500, 500)',
+        'archivedLinks(1000, 500)',
+      ]);
+      expect(controller.archived, hasLength(1001));
+      expect(controller.archived!.first.title, 'a0');
+    });
+
+    test('deletes one link after the confirmation', () async {
+      await openArchive(3);
+      controller.askDeleteOne('https://example.com/a1');
+      expect(controller.deleteQuestion, 'Delete 1 archived link?');
+      expect(api.calls, ['archivedLinks(0, 500)']);
+      await controller.confirmDelete();
+      expect(api.calls, contains('deleteArchivedLinks(1)'));
+      expect([for (final r in controller.archived!) r.title], ['a0', 'a2']);
+      expect(controller.deleteQuestion, isNull);
+    });
+
+    test('cancel deletes nothing', () async {
+      await openArchive(3);
+      controller.askDeleteOne('https://example.com/a1');
+      controller.cancelDelete();
+      expect(controller.deleteQuestion, isNull);
+      expect(api.calls, ['archivedLinks(0, 500)']);
+      expect(controller.archived, hasLength(3));
+    });
+
+    test('deletes the selected links', () async {
+      await openArchive(4);
+      controller
+        ..toggleSelected('https://example.com/a0')
+        ..toggleSelected('https://example.com/a2');
+      expect(controller.selected, hasLength(2));
+      controller.askDeleteSelected();
+      expect(controller.deleteQuestion, 'Delete 2 archived links?');
+      await controller.confirmDelete();
+      expect([for (final r in controller.archived!) r.title], ['a1', 'a3']);
+      expect(controller.selected, isEmpty);
+    });
+
+    test('select all deletes 1,000 links in 10 calls', () async {
+      await openArchive(1000);
+      controller.selectAll();
+      controller.askDeleteSelected();
+      expect(controller.deleteQuestion, 'Delete 1,000 archived links?');
+      await controller.confirmDelete();
+      expect(
+        api.calls.where((c) => c.startsWith('deleteArchivedLinks')),
+        List.filled(10, 'deleteArchivedLinks(100)'),
+      );
+      expect(controller.archived, isEmpty);
+      expect(api.archived, isEmpty);
+    });
+
+    test('no selection asks nothing', () async {
+      await openArchive(2);
+      controller.askDeleteSelected();
+      expect(controller.deleteQuestion, isNull);
+    });
+
+    test('a failure keeps the links that the server did not delete', () async {
+      api.archived = archived(200);
+      controller = AppController(_FailSecond(api));
+      await controller.start();
+      await controller.openArchive();
+      controller
+        ..selectAll()
+        ..askDeleteSelected();
+      await controller.confirmDelete();
+      expect(controller.archived, hasLength(100));
+      expect(controller.notice, isNotNull);
+      expect(controller.busy, isFalse);
+    });
+  });
+}
+
+/// An [AccountApi] whose second delete call fails.
+class _FailSecond implements AccountApi {
+  _FailSecond(this.inner);
+
+  final FakeApi inner;
+  var deletes = 0;
+
+  @override
+  Future<List<String>> deleteArchivedLinks(List<String> normalizedUrls) {
+    if (++deletes == 2) return Future.error(Exception('offline'));
+    return inner.deleteArchivedLinks(normalizedUrls);
+  }
+
+  @override
+  Future<List<LinkData>> archivedLinks(int offset, int limit) =>
+      inner.archivedLinks(offset, limit);
+
+  @override
+  Future<String> me() => inner.me();
+
+  @override
+  Future<List<LinkData>> recentLinks(int limit) => inner.recentLinks(limit);
+
+  @override
+  Future<List<ClientInfo>> listClients() => inner.listClients();
+
+  @override
+  Future<NewClientToken> createClient(String label) =>
+      inner.createClient(label);
+
+  @override
+  Future<NewClientToken> rotateToken(UuidValue clientId) =>
+      inner.rotateToken(clientId);
+
+  @override
+  Future<void> revokeClient(UuidValue clientId) => inner.revokeClient(clientId);
 }

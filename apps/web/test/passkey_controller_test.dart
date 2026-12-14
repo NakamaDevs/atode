@@ -7,6 +7,13 @@ import 'package:test/test.dart';
 final _id1 = UuidValue.fromString('00000000-0000-4000-8000-000000000001');
 
 class FakeAccount implements AccountApi {
+  @override
+  Future<List<LinkData>> archivedLinks(int offset, int limit) async => [];
+
+  @override
+  Future<List<String>> deleteArchivedLinks(List<String> normalizedUrls) async =>
+      [];
+
   bool signedIn = false;
   Object? meError;
   List<ClientInfo> clients = [];
