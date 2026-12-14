@@ -50,6 +50,7 @@ Scenario: GH61-AC1 The script makes the test account
   When the script starts
   Then it deletes what a broken run left under the ids of the test account
   And it inserts the account, one client, and the SHA-256 of a new random token with psql over ssh, in one transaction
+  And the client has the hash as its seed hash, so a trade for a device session does not delete the token
   And the token goes to the E2E run in ATODE_E2E_TOKEN only, and only its hash goes to the VM
 ```
 

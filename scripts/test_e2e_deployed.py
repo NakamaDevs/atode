@@ -144,7 +144,11 @@ class E2EDeployedTest(unittest.TestCase):
         self.assertIn(f"DELETE FROM link WHERE \"accountId\" = '{ACCOUNT}';", seed)
         self.assertIn(f"DELETE FROM account WHERE id = '{ACCOUNT}';", seed)
         self.assertIn(f"VALUES ('{ACCOUNT}', 'atode-e2e-deployed', now())", seed)
-        self.assertIn("INSERT INTO client", seed)
+        # The extension trades a token for a device session, and the trade
+        # deletes the token. A token with the seed hash of its client stays.
+        hash_ = re.search(r"INSERT INTO api_token[^;]*VALUES \('([0-9a-f]{64})'", seed).group(1)
+        self.assertRegex(seed, r"INSERT INTO client \(id, \"accountId\", label, \"createdAt\", \"seedHash\"\)")
+        self.assertIn(f"'GH-61 deployed E2E', now(), '{hash_}')", seed)
         self.assertIn("INSERT INTO api_token", seed)
         self.assertLess(calls.index("INSERT INTO account"), calls.index("args:"))
         self.assertRegex(self.token(), r"^atode_[A-Za-z0-9_-]{43}$")

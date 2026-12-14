@@ -7,7 +7,11 @@
 #
 # 1. makes a random token on this Mac, and inserts the test account
 #    (`atode-e2e-deployed`, no GitHub user, so nobody can sign in to it), one
-#    client, and the SHA-256 hash of the token, with psql over ssh;
+#    client, and the SHA-256 hash of the token, with psql over ssh. The
+#    client has the hash as its seed hash: the extension trades a token for
+#    a device session (GH-54), and the server deletes a traded token, but
+#    not the token of a seed hash. The harness needs the token for the
+#    whole run;
 # 2. runs scripts/e2e.sh with ATODE_E2E_SERVER_URL set and the token in
 #    ATODE_E2E_TOKEN, an environment variable of the E2E run only. The
 #    harness refuses a token of another account, stops and starts the server
@@ -102,8 +106,8 @@ DELETE FROM link WHERE "accountId" = '$account';
 DELETE FROM account WHERE id = '$account';
 INSERT INTO account (id, "githubLogin", "createdAt")
   VALUES ('$account', 'atode-e2e-deployed', now());
-INSERT INTO client (id, "accountId", label, "createdAt")
-  VALUES ('$client', '$account', 'GH-61 deployed E2E', now());
+INSERT INTO client (id, "accountId", label, "createdAt", "seedHash")
+  VALUES ('$client', '$account', 'GH-61 deployed E2E', now(), '$hash');
 INSERT INTO api_token ("tokenHash", "clientId", "createdAt")
   VALUES ('$hash', '$client', now());
 COMMIT;
