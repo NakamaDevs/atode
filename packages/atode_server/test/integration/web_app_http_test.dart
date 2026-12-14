@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:atode_server/server.dart';
+import 'package:crypto/crypto.dart';
 import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
@@ -13,7 +14,7 @@ import 'test_tools/server_address.dart';
 
 const csp =
     "default-src 'none'; script-src 'self'; style-src 'self'; "
-    "img-src 'self'; connect-src 'self'; form-action 'self'; "
+    "img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; "
     "base-uri 'none'; frame-ancestors 'none'";
 
 void main() {
@@ -26,6 +27,8 @@ void main() {
     File('${web.path}/index.html').writeAsStringSync('<title>Atode</title>');
     File('${web.path}/main.dart.js').writeAsStringSync('main();');
     File('${web.path}/styles.css').writeAsStringSync('body {}');
+    Directory('${web.path}/fonts').createSync();
+    File('${web.path}/fonts/Inter-Regular.ttf').writeAsBytesSync([0, 1, 0, 0]);
     pod = await startServer(
       ['--mode', 'test', '--apply-migrations'],
       environment: {...Platform.environment, 'ATODE_WEB_DIR': web.path},
@@ -42,9 +45,16 @@ void main() {
     await web.delete(recursive: true);
   });
 
-  Future<(HttpClientResponse, String)> send(String method, String path) async {
+  Future<(HttpClientResponse, String)> send(
+    String method,
+    String path, {
+    String? ifNoneMatch,
+  }) async {
     final request = await http.openUrl(method, serverUri(pod, path));
     request.followRedirects = false;
+    if (ifNoneMatch != null) {
+      request.headers.set(HttpHeaders.ifNoneMatchHeader, ifNoneMatch);
+    }
     final response = await request.close();
     return (response, await utf8.decoder.bind(response).join());
   }
@@ -94,5 +104,38 @@ void main() {
       expect(response.headers.value('x-content-type-options'), 'nosniff');
       expect(response.headers.value('referrer-policy'), 'same-origin');
     }
+  });
+
+  test('GH65-AC4: the policy allows our own fonts and keeps connect-src '
+      'self', () async {
+    expect(csp, contains("font-src 'self';"));
+    expect(csp, contains("connect-src 'self';"));
+    final (font, _) = await send('GET', '/fonts/Inter-Regular.ttf');
+    expect(font.statusCode, HttpStatus.ok);
+    expect(font.headers.value('content-type'), 'font/ttf');
+    expect(font.headers.value('content-security-policy'), csp);
+  });
+
+  test('GH65-AC5: a file answers 304 to its own ETag', () async {
+    final (first, firstBody) = await send('GET', '/styles.css');
+    expect(firstBody, 'body {}');
+    final etag = first.headers.value(HttpHeaders.etagHeader);
+    expect(etag, '"${sha256.convert(utf8.encode('body {}'))}"');
+    final (again, againBody) = await send(
+      'GET',
+      '/styles.css',
+      ifNoneMatch: etag,
+    );
+    expect(again.statusCode, HttpStatus.notModified);
+    expect(againBody, isEmpty);
+    expect(again.headers.value(HttpHeaders.etagHeader), etag);
+    expect(again.headers.value('content-security-policy'), csp);
+    final (other, otherBody) = await send(
+      'GET',
+      '/styles.css',
+      ifNoneMatch: '"something-else"',
+    );
+    expect(other.statusCode, HttpStatus.ok);
+    expect(otherBody, 'body {}');
   });
 }

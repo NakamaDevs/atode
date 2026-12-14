@@ -31,6 +31,10 @@ DEV_BUILD = ROOT / "build" / "extension-dev"
 REPORTER_MARKERS = ("api/0/envelope", "atode@127.0.0.1")
 # `identity` opens the sign-in window of the server (#53).
 PERMISSIONS = {"storage", "alarms", "contextMenus", "activeTab", "identity"}
+# The shared web theme and the Inter files that it names (GH-65).
+THEME_CSS = Path("packages") / "atode_web_theme" / "atode.css"
+THEME_FONT_DIR = Path("packages") / "atode_theme" / "fonts"
+THEME_FONTS = ("Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf", "OFL.txt")
 
 
 def pubspec_version(pubspec: str) -> str:
@@ -183,6 +187,10 @@ def check_build(build: Path, version: str, dev: bool = False) -> list[str]:
         if not (build / name).is_file():
             errors.append(f"The manifest names {name}, which is not in the build.")
     errors.extend(check_icons(build, manifest))
+    # GH65-AC7: the pages need the theme and Inter.
+    for name in ["atode.css", *(f"fonts/{font}" for font in THEME_FONTS)]:
+        if not (build / name).is_file():
+            errors.append(f"{name} is not in the build (GH65-AC7).")
     for page in sorted(build.rglob("*.html")):
         scan = _scan(page.read_text(encoding="utf-8"))
         relative = page.relative_to(build)
@@ -219,6 +227,14 @@ _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 _ENTRY_POINTS = ("background.dart", "options.dart", "popup.dart")
 
 
+def copy_theme(build: Path, root: Path = ROOT) -> None:
+    """Copy atode.css and the Inter files to [build] (GH65-AC7)."""
+    shutil.copy2(root / THEME_CSS, build / "atode.css")
+    (build / "fonts").mkdir(exist_ok=True)
+    for name in THEME_FONTS:
+        shutil.copy2(root / THEME_FONT_DIR / name, build / "fonts" / name)
+
+
 def build_extension(app: Path = APP, build: Path | None = None, port: int | None = None) -> Path:
     """Compile the Dart entry points and copy the static web files.
 
@@ -233,6 +249,7 @@ def build_extension(app: Path = APP, build: Path | None = None, port: int | None
             shutil.copy2(path, build / path.name)
         elif path.is_dir():
             shutil.copytree(path, build / path.name)
+    copy_theme(build)
     for entry in _ENTRY_POINTS:
         output = build / f"{entry}.js"
         subprocess.run(compile_command(web / entry, output, port), cwd=app, check=True)

@@ -4,7 +4,9 @@ import 'dart:convert';
 /// sheet, and one script. They do not need the web app's build.
 ///
 /// The Content-Security-Policy allows no inline script and no inline
-/// style, so both come from their own paths.
+/// style, so both come from their own paths. The theme, `/atode.css`, and
+/// its fonts come from the files of the web app (GH65-AC6). Without them
+/// the pages keep their layout and the system font.
 
 const _escape = HtmlEscape();
 
@@ -14,6 +16,7 @@ String _shell(String title, String body) =>
     '<meta name="viewport" content="width=device-width, initial-scale=1">'
     '<meta name="robots" content="noindex">'
     '<title>${_escape.convert(title)}</title>'
+    '<link rel="stylesheet" href="/atode.css">'
     '<link rel="stylesheet" href="/oauth/page.css">'
     '</head><body><main>$body</main>'
     '<script src="/oauth/page.js"></script></body></html>\n';
@@ -76,20 +79,27 @@ String errorPage(String title, String text) => _shell(
 /// The style sheet of the pages, at `/oauth/page.css`.
 const signInStyle = '''
 :root { color-scheme: light dark; }
-body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 2rem 1rem; }
-main { max-width: 28rem; margin: 0 auto; }
-h1 { font-size: 1.5rem; }
-dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+body { margin: 0; padding: 2.5rem 1rem; }
+main {
+  max-width: 28rem; margin: 0 auto; padding: 1.5rem;
+  border: 1px solid var(--card-border); border-radius: var(--radius-4xl);
+  background: var(--card); color: var(--card-foreground);
+  box-shadow: var(--shadow-md);
+}
+h1 { margin: 0 0 0.75rem; }
+dl {
+  display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem;
+  padding: 0.75rem 1rem; border-radius: var(--radius-2xl);
+  background: var(--muted);
+}
 dt { font-weight: 600; }
 dd { margin: 0; overflow-wrap: anywhere; }
-.note { font-size: 0.9rem; }
+.note { font-size: 0.875rem; }
 button, .button {
-  display: block; width: 100%; box-sizing: border-box; padding: 0.75rem 1rem;
-  font: inherit; text-align: center; text-decoration: none; cursor: pointer;
-  border: 1px solid currentColor; border-radius: 0.5rem; background: none;
-  color: inherit;
+  display: flex; width: 100%; margin: 0.5rem 0; min-height: 2.5rem;
+  border-radius: var(--radius-4xl); cursor: pointer;
 }
-button.primary { background: #1a5fb4; border-color: #1a5fb4; color: #fff; }
+button.primary { background: var(--primary); color: var(--primary-foreground); }
 button:disabled { opacity: 0.5; cursor: default; }
 #status { min-height: 1.5rem; }
 ''';

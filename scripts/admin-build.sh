@@ -13,8 +13,10 @@ rm -rf "$out"
 mkdir -p "$out"
 dart compile js -O2 --no-source-maps --output "$out/main.dart.js" "$app/main.dart"
 cp "$app/index.html" "$app/styles.css" "$out/"
+# The shared theme and Inter (GH-65).
+sh scripts/web-theme-copy.sh "$out"
 rm -f "$out/main.dart.js.deps" "$out/main.dart.js.map"
-for needed in index.html main.dart.js styles.css; do
+for needed in index.html main.dart.js styles.css atode.css; do
   if [ ! -s "$out/$needed" ]; then
     echo "admin-build.sh: $out/$needed is missing or empty." >&2
     exit 1

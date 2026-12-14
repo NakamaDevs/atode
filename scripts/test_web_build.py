@@ -17,6 +17,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# The files that each web build copies to fonts/ (GH65-AC2).
+THEME_FONTS = ["Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf", "OFL.txt"]
+
 FAKE_DART = """#!/bin/sh
 echo "$*" >>"$FAKE_LOG"
 out=""
@@ -57,6 +60,15 @@ class WebBuildTest(unittest.TestCase):
         (web / "styles.css").write_text("body {}\n")
         (self.repo / "scripts").mkdir()
         shutil.copy(ROOT / "scripts" / self.script_name, self.repo / "scripts" / self.script_name)
+        # GH-65: the shared stylesheet and the Inter files of #60.
+        shutil.copy(ROOT / "scripts" / "web-theme-copy.sh", self.repo / "scripts" / "web-theme-copy.sh")
+        theme = self.repo / "packages" / "atode_web_theme"
+        theme.mkdir(parents=True)
+        (theme / "atode.css").write_text(":root {}\n")
+        self.fonts = self.repo / "packages" / "atode_theme" / "fonts"
+        self.fonts.mkdir(parents=True)
+        for name in [*THEME_FONTS, "Inter-Bold.ttf", "Inter-Italic.ttf"]:
+            (self.fonts / name).write_bytes(name.encode())
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
         dart = bin_dir / "dart"
@@ -92,7 +104,22 @@ class WebBuildTest(unittest.TestCase):
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
         files = sorted(p.name for p in (self.repo / "build" / self.app).iterdir())
-        self.assertEqual(files, ["index.html", "main.dart.js", "styles.css"])
+        self.assertEqual(files, ["atode.css", "fonts", "index.html", "main.dart.js", "styles.css"])
+
+    def test_GH65_AC2_the_output_holds_the_theme_and_inter(self) -> None:
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = self.repo / "build" / self.app
+        self.assertEqual((out / "atode.css").read_text(), ":root {}\n")
+        self.assertEqual(sorted(p.name for p in (out / "fonts").iterdir()), sorted(THEME_FONTS))
+        for name in THEME_FONTS:
+            self.assertEqual((out / "fonts" / name).read_bytes(), (self.fonts / name).read_bytes(), name)
+
+    def test_GH65_AC2_a_missing_font_fails_the_build(self) -> None:
+        (self.fonts / "Inter-Medium.ttf").unlink()
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Inter-Medium.ttf", result.stderr)
 
     def test_M10_AC15_ATODE_WEB_OUT_names_the_output(self) -> None:
         result = self.run_script(**{self.out_variable: f"context/{self.app}"})

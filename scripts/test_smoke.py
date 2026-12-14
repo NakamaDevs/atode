@@ -57,10 +57,16 @@ case $url in
     exit 0 ;;
 esac
 case $url in
+  */fonts/Inter-Regular.ttf)
+    echo "curl font" >>"$FAKE_LOG"
+    printf 'font' >"$out"
+    printf 'HTTP/1.1 200 OK\r\n%s\r\n' "${FAKE_FONT_TYPE-content-type: font/ttf}" >"$headers"
+    printf '%s' "${FAKE_FONT_CODE:-200}"
+    exit 0 ;;
   */)
     echo "curl web" >>"$FAKE_LOG"
     printf '%s' "${FAKE_WEB_BODY-<title>Atode</title>}" >"$out"
-    printf 'HTTP/1.1 200 OK\r\n%s\r\n' "${FAKE_WEB_CSP-content-security-policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'}" >"$headers"
+    printf 'HTTP/1.1 200 OK\r\n%s\r\n' "${FAKE_WEB_CSP-content-security-policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'}" >"$headers"
     printf '%s' "${FAKE_WEB_CODE:-200}"
     exit 0 ;;
   */auth/github/start)
@@ -431,6 +437,17 @@ class SmokeTest(unittest.TestCase):
             result = self.smoke(**extra)
             self.assertNotEqual(result.returncode, 0, extra)
             self.assertIn("FAIL the web app", result.stdout, extra)
+
+    def test_GH65_AC4_the_web_app_serves_inter(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS the web app serves Inter as font/ttf (200)", result.stdout)
+
+    def test_GH65_AC4_fails_without_the_font(self) -> None:
+        for extra in ({"FAKE_FONT_CODE": "404"}, {"FAKE_FONT_TYPE": "content-type: text/plain"}):
+            result = self.smoke(**extra)
+            self.assertNotEqual(result.returncode, 0, extra)
+            self.assertIn("FAIL the web app font", result.stdout, extra)
 
     def test_M7_AC9_fails_when_a_call_without_the_token_works(self) -> None:
         result = self.smoke(FAKE_NOAUTH_CODE="200")

@@ -1,17 +1,20 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:serverpod/serverpod.dart';
 
 /// The environment variable that names the directory of the built web app
 /// (M10-AC16). A relative path is read from the working directory.
 const webDirVariable = 'ATODE_WEB_DIR';
 
-/// The Content-Security-Policy of every static answer (M10-AC4).
+/// The Content-Security-Policy of every static answer (M10-AC4). The pages
+/// load Inter from their own origin, so `font-src` allows `'self'`
+/// (GH65-AC4).
 const webContentSecurityPolicy =
     "default-src 'none'; script-src 'self'; style-src 'self'; "
-    "img-src 'self'; connect-src 'self'; form-action 'self'; "
-    "base-uri 'none'; frame-ancestors 'none'";
+    "img-src 'self'; font-src 'self'; connect-src 'self'; "
+    "form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 const _mimeTypes = {
   'html': MimeType.html,
@@ -22,6 +25,8 @@ const _mimeTypes = {
   'png': MimeType('image', 'png'),
   'ico': MimeType('image', 'x-icon'),
   'txt': MimeType.plainText,
+  // Inter, from packages/atode_theme/fonts (GH65-AC4).
+  'ttf': MimeType('font', 'ttf'),
 };
 
 /// The paths, other than `/`, that answer with the web app (GH-53).
@@ -29,14 +34,20 @@ const appPages = ['/invite', '/recover', '/verify-email', '/recover-email'];
 
 /// One file of the web app, held in memory.
 class WebFile {
-  WebFile._(this.bytes, this.mimeType);
+  WebFile._(this.bytes, this.mimeType)
+    : etag = '"${sha256.convert(bytes)}"';
 
   final Uint8List bytes;
   final MimeType mimeType;
 
+  /// A strong validator: the SHA-256 of [bytes] (GH65-AC5). The browser
+  /// sends it back in `If-None-Match`, and gets `304` while the file is
+  /// the same.
+  final String etag;
+
   /// The app's file names hold no hash, so the browser must not use an
-  /// old copy without asking. The answers have no `ETag`, so in practice
-  /// each page load downloads the files again: about 330 KB.
+  /// old copy without asking. It asks with the [etag], and a file that
+  /// did not change answers `304` with no body (GH65-AC5).
   String get cacheControl => 'no-cache';
 }
 
@@ -113,13 +124,32 @@ Middleware webApp(
       if (method != Method.get && method != Method.head) return next(request);
       final file = files.lookup(request.url.path);
       if (file == null) return next(request);
+      final headers = Headers.build((h) {
+        h['cache-control'] = [file.cacheControl];
+        h['etag'] = [file.etag];
+        h['content-security-policy'] = [policy];
+        h['x-content-type-options'] = ['nosniff'];
+        h['referrer-policy'] = ['same-origin'];
+      });
+      if (_matches(request.headers['if-none-match'], file.etag)) {
+        return Response.notModified(headers: headers);
+      }
       return Response.ok(
         body: Body.fromData(file.bytes, mimeType: file.mimeType),
-        headers: Headers.build((h) {
-          h['cache-control'] = [file.cacheControl];
-          h['content-security-policy'] = [policy];
-          h['x-content-type-options'] = ['nosniff'];
-          h['referrer-policy'] = ['same-origin'];
-        }),
+        headers: headers,
       );
     };
+
+/// Whether the `If-None-Match` values [values] name [etag] or `*`
+/// (RFC 9110 section 13.1.2). A weak `W/` value of the same tag matches
+/// too: the comparison for `If-None-Match` is the weak one.
+bool _matches(Iterable<String>? values, String etag) {
+  if (values == null) return false;
+  for (final value in values) {
+    for (final part in value.split(',')) {
+      final tag = part.trim();
+      if (tag == '*' || tag == etag || tag == 'W/$etag') return true;
+    }
+  }
+  return false;
+}

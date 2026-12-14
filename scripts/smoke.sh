@@ -84,7 +84,7 @@ refused "$code" && ok=yes || ok=no
 check "$ok" "list with an unknown atode_ token is refused ($code)"
 
 # The web app on the same origin, with exactly its CSP (M10-AC17, M10-AC4).
-web_csp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+web_csp="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 web=$(curl --silent --show-error --max-time 10 --output "$work/page" \
   --dump-header "$work/page-headers" --write-out '%{http_code}' "$url/" || true)
 csp=$(tr -d '\r' <"$work/page-headers" | sed -n 's/^[Cc]ontent-[Ss]ecurity-[Pp]olicy: //p')
@@ -93,6 +93,16 @@ if [ "$web" = 200 ] && [ "$csp" = "$web_csp" ] &&
   check yes "the web app answers with its CSP ($web)"
 else
   check no "the web app answered $web without its page or its CSP"
+fi
+
+# The web app serves Inter from its own origin (GH65-AC4).
+font=$(curl --silent --show-error --max-time 10 --output /dev/null \
+  --dump-header "$work/font-headers" --write-out '%{http_code}' "$url/fonts/Inter-Regular.ttf" || true)
+font_type=$(tr -d '\r' <"$work/font-headers" 2>/dev/null | sed -n 's/^[Cc]ontent-[Tt]ype: //p')
+if [ "$font" = 200 ] && [ "$font_type" = font/ttf ]; then
+  check yes "the web app serves Inter as font/ttf ($font)"
+else
+  check no "the web app font answered $font with the type \"$font_type\""
 fi
 
 # Sign-in redirects to GitHub, or answers 503 until the owner writes

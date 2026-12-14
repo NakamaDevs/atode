@@ -61,6 +61,22 @@ void main() {
       expect(typeOf(files.lookup('/icons/icon.png')!), 'image/png');
     });
 
+    test('GH65-AC4 a font has the type font/ttf', () {
+      write('index.html', '');
+      write('fonts/Inter-Regular.ttf', 'x');
+      final files = WebFiles.load(dir.path)!;
+      expect(typeOf(files.lookup('/fonts/Inter-Regular.ttf')!), 'font/ttf');
+    });
+
+    test('GH65-AC5 each file has a strong ETag from its SHA-256', () {
+      write('index.html', 'a');
+      final files = WebFiles.load(dir.path)!;
+      expect(
+        files.lookup('/')!.etag,
+        '"ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"',
+      );
+    });
+
     test('a path that is not a file at start is not found', () {
       write('index.html', '');
       final outside = File('${dir.parent.path}/atode-outside.txt')

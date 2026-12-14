@@ -1,0 +1,314 @@
+/*
+ * The Atode theme for the web pages (GH-65): the web app, the admin site,
+ * the pages of the Chrome extension, and the sign-in pages of the server.
+ *
+ * It is the theme of the Flutter apps (#60) as shadcn/ui CSS: zinc with
+ * the cyan accent, radius 5.8px, Inter, and the luma style of shad. The
+ * colors come from the NakamaDevs fork of shad at commit
+ * f122003f3a4a4056f5cda2141f2eafbeb932c5b0. The dark colors follow the
+ * system setting. scripts/test_web_theme.py checks the values.
+ *
+ * Each page links this file first, then a layout sheet of its own that
+ * uses only these variables. The fonts are next to this file in fonts/,
+ * so no page loads a file from another host.
+ */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/Inter-Regular.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("fonts/Inter-Medium.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("fonts/Inter-SemiBold.ttf") format("truetype");
+}
+
+:root {
+  color-scheme: light dark;
+  --background: #ffffff;
+  --foreground: #09090b;
+  --card: #ffffff;
+  --card-foreground: #09090b;
+  --primary: #007595;
+  --primary-foreground: #ecfeff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #71717b;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --destructive: #e7000b;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #9f9fa9;
+  --selection: rgb(24 24 27 / 20%);
+  --radius: 5.8px;
+
+  /* The radius scale of shad, from --radius. */
+  --radius-sm: calc(var(--radius) * 0.75);
+  --radius-lg: calc(var(--radius) * 1.25);
+  --radius-xl: calc(var(--radius) * 1.75);
+  --radius-2xl: calc(var(--radius) * 2);
+  --radius-3xl: calc(var(--radius) * 3);
+  --radius-4xl: calc(var(--radius) * 4);
+
+  /* The luma style of shad. */
+  --card-border: rgb(9 9 11 / 5%);
+  --field: color-mix(in srgb, var(--input) 50%, transparent);
+  --control: color-mix(in srgb, var(--input) 90%, transparent);
+  --focus-ring: color-mix(in srgb, var(--ring) 30%, transparent);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #09090b;
+    --foreground: #fafafa;
+    --card: #18181b;
+    --card-foreground: #fafafa;
+    --primary: #005f78;
+    --primary-foreground: #ecfeff;
+    --secondary: #27272a;
+    --secondary-foreground: #fafafa;
+    --muted: #27272a;
+    --muted-foreground: #9f9fa9;
+    --accent: #27272a;
+    --accent-foreground: #fafafa;
+    --destructive: #ff6467;
+    --border: rgb(255 255 255 / 10%);
+    --input: rgb(255 255 255 / 15%);
+    --ring: #71717b;
+    --selection: rgb(228 228 231 / 20%);
+    --card-border: rgb(255 255 255 / 10%);
+  }
+}
+
+/* --- Base ---------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--background);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--selection);
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--primary);
+}
+
+code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  background: var(--muted);
+  border-radius: var(--radius-sm);
+  padding: 0.15em 0.4em;
+}
+
+/* --- Button -------------------------------------------------------------- */
+
+/* The outline button of shadcn/ui is the default. `.primary` is the filled
+ * button. The luma style makes both pills. */
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-4xl);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+button:hover,
+.button:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+button.primary,
+.button.primary {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+button.primary:hover,
+.button.primary:hover {
+  background: color-mix(in srgb, var(--primary) 90%, transparent);
+  color: var(--primary-foreground);
+}
+
+button:disabled,
+.button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+  pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  button:not(.primary),
+  .button:not(.primary) {
+    background: transparent;
+    border-color: var(--input);
+  }
+
+  button:not(.primary):hover,
+  .button:not(.primary):hover {
+    background: color-mix(in srgb, var(--input) 30%, transparent);
+  }
+}
+
+/* --- Field --------------------------------------------------------------- */
+
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.875rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-4xl);
+  background: var(--field);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+textarea {
+  border-radius: var(--radius-2xl);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted-foreground);
+}
+
+button:focus-visible,
+.button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* --- Card and alert ------------------------------------------------------ */
+
+.card {
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-4xl);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: var(--shadow-md);
+  padding: 1.5rem;
+}
+
+/* `.notice` is the alert of shadcn/ui. */
+.notice {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--card);
+  color: var(--card-foreground);
+  padding: 0.75rem 1rem;
+}
+
+.help,
+.hint,
+.note {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+/* --- Table --------------------------------------------------------------- */
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+th,
+td {
+  height: 2.75rem;
+  padding: 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+
+tbody tr:hover {
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
+}

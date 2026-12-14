@@ -8,6 +8,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The admin site has the shadcn/ui look of the Flutter apps (#65): zinc with
+  the cyan accent, radius 5.8 px, Inter, and the luma style, in light and
+  dark. The dark theme follows the system setting. The behavior does not
+  change.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

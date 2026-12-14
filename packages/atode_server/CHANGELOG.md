@@ -10,6 +10,16 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The CSP of the web app, the admin site, and the sign-in pages allows
+  `font-src 'self'`, so the pages can use the bundled Inter (#65). The rest of
+  the policy does not change, and `connect-src` stays `'self'`.
+- Each file of the web app and the admin site has a strong `ETag`, and a
+  request with the same `If-None-Match` gets `304` with no body (#65).
+- The sign-in pages use the shared theme, `/atode.css` (#65).
+- The web app and the admin site in the image have the new look (#65).
+
 ## [0.10.1] - 2026-12-14
 
 ### Security

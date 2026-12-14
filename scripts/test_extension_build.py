@@ -54,6 +54,11 @@ def make_build(root: Path, manifest: dict | None = None, page: str = PAGE) -> Pa
     (build / "icons").mkdir()
     for size in SIZES:
         (build / "icons" / f"atode-{size}.png").write_bytes(png(size, size))
+    # GH-65: the shared stylesheet and Inter.
+    (build / "atode.css").write_text(":root {}")
+    (build / "fonts").mkdir()
+    for name in eb.THEME_FONTS:
+        (build / "fonts" / name).write_bytes(name.encode())
     return build
 
 
@@ -179,7 +184,12 @@ class WriteZipTest(unittest.TestCase):
             self.assertEqual(
                 names,
                 [
+                    "atode.css",
                     "background.dart.js",
+                    "fonts/Inter-Medium.ttf",
+                    "fonts/Inter-Regular.ttf",
+                    "fonts/Inter-SemiBold.ttf",
+                    "fonts/OFL.txt",
                     "icons/a.png",
                     "icons/atode-128.png",
                     "icons/atode-16.png",
@@ -327,3 +337,46 @@ class DevBuildTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ThemeTest(unittest.TestCase):
+    """GH65-AC7: the extension pages use the shared stylesheet and Inter."""
+
+    def test_GH65_AC7_copy_theme_copies_the_stylesheet_and_three_fonts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, build = Path(tmp) / "root", Path(tmp) / "build"
+            theme = root / "packages" / "atode_web_theme"
+            fonts = root / "packages" / "atode_theme" / "fonts"
+            theme.mkdir(parents=True)
+            fonts.mkdir(parents=True)
+            build.mkdir()
+            (theme / "atode.css").write_text(":root {}")
+            for name in [*eb.THEME_FONTS, "Inter-Bold.ttf"]:
+                (fonts / name).write_bytes(name.encode())
+            eb.copy_theme(build, root)
+            self.assertEqual((build / "atode.css").read_text(), ":root {}")
+            self.assertEqual(sorted(p.name for p in (build / "fonts").iterdir()), sorted(eb.THEME_FONTS))
+            for name in eb.THEME_FONTS:
+                self.assertEqual((build / "fonts" / name).read_bytes(), (fonts / name).read_bytes())
+
+    def test_GH65_AC7_the_real_theme_files_are_there(self) -> None:
+        self.assertTrue((ROOT / "packages" / "atode_web_theme" / "atode.css").is_file())
+        for name in eb.THEME_FONTS:
+            self.assertTrue((ROOT / "packages" / "atode_theme" / "fonts" / name).is_file(), name)
+
+    def test_GH65_AC7_a_build_without_the_theme_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            build = make_build(Path(tmp))
+            (build / "fonts" / "Inter-Regular.ttf").unlink()
+            (build / "atode.css").unlink()
+            errors = eb.check_build(build, "0.1.0")
+        self.assertTrue(any("atode.css" in e for e in errors), errors)
+        self.assertTrue(any("Inter-Regular.ttf" in e for e in errors), errors)
+
+    def test_GH65_AC7_the_permissions_stay_those_of_0_9_0(self) -> None:
+        self.assertEqual(eb.PERMISSIONS, {"storage", "alarms", "contextMenus", "activeTab", "identity"})
+        manifest = json.loads((APP / "web" / "manifest.json").read_text())
+        self.assertEqual(sorted(manifest["permissions"]), sorted(eb.PERMISSIONS))
+        self.assertNotIn("host_permissions", manifest)
+        self.assertNotIn("content_security_policy", manifest)
+        self.assertNotIn("web_accessible_resources", manifest)

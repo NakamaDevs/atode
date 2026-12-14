@@ -8,6 +8,13 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The popup and the options page have the shadcn/ui look of the Flutter apps
+  (#65): zinc with the cyan accent, radius 5.8 px, Inter, and the luma style.
+  They now follow the dark setting of the system too. Inter is in the
+  extension, so the zip is about 1 MB larger. The permissions do not change.
+
 ## [0.9.0] - 2026-12-12
 
 ### Added

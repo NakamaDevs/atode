@@ -1,0 +1,29 @@
+import 'package:atode_server/src/handoff/sign_in_pages.dart';
+import 'package:atode_server/src/web/web_files.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('GH65-AC6 a sign-in page links the theme before its own style', () {
+    final page = signInPage(
+      client: 'Chrome extension',
+      label: 'Chrome on macOS',
+      target: 'extension x',
+    );
+    final theme = page.indexOf('<link rel="stylesheet" href="/atode.css">');
+    final own = page.indexOf('<link rel="stylesheet" href="/oauth/page.css">');
+    expect(theme, isNonNegative);
+    expect(own, greaterThan(theme));
+    expect(errorPage('Gone', 'Try again.'), contains('href="/atode.css"'));
+  });
+
+  test('GH65-AC6 the page style uses the theme variables', () {
+    expect(signInStyle, contains('var(--primary)'));
+    expect(signInStyle, isNot(contains('#1a5fb4')));
+  });
+
+  test('GH65-AC4 the policy of the pages allows our own fonts only', () {
+    expect(webContentSecurityPolicy, contains("font-src 'self';"));
+    expect(webContentSecurityPolicy, contains("connect-src 'self';"));
+    expect(webContentSecurityPolicy, contains("default-src 'none';"));
+  });
+}
