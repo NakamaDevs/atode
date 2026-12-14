@@ -94,6 +94,18 @@ void main() {
       },
     );
 
+    test('GH69-AC14: delete refuses a live link and keeps it', () async {
+      await commands.handle({
+        'type': 'save',
+        'tab': {'id': 4, 'url': url, 'title': 'A'},
+      });
+      expect(
+        await commands.handle({'type': 'delete', 'normalizedUrl': url}),
+        {'error': 'Archive the link first.'},
+      );
+      expect(await store.find(url), isNotNull);
+    });
+
     test('M3-AC10: a change to a missing link replies with an error', () async {
       for (final type in ['markRead', 'markUnread', 'archive', 'delete']) {
         final reply = await commands.handle({
@@ -140,8 +152,15 @@ void main() {
         final first = await stored();
         await worker.handle({'type': 'markRead', 'normalizedUrl': url});
         expect(changed.single, (first, first.markRead(later), later));
+        // A live link is not deleted, and nothing is reported (GH69-AC14).
         await worker.handle({'type': 'delete', 'normalizedUrl': url});
-        expect(deleted.single, (first.markRead(later), later));
+        expect(deleted, isEmpty);
+        await worker.handle({'type': 'archive', 'normalizedUrl': url});
+        await worker.handle({'type': 'delete', 'normalizedUrl': url});
+        expect(deleted.single, (
+          first.markRead(later).archive(later),
+          later,
+        ));
         // A failed delete reports nothing.
         await worker.handle({'type': 'delete', 'normalizedUrl': url});
         expect(deleted, hasLength(1));

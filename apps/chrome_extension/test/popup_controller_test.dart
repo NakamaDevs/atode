@@ -141,14 +141,12 @@ void main() {
       expect(controller.state.rows.map((r) => r.normalizedUrl), [
         b.normalizedUrl,
       ]);
-      await controller.delete(b);
       await controller.open(a);
 
       expect(backend.sent, [
         {'type': 'markRead', 'normalizedUrl': a.normalizedUrl},
         {'type': 'markUnread', 'normalizedUrl': b.normalizedUrl},
         {'type': 'archive', 'normalizedUrl': a.normalizedUrl},
-        {'type': 'delete', 'normalizedUrl': b.normalizedUrl},
       ]);
       expect(backend.opened, [a.url]);
     });
