@@ -72,7 +72,8 @@ class DockerfileTest(unittest.TestCase):
         self.assertIn("dart build cli --target bin/main.dart", script)
         self.assertIn("dart pub get --enforce-lockfile", script)
         self.assertRegex(script, r"dart_image=dart@sha256:[0-9a-f]{64}\n")
-        self.assertNotIn("dart compile exe", script)
+        commands = [line for line in script.splitlines() if not line.lstrip().startswith("#")]
+        self.assertNotIn("dart compile exe", "\n".join(commands))
         self.assertIn("docker build --platform linux/amd64 --file deploy/Dockerfile", script)
 
     def test_M7_AC1_copies_the_binary_config_migrations_and_protocol(self) -> None:
