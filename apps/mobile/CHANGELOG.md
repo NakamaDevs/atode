@@ -12,8 +12,11 @@ lines under the new version. See `docs/releasing.md`.
   change.
 - The local copy keeps `customAttributes` of each link from the server
   (#41). The app does not show or change them yet.
-- The shared client package knows the new archive calls of the web app
-  (#69). The mobile app does not use them.
+- The main list shows the links that are not archived (#69). The
+  "Archived links" button opens the archive screen. Delete one link, or
+  select some or all and delete them in one action. The app asks first and
+  says how many links go. A delete cannot be undone. The other devices
+  drop the links at their next sync.
 
 ## [0.5.0] - 2026-12-14
 

@@ -70,8 +70,46 @@ final class MobileController extends ChangeNotifier {
   final SettingsCredentialStore _credentials;
   final CheckServer _check;
 
-  /// The saved links, newest first.
+  /// The saved links, newest first, archived ones included.
   List<Link> links = const [];
+
+  /// The links that are not archived, for the main list (GH69-AC11).
+  List<Link> get liveLinks => [
+    for (final link in links)
+      if (!link.isArchived) link,
+  ];
+
+  /// The archived links, for the archive screen (GH69-AC11).
+  List<Link> get archivedLinks => [
+    for (final link in links)
+      if (link.isArchived) link,
+  ];
+
+  /// The normalized URLs of the checked archived links (GH69-AC12).
+  Set<String> checked = {};
+
+  /// Checks the archived [link], or clears its check box.
+  void toggleChecked(Link link) {
+    if (!checked.remove(link.normalizedUrl)) checked.add(link.normalizedUrl);
+    notifyListeners();
+  }
+
+  /// Checks every archived link, or none when all are checked.
+  void checkAll() {
+    final all = {for (final link in archivedLinks) link.normalizedUrl};
+    checked = checked.containsAll(all) && all.isNotEmpty ? {} : all;
+    notifyListeners();
+  }
+
+  /// Deletes the archived links of [keys] with one write, and starts the
+  /// sync that pushes the tombstones (GH69-AC12). The caller asks first.
+  Future<void> deleteArchived(Iterable<String> keys) async {
+    await _syncer.deleteArchived(keys);
+    links = await _store.list(includeArchived: true);
+    final left = {for (final link in links) link.normalizedUrl};
+    checked = checked.intersection(left);
+    notifyListeners();
+  }
 
   /// The result of the last share, or null before the first one.
   String? status;

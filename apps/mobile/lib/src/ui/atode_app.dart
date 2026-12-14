@@ -8,6 +8,7 @@ import 'package:shad/shad.dart';
 import '../mobile_controller.dart';
 import '../pigeon/share_api.g.dart';
 import '../share_inbox.dart';
+import 'archive_screen.dart';
 import 'parts.dart';
 import 'sync_screen.dart';
 
@@ -108,7 +109,7 @@ class _AtodeMobileAppState extends State<AtodeMobileApp>
   );
 }
 
-/// The saved links, newest first, with the status line and the sync line
+/// The saved links that are not archived, newest first, with the status line and the sync line
 /// at the bottom. Pull down to sync (GH20-AC4).
 class LinksScreen extends StatelessWidget {
   const LinksScreen({super.key, required this.controller});
@@ -123,11 +124,21 @@ class LinksScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
-    final links = controller.links;
+    final links = controller.liveLinks;
     final lines = [?controller.status, ?controller.syncLine];
     return AppScreen(
       title: 'Atode',
       actions: [
+        IconAction(
+          buttonKey: const ValueKey('open-archive'),
+          label: 'Archived links',
+          icon: const Icon(LucideIcons.archive),
+          onPressed: () => Navigator.of(context).push(
+            ShadPageRoute<void>(
+              builder: (_) => ArchiveScreen(controller: controller),
+            ),
+          ),
+        ),
         IconAction(
           buttonKey: const ValueKey('open-sync'),
           label: 'Sync settings',
