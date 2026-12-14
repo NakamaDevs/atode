@@ -432,16 +432,21 @@ Proof: manual by the owner, with screenshots.
 | Variable | Value for production | Who gives it |
 |---|---|---|
 | `ATODE_IOS_APP_IDS` | `SZP43QR59Q.com.nakamadevs.atode` | Given (owner, 2026-12-14) |
-| `ATODE_ANDROID_APPS` | `com.nakamadevs.atode=<SHA-256 of each signing certificate>` | Owner: the upload key, and the Play app signing key when #21 enrolls it |
-| `ATODE_PASSKEY_ORIGINS` | the `android:apk-key-hash:` of each certificate, and the iOS origin if GH22-AC1 shows one that is not the web origin | Agent, from GH22-AC1 and the fingerprints |
+| `ATODE_ANDROID_APPS` | `com.nakamadevs.atode=46:36:AB:C9:01:A8:76:AE:91:5D:93:28:A8:C2:1F:8A:88:79:72:5C:7A:B2:53:F5:64:A7:7B:2E:01:83:B8:4A` (the upload key). #21 adds the Play app signing key, with a comma | Upload key: given (owner, 2026-12-14). Play app signing key: Play shows it after the first release of #21 |
+| `ATODE_PASSKEY_ORIGINS` | `android:apk-key-hash:` and the unpadded base64url of the 32 bytes of each SHA-256 in `ATODE_ANDROID_APPS` (the upload key now, the Play app signing key after #21), and the iOS origin if GH22-AC1 shows one that is not the web origin | Agent, from GH22-AC1 and the fingerprints |
 
 None of these values is a secret. They go in `deploy/compose.yaml`.
+
+The upload key is a PKCS12 keystore, alias `upload`, RSA 4096, subject
+`CN=Atode, O=NakamaDevs`, valid until 2056-12-06. The owner keeps the
+keystore and its password in 1Password. The repository holds only the
+fingerprint.
 
 ## What needs the owner
 
 | Item | Needed by | Why an agent cannot do it |
 |---|---|---|
-| A stable Android signing key: an upload keystore in 1Password, and later the Play app signing fingerprint | GH22-AC1, AC4, AC16, AC18 | The debug key of each runner changes, and the origin and the App Link depend on the key. 1Password items are the owner's |
+| The Play app signing fingerprint (the upload keystore is done, 2026-12-14) | GH22-AC1, AC4, AC16, AC18 | The debug key of each runner changes, and the origin and the App Link depend on the key. 1Password items are the owner's |
 | An iPhone and an Android phone, each with a screen lock and a password manager | GH22-AC1, AC18 | Real authenticators. Simulators and emulators do not prove the origin |
 
 ## Risks
