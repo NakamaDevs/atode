@@ -611,18 +611,18 @@ packages:
     dependency: transitive
     description:
       name: serverpod_client
-      sha256: "8388185c0eefe2c356c271427d37427cf2b366b3c095da79b7d8be9940cb10bd"
+      sha256: a68459c844cb2e6b46c33c2980fbab1ab000fe0df14c870467e45981c918a18d
       url: "https://pub.dev"
     source: hosted
-    version: "3.4.13"
+    version: "4.2.0"
   serverpod_serialization:
     dependency: transitive
     description:
       name: serverpod_serialization
-      sha256: "807afab39b758f7b21a870af87abfaa24ebdf49aa5d1d9d122b0f3e51157873e"
+      sha256: de812e8dae9824056e4cc8d7bd2906022546776c47eeb32d15b19570423201c5
       url: "https://pub.dev"
     source: hosted
-    version: "3.4.13"
+    version: "4.2.0"
   shad:
     dependency: "direct main"
     description:
