@@ -15,7 +15,7 @@ dependencies:
   # root pubspec.lock, where serverpod_client brings it.
   http: 1.6.0
   # 3.4.14 (2026-12-05) is inside the 7-day supply-chain quarantine.
-  serverpod_client: 3.4.13
+  serverpod_client: 4.2.0
 
 dev_dependencies:
   lints: 6.1.0
