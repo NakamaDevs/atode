@@ -75,11 +75,18 @@ to `build/evidence/`, with the token blurred. A deployed run skips it.
 
 `mise run e2e:deployed` runs the same checks against the deployed server
 (`https://atode.nakamadevs.com`, #31; ssh to the VM `atode-hdd.exe.xyz`).
-It reads the token over ssh and sets
-`ATODE_E2E_SERVER_URL`, `ATODE_E2E_TOKEN`, and `ATODE_E2E_SSH_HOST`. The
-harness then stops and starts the deployed `server` service for the offline
-check, so the API is down for a few seconds. At the end it deletes the links
-the run saved, under `http://127.0.0.1:<page port>/`. The output goes to
+It runs in a test account, never in the account of a person (GH-61): an app
+that syncs with the account of the run gets its links. The script makes the
+account `atode-e2e-deployed` with one client and a random token, with `psql`
+over ssh, and sets `ATODE_E2E_SERVER_URL`, `ATODE_E2E_TOKEN`, and
+`ATODE_E2E_SSH_HOST`. The account has no GitHub user, so nobody can sign in
+to it. The harness refuses a token of any other account before a scenario
+saves a link. It then stops and starts the deployed `server` service for the
+offline check, so the API is down for a few seconds. At the end it deletes
+the links the run saved, under `http://127.0.0.1:<page port>/`, and fails
+when another account has a link under that root. The script then deletes the
+test account, also after a failure. Do not run two deployed runs at the same
+time: the account id is fixed. The output goes to
 `build/evidence/e2e-deployed-output.txt`, with the token redacted. The run
 still needs the local Chrome and Docker, like `mise run e2e`. See
 [the deployment guide](../docs/deployment.md).

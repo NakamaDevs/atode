@@ -1,47 +1,133 @@
 #!/bin/sh
-# Run the M5 E2E against the deployed server (M7-AC11).
+# Run the M5 E2E against the deployed server (M7-AC11) in a test account
+# (GH-61).
 #
-# Reads the API token over ssh into ATODE_E2E_TOKEN, an environment variable
-# of the E2E run only, and runs scripts/e2e.sh with ATODE_E2E_SERVER_URL set.
-# The harness stops and starts the server service over ssh for the offline
-# check, and deletes the links the run saved. The output goes to
-# <evidence>/e2e-deployed-output.txt. Last, it fails when any evidence file
-# holds the token (M7-AC10). The token is never printed.
+# The run saves links, so it never uses the token of a person: the apps of
+# that person would sync the links. The script:
+#
+# 1. makes a random token on this Mac, and inserts the test account
+#    (`atode-e2e-deployed`, no GitHub user, so nobody can sign in to it), one
+#    client, and the SHA-256 hash of the token, with psql over ssh;
+# 2. runs scripts/e2e.sh with ATODE_E2E_SERVER_URL set and the token in
+#    ATODE_E2E_TOKEN, an environment variable of the E2E run only. The
+#    harness refuses a token of another account, stops and starts the server
+#    service over ssh for the offline check, and deletes the links the run
+#    saved;
+# 3. fails when any evidence file holds the token (M7-AC10);
+# 4. deletes the links of the test account, the account, its client, and its
+#    token, also after a failure or a signal.
+#
+# The token lives in a mode-600 file in a temporary directory, and only its
+# hash goes to the VM. It is never printed. The output goes to
+# <evidence>/e2e-deployed-output.txt.
 #
 # scripts/atode-hosts.sh sets the public URL and the ssh host.
-# ATODE_EVIDENCE_DIR (default
-# build/evidence), and ATODE_E2E_SCRIPT (default scripts/e2e.sh) exist for
-# the tests.
+# ATODE_EVIDENCE_DIR (default build/evidence), and ATODE_E2E_SCRIPT (default
+# scripts/e2e.sh) exist for the tests.
 # shellcheck source=/dev/null # scripts/atode-hosts.sh, read from this directory
 . "$(dirname "$0")/atode-hosts.sh"
 set -eu
+umask 077
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
 host=$ATODE_DEPLOY_HOST
 evidence=${ATODE_EVIDENCE_DIR:-build/evidence}
 e2e=${ATODE_E2E_SCRIPT:-scripts/e2e.sh}
+# The same ids as e2eAccountId in e2e/lib/atode_server_harness.dart.
+account=00000000-0000-4000-8000-000000006101
+client=00000000-0000-4000-8000-000000006102
 mkdir -p "$evidence"
 out=$evidence/e2e-deployed-output.txt
+work=$(mktemp -d)
 
-token=$(ssh "$host" cat atode/shared/api-token)
+say() {
+  printf '%s\n' "$*" | tee -a "$out"
+}
+
+psql_on_vm() { # runs the SQL on stdin in the production database
+  ssh "$host" "cd atode/current && docker compose exec -T postgres psql --username atode --dbname atode --quiet --set ON_ERROR_STOP=1"
+}
+
+# The ids are fixed, so a run also removes what an earlier, broken run left.
+# For the same reason, do not run two deployed E2E runs at the same time. It
+# succeeds only when the database then has no test account and none of its
+# links.
+# shellcheck disable=SC2329 # cleanup calls it, and the EXIT trap calls cleanup
+remove_account() {
+  left=$(psql_on_vm <<SQL
+DELETE FROM link WHERE "accountId" = '$account';
+DELETE FROM account WHERE id = '$account';
+\\pset tuples_only on
+\\pset format unaligned
+SELECT (SELECT count(*) FROM account WHERE id = '$account')
+  + (SELECT count(*) FROM link WHERE "accountId" = '$account');
+SQL
+  ) || return 1
+  [ "$(printf '%s' "$left" | tr -d '[:space:]')" = 0 ]
+}
+
+seeded=no
+# shellcheck disable=SC2329 # the EXIT trap below calls it
+cleanup() {
+  status=$?
+  trap '' HUP INT TERM
+  if [ "$seeded" = yes ]; then
+    if remove_account; then
+      say "INFO the test account, its client, its token, and its links are deleted"
+    else
+      say "WARN could not delete the test account; delete account $account and its links by hand"
+      status=1
+    fi
+  fi
+  rm -rf "$work"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+token="atode_$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' | cut -c1-43)"
 case $token in
-  ????????????????????????????????*) ;;
-  *) echo "e2e-deployed.sh: could not read the API token from $host." >&2; exit 1 ;;
+  atode_???????????????????????????????????????????) ;;
+  *) echo "e2e-deployed.sh: could not make a token." >&2; exit 1 ;;
 esac
+hash=$(printf '%s' "$token" | shasum -a 256 | cut -d' ' -f1)
+# For the leak check: grep reads the token from this file, so the token is
+# never an argument of a process.
+printf '%s\n' "$token" >"$work/token"
+
+seeded=yes
+if psql_on_vm >/dev/null <<SQL
+BEGIN;
+DELETE FROM link WHERE "accountId" = '$account';
+DELETE FROM account WHERE id = '$account';
+INSERT INTO account (id, "githubLogin", "createdAt")
+  VALUES ('$account', 'atode-e2e-deployed', now());
+INSERT INTO client (id, "accountId", label, "createdAt")
+  VALUES ('$client', '$account', 'GH-61 deployed E2E', now());
+INSERT INTO api_token ("tokenHash", "clientId", "createdAt")
+  VALUES ('$hash', '$client', now());
+COMMIT;
+SQL
+then
+  :
+else
+  : >"$out"
+  say "FAIL could not make the test account on $host"
+  exit 1
+fi
 
 set +e
 ATODE_E2E_TOKEN=$token ATODE_E2E_SERVER_URL="$ATODE_PUBLIC_URL/" \
   ATODE_E2E_SSH_HOST=$host ATODE_E2E_OUTPUT=$out "$e2e"
 status=$?
 set -e
-
-leaks=$(grep -rlF -- "$token" "$evidence" 2>/dev/null || true)
 unset token
+
+leaks=$(grep -rlF -f "$work/token" -- "$evidence" 2>/dev/null || true)
 if [ -z "$leaks" ]; then
-  line="PASS no evidence file holds the token"
+  say "PASS no evidence file holds the token"
 else
-  line="FAIL an evidence file holds the token: $(printf '%s\n' "$leaks" | sed 's|.*/||' | tr '\n' ' ' | sed 's/ $//')"
+  say "FAIL an evidence file holds the token: $(printf '%s\n' "$leaks" | sed 's|.*/||' | tr '\n' ' ' | sed 's/ $//')"
   status=1
 fi
-printf '%s\n' "$line" | tee -a "$out"
 exit "$status"

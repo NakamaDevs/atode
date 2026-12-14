@@ -264,7 +264,14 @@ void main() {
         'ATODE_E2E_SERVER_URL': 'https://127.0.0.1:1/',
         'ATODE_E2E_TOKEN': 'd' * 64,
       },
-      runCommand: postgres.run,
+      // The one command of a deployed setUp asks for the account of the
+      // token (GH61-AC4).
+      runCommand: (executable, arguments) async {
+        if (executable == 'ssh') {
+          return ProcessResult(0, 0, '$e2eAccountId\n', '');
+        }
+        return postgres.run(executable, arguments);
+      },
       processAlive: (pid) async => fail('A deployed run checks no process.'),
     );
     postgres.names.add('atode_e2e_111_0123abcd');

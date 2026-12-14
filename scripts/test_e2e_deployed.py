@@ -1,11 +1,14 @@
-"""Tests for scripts/e2e-deployed.sh (M7-AC10, M7-AC11). Run with `mise run scripts:test`.
+"""Tests for scripts/e2e-deployed.sh (M7-AC10, M7-AC11, GH-61). Run with
+`mise run scripts:test`.
 
-The script runs with a fake `ssh` that hands out a token, and a fake E2E
-script (ATODE_E2E_SCRIPT) that records what it got.
+The script runs with a fake `ssh` that records the SQL it gets and keeps the
+token hash of the test account, and a fake E2E script (ATODE_E2E_SCRIPT)
+that records what it got.
 """
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import tempfile
@@ -14,21 +17,42 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKEN = "e" * 64
+ACCOUNT = "00000000-0000-4000-8000-000000006101"
 
-FAKE_SSH = """#!/bin/sh
-echo "ssh $*" >>"$FAKE_LOG"
-echo "$FAKE_TOKEN"
+FAKE_SSH = r"""#!/usr/bin/env python3
+import os, re, sys
+sql = sys.stdin.read()
+state = os.environ["FAKE_STATE"]
+with open(os.environ["FAKE_LOG"], "a") as log:
+    log.write("ssh " + " ".join(sys.argv[1:]) + "\n" + sql + "\n--\n")
+seed = "INSERT INTO account" in sql
+if os.environ.get("FAKE_SSH_FAIL") == ("seed" if seed else "cleanup"):
+    sys.exit(1)
+if seed:
+    hash_ = re.search(r"VALUES \('([0-9a-f]{64})'", sql).group(1)
+    open(os.path.join(state, "hash"), "w").write(hash_)
+elif "DELETE FROM account" in sql:
+    try:
+        os.remove(os.path.join(state, "hash"))
+    except FileNotFoundError:
+        pass
+    # The count of rows that are left, as psql prints it.
+    print(os.environ.get("FAKE_LEFT", "0"))
 """
 
 FAKE_E2E = """#!/bin/sh
+hash=$(printf '%s' "$ATODE_E2E_TOKEN" | shasum -a 256 | cut -d' ' -f1)
 {
   echo "args: $*"
   echo "url: $ATODE_E2E_SERVER_URL"
-  [ "$ATODE_E2E_TOKEN" = "$FAKE_TOKEN" ] && echo "token: right" || echo "token: wrong"
+  echo "host: $ATODE_E2E_SSH_HOST"
+  [ "$hash" = "$(cat "$FAKE_STATE/hash" 2>/dev/null)" ] && echo "token: right" || echo "token: wrong"
   echo "output: $ATODE_E2E_OUTPUT"
 } >>"$FAKE_LOG"
+printf '%s' "$ATODE_E2E_TOKEN" >"$FAKE_STATE/token"
 echo "E2E ran" >"$ATODE_E2E_OUTPUT"
 [ -n "${FAKE_LEAK:-}" ] && echo "leak $ATODE_E2E_TOKEN" >>"$ATODE_E2E_OUTPUT"
+[ -n "${FAKE_E2E_KILL:-}" ] && kill -TERM "$PPID" && sleep 5
 exit "${FAKE_E2E_STATUS:-0}"
 """
 
@@ -67,6 +91,7 @@ class E2EDeployedTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, True)
         (self.tmp / "bin").mkdir()
+        (self.tmp / "state").mkdir()
         for name, body in (("ssh", FAKE_SSH), ("fake-e2e.sh", FAKE_E2E)):
             (self.tmp / "bin" / name).write_text(body, encoding="utf-8")
             (self.tmp / "bin" / name).chmod(0o755)
@@ -81,40 +106,110 @@ class E2EDeployedTest(unittest.TestCase):
             env={
                 "PATH": f"{self.tmp / 'bin'}:/usr/bin:/bin",
                 "HOME": str(self.tmp),
+                "TMPDIR": str(self.tmp),
                 "ATODE_EVIDENCE_DIR": str(self.evidence),
                 "ATODE_E2E_SCRIPT": str(self.tmp / "bin" / "fake-e2e.sh"),
-                "FAKE_TOKEN": TOKEN,
+                "FAKE_STATE": str(self.tmp / "state"),
                 "FAKE_LOG": str(self.log),
                 **env,
             },
+            stdin=subprocess.DEVNULL,
             capture_output=True, text=True, check=False, timeout=60,
         )
+
+    def token(self) -> str:
+        """The token that the E2E run got."""
+        return (self.tmp / "state" / "token").read_text()
 
     def test_M7_AC11_runs_the_e2e_against_the_deployed_server(self) -> None:
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = self.log.read_text()
         self.assertIn("url: https://atode.nakamadevs.com/", calls)
+        self.assertIn("host: atode-hdd.exe.xyz", calls)
         self.assertIn("token: right", calls)
         self.assertIn(f"output: {self.evidence}/e2e-deployed-output.txt", calls)
-        self.assertIn("ssh atode-hdd.exe.xyz cat atode/shared/api-token", calls)
 
     def test_M7_AC11_fails_when_the_e2e_fails(self) -> None:
         result = self.run_script(FAKE_E2E_STATUS="1")
         self.assertNotEqual(result.returncode, 0)
 
+    def test_GH61_AC1_makes_the_test_account_before_the_run(self) -> None:
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        calls = self.log.read_text()
+        seed = calls.split("\n--\n")[0]
+        self.assertIn("BEGIN;", seed)
+        self.assertIn("COMMIT;", seed)
+        self.assertIn(f"DELETE FROM link WHERE \"accountId\" = '{ACCOUNT}';", seed)
+        self.assertIn(f"DELETE FROM account WHERE id = '{ACCOUNT}';", seed)
+        self.assertIn(f"VALUES ('{ACCOUNT}', 'atode-e2e-deployed', now())", seed)
+        self.assertIn("INSERT INTO client", seed)
+        self.assertIn("INSERT INTO api_token", seed)
+        self.assertLess(calls.index("INSERT INTO account"), calls.index("args:"))
+        self.assertRegex(self.token(), r"^atode_[A-Za-z0-9_-]{43}$")
+
+    def test_GH61_AC1_each_run_has_a_new_token(self) -> None:
+        self.run_script()
+        first = self.token()
+        self.run_script()
+        self.assertNotEqual(first, self.token())
+
+    def test_GH61_AC2_never_reads_the_token_of_the_owner(self) -> None:
+        self.run_script()
+        self.assertNotIn("api-token", self.log.read_text())
+        script = (ROOT / "scripts" / "e2e-deployed.sh").read_text(encoding="utf-8")
+        self.assertNotIn("shared/api-token", script)
+
+    def test_GH61_AC2_every_write_names_the_test_account(self) -> None:
+        self.run_script()
+        for line in self.log.read_text().splitlines():
+            if re.match(r"\s*(DELETE|UPDATE)\b", line):
+                self.assertIn(ACCOUNT, line)
+
+    def test_GH61_AC3_removes_the_test_account_after_the_run(self) -> None:
+        for env in ({}, {"FAKE_E2E_STATUS": "1"}, {"FAKE_E2E_KILL": "1"}):
+            with self.subTest(env=env):
+                self.log.write_text("")
+                result = self.run_script(**env)
+                calls = self.log.read_text()
+                cleanup = calls[calls.index("args:"):]
+                self.assertIn(f"DELETE FROM link WHERE \"accountId\" = '{ACCOUNT}';", cleanup)
+                self.assertIn(f"DELETE FROM account WHERE id = '{ACCOUNT}';", cleanup)
+                self.assertFalse((self.tmp / "state" / "hash").exists())
+                self.assertEqual(result.returncode == 0, not env)
+                self.assertIn("INFO the test account", result.stdout)
+
+    def test_GH61_AC3_fails_when_rows_of_the_test_account_are_left(self) -> None:
+        for env in ({"FAKE_LEFT": "2"}, {"FAKE_SSH_FAIL": "cleanup"}):
+            with self.subTest(env=env):
+                result = self.run_script(**env)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"WARN could not delete the test account; delete account {ACCOUNT}", result.stdout)
+
+    def test_GH61_AC1_stops_when_the_test_account_is_not_made(self) -> None:
+        result = self.run_script(FAKE_SSH_FAIL="seed")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FAIL could not make the test account", result.stdout)
+        self.assertNotIn("args:", self.log.read_text())
+
     def test_M7_AC10_passes_the_token_only_in_the_environment(self) -> None:
         result = self.run_script()
-        self.assertNotIn(TOKEN, result.stdout + result.stderr)
-        self.assertNotIn(TOKEN, self.log.read_text())
+        token = self.token()
+        self.assertNotIn(token, result.stdout + result.stderr)
+        self.assertNotIn(token, self.log.read_text())
         output = (self.evidence / "e2e-deployed-output.txt").read_text()
         self.assertIn("PASS no evidence file holds the token", output)
+        # The script leaves no file with the token behind.
+        left = [p for p in self.tmp.rglob("*") if p.is_file() and p.parent.name != "state"
+                and token in p.read_text(errors="ignore")]
+        self.assertEqual(left, [])
 
     def test_M7_AC10_fails_when_the_output_holds_the_token(self) -> None:
         result = self.run_script(FAKE_LEAK="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("FAIL an evidence file holds the token: e2e-deployed-output.txt", result.stdout)
-        self.assertNotIn(TOKEN, result.stdout + result.stderr)
+        self.assertNotIn(self.token(), result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:atode_client/atode_client.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 /// A deployed Atode server that the M5 E2E runs against (M7-AC11).
@@ -60,11 +61,19 @@ final class DeployedServer {
   }
 }
 
-/// The SQL that deletes the links one E2E run saved under [prefix], the
-/// root URL of its local page server, such as `http://127.0.0.1:53123/`.
-/// Throws [ArgumentError] for any other prefix, so a cleanup can never
-/// delete other links.
-String deleteLinksUnder(String prefix) {
+/// The account of the deployed E2E (GH-61). `scripts/e2e-deployed.sh`
+/// makes it before a run and deletes it after. It has no GitHub user and no
+/// passkey, so no person signs in to it and no app of a person syncs with
+/// it.
+const e2eAccountId = '00000000-0000-4000-8000-000000006101';
+
+/// The hash of [token] as the server stores it: the hex SHA-256.
+String tokenHash(String token) => '${sha256.convert(utf8.encode(token))}';
+
+/// Checks that [prefix] is the root URL of the local page server of one E2E
+/// run, such as `http://127.0.0.1:53123/`. Throws [ArgumentError] for any
+/// other text, so the SQL of a cleanup can never match other links.
+void _checkPageRoot(String prefix) {
   if (!RegExp(r'^http://127\.0\.0\.1:[0-9]{1,5}/$').hasMatch(prefix)) {
     throw ArgumentError.value(
       prefix,
@@ -72,7 +81,34 @@ String deleteLinksUnder(String prefix) {
       'is not an E2E page server root',
     );
   }
-  return "DELETE FROM link WHERE url LIKE '$prefix%'";
+}
+
+/// The SQL that deletes the links one E2E run saved under [prefix], the
+/// root URL of its local page server, such as `http://127.0.0.1:53123/`.
+/// It names the test account, so it can match no row of another account
+/// (GH61-AC5). Throws [ArgumentError] for any other prefix.
+String deleteLinksUnder(String prefix) {
+  _checkPageRoot(prefix);
+  return 'DELETE FROM link '
+      "WHERE \"accountId\" = '$e2eAccountId' AND url LIKE '$prefix%'";
+}
+
+/// The SQL that counts the links under [prefix] in every account
+/// (GH61-AC6). Throws [ArgumentError] for a prefix that is not a page
+/// server root.
+String countLinksUnder(String prefix) {
+  _checkPageRoot(prefix);
+  return "SELECT count(*) FROM link WHERE url LIKE '$prefix%'";
+}
+
+/// The SQL that gives the account of the token with [hash] (GH61-AC4).
+String accountOfTokenHash(String hash) {
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)) {
+    throw ArgumentError('The hash of a token is 64 hexadecimal characters.');
+  }
+  return 'SELECT c."accountId" FROM api_token t '
+      'JOIN client c ON c.id = t."clientId" '
+      "WHERE t.\"tokenHash\" = '$hash'";
 }
 
 /// Runs a command, like [Process.run]. Tests pass a fake.
@@ -209,7 +245,7 @@ final class AtodeServerHarness {
   /// Drops the databases that dead runs left, creates [database], and picks
   /// a free port. Does nothing for a deployed server.
   Future<void> setUp() async {
-    if (deployed != null) return;
+    if (deployed != null) return _checkTestAccount();
     if (_database != null) throw StateError('setUp already ran.');
     final listing = await _docker([
       'psql',
@@ -241,6 +277,7 @@ final class AtodeServerHarness {
   /// Starts the server and returns when `list` answers with the token.
   Future<void> start() async {
     if (deployed != null) {
+      await _checkTestAccount();
       if (_deployedStopped) {
         await _ssh('docker compose start server');
         _deployedStopped = false;
@@ -326,14 +363,23 @@ final class AtodeServerHarness {
     if (deployed != null) {
       // Delete first: psql runs in the Postgres container, so the cleanup
       // works even when the server does not start again.
-      if (savedUnder != null) {
-        final sql = deleteLinksUnder(savedUnder);
-        await _ssh(
-          'docker compose exec -T postgres psql --username atode '
-          '--dbname atode --quiet --command "$sql"',
-        );
+      try {
+        if (savedUnder != null) {
+          await _psql(deleteLinksUnder(savedUnder));
+          // The run saved with the token of the test account only. A link
+          // of the run in another account is a fault (GH61-AC6).
+          final left = (await _psql(countLinksUnder(savedUnder))).trim();
+          if (left != '0') {
+            throw StateError(
+              'The deployed E2E left $left links under $savedUnder in an '
+              'account that is not the test account. Find them with: '
+              '${countLinksUnder(savedUnder)}',
+            );
+          }
+        }
+      } finally {
+        if (_deployedStopped) await start();
       }
-      if (_deployedStopped) await start();
       return;
     }
     await stop();
@@ -343,13 +389,52 @@ final class AtodeServerHarness {
     await _docker(['dropdb', '--if-exists', '--force', database]);
   }
 
-  /// Runs [command] in the active release directory on the deployed VM.
-  Future<void> _ssh(String command) async {
+  bool _accountChecked = false;
+
+  /// Refuses a deployed run whose token is not the token of the test
+  /// account [e2eAccountId] (GH61-AC4). A run with the token of a person
+  /// would save its links in the account of that person, and the apps of
+  /// that person would sync them. Asks the database one time.
+  Future<void> _checkTestAccount() async {
+    if (_accountChecked) return;
+    final account = (await _psql(
+      accountOfTokenHash(tokenHash(deployed!.token)),
+    )).trim();
+    if (account != e2eAccountId) {
+      throw StateError(
+        'ATODE_E2E_TOKEN is not the token of the E2E test account '
+        '$e2eAccountId. The deployed E2E saves links, so it never runs '
+        'with the token of another account. Run it with '
+        '`mise run e2e:deployed`, which makes the test account.',
+      );
+    }
+    _accountChecked = true;
+  }
+
+  /// Runs the SQL [sql] in the production database and returns the output
+  /// of `psql`, one line a row. [sql] is a constant text of this file with
+  /// checked values: it has no character that the remote shell reads
+  /// inside double quotes, other than `"`.
+  Future<String> _psql(String sql) {
+    if (RegExp(r'[$`\\\n]').hasMatch(sql)) {
+      throw ArgumentError('The SQL has a character that a shell reads.');
+    }
+    return _ssh(
+      'docker compose exec -T postgres psql --username atode --dbname atode '
+      '--quiet --tuples-only --no-align --set ON_ERROR_STOP=1 '
+      '--command "${sql.replaceAll('"', r'\"')}"',
+    );
+  }
+
+  /// Runs [command] in the active release directory on the deployed VM,
+  /// and returns its output.
+  Future<String> _ssh(String command) async {
     final host = deployed!.sshHost;
     final result = await _run('ssh', [host, 'cd atode/current && $command']);
     if (result.exitCode != 0) {
       throw StateError('ssh $host "$command" failed:\n${result.stderr}');
     }
+    return '${result.stdout}';
   }
 
   /// A client with the right token. Close it after use.

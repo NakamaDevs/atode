@@ -192,8 +192,12 @@ mise run e2e:link-quota:deployed  # build/evidence/link-quota-deployed-output.tx
   behind the exe.dev login (GH13-AC3).
 - `mise run e2e:deployed` runs the M5 E2E against the deployed server. For the
   offline check, it stops and starts the `server` service, so the API is down
-  for a few seconds. It deletes the links it saved
-  (`http://127.0.0.1:<port>/...`) after. It still needs the local Chrome and
+  for a few seconds. It runs in the test account `atode-e2e-deployed`
+  (`00000000-0000-4000-8000-000000006101`), which the script makes before the
+  run and deletes after it, with its client, its token, and its links
+  (GH-61). It does not read `shared/api-token`. If the script says that it
+  could not delete the test account, delete the links of that account id and
+  then the account with `psql`. It still needs the local Chrome and
   Docker, like `mise run e2e`, because it builds the extension and starts the
   local Postgres container.
 - `mise run e2e:rate-limit:deployed` checks the M9 limits from the VM
@@ -282,8 +286,8 @@ that user can still sign in, and the account and its tokens stay. To stop a
 user's API access now, revoke the user's clients on the
 [admin site](#admin-site).
 
-Do not rotate or revoke the "Migrated client" without care. The install check,
-`mise run smoke`, and `mise run e2e:deployed` all use the token in
+Do not rotate or revoke the "Migrated client" without care. The install check
+and `mise run smoke` use the token in
 `shared/api-token`. After a rotation, write the new token to that file. The
 next install then writes it to `server.env` and `smoke-header`. After a
 revoke, these checks fail until `shared/api-token` holds the token of a client
