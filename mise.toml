@@ -162,8 +162,12 @@ run = "scripts/mobile-build-ios.sh"
 description = "Archive the iOS app and upload it to TestFlight for internal testing, then wait for App Store Connect; needs ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID and ATODE_IOS_TEAM; the testflight job of the release workflow runs it (#21)"
 run = "scripts/mobile-testflight.sh"
 
+[tasks."mobile:test:ios"]
+description = "GH21-AC8: run the Swift tests of the iOS host (apps/mobile/ios/RunnerTests) in the Runner app on the iOS simulator, headless; writes build/evidence/mobile-ios-swift-tests-output.txt (#21; local only, needs Xcode)"
+run = "scripts/mobile-ios-test.sh"
+
 [tasks."mobile:e2e:ios"]
-description = "GH19-AC1 to AC7 on the iOS simulator, headless: the Pigeon integration test, a Maestro share from Safari, and the inbox on start and resume; writes build/evidence/mobile-ios-e2e-output.txt and screenshots (#19; local only, needs Xcode)"
+description = "GH19-AC1 to AC7 and GH21-AC9 to AC11 on the iOS simulator, headless: the Pigeon integration test, a Maestro share from Safari, the inbox on start and resume, one save for each page, and the links after a new start; writes build/evidence/mobile-ios-e2e-output.txt and screenshots (#19, #21; local only, needs Xcode)"
 run = "mise --cd apps/mobile install --quiet http:maestro && python scripts/mobile_ios_e2e.py"
 
 [tasks."mobile:e2e:sync"]

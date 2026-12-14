@@ -1,4 +1,5 @@
-"""Mobile app E2E on the iOS simulator (#19, GH19-AC1 to AC7).
+"""Mobile app E2E on the iOS simulator (#19, GH19-AC1 to AC7; #21,
+GH21-AC9 to AC11).
 
 Builds the simulator zip (mise run mobile:package:ios), and checks:
 
@@ -11,6 +12,12 @@ Builds the simulator zip (mise run mobile:package:ios), and checks:
    it, and moves a bad file to rejected/.
 5. GH19-AC5: a second share while the app is in the background is saved
    on resume, in the same process.
+6. GH21-AC9: a new install starts and shows the empty list (this check
+   runs before the first share).
+7. GH21-AC11: each page is in the store and in the list one time, also
+   after a second share of the same page.
+8. GH21-AC10: the links stay, with no change, after the app stops and
+   starts again.
 
 The simulator boots headless (`xcrun simctl boot`, no Simulator window)
 when it is not booted, and shuts down at the end when this script booted
@@ -126,6 +133,16 @@ def find_device() -> tuple[str, str]:
 
 def group_folder(device: str) -> Path:
     return Path(simctl("get_app_container", device, BUNDLE, GROUP).strip())
+
+
+def store_links(device: str) -> dict[str, dict]:
+    """The links in the app's store, by URL. The store is in the app's
+    data container, outside the App Group (GH-19 spec, decision 7)."""
+    data = Path(simctl("get_app_container", device, BUNDLE, "data").strip())
+    store = data / "Library" / "Application Support" / "atode" / "atode.links.v1.json"
+    if not store.is_file():
+        return {}
+    return json.loads(store.read_text())
 
 
 def inbox_files(inbox: Path) -> list[Path]:
@@ -277,6 +294,14 @@ def main() -> int:
         check(group.is_dir(), f"simctl lists the {GROUP} container")
         inbox = group / "inbox"
 
+        log("GH21-AC9: a new install starts and shows the empty list")
+        simctl("launch", device, BUNDLE)
+        maestro(device, "ios_app_empty.yaml")
+        check(True, 'the app shows "No saved links yet."')
+        check(store_links(device) == {}, "the store has no link")
+        screenshot(device, "ios-0-first-start")
+        simctl("terminate", device, BUNDLE, check_exit=False)
+
         log("GH19-AC2: share a page from Safari")
         share_from_safari(device, base + first[0], first[1], "ios-1-share-sheet")
         files = wait_for("one inbox file", lambda: inbox_files(inbox), timeout=20)
@@ -298,6 +323,8 @@ def main() -> int:
         wait_for("an empty inbox", lambda: not inbox_files(inbox), timeout=15)
         check(True, "the inbox file is gone")
         check((inbox / "rejected" / bad.name).is_file(), "the bad file is in rejected/")
+        maestro(device, "ios_app_one_row.yaml", PAGE_TITLE=first[1])
+        check(list(store_links(device)) == [base + first[0]], "the store has the page one time, and no other link")
         screenshot(device, "ios-3-app-saved")
 
         log("GH19-AC5: a share while the app is in the background is saved on resume")
@@ -312,6 +339,41 @@ def main() -> int:
         wait_for("an empty inbox", lambda: not inbox_files(inbox), timeout=15)
         check(True, "the second inbox file is gone")
         screenshot(device, "ios-5-app-resumed")
+
+        log("GH21-AC11: a second share of the same page saves nothing more")
+        before = store_links(device)
+        both = sorted([base + first[0], base + second[0]])
+        check(sorted(before) == both, "the store has the two pages, each one time")
+        share_from_safari(device, base + first[0], first[1], "ios-6-same-page-share-sheet")
+        wait_for("the inbox file of the same page", lambda: inbox_files(inbox), timeout=20)
+        check(len(inbox_files(inbox)) == 1, "the extension wrote one inbox file for the same page")
+        again = simctl("launch", device, BUNDLE).strip().rsplit(" ", 1)[-1]
+        check(again == pid, f"the app resumed in the same process ({pid})")
+        maestro(device, "ios_app_shows.yaml", STATUS="Already saved", PAGE_TITLE=first[1])
+        check(True, 'the app shows "Already saved"')
+        wait_for("an empty inbox", lambda: not inbox_files(inbox), timeout=15)
+        check(True, "the inbox file of the same page is gone")
+        maestro(device, "ios_app_one_row.yaml", PAGE_TITLE=first[1])
+        maestro(device, "ios_app_one_row.yaml", PAGE_TITLE=second[1])
+        check(True, "the list has one row for each page")
+        check(store_links(device) == before, "the store did not change")
+        screenshot(device, "ios-7-already-saved")
+
+        log("GH21-AC10: the links stay after the app stops and starts again")
+        simctl("terminate", device, BUNDLE)
+        wait_for(
+            "the app to stop",
+            lambda: BUNDLE not in simctl("spawn", device, "launchctl", "list"),
+            timeout=15,
+        )
+        reopened = simctl("launch", device, BUNDLE).strip().rsplit(" ", 1)[-1]
+        check(reopened != pid, f"the app started in a new process ({reopened}, not {pid})")
+        maestro(device, "ios_app_one_row.yaml", PAGE_TITLE=first[1])
+        maestro(device, "ios_app_one_row.yaml", PAGE_TITLE=second[1])
+        check(True, "the list has one row for each page after the new start")
+        check(store_links(device) == before, "the store is the same as before the stop")
+        check(not inbox_files(inbox), "the inbox is empty")
+        screenshot(device, "ios-8-app-reopened")
 
         log("PASS: all iOS checks passed.")
         return 0

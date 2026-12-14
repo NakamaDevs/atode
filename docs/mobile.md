@@ -101,7 +101,8 @@ in `apps/mobile/mise.toml`. The root `mise run verify` does not need it.
 | `mise run mobile:package` | Build `build/mobile/atode-mobile-<version>.apk` and `SHA256SUMS` |
 | `mise run mobile:e2e` | The emulator E2E: cold and warm shares, and a share from Chrome with no network |
 | `mise run mobile:package:ios` | Build `build/mobile/atode-mobile-<version>-ios-simulator.zip` (needs Xcode) |
-| `mise run mobile:e2e:ios` | The simulator E2E: the Pigeon integration test, a share from Safari with Maestro, and the inbox on start and on resume |
+| `mise run mobile:test:ios` | The Swift tests of the iOS host (`ios/RunnerTests`), in the Runner app on the simulator |
+| `mise run mobile:e2e:ios` | The simulator E2E: the Pigeon integration test, a new install, a share from Safari with Maestro, the inbox on start and on resume, one save for each page, and the links after a new start |
 | `mise run mobile:e2e:sync android` or `ios` | The sync E2E with a local server: a wrong token, the run token, a shared link to the server, a link from another client after a pull, and Disconnect |
 
 `mobile:e2e` needs the Android SDK, Android CLI, and the AVD
@@ -119,6 +120,12 @@ and shuts it down at the end. It writes
 `build/evidence/mobile-ios/`. The flow taps the Atode item of the share
 sheet by its position, so another device can need
 `ATODE_IOS_APP_ROW_Y`.
+
+`mobile:test:ios` needs the same simulator. It writes the app's target to
+`ios/Flutter/Generated.xcconfig` again, because an integration test leaves
+its own target there. Then `xcodebuild test` runs the `RunnerTests` target.
+It writes `build/evidence/mobile-ios-swift-tests-output.txt`. The Share
+Extension has no Swift test: only `mobile:e2e:ios` runs it.
 
 `mobile:e2e:sync` needs Docker (OrbStack on macOS) and the device of the
 other two tasks. It starts a local server with a new database and a random

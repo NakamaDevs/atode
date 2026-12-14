@@ -1,0 +1,7 @@
+# A new install starts and shows the empty list (GH21-AC9).
+appId: com.nakamadevs.atode
+---
+- extendedWaitUntil:
+    visible: No saved links yet.
+    timeout: 30000
+- assertVisible: Share a link to Atode from another app.

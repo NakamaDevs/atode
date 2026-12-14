@@ -1,0 +1,10 @@
+# The app lists a saved page in one row only (GH21-AC10, GH21-AC11): the
+# first match is visible, and there is no second match.
+appId: com.nakamadevs.atode
+---
+- extendedWaitUntil:
+    visible: '${PAGE_TITLE}[\s\S]*'
+    timeout: 30000
+- assertNotVisible:
+    text: '${PAGE_TITLE}[\s\S]*'
+    index: 1

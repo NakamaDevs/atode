@@ -120,3 +120,65 @@ Scenario: GH21-AC7 Sign the API token correctly
 ```
 
 Proof: `scripts/test_testflight.py`, with a key that the test makes.
+
+## Simulator gates before an upload (added 2026-12-14)
+
+The owner asked for these gates before the first TestFlight build. They
+run on the iOS simulator with synthetic pages on `127.0.0.1`. They use no
+account, no token, and no server.
+
+8. **Swift tests of the iOS host.** `apps/mobile/ios/RunnerTests` had only
+   the template of Xcode, with no test. It now tests `AtodeHost`, the
+   Swift side of the Pigeon calls. `mise run mobile:test:ios` runs it in
+   the Runner app on the simulator. The Share Extension has no Swift test:
+   its code is one view controller (GH19-AC8), and only the E2E runs it.
+9. **The E2E checks the store, not only the screen.** The store is the
+   file `atode.links.v1.json` in the app's data container. It has one
+   entry for each URL. The E2E reads it with `simctl get_app_container`.
+10. **Maestro taps the share sheet at a point.** This is decision 9 of the
+    GH-19 spec, and it does not change. The inbox file proves that the tap
+    hit the Atode item. No native UI test drives the share sheet.
+
+```gherkin
+Scenario: GH21-AC8 Test the iOS host in Swift
+  Given the Runner app on the iOS simulator
+  When mise run mobile:test:ios runs the RunnerTests target
+  Then the data folder is the Application Support folder of the app
+  And the inbox folder is the inbox folder of the App Group
+  And the data folder is outside the App Group container
+  And takePendingShare returns nil
+```
+
+Proof: `mise run mobile:test:ios` output.
+
+```gherkin
+Scenario: GH21-AC9 Start a new install
+  Given a new install of the simulator build
+  When the app starts
+  Then the app shows "No saved links yet."
+  And the store has no link
+```
+
+Proof: `mise run mobile:e2e:ios`, with a screenshot.
+
+```gherkin
+Scenario: GH21-AC10 Keep the links after a new start
+  Given the app saved two pages from Safari
+  When the app stops and starts again in a new process
+  Then the list has one row for each page
+  And the store is the same as before the stop
+  And the inbox is empty
+```
+
+Proof: `mise run mobile:e2e:ios`, with a screenshot.
+
+```gherkin
+Scenario: GH21-AC11 Save a page one time
+  Given the app saved a page from Safari
+  When Maestro shares the same page to Atode again
+  Then the app shows "Already saved"
+  And the list has one row for the page
+  And the store did not change
+```
+
+Proof: `mise run mobile:e2e:ios`, with a screenshot.
