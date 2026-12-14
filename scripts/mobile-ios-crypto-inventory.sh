@@ -25,8 +25,13 @@ echo "ITSAppUsesNonExemptEncryption: $(plist ITSAppUsesNonExemptEncryption)"
 echo "Signature: $(codesign -dv "$app" 2>&1 | head -1 | sed 's/^.*: //')"
 
 imports='from (CryptoKit|Security|LocalAuthentication|Network|CFNetwork)\)|_CC_|_CCCrypt|_CCHmac|_SSL[A-Z]|_nw_|NSURLSession'
-for binary in Runner Frameworks/App.framework/App Frameworks/Flutter.framework/Flutter \
-  Frameworks/objective_c.framework/objective_c PlugIns/ShareExtension.appex/ShareExtension; do
+# Each framework of the app, so a new one cannot stay out of the list.
+binaries=Runner
+for framework in "$app"/Frameworks/*.framework; do
+  name=$(basename "$framework" .framework)
+  binaries="$binaries Frameworks/$name.framework/$name"
+done
+for binary in $binaries PlugIns/ShareExtension.appex/ShareExtension; do
   path=$app/$binary
   [ -f "$path" ] || continue
   echo
@@ -63,6 +68,8 @@ echo
 echo "== Dart code in the app snapshot (strings)"
 for mark in 'package:serverpod_client/src/serverpod_client_io.dart' _SecureFilterImpl \
   'package:crypto/src/sha256.dart' 'package:flutter_secure_storage' \
-  pointycastle 'package:encrypt' 'package:cryptography' cupertino_http; do
+  pointycastle 'package:encrypt' 'package:cryptography' \
+  'package:cupertino_http/src/cupertino_client.dart' \
+  'package:atode_client/src/transport_client.dart'; do
   echo "$mark: $(strings -a "$snapshot" | grep -c -F "$mark" || true)"
 done

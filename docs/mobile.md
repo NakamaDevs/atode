@@ -75,6 +75,11 @@ Plain `http` works only for a server on this phone (`localhost` or
 `127.0.0.1`). The E2E uses that with `adb reverse`. Other servers need
 `https`.
 
+On iOS the calls to the server go through `URLSession`, so the TLS is the
+TLS of iOS. On Android they go through `dart:io`. One function selects the
+HTTP client, `openTransport` in `apps/mobile/lib/src/transport.dart`. See
+`docs/mobile-export-compliance.md` for the reason.
+
 ## Look, font, and licenses
 
 The app draws its screens with [shad](https://github.com/serverpod/shad)

@@ -1,6 +1,8 @@
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_local/atode_local.dart';
 
+import 'transport.dart';
+
 /// What one check of the Atode server found (M5-AC2, GH20-AC3).
 enum ServerCheck {
   /// `list` answered with the token.
@@ -29,11 +31,15 @@ typedef CheckServer = Future<ServerCheck> Function(SyncSettings settings);
 
 /// Opens a client for [settings]. [DeviceAuth] trades the pasted token for
 /// a device session and refreshes it, with [credentials] (GH54-AC38).
+///
+/// Each call goes through the HTTP client of [openTransport]: `URLSession`
+/// on iOS (GH21-AC16).
 Client openClient(SyncSettings settings, CredentialStore credentials) =>
-    Client(settings.serverUrl)
+    openAtodeClient(settings.serverUrl, transport: openTransport)
       ..authKeyProvider = DeviceAuth(
         store: credentials,
-        open: () => openDeviceCalls(settings.serverUrl),
+        open: () =>
+            openDeviceCalls(settings.serverUrl, transport: openTransport),
       );
 
 /// Checks the server with one `list` call of one link.

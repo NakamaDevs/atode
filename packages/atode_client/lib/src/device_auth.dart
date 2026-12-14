@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:serverpod_client/serverpod_client.dart';
 
 import 'protocol/protocol.dart';
+import 'transport_client.dart';
 
 /// What a device keeps to stay signed in (GH-54).
 ///
@@ -164,11 +165,19 @@ typedef DeviceCalls = ({
 
 /// Opens [DeviceCalls] on the server at [serverUrl]. The connection sends
 /// no `Authorization` header: the token is in the body of the call.
+///
+/// With [transport], each call goes through the HTTP client that it makes
+/// (GH21-AC13).
 DeviceCalls openDeviceCalls(
   String serverUrl, {
   Duration connectionTimeout = const Duration(seconds: 30),
+  OpenTransport? transport,
 }) {
-  final client = Client(serverUrl, connectionTimeout: connectionTimeout);
+  final client = openAtodeClient(
+    serverUrl,
+    transport: transport,
+    connectionTimeout: connectionTimeout,
+  );
   return (
     start: client.device.start,
     refresh: client.device.refresh,

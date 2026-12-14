@@ -18,3 +18,4 @@ export 'src/link_mapping.dart';
 export 'src/protocol/client.dart';
 export 'src/protocol/protocol.dart';
 export 'src/serverpod_sync_backend.dart';
+export 'src/transport_client.dart';

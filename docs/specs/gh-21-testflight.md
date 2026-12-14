@@ -182,3 +182,95 @@ Scenario: GH21-AC11 Save a page one time
 ```
 
 Proof: `mise run mobile:e2e:ios`, with a screenshot.
+
+## Encryption answer and the HTTP client (2026-12-14)
+
+The encryption record is `docs/mobile-export-compliance.md`. It showed
+that the HTTPS calls of the app used BoringSSL inside `Flutter.framework`,
+not the TLS of iOS. The owner then decided three things, on 2026-12-14:
+
+1. `ITSAppUsesNonExemptEncryption` is `NO` "for now".
+2. The app will not be on the App Store in France.
+3. The HTTPS calls move to `URLSession` with `package:cupertino_http`.
+   The code keeps one way to make a call on all platforms. A group of
+   platforms can have its own HTTP client.
+
+How the app does it:
+
+- **One class makes each call.** `TransportClient` in `atode_client` is the
+  generated `Client` with one change: each endpoint call goes through a
+  `package:http` client. The request and the errors stay the same as in
+  `serverpod_client`.
+- **One function selects the HTTP client.** iOS and macOS get
+  `CupertinoClient` (`URLSession`) with an ephemeral session, so no
+  response and no cookie goes to the disk. Each other platform gets
+  `IOClient` (`dart:io`). Android stays on `dart:io` until #67 decides
+  differently.
+- **This is a bridge.** `serverpod_client` 3.4.13 has no parameter for an
+  HTTP client. Serverpod 4 has `httpClientOverride` on the generated
+  client. The upgrade (#63) replaces `TransportClient` with that
+  parameter.
+
+App Transport Security now applies to the calls on iOS. `http://` works
+only for a local address (`NSAllowsLocalNetworking` in `Info.plist`). The
+app had that rule for the server URL before, so a user sees no change.
+BoringSSL stays in `Flutter.framework`, because each Flutter app has it.
+The calls of the app do not use it.
+
+```gherkin
+Scenario: GH21-AC12 State the encryption answer in the app
+  Given the Info.plist of the iOS app
+  When a tool reads ITSAppUsesNonExemptEncryption
+  Then the value is false
+```
+
+Proof: `scripts/test_mobile_ios_plist.py`.
+
+```gherkin
+Scenario: GH21-AC13 Send the same request as the Serverpod client
+  Given a local HTTP server that records each request
+  When the generated client and the transport client make the same call
+  Then the two requests have the same method, path, and body
+  And they have the same Content-Type and Authorization headers
+```
+
+```gherkin
+Scenario: GH21-AC14 Keep the errors of the Serverpod client
+  Given a transport client
+  When the server answers 401
+  Then the call asks the key provider for one refresh and tries one more time
+  And a second 401 gives ServerpodClientUnauthorized
+  And a call that cannot connect gives a ServerpodClientException with the status -1
+```
+
+```gherkin
+Scenario: GH21-AC15 Close the HTTP client with the Serverpod client
+  Given a transport client
+  When the app closes it
+  Then the HTTP client of the transport client is closed
+```
+
+Proof of AC13 to AC15: `packages/atode_client/test/transport_client_test.dart`.
+
+```gherkin
+Scenario: GH21-AC16 Select the HTTP client by platform
+  Given the mobile app
+  When it opens a connection to the server on iOS or macOS
+  Then the HTTP client is the URLSession client
+  And on each other platform the HTTP client is the dart:io client
+  And no file of the app makes the generated client directly
+```
+
+Proof: `apps/mobile/test/transport_test.dart`.
+
+```gherkin
+Scenario: GH21-AC17 Use the TLS of iOS for the calls
+  Given the app on the iOS simulator and a local endpoint that records the ClientHello
+  When the app checks an https server on the sync screen
+  Then the ClientHello has the shape of Safari on the same simulator
+  And it does not have the shape of the Dart SDK
+```
+
+Proof: `scripts/tls_client_hello.py`, with the result in
+`evidence/mobile-ios-url-session-2026-12-14/`. The sync E2E
+(`mise run mobile:e2e:sync ios`) shows that the calls still work.

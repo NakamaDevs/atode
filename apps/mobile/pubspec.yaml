@@ -17,12 +17,19 @@ dependencies:
   atode_sync: any
   # The Atode shad themes and the Inter files (#60).
   atode_theme: any
+  # URLSession for the server calls on iOS and macOS, so the calls use the
+  # TLS of the operating system (#21, docs/mobile-export-compliance.md).
+  # 3.2.0 is from 2026-11-30. 3.3.0 (2026-12-10) is inside the quarantine.
+  cupertino_http: 3.2.0
   flutter:
     sdk: flutter
   # The Keychain on iOS and Keystore-encrypted values on Android (V2-AC15,
   # GH-20 spec). 11.2.0 and its platform packages are from 2026-09-16 or
   # earlier.
   flutter_secure_storage: 11.2.0
+  # IOClient, the dart:io HTTP client of the other platforms (#21). The
+  # version of the override below.
+  http: 1.6.0
   # The UI widgets (#60): the NakamaDevs fork of serverpod/shad at the
   # commit of version 1.0.2 (2026-10-30), the same pin as in atode_theme.
   shad:

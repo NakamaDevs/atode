@@ -11,6 +11,9 @@ dependencies:
   atode_sync: any
   # SHA-256 for the PKCE challenge of the browser hand-off (#53).
   crypto: 3.0.8
+  # The HTTP client of TransportClient (#21). The same version as in the
+  # root pubspec.lock, where serverpod_client brings it.
+  http: 1.6.0
   # 3.4.14 (2026-12-05) is inside the 7-day supply-chain quarantine.
   serverpod_client: 3.4.13
 

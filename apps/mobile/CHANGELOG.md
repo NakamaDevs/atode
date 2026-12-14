@@ -11,6 +11,9 @@ lines under the new version. See `docs/releasing.md`.
 - The iOS app goes to TestFlight (#21). Each mobile release uploads a build
   for the internal testers of the "Owner" group. Install it from the
   TestFlight app. The Android APK is still a file on the release page.
+- On iOS the calls to your server use the network library of iOS
+  (`URLSession`), so the TLS is the TLS of iOS (#21). The functions of
+  the app are the same. Android does not change.
 
 ## [0.4.0] - 2026-12-14
 
