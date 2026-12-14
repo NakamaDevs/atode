@@ -1,0 +1,15 @@
+{
+  "format": "atode-backup",
+  "formatVersion": 1,
+  "createdAt": "2026-12-14T21:58:42.420879Z",
+  "device": "desktop-macos-gh71-evidence",
+  "appVersion": "0.3.0",
+  "linkCount": 25,
+  "files": [
+    {
+      "name": "links.json",
+      "bytes": 9505,
+      "sha256": "f4e41d8cf6456f1c53ce468614bbdf9b2147c9928e8c1248fb777712c1afce48"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+Atode GH71-AC10 evidence, 2026-12-14T21:58:42.414555Z
+place: ~/Library/Mobile Documents/com~apple~CloudDocs/Atode Backups
+enabled: true, interval: day, last good backup: null
+due: true
+last result: good, folder: atode-backup-20261214T215842Z-desktop-macos-gh71-evidence
+check of the manifest: passed
+links.json: 25 records, each equal to the stored record: true
+files:
+  links.json 9505 bytes
+  manifest.json 348 bytes
+manifest.json:
+{
+  "format": "atode-backup",
+  "formatVersion": 1,
+  "createdAt": "2026-12-14T21:58:42.420879Z",
+  "device": "desktop-macos-gh71-evidence",
+  "appVersion": "0.3.0",
+  "linkCount": 25,
+  "files": [
+    {
+      "name": "links.json",
+      "bytes": 9505,
+      "sha256": "f4e41d8cf6456f1c53ce468614bbdf9b2147c9928e8c1248fb777712c1afce48"
+    }
+  ]
+}
+
+Independent check after the run: shasum -a 256 of links.json in iCloud Drive:
+f4e41d8cf6456f1c53ce468614bbdf9b2147c9928e8c1248fb777712c1afce48 (the sha256 in manifest.json)

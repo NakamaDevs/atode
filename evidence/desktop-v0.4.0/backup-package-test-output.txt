@@ -1,0 +1,22 @@
+00:00 +0: [VM, Kernel] loading test/format_test.dart
+00:00 +0: [VM, Kernel] test/format_test.dart: the format GH71-AC1: links.json has each stored record, key by key
+00:00 +1: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +2: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +3: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +4: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +5: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +6: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +7: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a file that reads back wrong stops the rename
+00:00 +8: [VM, Kernel] test/folder_test.dart: the folder GH71-AC5: a failed backup keeps the older backups
+00:00 +9: [VM, Kernel] test/folder_test.dart: the folder GH71-AC5: no folder is a failure with a reason
+00:00 +10: [VM, Kernel] test/folder_test.dart: the folder GH71-AC6: keep the newest 7 backups of this device
+00:00 +11: [VM, Kernel] test/folder_test.dart: the folder GH71-AC6: a failed backup deletes no older backup
+00:00 +12: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a temporary folder that a stopped run left goes
+00:00 +13: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup with the same name is a failure
+00:02 +14: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC1: links.json has each stored record, key by key
+00:02 +15: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC1: links.json is sorted by the normalized URL
+00:02 +16: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC2: the manifest describes the backup
+00:02 +17: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC2: a device name becomes a safe part of the folder name
+00:02 +18: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC3: the check passes on a complete backup
+00:02 +19: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC3: the check names a changed or missing file
+00:03 +20: All tests passed!
