@@ -99,10 +99,9 @@ void main() {
         'type': 'save',
         'tab': {'id': 4, 'url': url, 'title': 'A'},
       });
-      expect(
-        await commands.handle({'type': 'delete', 'normalizedUrl': url}),
-        {'error': 'Archive the link first.'},
-      );
+      expect(await commands.handle({'type': 'delete', 'normalizedUrl': url}), {
+        'error': 'Archive the link first.',
+      });
       expect(await store.find(url), isNotNull);
     });
 
@@ -157,10 +156,7 @@ void main() {
         expect(deleted, isEmpty);
         await worker.handle({'type': 'archive', 'normalizedUrl': url});
         await worker.handle({'type': 'delete', 'normalizedUrl': url});
-        expect(deleted.single, (
-          first.markRead(later).archive(later),
-          later,
-        ));
+        expect(deleted.single, (first.markRead(later).archive(later), later));
         // A failed delete reports nothing.
         await worker.handle({'type': 'delete', 'normalizedUrl': url});
         expect(deleted, hasLength(1));

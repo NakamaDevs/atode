@@ -326,17 +326,16 @@ void main() {
   group('GH69-AC3 to AC5: the archive of the web session', () {
     final day = DateTime.utc(2026, 12, 1);
 
-    LinkData saved(String path, int days, {bool archived = false}) =>
-        LinkData(
-          url: 'https://example.com/$path',
-          normalizedUrl: 'https://example.com/$path',
-          title: path,
-          savedAt: day.add(Duration(days: days)),
-          tags: [],
-          favorite: false,
-          archivedAt: archived ? day.add(const Duration(days: 9)) : null,
-          source: 'chromeExtension',
-        );
+    LinkData saved(String path, int days, {bool archived = false}) => LinkData(
+      url: 'https://example.com/$path',
+      normalizedUrl: 'https://example.com/$path',
+      title: path,
+      savedAt: day.add(Duration(days: days)),
+      tags: [],
+      favorite: false,
+      archivedAt: archived ? day.add(const Duration(days: 9)) : null,
+      source: 'chromeExtension',
+    );
 
     String key(String path) => 'https://example.com/$path';
 
@@ -392,40 +391,47 @@ void main() {
       }
     });
 
-    test('deleteArchivedLinks makes tombstones of archived links only', () async {
-      final token = await seeded(322);
-      final before = await token.link.changes(null, 500);
-      final client = await browser(await signIn(322));
+    test(
+      'deleteArchivedLinks makes tombstones of archived links only',
+      () async {
+        final token = await seeded(322);
+        final before = await token.link.changes(null, 500);
+        final client = await browser(await signIn(322));
 
-      final deleted = await client.account.deleteArchivedLinks([
-        key('a1'),
-        key('a2'),
-        key('l1'),
-        key('d1'),
-        key('unknown'),
-      ]);
+        final deleted = await client.account.deleteArchivedLinks([
+          key('a1'),
+          key('a2'),
+          key('l1'),
+          key('d1'),
+          key('unknown'),
+        ]);
 
-      expect(deleted.toSet(), {key('a1'), key('a2')});
-      expect([
-        for (final l in await client.account.archivedLinks(0, 500)) l.title,
-      ], ['a3']);
-      final live = await token.link.list(null, 500);
-      expect({for (final l in live.links) l.title}, {'a3', 'l1', 'l2'});
-      final after = await token.link.changes(before.cursor, 500);
-      expect({
-        for (final s in after.states)
-          if (s.deletedAt != null) s.link.title,
-      }, {'a1', 'a2'});
-      expect(after.states, hasLength(2));
-      final rows = await db(
-        (session) => server.LinkRow.db.find(
-          session,
-          where: (t) => t.normalizedUrl.inSet({key('a1'), key('a2')}),
-        ),
-      );
-      expect(rows, hasLength(2));
-      expect(rows.every((r) => r.deletedAt != null), isTrue);
-    });
+        expect(deleted.toSet(), {key('a1'), key('a2')});
+        expect(
+          [for (final l in await client.account.archivedLinks(0, 500)) l.title],
+          ['a3'],
+        );
+        final live = await token.link.list(null, 500);
+        expect({for (final l in live.links) l.title}, {'a3', 'l1', 'l2'});
+        final after = await token.link.changes(before.cursor, 500);
+        expect(
+          {
+            for (final s in after.states)
+              if (s.deletedAt != null) s.link.title,
+          },
+          {'a1', 'a2'},
+        );
+        expect(after.states, hasLength(2));
+        final rows = await db(
+          (session) => server.LinkRow.db.find(
+            session,
+            where: (t) => t.normalizedUrl.inSet({key('a1'), key('a2')}),
+          ),
+        );
+        expect(rows, hasLength(2));
+        expect(rows.every((r) => r.deletedAt != null), isTrue);
+      },
+    );
 
     test('a request with no session or with 101 keys is refused', () async {
       await seeded(323);
