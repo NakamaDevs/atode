@@ -8,6 +8,9 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The Serverpod client is 4.2.0, from 3.4.13 (#63). The behavior does not
+  change.
+
 ## [0.2.0] - 2026-12-14
 
 - The app ID is now `com.nakamadevs.atode` on Android and iOS, the owner's
