@@ -6,6 +6,8 @@ It also holds the local MCP server, so an assistant on the same computer
 can search your links. The spec is
 [specs/gh-30-desktop-app.md](specs/gh-30-desktop-app.md).
 
+The app ID is `com.nakamadevs.atode.desktop` on macOS and Linux.
+
 Windows is not supported in v0.2. It is the milestone `Desktop app v2`.
 
 ## Install on macOS
@@ -22,6 +24,20 @@ Windows is not supported in v0.2. It is the milestone `Desktop app v2`.
    ```
 
 Check the download with `SHA256SUMS` of the release first.
+
+### Update from 0.2.0 or earlier
+
+Version 0.3.0 has the owner's app ID `com.nakamadevs.atode.desktop`
+(#59). Earlier versions used `dev.nakamadevs.atode.desktop`. Quit Atode,
+and replace the app with the new one. Your links and your sign-in stay:
+the sign-in is the login Keychain item with the service
+`dev.nakamadevs.atode` and the account `desktop`, and that does not
+change.
+
+The app has no Developer ID signature, so macOS can ask once for your
+login password, so that Atode can read that item. Enter it and choose
+**Always Allow**. If you choose **Deny**, or the app shows the sign-in
+screen, sign in once. There is no old item to remove.
 
 ## Install on Linux
 

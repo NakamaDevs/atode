@@ -120,7 +120,7 @@ def desktop_entry() -> bytes:
         f"Icon={PACKAGE}\n"
         "Terminal=false\n"
         "Categories=Network;Utility;\n"
-        "StartupWMClass=atode-desktop\n"
+        "StartupWMClass=com.nakamadevs.atode.desktop\n"
     ).encode()
 
 

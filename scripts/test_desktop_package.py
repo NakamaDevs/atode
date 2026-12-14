@@ -133,6 +133,13 @@ class LinuxPackageTest(unittest.TestCase):
             self.assertIn("./opt/atode-desktop/atode-desktop", names)
             self.assertIn("./opt/atode-desktop/bin/atode", names)
             self.assertIn("./opt/atode-desktop/lib/libapp.so", names)
+            # GH59-AC2: GTK takes the window class from the program name,
+            # which the runner sets to the application ID.
+            entry = data.extractfile("./usr/share/applications/atode-desktop.desktop").read().decode()
+            cmake = (Path(__file__).resolve().parent.parent / "apps/desktop/linux/CMakeLists.txt").read_text()
+            self.assertTrue('set(APPLICATION_ID "com.nakamadevs.atode.desktop")' in cmake,
+                            "apps/desktop/linux/CMakeLists.txt has another APPLICATION_ID")
+            self.assertIn("StartupWMClass=com.nakamadevs.atode.desktop\n", entry)
             link = data.getmember("./usr/bin/atode-desktop")
             self.assertTrue(link.issym())
             self.assertEqual(link.linkname, "/opt/atode-desktop/atode-desktop")

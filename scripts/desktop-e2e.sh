@@ -20,8 +20,17 @@ mise run server:db:up
   echo "macOS:   $(sw_vers -productVersion) $(uname -m)"
   echo "flutter: $(cd apps/desktop && FLUTTER_SUPPRESS_ANALYTICS=true mise exec -- flutter --version --suppress-analytics 2>/dev/null | head -n 1)"
   echo "server:  local (packages/atode_server)"
-  echo
 } >"$out"
+# GH59-AC1: the built app has the owner's app ID.
+app_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' \
+  apps/desktop/build/macos/Build/Products/Release/Atode.app/Contents/Info.plist)
+echo "app ID:  $app_id" >>"$out"
+if [ "$app_id" != com.nakamadevs.atode.desktop ]; then
+  echo "desktop-e2e.sh: the app ID is $app_id, not com.nakamadevs.atode.desktop." >>"$out"
+  cat "$out"
+  exit 1
+fi
+echo >>"$out"
 status_file=$(mktemp)
 trap 'rm -f "$status_file"' EXIT
 set +e

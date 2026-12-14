@@ -8,6 +8,13 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The app ID is now `com.nakamadevs.atode.desktop` on macOS and Linux, the
+  owner's choice of 2026-12-14 (#59). 0.2.0 used
+  `dev.nakamadevs.atode.desktop`. The links and the sign-in stay. After the
+  update, macOS can ask once for the login password to let Atode read its
+  Keychain item: choose Always Allow. If the app shows the sign-in, sign
+  in once. The Linux `.desktop` entry now matches the window by this ID.
+
 ## [0.2.0] - 2026-12-14
 
 - The screens use shad and the Atode theme (#60): zinc with a cyan accent,
