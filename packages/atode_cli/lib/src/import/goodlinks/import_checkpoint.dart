@@ -21,6 +21,11 @@ final class ImportCounts {
     this.refused = 0,
     this.suspectDates = 0,
     this.duplicateUrls = 0,
+    this.attributesUpdated = 0,
+    this.attributesUnchanged = 0,
+    this.attributesNotFound = 0,
+    this.attributesSkipped = 0,
+    this.highlights = 0,
   });
 
   factory ImportCounts.fromJson(Map<String, Object?> json) {
@@ -31,6 +36,9 @@ final class ImportCounts {
       }
       return value;
     }
+
+    // Counts that a checkpoint of schema 1 does not have (GH-41).
+    int optional(String name) => json.containsKey(name) ? field(name) : 0;
 
     return ImportCounts(
       pages: field('pages'),
@@ -43,6 +51,11 @@ final class ImportCounts {
       refused: field('refused'),
       suspectDates: field('suspectDates'),
       duplicateUrls: field('duplicateUrls'),
+      attributesUpdated: optional('attributesUpdated'),
+      attributesUnchanged: optional('attributesUnchanged'),
+      attributesNotFound: optional('attributesNotFound'),
+      attributesSkipped: optional('attributesSkipped'),
+      highlights: optional('highlights'),
     );
   }
 
@@ -71,6 +84,21 @@ final class ImportCounts {
   /// already has.
   final int duplicateUrls;
 
+  /// Links whose `goodlinks` namespace changed (GH41-AC22).
+  final int attributesUpdated;
+
+  /// Links whose namespace already had the same value.
+  final int attributesUnchanged;
+
+  /// Links that the account does not hold live; the import leaves them.
+  final int attributesNotFound;
+
+  /// Links whose namespace value was too large, or that the server refused.
+  final int attributesSkipped;
+
+  /// Highlights put into a namespace value that the import sent.
+  final int highlights;
+
   int get skipped => notHttp + invalid + refused;
 
   ImportCounts add({
@@ -82,6 +110,11 @@ final class ImportCounts {
     int suspectDates = 0,
     int duplicateUrls = 0,
     Map<SkipReason, int> skipped = const {},
+    int attributesUpdated = 0,
+    int attributesUnchanged = 0,
+    int attributesNotFound = 0,
+    int attributesSkipped = 0,
+    int highlights = 0,
   }) => ImportCounts(
     pages: this.pages + pages,
     read: this.read + read,
@@ -93,6 +126,11 @@ final class ImportCounts {
     refused: refused + (skipped[SkipReason.refused] ?? 0),
     suspectDates: this.suspectDates + suspectDates,
     duplicateUrls: this.duplicateUrls + duplicateUrls,
+    attributesUpdated: this.attributesUpdated + attributesUpdated,
+    attributesUnchanged: this.attributesUnchanged + attributesUnchanged,
+    attributesNotFound: this.attributesNotFound + attributesNotFound,
+    attributesSkipped: this.attributesSkipped + attributesSkipped,
+    highlights: this.highlights + highlights,
   );
 
   Map<String, Object?> toJson() => {
@@ -106,6 +144,11 @@ final class ImportCounts {
     'refused': refused,
     'suspectDates': suspectDates,
     'duplicateUrls': duplicateUrls,
+    'attributesUpdated': attributesUpdated,
+    'attributesUnchanged': attributesUnchanged,
+    'attributesNotFound': attributesNotFound,
+    'attributesSkipped': attributesSkipped,
+    'highlights': highlights,
   };
 }
 
@@ -121,15 +164,25 @@ final class ImportCheckpoint {
     this.cursor = ImportCursor.start,
     this.counts = const ImportCounts(),
     this.finishedAt,
+    this.fromSchema = schema,
   });
 
-  /// The number of this file format.
-  static const schema = 1;
+  /// The number of this file format. Schema 2 (GH-41) sends the GoodLinks
+  /// namespace of each link; schema 1 did not.
+  static const schema = 2;
+
+  /// The schema of the file this checkpoint was read from.
+  final int fromSchema;
+
+  /// Whether the import that wrote it sent no attributes, so its place in
+  /// the library is not a place to go on from (GH-41).
+  bool get beforeAttributes => fromSchema < 2;
 
   /// Reads [json]. Throws [FormatException] for a schema number that this
   /// version does not know, or for a file that is not a checkpoint.
   factory ImportCheckpoint.fromJson(Map<String, Object?> json) {
-    if (json['schema'] != schema) {
+    final fromSchema = json['schema'];
+    if (fromSchema != 1 && fromSchema != schema) {
       throw const CheckpointSchemaException();
     }
     DateTime? time(String name, {bool required = true}) {
@@ -171,6 +224,7 @@ final class ImportCheckpoint {
       startedAt: time('startedAt')!,
       updatedAt: time('updatedAt')!,
       finishedAt: time('finishedAt', required: false),
+      fromSchema: fromSchema! as int,
     );
   }
 

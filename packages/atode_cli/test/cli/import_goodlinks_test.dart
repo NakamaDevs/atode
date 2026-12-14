@@ -50,14 +50,18 @@ void main() {
   ].join('\n');
 
   group('where goodlinks is', () {
-    test('GH39-AC2: uses the CLI in the GoodLinks app, and GH39-AC1: only '
-        'for "link search"', () async {
+    test('GH39-AC2: uses the CLI in the GoodLinks app, and GH39-AC1, '
+        'GH41-AC23: only for "link search" and "highlight search"', () async {
       expect(await import(), 0, reason: '${h.err}');
       expect(executables.toSet(), {goodLinksAppCli});
       expect(library.requests, isNotEmpty);
       for (final request in library.requests) {
-        expect(request.take(2), ['link', 'search']);
+        expect(
+          request.take(2).toList(),
+          anyOf(equals(['link', 'search']), equals(['highlight', 'search'])),
+        );
       }
+      expect(library.requests.where((r) => r.first == 'highlight'), isNotEmpty);
     });
 
     test('GH39-AC2: with no goodlinks, or on a system that is not macOS, '
@@ -123,7 +127,11 @@ void main() {
         expect(await import(['--yes', ...bad]), 1, reason: '$bad');
       }
       expect(await import(['--yes', '--page-size', '50']), 0);
-      expect(library.requests.first, contains('50'));
+      // Request 1 reads the highlights (GH41-AC21).
+      expect(
+        library.requests.firstWhere((r) => r.first == 'link'),
+        contains('50'),
+      );
     });
 
     test('"atode import" with no source, or another source, is a usage '
@@ -202,10 +210,17 @@ void main() {
             '  new:            995\n'
             '  already stored: 0\n'
             '  skipped:        5 (not-http 5, invalid 0, refused 0)\n'
-            '  suspect dates:  0\n',
+            '  suspect dates:  0\n'
+            '  highlights:     0\n'
+            '  GoodLinks data: 995 updated, 0 unchanged, 0 not found '
+            '(deleted in Atode), 0 skipped\n',
       );
-      // A second run adds no link.
+      // A second run adds no link, and changes no GoodLinks data.
       expect(await import(['--yes', '--quiet', '--restart']), 0);
+      expect(
+        '${h.out}',
+        contains('GoodLinks data: 0 updated, 995 unchanged, 0 not found'),
+      );
       expect('${h.out}', contains('  new:            0\n'));
       expect('${h.out}', contains('  already stored: 995\n'));
       expect(h.server.states, hasLength(995));
@@ -252,6 +267,7 @@ void main() {
             '  to send:        995\n'
             '  skipped:        5 (not-http 5, invalid 0)\n'
             '  suspect dates:  0\n'
+            '  highlights:     0\n'
             '  URLs that another link of the library already has: 4\n',
       );
       expect('${h.out}', isNot(contains('new:')));
@@ -340,7 +356,8 @@ void main() {
       () async {
         var requests = 0;
         h.program = (executable, arguments, timeout) async {
-          if (++requests > 1) library.failNext = 1;
+          // Request 1 reads the highlights, request 2 the first page.
+          if (++requests > 2) library.failNext = 1;
           return library.answer(arguments);
         };
         expect(await import(['--yes', '--goodlinks-retries', '3']), 3);
@@ -460,11 +477,12 @@ void main() {
         'checkpoint, prints the summary, and exits with 130', () async {
       var requests = 0;
       h.program = (executable, arguments, timeout) async {
-        if (++requests == 3) h.interrupts.add(null);
+        // Request 1 reads the highlights (GH41-AC21).
+        if (++requests == 4) h.interrupts.add(null);
         return library.answer(arguments);
       };
       expect(await import(), 130);
-      expect(requests, 3);
+      expect(requests, 4);
       expect(
         '${h.out}',
         startsWith('GoodLinks import stopped before the end.'),

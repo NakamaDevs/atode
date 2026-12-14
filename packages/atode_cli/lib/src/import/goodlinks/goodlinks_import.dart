@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:atode_core/atode_core.dart';
-
 import 'goodlinks_cli.dart';
 import 'goodlinks_mapper.dart';
 import 'goodlinks_pager.dart';
@@ -104,6 +102,7 @@ final class GoodLinksImport {
     required this.server,
     required this.credential,
     this.sender,
+    this.highlights,
     DateTime Function()? clock,
     this.onProgress,
     bool Function()? stopped,
@@ -116,6 +115,10 @@ final class GoodLinksImport {
 
   /// Null for a dry run: then no call can reach the server (GH39-AC34).
   final ImportSender? sender;
+
+  /// Reads every highlight of the library, by link ID, at the start of a
+  /// run (GH41-AC21). Null reads none.
+  final Future<Map<String, List<GoodLinksHighlight>>> Function()? highlights;
   final String server;
   final String credential;
   final DateTime Function() _clock;
@@ -164,7 +167,17 @@ final class GoodLinksImport {
 
   Future<ImportSummary> _run() async {
     final now = _clock().toUtc();
-    final loaded = await loadCheckpoint();
+    final warnings = <String>[];
+    var loaded = await loadCheckpoint();
+    if (loaded != null && loaded.beforeAttributes) {
+      // An older version sent no GoodLinks namespace, so every link must
+      // be read again (GH-41).
+      warnings.add(
+        'The checkpoint is from a version of atode that did not keep all '
+        'GoodLinks data. This run reads the library from the start.',
+      );
+      loaded = null;
+    }
     // A checkpoint of a run that finished keeps its place in the library,
     // and the counts start again (GH39-AC31).
     final resumed = loaded != null && loaded.finishedAt == null;
@@ -186,7 +199,6 @@ final class GoodLinksImport {
           );
 
     final skippedIds = <({String id, SkipReason reason})>[];
-    final warnings = <String>[];
     final urlHashes = <int>{};
     if (dryRun && resumed) {
       warnings.add(
@@ -198,12 +210,15 @@ final class GoodLinksImport {
     Object? failure;
 
     try {
+      final byLink = await highlights?.call() ?? const {};
       while (true) {
         if (_stopped()) throw const ImportInterrupted();
         var counts = checkpoint.counts;
         final step = await pager.next(checkpoint.cursor, (links) async {
-          final mapped = <Link>[];
+          final mapped = <ImportItem>[];
           final sources = <GoodLinksLink>[];
+          var attributesSkipped = 0;
+          var highlightCount = 0;
           final skipped = <SkipReason, int>{};
           var suspect = 0;
           var duplicates = 0;
@@ -217,7 +232,19 @@ final class GoodLinksImport {
               case Skipped(:final reason):
                 skip(source, reason);
               case Mapped(:final link, :final suspectDate):
-                mapped.add(link);
+                final ofLink = byLink[source.id] ?? const [];
+                final value = goodLinksAttributes(source, ofLink);
+                final fits = fitsNamespace(goodLinksNamespace, value);
+                if (fits) {
+                  highlightCount += ofLink.length;
+                } else {
+                  attributesSkipped++;
+                  skippedIds.add((
+                    id: source.id,
+                    reason: SkipReason.attributesTooLarge,
+                  ));
+                }
+                mapped.add(ImportItem(link, fits ? value : null));
                 sources.add(source);
                 if (suspectDate) suspect++;
                 if (dryRun && !urlHashes.add(_hash(link.normalizedUrl))) {
@@ -225,9 +252,17 @@ final class GoodLinksImport {
                 }
             }
           }
-          final sent = dryRun ? SendResult.none : await sender!.send(mapped);
+          final sent = dryRun
+              ? SendResult.none
+              : await sender!.sendItems(mapped);
           for (final index in sent.refused) {
             skip(sources[index], SkipReason.refused);
+          }
+          for (final index in sent.attributesRefused) {
+            skippedIds.add((
+              id: sources[index].id,
+              reason: SkipReason.attributesRefused,
+            ));
           }
           counts = counts.add(
             read: links.length,
@@ -237,6 +272,12 @@ final class GoodLinksImport {
             suspectDates: suspect,
             duplicateUrls: duplicates,
             skipped: skipped,
+            attributesUpdated: sent.attributesUpdated,
+            attributesUnchanged: sent.attributesUnchanged,
+            attributesNotFound: sent.attributesNotFound,
+            attributesSkipped:
+                attributesSkipped + sent.attributesRefused.length,
+            highlights: highlightCount,
           );
         });
         if (step.warning != null) warnings.add(step.warning!);

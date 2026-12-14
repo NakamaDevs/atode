@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// One link as the `goodlinks` CLI gives it. Only the fields that the
-/// import uses are read; a field that GoodLinks leaves out is null.
+/// One link as the `goodlinks` CLI gives it. The typed fields are those
+/// that the mapper uses; a field that GoodLinks leaves out is null. [raw]
+/// is the whole object, every key as GoodLinks gave it (GH41-AC21).
 final class GoodLinksLink {
   const GoodLinksLink({
     required this.id,
@@ -13,7 +14,11 @@ final class GoodLinksLink {
     this.tags,
     this.starred = false,
     this.readAt,
+    this.raw = const {},
   });
+
+  /// The JSON object of the link, as GoodLinks gave it.
+  final Map<String, Object?> raw;
 
   final String id;
   final String url;
@@ -148,10 +153,99 @@ GoodLinksPage parseGoodLinksPage(String output) {
         tags: tags is List<Object?> ? tags.whereType<String>().toList() : null,
         starred: item['starred'] == true,
         readAt: time(item['readAt'], 'readAt', required: false),
+        raw: item,
       ),
     );
   }
   return GoodLinksPage(links, hasMore: hasMore);
+}
+
+/// One highlight as `goodlinks highlight search` gives it. [raw] is the
+/// whole object (GH41-AC21).
+final class GoodLinksHighlight {
+  const GoodLinksHighlight({
+    required this.id,
+    required this.linkId,
+    required this.raw,
+  });
+
+  final String id;
+
+  /// The `id` of the link of the highlight.
+  final String linkId;
+  final Map<String, Object?> raw;
+}
+
+/// One `goodlinks highlight search` request, oldest first, by offset.
+final class GoodLinksHighlightQuery {
+  const GoodLinksHighlightQuery({required this.limit, this.offset = 0});
+
+  final int limit;
+  final int offset;
+
+  /// The arguments of the process: `highlight search` only, which reads
+  /// (GH41-AC23).
+  List<String> get arguments => [
+    'highlight',
+    'search',
+    '--sort',
+    'oldest',
+    '--limit',
+    '$limit',
+    '--offset',
+    '$offset',
+  ];
+}
+
+/// One answer of `goodlinks highlight search`.
+final class GoodLinksHighlightPage {
+  const GoodLinksHighlightPage(this.highlights, {required this.hasMore});
+
+  final List<GoodLinksHighlight> highlights;
+  final bool hasMore;
+}
+
+/// Reads the JSON of one `goodlinks highlight search` answer.
+///
+/// Throws [FormatException] when [output] is not that JSON, or when a
+/// highlight has no `id` or `linkID`. The message holds no library value.
+GoodLinksHighlightPage parseGoodLinksHighlights(String output) {
+  final (data, hasMore) = _dataPage(output);
+  final highlights = <GoodLinksHighlight>[];
+  for (final item in data) {
+    if (item is! Map<String, Object?>) {
+      throw const FormatException('A highlight of goodlinks is not an object.');
+    }
+    final id = item['id'];
+    final linkId = item['linkID'];
+    if (id is! String || id.isEmpty || linkId is! String || linkId.isEmpty) {
+      throw const FormatException(
+        'A highlight of goodlinks has no "id" or "linkID".',
+      );
+    }
+    highlights.add(GoodLinksHighlight(id: id, linkId: linkId, raw: item));
+  }
+  return GoodLinksHighlightPage(highlights, hasMore: hasMore);
+}
+
+(List<Object?>, bool) _dataPage(String output) {
+  final Object? document;
+  try {
+    document = jsonDecode(output);
+  } on FormatException {
+    throw const FormatException('The output of goodlinks is not JSON.');
+  }
+  if (document is! Map<String, Object?>) {
+    throw const FormatException('The output of goodlinks is not an object.');
+  }
+  final data = document['data'];
+  final hasMore = document['hasMore'];
+  if (data is! List<Object?> || hasMore is! bool) {
+    throw const FormatException(
+      'The output of goodlinks has no "data" list or no "hasMore" value.',
+    );
+  }
+  return (data, hasMore);
 }
 
 /// A `goodlinks` request failed on every try (GH39-AC11).
@@ -222,15 +316,24 @@ final class GoodLinksCli {
 
   /// Sends [query]. Throws [GoodLinksException] after [tries] failed
   /// tries, and [ImportInterrupted] in place of a new try after a stop.
-  Future<GoodLinksPage> search(GoodLinksQuery query) async {
-    final arguments = query.arguments;
+  Future<GoodLinksPage> search(GoodLinksQuery query) =>
+      _request(query.arguments, parseGoodLinksPage);
+
+  /// Sends [query] with the same tries as [search] (GH41-AC21).
+  Future<GoodLinksHighlightPage> highlights(GoodLinksHighlightQuery query) =>
+      _request(query.arguments, parseGoodLinksHighlights);
+
+  Future<T> _request<T>(
+    List<String> arguments,
+    T Function(String output) parse,
+  ) async {
     var reason = '';
     for (var attempt = 1; ; attempt++) {
       if (_stopped()) throw const ImportInterrupted();
       try {
         final output = await _run(arguments, timeout);
         if (output.exitCode == 0) {
-          final page = parseGoodLinksPage(output.stdout);
+          final page = parse(output.stdout);
           _answered++;
           return page;
         }

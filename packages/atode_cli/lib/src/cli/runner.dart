@@ -9,6 +9,8 @@ import 'package:atode_core/atode_core.dart';
 import '../atode_api.dart';
 import '../atode_service.dart';
 import '../import/goodlinks/goodlinks_cli.dart';
+import '../import/goodlinks/goodlinks_highlights.dart';
+import '../import/goodlinks/goodlinks_mapper.dart' show goodLinksNamespace;
 import '../import/goodlinks/goodlinks_import.dart';
 import '../import/goodlinks/goodlinks_pager.dart';
 import '../import/goodlinks/import_checkpoint.dart';

@@ -12,7 +12,14 @@ enum SkipReason {
   invalid('invalid'),
 
   /// The server refused the link.
-  refused('refused');
+  refused('refused'),
+
+  /// The link was sent, but its GoodLinks namespace was larger than the
+  /// limit of `customAttributes` (GH41-AC2). The link fields are stored.
+  attributesTooLarge('attributes-too-large'),
+
+  /// The link was sent, but the server refused its namespace value.
+  attributesRefused('attributes-refused');
 
   const SkipReason(this.label);
 
@@ -81,5 +88,41 @@ MapOutcome mapGoodLinksLink(GoodLinksLink source) {
     return const Skipped(SkipReason.invalid);
   } on FormatException {
     return const Skipped(SkipReason.invalid);
+  }
+}
+
+/// The namespace of GoodLinks data in `customAttributes` (GH-41).
+const goodLinksNamespace = 'goodlinks';
+
+/// The value of the [goodLinksNamespace] for [source] (GH41-AC21):
+/// `fields` is every key of the link as GoodLinks gave it, and
+/// `highlights` is every highlight of the link, sorted by `id`. The server
+/// adds `source` and `importedAt`.
+Map<String, Object?> goodLinksAttributes(
+  GoodLinksLink source,
+  List<GoodLinksHighlight> highlights,
+) {
+  final sorted = [...highlights]..sort((a, b) => a.id.compareTo(b.id));
+  return {
+    'fields': source.raw,
+    'highlights': [for (final highlight in sorted) highlight.raw],
+  };
+}
+
+/// Whether [value] fits as the namespace [namespace] of an otherwise empty
+/// `customAttributes`, with room for the `source` and `importedAt` that the
+/// server adds (GH41-AC2).
+bool fitsNamespace(String namespace, Map<String, Object?> value) {
+  try {
+    checkCustomAttributes({
+      namespace: {
+        ...value,
+        'source': namespace,
+        'importedAt': '2026-12-14T00:00:00.000000Z',
+      },
+    });
+    return true;
+  } on ArgumentError {
+    return false;
   }
 }

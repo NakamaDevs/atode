@@ -10,7 +10,10 @@
 /// - `FAKE_GOODLINKS_SLOW_MS`: a wait before each answer.
 /// - `FAKE_GOODLINKS_LOG`: a file that gets one line for each request.
 ///
-/// It exits with an error on any subcommand other than `link search`.
+/// - `FAKE_GOODLINKS_HIGHLIGHTS`: the number of highlights.
+///
+/// It exits with an error on any subcommand other than `link search` and
+/// `highlight search`.
 library;
 
 import 'dart:io';
@@ -40,6 +43,7 @@ Future<void> main(List<String> arguments) async {
     starred: number('STARRED'),
     tagged: number('TAGGED'),
     duplicates: number('DUPLICATES'),
+    highlights: number('HIGHLIGHTS'),
     marker: env['FAKE_GOODLINKS_MARKER'] ?? 'synthetic',
   );
   final slow = number('SLOW_MS');

@@ -144,12 +144,14 @@ extension _ImportGoodLinks on _Run {
             ? null
             : ImportSender(
                 ServerImportSink(target.api),
+                namespace: goodLinksNamespace,
                 batchSize: batchSize,
                 clock: io.clock,
                 random: io.random,
                 delay: delay,
                 stopped: () => stop,
               ),
+        highlights: () => readGoodLinksHighlights(cli),
         clock: io.clock,
         stopped: () => stop,
         onProgress: quiet
@@ -332,6 +334,15 @@ extension _ImportGoodLinks on _Run {
       },
       'suspectDates': counts.suspectDates,
       if (summary.dryRun) 'duplicateUrls': counts.duplicateUrls,
+      'highlights': counts.highlights,
+      if (!summary.dryRun)
+        'attributes': {
+          'namespace': goodLinksNamespace,
+          'updated': counts.attributesUpdated,
+          'unchanged': counts.attributesUnchanged,
+          'notFound': counts.attributesNotFound,
+          'skipped': counts.attributesSkipped,
+        },
       'retries': {
         'goodlinks': summary.goodLinksRetries,
         'server': summary.serverRetries,
@@ -372,6 +383,15 @@ extension _ImportGoodLinks on _Run {
                   '${counts.invalid}, refused ${counts.refused})',
       ),
       row('suspect dates:', counts.suspectDates),
+      row('highlights:', counts.highlights),
+      if (!summary.dryRun)
+        row(
+          'GoodLinks data:',
+          '${counts.attributesUpdated} updated, '
+              '${counts.attributesUnchanged} unchanged, '
+              '${counts.attributesNotFound} not found (deleted in Atode), '
+              '${counts.attributesSkipped} skipped',
+        ),
       if (summary.dryRun)
         '  URLs that another link of the library already has: '
             '${counts.duplicateUrls}',

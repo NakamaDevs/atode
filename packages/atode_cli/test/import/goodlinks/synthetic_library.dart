@@ -7,7 +7,7 @@ import 'package:atode_cli/src/import/goodlinks/goodlinks_cli.dart';
 /// `example.org`, or `example.net`, and every title is "Synthetic link
 /// 000123". No value comes from a real library.
 final class SyntheticLibrary {
-  SyntheticLibrary(this.links);
+  SyntheticLibrary(this.links, {this.highlights = const []});
 
   /// Makes [count] links, oldest first, one minute apart from 2012-01-01.
   ///
@@ -24,6 +24,7 @@ final class SyntheticLibrary {
     int starred = 0,
     int tagged = 0,
     int duplicates = 0,
+    int highlights = 0,
     String marker = 'synthetic',
   }) {
     Set<int> spread(int n, int shift) => n == 0
@@ -71,8 +72,28 @@ final class SyntheticLibrary {
         ),
       );
     }
-    return SyntheticLibrary(links);
+    // Highlights go to every third link, a few on each, oldest first.
+    final made = <Map<String, Object?>>[];
+    for (var h = 0; h < highlights && count > 0; h++) {
+      final link = links[(h * 3) % count];
+      final id = 'h${h.toRadixString(16).padLeft(31, '0')}';
+      made.add({
+        'id': id,
+        'deeplink': 'goodlinks://x-callback-url/highlight?id=$id',
+        'linkID': link.id,
+        'content': 'Synthetic highlight $h $marker',
+        'markdownContent': '**Synthetic highlight $h $marker**',
+        if (h.isEven) 'note': 'Synthetic note $h',
+        'createdAt': goodLinksTime(
+          link.addedAt.add(Duration(hours: 1, seconds: h)),
+        ),
+      });
+    }
+    return SyntheticLibrary(links, highlights: made);
   }
+
+  /// The highlights, oldest first, as `highlight search` gives them.
+  final List<Map<String, Object?>> highlights;
 
   /// The links, oldest first.
   final List<GoodLinksLink> links;
@@ -89,8 +110,17 @@ final class SyntheticLibrary {
 
   final _random = Random(39);
 
+  /// A stable number for an ID, for the spread of the extra fields.
+  static int _n(String id) => id.codeUnits.fold(0, (a, b) => a + b);
+
   static Map<String, Object?> _json(GoodLinksLink link) => {
     'id': link.id,
+    // Fields that Atode has no column for, and one that GoodLinks may add
+    // later: the import keeps them all (GH41-AC21).
+    if (_n(link.id) % 2 == 0) 'summary': 'Synthetic summary ${link.id}',
+    if (_n(link.id) % 3 == 0) 'author': 'Synthetic Author',
+    if (_n(link.id) % 5 != 4) 'wordCount': 100 + _n(link.id),
+    if (_n(link.id) % 11 == 0) 'futureField': {'kept': true},
     'deeplink': 'goodlinks://x-callback-url/open?id=${link.id}',
     'url': link.url,
     // GoodLinks leaves a null field out.
@@ -109,13 +139,18 @@ final class SyntheticLibrary {
   /// Any other subcommand is an error, and so is any other option.
   GoodLinksOutput answer(List<String> arguments) {
     requests.add(arguments);
+    if (arguments.length >= 2 &&
+        arguments[0] == 'highlight' &&
+        arguments[1] == 'search') {
+      return _highlightSearch(arguments);
+    }
     if (arguments.length < 2 ||
         arguments[0] != 'link' ||
         arguments[1] != 'search') {
       return const GoodLinksOutput(
         64,
         '',
-        'Error: the fake allows only "link search".',
+        'Error: the fake allows only "link search" and "highlight search".',
       );
     }
     if (failNext > 0) {
@@ -171,6 +206,48 @@ final class SyntheticLibrary {
       jsonEncode({
         'data': [for (final link in page) _json(link)],
         'hasMore': offset + page.length < matches.length,
+      }),
+      '',
+    );
+  }
+
+  /// `highlight search` with `--sort oldest`, `--limit`, and `--offset`.
+  GoodLinksOutput _highlightSearch(List<String> arguments) {
+    if (failNext > 0) {
+      failNext--;
+      return const GoodLinksOutput(
+        1,
+        '',
+        'Error: Unable to reach the GoodLinks API.',
+      );
+    }
+    var limit = 20;
+    var offset = 0;
+    String? sort;
+    for (var i = 2; i + 1 < arguments.length; i += 2) {
+      switch (arguments[i]) {
+        case '--limit':
+          limit = int.parse(arguments[i + 1]);
+        case '--offset':
+          offset = int.parse(arguments[i + 1]);
+        case '--sort':
+          sort = arguments[i + 1];
+        default:
+          return const GoodLinksOutput(64, '', 'Error: Unknown option.');
+      }
+    }
+    if (arguments.length.isOdd ||
+        sort != 'oldest' ||
+        limit < 1 ||
+        limit > 1000) {
+      return const GoodLinksOutput(64, '', 'Error: Invalid value.');
+    }
+    final page = highlights.skip(offset).take(limit).toList();
+    return GoodLinksOutput(
+      0,
+      jsonEncode({
+        'data': page,
+        'hasMore': offset + page.length < highlights.length,
       }),
       '',
     );

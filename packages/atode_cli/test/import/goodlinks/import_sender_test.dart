@@ -4,6 +4,7 @@ import 'package:atode_cli/src/import/goodlinks/goodlinks_cli.dart'
     show ImportInterrupted;
 import 'package:atode_cli/src/import/goodlinks/import_sender.dart';
 import 'package:atode_cli/src/import/goodlinks/import_sink.dart';
+import 'package:atode_client/atode_client.dart' show AttributesResult;
 import 'package:atode_core/atode_core.dart';
 import 'package:test/test.dart';
 
@@ -37,6 +38,31 @@ final class CountingSink implements ImportSink {
     }
     final flags = [for (final link in links) stored.add(link.normalizedUrl)];
     return answerLength == null ? flags : List.filled(answerLength!, true);
+  }
+
+  /// Each putAttributes call, as its namespace and keys.
+  final attributeCalls = <(String, List<String>)>[];
+
+  /// A value with this key in it is refused.
+  final badValueKey = 'refuse-me';
+
+  @override
+  Future<List<AttributesResult>> putAttributes(
+    String namespace,
+    List<AttributesWrite> writes,
+  ) async {
+    attributeCalls.add((namespace, [for (final w in writes) w.normalizedUrl]));
+    onCall?.call();
+    if (failures.isNotEmpty) throw failures.removeAt(0);
+    if (writes.any((write) => write.value.containsKey(badValueKey))) {
+      throw const SinkRefusedBatch();
+    }
+    return [
+      for (final write in writes)
+        stored.contains(write.normalizedUrl)
+            ? AttributesResult.updated
+            : AttributesResult.notFound,
+    ];
   }
 }
 

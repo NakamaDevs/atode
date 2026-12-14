@@ -2,11 +2,20 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:atode_client/atode_client.dart'
-    show LinkToData, ServerpodSyncBackend;
+    show AttributesResult, LinkToData, ServerpodSyncBackend;
 import 'package:atode_core/atode_core.dart';
 
 import 'goodlinks_cli.dart' show ImportInterrupted;
 import 'import_sink.dart';
+
+/// One link to import, and the value of the namespace of the import for
+/// it, or null for none (GH-41).
+final class ImportItem {
+  const ImportItem(this.link, [this.attributes]);
+
+  final Link link;
+  final Map<String, Object?>? attributes;
+}
 
 /// What the server did with the links of one page.
 final class SendResult {
@@ -14,9 +23,26 @@ final class SendResult {
     required this.created,
     required this.alreadyStored,
     required this.refused,
+    this.attributesUpdated = 0,
+    this.attributesUnchanged = 0,
+    this.attributesNotFound = 0,
+    this.attributesRefused = const [],
   });
 
   static const none = SendResult(created: 0, alreadyStored: 0, refused: []);
+
+  /// Links whose namespace changed (GH41-AC22).
+  final int attributesUpdated;
+
+  /// Links whose namespace already had the value.
+  final int attributesUnchanged;
+
+  /// Links that the account does not hold live: the person deleted them
+  /// in Atode. The import does not bring them back.
+  final int attributesNotFound;
+
+  /// The positions of the items whose value the server refused.
+  final List<int> attributesRefused;
 
   /// Links that the server stored as new.
   final int created;
@@ -46,6 +72,7 @@ final class ImportSendException implements Exception {
 final class ImportSender {
   ImportSender(
     this._sink, {
+    this.namespace,
     this.batchSize = ServerpodSyncBackend.maxSaveBatch,
     this.maxBatchBytes = 256 * 1024,
     this.rateLimitTries = 10,
@@ -69,6 +96,10 @@ final class ImportSender {
   }
 
   final ImportSink _sink;
+
+  /// The namespace of the source in `customAttributes`, or null to send
+  /// no attributes (GH-41).
+  final String? namespace;
 
   /// The most links in one call.
   final int batchSize;
@@ -124,32 +155,92 @@ final class ImportSender {
     return Duration(milliseconds: random.nextInt(cap.inMilliseconds + 1));
   }
 
-  /// Sends [links] in order. Throws [ImportSendException] when the import
-  /// must stop, and [ImportInterrupted] in place of a new call after a
-  /// stop.
-  Future<SendResult> send(List<Link> links) async {
+  /// Sends [links] in order, with no attributes. Throws
+  /// [ImportSendException] when the import must stop, and
+  /// [ImportInterrupted] in place of a new call after a stop.
+  Future<SendResult> send(List<Link> links) =>
+      sendItems([for (final link in links) ImportItem(link)]);
+
+  /// Sends the links of [items] in order. After each batch, it sends the
+  /// attributes of the batch's links that the server took, to the
+  /// [namespace] (GH41-AC22). Throws like [send].
+  Future<SendResult> sendItems(List<ImportItem> items) async {
+    final links = [for (final item in items) item.link];
     var created = 0;
     var alreadyStored = 0;
     final refused = <int>[];
-    for (final (start, end) in _batches(links)) {
-      final flags = await _sendOrSplit(links, start, end, refused);
+    var updated = 0;
+    var unchanged = 0;
+    var notFound = 0;
+    final attributesRefused = <int>[];
+    for (final (start, end) in _batches(links, (link) => link.toData())) {
+      final before = refused.length;
+      final flags = await _sendOrSplit<bool>(
+        start,
+        end,
+        refused,
+        (from, to) => _sink.saveBatch(links.sublist(from, to)),
+      );
       for (final flag in flags) {
         flag ? created++ : alreadyStored++;
+      }
+      _created += flags.where((flag) => flag).length;
+      final ns = namespace;
+      if (ns == null) continue;
+      final skip = refused.sublist(before).toSet();
+      final positions = [
+        for (var i = start; i < end; i++)
+          if (!skip.contains(i) && items[i].attributes != null) i,
+      ];
+      final writes = [
+        for (final i in positions)
+          (
+            normalizedUrl: items[i].link.normalizedUrl,
+            value: items[i].attributes!,
+          ),
+      ];
+      for (final (from, to) in _batches(writes, (write) => write.value)) {
+        final refusedHere = <int>[];
+        final results = await _sendOrSplit<AttributesResult>(
+          from,
+          to,
+          refusedHere,
+          (a, b) => _sink.putAttributes(ns, writes.sublist(a, b)),
+        );
+        for (final result in results) {
+          switch (result) {
+            case AttributesResult.updated:
+              updated++;
+            case AttributesResult.unchanged:
+              unchanged++;
+            case AttributesResult.notFound:
+              notFound++;
+          }
+        }
+        attributesRefused.addAll([for (final k in refusedHere) positions[k]]);
       }
     }
     return SendResult(
       created: created,
       alreadyStored: alreadyStored,
       refused: refused,
+      attributesUpdated: updated,
+      attributesUnchanged: unchanged,
+      attributesNotFound: notFound,
+      attributesRefused: attributesRefused,
     );
   }
 
-  /// The ranges of [links] that fit in one call each.
-  Iterable<(int, int)> _batches(List<Link> links) sync* {
+  /// The ranges of [values] that fit in one call each, by count and by
+  /// the bytes of [encode] as JSON.
+  Iterable<(int, int)> _batches<T>(
+    List<T> values,
+    Object? Function(T value) encode,
+  ) sync* {
     var start = 0;
     var bytes = 0;
-    for (var i = 0; i < links.length; i++) {
-      final size = utf8.encode(jsonEncode(links[i].toData())).length + 1;
+    for (var i = 0; i < values.length; i++) {
+      final size = utf8.encode(jsonEncode(encode(values[i]))).length + 1;
       if (i > start &&
           (i - start == batchSize || bytes + size > maxBatchBytes)) {
         yield (start, i);
@@ -158,20 +249,20 @@ final class ImportSender {
       }
       bytes += size;
     }
-    if (links.length > start) yield (start, links.length);
+    if (values.length > start) yield (start, values.length);
   }
 
-  /// Sends `links[start..end)`. When the server refuses the batch, cuts it
-  /// in two and sends each half, until each refused link is alone. It
-  /// never reads a link number from the text of the error.
-  Future<List<bool>> _sendOrSplit(
-    List<Link> links,
+  /// Sends the range `[start, end)` with [call]. When the server refuses
+  /// it, cuts it in two and sends each half, until each refused item is
+  /// alone. It never reads an item number from the text of the error.
+  Future<List<T>> _sendOrSplit<T>(
     int start,
     int end,
     List<int> refused,
+    Future<List<T>> Function(int start, int end) call,
   ) async {
     try {
-      return await _call(links.sublist(start, end));
+      return await _call(() => call(start, end), end - start);
     } on SinkRefusedBatch {
       if (end - start == 1) {
         refused.add(start);
@@ -179,14 +270,14 @@ final class ImportSender {
       }
       final middle = start + (end - start) ~/ 2;
       return [
-        ...await _sendOrSplit(links, start, middle, refused),
-        ...await _sendOrSplit(links, middle, end, refused),
+        ...await _sendOrSplit(start, middle, refused, call),
+        ...await _sendOrSplit(middle, end, refused, call),
       ];
     }
   }
 
-  /// One batch, with the waits and the tries.
-  Future<List<bool>> _call(List<Link> batch) async {
+  /// One call of [length] items, with the waits and the tries.
+  Future<List<T>> _call<T>(Future<List<T>> Function() call, int length) async {
     var limited = 0;
     var unavailable = 0;
     while (true) {
@@ -194,17 +285,16 @@ final class ImportSender {
       await _pace();
       _calls++;
       try {
-        final flags = await _sink.saveBatch(batch);
-        if (flags.length != batch.length) {
+        final answers = await call();
+        if (answers.length != length) {
           throw ImportSendException(
             SinkFailed(
-              'the server answered for ${flags.length} links, and the call '
-              'had ${batch.length}',
+              'the server answered for ${answers.length} items, and the call '
+              'had $length',
             ),
           );
         }
-        _created += flags.where((flag) => flag).length;
-        return flags;
+        return answers;
       } on SinkRateLimited catch (error) {
         if (++limited >= rateLimitTries ||
             limited + unavailable >= rateLimitTries) {

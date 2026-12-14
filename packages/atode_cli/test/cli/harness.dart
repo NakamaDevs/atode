@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart'
     show
+        AttributesResult,
         CredentialStore,
         DeviceCredential,
         InvalidSaveRequest,
@@ -90,6 +91,46 @@ final class _FakeApi implements AtodeApi {
           if (states.containsKey(link.normalizedUrl)) return false;
           _harness.server.put(LinkState.created(link));
           return true;
+        }(),
+    ];
+  }
+
+  @override
+  Future<List<AttributesResult>> putAttributes(
+    String namespace,
+    List<AttributesWrite> writes,
+  ) async {
+    await _harness.gateStore(_store);
+    _harness.attributeCalls.add(writes.length);
+    final states = _harness.server.states;
+    return [
+      for (final write in writes)
+        () {
+          final state = states[write.normalizedUrl];
+          if (state == null || state.isDeleted) {
+            return AttributesResult.notFound;
+          }
+          final value = {...write.value, 'source': namespace};
+          final old = state.link.customAttributes[namespace];
+          if (old is Map<String, Object?> &&
+              sameCustomAttributes({...old}..remove('importedAt'), value)) {
+            return AttributesResult.unchanged;
+          }
+          _harness.server.put(
+            state.copyWith(
+              link: state.link.copyWith(
+                customAttributes: {
+                  ...state.link.customAttributes,
+                  namespace: {
+                    ...value,
+                    'importedAt': '2026-12-14T00:00:00.000Z',
+                  },
+                },
+              ),
+              attributesChangedAt: DateTime.utc(2026, 12, 14),
+            ),
+          );
+          return AttributesResult.updated;
         }(),
     ];
   }
@@ -238,6 +279,9 @@ final class Harness {
 
   /// The sizes of the `save` calls of an import.
   final saveCalls = <int>[];
+
+  /// The size of each putAttributes call (GH-41).
+  final attributeCalls = <int>[];
 
   /// What the next `save` calls throw.
   final saveFailures = <Object>[];

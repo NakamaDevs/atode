@@ -7,6 +7,7 @@ import 'package:atode_cli/src/import/goodlinks/goodlinks_pager.dart';
 import 'package:atode_cli/src/import/goodlinks/import_checkpoint.dart';
 import 'package:atode_cli/src/import/goodlinks/import_sender.dart';
 import 'package:atode_cli/src/import/goodlinks/import_sink.dart';
+import 'package:atode_client/atode_client.dart' show AttributesResult;
 import 'package:atode_core/atode_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -36,6 +37,32 @@ final class MemorySink implements ImportSink {
           if (stored.containsKey(link.normalizedUrl)) return false;
           stored[link.normalizedUrl] = link;
           return true;
+        }(),
+    ];
+  }
+
+  /// The namespace values of each stored link, as the server keeps them.
+  final attributes = <String, Map<String, Map<String, Object?>>>{};
+  var attributeCalls = 0;
+
+  @override
+  Future<List<AttributesResult>> putAttributes(
+    String namespace,
+    List<AttributesWrite> writes,
+  ) async {
+    attributeCalls++;
+    return [
+      for (final write in writes)
+        () {
+          if (!stored.containsKey(write.normalizedUrl)) {
+            return AttributesResult.notFound;
+          }
+          final of = attributes[write.normalizedUrl] ??= {};
+          if (jsonEncode(of[namespace]) == jsonEncode(write.value)) {
+            return AttributesResult.unchanged;
+          }
+          of[namespace] = write.value;
+          return AttributesResult.updated;
         }(),
     ];
   }
@@ -137,7 +164,7 @@ void main() {
       'updatedAt',
       'finishedAt',
     });
-    expect(json['schema'], 1);
+    expect(json['schema'], ImportCheckpoint.schema);
     expect(json['server'], server);
     expect((json['cursor']! as Map).keys.toSet(), {'at', 'ids', 'exclusive'});
     expect(
@@ -286,7 +313,7 @@ void main() {
       'run', () async {
     Directory(p.join(temp.path, 'import')).createSync();
     File(p.join(temp.path, 'import', 'goodlinks.json'))
-        .writeAsStringSync('{"schema": 2}');
+        .writeAsStringSync('{"schema": 99}');
     await expectLater(
       importer(SyntheticLibrary.generate(count: 3)).run(),
       throwsA(isA<CheckpointSchemaException>()),
@@ -567,4 +594,10 @@ final class _CountingOnlySink implements ImportSink {
     _onBatch(links);
     return List.filled(links.length, true);
   }
+
+  @override
+  Future<List<AttributesResult>> putAttributes(
+    String namespace,
+    List<AttributesWrite> writes,
+  ) async => List.filled(writes.length, AttributesResult.updated);
 }

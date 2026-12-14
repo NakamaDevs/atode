@@ -1,5 +1,7 @@
 import 'package:atode_client/atode_client.dart'
     show
+        AttributesResult,
+        InvalidAttributesRequest,
         InvalidSaveRequest,
         LinkQuotaExceeded,
         ServerpodClientException,
@@ -7,6 +9,8 @@ import 'package:atode_client/atode_client.dart'
 import 'package:atode_core/atode_core.dart';
 
 import '../../atode_api.dart';
+
+export '../../atode_api.dart' show AttributesWrite;
 
 /// Where the import sends links. Today it is the `save` call of the
 /// server; if the server gets a call made for imports (#38), only the
@@ -19,6 +23,16 @@ abstract interface class ImportSink {
   ///
   /// Throws a [SinkException].
   Future<List<bool>> saveBatch(List<Link> links);
+
+  /// Replaces [namespace] in the `customAttributes` of at most 100 links
+  /// (GH-41). It never changes the link fields or another namespace.
+  ///
+  /// Throws a [SinkException]; [SinkRefusedBatch] when the server refuses
+  /// a value.
+  Future<List<AttributesResult>> putAttributes(
+    String namespace,
+    List<AttributesWrite> writes,
+  );
 }
 
 /// A batch did not reach the account.
@@ -74,13 +88,24 @@ final class ServerImportSink implements ImportSink {
   final AtodeApi _api;
 
   @override
-  Future<List<bool>> saveBatch(List<Link> links) async {
+  Future<List<bool>> saveBatch(List<Link> links) =>
+      _call(() => _api.saveLinks(links));
+
+  @override
+  Future<List<AttributesResult>> putAttributes(
+    String namespace,
+    List<AttributesWrite> writes,
+  ) => _call(() => _api.putAttributes(namespace, writes));
+
+  Future<T> _call<T>(Future<T> Function() call) async {
     try {
-      return await _api.saveLinks(links);
+      return await call();
     } on LinkQuotaExceeded catch (error) {
       // By its type and its fields, never by its text.
       throw SinkQuotaExceeded(limit: error.limit, liveLinks: error.liveLinks);
     } on InvalidSaveRequest {
+      throw const SinkRefusedBatch();
+    } on InvalidAttributesRequest {
       throw const SinkRefusedBatch();
     } on ServerpodClientException catch (error) {
       // An error with no HTTP answer has no status: the network failed.

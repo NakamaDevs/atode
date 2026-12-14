@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
@@ -24,9 +26,22 @@ abstract interface class AtodeApi {
   /// `LinkQuotaExceeded`, or `ServerpodClientException`.
   Future<List<bool>> saveLinks(List<Link> links);
 
+  /// Replaces [namespace] in the `customAttributes` of at most 100 links
+  /// with the `putAttributes` call (GH-41), and returns one result for
+  /// each write, in order. No pacing and no retry, like [saveLinks].
+  /// Throws `InvalidAttributesRequest` or `ServerpodClientException`.
+  Future<List<AttributesResult>> putAttributes(
+    String namespace,
+    List<AttributesWrite> writes,
+  );
+
   /// Releases the connection.
   void close();
 }
+
+/// One write of [AtodeApi.putAttributes]: the key of a link and the new
+/// value of the namespace.
+typedef AttributesWrite = ({String normalizedUrl, Map<String, Object?> value});
 
 /// Opens an [AtodeApi] for a server URL and the credentials of a profile.
 /// Tests pass a fake.
@@ -68,6 +83,19 @@ final class _ServerpodApi implements AtodeApi {
     ]))
       outcome.created,
   ];
+
+  @override
+  Future<List<AttributesResult>> putAttributes(
+    String namespace,
+    List<AttributesWrite> writes,
+  ) => _client.link.putAttributes([
+    for (final write in writes)
+      AttributesUpdate(
+        normalizedUrl: write.normalizedUrl,
+        namespace: namespace,
+        value: jsonEncode(write.value),
+      ),
+  ]);
 
   @override
   void close() => _client.close();
