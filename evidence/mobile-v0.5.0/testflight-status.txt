@@ -1,0 +1,6 @@
+build 0.5.0 (5801): not in App Store Connect yet
+build 0.5.0 (5801): not in App Store Connect yet
+build 0.5.0 (5801): processingState=VALID
+usesNonExemptEncryption=False
+internalBuildState=IN_BETA_TESTING
+betaGroups: 400
