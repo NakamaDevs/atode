@@ -171,7 +171,7 @@ void main() {
       try {
         await client.link.list(null, 1);
         return 200;
-      } on ServerpodClientException catch (error) {
+      } on ServerpodClientHttpException catch (error) {
         return error.statusCode;
       } finally {
         client.close();
@@ -182,7 +182,7 @@ void main() {
       try {
         await bare().device.refresh(token);
         return 200;
-      } on ServerpodClientException catch (error) {
+      } on ServerpodClientHttpException catch (error) {
         return error.statusCode;
       }
     }

@@ -10,40 +10,38 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:atode_server/src/generated/protocol.dart' as _it724jr0;
+import 'package:serverpod/serverpod.dart' as _is;
 
-import 'package:serverpod/serverpod.dart' as _i1;
-
-import '../accounts/client_info.dart' as _i2;
-
-import 'package:atode_server/src/generated/protocol.dart' as _i3;
+import '../accounts/client_info.dart' as _ihgi8gae;
 
 /// A client and its new token. The server shows the token only here, once.
 abstract class NewClientToken
-    implements _i1.SerializableModel, _i1.ProtocolSerialization {
+    implements _is.SerializableModel, _is.ProtocolSerialization {
   NewClientToken._({required this.client, required this.token});
 
   factory NewClientToken({
-    required _i2.ClientInfo client,
+    required _ihgi8gae.ClientInfo client,
     required String token,
   }) = _NewClientTokenImpl;
 
   factory NewClientToken.fromJson(Map<String, dynamic> jsonSerialization) {
     return NewClientToken(
-      client: _i3.Protocol().deserialize<_i2.ClientInfo>(
+      client: _it724jr0.Protocol().deserialize<_ihgi8gae.ClientInfo>(
         jsonSerialization['client'],
       ),
       token: jsonSerialization['token'] as String,
     );
   }
 
-  _i2.ClientInfo client;
+  _ihgi8gae.ClientInfo client;
 
   String token;
 
   /// Returns a shallow copy of this [NewClientToken]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
-  NewClientToken copyWith({_i2.ClientInfo? client, String? token});
+  @_is.useResult
+  NewClientToken copyWith({_ihgi8gae.ClientInfo? client, String? token});
   @override
   Map<String, dynamic> toJson() {
     return {
@@ -64,19 +62,21 @@ abstract class NewClientToken
 
   @override
   String toString() {
-    return _i1.SerializationManager.encode(this);
+    return _is.SerializationManager.encode(this);
   }
 }
 
 class _NewClientTokenImpl extends NewClientToken {
-  _NewClientTokenImpl({required _i2.ClientInfo client, required String token})
-    : super._(client: client, token: token);
+  _NewClientTokenImpl({
+    required _ihgi8gae.ClientInfo client,
+    required String token,
+  }) : super._(client: client, token: token);
 
   /// Returns a shallow copy of this [NewClientToken]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   @override
-  NewClientToken copyWith({_i2.ClientInfo? client, String? token}) {
+  NewClientToken copyWith({_ihgi8gae.ClientInfo? client, String? token}) {
     return NewClientToken(
       client: client ?? this.client.copyWith(),
       token: token ?? this.token,

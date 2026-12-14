@@ -78,7 +78,7 @@ void main() {
   }
 
   Matcher status(int code) => throwsA(
-    isA<ServerpodClientException>().having(
+    isA<ServerpodClientHttpException>().having(
       (e) => e.statusCode,
       'statusCode',
       code,

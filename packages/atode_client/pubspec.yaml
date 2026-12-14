@@ -11,8 +11,8 @@ dependencies:
   atode_sync: any
   # SHA-256 for the PKCE challenge of the browser hand-off (#53).
   crypto: 3.0.8
-  # 3.4.14 (2026-12-05) is inside the 7-day supply-chain quarantine.
-  serverpod_client: 3.4.13
+  # 4.2.0 was published on 2026-12-05, outside the 7-day quarantine.
+  serverpod_client: 4.2.0
 
 dev_dependencies:
   lints: 6.1.0

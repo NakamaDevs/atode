@@ -10,12 +10,12 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
-import 'package:serverpod_client/serverpod_client.dart' as _i1;
+import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
 /// A passkey of the signed-in account, as the web app shows it (GH-53).
 /// It never holds a key or a credential ID.
-abstract class PasskeyInfo implements _i1.SerializableModel {
+abstract class PasskeyInfo
+    implements _isc.SerializableModel, _isc.ProtocolSerialization {
   PasskeyInfo._({
     required this.id,
     required this.label,
@@ -25,7 +25,7 @@ abstract class PasskeyInfo implements _i1.SerializableModel {
   });
 
   factory PasskeyInfo({
-    required _i1.UuidValue id,
+    required _isc.UuidValue id,
     required String label,
     required DateTime createdAt,
     DateTime? lastUsedAt,
@@ -34,19 +34,21 @@ abstract class PasskeyInfo implements _i1.SerializableModel {
 
   factory PasskeyInfo.fromJson(Map<String, dynamic> jsonSerialization) {
     return PasskeyInfo(
-      id: _i1.UuidValueJsonExtension.fromJson(jsonSerialization['id']),
+      id: _isc.UuidValueJsonExtension.fromJson(jsonSerialization['id']),
       label: jsonSerialization['label'] as String,
-      createdAt: _i1.DateTimeJsonExtension.fromJson(
+      createdAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
       lastUsedAt: jsonSerialization['lastUsedAt'] == null
           ? null
-          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['lastUsedAt']),
-      synced: _i1.BoolJsonExtension.fromJson(jsonSerialization['synced']),
+          : _isc.DateTimeJsonExtension.fromJson(
+              jsonSerialization['lastUsedAt'],
+            ),
+      synced: _isc.BoolJsonExtension.fromJson(jsonSerialization['synced']),
     );
   }
 
-  _i1.UuidValue id;
+  _isc.UuidValue id;
 
   String label;
 
@@ -60,12 +62,12 @@ abstract class PasskeyInfo implements _i1.SerializableModel {
 
   /// Returns a shallow copy of this [PasskeyInfo]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   PasskeyInfo copyWith({
-    _i1.UuidValue? id,
+    _isc.UuidValue? id,
     String? label,
     DateTime? createdAt,
-    DateTime? lastUsedAt,
+    DateTime? lastUsedAt = const _isc.$UndefinedDateTime(),
     bool? synced,
   });
   @override
@@ -81,16 +83,26 @@ abstract class PasskeyInfo implements _i1.SerializableModel {
   }
 
   @override
+  Map<String, dynamic> toJsonForProtocol() {
+    return {
+      '__className__': 'PasskeyInfo',
+      'id': id.toJson(),
+      'label': label,
+      'createdAt': createdAt.toJson(),
+      if (lastUsedAt != null) 'lastUsedAt': lastUsedAt?.toJson(),
+      'synced': synced,
+    };
+  }
+
+  @override
   String toString() {
-    return _i1.SerializationManager.encode(this);
+    return _isc.SerializationManager.encode(this);
   }
 }
 
-class _Undefined {}
-
 class _PasskeyInfoImpl extends PasskeyInfo {
   _PasskeyInfoImpl({
-    required _i1.UuidValue id,
+    required _isc.UuidValue id,
     required String label,
     required DateTime createdAt,
     DateTime? lastUsedAt,
@@ -105,20 +117,22 @@ class _PasskeyInfoImpl extends PasskeyInfo {
 
   /// Returns a shallow copy of this [PasskeyInfo]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   @override
   PasskeyInfo copyWith({
-    _i1.UuidValue? id,
+    _isc.UuidValue? id,
     String? label,
     DateTime? createdAt,
-    Object? lastUsedAt = _Undefined,
+    DateTime? lastUsedAt = const _isc.$UndefinedDateTime(),
     bool? synced,
   }) {
     return PasskeyInfo(
       id: id ?? this.id,
       label: label ?? this.label,
       createdAt: createdAt ?? this.createdAt,
-      lastUsedAt: lastUsedAt is DateTime? ? lastUsedAt : this.lastUsedAt,
+      lastUsedAt: lastUsedAt is _isc.UndefinedSentinel
+          ? this.lastUsedAt
+          : lastUsedAt,
       synced: synced ?? this.synced,
     );
   }

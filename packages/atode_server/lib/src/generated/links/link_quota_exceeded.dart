@@ -10,16 +10,15 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
-import 'package:serverpod/serverpod.dart' as _i1;
+import 'package:serverpod/serverpod.dart' as _is;
 
 /// A save or update call that would pass the link limit of the account
 /// (GH-40). The server stored nothing from the call.
 abstract class LinkQuotaExceeded
     implements
-        _i1.SerializableException,
-        _i1.SerializableModel,
-        _i1.ProtocolSerialization {
+        _is.SerializableException,
+        _is.SerializableModel,
+        _is.ProtocolSerialization {
   LinkQuotaExceeded._({
     required this.message,
     required this.limit,
@@ -50,7 +49,7 @@ abstract class LinkQuotaExceeded
 
   /// Returns a shallow copy of this [LinkQuotaExceeded]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   LinkQuotaExceeded copyWith({String? message, int? limit, int? liveLinks});
   @override
   Map<String, dynamic> toJson() {
@@ -87,7 +86,7 @@ class _LinkQuotaExceededImpl extends LinkQuotaExceeded {
 
   /// Returns a shallow copy of this [LinkQuotaExceeded]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   @override
   LinkQuotaExceeded copyWith({String? message, int? limit, int? liveLinks}) {
     return LinkQuotaExceeded(

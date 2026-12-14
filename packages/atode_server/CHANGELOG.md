@@ -10,6 +10,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The server uses Serverpod 4.2.0, from 3.4.13 (#63). A new migration,
+  `20261214102304395-upgrade-4-0`, adds columns, tables, and indexes to the
+  tables of Serverpod itself (file storage, future calls, and logs). It
+  changes no Atode table.
+
 ## [0.10.1] - 2026-12-14
 
 ### Security

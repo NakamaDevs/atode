@@ -10,16 +10,15 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:atode_client/src/protocol/protocol.dart' as _icrl3z0k;
+import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
-import 'package:serverpod_client/serverpod_client.dart' as _i1;
-
-import '../links/link_data.dart' as _i2;
-
-import 'package:atode_client/src/protocol/protocol.dart' as _i3;
+import '../links/link_data.dart' as _i5k1fk6h;
 
 /// The sync state of a link on the wire (M11): the link, the time of the
 /// last change of each field that can change, and the delete time.
-abstract class LinkStateData implements _i1.SerializableModel {
+abstract class LinkStateData
+    implements _isc.SerializableModel, _isc.ProtocolSerialization {
   LinkStateData._({
     required this.link,
     required this.readChangedAt,
@@ -30,7 +29,7 @@ abstract class LinkStateData implements _i1.SerializableModel {
   });
 
   factory LinkStateData({
-    required _i2.LinkData link,
+    required _i5k1fk6h.LinkData link,
     required DateTime readChangedAt,
     required DateTime archivedChangedAt,
     required DateTime tagsChangedAt,
@@ -40,26 +39,28 @@ abstract class LinkStateData implements _i1.SerializableModel {
 
   factory LinkStateData.fromJson(Map<String, dynamic> jsonSerialization) {
     return LinkStateData(
-      link: _i3.Protocol().deserialize<_i2.LinkData>(jsonSerialization['link']),
-      readChangedAt: _i1.DateTimeJsonExtension.fromJson(
+      link: _icrl3z0k.Protocol().deserialize<_i5k1fk6h.LinkData>(
+        jsonSerialization['link'],
+      ),
+      readChangedAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['readChangedAt'],
       ),
-      archivedChangedAt: _i1.DateTimeJsonExtension.fromJson(
+      archivedChangedAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['archivedChangedAt'],
       ),
-      tagsChangedAt: _i1.DateTimeJsonExtension.fromJson(
+      tagsChangedAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['tagsChangedAt'],
       ),
-      favoriteChangedAt: _i1.DateTimeJsonExtension.fromJson(
+      favoriteChangedAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['favoriteChangedAt'],
       ),
       deletedAt: jsonSerialization['deletedAt'] == null
           ? null
-          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['deletedAt']),
+          : _isc.DateTimeJsonExtension.fromJson(jsonSerialization['deletedAt']),
     );
   }
 
-  _i2.LinkData link;
+  _i5k1fk6h.LinkData link;
 
   DateTime readChangedAt;
 
@@ -74,14 +75,14 @@ abstract class LinkStateData implements _i1.SerializableModel {
 
   /// Returns a shallow copy of this [LinkStateData]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   LinkStateData copyWith({
-    _i2.LinkData? link,
+    _i5k1fk6h.LinkData? link,
     DateTime? readChangedAt,
     DateTime? archivedChangedAt,
     DateTime? tagsChangedAt,
     DateTime? favoriteChangedAt,
-    DateTime? deletedAt,
+    DateTime? deletedAt = const _isc.$UndefinedDateTime(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -97,16 +98,27 @@ abstract class LinkStateData implements _i1.SerializableModel {
   }
 
   @override
+  Map<String, dynamic> toJsonForProtocol() {
+    return {
+      '__className__': 'LinkStateData',
+      'link': link.toJsonForProtocol(),
+      'readChangedAt': readChangedAt.toJson(),
+      'archivedChangedAt': archivedChangedAt.toJson(),
+      'tagsChangedAt': tagsChangedAt.toJson(),
+      'favoriteChangedAt': favoriteChangedAt.toJson(),
+      if (deletedAt != null) 'deletedAt': deletedAt?.toJson(),
+    };
+  }
+
+  @override
   String toString() {
-    return _i1.SerializationManager.encode(this);
+    return _isc.SerializationManager.encode(this);
   }
 }
 
-class _Undefined {}
-
 class _LinkStateDataImpl extends LinkStateData {
   _LinkStateDataImpl({
-    required _i2.LinkData link,
+    required _i5k1fk6h.LinkData link,
     required DateTime readChangedAt,
     required DateTime archivedChangedAt,
     required DateTime tagsChangedAt,
@@ -123,15 +135,15 @@ class _LinkStateDataImpl extends LinkStateData {
 
   /// Returns a shallow copy of this [LinkStateData]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   @override
   LinkStateData copyWith({
-    _i2.LinkData? link,
+    _i5k1fk6h.LinkData? link,
     DateTime? readChangedAt,
     DateTime? archivedChangedAt,
     DateTime? tagsChangedAt,
     DateTime? favoriteChangedAt,
-    Object? deletedAt = _Undefined,
+    DateTime? deletedAt = const _isc.$UndefinedDateTime(),
   }) {
     return LinkStateData(
       link: link ?? this.link.copyWith(),
@@ -139,7 +151,9 @@ class _LinkStateDataImpl extends LinkStateData {
       archivedChangedAt: archivedChangedAt ?? this.archivedChangedAt,
       tagsChangedAt: tagsChangedAt ?? this.tagsChangedAt,
       favoriteChangedAt: favoriteChangedAt ?? this.favoriteChangedAt,
-      deletedAt: deletedAt is DateTime? ? deletedAt : this.deletedAt,
+      deletedAt: deletedAt is _isc.UndefinedSentinel
+          ? this.deletedAt
+          : deletedAt,
     );
   }
 }

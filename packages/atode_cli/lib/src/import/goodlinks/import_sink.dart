@@ -1,5 +1,9 @@
 import 'package:atode_client/atode_client.dart'
-    show InvalidSaveRequest, LinkQuotaExceeded, ServerpodClientException;
+    show
+        InvalidSaveRequest,
+        LinkQuotaExceeded,
+        ServerpodClientException,
+        ServerpodClientHttpException;
 import 'package:atode_core/atode_core.dart';
 
 import '../../atode_api.dart';
@@ -79,7 +83,10 @@ final class ServerImportSink implements ImportSink {
     } on InvalidSaveRequest {
       throw const SinkRefusedBatch();
     } on ServerpodClientException catch (error) {
-      final status = error.statusCode;
+      // An error with no HTTP answer has no status: the network failed.
+      final status = error is ServerpodClientHttpException
+          ? error.statusCode
+          : -1;
       if (status == 401 || status == 403) throw const SinkUnauthorized();
       if (status == 429) throw const SinkRateLimited();
       if (status >= 500 || status < 0) {

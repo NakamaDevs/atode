@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:atode_client/atode_client.dart'
-    show InvalidListRequest, LinkQuotaExceeded, ServerpodClientException;
+    show InvalidListRequest, LinkQuotaExceeded, ServerpodClientHttpException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
@@ -68,8 +68,9 @@ String describeSyncError(Object error) => switch (error) {
   LinkQuotaExceeded(:final limit) =>
     'the account is full. The server keeps at most ${_grouped(limit)} '
         '${limit == 1 ? 'link' : 'links'}. Delete links to make room',
-  ServerpodClientException(statusCode: 401) => 'the server refused the token',
-  ServerpodClientException(:final statusCode) when statusCode > 0 =>
+  ServerpodClientHttpException(statusCode: 401) =>
+    'the server refused the token',
+  ServerpodClientHttpException(:final statusCode) when statusCode > 0 =>
     'the server answered with error $statusCode',
   FormatException() => 'the server sent a link that this client cannot read',
   InvalidListRequest() => 'the server did not accept the sync position',
@@ -238,7 +239,7 @@ final class LinkSync {
       try {
         return await _once(serverUrl, backend);
       } on Object catch (error) {
-        if (error is! ServerpodClientException || error.statusCode != 429) {
+        if (error is! ServerpodClientHttpException || error.statusCode != 429) {
           // Not a 429: the error shows, and the 429 count starts again.
           final reason = describeSyncError(error);
           await lock.run(
@@ -251,7 +252,8 @@ final class LinkSync {
           return SyncOutcome.failed(
             reason,
             refused:
-                error is ServerpodClientException && error.statusCode == 401,
+                error is ServerpodClientHttpException &&
+                error.statusCode == 401,
           );
         }
         // The exe.dev proxy or the M9 guard: wait, and keep every change.

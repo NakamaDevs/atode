@@ -75,7 +75,7 @@ void main() {
         try {
           await tokenClient(token).link.list(null, 1);
           return HttpStatus.ok;
-        } on ServerpodClientException catch (e) {
+        } on ServerpodClientHttpException catch (e) {
           return e.statusCode;
         }
       }

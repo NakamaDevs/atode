@@ -18,7 +18,7 @@ typedef CheckServer = Future<ServerCheck> Function(SyncSettings settings);
 
 /// Maps an error from a server call to a [ServerCheck].
 ServerCheck classifyServerError(Object error) =>
-    error is ServerpodClientException && error.statusCode == 401
+    error is ServerpodClientHttpException && error.statusCode == 401
     ? ServerCheck.unauthenticated
     : ServerCheck.unreachable;
 

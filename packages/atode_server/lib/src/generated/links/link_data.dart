@@ -10,13 +10,12 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
-import 'package:serverpod/serverpod.dart' as _i1;
-import 'package:atode_server/src/generated/protocol.dart' as _i2;
+import 'package:atode_server/src/generated/protocol.dart' as _it724jr0;
+import 'package:serverpod/serverpod.dart' as _is;
 
 /// A link on the wire: the fields of `Link` from atode_core.
 abstract class LinkData
-    implements _i1.SerializableModel, _i1.ProtocolSerialization {
+    implements _is.SerializableModel, _is.ProtocolSerialization {
   LinkData._({
     required this.url,
     required this.normalizedUrl,
@@ -46,15 +45,17 @@ abstract class LinkData
       url: jsonSerialization['url'] as String,
       normalizedUrl: jsonSerialization['normalizedUrl'] as String,
       title: jsonSerialization['title'] as String,
-      savedAt: _i1.DateTimeJsonExtension.fromJson(jsonSerialization['savedAt']),
-      tags: _i2.Protocol().deserialize<List<String>>(jsonSerialization['tags']),
-      favorite: _i1.BoolJsonExtension.fromJson(jsonSerialization['favorite']),
+      savedAt: _is.DateTimeJsonExtension.fromJson(jsonSerialization['savedAt']),
+      tags: _it724jr0.Protocol().deserialize<List<String>>(
+        jsonSerialization['tags'],
+      ),
+      favorite: _is.BoolJsonExtension.fromJson(jsonSerialization['favorite']),
       readAt: jsonSerialization['readAt'] == null
           ? null
-          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['readAt']),
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['readAt']),
       archivedAt: jsonSerialization['archivedAt'] == null
           ? null
-          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['archivedAt']),
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['archivedAt']),
       source: jsonSerialization['source'] as String,
     );
   }
@@ -80,7 +81,7 @@ abstract class LinkData
 
   /// Returns a shallow copy of this [LinkData]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   LinkData copyWith({
     String? url,
     String? normalizedUrl,
@@ -88,8 +89,8 @@ abstract class LinkData
     DateTime? savedAt,
     List<String>? tags,
     bool? favorite,
-    DateTime? readAt,
-    DateTime? archivedAt,
+    DateTime? readAt = const _is.$UndefinedDateTime(),
+    DateTime? archivedAt = const _is.$UndefinedDateTime(),
     String? source,
   });
   @override
@@ -126,11 +127,9 @@ abstract class LinkData
 
   @override
   String toString() {
-    return _i1.SerializationManager.encode(this);
+    return _is.SerializationManager.encode(this);
   }
 }
-
-class _Undefined {}
 
 class _LinkDataImpl extends LinkData {
   _LinkDataImpl({
@@ -157,7 +156,7 @@ class _LinkDataImpl extends LinkData {
 
   /// Returns a shallow copy of this [LinkData]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   @override
   LinkData copyWith({
     String? url,
@@ -166,8 +165,8 @@ class _LinkDataImpl extends LinkData {
     DateTime? savedAt,
     List<String>? tags,
     bool? favorite,
-    Object? readAt = _Undefined,
-    Object? archivedAt = _Undefined,
+    DateTime? readAt = const _is.$UndefinedDateTime(),
+    DateTime? archivedAt = const _is.$UndefinedDateTime(),
     String? source,
   }) {
     return LinkData(
@@ -177,8 +176,10 @@ class _LinkDataImpl extends LinkData {
       savedAt: savedAt ?? this.savedAt,
       tags: tags ?? this.tags.map((e0) => e0).toList(),
       favorite: favorite ?? this.favorite,
-      readAt: readAt is DateTime? ? readAt : this.readAt,
-      archivedAt: archivedAt is DateTime? ? archivedAt : this.archivedAt,
+      readAt: readAt is _is.UndefinedSentinel ? this.readAt : readAt,
+      archivedAt: archivedAt is _is.UndefinedSentinel
+          ? this.archivedAt
+          : archivedAt,
       source: source ?? this.source,
     );
   }

@@ -4,7 +4,8 @@ import 'package:atode_client/atode_client.dart'
         DeviceCredential,
         FixedCredentialStore,
         MemoryCredentialStore,
-        ServerpodClientException;
+        ServerpodClientException,
+        ServerpodClientHttpException;
 
 import '../atode_api.dart';
 
@@ -121,13 +122,17 @@ final class PastedTokenSignIn implements SignIn {
       if (trade && traded != null && traded.rotates) {
         return SignedIn(serverUrl: serverUrl, credential: traded);
       }
-      if (error.statusCode == 401) {
+      // An error with no HTTP answer has no status: the network failed.
+      final status = error is ServerpodClientHttpException
+          ? error.statusCode
+          : -1;
+      if (status == 401) {
         throw const SignInException('The server refused the token.');
       }
       throw SignInException(
-        error.statusCode > 0
+        status > 0
             ? 'Sign-in failed: the server answered with error '
-                  '${error.statusCode}.'
+                  '$status.'
             : 'Sign-in failed: could not reach the server.',
         network: true,
       );

@@ -6,7 +6,7 @@ import 'package:atode_client/atode_client.dart'
         InvalidListRequest,
         InvalidUpdateRequest,
         LinkQuotaExceeded,
-        ServerpodClientException,
+        ServerpodClientHttpException,
         ServerpodSyncBackend;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
@@ -327,8 +327,9 @@ String describeSyncError(Object error) => switch (error) {
   LinkQuotaExceeded(:final limit) =>
     'the account is full. The server keeps at most ${_grouped(limit)} '
         '${limit == 1 ? 'link' : 'links'}. Delete links to make room',
-  ServerpodClientException(statusCode: 401) => 'the server refused the token',
-  ServerpodClientException(:final statusCode) when statusCode > 0 =>
+  ServerpodClientHttpException(statusCode: 401) =>
+    'the server refused the token',
+  ServerpodClientHttpException(:final statusCode) when statusCode > 0 =>
     'the server answered with error $statusCode',
   FormatException() => 'the server sent a link the extension cannot read',
   InvalidListRequest() => 'the server did not accept the sync position',
@@ -672,7 +673,7 @@ final class LinkSyncer {
               ),
       );
     } on Object catch (error) {
-      if (error is ServerpodClientException && error.statusCode == 429) {
+      if (error is ServerpodClientHttpException && error.statusCode == 429) {
         // The exe.dev proxy or the M9 guard: wait, and keep every change.
         Duration? wait;
         await _mutate((s) async {

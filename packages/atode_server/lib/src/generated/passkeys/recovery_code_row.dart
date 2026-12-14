@@ -8,19 +8,20 @@
 // ignore_for_file: type_literal_in_constant_pattern
 // ignore_for_file: use_super_parameters
 // ignore_for_file: invalid_use_of_internal_member
+// ignore_for_file: dead_code, unnecessary_null_comparison
+
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-// ignore_for_file: unnecessary_null_comparison
+import 'dart:async' as _ida;
 
-import 'package:serverpod/serverpod.dart' as _i1;
+import 'package:atode_server/src/generated/protocol.dart' as _it724jr0;
+import 'package:serverpod/serverpod.dart' as _is;
 
-import '../accounts/account_row.dart' as _i2;
-
-import 'package:atode_server/src/generated/protocol.dart' as _i3;
+import '../accounts/account_row.dart' as _iivzj9fr;
 
 /// The saved recovery code of an account (GH-53). Only the SHA-256 of
 /// the code is stored. An account has at most one.
 abstract class RecoveryCodeRow
-    implements _i1.TableRow<int?>, _i1.ProtocolSerialization {
+    implements _is.TableRow<int?>, _is.ProtocolSerialization {
   RecoveryCodeRow._({
     this.id,
     required this.accountId,
@@ -31,8 +32,8 @@ abstract class RecoveryCodeRow
 
   factory RecoveryCodeRow({
     int? id,
-    required _i1.UuidValue accountId,
-    _i2.AccountRow? account,
+    required _is.UuidValue accountId,
+    _iivzj9fr.AccountRow? account,
     required String codeHash,
     required DateTime createdAt,
   }) = _RecoveryCodeRowImpl;
@@ -40,16 +41,16 @@ abstract class RecoveryCodeRow
   factory RecoveryCodeRow.fromJson(Map<String, dynamic> jsonSerialization) {
     return RecoveryCodeRow(
       id: jsonSerialization['id'] as int?,
-      accountId: _i1.UuidValueJsonExtension.fromJson(
+      accountId: _is.UuidValueJsonExtension.fromJson(
         jsonSerialization['accountId'],
       ),
       account: jsonSerialization['account'] == null
           ? null
-          : _i3.Protocol().deserialize<_i2.AccountRow>(
+          : _it724jr0.Protocol().deserialize<_iivzj9fr.AccountRow>(
               jsonSerialization['account'],
             ),
       codeHash: jsonSerialization['codeHash'] as String,
-      createdAt: _i1.DateTimeJsonExtension.fromJson(
+      createdAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
     );
@@ -62,9 +63,9 @@ abstract class RecoveryCodeRow
   @override
   int? id;
 
-  _i1.UuidValue accountId;
+  _is.UuidValue accountId;
 
-  _i2.AccountRow? account;
+  _iivzj9fr.AccountRow? account;
 
   /// The hex SHA-256 of the code, without its hyphens, in upper case.
   String codeHash;
@@ -72,15 +73,15 @@ abstract class RecoveryCodeRow
   DateTime createdAt;
 
   @override
-  _i1.Table<int?> get table => t;
+  _is.Table<int?> get table => t;
 
   /// Returns a shallow copy of this [RecoveryCodeRow]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   RecoveryCodeRow copyWith({
     int? id,
-    _i1.UuidValue? accountId,
-    _i2.AccountRow? account,
+    _is.UuidValue? accountId,
+    _iivzj9fr.AccountRow? account = const _UndefinedRecoveryCodeRow$account(),
     String? codeHash,
     DateTime? createdAt,
   });
@@ -101,17 +102,18 @@ abstract class RecoveryCodeRow
     return {};
   }
 
-  static RecoveryCodeRowInclude include({_i2.AccountRowInclude? account}) {
+  static RecoveryCodeRowInclude include({
+    _iivzj9fr.AccountRowInclude? account,
+  }) {
     return RecoveryCodeRowInclude._(account: account);
   }
 
   static RecoveryCodeRowIncludeList includeList({
-    _i1.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
+    _is.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
     int? limit,
     int? offset,
-    _i1.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
-    bool orderDescending = false,
-    _i1.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
+    _is.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
+    _is.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
     RecoveryCodeRowInclude? include,
   }) {
     return RecoveryCodeRowIncludeList._(
@@ -119,7 +121,6 @@ abstract class RecoveryCodeRow
       limit: limit,
       offset: offset,
       orderBy: orderBy?.call(RecoveryCodeRow.t),
-      orderDescending: orderDescending,
       orderByList: orderByList?.call(RecoveryCodeRow.t),
       include: include,
     );
@@ -127,17 +128,22 @@ abstract class RecoveryCodeRow
 
   @override
   String toString() {
-    return _i1.SerializationManager.encode(this);
+    return _is.SerializationManager.encode(this);
   }
 }
 
 class _Undefined {}
 
+class _UndefinedRecoveryCodeRow$account extends _is.UndefinedSentinel
+    implements _iivzj9fr.AccountRow {
+  const _UndefinedRecoveryCodeRow$account();
+}
+
 class _RecoveryCodeRowImpl extends RecoveryCodeRow {
   _RecoveryCodeRowImpl({
     int? id,
-    required _i1.UuidValue accountId,
-    _i2.AccountRow? account,
+    required _is.UuidValue accountId,
+    _iivzj9fr.AccountRow? account,
     required String codeHash,
     required DateTime createdAt,
   }) : super._(
@@ -150,77 +156,79 @@ class _RecoveryCodeRowImpl extends RecoveryCodeRow {
 
   /// Returns a shallow copy of this [RecoveryCodeRow]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   @override
   RecoveryCodeRow copyWith({
     Object? id = _Undefined,
-    _i1.UuidValue? accountId,
-    Object? account = _Undefined,
+    _is.UuidValue? accountId,
+    _iivzj9fr.AccountRow? account = const _UndefinedRecoveryCodeRow$account(),
     String? codeHash,
     DateTime? createdAt,
   }) {
     return RecoveryCodeRow(
       id: id is int? ? id : this.id,
       accountId: accountId ?? this.accountId,
-      account: account is _i2.AccountRow? ? account : this.account?.copyWith(),
+      account: account is _is.UndefinedSentinel
+          ? this.account?.copyWith()
+          : account,
       codeHash: codeHash ?? this.codeHash,
       createdAt: createdAt ?? this.createdAt,
     );
   }
 }
 
-class RecoveryCodeRowUpdateTable extends _i1.UpdateTable<RecoveryCodeRowTable> {
+class RecoveryCodeRowUpdateTable extends _is.UpdateTable<RecoveryCodeRowTable> {
   RecoveryCodeRowUpdateTable(super.table);
 
-  _i1.ColumnValue<_i1.UuidValue, _i1.UuidValue> accountId(
-    _i1.UuidValue value,
-  ) => _i1.ColumnValue(table.accountId, value);
+  _is.ColumnValue<_is.UuidValue, _is.UuidValue> accountId(
+    _is.UuidValue value,
+  ) => _is.ColumnValue(table.accountId, value);
 
-  _i1.ColumnValue<String, String> codeHash(String value) =>
-      _i1.ColumnValue(table.codeHash, value);
+  _is.ColumnValue<String, String> codeHash(String value) =>
+      _is.ColumnValue(table.codeHash, value);
 
-  _i1.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
-      _i1.ColumnValue(table.createdAt, value);
+  _is.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
+      _is.ColumnValue(table.createdAt, value);
 }
 
-class RecoveryCodeRowTable extends _i1.Table<int?> {
+class RecoveryCodeRowTable extends _is.Table<int?> {
   RecoveryCodeRowTable({super.tableRelation})
     : super(tableName: 'recovery_code') {
     updateTable = RecoveryCodeRowUpdateTable(this);
-    accountId = _i1.ColumnUuid('accountId', this);
-    codeHash = _i1.ColumnString('codeHash', this);
-    createdAt = _i1.ColumnDateTime('createdAt', this);
+    accountId = _is.ColumnUuid('accountId', this);
+    codeHash = _is.ColumnString('codeHash', this);
+    createdAt = _is.ColumnDateTime('createdAt', this);
   }
 
   late final RecoveryCodeRowUpdateTable updateTable;
 
-  late final _i1.ColumnUuid accountId;
+  late final _is.ColumnUuid accountId;
 
-  _i2.AccountRowTable? _account;
+  _iivzj9fr.AccountRowTable? _account;
 
   /// The hex SHA-256 of the code, without its hyphens, in upper case.
-  late final _i1.ColumnString codeHash;
+  late final _is.ColumnString codeHash;
 
-  late final _i1.ColumnDateTime createdAt;
+  late final _is.ColumnDateTime createdAt;
 
-  _i2.AccountRowTable get account {
+  _iivzj9fr.AccountRowTable get account {
     if (_account != null) return _account!;
-    _account = _i1.createRelationTable(
+    _account = _is.createRelationTable(
       relationFieldName: 'account',
       field: RecoveryCodeRow.t.accountId,
-      foreignField: _i2.AccountRow.t.id,
+      foreignField: _iivzj9fr.AccountRow.t.id,
       tableRelation: tableRelation,
       createTable: (foreignTableRelation) =>
-          _i2.AccountRowTable(tableRelation: foreignTableRelation),
+          _iivzj9fr.AccountRowTable(tableRelation: foreignTableRelation),
     );
     return _account!;
   }
 
   @override
-  List<_i1.Column> get columns => [id, accountId, codeHash, createdAt];
+  List<_is.Column> get columns => [id, accountId, codeHash, createdAt];
 
   @override
-  _i1.Table? getRelationTable(String relationField) {
+  _is.Table? getRelationTable(String relationField) {
     if (relationField == 'account') {
       return account;
     }
@@ -228,27 +236,26 @@ class RecoveryCodeRowTable extends _i1.Table<int?> {
   }
 }
 
-class RecoveryCodeRowInclude extends _i1.IncludeObject {
-  RecoveryCodeRowInclude._({_i2.AccountRowInclude? account}) {
+class RecoveryCodeRowInclude extends _is.IncludeObject {
+  RecoveryCodeRowInclude._({_iivzj9fr.AccountRowInclude? account}) {
     _account = account;
   }
 
-  _i2.AccountRowInclude? _account;
+  _iivzj9fr.AccountRowInclude? _account;
 
   @override
-  Map<String, _i1.Include?> get includes => {'account': _account};
+  Map<String, _is.Include?> get includes => {'account': _account};
 
   @override
-  _i1.Table<int?> get table => RecoveryCodeRow.t;
+  _is.Table<int?> get table => RecoveryCodeRow.t;
 }
 
-class RecoveryCodeRowIncludeList extends _i1.IncludeList {
+class RecoveryCodeRowIncludeList extends _is.IncludeList {
   RecoveryCodeRowIncludeList._({
-    _i1.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
+    _is.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
     super.limit,
     super.offset,
     super.orderBy,
-    super.orderDescending,
     super.orderByList,
     super.include,
   }) {
@@ -256,10 +263,10 @@ class RecoveryCodeRowIncludeList extends _i1.IncludeList {
   }
 
   @override
-  Map<String, _i1.Include?> get includes => include?.includes ?? {};
+  Map<String, _is.Include?> get includes => include?.includes ?? {};
 
   @override
-  _i1.Table<int?> get table => RecoveryCodeRow.t;
+  _is.Table<int?> get table => RecoveryCodeRow.t;
 }
 
 class RecoveryCodeRowRepository {
@@ -290,29 +297,92 @@ class RecoveryCodeRowRepository {
   /// );
   /// ```
   Future<List<RecoveryCodeRow>> find(
-    _i1.DatabaseSession session, {
-    _i1.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
+    _is.DatabaseSession session, {
+    _is.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
     int? limit,
     int? offset,
-    _i1.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
-    bool orderDescending = false,
-    _i1.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
-    _i1.Transaction? transaction,
+    _is.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
+    _is.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
+    _is.Transaction? transaction,
     RecoveryCodeRowInclude? include,
-    _i1.LockMode? lockMode,
-    _i1.LockBehavior? lockBehavior,
+    _is.LockMode? lockMode,
+    _is.LockBehavior? lockBehavior,
   }) async {
     return session.db.find<RecoveryCodeRow>(
       where: where?.call(RecoveryCodeRow.t),
       orderBy: orderBy?.call(RecoveryCodeRow.t),
       orderByList: orderByList?.call(RecoveryCodeRow.t),
-      orderDescending: orderDescending,
       limit: limit,
       offset: offset,
       transaction: transaction,
       include: include,
       lockMode: lockMode,
       lockBehavior: lockBehavior,
+    );
+  }
+
+  /// Emits [RecoveryCodeRow]s matching the given query parameters every time the
+  /// source tables are modified.
+  ///
+  /// Use [where] to specify which items to include in the return value.
+  /// If none is specified, all items will be returned.
+  ///
+  /// To specify the order of the items use [orderBy] or [orderByList]
+  /// when sorting by multiple columns.
+  ///
+  /// The maximum number of items can be set by [limit]. If no limit is set,
+  /// all items matching the query will be returned.
+  ///
+  /// [offset] defines how many items to skip, after which [limit] (or all)
+  /// items are read from the database.
+  ///
+  /// Use [throttle] to specify the minimum interval between queries. It can
+  /// also be set to `null`, in which case the stream will only be throttled
+  /// when its subscription is paused.
+  ///
+  /// Source tables are collected from the queried table, [where], [orderBy],
+  /// [orderByList], and the [include] graph. [alsoTriggerOnTables] is added
+  /// to that set. Pass [Table] instances such as `RecoveryCodeRow.t`.
+  ///
+  /// Raw [Expression] SQL is not inspected. Tables referenced only in raw
+  /// SQL must be passed via [alsoTriggerOnTables].
+  ///
+  /// The stream always reads committed state and never joins an ambient
+  /// [Transaction]. Emissions for a write fire after that write commits.
+  ///
+  /// Currently only supported on SQLite. Calling this method on PostgreSQL
+  /// throws an [UnsupportedError].
+  ///
+  /// ```dart
+  /// var subscription = Persons.db.watch(
+  ///   session,
+  ///   where: (t) => t.lastName.equals('Jones'),
+  ///   orderBy: (t) => t.firstName,
+  ///   limit: 100,
+  /// ).listen((persons) {
+  ///   // Handle the latest matching rows.
+  /// });
+  /// ```
+  _ida.Stream<List<RecoveryCodeRow>> watch(
+    _is.DatabaseSession session, {
+    _is.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
+    int? limit,
+    int? offset,
+    _is.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
+    _is.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
+    RecoveryCodeRowInclude? include,
+    Duration? throttle = const Duration(milliseconds: 30),
+    Iterable<_is.Table>? alsoTriggerOnTables,
+  }) {
+    return session.db.watch<RecoveryCodeRow>(
+      where: where?.call(RecoveryCodeRow.t),
+      orderBy: orderBy?.call(RecoveryCodeRow.t),
+      orderByList: orderByList?.call(RecoveryCodeRow.t),
+      limit: limit,
+      offset: offset,
+      include: include,
+      throttle: throttle,
+      alsoTriggerOnTables: alsoTriggerOnTables,
     );
   }
 
@@ -334,22 +404,20 @@ class RecoveryCodeRowRepository {
   /// );
   /// ```
   Future<RecoveryCodeRow?> findFirstRow(
-    _i1.DatabaseSession session, {
-    _i1.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
+    _is.DatabaseSession session, {
+    _is.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
     int? offset,
-    _i1.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
-    bool orderDescending = false,
-    _i1.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
-    _i1.Transaction? transaction,
+    _is.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
+    _is.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
+    _is.Transaction? transaction,
     RecoveryCodeRowInclude? include,
-    _i1.LockMode? lockMode,
-    _i1.LockBehavior? lockBehavior,
+    _is.LockMode? lockMode,
+    _is.LockBehavior? lockBehavior,
   }) async {
     return session.db.findFirstRow<RecoveryCodeRow>(
       where: where?.call(RecoveryCodeRow.t),
       orderBy: orderBy?.call(RecoveryCodeRow.t),
       orderByList: orderByList?.call(RecoveryCodeRow.t),
-      orderDescending: orderDescending,
       offset: offset,
       transaction: transaction,
       include: include,
@@ -360,12 +428,12 @@ class RecoveryCodeRowRepository {
 
   /// Finds a single [RecoveryCodeRow] by its [id] or null if no such row exists.
   Future<RecoveryCodeRow?> findById(
-    _i1.DatabaseSession session,
+    _is.DatabaseSession session,
     int id, {
-    _i1.Transaction? transaction,
+    _is.Transaction? transaction,
     RecoveryCodeRowInclude? include,
-    _i1.LockMode? lockMode,
-    _i1.LockBehavior? lockBehavior,
+    _is.LockMode? lockMode,
+    _is.LockBehavior? lockBehavior,
   }) async {
     return session.db.findById<RecoveryCodeRow>(
       id,
@@ -386,16 +454,22 @@ class RecoveryCodeRowRepository {
   /// If [ignoreConflicts] is set to `true`, rows that conflict with existing
   /// rows are silently skipped, and only the successfully inserted rows are
   /// returned.
+  ///
+  /// If [noReturn] is set to `true`, the inserted rows are not read back from
+  /// the database and an empty list is returned. This avoids the overhead of
+  /// transferring and deserializing the rows when the result is not needed.
   Future<List<RecoveryCodeRow>> insert(
-    _i1.DatabaseSession session,
+    _is.DatabaseSession session,
     List<RecoveryCodeRow> rows, {
-    _i1.Transaction? transaction,
+    _is.Transaction? transaction,
     bool ignoreConflicts = false,
+    bool noReturn = false,
   }) async {
     return session.db.insert<RecoveryCodeRow>(
       rows,
       transaction: transaction,
       ignoreConflicts: ignoreConflicts,
+      noReturn: noReturn,
     );
   }
 
@@ -403,11 +477,80 @@ class RecoveryCodeRowRepository {
   ///
   /// The returned [RecoveryCodeRow] will have its `id` field set.
   Future<RecoveryCodeRow> insertRow(
-    _i1.DatabaseSession session,
+    _is.DatabaseSession session,
     RecoveryCodeRow row, {
-    _i1.Transaction? transaction,
+    _is.Transaction? transaction,
   }) async {
     return session.db.insertRow<RecoveryCodeRow>(row, transaction: transaction);
+  }
+
+  /// Upserts all [RecoveryCodeRow]s in the list and returns the resulting rows.
+  ///
+  /// If a row conflicts on the given [conflictColumns], the existing row is
+  /// updated with the new values. Otherwise, a new row is inserted.
+  ///
+  /// If [updateColumns] is provided, only those columns will be updated on
+  /// conflict. If null, all non-conflict, non-id columns are updated.
+  ///
+  /// If [updateWhere] is provided, the update only applies to rows matching the
+  /// given expression. Conflicting rows that don't match are skipped and not
+  /// returned, so the resulting list may be shorter than [rows].
+  ///
+  /// The returned [RecoveryCodeRow]s will have their `id` fields set.
+  ///
+  /// This is an atomic operation, meaning that if one of the rows fails,
+  /// none of the rows will be affected.
+  ///
+  /// If [noReturn] is set to `true`, the resulting rows are not read back from
+  /// the database and an empty list is returned. This avoids the overhead of
+  /// transferring and deserializing the rows when the result is not needed.
+  Future<List<RecoveryCodeRow>> upsert(
+    _is.DatabaseSession session,
+    List<RecoveryCodeRow> rows, {
+    required _is.ColumnSelections<RecoveryCodeRowTable> conflictColumns,
+    _is.ColumnSelections<RecoveryCodeRowTable>? updateColumns,
+    _is.WhereExpressionBuilder<RecoveryCodeRowTable>? updateWhere,
+    _is.Transaction? transaction,
+    bool noReturn = false,
+  }) async {
+    return session.db.upsert<RecoveryCodeRow>(
+      rows,
+      conflictColumns: conflictColumns(RecoveryCodeRow.t),
+      updateColumns: updateColumns?.call(RecoveryCodeRow.t),
+      updateWhere: updateWhere?.call(RecoveryCodeRow.t),
+      transaction: transaction,
+      noReturn: noReturn,
+    );
+  }
+
+  /// Upserts a single [RecoveryCodeRow] and returns the resulting row.
+  ///
+  /// If the row conflicts on the given [conflictColumns], the existing row is
+  /// updated. Otherwise, a new row is inserted.
+  ///
+  /// If [updateColumns] is provided, only those columns will be updated on
+  /// conflict. If null, all non-conflict, non-id columns are updated.
+  ///
+  /// If [updateWhere] is provided, the update only applies when the existing
+  /// row matches the expression. Returns `null` if no row was affected — for
+  /// example when [updateWhere] does not match the conflicting row.
+  ///
+  /// The returned [RecoveryCodeRow] will have its `id` field set.
+  Future<RecoveryCodeRow?> upsertRow(
+    _is.DatabaseSession session,
+    RecoveryCodeRow row, {
+    required _is.ColumnSelections<RecoveryCodeRowTable> conflictColumns,
+    _is.ColumnSelections<RecoveryCodeRowTable>? updateColumns,
+    _is.WhereExpressionBuilder<RecoveryCodeRowTable>? updateWhere,
+    _is.Transaction? transaction,
+  }) async {
+    return session.db.upsertRow<RecoveryCodeRow>(
+      row,
+      conflictColumns: conflictColumns(RecoveryCodeRow.t),
+      updateColumns: updateColumns?.call(RecoveryCodeRow.t),
+      updateWhere: updateWhere?.call(RecoveryCodeRow.t),
+      transaction: transaction,
+    );
   }
 
   /// Updates all [RecoveryCodeRow]s in the list and returns the updated rows. If
@@ -415,16 +558,22 @@ class RecoveryCodeRowRepository {
   /// all columns.
   /// This is an atomic operation, meaning that if one of the rows fails to
   /// update, none of the rows will be updated.
+  ///
+  /// If [noReturn] is set to `true`, the updated rows are not read back from
+  /// the database and an empty list is returned. This avoids the overhead of
+  /// transferring and deserializing the rows when the result is not needed.
   Future<List<RecoveryCodeRow>> update(
-    _i1.DatabaseSession session,
+    _is.DatabaseSession session,
     List<RecoveryCodeRow> rows, {
-    _i1.ColumnSelections<RecoveryCodeRowTable>? columns,
-    _i1.Transaction? transaction,
+    _is.ColumnSelections<RecoveryCodeRowTable>? columns,
+    _is.Transaction? transaction,
+    bool noReturn = false,
   }) async {
     return session.db.update<RecoveryCodeRow>(
       rows,
       columns: columns?.call(RecoveryCodeRow.t),
       transaction: transaction,
+      noReturn: noReturn,
     );
   }
 
@@ -432,10 +581,10 @@ class RecoveryCodeRowRepository {
   /// Optionally, a list of [columns] can be provided to only update those
   /// columns. Defaults to all columns.
   Future<RecoveryCodeRow> updateRow(
-    _i1.DatabaseSession session,
+    _is.DatabaseSession session,
     RecoveryCodeRow row, {
-    _i1.ColumnSelections<RecoveryCodeRowTable>? columns,
-    _i1.Transaction? transaction,
+    _is.ColumnSelections<RecoveryCodeRowTable>? columns,
+    _is.Transaction? transaction,
   }) async {
     return session.db.updateRow<RecoveryCodeRow>(
       row,
@@ -447,11 +596,11 @@ class RecoveryCodeRowRepository {
   /// Updates a single [RecoveryCodeRow] by its [id] with the specified [columnValues].
   /// Returns the updated row or null if no row with the given id exists.
   Future<RecoveryCodeRow?> updateById(
-    _i1.DatabaseSession session,
+    _is.DatabaseSession session,
     int id, {
-    required _i1.ColumnValueListBuilder<RecoveryCodeRowUpdateTable>
+    required _is.ColumnValueListBuilder<RecoveryCodeRowUpdateTable>
     columnValues,
-    _i1.Transaction? transaction,
+    _is.Transaction? transaction,
   }) async {
     return session.db.updateById<RecoveryCodeRow>(
       id,
@@ -462,17 +611,21 @@ class RecoveryCodeRowRepository {
 
   /// Updates all [RecoveryCodeRow]s matching the [where] expression with the specified [columnValues].
   /// Returns the list of updated rows.
+  ///
+  /// If [noReturn] is set to `true`, the updated rows are not read back from
+  /// the database and an empty list is returned. This avoids the overhead of
+  /// transferring and deserializing the rows when the result is not needed.
   Future<List<RecoveryCodeRow>> updateWhere(
-    _i1.DatabaseSession session, {
-    required _i1.ColumnValueListBuilder<RecoveryCodeRowUpdateTable>
+    _is.DatabaseSession session, {
+    required _is.ColumnValueListBuilder<RecoveryCodeRowUpdateTable>
     columnValues,
-    required _i1.WhereExpressionBuilder<RecoveryCodeRowTable> where,
+    required _is.WhereExpressionBuilder<RecoveryCodeRowTable> where,
     int? limit,
     int? offset,
-    _i1.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
-    _i1.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
-    bool orderDescending = false,
-    _i1.Transaction? transaction,
+    _is.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
+    _is.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
+    _is.Transaction? transaction,
+    bool noReturn = false,
   }) async {
     return session.db.updateWhere<RecoveryCodeRow>(
       columnValues: columnValues(RecoveryCodeRow.t.updateTable),
@@ -481,50 +634,80 @@ class RecoveryCodeRowRepository {
       offset: offset,
       orderBy: orderBy?.call(RecoveryCodeRow.t),
       orderByList: orderByList?.call(RecoveryCodeRow.t),
-      orderDescending: orderDescending,
       transaction: transaction,
+      noReturn: noReturn,
     );
   }
 
   /// Deletes all [RecoveryCodeRow]s in the list and returns the deleted rows.
+  ///
+  /// To specify the order of the returned rows use [orderBy] or [orderByList]
+  /// when sorting by multiple columns.
+  ///
   /// This is an atomic operation, meaning that if one of the rows fail to
   /// be deleted, none of the rows will be deleted.
+  ///
+  /// If [noReturn] is set to `true`, the deleted rows are not read back from
+  /// the database and an empty list is returned. This avoids the overhead of
+  /// transferring and deserializing the rows when the result is not needed.
   Future<List<RecoveryCodeRow>> delete(
-    _i1.DatabaseSession session,
+    _is.DatabaseSession session,
     List<RecoveryCodeRow> rows, {
-    _i1.Transaction? transaction,
+    _is.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
+    _is.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
+    _is.Transaction? transaction,
+    bool noReturn = false,
   }) async {
-    return session.db.delete<RecoveryCodeRow>(rows, transaction: transaction);
+    return session.db.delete<RecoveryCodeRow>(
+      rows,
+      orderBy: orderBy?.call(RecoveryCodeRow.t),
+      orderByList: orderByList?.call(RecoveryCodeRow.t),
+      transaction: transaction,
+      noReturn: noReturn,
+    );
   }
 
   /// Deletes a single [RecoveryCodeRow].
   Future<RecoveryCodeRow> deleteRow(
-    _i1.DatabaseSession session,
+    _is.DatabaseSession session,
     RecoveryCodeRow row, {
-    _i1.Transaction? transaction,
+    _is.Transaction? transaction,
   }) async {
     return session.db.deleteRow<RecoveryCodeRow>(row, transaction: transaction);
   }
 
   /// Deletes all rows matching the [where] expression.
+  ///
+  /// To specify the order of the returned rows use [orderBy] or [orderByList]
+  /// when sorting by multiple columns.
+  ///
+  /// If [noReturn] is set to `true`, the deleted rows are not read back from
+  /// the database and an empty list is returned. This avoids the overhead of
+  /// transferring and deserializing the rows when the result is not needed.
   Future<List<RecoveryCodeRow>> deleteWhere(
-    _i1.DatabaseSession session, {
-    required _i1.WhereExpressionBuilder<RecoveryCodeRowTable> where,
-    _i1.Transaction? transaction,
+    _is.DatabaseSession session, {
+    required _is.WhereExpressionBuilder<RecoveryCodeRowTable> where,
+    _is.OrderByBuilder<RecoveryCodeRowTable>? orderBy,
+    _is.OrderByListBuilder<RecoveryCodeRowTable>? orderByList,
+    _is.Transaction? transaction,
+    bool noReturn = false,
   }) async {
     return session.db.deleteWhere<RecoveryCodeRow>(
       where: where(RecoveryCodeRow.t),
+      orderBy: orderBy?.call(RecoveryCodeRow.t),
+      orderByList: orderByList?.call(RecoveryCodeRow.t),
       transaction: transaction,
+      noReturn: noReturn,
     );
   }
 
   /// Counts the number of rows matching the [where] expression. If omitted,
   /// will return the count of all rows in the table.
   Future<int> count(
-    _i1.DatabaseSession session, {
-    _i1.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
+    _is.DatabaseSession session, {
+    _is.WhereExpressionBuilder<RecoveryCodeRowTable>? where,
     int? limit,
-    _i1.Transaction? transaction,
+    _is.Transaction? transaction,
   }) async {
     return session.db.count<RecoveryCodeRow>(
       where: where?.call(RecoveryCodeRow.t),
@@ -535,11 +718,11 @@ class RecoveryCodeRowRepository {
 
   /// Acquires row-level locks on [RecoveryCodeRow] rows matching the [where] expression.
   Future<void> lockRows(
-    _i1.DatabaseSession session, {
-    required _i1.WhereExpressionBuilder<RecoveryCodeRowTable> where,
-    required _i1.LockMode lockMode,
-    required _i1.Transaction transaction,
-    _i1.LockBehavior lockBehavior = _i1.LockBehavior.wait,
+    _is.DatabaseSession session, {
+    required _is.WhereExpressionBuilder<RecoveryCodeRowTable> where,
+    required _is.LockMode lockMode,
+    required _is.Transaction transaction,
+    _is.LockBehavior lockBehavior = _is.LockBehavior.wait,
   }) async {
     return session.db.lockRows<RecoveryCodeRow>(
       where: where(RecoveryCodeRow.t),
@@ -556,10 +739,10 @@ class RecoveryCodeRowAttachRowRepository {
   /// Creates a relation between the given [RecoveryCodeRow] and [AccountRow]
   /// by setting the [RecoveryCodeRow]'s foreign key `accountId` to refer to the [AccountRow].
   Future<void> account(
-    _i1.DatabaseSession session,
+    _is.DatabaseSession session,
     RecoveryCodeRow recoveryCodeRow,
-    _i2.AccountRow account, {
-    _i1.Transaction? transaction,
+    _iivzj9fr.AccountRow account, {
+    _is.Transaction? transaction,
   }) async {
     if (recoveryCodeRow.id == null) {
       throw ArgumentError.notNull('recoveryCodeRow.id');

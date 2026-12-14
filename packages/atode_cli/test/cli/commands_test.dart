@@ -1,6 +1,6 @@
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart'
-    show DeviceCredential, ServerpodClientException;
+    show DeviceCredential, ServerpodClientUnknownHttpException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
@@ -411,7 +411,9 @@ void main() {
     test('GH34-AC12: a 429 on save stores the time of the next try with '
         'one call and no wait, exit 0', () async {
       await h.signIn();
-      h.server.failures.add(const ServerpodClientException('Too Many', 429));
+      h.server.failures.add(
+        ServerpodClientUnknownHttpException('Too Many', 429),
+      );
       expect(await h.run(['save', 'https://example.com/a']), 0);
       expect('${h.out}', contains('will sync later (too many requests'));
       expect(h.server.pushes, hasLength(1));
@@ -429,7 +431,7 @@ void main() {
       // The archive command gets the first 429, and sync the next three.
       h.server.failures.addAll([
         for (var i = 0; i < 4; i++)
-          const ServerpodClientException('Too Many', 429),
+          ServerpodClientUnknownHttpException('Too Many', 429),
       ]);
       await h.run(['archive', 'https://example.com/a']);
       h.now = h.now.add(const Duration(minutes: 10));

@@ -240,7 +240,7 @@ extension _ImportGoodLinks on _Run {
   Future<void> _checkToken(AtodeApi api) async {
     try {
       await api.check();
-    } on ServerpodClientException catch (error) {
+    } on ServerpodClientHttpException catch (error) {
       if (error.statusCode == 401 || error.statusCode == 403) {
         throw const TokenRefusedException();
       }

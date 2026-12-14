@@ -187,18 +187,16 @@ void main() {
         'Basic $basic',
         'tok',
       ]) {
-        expect(requestCredential(header, const {}), 'tok', reason: header);
+        expect(requestCredential(header), 'tok', reason: header);
       }
     });
 
-    test('the auth query parameter counts when there is no header', () {
-      expect(requestCredential(null, const {'auth': 'tok'}), 'tok');
-      expect(requestCredential('Bearer a', const {'auth': 'b'}), 'a');
-      expect(requestCredential(null, const {}), isNull);
+    test('a request with no header has no token', () {
+      expect(requestCredential(null), isNull);
     });
 
     test('a header that does not unwrap is the token itself', () {
-      expect(requestCredential('Bearer a b', const {}), 'Bearer a b');
+      expect(requestCredential('Bearer a b'), 'Bearer a b');
     });
   });
 

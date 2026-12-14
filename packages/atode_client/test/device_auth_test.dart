@@ -206,7 +206,11 @@ void main() {
     server.failure = ServerpodClientUnauthorized();
     final device = auth();
     final is401 = throwsA(
-      isA<ServerpodClientException>().having((e) => e.statusCode, 'code', 401),
+      isA<ServerpodClientHttpException>().having(
+        (e) => e.statusCode,
+        'code',
+        401,
+      ),
     );
     await expectLater(device.authHeaderValue, is401);
     await expectLater(device.authHeaderValue, is401);
@@ -230,7 +234,7 @@ void main() {
 
   test('GH54-AC30: a network error keeps the refresh token', () async {
     await store.write(const DeviceCredential(token: 'atode_rt_0'));
-    server.failure = const ServerpodClientException('no network', -1);
+    server.failure = const ServerpodClientNetworkException('no network');
     final device = auth();
     await expectLater(
       device.authHeaderValue,

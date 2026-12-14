@@ -358,7 +358,7 @@ void main() {
       expect(s.error, 'could not reach the server');
       expect(opened, closed);
 
-      server.error = ServerpodClientException('Unauthorized', 401);
+      server.error = ServerpodClientUnknownHttpException('Unauthorized', 401);
       await syncer.requestSync();
       expect((await state()).error, 'the server refused the token');
 
@@ -372,7 +372,7 @@ void main() {
 
     test('the sync state never holds the token', () async {
       await configure();
-      server.error = ServerpodClientException('bad $token', 500);
+      server.error = ServerpodClientUnknownHttpException('bad $token', 500);
       await syncer.requestSync();
       expect(
         jsonEncode(await area.get(SyncStateStore.key)),
@@ -1011,7 +1011,10 @@ void main() {
       await configure();
     });
 
-    const tooMany = ServerpodClientException('Too Many Requests', 429);
+    final tooMany = ServerpodClientUnknownHttpException(
+      'Too Many Requests',
+      429,
+    );
 
     test('GH38-AC7: a 429 stops the sync, keeps the queue, and says when it '
         'tries again', () async {
@@ -1098,7 +1101,7 @@ void main() {
       server.error = tooMany;
       await backoff.requestSync();
       now = (await state()).retryAt!;
-      server.error = const ServerpodClientException('down', -1);
+      server.error = const ServerpodClientNetworkException('down');
       await backoff.requestSync();
       final s = await state();
       expect(s.retryAt, isNull);
@@ -1408,7 +1411,10 @@ void main() {
       link.refuse.add(link_(37).url);
       link
         ..failAt = 1
-        ..failure = ServerpodClientException('Too Many Requests', 429);
+        ..failure = ServerpodClientUnknownHttpException(
+          'Too Many Requests',
+          429,
+        );
       await splitting.requestSync();
 
       final s = await state();
@@ -1422,7 +1428,7 @@ void main() {
       link.refuse.add(link_(37).url);
       link
         ..failAt = 2
-        ..failure = ServerpodClientException('Bad Gateway', 502);
+        ..failure = ServerpodClientUnknownHttpException('Bad Gateway', 502);
       await splitting.requestSync();
 
       final s = await state();

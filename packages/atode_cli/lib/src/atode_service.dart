@@ -3,7 +3,7 @@ import 'dart:io' show Directory;
 import 'dart:math';
 
 import 'package:atode_client/atode_client.dart'
-    show DeviceCredential, ServerpodClientException;
+    show DeviceCredential, ServerpodClientHttpException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:crypto/crypto.dart';
@@ -225,7 +225,7 @@ final class AtodeService {
     try {
       await api.check();
       return session.serverUrl;
-    } on ServerpodClientException catch (error) {
+    } on ServerpodClientHttpException catch (error) {
       if (error.statusCode == 401) throw const TokenRefusedException();
       throw ServerException(describeSyncError(error));
     } on Object catch (error) {

@@ -100,7 +100,7 @@ void main() {
   );
 
   final unauthenticated = throwsA(
-    isA<ServerpodClientException>().having(
+    isA<ServerpodClientHttpException>().having(
       (e) => e.statusCode,
       'statusCode',
       HttpStatus.unauthorized,
@@ -446,7 +446,7 @@ void main() {
       await expectLater(
         client.device.refresh(generateRefreshToken(const Uuid().v4())),
         throwsA(
-          isA<ServerpodClientException>().having(
+          isA<ServerpodClientHttpException>().having(
             (e) => e.statusCode,
             'statusCode',
             HttpStatus.tooManyRequests,

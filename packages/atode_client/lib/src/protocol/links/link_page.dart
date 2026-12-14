@@ -10,15 +10,14 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:atode_client/src/protocol/protocol.dart' as _icrl3z0k;
+import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
-import 'package:serverpod_client/serverpod_client.dart' as _i1;
-
-import '../links/link_data.dart' as _i2;
-
-import 'package:atode_client/src/protocol/protocol.dart' as _i3;
+import '../links/link_data.dart' as _i5k1fk6h;
 
 /// One page of the list feed, oldest first.
-abstract class LinkPage implements _i1.SerializableModel {
+abstract class LinkPage
+    implements _isc.SerializableModel, _isc.ProtocolSerialization {
   LinkPage._({
     required this.links,
     required this.cursor,
@@ -26,22 +25,22 @@ abstract class LinkPage implements _i1.SerializableModel {
   });
 
   factory LinkPage({
-    required List<_i2.LinkData> links,
+    required List<_i5k1fk6h.LinkData> links,
     required String cursor,
     required bool hasMore,
   }) = _LinkPageImpl;
 
   factory LinkPage.fromJson(Map<String, dynamic> jsonSerialization) {
     return LinkPage(
-      links: _i3.Protocol().deserialize<List<_i2.LinkData>>(
+      links: _icrl3z0k.Protocol().deserialize<List<_i5k1fk6h.LinkData>>(
         jsonSerialization['links'],
       ),
       cursor: jsonSerialization['cursor'] as String,
-      hasMore: _i1.BoolJsonExtension.fromJson(jsonSerialization['hasMore']),
+      hasMore: _isc.BoolJsonExtension.fromJson(jsonSerialization['hasMore']),
     );
   }
 
-  List<_i2.LinkData> links;
+  List<_i5k1fk6h.LinkData> links;
 
   /// Pass it to the next list call. It is opaque to clients.
   String cursor;
@@ -51,8 +50,12 @@ abstract class LinkPage implements _i1.SerializableModel {
 
   /// Returns a shallow copy of this [LinkPage]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
-  LinkPage copyWith({List<_i2.LinkData>? links, String? cursor, bool? hasMore});
+  @_isc.useResult
+  LinkPage copyWith({
+    List<_i5k1fk6h.LinkData>? links,
+    String? cursor,
+    bool? hasMore,
+  });
   @override
   Map<String, dynamic> toJson() {
     return {
@@ -64,24 +67,34 @@ abstract class LinkPage implements _i1.SerializableModel {
   }
 
   @override
+  Map<String, dynamic> toJsonForProtocol() {
+    return {
+      '__className__': 'LinkPage',
+      'links': links.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      'cursor': cursor,
+      'hasMore': hasMore,
+    };
+  }
+
+  @override
   String toString() {
-    return _i1.SerializationManager.encode(this);
+    return _isc.SerializationManager.encode(this);
   }
 }
 
 class _LinkPageImpl extends LinkPage {
   _LinkPageImpl({
-    required List<_i2.LinkData> links,
+    required List<_i5k1fk6h.LinkData> links,
     required String cursor,
     required bool hasMore,
   }) : super._(links: links, cursor: cursor, hasMore: hasMore);
 
   /// Returns a shallow copy of this [LinkPage]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   @override
   LinkPage copyWith({
-    List<_i2.LinkData>? links,
+    List<_i5k1fk6h.LinkData>? links,
     String? cursor,
     bool? hasMore,
   }) {

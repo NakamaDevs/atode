@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:args/args.dart';
 import 'package:atode_client/atode_client.dart'
-    show ServerpodClientException, revokeDevice;
+    show ServerpodClientHttpException, revokeDevice;
 import 'package:atode_core/atode_core.dart';
 
 import '../atode_api.dart';

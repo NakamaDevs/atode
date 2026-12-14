@@ -8,6 +8,12 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The Serverpod client is 4.2.0, from 3.4.13 (#63). An HTTP error from the
+  server and a network failure are now different error types. The behavior
+  does not change.
+
 ## [0.9.0] - 2026-12-12
 
 ### Added
