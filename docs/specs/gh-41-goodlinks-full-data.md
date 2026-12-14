@@ -99,24 +99,29 @@ why article text does not go into `customAttributes`.
    - Serverpod 4.2.0 has `serializationDataType: jsonb` on a field and a
      GIN index with `operatorClass: jsonbPathOps`, but only for a
      serializable Dart type (a `List`, a `Map`, or a model class).
-   - The migration is made with Serverpod 4 tooling, after #63 is on
-     `main` (coordinator, 2026-12-14). The build first tries a model
-     field `customAttributes: Map<String, dynamic>?,
-     serializationDataType=jsonb` with a `gin` index and
-     `operatorClass: jsonbPathOps`. If the generator refuses free-form
-     JSON, the column stays out of `link_row.spy.yaml`, and the migration
-     adds it by hand, in `migration.sql` and in `definition.sql` (a new
-     database applies that file):
+   - A probe on the #63 branch (2026-12-14) generated
+     `customAttributes: Map<String, dynamic>?, serializationDataType=jsonb`
+     with a `gin` index and `operatorClass: jsonbPathOps`. The SQL was
+     right (`jsonb`, `USING gin (… jsonb_path_ops)`), but Serverpod stores
+     each `dynamic` value wrapped as `{"className": "Map", "data": …}` at
+     every level (`dynamicFieldToJson` in `serverpod_serialization`
+     4.2.0). A filter such as
+     `"customAttributes" @> '{"goodlinks": {"fields": {"author": "x"}}}'`
+     would then not match. `default` is also not allowed on a `Map`.
+   - So the column stays out of `link_row.spy.yaml`. The migration is made
+     with Serverpod 4 tooling after #63 is on `main` (coordinator,
+     2026-12-14). It adds `attributesChangedAt` from the model, and these
+     lines are added by hand to its `migration.sql` and `definition.sql`
+     (a new database applies that file):
 
      ```sql
      ALTER TABLE "link" ADD COLUMN "customAttributes" jsonb NOT NULL DEFAULT '{}'::jsonb;
-     ALTER TABLE "link" ADD COLUMN "attributesChangedAt" timestamp without time zone;
      CREATE INDEX "link_custom_attributes_idx" ON "link" USING gin ("customAttributes" jsonb_path_ops);
      ```
 
-     `PostgresLinkStore` then reads and writes the column with SQL and an
+     `PostgresLinkStore` reads and writes the column with SQL and an
      explicit `::jsonb` cast, in the same transaction as the row write.
-   - The build records here which path it took.
+     A Serverpod row write does not name the column, so it keeps it.
 
    `jsonb_path_ops` supports `@>` (and the `@?`, `@@` path operators)
    with a smaller index than the default class. `?` and `->>` work on the
@@ -310,7 +315,7 @@ Step 2 refines these before its build.
   extension and the mobile app keep the full list. Check the extension
   storage before the import; a later change can keep only some
   namespaces on a client.
-- **Hand-made column** (only if the build takes that path).
+- **Hand-made column.**
   `serverpod create-migration` does not know the column. A later
   migration that recreates `link` would drop it. The migration test
   (GH41-AC8) runs on every verify, so such a migration fails it.
