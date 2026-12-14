@@ -245,6 +245,22 @@ void main() {
       expect(() => decodeCustomAttributes('{"A":{}}'), throwsFormatException);
     });
 
+    test('GH41-AC12: same ignores key order, also inside a namespace', () {
+      final a = <String, Object?>{
+        'z': 1,
+        'source': 'x',
+        'a': {'q': 1, 'b': 2},
+      };
+      final b = <String, Object?>{
+        'a': {'b': 2, 'q': 1},
+        'source': 'x',
+        'z': 1,
+      };
+      expect(sameCustomAttributes(a, b), isTrue);
+      expect(sameCustomAttributes(a, {...b, 'z': 2}), isFalse);
+      expect(compareCustomAttributes(a, b), 0);
+    });
+
     test('GH41-AC6: compare orders by length, then by code unit', () {
       expect(compareCustomAttributes(const {}, {'a': {}}), lessThan(0));
       expect(compareCustomAttributes({'b': {}}, {'a': {}}), greaterThan(0));

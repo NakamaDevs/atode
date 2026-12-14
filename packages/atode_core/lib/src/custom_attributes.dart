@@ -95,15 +95,21 @@ Map<String, Object?> decodeCustomAttributes(String text) {
 /// then by code unit. The merge uses it on equal clocks (GH41-AC6), so an
 /// empty map never wins over a full one.
 int compareCustomAttributes(Map<String, Object?> a, Map<String, Object?> b) {
-  final left = _encode(a);
-  final right = _encode(b);
+  final left = _sortedText(a);
+  final right = _sortedText(b);
   if (left.length != right.length) return left.length - right.length;
   return left.compareTo(right);
 }
 
 /// Whether two attribute maps have the same content.
+///
+/// It sorts the keys of both first, so the key order does not matter. It
+/// does not check the namespace rules, so it also compares the values of
+/// one namespace. Throws [ArgumentError] for a value that is not JSON.
 bool sameCustomAttributes(Map<String, Object?> a, Map<String, Object?> b) =>
-    identical(a, b) || _encode(a) == _encode(b);
+    identical(a, b) || _sortedText(a) == _sortedText(b);
+
+String _sortedText(Map<String, Object?> value) => jsonEncode(_copy(value, 1));
 
 /// The canonical text of a map that [checkCustomAttributes] returned.
 String canonicalCustomAttributes(Map<String, Object?> checked) =>

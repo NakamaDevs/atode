@@ -263,6 +263,25 @@ void main() {
       expect((await attributesOf('a'))['goodlinks'], ns);
     });
 
+    test('GH41-AC12: a repeat is unchanged also when a key sorts after '
+        '"source"', () async {
+      await endpoints.link.save(client, [link('z').toData()]);
+      final value = {
+        'zeta': {'y': 2, 'x': 1},
+        'alpha': true,
+      };
+      expect(
+        await endpoints.link.putAttributes(client, [put('z', 'other', value)]),
+        [AttributesResult.updated],
+      );
+      final moved = await changeSeqOf('z');
+      expect(
+        await endpoints.link.putAttributes(client, [put('z', 'other', value)]),
+        [AttributesResult.unchanged],
+      );
+      expect(await changeSeqOf('z'), moved);
+    });
+
     test('GH41-AC12: a missing link and a tombstone are notFound and stay '
         'as they are', () async {
       await endpoints.link.save(client, [link('gone').toData()]);
