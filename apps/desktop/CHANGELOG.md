@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 - Scheduled backup to iCloud Drive on macOS (#71). Settings has a switch,
   "Every day" or "Every week", "Back up now", the place, and the result of
   the last backup. Each backup is a folder in `iCloud Drive/Atode Backups`
