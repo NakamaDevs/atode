@@ -77,7 +77,6 @@ void main() {
       environment: {
         ...Platform.environment,
         'ATODE_RATE_AUTH_FAILURES': '1000/600',
-        'ATODE_MCP_ORIGINS': 'https://allowed.example',
       },
       signInConfig: (publicOrigin) => GitHubSignInConfig(
         clientId: StubGitHub.clientId,
@@ -1354,7 +1353,7 @@ void main() {
         from: 'https://evil.example',
       );
       expect(evil.status, HttpStatus.forbidden);
-      for (final good in [origin(), 'https://allowed.example', null]) {
+      for (final good in [origin(), null]) {
         final reply = await postMcp(bearer: mcp.access, from: good);
         expect(reply.status, HttpStatus.ok, reason: '$good');
         expect(reply.body, contains('save_link'));

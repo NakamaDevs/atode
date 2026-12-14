@@ -123,8 +123,7 @@ Future<Serverpod> startServer(
         : publicOrigin(pod),
   );
   final registry = ClientRegistry.fromEnvironment(env);
-  // The remote MCP endpoint and its authorization (GH-51). A bad origin
-  // stops the server here.
+  // The remote MCP endpoint and its authorization (GH-51).
   final mcp = readMcpSettings(env, fetcher: metadataFetcher);
   stderr.writeln(mcp == null ? 'Remote MCP: off.' : 'Remote MCP: on.');
   // The email settings too: a half-set sender stops the server (GH55-AC14).
@@ -174,7 +173,7 @@ Future<Serverpod> startServer(
     ),
   );
   // The remote MCP endpoint (GH-51).
-  if (mcp != null) pod.server.addMiddleware(mcpRoute(pod, mcp));
+  if (mcp != null) pod.server.addMiddleware(mcpRoute(pod));
   // The recovery email of an account and the two links (GH-55).
   pod.server.addMiddleware(
     emailRoutes(

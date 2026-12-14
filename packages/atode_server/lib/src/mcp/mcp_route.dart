@@ -13,7 +13,6 @@ import '../auth/http_tools.dart';
 import '../auth/public_origin.dart';
 import '../guard/guard_middleware.dart';
 import '../handoff/mcp_clients.dart';
-import 'mcp_config.dart';
 import 'server_link_port.dart';
 
 /// The most bytes of one request body of `/mcp` (GH51-AC21).
@@ -28,26 +27,27 @@ const _ticketHeader = 'x-atode-mcp-ticket';
 /// size. The MCP SDK then serves the message. A request with no good
 /// token gets 401 with the URL of the protected resource metadata
 /// (GH51-AC3).
-Middleware mcpRoute(Serverpod pod, McpSettings settings, {Random? random}) {
+Middleware mcpRoute(Serverpod pod, {Random? random}) {
   final bridge = _Bridge(pod, random ?? Random.secure());
   pod.experimental.shutdownTasks.addTask(#atodeMcpBridge, bridge.close);
   return (next) => (request) async {
     if (request.url.path != '/mcp') return next(request);
+    final origin = publicOrigin(pod);
+    // A program that is not a browser sends no Origin. A page of another
+    // site must not call the endpoint with a token that it got somewhere.
+    // Serverpod answers each preflight request before this route, and its
+    // answer does not allow the MCP headers, so only the public origin is
+    // in the list.
+    final sent = request.headers['origin'];
+    if (sent != null &&
+        (sent.length != 1 || sent.single != origin.toString())) {
+      return Response(HttpStatus.forbidden, headers: noStore());
+    }
     if (request.method != Method.post) {
       return Response(
         HttpStatus.methodNotAllowed,
         headers: noStore(more: const {'allow': 'POST'}),
       );
-    }
-    final origin = publicOrigin(pod);
-    // A program that is not a browser sends no Origin. A page of another
-    // site must not call the endpoint with a token that it got somewhere.
-    final sent = request.headers['origin'];
-    if (sent != null &&
-        (sent.length != 1 ||
-            (sent.single != origin.toString() &&
-                !settings.origins.contains(sent.single)))) {
-      return Response(HttpStatus.forbidden, headers: noStore());
     }
     final owner = await _authenticate(pod, request);
     if (owner == null) {

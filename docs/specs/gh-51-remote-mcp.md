@@ -154,9 +154,11 @@ The code goes to the redirect URI only after "Allow".
 - `GET` and `DELETE` on `/mcp` answer 405. The server sends no event
   stream.
 - A request with an `Origin` header passes only when the origin is the
-  public origin or is in `ATODE_MCP_ORIGINS`. A request with no `Origin`
-  header passes: a program that is not a browser sends none, and the
-  bearer token is the protection.
+  public origin. A request with no `Origin` header passes: a program that
+  is not a browser sends none, and the bearer token is the protection.
+- A page of another origin cannot call `/mcp`. Serverpod answers each
+  preflight request itself, and its answer does not allow the MCP headers.
+  So the server has no setting for more origins.
 - A body over 1 MiB gets 413.
 
 ### 6. Limits
@@ -421,7 +423,7 @@ Scenario: GH51-AC20 Work on the links of the account
 ```gherkin
 Scenario: GH51-AC21 Check the origin, the method, and the size
   Given the server takes POST /mcp
-  When a request has an Origin that is not the public origin and not in ATODE_MCP_ORIGINS
+  When a request has an Origin that is not the public origin
   Then the answer is 403 and no tool runs
 
 Scenario: GH51-AC21 Pass a request with no Origin
@@ -503,7 +505,5 @@ One migration adds the table and the column. It changes no row.
 
 ## Settings
 
-- `ATODE_MCP_ORIGINS`: more origins that can call `/mcp` from a browser,
-  comma separated. Empty by default.
 - `ATODE_MCP`: `off` removes `/mcp`, the registration route, and the MCP
   values of the metadata. The default is on.
