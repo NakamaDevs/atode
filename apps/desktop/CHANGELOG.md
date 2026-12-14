@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 - The screens use shad and the Atode theme (#60): zinc with a cyan accent,
   the luma style, and the Inter font. The app shows the light or the dark
   theme as the system setting says. The functions of the app are the same.
