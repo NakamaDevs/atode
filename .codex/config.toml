@@ -5,3 +5,9 @@
 [mcp_servers.dart]
 command = "mise"
 args = ["exec", "--", "dart", "mcp-server", "--force-roots-fallback"]
+
+# The Serverpod MCP server (#63). scripts/serverpod.sh runs the pinned
+# Serverpod CLI. The path is relative, so start Codex in the repository root.
+[mcp_servers.serverpod]
+command = "mise"
+args = ["exec", "--", "scripts/serverpod.sh", "mcp-server", "--server-dir", "packages/atode_server"]
