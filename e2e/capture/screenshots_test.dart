@@ -16,6 +16,7 @@ import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_e2e/atode_server_harness.dart';
 import 'package:atode_e2e/extension_harness.dart';
+import 'package:atode_e2e/released_version.dart';
 import 'package:atode_e2e/screenshot_list.dart';
 import 'package:atode_e2e/screenshot_text.dart';
 import 'package:atode_e2e/stub_github.dart';
@@ -601,16 +602,20 @@ void main() {
       r'^version: (\S+)$',
       multiLine: true,
     ).firstMatch(File(p.join(root, pubspec)).readAsStringSync())!.group(1)!;
+    // GH66-AC8: the page names released versions. It stops when the screens
+    // of a component differ from its last release.
+    ({int exitCode, String stdout}) git(List<String> arguments) {
+      final result = Process.runSync('git', arguments, workingDirectory: root);
+      return (exitCode: result.exitCode, stdout: '${result.stdout}');
+    }
+
     final madeFrom = [
       'Made on ${DateTime.now().toUtc().toIso8601String().substring(0, 10)} '
           'from commit `${Platform.environment['ATODE_SCREENSHOTS_COMMIT'] ?? 'unknown'}`:',
       '',
-      '- Chrome extension ${version('apps/chrome_extension/pubspec.yaml')}',
-      '- Web app ${version('apps/web/pubspec.yaml')}',
-      '- Admin app ${version('apps/admin/pubspec.yaml')}',
-      '- Server ${version('packages/atode_server/pubspec.yaml')}',
-      '- Desktop app ${version('apps/desktop/pubspec.yaml')}',
-      '- Mobile app ${version('apps/mobile/pubspec.yaml')}',
+      for (final component in releasedComponents)
+        '- ${component.name} '
+            '${releasedVersion(component, version(component.pubspec), git)}',
       '- $chromeVersion',
       '- Flutter ${Platform.environment['ATODE_FLUTTER_VERSION'] ?? 'unknown'}',
     ].join('\n');
