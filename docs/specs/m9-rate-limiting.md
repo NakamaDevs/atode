@@ -43,6 +43,11 @@ We read the 3.4.13 source in the pub cache (`serverpod-3.4.13`, `relic-1.2.0`,
   Serverpod in a zone that holds the client of the request, so the handler
   knows whose check failed. Atode has no streaming endpoints, so the
   websocket paths answer `404`.
+  Serverpod 4 (#63) reads a token only from the `Authorization` header of an
+  endpoint call. It reads no token from the `auth` parameter of the query or
+  the body, and `/livez` checks only the service secret of Serverpod. So
+  those requests start no token check, and M9 has no failure to count for
+  them.
 - Serverpod unwraps a header in many forms (`Bearer`, `bearer`, `Basic` with
   base64, or the bare token: `unwrapAuthHeaderValue`). M9 keys a token by the
   unwrapped value, so one token has one count.
@@ -291,7 +296,8 @@ Scenario: M9-AC10 Apply the IP failure limit
 Scenario: M9-AC10 Count failed checks consistently
   Given the server receives a request
   When it accounts for failed token checks
-  Then failures count for the Authorization header, the auth query or body parameter and /livez
+  Then failures count for the Authorization header
+  And the server does not check a token in the auth query or body parameter, and does not check a token on /livez
   And a missing token does not count as a failure
   And websocket paths answer 404
 

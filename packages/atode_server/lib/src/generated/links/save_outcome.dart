@@ -10,36 +10,38 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:atode_server/src/generated/protocol.dart' as _it724jr0;
+import 'package:serverpod/serverpod.dart' as _is;
 
-import 'package:serverpod/serverpod.dart' as _i1;
-
-import '../links/link_data.dart' as _i2;
-
-import 'package:atode_server/src/generated/protocol.dart' as _i3;
+import '../links/link_data.dart' as _i5k1fk6h;
 
 /// The result of saving one link: the stored link and whether it is new.
 abstract class SaveOutcome
-    implements _i1.SerializableModel, _i1.ProtocolSerialization {
+    implements _is.SerializableModel, _is.ProtocolSerialization {
   SaveOutcome._({required this.link, required this.created});
 
-  factory SaveOutcome({required _i2.LinkData link, required bool created}) =
-      _SaveOutcomeImpl;
+  factory SaveOutcome({
+    required _i5k1fk6h.LinkData link,
+    required bool created,
+  }) = _SaveOutcomeImpl;
 
   factory SaveOutcome.fromJson(Map<String, dynamic> jsonSerialization) {
     return SaveOutcome(
-      link: _i3.Protocol().deserialize<_i2.LinkData>(jsonSerialization['link']),
-      created: _i1.BoolJsonExtension.fromJson(jsonSerialization['created']),
+      link: _it724jr0.Protocol().deserialize<_i5k1fk6h.LinkData>(
+        jsonSerialization['link'],
+      ),
+      created: _is.BoolJsonExtension.fromJson(jsonSerialization['created']),
     );
   }
 
-  _i2.LinkData link;
+  _i5k1fk6h.LinkData link;
 
   bool created;
 
   /// Returns a shallow copy of this [SaveOutcome]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
-  SaveOutcome copyWith({_i2.LinkData? link, bool? created});
+  @_is.useResult
+  SaveOutcome copyWith({_i5k1fk6h.LinkData? link, bool? created});
   @override
   Map<String, dynamic> toJson() {
     return {
@@ -60,19 +62,19 @@ abstract class SaveOutcome
 
   @override
   String toString() {
-    return _i1.SerializationManager.encode(this);
+    return _is.SerializationManager.encode(this);
   }
 }
 
 class _SaveOutcomeImpl extends SaveOutcome {
-  _SaveOutcomeImpl({required _i2.LinkData link, required bool created})
+  _SaveOutcomeImpl({required _i5k1fk6h.LinkData link, required bool created})
     : super._(link: link, created: created);
 
   /// Returns a shallow copy of this [SaveOutcome]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   @override
-  SaveOutcome copyWith({_i2.LinkData? link, bool? created}) {
+  SaveOutcome copyWith({_i5k1fk6h.LinkData? link, bool? created}) {
     return SaveOutcome(
       link: link ?? this.link.copyWith(),
       created: created ?? this.created,

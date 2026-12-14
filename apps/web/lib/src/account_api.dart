@@ -75,7 +75,7 @@ Future<T> callServer<T>(Future<T> Function() body) async {
     throw ApiRefused(e.message);
   } on InvalidPasskeyRequest catch (e) {
     throw ApiRefused(e.message);
-  } on ServerpodClientException catch (e) {
+  } on ServerpodClientHttpException catch (e) {
     if (e.statusCode == 401) throw const SessionEnded();
     rethrow;
   }

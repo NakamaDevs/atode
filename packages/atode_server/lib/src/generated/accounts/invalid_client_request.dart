@@ -10,16 +10,15 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
-import 'package:serverpod/serverpod.dart' as _i1;
+import 'package:serverpod/serverpod.dart' as _is;
 
 /// A client call the server refuses: a bad label, or a client that is not
 /// one of the account's clients or is revoked.
 abstract class InvalidClientRequest
     implements
-        _i1.SerializableException,
-        _i1.SerializableModel,
-        _i1.ProtocolSerialization {
+        _is.SerializableException,
+        _is.SerializableModel,
+        _is.ProtocolSerialization {
   InvalidClientRequest._({required this.message});
 
   factory InvalidClientRequest({required String message}) =
@@ -37,7 +36,7 @@ abstract class InvalidClientRequest
 
   /// Returns a shallow copy of this [InvalidClientRequest]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   InvalidClientRequest copyWith({String? message});
   @override
   Map<String, dynamic> toJson() {
@@ -61,7 +60,7 @@ class _InvalidClientRequestImpl extends InvalidClientRequest {
 
   /// Returns a shallow copy of this [InvalidClientRequest]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   @override
   InvalidClientRequest copyWith({String? message}) {
     return InvalidClientRequest(message: message ?? this.message);

@@ -34,7 +34,8 @@ void main() {
     test('M10-AC13: a 401 ends the session', () {
       expect(
         callServer<void>(
-          () async => throw const ServerpodClientException('Unauthorized', 401),
+          () async =>
+              throw ServerpodClientUnknownHttpException('Unauthorized', 401),
         ),
         throwsA(isA<SessionEnded>()),
       );
@@ -43,10 +44,10 @@ void main() {
     test('M10-AC13: another failure stays as it is', () {
       expect(
         callServer<void>(
-          () async => throw const ServerpodClientException('Down', 503),
+          () async => throw ServerpodClientUnknownHttpException('Down', 503),
         ),
         throwsA(
-          isA<ServerpodClientException>().having(
+          isA<ServerpodClientHttpException>().having(
             (e) => e.statusCode,
             'statusCode',
             503,

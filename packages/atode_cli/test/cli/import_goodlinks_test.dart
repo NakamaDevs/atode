@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:atode_cli/atode_cli.dart';
-import 'package:atode_client/atode_client.dart' show ServerpodClientException;
+import 'package:atode_client/atode_client.dart'
+    show ServerpodClientUnknownHttpException;
 import 'package:test/test.dart';
 
 import '../import/goodlinks/synthetic_library.dart';
@@ -349,9 +350,9 @@ void main() {
     );
 
     test('GH39-AC19: a 429 from the server waits and sends again', () async {
-      h.saveFailures.addAll(const [
-        ServerpodClientException('Too Many Requests', 429),
-        ServerpodClientException('Too Many Requests', 429),
+      h.saveFailures.addAll([
+        ServerpodClientUnknownHttpException('Too Many Requests', 429),
+        ServerpodClientUnknownHttpException('Too Many Requests', 429),
       ]);
       expect(await import(['--yes', '--json']), 0);
       expect(h.json['retries'], {'goodlinks': 0, 'server': 2});
@@ -359,7 +360,9 @@ void main() {
     });
 
     test('GH39-AC20: a 401 in the import stops it with exit 2', () async {
-      h.saveFailures.add(const ServerpodClientException('Unauthorized', 401));
+      h.saveFailures.add(
+        ServerpodClientUnknownHttpException('Unauthorized', 401),
+      );
       expect(await import(['--yes', '--json']), 2);
       expect(h.errorJson['code'], 'token_refused');
       expect(h.saveCalls, hasLength(1));
@@ -369,7 +372,7 @@ void main() {
     test('GH39-AC20: a server that fails 5 times in a row stops it with '
         'exit 3', () async {
       h.saveFailures.addAll(
-        List.filled(5, const ServerpodClientException('Bad Gateway', 502)),
+        List.filled(5, ServerpodClientUnknownHttpException('Bad Gateway', 502)),
       );
       expect(await import(['--yes']), 3);
       expect('${h.err}', contains('The server took no batch in 5 tries'));
@@ -416,7 +419,7 @@ void main() {
 
     test('GH39-AC33: Ctrl-C ends a wait for the server at once', () async {
       h.saveFailures.addAll(
-        List.filled(3, const ServerpodClientException('Too Many', 429)),
+        List.filled(3, ServerpodClientUnknownHttpException('Too Many', 429)),
       );
       final real = CliIo(
         out: h.out = StringBuffer(),
@@ -513,10 +516,10 @@ void main() {
     await run(['--yes', '--show-skipped']);
     h.linkLimit = null;
     h.saveFailures.add(
-      const ServerpodClientException('marker39 in a text', 500),
+      ServerpodClientUnknownHttpException('marker39 in a text', 500),
     );
     h.saveFailures.addAll(
-      List.filled(5, const ServerpodClientException('marker39', 503)),
+      List.filled(5, ServerpodClientUnknownHttpException('marker39', 503)),
     );
     await run(['--yes', '--json', '--show-skipped']);
     h.saveFailures.add(StateError('marker39 socket'));

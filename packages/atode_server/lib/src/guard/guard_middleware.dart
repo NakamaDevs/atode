@@ -20,18 +20,16 @@ RequestGuard? currentGuard() => Zone.current[_guardKey] as RequestGuard?;
 GuardRequest? currentGuardRequest() => Zone.current[_zoneKey] as GuardRequest?;
 
 /// The token of a request as Serverpod reads it: the unwrapped
-/// `Authorization` header, or else the `auth` query parameter. A header
-/// that does not unwrap counts as the token itself.
-String? requestCredential(String? authorization, Map<String, String> query) {
-  String? fromHeader;
-  if (authorization != null) {
-    try {
-      fromHeader = unwrapAuthHeaderValue(authorization);
-    } on Exception {
-      fromHeader = authorization;
-    }
+/// `Authorization` header. A header that does not unwrap counts as the
+/// token itself. Serverpod 4 reads no token from the `auth` parameter of
+/// the query or the body (#63), so that parameter is not a token here.
+String? requestCredential(String? authorization) {
+  if (authorization == null) return null;
+  try {
+    return unwrapAuthHeaderValue(authorization);
+  } on Exception {
+    return authorization;
   }
-  return fromHeader ?? query['auth'];
 }
 
 /// The M9 middleware: it asks [guard] about each request before Serverpod
@@ -40,7 +38,8 @@ String? requestCredential(String? authorization, Map<String, String> query) {
 /// Serverpod runs inside a zone that holds the request, so the
 /// authentication handler can count its token lookup (M9-AC10). Atode has no
 /// streaming endpoints, so the websocket paths answer 404: a token in a
-/// websocket message would skip that count.
+/// websocket message would skip that count. Serverpod 4 looks up a token
+/// only from the `Authorization` header of an endpoint call (#63).
 ///
 /// Serverpod's own middleware sits outside this one and turns an unknown
 /// endpoint into a 404. Here it still arrives as an exception, so the
@@ -58,10 +57,7 @@ Middleware requestGuard(RequestGuard guard) =>
           headers['x-forwarded-for'],
           guard.config.trustedProxies,
         ),
-        credential: requestCredential(
-          headers['authorization']?.firstOrNull,
-          request.url.queryParameters,
-        ),
+        credential: requestCredential(headers['authorization']?.firstOrNull),
         hasUserAgent: headers['user-agent']?.any((v) => v.isNotEmpty) ?? false,
       );
       final verdict = guard.check(guarded);

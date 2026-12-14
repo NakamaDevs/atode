@@ -10,6 +10,9 @@ under the new version. See `docs/releasing.md`.
 
 ### Changed
 
+- The Serverpod client is 4.2.0, from 3.4.13 (#63). An HTTP error from the
+  server and a network failure are now different error types. The behavior
+  does not change.
 - `atode_core` has a new reporter for `sentry local`, for development
   builds only (#36). The MCP server does not import it, so the MCP server does not change.
 

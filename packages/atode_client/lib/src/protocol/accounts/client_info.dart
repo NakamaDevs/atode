@@ -10,11 +10,11 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
-import 'package:serverpod_client/serverpod_client.dart' as _i1;
+import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
 /// A client of the signed-in account. It never holds a token or a hash.
-abstract class ClientInfo implements _i1.SerializableModel {
+abstract class ClientInfo
+    implements _isc.SerializableModel, _isc.ProtocolSerialization {
   ClientInfo._({
     required this.id,
     required this.label,
@@ -26,7 +26,7 @@ abstract class ClientInfo implements _i1.SerializableModel {
   });
 
   factory ClientInfo({
-    required _i1.UuidValue id,
+    required _isc.UuidValue id,
     required String label,
     required DateTime createdAt,
     DateTime? lastUsedAt,
@@ -37,23 +37,25 @@ abstract class ClientInfo implements _i1.SerializableModel {
 
   factory ClientInfo.fromJson(Map<String, dynamic> jsonSerialization) {
     return ClientInfo(
-      id: _i1.UuidValueJsonExtension.fromJson(jsonSerialization['id']),
+      id: _isc.UuidValueJsonExtension.fromJson(jsonSerialization['id']),
       label: jsonSerialization['label'] as String,
-      createdAt: _i1.DateTimeJsonExtension.fromJson(
+      createdAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
       lastUsedAt: jsonSerialization['lastUsedAt'] == null
           ? null
-          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['lastUsedAt']),
+          : _isc.DateTimeJsonExtension.fromJson(
+              jsonSerialization['lastUsedAt'],
+            ),
       revokedAt: jsonSerialization['revokedAt'] == null
           ? null
-          : _i1.DateTimeJsonExtension.fromJson(jsonSerialization['revokedAt']),
+          : _isc.DateTimeJsonExtension.fromJson(jsonSerialization['revokedAt']),
       kind: jsonSerialization['kind'] as String?,
       method: jsonSerialization['method'] as String?,
     );
   }
 
-  _i1.UuidValue id;
+  _isc.UuidValue id;
 
   String label;
 
@@ -72,13 +74,13 @@ abstract class ClientInfo implements _i1.SerializableModel {
 
   /// Returns a shallow copy of this [ClientInfo]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   ClientInfo copyWith({
-    _i1.UuidValue? id,
+    _isc.UuidValue? id,
     String? label,
     DateTime? createdAt,
-    DateTime? lastUsedAt,
-    DateTime? revokedAt,
+    DateTime? lastUsedAt = const _isc.$UndefinedDateTime(),
+    DateTime? revokedAt = const _isc.$UndefinedDateTime(),
     String? kind,
     String? method,
   });
@@ -97,8 +99,22 @@ abstract class ClientInfo implements _i1.SerializableModel {
   }
 
   @override
+  Map<String, dynamic> toJsonForProtocol() {
+    return {
+      '__className__': 'ClientInfo',
+      'id': id.toJson(),
+      'label': label,
+      'createdAt': createdAt.toJson(),
+      if (lastUsedAt != null) 'lastUsedAt': lastUsedAt?.toJson(),
+      if (revokedAt != null) 'revokedAt': revokedAt?.toJson(),
+      if (kind != null) 'kind': kind,
+      if (method != null) 'method': method,
+    };
+  }
+
+  @override
   String toString() {
-    return _i1.SerializationManager.encode(this);
+    return _isc.SerializationManager.encode(this);
   }
 }
 
@@ -106,7 +122,7 @@ class _Undefined {}
 
 class _ClientInfoImpl extends ClientInfo {
   _ClientInfoImpl({
-    required _i1.UuidValue id,
+    required _isc.UuidValue id,
     required String label,
     required DateTime createdAt,
     DateTime? lastUsedAt,
@@ -125,14 +141,14 @@ class _ClientInfoImpl extends ClientInfo {
 
   /// Returns a shallow copy of this [ClientInfo]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   @override
   ClientInfo copyWith({
-    _i1.UuidValue? id,
+    _isc.UuidValue? id,
     String? label,
     DateTime? createdAt,
-    Object? lastUsedAt = _Undefined,
-    Object? revokedAt = _Undefined,
+    DateTime? lastUsedAt = const _isc.$UndefinedDateTime(),
+    DateTime? revokedAt = const _isc.$UndefinedDateTime(),
     Object? kind = _Undefined,
     Object? method = _Undefined,
   }) {
@@ -140,8 +156,12 @@ class _ClientInfoImpl extends ClientInfo {
       id: id ?? this.id,
       label: label ?? this.label,
       createdAt: createdAt ?? this.createdAt,
-      lastUsedAt: lastUsedAt is DateTime? ? lastUsedAt : this.lastUsedAt,
-      revokedAt: revokedAt is DateTime? ? revokedAt : this.revokedAt,
+      lastUsedAt: lastUsedAt is _isc.UndefinedSentinel
+          ? this.lastUsedAt
+          : lastUsedAt,
+      revokedAt: revokedAt is _isc.UndefinedSentinel
+          ? this.revokedAt
+          : revokedAt,
       kind: kind is String? ? kind : this.kind,
       method: method is String? ? method : this.method,
     );

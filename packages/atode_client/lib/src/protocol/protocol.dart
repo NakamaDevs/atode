@@ -8,35 +8,36 @@
 // ignore_for_file: type_literal_in_constant_pattern
 // ignore_for_file: use_super_parameters
 // ignore_for_file: invalid_use_of_internal_member
+// ignore_for_file: dead_code, unnecessary_type_check
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:atode_client/src/protocol/accounts/client_info.dart'
+    as _ic7508e8;
+import 'package:atode_client/src/protocol/links/link_data.dart' as _ihr6x9py;
+import 'package:atode_client/src/protocol/links/link_state_data.dart'
+    as _i796pnt3;
+import 'package:atode_client/src/protocol/links/save_outcome.dart' as _ij47cii7;
+import 'package:atode_client/src/protocol/passkeys/passkey_info.dart'
+    as _ii38wkd0;
+import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
-import 'package:serverpod_client/serverpod_client.dart' as _i1;
-
-import 'accounts/account_info.dart' as _i2;
-import 'accounts/client_info.dart' as _i3;
-import 'accounts/device_tokens.dart' as _i4;
-import 'accounts/invalid_client_request.dart' as _i5;
-import 'accounts/new_client_token.dart' as _i6;
-import 'accounts/token_not_traded.dart' as _i7;
-import 'links/change_page.dart' as _i8;
-import 'links/invalid_list_request.dart' as _i9;
-import 'links/invalid_save_request.dart' as _i10;
-import 'links/invalid_update_request.dart' as _i11;
-import 'links/link_data.dart' as _i12;
-import 'links/link_page.dart' as _i13;
-import 'links/link_quota_exceeded.dart' as _i14;
-import 'links/link_state_data.dart' as _i15;
-import 'links/save_outcome.dart' as _i16;
-import 'passkeys/invalid_passkey_request.dart' as _i17;
-import 'passkeys/passkey_info.dart' as _i18;
-
-import 'package:atode_client/src/protocol/passkeys/passkey_info.dart' as _i19;
-import 'package:atode_client/src/protocol/links/link_data.dart' as _i20;
-import 'package:atode_client/src/protocol/accounts/client_info.dart' as _i21;
-import 'package:atode_client/src/protocol/links/save_outcome.dart' as _i22;
-import 'package:atode_client/src/protocol/links/link_state_data.dart' as _i23;
-
+import 'accounts/account_info.dart' as _iuahxdsl;
+import 'accounts/client_info.dart' as _imbfgdnh;
+import 'accounts/device_tokens.dart' as _i5nc32gq;
+import 'accounts/invalid_client_request.dart' as _irqiwgde;
+import 'accounts/new_client_token.dart' as _icp4qt0l;
+import 'accounts/token_not_traded.dart' as _irb1jzea;
+import 'links/change_page.dart' as _igaoatkm;
+import 'links/invalid_list_request.dart' as _irlvw18e;
+import 'links/invalid_save_request.dart' as _inf45dli;
+import 'links/invalid_update_request.dart' as _ids5wzwf;
+import 'links/link_data.dart' as _irdcztoh;
+import 'links/link_page.dart' as _ibkwe0ve;
+import 'links/link_quota_exceeded.dart' as _ir23no55;
+import 'links/link_state_data.dart' as _iqbaac7h;
+import 'links/save_outcome.dart' as _i5hj171e;
+import 'passkeys/invalid_passkey_request.dart' as _imcv8as1;
+import 'passkeys/passkey_info.dart' as _icmrygps;
 export 'accounts/account_info.dart';
 export 'accounts/client_info.dart';
 export 'accounts/device_tokens.dart';
@@ -56,179 +57,264 @@ export 'passkeys/invalid_passkey_request.dart';
 export 'passkeys/passkey_info.dart';
 export 'client.dart';
 
-class Protocol extends _i1.SerializationManager {
+class Protocol extends _isc.SerializationManager
+    implements _isc.ProtocolDeserializationProvider {
   Protocol._();
 
   factory Protocol() => _instance;
 
   static final Protocol _instance = Protocol._();
 
-  static String? getClassNameFromObjectJson(dynamic data) {
-    if (data is! Map) return null;
-    final className = data['__className__'] as String?;
-    return className;
-  }
+  @override
+  _isc.ProtocolDeserialization get deserializationMetadata =>
+      _isc.ProtocolDeserialization.cached(
+        this,
+        types: const [
+          _isc.getType<_iuahxdsl.AccountInfo>,
+          _isc.getType<_imbfgdnh.ClientInfo>,
+          _isc.getType<_i5nc32gq.DeviceTokens>,
+          _isc.getType<_irqiwgde.InvalidClientRequest>,
+          _isc.getType<_icp4qt0l.NewClientToken>,
+          _isc.getType<_irb1jzea.TokenNotTraded>,
+          _isc.getType<_igaoatkm.ChangePage>,
+          _isc.getType<_irlvw18e.InvalidListRequest>,
+          _isc.getType<_inf45dli.InvalidSaveRequest>,
+          _isc.getType<_ids5wzwf.InvalidUpdateRequest>,
+          _isc.getType<_irdcztoh.LinkData>,
+          _isc.getType<_ibkwe0ve.LinkPage>,
+          _isc.getType<_ir23no55.LinkQuotaExceeded>,
+          _isc.getType<_iqbaac7h.LinkStateData>,
+          _isc.getType<_i5hj171e.SaveOutcome>,
+          _isc.getType<_imcv8as1.InvalidPasskeyRequest>,
+          _isc.getType<_icmrygps.PasskeyInfo>,
+          _isc.getType<_iuahxdsl.AccountInfo?>,
+          _isc.getType<_imbfgdnh.ClientInfo?>,
+          _isc.getType<_i5nc32gq.DeviceTokens?>,
+          _isc.getType<_irqiwgde.InvalidClientRequest?>,
+          _isc.getType<_icp4qt0l.NewClientToken?>,
+          _isc.getType<_irb1jzea.TokenNotTraded?>,
+          _isc.getType<_igaoatkm.ChangePage?>,
+          _isc.getType<_irlvw18e.InvalidListRequest?>,
+          _isc.getType<_inf45dli.InvalidSaveRequest?>,
+          _isc.getType<_ids5wzwf.InvalidUpdateRequest?>,
+          _isc.getType<_irdcztoh.LinkData?>,
+          _isc.getType<_ibkwe0ve.LinkPage?>,
+          _isc.getType<_ir23no55.LinkQuotaExceeded?>,
+          _isc.getType<_iqbaac7h.LinkStateData?>,
+          _isc.getType<_i5hj171e.SaveOutcome?>,
+          _isc.getType<_imcv8as1.InvalidPasskeyRequest?>,
+          _isc.getType<_icmrygps.PasskeyInfo?>,
+          _isc.getType<List<_iqbaac7h.LinkStateData>>,
+          _isc.getType<List<String>>,
+          _isc.getType<List<_irdcztoh.LinkData>>,
+          _isc.getType<List<_ii38wkd0.PasskeyInfo>>,
+          _isc.getType<List<_ihr6x9py.LinkData>>,
+          _isc.getType<List<_ic7508e8.ClientInfo>>,
+          _isc.getType<List<_ij47cii7.SaveOutcome>>,
+          _isc.getType<List<_i796pnt3.LinkStateData>>,
+        ],
+        modules: const [],
+        classNames: const [
+          'AccountInfo',
+          'ClientInfo',
+          'DeviceTokens',
+          'InvalidClientRequest',
+          'NewClientToken',
+          'TokenNotTraded',
+          'ChangePage',
+          'InvalidListRequest',
+          'InvalidSaveRequest',
+          'InvalidUpdateRequest',
+          'LinkData',
+          'LinkPage',
+          'LinkQuotaExceeded',
+          'LinkStateData',
+          'SaveOutcome',
+          'InvalidPasskeyRequest',
+          'PasskeyInfo',
+        ],
+      );
+
+  static String? getClassNameFromObjectJson(dynamic data) =>
+      _isc.ProtocolDeserialization.readClassName(data);
 
   @override
   T deserialize<T>(dynamic data, [Type? t]) {
     t ??= T;
-
-    final dataClassName = getClassNameFromObjectJson(data);
+    final rawDataClassName = _isc.ProtocolDeserialization.readClassName(data);
+    final dataClassName = rawDataClassName;
     if (dataClassName != null && dataClassName != getClassNameForType(t)) {
       try {
         return deserializeByClassName({
           'className': dataClassName,
           'data': data,
         });
-      } on FormatException catch (_) {
+      } on _isc.DeserializationClassNameNotFoundException catch (_) {
         // If the className is not recognized (e.g., older client receiving
         // data with a new subtype), fall back to deserializing without the
         // className, using the expected type T.
       }
     }
 
-    if (t == _i2.AccountInfo) {
-      return _i2.AccountInfo.fromJson(data) as T;
+    if (t == _iuahxdsl.AccountInfo) {
+      return _iuahxdsl.AccountInfo.fromJson(data) as T;
     }
-    if (t == _i3.ClientInfo) {
-      return _i3.ClientInfo.fromJson(data) as T;
+    if (t == _imbfgdnh.ClientInfo) {
+      return _imbfgdnh.ClientInfo.fromJson(data) as T;
     }
-    if (t == _i4.DeviceTokens) {
-      return _i4.DeviceTokens.fromJson(data) as T;
+    if (t == _i5nc32gq.DeviceTokens) {
+      return _i5nc32gq.DeviceTokens.fromJson(data) as T;
     }
-    if (t == _i5.InvalidClientRequest) {
-      return _i5.InvalidClientRequest.fromJson(data) as T;
+    if (t == _irqiwgde.InvalidClientRequest) {
+      return _irqiwgde.InvalidClientRequest.fromJson(data) as T;
     }
-    if (t == _i6.NewClientToken) {
-      return _i6.NewClientToken.fromJson(data) as T;
+    if (t == _icp4qt0l.NewClientToken) {
+      return _icp4qt0l.NewClientToken.fromJson(data) as T;
     }
-    if (t == _i7.TokenNotTraded) {
-      return _i7.TokenNotTraded.fromJson(data) as T;
+    if (t == _irb1jzea.TokenNotTraded) {
+      return _irb1jzea.TokenNotTraded.fromJson(data) as T;
     }
-    if (t == _i8.ChangePage) {
-      return _i8.ChangePage.fromJson(data) as T;
+    if (t == _igaoatkm.ChangePage) {
+      return _igaoatkm.ChangePage.fromJson(data) as T;
     }
-    if (t == _i9.InvalidListRequest) {
-      return _i9.InvalidListRequest.fromJson(data) as T;
+    if (t == _irlvw18e.InvalidListRequest) {
+      return _irlvw18e.InvalidListRequest.fromJson(data) as T;
     }
-    if (t == _i10.InvalidSaveRequest) {
-      return _i10.InvalidSaveRequest.fromJson(data) as T;
+    if (t == _inf45dli.InvalidSaveRequest) {
+      return _inf45dli.InvalidSaveRequest.fromJson(data) as T;
     }
-    if (t == _i11.InvalidUpdateRequest) {
-      return _i11.InvalidUpdateRequest.fromJson(data) as T;
+    if (t == _ids5wzwf.InvalidUpdateRequest) {
+      return _ids5wzwf.InvalidUpdateRequest.fromJson(data) as T;
     }
-    if (t == _i12.LinkData) {
-      return _i12.LinkData.fromJson(data) as T;
+    if (t == _irdcztoh.LinkData) {
+      return _irdcztoh.LinkData.fromJson(data) as T;
     }
-    if (t == _i13.LinkPage) {
-      return _i13.LinkPage.fromJson(data) as T;
+    if (t == _ibkwe0ve.LinkPage) {
+      return _ibkwe0ve.LinkPage.fromJson(data) as T;
     }
-    if (t == _i14.LinkQuotaExceeded) {
-      return _i14.LinkQuotaExceeded.fromJson(data) as T;
+    if (t == _ir23no55.LinkQuotaExceeded) {
+      return _ir23no55.LinkQuotaExceeded.fromJson(data) as T;
     }
-    if (t == _i15.LinkStateData) {
-      return _i15.LinkStateData.fromJson(data) as T;
+    if (t == _iqbaac7h.LinkStateData) {
+      return _iqbaac7h.LinkStateData.fromJson(data) as T;
     }
-    if (t == _i16.SaveOutcome) {
-      return _i16.SaveOutcome.fromJson(data) as T;
+    if (t == _i5hj171e.SaveOutcome) {
+      return _i5hj171e.SaveOutcome.fromJson(data) as T;
     }
-    if (t == _i17.InvalidPasskeyRequest) {
-      return _i17.InvalidPasskeyRequest.fromJson(data) as T;
+    if (t == _imcv8as1.InvalidPasskeyRequest) {
+      return _imcv8as1.InvalidPasskeyRequest.fromJson(data) as T;
     }
-    if (t == _i18.PasskeyInfo) {
-      return _i18.PasskeyInfo.fromJson(data) as T;
+    if (t == _icmrygps.PasskeyInfo) {
+      return _icmrygps.PasskeyInfo.fromJson(data) as T;
     }
-    if (t == _i1.getType<_i2.AccountInfo?>()) {
-      return (data != null ? _i2.AccountInfo.fromJson(data) : null) as T;
+    if (t == _isc.getType<_iuahxdsl.AccountInfo?>()) {
+      return (data != null ? _iuahxdsl.AccountInfo.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i3.ClientInfo?>()) {
-      return (data != null ? _i3.ClientInfo.fromJson(data) : null) as T;
+    if (t == _isc.getType<_imbfgdnh.ClientInfo?>()) {
+      return (data != null ? _imbfgdnh.ClientInfo.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i4.DeviceTokens?>()) {
-      return (data != null ? _i4.DeviceTokens.fromJson(data) : null) as T;
+    if (t == _isc.getType<_i5nc32gq.DeviceTokens?>()) {
+      return (data != null ? _i5nc32gq.DeviceTokens.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i5.InvalidClientRequest?>()) {
-      return (data != null ? _i5.InvalidClientRequest.fromJson(data) : null)
+    if (t == _isc.getType<_irqiwgde.InvalidClientRequest?>()) {
+      return (data != null
+              ? _irqiwgde.InvalidClientRequest.fromJson(data)
+              : null)
           as T;
     }
-    if (t == _i1.getType<_i6.NewClientToken?>()) {
-      return (data != null ? _i6.NewClientToken.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i7.TokenNotTraded?>()) {
-      return (data != null ? _i7.TokenNotTraded.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i8.ChangePage?>()) {
-      return (data != null ? _i8.ChangePage.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i9.InvalidListRequest?>()) {
-      return (data != null ? _i9.InvalidListRequest.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i10.InvalidSaveRequest?>()) {
-      return (data != null ? _i10.InvalidSaveRequest.fromJson(data) : null)
+    if (t == _isc.getType<_icp4qt0l.NewClientToken?>()) {
+      return (data != null ? _icp4qt0l.NewClientToken.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i11.InvalidUpdateRequest?>()) {
-      return (data != null ? _i11.InvalidUpdateRequest.fromJson(data) : null)
+    if (t == _isc.getType<_irb1jzea.TokenNotTraded?>()) {
+      return (data != null ? _irb1jzea.TokenNotTraded.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i12.LinkData?>()) {
-      return (data != null ? _i12.LinkData.fromJson(data) : null) as T;
+    if (t == _isc.getType<_igaoatkm.ChangePage?>()) {
+      return (data != null ? _igaoatkm.ChangePage.fromJson(data) : null) as T;
     }
-    if (t == _i1.getType<_i13.LinkPage?>()) {
-      return (data != null ? _i13.LinkPage.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i14.LinkQuotaExceeded?>()) {
-      return (data != null ? _i14.LinkQuotaExceeded.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i15.LinkStateData?>()) {
-      return (data != null ? _i15.LinkStateData.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i16.SaveOutcome?>()) {
-      return (data != null ? _i16.SaveOutcome.fromJson(data) : null) as T;
-    }
-    if (t == _i1.getType<_i17.InvalidPasskeyRequest?>()) {
-      return (data != null ? _i17.InvalidPasskeyRequest.fromJson(data) : null)
+    if (t == _isc.getType<_irlvw18e.InvalidListRequest?>()) {
+      return (data != null ? _irlvw18e.InvalidListRequest.fromJson(data) : null)
           as T;
     }
-    if (t == _i1.getType<_i18.PasskeyInfo?>()) {
-      return (data != null ? _i18.PasskeyInfo.fromJson(data) : null) as T;
+    if (t == _isc.getType<_inf45dli.InvalidSaveRequest?>()) {
+      return (data != null ? _inf45dli.InvalidSaveRequest.fromJson(data) : null)
+          as T;
     }
-    if (t == List<_i15.LinkStateData>) {
+    if (t == _isc.getType<_ids5wzwf.InvalidUpdateRequest?>()) {
+      return (data != null
+              ? _ids5wzwf.InvalidUpdateRequest.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_irdcztoh.LinkData?>()) {
+      return (data != null ? _irdcztoh.LinkData.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ibkwe0ve.LinkPage?>()) {
+      return (data != null ? _ibkwe0ve.LinkPage.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ir23no55.LinkQuotaExceeded?>()) {
+      return (data != null ? _ir23no55.LinkQuotaExceeded.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iqbaac7h.LinkStateData?>()) {
+      return (data != null ? _iqbaac7h.LinkStateData.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i5hj171e.SaveOutcome?>()) {
+      return (data != null ? _i5hj171e.SaveOutcome.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_imcv8as1.InvalidPasskeyRequest?>()) {
+      return (data != null
+              ? _imcv8as1.InvalidPasskeyRequest.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_icmrygps.PasskeyInfo?>()) {
+      return (data != null ? _icmrygps.PasskeyInfo.fromJson(data) : null) as T;
+    }
+    if (t == List<_iqbaac7h.LinkStateData>) {
       return (data as List)
-              .map((e) => deserialize<_i15.LinkStateData>(e))
+              .map((e) => deserialize<_iqbaac7h.LinkStateData>(e))
               .toList()
           as T;
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
-    if (t == List<_i12.LinkData>) {
-      return (data as List).map((e) => deserialize<_i12.LinkData>(e)).toList()
-          as T;
-    }
-    if (t == List<_i19.PasskeyInfo>) {
+    if (t == List<_irdcztoh.LinkData>) {
       return (data as List)
-              .map((e) => deserialize<_i19.PasskeyInfo>(e))
+              .map((e) => deserialize<_irdcztoh.LinkData>(e))
               .toList()
           as T;
     }
-    if (t == List<_i20.LinkData>) {
-      return (data as List).map((e) => deserialize<_i20.LinkData>(e)).toList()
-          as T;
-    }
-    if (t == List<_i21.ClientInfo>) {
-      return (data as List).map((e) => deserialize<_i21.ClientInfo>(e)).toList()
-          as T;
-    }
-    if (t == List<_i22.SaveOutcome>) {
+    if (t == List<_ii38wkd0.PasskeyInfo>) {
       return (data as List)
-              .map((e) => deserialize<_i22.SaveOutcome>(e))
+              .map((e) => deserialize<_ii38wkd0.PasskeyInfo>(e))
               .toList()
           as T;
     }
-    if (t == List<_i23.LinkStateData>) {
+    if (t == List<_ihr6x9py.LinkData>) {
       return (data as List)
-              .map((e) => deserialize<_i23.LinkStateData>(e))
+              .map((e) => deserialize<_ihr6x9py.LinkData>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ic7508e8.ClientInfo>) {
+      return (data as List)
+              .map((e) => deserialize<_ic7508e8.ClientInfo>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ij47cii7.SaveOutcome>) {
+      return (data as List)
+              .map((e) => deserialize<_ij47cii7.SaveOutcome>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i796pnt3.LinkStateData>) {
+      return (data as List)
+              .map((e) => deserialize<_i796pnt3.LinkStateData>(e))
               .toList()
           as T;
     }
@@ -237,23 +323,23 @@ class Protocol extends _i1.SerializationManager {
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
-      _i2.AccountInfo => 'AccountInfo',
-      _i3.ClientInfo => 'ClientInfo',
-      _i4.DeviceTokens => 'DeviceTokens',
-      _i5.InvalidClientRequest => 'InvalidClientRequest',
-      _i6.NewClientToken => 'NewClientToken',
-      _i7.TokenNotTraded => 'TokenNotTraded',
-      _i8.ChangePage => 'ChangePage',
-      _i9.InvalidListRequest => 'InvalidListRequest',
-      _i10.InvalidSaveRequest => 'InvalidSaveRequest',
-      _i11.InvalidUpdateRequest => 'InvalidUpdateRequest',
-      _i12.LinkData => 'LinkData',
-      _i13.LinkPage => 'LinkPage',
-      _i14.LinkQuotaExceeded => 'LinkQuotaExceeded',
-      _i15.LinkStateData => 'LinkStateData',
-      _i16.SaveOutcome => 'SaveOutcome',
-      _i17.InvalidPasskeyRequest => 'InvalidPasskeyRequest',
-      _i18.PasskeyInfo => 'PasskeyInfo',
+      _iuahxdsl.AccountInfo => 'AccountInfo',
+      _imbfgdnh.ClientInfo => 'ClientInfo',
+      _i5nc32gq.DeviceTokens => 'DeviceTokens',
+      _irqiwgde.InvalidClientRequest => 'InvalidClientRequest',
+      _icp4qt0l.NewClientToken => 'NewClientToken',
+      _irb1jzea.TokenNotTraded => 'TokenNotTraded',
+      _igaoatkm.ChangePage => 'ChangePage',
+      _irlvw18e.InvalidListRequest => 'InvalidListRequest',
+      _inf45dli.InvalidSaveRequest => 'InvalidSaveRequest',
+      _ids5wzwf.InvalidUpdateRequest => 'InvalidUpdateRequest',
+      _irdcztoh.LinkData => 'LinkData',
+      _ibkwe0ve.LinkPage => 'LinkPage',
+      _ir23no55.LinkQuotaExceeded => 'LinkQuotaExceeded',
+      _iqbaac7h.LinkStateData => 'LinkStateData',
+      _i5hj171e.SaveOutcome => 'SaveOutcome',
+      _imcv8as1.InvalidPasskeyRequest => 'InvalidPasskeyRequest',
+      _icmrygps.PasskeyInfo => 'PasskeyInfo',
       _ => null,
     };
   }
@@ -268,39 +354,39 @@ class Protocol extends _i1.SerializationManager {
     }
 
     switch (data) {
-      case _i2.AccountInfo():
+      case _iuahxdsl.AccountInfo():
         return 'AccountInfo';
-      case _i3.ClientInfo():
+      case _imbfgdnh.ClientInfo():
         return 'ClientInfo';
-      case _i4.DeviceTokens():
+      case _i5nc32gq.DeviceTokens():
         return 'DeviceTokens';
-      case _i5.InvalidClientRequest():
+      case _irqiwgde.InvalidClientRequest():
         return 'InvalidClientRequest';
-      case _i6.NewClientToken():
+      case _icp4qt0l.NewClientToken():
         return 'NewClientToken';
-      case _i7.TokenNotTraded():
+      case _irb1jzea.TokenNotTraded():
         return 'TokenNotTraded';
-      case _i8.ChangePage():
+      case _igaoatkm.ChangePage():
         return 'ChangePage';
-      case _i9.InvalidListRequest():
+      case _irlvw18e.InvalidListRequest():
         return 'InvalidListRequest';
-      case _i10.InvalidSaveRequest():
+      case _inf45dli.InvalidSaveRequest():
         return 'InvalidSaveRequest';
-      case _i11.InvalidUpdateRequest():
+      case _ids5wzwf.InvalidUpdateRequest():
         return 'InvalidUpdateRequest';
-      case _i12.LinkData():
+      case _irdcztoh.LinkData():
         return 'LinkData';
-      case _i13.LinkPage():
+      case _ibkwe0ve.LinkPage():
         return 'LinkPage';
-      case _i14.LinkQuotaExceeded():
+      case _ir23no55.LinkQuotaExceeded():
         return 'LinkQuotaExceeded';
-      case _i15.LinkStateData():
+      case _iqbaac7h.LinkStateData():
         return 'LinkStateData';
-      case _i16.SaveOutcome():
+      case _i5hj171e.SaveOutcome():
         return 'SaveOutcome';
-      case _i17.InvalidPasskeyRequest():
+      case _imcv8as1.InvalidPasskeyRequest():
         return 'InvalidPasskeyRequest';
-      case _i18.PasskeyInfo():
+      case _icmrygps.PasskeyInfo():
         return 'PasskeyInfo';
     }
     return null;
@@ -313,58 +399,61 @@ class Protocol extends _i1.SerializationManager {
       return super.deserializeByClassName(data);
     }
     if (dataClassName == 'AccountInfo') {
-      return deserialize<_i2.AccountInfo>(data['data']);
+      return deserialize<_iuahxdsl.AccountInfo>(data['data']);
     }
     if (dataClassName == 'ClientInfo') {
-      return deserialize<_i3.ClientInfo>(data['data']);
+      return deserialize<_imbfgdnh.ClientInfo>(data['data']);
     }
     if (dataClassName == 'DeviceTokens') {
-      return deserialize<_i4.DeviceTokens>(data['data']);
+      return deserialize<_i5nc32gq.DeviceTokens>(data['data']);
     }
     if (dataClassName == 'InvalidClientRequest') {
-      return deserialize<_i5.InvalidClientRequest>(data['data']);
+      return deserialize<_irqiwgde.InvalidClientRequest>(data['data']);
     }
     if (dataClassName == 'NewClientToken') {
-      return deserialize<_i6.NewClientToken>(data['data']);
+      return deserialize<_icp4qt0l.NewClientToken>(data['data']);
     }
     if (dataClassName == 'TokenNotTraded') {
-      return deserialize<_i7.TokenNotTraded>(data['data']);
+      return deserialize<_irb1jzea.TokenNotTraded>(data['data']);
     }
     if (dataClassName == 'ChangePage') {
-      return deserialize<_i8.ChangePage>(data['data']);
+      return deserialize<_igaoatkm.ChangePage>(data['data']);
     }
     if (dataClassName == 'InvalidListRequest') {
-      return deserialize<_i9.InvalidListRequest>(data['data']);
+      return deserialize<_irlvw18e.InvalidListRequest>(data['data']);
     }
     if (dataClassName == 'InvalidSaveRequest') {
-      return deserialize<_i10.InvalidSaveRequest>(data['data']);
+      return deserialize<_inf45dli.InvalidSaveRequest>(data['data']);
     }
     if (dataClassName == 'InvalidUpdateRequest') {
-      return deserialize<_i11.InvalidUpdateRequest>(data['data']);
+      return deserialize<_ids5wzwf.InvalidUpdateRequest>(data['data']);
     }
     if (dataClassName == 'LinkData') {
-      return deserialize<_i12.LinkData>(data['data']);
+      return deserialize<_irdcztoh.LinkData>(data['data']);
     }
     if (dataClassName == 'LinkPage') {
-      return deserialize<_i13.LinkPage>(data['data']);
+      return deserialize<_ibkwe0ve.LinkPage>(data['data']);
     }
     if (dataClassName == 'LinkQuotaExceeded') {
-      return deserialize<_i14.LinkQuotaExceeded>(data['data']);
+      return deserialize<_ir23no55.LinkQuotaExceeded>(data['data']);
     }
     if (dataClassName == 'LinkStateData') {
-      return deserialize<_i15.LinkStateData>(data['data']);
+      return deserialize<_iqbaac7h.LinkStateData>(data['data']);
     }
     if (dataClassName == 'SaveOutcome') {
-      return deserialize<_i16.SaveOutcome>(data['data']);
+      return deserialize<_i5hj171e.SaveOutcome>(data['data']);
     }
     if (dataClassName == 'InvalidPasskeyRequest') {
-      return deserialize<_i17.InvalidPasskeyRequest>(data['data']);
+      return deserialize<_imcv8as1.InvalidPasskeyRequest>(data['data']);
     }
     if (dataClassName == 'PasskeyInfo') {
-      return deserialize<_i18.PasskeyInfo>(data['data']);
+      return deserialize<_icmrygps.PasskeyInfo>(data['data']);
     }
     return super.deserializeByClassName(data);
   }
+
+  @override
+  String getModuleName() => 'atode';
 
   /// Maps any `Record`s known to this [Protocol] to their JSON representation
   ///

@@ -13,6 +13,10 @@ under the new version. See `docs/releasing.md`.
 - The shared client package can now send its server calls through an HTTP
   client that the app selects (#21). Only the mobile app uses that. This
   component does not change what it does.
+- The server uses Serverpod 4.2.0, from 3.4.13 (#63). A new migration,
+  `20261214102304395-upgrade-4-0`, adds columns, tables, and indexes to the
+  tables of Serverpod itself (file storage, future calls, and logs). It
+  changes no Atode table.
 
 ## [0.11.0] - 2026-12-14
 

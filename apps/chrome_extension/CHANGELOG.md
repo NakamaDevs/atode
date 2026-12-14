@@ -11,6 +11,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 - The shared client package can now send its server calls through an HTTP
   client that the app selects (#21). Only the mobile app uses that. This
   component does not change what it does.
+- The Serverpod client is 4.2.0, from 3.4.13 (#63). An HTTP error from the
+  server and a network failure are now different error types. The behavior
+  does not change.
 
 ## [0.10.0] - 2026-12-14
 

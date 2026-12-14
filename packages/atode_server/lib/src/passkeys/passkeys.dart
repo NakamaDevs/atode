@@ -585,8 +585,7 @@ class Passkeys {
   /// Every invite, newest first, at most [limit].
   Future<List<InviteRow>> listInvites({int limit = 200}) => InviteRow.db.find(
     _session,
-    orderBy: (t) => t.createdAt,
-    orderDescending: true,
+    orderBy: (t) => t.createdAt.desc(),
     limit: limit,
   );
 

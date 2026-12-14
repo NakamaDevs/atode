@@ -10,15 +10,14 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
-import 'package:serverpod/serverpod.dart' as _i1;
+import 'package:serverpod/serverpod.dart' as _is;
 
 /// A save call the server refuses. It stored none of its links.
 abstract class InvalidSaveRequest
     implements
-        _i1.SerializableException,
-        _i1.SerializableModel,
-        _i1.ProtocolSerialization {
+        _is.SerializableException,
+        _is.SerializableModel,
+        _is.ProtocolSerialization {
   InvalidSaveRequest._({required this.message});
 
   factory InvalidSaveRequest({required String message}) =
@@ -32,7 +31,7 @@ abstract class InvalidSaveRequest
 
   /// Returns a shallow copy of this [InvalidSaveRequest]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   InvalidSaveRequest copyWith({String? message});
   @override
   Map<String, dynamic> toJson() {
@@ -56,7 +55,7 @@ class _InvalidSaveRequestImpl extends InvalidSaveRequest {
 
   /// Returns a shallow copy of this [InvalidSaveRequest]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   @override
   InvalidSaveRequest copyWith({String? message}) {
     return InvalidSaveRequest(message: message ?? this.message);

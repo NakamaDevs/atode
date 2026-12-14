@@ -10,7 +10,7 @@ import 'package:atode_client/atode_client.dart'
         DeviceCredential,
         InvalidSaveRequest,
         LinkQuotaExceeded,
-        ServerpodClientException;
+        ServerpodClientUnknownHttpException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
@@ -287,7 +287,7 @@ final class Harness {
   void gate(String sent) {
     if (!reachable) throw StateError('no network');
     if (sent != token) {
-      throw const ServerpodClientException('Unauthorized', 401);
+      throw ServerpodClientUnknownHttpException('Unauthorized', 401);
     }
   }
 
@@ -325,7 +325,7 @@ final class Harness {
       final status = failsAfterTrade;
       if (status != null) {
         failsAfterTrade = null;
-        throw ServerpodClientException('failed', status);
+        throw ServerpodClientUnknownHttpException('failed', status);
       }
     }
   }

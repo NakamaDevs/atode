@@ -72,7 +72,7 @@ void main() {
       sync.run(serverUrl: serverUrl, backend: server, tries: tries);
 
   ServerpodClientException tooMany() =>
-      const ServerpodClientException('Unknown error, data: Too Many', 429);
+      ServerpodClientUnknownHttpException('Unknown error, data: Too Many', 429);
 
   test('GH34-AC10: a local save stores the link and queues it, with no '
       'call to a server', () async {
@@ -314,7 +314,7 @@ void main() {
   test('GH34-AC17: a refused token keeps the queue and says so', () async {
     await sync.saveLocal(link(1));
     server.failures.add(
-      const ServerpodClientException('Unauthorized, secret-token', 401),
+      ServerpodClientUnknownHttpException('Unauthorized, secret-token', 401),
     );
     final outcome = await run();
     expect(outcome.status, SyncStatus.refused);

@@ -142,8 +142,8 @@ final class RequestGuard {
       return _limit(request.client, ip, config.ipLimit.window, 'ip', now);
     }
 
-    // A locked client IP gets 429 for every request, because a token can
-    // also come in the body, which the guard does not read (M9-AC10).
+    // A locked client IP gets 429 for every request, with or without a
+    // token (M9-AC10).
     if (!knownGood) {
       final failures = _failures.current(key, now);
       if (failures != null && failures.count >= config.authFailureLimit.count) {

@@ -8,7 +8,10 @@ export 'package:serverpod_client/serverpod_client.dart'
     show
         RefreshAuthKeyResult,
         ServerpodClientException,
+        ServerpodClientHttpException,
+        ServerpodClientNetworkException,
         ServerpodClientUnauthorized,
+        ServerpodClientUnknownHttpException,
         UuidValue;
 
 export 'src/api_token_auth.dart';

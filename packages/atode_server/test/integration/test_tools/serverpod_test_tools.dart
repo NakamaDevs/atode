@@ -8,25 +8,31 @@
 // ignore_for_file: type_literal_in_constant_pattern
 // ignore_for_file: use_super_parameters
 // ignore_for_file: invalid_use_of_internal_member
-// ignore_for_file: no_leading_underscores_for_library_prefixes
 // ignore_for_file: no_leading_underscores_for_local_identifiers
 
-import 'package:serverpod_test/serverpod_test.dart' as _i1;
-import 'package:serverpod/serverpod.dart' as _i2;
+// ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'dart:async' as _ida;
+import 'dart:io' as _idi;
 
-import 'dart:async' as _i3;
-
-import 'package:atode_server/src/generated/accounts/account_info.dart' as _i4;
-import 'package:atode_server/src/generated/passkeys/passkey_info.dart' as _i5;
-import 'package:atode_server/src/generated/links/link_data.dart' as _i6;
-import 'package:atode_server/src/generated/accounts/client_info.dart' as _i7;
+import 'package:atode_server/src/generated/accounts/account_info.dart'
+    as _idypji53;
+import 'package:atode_server/src/generated/accounts/client_info.dart'
+    as _iqyrbb21;
+import 'package:atode_server/src/generated/accounts/device_tokens.dart'
+    as _ikgdyrrp;
 import 'package:atode_server/src/generated/accounts/new_client_token.dart'
-    as _i8;
-import 'package:atode_server/src/generated/accounts/device_tokens.dart' as _i9;
-import 'package:atode_server/src/generated/links/save_outcome.dart' as _i10;
-import 'package:atode_server/src/generated/links/link_page.dart' as _i11;
-import 'package:atode_server/src/generated/links/link_state_data.dart' as _i12;
-import 'package:atode_server/src/generated/links/change_page.dart' as _i13;
+    as _ilsekdeo;
+import 'package:atode_server/src/generated/links/change_page.dart' as _iotyinum;
+import 'package:atode_server/src/generated/links/link_data.dart' as _ikshofeo;
+import 'package:atode_server/src/generated/links/link_page.dart' as _i2qhy14w;
+import 'package:atode_server/src/generated/links/link_state_data.dart'
+    as _ind7eirx;
+import 'package:atode_server/src/generated/links/save_outcome.dart'
+    as _ilgttil8;
+import 'package:atode_server/src/generated/passkeys/passkey_info.dart'
+    as _i6r3d3yh;
+import 'package:serverpod/serverpod.dart' as _is;
+import 'package:serverpod_test/serverpod_test.dart' as _ist;
 import 'package:atode_server/src/generated/protocol.dart';
 import 'package:atode_server/src/generated/endpoints.dart';
 export 'package:serverpod_test/serverpod_test_public_exports.dart';
@@ -50,6 +56,9 @@ export 'package:serverpod_test/serverpod_test_public_exports.dart';
 ///
 /// [enableSessionLogging] Whether session logging should be enabled. Defaults to `false`
 ///
+/// [ephemeralDatabase] Whether this group gets its own empty database, created when the group starts and dropped when it finishes. Defaults to `true`.
+/// Set this to `false` to use the database configured for [runMode], including a previously seeded database. [configOverride] can still replace that database. The configured database is not created or dropped, so groups that share it cannot run in parallel. [rollbackDatabase] still controls whether writes inside the group are rolled back.
+///
 /// [rollbackDatabase] Options for when to rollback the database during the test lifecycle.
 /// By default `withServerpod` does all database operations inside a transaction that is rolled back after each `test` case.
 /// Just like the following enum describes, the behavior of the automatic rollbacks can be configured:
@@ -71,7 +80,7 @@ export 'package:serverpod_test/serverpod_test_public_exports.dart';
 ///
 /// [serverpodLoggingMode] The logging mode used when creating Serverpod. Defaults to `ServerpodLoggingMode.normal`
 ///
-/// [serverpodStartTimeout] The timeout to use when starting Serverpod, which connects to the database among other things. Defaults to `Duration(seconds: 30)`.
+/// [serverpodStartTimeout] The timeout to use when starting Serverpod, which connects to the database among other things. Defaults to `Duration(seconds: 120)`.
 ///
 /// [testServerOutputMode] Options for controlling test server output during test execution. Defaults to `TestServerOutputMode.normal`.
 /// ```dart
@@ -96,41 +105,57 @@ export 'package:serverpod_test/serverpod_test_public_exports.dart';
 /// and before it is used to start the server. Use this to override particular
 /// settings in the server configuration.
 ///
+/// [databaseInterceptor] Optional interceptor that replaces the default database for each session.
+/// See [Serverpod.databaseInterceptor] for more information.
+///
 /// [testGroupTagsOverride] By default Serverpod test tools tags the `withServerpod` test group with `"integration"`.
 /// This is to provide a simple way to only run unit or integration tests.
 /// This property allows this tag to be overridden to something else. Defaults to `['integration']`.
 ///
 /// [experimentalFeatures] Optionally specify experimental features. See [Serverpod] for more information.
-@_i1.isTestGroup
+///
+/// [serverDirectory] The server package directory `config/<runMode>.yaml`, `config/passwords.yaml`,
+/// and `migrations/<module>/...` are resolved against. Defaults to
+/// [Directory.current] at the time the test boots. Pass this when the test
+/// isolate's cwd is not the server package root (e.g. running tests from a
+/// workspace parent directory) so config and migrations are still loaded
+/// from the right place.
+@_ist.isTestGroup
 void withServerpod(
   String testGroupName,
-  _i1.TestClosure<TestEndpoints> testClosure, {
+  _ist.TestClosure<TestEndpoints> testClosure, {
   bool? applyMigrations,
-  _i2.ServerpodConfig Function(_i2.ServerpodConfig)? configOverride,
+  _is.ServerpodConfig Function(_is.ServerpodConfig)? configOverride,
+  _is.DatabaseInterceptor? databaseInterceptor,
   bool? enableSessionLogging,
-  _i2.ExperimentalFeatures? experimentalFeatures,
-  _i1.RollbackDatabase? rollbackDatabase,
+  bool? ephemeralDatabase,
+  _is.ExperimentalFeatures? experimentalFeatures,
+  _ist.RollbackDatabase? rollbackDatabase,
   String? runMode,
-  _i2.RuntimeParametersListBuilder? runtimeParametersBuilder,
-  _i2.ServerpodLoggingMode? serverpodLoggingMode,
+  _is.RuntimeParametersListBuilder? runtimeParametersBuilder,
+  _idi.Directory? serverDirectory,
+  _is.ServerpodLoggingMode? serverpodLoggingMode,
   Duration? serverpodStartTimeout,
   List<String>? testGroupTagsOverride,
-  _i1.TestServerOutputMode? testServerOutputMode,
+  _ist.TestServerOutputMode? testServerOutputMode,
 }) {
-  _i1.buildWithServerpod<_InternalTestEndpoints>(
+  _ist.buildWithServerpod<_InternalTestEndpoints>(
     testGroupName,
-    _i1.TestServerpod(
+    _ist.TestServerpod(
       testEndpoints: _InternalTestEndpoints(),
       endpoints: Endpoints(),
       serializationManager: Protocol(),
       runMode: runMode,
       applyMigrations: applyMigrations,
+      ephemeralDatabase: ephemeralDatabase,
       isDatabaseEnabled: true,
       serverpodLoggingMode: serverpodLoggingMode,
       testServerOutputMode: testServerOutputMode,
+      serverDirectory: serverDirectory,
       experimentalFeatures: experimentalFeatures,
       configOverride: configOverride,
       runtimeParametersBuilder: runtimeParametersBuilder,
+      databaseInterceptor: databaseInterceptor,
     ),
     maybeRollbackDatabase: rollbackDatabase,
     maybeEnableSessionLogging: enableSessionLogging,
@@ -149,11 +174,11 @@ class TestEndpoints {
 }
 
 class _InternalTestEndpoints extends TestEndpoints
-    implements _i1.InternalTestEndpoints {
+    implements _ist.InternalTestEndpoints {
   @override
   void initialize(
-    _i2.SerializationManager serializationManager,
-    _i2.EndpointDispatch endpoints,
+    _is.SerializationManager serializationManager,
+    _is.EndpointDispatch endpoints,
   ) {
     account = _AccountEndpoint(endpoints, serializationManager);
     device = _DeviceEndpoint(endpoints, serializationManager);
@@ -164,14 +189,16 @@ class _InternalTestEndpoints extends TestEndpoints
 class _AccountEndpoint {
   _AccountEndpoint(this._endpointDispatch, this._serializationManager);
 
-  final _i2.EndpointDispatch _endpointDispatch;
+  final _is.EndpointDispatch _endpointDispatch;
 
-  final _i2.SerializationManager _serializationManager;
+  final _is.SerializationManager _serializationManager;
 
-  _i3.Future<_i4.AccountInfo> me(_i1.TestSessionBuilder sessionBuilder) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+  _ida.Future<_idypji53.AccountInfo> me(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'me',
           );
@@ -180,13 +207,13 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'me',
-          parameters: _i1.testObjectToJson({}),
+          parameters: _ist.testObjectToJson({}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i4.AccountInfo>);
+        ) as _ida.Future<_idypji53.AccountInfo>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -194,12 +221,12 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<List<_i5.PasskeyInfo>> listPasskeys(
-    _i1.TestSessionBuilder sessionBuilder,
+  _ida.Future<List<_i6r3d3yh.PasskeyInfo>> listPasskeys(
+    _ist.TestSessionBuilder sessionBuilder,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'listPasskeys',
           );
@@ -208,13 +235,13 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'listPasskeys',
-          parameters: _i1.testObjectToJson({}),
+          parameters: _ist.testObjectToJson({}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i5.PasskeyInfo>>);
+        ) as _ida.Future<List<_i6r3d3yh.PasskeyInfo>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -222,14 +249,14 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<_i5.PasskeyInfo> renamePasskey(
-    _i1.TestSessionBuilder sessionBuilder,
-    _i2.UuidValue passkeyId,
+  _ida.Future<_i6r3d3yh.PasskeyInfo> renamePasskey(
+    _ist.TestSessionBuilder sessionBuilder,
+    _is.UuidValue passkeyId,
     String label,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'renamePasskey',
           );
@@ -238,7 +265,7 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'renamePasskey',
-          parameters: _i1.testObjectToJson({
+          parameters: _ist.testObjectToJson({
             'passkeyId': passkeyId,
             'label': label,
           }),
@@ -247,7 +274,7 @@ class _AccountEndpoint {
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i5.PasskeyInfo>);
+        ) as _ida.Future<_i6r3d3yh.PasskeyInfo>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -255,13 +282,13 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<void> deletePasskey(
-    _i1.TestSessionBuilder sessionBuilder,
-    _i2.UuidValue passkeyId,
+  _ida.Future<void> deletePasskey(
+    _ist.TestSessionBuilder sessionBuilder,
+    _is.UuidValue passkeyId,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'deletePasskey',
           );
@@ -270,13 +297,13 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'deletePasskey',
-          parameters: _i1.testObjectToJson({'passkeyId': passkeyId}),
+          parameters: _ist.testObjectToJson({'passkeyId': passkeyId}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<void>);
+        ) as _ida.Future<void>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -284,12 +311,12 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<String> newRecoveryCode(
-    _i1.TestSessionBuilder sessionBuilder,
+  _ida.Future<String> newRecoveryCode(
+    _ist.TestSessionBuilder sessionBuilder,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'newRecoveryCode',
           );
@@ -298,13 +325,13 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'newRecoveryCode',
-          parameters: _i1.testObjectToJson({}),
+          parameters: _ist.testObjectToJson({}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<String>);
+        ) as _ida.Future<String>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -312,13 +339,13 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<List<_i6.LinkData>> recentLinks(
-    _i1.TestSessionBuilder sessionBuilder,
+  _ida.Future<List<_ikshofeo.LinkData>> recentLinks(
+    _ist.TestSessionBuilder sessionBuilder,
     int limit,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'recentLinks',
           );
@@ -327,13 +354,13 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'recentLinks',
-          parameters: _i1.testObjectToJson({'limit': limit}),
+          parameters: _ist.testObjectToJson({'limit': limit}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i6.LinkData>>);
+        ) as _ida.Future<List<_ikshofeo.LinkData>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -341,12 +368,12 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<List<_i7.ClientInfo>> listClients(
-    _i1.TestSessionBuilder sessionBuilder,
+  _ida.Future<List<_iqyrbb21.ClientInfo>> listClients(
+    _ist.TestSessionBuilder sessionBuilder,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'listClients',
           );
@@ -355,13 +382,13 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'listClients',
-          parameters: _i1.testObjectToJson({}),
+          parameters: _ist.testObjectToJson({}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i7.ClientInfo>>);
+        ) as _ida.Future<List<_iqyrbb21.ClientInfo>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -369,13 +396,13 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<_i8.NewClientToken> createClient(
-    _i1.TestSessionBuilder sessionBuilder,
+  _ida.Future<_ilsekdeo.NewClientToken> createClient(
+    _ist.TestSessionBuilder sessionBuilder,
     String label,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'createClient',
           );
@@ -384,13 +411,13 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'createClient',
-          parameters: _i1.testObjectToJson({'label': label}),
+          parameters: _ist.testObjectToJson({'label': label}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i8.NewClientToken>);
+        ) as _ida.Future<_ilsekdeo.NewClientToken>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -398,13 +425,13 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<_i8.NewClientToken> rotateToken(
-    _i1.TestSessionBuilder sessionBuilder,
-    _i2.UuidValue clientId,
+  _ida.Future<_ilsekdeo.NewClientToken> rotateToken(
+    _ist.TestSessionBuilder sessionBuilder,
+    _is.UuidValue clientId,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'rotateToken',
           );
@@ -413,13 +440,13 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'rotateToken',
-          parameters: _i1.testObjectToJson({'clientId': clientId}),
+          parameters: _ist.testObjectToJson({'clientId': clientId}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i8.NewClientToken>);
+        ) as _ida.Future<_ilsekdeo.NewClientToken>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -427,13 +454,13 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<void> revokeClient(
-    _i1.TestSessionBuilder sessionBuilder,
-    _i2.UuidValue clientId,
+  _ida.Future<void> revokeClient(
+    _ist.TestSessionBuilder sessionBuilder,
+    _is.UuidValue clientId,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'revokeClient',
           );
@@ -442,13 +469,13 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'revokeClient',
-          parameters: _i1.testObjectToJson({'clientId': clientId}),
+          parameters: _ist.testObjectToJson({'clientId': clientId}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<void>);
+        ) as _ida.Future<void>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -456,10 +483,10 @@ class _AccountEndpoint {
     });
   }
 
-  _i3.Future<void> signOut(_i1.TestSessionBuilder sessionBuilder) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+  _ida.Future<void> signOut(_ist.TestSessionBuilder sessionBuilder) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'account',
             method: 'signOut',
           );
@@ -468,13 +495,13 @@ class _AccountEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'account',
           methodName: 'signOut',
-          parameters: _i1.testObjectToJson({}),
+          parameters: _ist.testObjectToJson({}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<void>);
+        ) as _ida.Future<void>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -486,17 +513,17 @@ class _AccountEndpoint {
 class _DeviceEndpoint {
   _DeviceEndpoint(this._endpointDispatch, this._serializationManager);
 
-  final _i2.EndpointDispatch _endpointDispatch;
+  final _is.EndpointDispatch _endpointDispatch;
 
-  final _i2.SerializationManager _serializationManager;
+  final _is.SerializationManager _serializationManager;
 
-  _i3.Future<_i9.DeviceTokens> start(
-    _i1.TestSessionBuilder sessionBuilder,
+  _ida.Future<_ikgdyrrp.DeviceTokens> start(
+    _ist.TestSessionBuilder sessionBuilder,
     String token,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'device',
             method: 'start',
           );
@@ -505,13 +532,13 @@ class _DeviceEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'device',
           methodName: 'start',
-          parameters: _i1.testObjectToJson({'token': token}),
+          parameters: _ist.testObjectToJson({'token': token}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i9.DeviceTokens>);
+        ) as _ida.Future<_ikgdyrrp.DeviceTokens>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -519,13 +546,13 @@ class _DeviceEndpoint {
     });
   }
 
-  _i3.Future<_i9.DeviceTokens> refresh(
-    _i1.TestSessionBuilder sessionBuilder,
+  _ida.Future<_ikgdyrrp.DeviceTokens> refresh(
+    _ist.TestSessionBuilder sessionBuilder,
     String token,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'device',
             method: 'refresh',
           );
@@ -534,13 +561,13 @@ class _DeviceEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'device',
           methodName: 'refresh',
-          parameters: _i1.testObjectToJson({'token': token}),
+          parameters: _ist.testObjectToJson({'token': token}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i9.DeviceTokens>);
+        ) as _ida.Future<_ikgdyrrp.DeviceTokens>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -552,17 +579,17 @@ class _DeviceEndpoint {
 class _LinkEndpoint {
   _LinkEndpoint(this._endpointDispatch, this._serializationManager);
 
-  final _i2.EndpointDispatch _endpointDispatch;
+  final _is.EndpointDispatch _endpointDispatch;
 
-  final _i2.SerializationManager _serializationManager;
+  final _is.SerializationManager _serializationManager;
 
-  _i3.Future<List<_i10.SaveOutcome>> save(
-    _i1.TestSessionBuilder sessionBuilder,
-    List<_i6.LinkData> links,
+  _ida.Future<List<_ilgttil8.SaveOutcome>> save(
+    _ist.TestSessionBuilder sessionBuilder,
+    List<_ikshofeo.LinkData> links,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'link',
             method: 'save',
           );
@@ -571,13 +598,13 @@ class _LinkEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'link',
           methodName: 'save',
-          parameters: _i1.testObjectToJson({'links': links}),
+          parameters: _ist.testObjectToJson({'links': links}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i10.SaveOutcome>>);
+        ) as _ida.Future<List<_ilgttil8.SaveOutcome>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -585,14 +612,14 @@ class _LinkEndpoint {
     });
   }
 
-  _i3.Future<_i11.LinkPage> list(
-    _i1.TestSessionBuilder sessionBuilder,
+  _ida.Future<_i2qhy14w.LinkPage> list(
+    _ist.TestSessionBuilder sessionBuilder,
     String? cursor,
     int limit,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'link',
             method: 'list',
           );
@@ -601,13 +628,13 @@ class _LinkEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'link',
           methodName: 'list',
-          parameters: _i1.testObjectToJson({'cursor': cursor, 'limit': limit}),
+          parameters: _ist.testObjectToJson({'cursor': cursor, 'limit': limit}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i11.LinkPage>);
+        ) as _ida.Future<_i2qhy14w.LinkPage>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -615,13 +642,13 @@ class _LinkEndpoint {
     });
   }
 
-  _i3.Future<List<_i12.LinkStateData>> update(
-    _i1.TestSessionBuilder sessionBuilder,
-    List<_i12.LinkStateData> states,
+  _ida.Future<List<_ind7eirx.LinkStateData>> update(
+    _ist.TestSessionBuilder sessionBuilder,
+    List<_ind7eirx.LinkStateData> states,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'link',
             method: 'update',
           );
@@ -630,13 +657,13 @@ class _LinkEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'link',
           methodName: 'update',
-          parameters: _i1.testObjectToJson({'states': states}),
+          parameters: _ist.testObjectToJson({'states': states}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<List<_i12.LinkStateData>>);
+        ) as _ida.Future<List<_ind7eirx.LinkStateData>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -644,14 +671,14 @@ class _LinkEndpoint {
     });
   }
 
-  _i3.Future<_i13.ChangePage> changes(
-    _i1.TestSessionBuilder sessionBuilder,
+  _ida.Future<_iotyinum.ChangePage> changes(
+    _ist.TestSessionBuilder sessionBuilder,
     String? cursor,
     int limit,
   ) async {
-    return _i1.callAwaitableFunctionAndHandleExceptions(() async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
-          (sessionBuilder as _i1.InternalTestSessionBuilder).internalBuild(
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
             endpoint: 'link',
             method: 'changes',
           );
@@ -660,13 +687,13 @@ class _LinkEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'link',
           methodName: 'changes',
-          parameters: _i1.testObjectToJson({'cursor': cursor, 'limit': limit}),
+          parameters: _ist.testObjectToJson({'cursor': cursor, 'limit': limit}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
           _localUniqueSession,
           _localCallContext.arguments,
-        ) as _i3.Future<_i13.ChangePage>);
+        ) as _ida.Future<_iotyinum.ChangePage>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

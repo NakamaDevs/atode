@@ -20,3 +20,9 @@ workspace:
   - apps/chrome_extension
   - apps/web
   - apps/admin
+
+dependency_overrides:
+  # serverpod_database 4.2.0 needs it through sqlite_async. 0.2.18
+  # (2026-12-09) is inside the 7-day supply-chain quarantine. 0.2.17 was
+  # published on 2026-11-05.
+  sqlite3_connection_pool: 0.2.17

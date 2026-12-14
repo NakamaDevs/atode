@@ -10,16 +10,15 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
-import 'package:serverpod/serverpod.dart' as _i1;
+import 'package:serverpod/serverpod.dart' as _is;
 
 /// A passkey call the server refuses: a bad label, a passkey that is not
 /// one of the account's, or the last way to sign in.
 abstract class InvalidPasskeyRequest
     implements
-        _i1.SerializableException,
-        _i1.SerializableModel,
-        _i1.ProtocolSerialization {
+        _is.SerializableException,
+        _is.SerializableModel,
+        _is.ProtocolSerialization {
   InvalidPasskeyRequest._({required this.message});
 
   factory InvalidPasskeyRequest({required String message}) =
@@ -37,7 +36,7 @@ abstract class InvalidPasskeyRequest
 
   /// Returns a shallow copy of this [InvalidPasskeyRequest]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   InvalidPasskeyRequest copyWith({String? message});
   @override
   Map<String, dynamic> toJson() {
@@ -61,7 +60,7 @@ class _InvalidPasskeyRequestImpl extends InvalidPasskeyRequest {
 
   /// Returns a shallow copy of this [InvalidPasskeyRequest]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   @override
   InvalidPasskeyRequest copyWith({String? message}) {
     return InvalidPasskeyRequest(message: message ?? this.message);

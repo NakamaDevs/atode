@@ -130,14 +130,18 @@ void main() {
   group('M5-AC2: classifyServerError', () {
     test('a 401 means the token was refused', () {
       expect(
-        classifyServerError(ServerpodClientException('Unauthorized', 401)),
+        classifyServerError(
+          ServerpodClientUnknownHttpException('Unauthorized', 401),
+        ),
         ServerCheck.unauthenticated,
       );
     });
 
     test('anything else means the server was not reached', () {
       expect(
-        classifyServerError(ServerpodClientException('Internal', 500)),
+        classifyServerError(
+          ServerpodClientUnknownHttpException('Internal', 500),
+        ),
         ServerCheck.unreachable,
       );
       expect(

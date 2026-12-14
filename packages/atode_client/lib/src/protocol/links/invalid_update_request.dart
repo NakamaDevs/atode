@@ -10,12 +10,14 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
-import 'package:serverpod_client/serverpod_client.dart' as _i1;
+import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
 /// An update call the server refuses. It changed none of its links.
 abstract class InvalidUpdateRequest
-    implements _i1.SerializableException, _i1.SerializableModel {
+    implements
+        _isc.SerializableException,
+        _isc.SerializableModel,
+        _isc.ProtocolSerialization {
   InvalidUpdateRequest._({required this.message});
 
   factory InvalidUpdateRequest({required String message}) =
@@ -33,10 +35,15 @@ abstract class InvalidUpdateRequest
 
   /// Returns a shallow copy of this [InvalidUpdateRequest]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   InvalidUpdateRequest copyWith({String? message});
   @override
   Map<String, dynamic> toJson() {
+    return {'__className__': 'InvalidUpdateRequest', 'message': message};
+  }
+
+  @override
+  Map<String, dynamic> toJsonForProtocol() {
     return {'__className__': 'InvalidUpdateRequest', 'message': message};
   }
 
@@ -52,7 +59,7 @@ class _InvalidUpdateRequestImpl extends InvalidUpdateRequest {
 
   /// Returns a shallow copy of this [InvalidUpdateRequest]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   @override
   InvalidUpdateRequest copyWith({String? message}) {
     return InvalidUpdateRequest(message: message ?? this.message);

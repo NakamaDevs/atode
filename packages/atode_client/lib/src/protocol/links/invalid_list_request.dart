@@ -10,12 +10,14 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
-import 'package:serverpod_client/serverpod_client.dart' as _i1;
+import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
 /// A list call the server refuses: a limit out of range or a bad cursor.
 abstract class InvalidListRequest
-    implements _i1.SerializableException, _i1.SerializableModel {
+    implements
+        _isc.SerializableException,
+        _isc.SerializableModel,
+        _isc.ProtocolSerialization {
   InvalidListRequest._({required this.message});
 
   factory InvalidListRequest({required String message}) =
@@ -29,10 +31,15 @@ abstract class InvalidListRequest
 
   /// Returns a shallow copy of this [InvalidListRequest]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   InvalidListRequest copyWith({String? message});
   @override
   Map<String, dynamic> toJson() {
+    return {'__className__': 'InvalidListRequest', 'message': message};
+  }
+
+  @override
+  Map<String, dynamic> toJsonForProtocol() {
     return {'__className__': 'InvalidListRequest', 'message': message};
   }
 
@@ -48,7 +55,7 @@ class _InvalidListRequestImpl extends InvalidListRequest {
 
   /// Returns a shallow copy of this [InvalidListRequest]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   @override
   InvalidListRequest copyWith({String? message}) {
     return InvalidListRequest(message: message ?? this.message);

@@ -254,7 +254,7 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
           ? RefreshAuthKeyResult.success
           : RefreshAuthKeyResult.failedUnauthorized;
     } on ServerpodClientException catch (error) {
-      return error.statusCode == 401
+      return error is ServerpodClientHttpException && error.statusCode == 401
           ? RefreshAuthKeyResult.failedUnauthorized
           : RefreshAuthKeyResult.failedOther;
     } on Object {
@@ -316,7 +316,9 @@ final class DeviceAuth implements RefresherClientAuthKeyProvider {
         await store.write(DeviceCredential(token: current.token, keep: true));
         return _sent = current.token;
       } on ServerpodClientException catch (error) {
-        if (error.statusCode == 401) _refused = current.token;
+        if (error is ServerpodClientHttpException && error.statusCode == 401) {
+          _refused = current.token;
+        }
         rethrow;
       } finally {
         calls.close();

@@ -10,17 +10,16 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
-import 'package:serverpod/serverpod.dart' as _i1;
+import 'package:serverpod/serverpod.dart' as _is;
 
 /// The answer of `device.start` for the server's own token, the one in the
 /// `atodeApiToken` password (GH-54). The deploy checks use it, so it is not
 /// traded. The client keeps it and sends it as a bearer token.
 abstract class TokenNotTraded
     implements
-        _i1.SerializableException,
-        _i1.SerializableModel,
-        _i1.ProtocolSerialization {
+        _is.SerializableException,
+        _is.SerializableModel,
+        _is.ProtocolSerialization {
   TokenNotTraded._({required this.message});
 
   factory TokenNotTraded({required String message}) = _TokenNotTradedImpl;
@@ -33,7 +32,7 @@ abstract class TokenNotTraded
 
   /// Returns a shallow copy of this [TokenNotTraded]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   TokenNotTraded copyWith({String? message});
   @override
   Map<String, dynamic> toJson() {
@@ -56,7 +55,7 @@ class _TokenNotTradedImpl extends TokenNotTraded {
 
   /// Returns a shallow copy of this [TokenNotTraded]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_is.useResult
   @override
   TokenNotTraded copyWith({String? message}) {
     return TokenNotTraded(message: message ?? this.message);

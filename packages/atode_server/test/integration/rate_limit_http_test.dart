@@ -156,8 +156,7 @@ void main() {
       max: 600,
     );
     expect(events('rate_limited').single['scope'], 'auth');
-    // A locked client IP gets 429 with no token too, because a token can
-    // also come in the body.
+    // A locked client IP gets 429 with no token too.
     expect((await list(ip)).status, HttpStatus.tooManyRequests);
 
     // The token limit (4) is used up by AC8 in this window, so make a
@@ -203,31 +202,42 @@ void main() {
     expect((await list('198.18.0.5', bearer: good)).status, HttpStatus.ok);
   });
 
-  test(
-    'M9-AC10: a token in the body or the query counts as a failure',
-    () async {
-      const ip = '192.0.2.60';
+  test('M9-AC10: a token in the body or the query is not a credential, so '
+      'the server does not check it', () async {
+    // Serverpod 4 reads a token only from the Authorization header (#63).
+    const ip = '192.0.2.60';
+    final session = await pod.createSession();
+    final String good;
+    try {
+      final accounts = Accounts(session);
+      final account = await accounts.findOrCreate(
+        githubUserId: 9004,
+        githubLogin: 'user9004',
+      );
+      good = (await accounts.createClient(account.id!, 'M9 carrier')).token;
+    } finally {
+      await session.close();
+    }
+    // A good token in the body or the query does not sign the request in.
+    expect((await list(ip, bodyAuth: good)).status, HttpStatus.unauthorized);
+    expect((await list(ip, queryAuth: good)).status, HttpStatus.unauthorized);
+    // No token check runs, so no failure counts: the failure limit is 3,
+    // and the IP is not locked after 6 such requests.
+    for (final token in ['atode_wrong1', 'atode_wrong2']) {
+      expect((await list(ip, bodyAuth: token)).status, HttpStatus.unauthorized);
       expect(
-        (await list(ip, bodyAuth: 'atode_wrong1')).status,
+        (await list(ip, queryAuth: token)).status,
         HttpStatus.unauthorized,
       );
-      expect(
-        (await list(ip, queryAuth: 'atode_wrong2')).status,
-        HttpStatus.unauthorized,
-      );
-      expect(
-        (await list(ip, bodyAuth: 'atode_wrong3')).status,
-        HttpStatus.unauthorized,
-      );
-      expectRetryAfter(
-        await list(ip, bodyAuth: 'atode_wrong4'),
-        status: HttpStatus.tooManyRequests,
-        max: 600,
-      );
-    },
-  );
+    }
+    expect((await list(ip)).status, HttpStatus.unauthorized);
+    // The same token in the header signs the request in.
+    expect((await list(ip, bearer: good)).status, HttpStatus.ok);
+  });
 
-  test('M9-AC10: a wrong token on /livez counts as a failure', () async {
+  test('M9-AC10: /livez does not check a token', () async {
+    // Serverpod 4 checks only its own service secret on the health paths
+    // (#63), so a wrong token there is not a failed token check.
     const ip = '192.0.2.70';
     Future<int> livez() async {
       final request = await http.getUrl(serverUri(pod, '/livez'));
@@ -239,10 +249,13 @@ void main() {
       return response.statusCode;
     }
 
-    for (var i = 0; i < 3; i++) {
+    // The failure limit is 3, so a counted failure would lock the fourth
+    // request. The limit of one token is 4, so there is no fifth request.
+    for (var i = 0; i < 4; i++) {
       expect(await livez(), HttpStatus.ok);
     }
-    expect(await livez(), HttpStatus.tooManyRequests);
+    // The client IP is not locked: a call with no token gets 401, not 429.
+    expect((await list(ip)).status, HttpStatus.unauthorized);
   });
 
   test('M9-AC10: the websocket paths answer 404', () async {

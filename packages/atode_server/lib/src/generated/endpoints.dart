@@ -10,269 +10,275 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:atode_server/src/generated/links/link_data.dart' as _ikshofeo;
+import 'package:atode_server/src/generated/links/link_state_data.dart'
+    as _ind7eirx;
+import 'package:serverpod/serverpod.dart' as _is;
 
-import 'package:serverpod/serverpod.dart' as _i1;
+import '../accounts/account_endpoint.dart' as _izzfgwyn;
+import '../accounts/device_endpoint.dart' as _ir51a7e0;
+import '../links/link_endpoint.dart' as _iu7d81qv;
 
-import '../accounts/account_endpoint.dart' as _i2;
-import '../accounts/device_endpoint.dart' as _i3;
-import '../links/link_endpoint.dart' as _i4;
-
-import 'package:atode_server/src/generated/links/link_data.dart' as _i5;
-import 'package:atode_server/src/generated/links/link_state_data.dart' as _i6;
-
-class Endpoints extends _i1.EndpointDispatch {
+class Endpoints extends _is.EndpointDispatch {
   @override
-  void initializeEndpoints(_i1.Server server) {
-    var endpoints = <String, _i1.Endpoint>{
-      'account': _i2.AccountEndpoint()..initialize(server, 'account', null),
-      'device': _i3.DeviceEndpoint()..initialize(server, 'device', null),
-      'link': _i4.LinkEndpoint()..initialize(server, 'link', null),
+  void initializeEndpoints(_is.Server server) {
+    initializeOwnEndpoints(server);
+  }
+
+  @override
+  void initializeOwnEndpoints(_is.Server server) {
+    var endpoints = <String, _is.Endpoint>{
+      'account': _izzfgwyn.AccountEndpoint()
+        ..initialize(server, 'account', null),
+      'device': _ir51a7e0.DeviceEndpoint()..initialize(server, 'device', null),
+      'link': _iu7d81qv.LinkEndpoint()..initialize(server, 'link', null),
     };
-    connectors['account'] = _i1.EndpointConnector(
+    connectors['account'] = _is.EndpointConnector(
       name: 'account',
       endpoint: endpoints['account']!,
       methodConnectors: {
-        'me': _i1.MethodConnector(
+        'me': _is.MethodConnector(
           name: 'me',
           params: {},
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).me(session),
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).me(session),
         ),
-        'listPasskeys': _i1.MethodConnector(
+        'listPasskeys': _is.MethodConnector(
           name: 'listPasskeys',
           params: {},
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).listPasskeys(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).listPasskeys(
                 session,
               ),
         ),
-        'renamePasskey': _i1.MethodConnector(
+        'renamePasskey': _is.MethodConnector(
           name: 'renamePasskey',
           params: {
-            'passkeyId': _i1.ParameterDescription(
+            'passkeyId': _is.ParameterDescription(
               name: 'passkeyId',
-              type: _i1.getType<_i1.UuidValue>(),
+              type: _is.getType<_is.UuidValue>(),
               nullable: false,
             ),
-            'label': _i1.ParameterDescription(
+            'label': _is.ParameterDescription(
               name: 'label',
-              type: _i1.getType<String>(),
+              type: _is.getType<String>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).renamePasskey(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).renamePasskey(
                 session,
                 params['passkeyId'],
                 params['label'],
               ),
         ),
-        'deletePasskey': _i1.MethodConnector(
+        'deletePasskey': _is.MethodConnector(
           name: 'deletePasskey',
           params: {
-            'passkeyId': _i1.ParameterDescription(
+            'passkeyId': _is.ParameterDescription(
               name: 'passkeyId',
-              type: _i1.getType<_i1.UuidValue>(),
+              type: _is.getType<_is.UuidValue>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).deletePasskey(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).deletePasskey(
                 session,
                 params['passkeyId'],
               ),
         ),
-        'newRecoveryCode': _i1.MethodConnector(
+        'newRecoveryCode': _is.MethodConnector(
           name: 'newRecoveryCode',
           params: {},
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).newRecoveryCode(
-                session,
-              ),
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint)
+                  .newRecoveryCode(session),
         ),
-        'recentLinks': _i1.MethodConnector(
+        'recentLinks': _is.MethodConnector(
           name: 'recentLinks',
           params: {
-            'limit': _i1.ParameterDescription(
+            'limit': _is.ParameterDescription(
               name: 'limit',
-              type: _i1.getType<int>(),
+              type: _is.getType<int>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).recentLinks(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).recentLinks(
                 session,
                 params['limit'],
               ),
         ),
-        'listClients': _i1.MethodConnector(
+        'listClients': _is.MethodConnector(
           name: 'listClients',
           params: {},
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).listClients(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).listClients(
                 session,
               ),
         ),
-        'createClient': _i1.MethodConnector(
+        'createClient': _is.MethodConnector(
           name: 'createClient',
           params: {
-            'label': _i1.ParameterDescription(
+            'label': _is.ParameterDescription(
               name: 'label',
-              type: _i1.getType<String>(),
+              type: _is.getType<String>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).createClient(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).createClient(
                 session,
                 params['label'],
               ),
         ),
-        'rotateToken': _i1.MethodConnector(
+        'rotateToken': _is.MethodConnector(
           name: 'rotateToken',
           params: {
-            'clientId': _i1.ParameterDescription(
+            'clientId': _is.ParameterDescription(
               name: 'clientId',
-              type: _i1.getType<_i1.UuidValue>(),
+              type: _is.getType<_is.UuidValue>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).rotateToken(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).rotateToken(
                 session,
                 params['clientId'],
               ),
         ),
-        'revokeClient': _i1.MethodConnector(
+        'revokeClient': _is.MethodConnector(
           name: 'revokeClient',
           params: {
-            'clientId': _i1.ParameterDescription(
+            'clientId': _is.ParameterDescription(
               name: 'clientId',
-              type: _i1.getType<_i1.UuidValue>(),
+              type: _is.getType<_is.UuidValue>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).revokeClient(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).revokeClient(
                 session,
                 params['clientId'],
               ),
         ),
-        'signOut': _i1.MethodConnector(
+        'signOut': _is.MethodConnector(
           name: 'signOut',
           params: {},
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['account'] as _i2.AccountEndpoint).signOut(session),
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).signOut(
+                session,
+              ),
         ),
       },
     );
-    connectors['device'] = _i1.EndpointConnector(
+    connectors['device'] = _is.EndpointConnector(
       name: 'device',
       endpoint: endpoints['device']!,
       methodConnectors: {
-        'start': _i1.MethodConnector(
+        'start': _is.MethodConnector(
           name: 'start',
           params: {
-            'token': _i1.ParameterDescription(
+            'token': _is.ParameterDescription(
               name: 'token',
-              type: _i1.getType<String>(),
+              type: _is.getType<String>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['device'] as _i3.DeviceEndpoint).start(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['device'] as _ir51a7e0.DeviceEndpoint).start(
                 session,
                 params['token'],
               ),
         ),
-        'refresh': _i1.MethodConnector(
+        'refresh': _is.MethodConnector(
           name: 'refresh',
           params: {
-            'token': _i1.ParameterDescription(
+            'token': _is.ParameterDescription(
               name: 'token',
-              type: _i1.getType<String>(),
+              type: _is.getType<String>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['device'] as _i3.DeviceEndpoint).refresh(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['device'] as _ir51a7e0.DeviceEndpoint).refresh(
                 session,
                 params['token'],
               ),
         ),
       },
     );
-    connectors['link'] = _i1.EndpointConnector(
+    connectors['link'] = _is.EndpointConnector(
       name: 'link',
       endpoint: endpoints['link']!,
       methodConnectors: {
-        'save': _i1.MethodConnector(
+        'save': _is.MethodConnector(
           name: 'save',
           params: {
-            'links': _i1.ParameterDescription(
+            'links': _is.ParameterDescription(
               name: 'links',
-              type: _i1.getType<List<_i5.LinkData>>(),
+              type: _is.getType<List<_ikshofeo.LinkData>>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['link'] as _i4.LinkEndpoint).save(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['link'] as _iu7d81qv.LinkEndpoint).save(
                 session,
                 params['links'],
               ),
         ),
-        'list': _i1.MethodConnector(
+        'list': _is.MethodConnector(
           name: 'list',
           params: {
-            'cursor': _i1.ParameterDescription(
+            'cursor': _is.ParameterDescription(
               name: 'cursor',
-              type: _i1.getType<String?>(),
+              type: _is.getType<String?>(),
               nullable: true,
             ),
-            'limit': _i1.ParameterDescription(
+            'limit': _is.ParameterDescription(
               name: 'limit',
-              type: _i1.getType<int>(),
+              type: _is.getType<int>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['link'] as _i4.LinkEndpoint).list(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['link'] as _iu7d81qv.LinkEndpoint).list(
                 session,
                 params['cursor'],
                 params['limit'],
               ),
         ),
-        'update': _i1.MethodConnector(
+        'update': _is.MethodConnector(
           name: 'update',
           params: {
-            'states': _i1.ParameterDescription(
+            'states': _is.ParameterDescription(
               name: 'states',
-              type: _i1.getType<List<_i6.LinkStateData>>(),
+              type: _is.getType<List<_ind7eirx.LinkStateData>>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['link'] as _i4.LinkEndpoint).update(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['link'] as _iu7d81qv.LinkEndpoint).update(
                 session,
                 params['states'],
               ),
         ),
-        'changes': _i1.MethodConnector(
+        'changes': _is.MethodConnector(
           name: 'changes',
           params: {
-            'cursor': _i1.ParameterDescription(
+            'cursor': _is.ParameterDescription(
               name: 'cursor',
-              type: _i1.getType<String?>(),
+              type: _is.getType<String?>(),
               nullable: true,
             ),
-            'limit': _i1.ParameterDescription(
+            'limit': _is.ParameterDescription(
               name: 'limit',
-              type: _i1.getType<int>(),
+              type: _is.getType<int>(),
               nullable: false,
             ),
           },
-          call: (_i1.Session session, Map<String, dynamic> params) async =>
-              (endpoints['link'] as _i4.LinkEndpoint).changes(
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['link'] as _iu7d81qv.LinkEndpoint).changes(
                 session,
                 params['cursor'],
                 params['limit'],

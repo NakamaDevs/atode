@@ -240,8 +240,8 @@ current.
 | All code | Dart SDK | 3.14.1 | `mise.toml` |
 | Chrome extension | Chrome Manifest | V3, Chrome 120 or later | `apps/chrome_extension/web/manifest.json` |
 | Chrome extension and web app | [Jaspr](https://pub.dev/packages/jaspr), compiled with dart2js | 0.23.5 | `pubspec.lock` |
-| Server | [Serverpod](https://pub.dev/packages/serverpod) | 3.4.13 | `pubspec.lock` |
-| Clients | [serverpod_client](https://pub.dev/packages/serverpod_client) | 3.4.13 | `pubspec.lock` |
+| Server | [Serverpod](https://pub.dev/packages/serverpod) | 4.2.0 | `pubspec.lock` |
+| Clients | [serverpod_client](https://pub.dev/packages/serverpod_client) | 4.2.0 | `pubspec.lock` |
 | Database, deployed | Postgres image | `cgr.dev/chainguard/postgres@sha256:fb82fd849d46` | `deploy/compose.yaml` |
 | Database, local and tests | Postgres image | `postgres:17.12-alpine@sha256:f9cf3e1f0066` | `scripts/server-db-up.sh` |
 | Server image | Base image | `cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956` | `deploy/Dockerfile` |

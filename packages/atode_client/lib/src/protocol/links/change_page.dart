@@ -10,15 +10,14 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:atode_client/src/protocol/protocol.dart' as _icrl3z0k;
+import 'package:serverpod_client/serverpod_client.dart' as _isc;
 
-import 'package:serverpod_client/serverpod_client.dart' as _i1;
-
-import '../links/link_state_data.dart' as _i2;
-
-import 'package:atode_client/src/protocol/protocol.dart' as _i3;
+import '../links/link_state_data.dart' as _ibama64r;
 
 /// One page of the change feed (M11), in change order, tombstones included.
-abstract class ChangePage implements _i1.SerializableModel {
+abstract class ChangePage
+    implements _isc.SerializableModel, _isc.ProtocolSerialization {
   ChangePage._({
     required this.states,
     required this.cursor,
@@ -26,22 +25,22 @@ abstract class ChangePage implements _i1.SerializableModel {
   });
 
   factory ChangePage({
-    required List<_i2.LinkStateData> states,
+    required List<_ibama64r.LinkStateData> states,
     required String cursor,
     required bool hasMore,
   }) = _ChangePageImpl;
 
   factory ChangePage.fromJson(Map<String, dynamic> jsonSerialization) {
     return ChangePage(
-      states: _i3.Protocol().deserialize<List<_i2.LinkStateData>>(
+      states: _icrl3z0k.Protocol().deserialize<List<_ibama64r.LinkStateData>>(
         jsonSerialization['states'],
       ),
       cursor: jsonSerialization['cursor'] as String,
-      hasMore: _i1.BoolJsonExtension.fromJson(jsonSerialization['hasMore']),
+      hasMore: _isc.BoolJsonExtension.fromJson(jsonSerialization['hasMore']),
     );
   }
 
-  List<_i2.LinkStateData> states;
+  List<_ibama64r.LinkStateData> states;
 
   /// Pass it to the next changes or list call. It is opaque to clients.
   String cursor;
@@ -51,9 +50,9 @@ abstract class ChangePage implements _i1.SerializableModel {
 
   /// Returns a shallow copy of this [ChangePage]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   ChangePage copyWith({
-    List<_i2.LinkStateData>? states,
+    List<_ibama64r.LinkStateData>? states,
     String? cursor,
     bool? hasMore,
   });
@@ -68,24 +67,34 @@ abstract class ChangePage implements _i1.SerializableModel {
   }
 
   @override
+  Map<String, dynamic> toJsonForProtocol() {
+    return {
+      '__className__': 'ChangePage',
+      'states': states.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      'cursor': cursor,
+      'hasMore': hasMore,
+    };
+  }
+
+  @override
   String toString() {
-    return _i1.SerializationManager.encode(this);
+    return _isc.SerializationManager.encode(this);
   }
 }
 
 class _ChangePageImpl extends ChangePage {
   _ChangePageImpl({
-    required List<_i2.LinkStateData> states,
+    required List<_ibama64r.LinkStateData> states,
     required String cursor,
     required bool hasMore,
   }) : super._(states: states, cursor: cursor, hasMore: hasMore);
 
   /// Returns a shallow copy of this [ChangePage]
   /// with some or all fields replaced by the given arguments.
-  @_i1.useResult
+  @_isc.useResult
   @override
   ChangePage copyWith({
-    List<_i2.LinkStateData>? states,
+    List<_ibama64r.LinkStateData>? states,
     String? cursor,
     bool? hasMore,
   }) {
