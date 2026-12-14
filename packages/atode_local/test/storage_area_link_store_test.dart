@@ -76,6 +76,26 @@ void main() {
       });
     });
 
+    test('GH69-AC1: deleteAll removes many links with one write', () async {
+      final area = FakeStorageArea();
+      final store = StorageAreaLinkStore(area);
+      for (final path in ['a', 'b', 'c']) {
+        await store.save(link(path));
+      }
+      area.writes = 0;
+      final removed = await store.deleteAll([
+        link('a').normalizedUrl,
+        link('c').normalizedUrl,
+        'https://example.com/missing',
+      ]);
+      expect(removed, {link('a').normalizedUrl, link('c').normalizedUrl});
+      expect(await store.list(), [link('b')]);
+      expect(area.writes, 1);
+      area.writes = 0;
+      expect(await store.deleteAll(['https://example.com/missing']), isEmpty);
+      expect(area.writes, 0);
+    });
+
     test('M3-AC3: refuses a stored value that is not an object', () async {
       for (final value in ['[]', '"text"', '42']) {
         final area = FakeStorageArea()..values[key] = value;

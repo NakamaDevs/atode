@@ -1513,6 +1513,76 @@ void main() {
       expect(stored.attributesChangedAt, importedAt);
     });
   });
+
+  group('GH69-AC1 and AC2: delete archived links', () {
+    test('deletes only archived links, with one store write', () async {
+      final linksArea = FakeStorageArea();
+      final local = StorageAreaLinkStore(linksArea);
+      final deleting = LinkSyncer(
+        store: local,
+        settings: StorageAreaSyncSettings(area),
+        state: SyncStateStore(area),
+        open: (settings) => (backend: server, close: () {}),
+        clock: () => at(5),
+        syncDelay: Duration.zero,
+      );
+      final archived = [
+        for (final path in ['a', 'b', 'c']) link(path).archive(at(1)),
+      ];
+      final live = link('live');
+      for (final l in [...archived, live]) {
+        await local.save(l);
+      }
+      linksArea.writes = 0;
+      area.writes = 0;
+
+      final count = await deleting.deleteArchived([
+        for (final l in [...archived, live]) l.normalizedUrl,
+      ]);
+
+      expect(count, 3);
+      expect(await local.list(includeArchived: true), [live]);
+      expect(linksArea.writes, 1);
+      expect(area.writes, 1);
+      final changes = (await state()).changes;
+      expect(changes.keys.toSet(), {for (final l in archived) l.normalizedUrl});
+      for (final l in archived) {
+        expect(changes[l.normalizedUrl]!.deletedAt, at(5));
+        expect(changes[l.normalizedUrl]!.link, l);
+      }
+    });
+
+    test('deletes nothing and writes nothing for live links', () async {
+      await store.save(link('live'));
+      area.writes = 0;
+      expect(await syncer.deleteArchived([link('live').normalizedUrl]), 0);
+      expect(await store.find(link('live').normalizedUrl), isNotNull);
+      expect(area.writes, 0);
+    });
+
+    test('pushes the tombstones of 1,000 links in 10 calls', () async {
+      await configure();
+      final archived = [for (var i = 0; i < 1000; i++) link_(i).archive(noon)];
+      for (final l in archived) {
+        await store.save(l);
+      }
+      await syncer.requestSync();
+      expect(server.links, hasLength(1000));
+      server.pushes.clear();
+
+      await syncer.deleteArchived([for (final l in archived) l.normalizedUrl]);
+      await syncer.requestSync();
+
+      expect(server.pushes, hasLength(10));
+      expect(server.pushes.every((p) => p.length == 100), isTrue);
+      expect(server.links, isEmpty);
+      for (final l in archived) {
+        expect(server.stateOf(l.normalizedUrl)!.isDeleted, isTrue);
+      }
+      expect(await store.list(includeArchived: true), isEmpty);
+      expect((await state()).changes, isEmpty);
+    });
+  });
 }
 
 /// Settings in memory, as a client that keeps its token apart would give.
