@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The list cache compares the size and the time of a link file before
+  and after it reads the file (#77). Before, a second program that wrote
+  the file again with the same size during the read was not seen.
+
 ## [0.7.4] - 2026-12-15
 
 - The app does not keep the GoodLinks data of a link (#77). It asks the

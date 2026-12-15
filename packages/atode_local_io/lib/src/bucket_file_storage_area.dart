@@ -195,14 +195,15 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
 
   @override
   Future<PartitionRead> readPartition(int partition) => _serial(() async {
+    final before = await _stamp(_bucketFile(partition));
     final values = await _readBucket(partition);
     final read = _lastReadLength;
     final after = _buckets[partition]!.stamp;
     return (
-      // The stamp is taken after the read. When its size is not the size
-      // that was read, another process wrote the file between the two:
-      // the stamp is then of a newer file, so the caller must read again.
-      stamp: after?.$1 == read
+      // Another process wrote the file during the read when the stamp
+      // changed, or when its size is not the size that was read. The
+      // values can then be of either state, so the caller must read again.
+      stamp: before == after && after?.$1 == read
           ? _stampText(after)
           : 'changed during read ${_unstableReads++}',
       values: values,

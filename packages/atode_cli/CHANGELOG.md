@@ -8,6 +8,10 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The list cache compares the size and the time of a link file before
+  and after it reads the file (#77). Before, a second program that wrote
+  the file again with the same size during the read was not seen.
+
 - The generated `atode_client` has the new `omit` option of
   `link.changes` (#77). The CLI does not use it, so nothing changes for the
   user.
