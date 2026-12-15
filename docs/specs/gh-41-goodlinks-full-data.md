@@ -465,51 +465,71 @@ with the coordinator after step 1 is live.
 ## Real read-only run plan (GH41-AC25)
 
 The run uses the owner's library and the production account. It starts
-only after the coordinator says that the deploy with the migration
-passed its checks. Its evidence holds counts and hashes only.
+only after the coordinator says to start. Its evidence holds counts and
+hashes only.
 
 ### Before the run
 
 1. The server in production has the migration: the deploy checks of
    GH41-AC18 passed.
-2. The CLI release with this import is out. The run uses that binary.
-3. GoodLinks runs with no window: `open -gj -a GoodLinks`. If it did
+2. The CLI release with this import is out: `cli-v0.7.0` or later. It
+   holds the pager fix. The run uses that binary.
+3. The clients can hold the library. A load test (#77) showed that each
+   client keeps all links in one stored value, so a first sync of
+   142,000 links takes hours and breaks the Chrome extension. The run
+   waits for the per-link store and the minimum client version guard of
+   #77, and for the extension release with `unlimitedStorage` (#76).
+   Measured on 2026-12-15, before that change:
+
+   | Client | 142,025 links |
+   |---|---|
+   | Mobile and extension (`atode_local`), first sync | about 36 h on a Mac: one full write of the store for each link, 12.7 µs for each stored link |
+   | Desktop and CLI, one store write | 1.9 s, 143 MiB of files, 1.36 GB peak memory |
+   | Desktop and CLI, read all links | 4.0 s |
+
+4. The server has room. The account limit is the default 250,000 links
+   (`maxLinks` is null, and `guard.env` sets no limit). The `link` table
+   with GoodLinks data for 148,120 synthetic links was 227 MiB, of which
+   123 MiB is the data and its GIN index. The VM had 17 GB free.
+5. GoodLinks runs with no window: `open -gj -a GoodLinks`. If it did
    not run before, quit it after the run.
-4. Take the first fingerprint, in `packages/atode_cli`:
+6. Take the first fingerprint, in `packages/atode_cli`:
    `dart run tool/goodlinks_fingerprint.dart >| <scratch>/before.json`.
    It uses only `link search` and `highlight search`, and reads links by
    saved time with the import pager. It prints counts and SHA-256 values.
    (A first version paged by `--offset` only. It was still running after
    33 minutes, because a deep offset is slow in GoodLinks.)
-5. Run `atode import goodlinks --dry-run --json`. Record `read`,
-   `toSend`, the skip counts, `highlights`, and `attributesBytes`.
+7. Run `atode import goodlinks --dry-run --json >| <scratch>/dry.json`.
+   It records `read`, `toSend`, the skip counts, `highlights`, and
+   `attributesBytes`.
 
 ### Stop rules
 
 - Stop when the dry run fails or reads a different link count than the
   fingerprint.
-- Stop when the CLI local copy plus `attributesBytes` is more than
-  8 MiB, until #76 is decided. The Chrome extension keeps the same copy
-  in `chrome.storage.local`, and Chrome limits that area to 10 MiB.
+- Stop when a gate of "Before the run" is not met.
 - Stop on any GoodLinks subcommand other than the two read commands.
   The tests prove this (GH41-AC23), and the run sees only the command's
   own output.
 
 ### The run
 
-1. `atode import goodlinks --yes --json --quiet`, to the production
-   profile. A stop is safe: the same command goes on from the checkpoint.
+1. `atode import goodlinks --yes --json --quiet >| <scratch>/run.json`,
+   to the production profile. A stop is safe: the same command goes on from the checkpoint.
 2. Take the second fingerprint to `<scratch>/after.json`. It must be
    equal to the first one. A change means that GoodLinks changed during
    the run. Then check `modifiedAt` of the changed links, because the
    owner can use GoodLinks at the same time.
-3. Run the same import again with `--restart`. Every value must be
-   `unchanged`, and `new` must be 0.
+3. Run the same import again with `--restart`, to
+   `<scratch>/repeat.json`. Every value must be `unchanged`, and `new`
+   must be 0.
 4. Check in production, as counts only: the links with a `goodlinks`
    namespace
    (`"customAttributes" @> '{"goodlinks": {"source": "goodlinks"}}'`),
    and that the count of links did not change for the links that the
-   account held before.
+   account held before. Write the two counts to
+   `<scratch>/production.json` as
+   `{"liveLinks": N, "goodlinksNamespace": N}`.
 
 ### Evidence
 
@@ -517,6 +537,19 @@ passed its checks. Its evidence holds counts and hashes only.
 the dry-run counts, the run counts, the second-run counts, and the
 production counts. It holds no ID, title, URL, tag, or text. The scratch
 files are deleted after the run.
+
+`scripts/goodlinks_run_evidence.py` writes the table from the six
+scratch files:
+
+```sh
+scripts/goodlinks_run_evidence.py --before before.json --dry-run dry.json \
+  --run run.json --after after.json --repeat repeat.json \
+  --production production.json
+```
+
+It copies only named counts, never an ID, a time, or the text of a
+warning. It exits 1 when the fingerprints differ, a step did not
+finish, or the second run changed a value or stored a new link.
 
 ## Risks
 
