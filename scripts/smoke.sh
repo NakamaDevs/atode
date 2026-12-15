@@ -212,7 +212,12 @@ check "$ok" "a passkey sign-in with a made-up answer is refused ($code)"
 apple=$(curl --silent --show-error --max-time 10 --output "$work/body" \
   --write-out '%{http_code} %{content_type}' \
   "$url/.well-known/apple-app-site-association" || true)
-if [ "$apple" = "200 application/json" ] &&
+# The server can add parameters such as "; charset=utf-8" to the type.
+case "$apple" in
+"200 application/json" | "200 application/json;"*) apple_ok=yes ;;
+*) apple_ok=no ;;
+esac
+if [ "$apple_ok" = yes ] &&
   grep -q '"webcredentials":{"apps":\["SZP43QR59Q.com.nakamadevs.atode"' "$work/body"; then
   check yes "the Apple file names the iOS app for passkeys ($apple)"
 else

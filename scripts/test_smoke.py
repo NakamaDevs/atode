@@ -557,10 +557,19 @@ class SmokeTest(unittest.TestCase):
         self.assertIn("PASS the iOS app gets a passkey challenge (200)", result.stdout)
         self.assertIn("PASS an iOS passkey sign-in with a made-up answer is refused (403)", result.stdout)
 
+    def test_GH22_AC17_takes_a_charset_on_the_apple_file(self) -> None:
+        result = self.smoke(FAKE_APPLE_TYPE="application/json; charset=utf-8")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(
+            "PASS the Apple file names the iOS app for passkeys (200 application/json; charset=utf-8)",
+            result.stdout,
+        )
+
     def test_GH22_AC17_fails_without_the_ios_app(self) -> None:
         for extra, line in (
             ({"FAKE_APPLE_CODE": "404"}, "FAIL the Apple file"),
             ({"FAKE_APPLE_TYPE": "text/plain"}, "FAIL the Apple file"),
+            ({"FAKE_APPLE_TYPE": "application/jsonp"}, "FAIL the Apple file"),
             ({"FAKE_APPLE_BODY": '{"webcredentials":{"apps":[]}}'}, "FAIL the Apple file"),
             ({"FAKE_OPTIONS_CODE": "400"}, "FAIL the iOS app gets"),
             ({"FAKE_OPTIONS_BODY": "{}"}, "FAIL the iOS app gets"),
