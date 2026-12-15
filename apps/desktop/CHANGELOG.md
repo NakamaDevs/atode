@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The app builds with `atode_mcp` 0.4.0 (#69). The desktop app does not
+  run the MCP server, so it does not change.
 ## [0.5.0] - 2026-12-15
 
 - "Restore…" in the backup section brings the links of a backup back into
