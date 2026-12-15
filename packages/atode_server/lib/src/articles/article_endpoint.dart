@@ -228,7 +228,7 @@ class ArticleEndpoint extends Endpoint {
     };
     return [
       for (final key in normalizedUrls)
-        if (byKey[key] case final article?) article,
+        ?byKey[key],
     ];
   }
 
