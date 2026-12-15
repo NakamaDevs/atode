@@ -11,6 +11,12 @@ Each run has a time limit (ATODE_DART_TEST_TIMEOUT_SECONDS, default 600). A
 run that goes over it stops with every process it started, and counts as a
 failure, so a hang fails `mise run verify` instead of blocking it.
 
+A run that prints nothing for the stall limit (ATODE_DART_TEST_STALL_SECONDS,
+default 120) stops the same way, so a hang holds the shared push lock for
+2 minutes, not 10 (#91). Normal runs print at most 24 seconds apart. Before
+a run stops, the runner writes the processes of the run, and on macOS a
+sample of their call stacks, to build/evidence/dart-test-stop-<member>.txt.
+
 The server tests get a new database for each run (`atode_test_<pid>_<hex>`
 in the atode-postgres container, through SERVERPOD_DATABASE_NAME), so
 parallel verify runs in different worktrees do not share data (#23).
@@ -24,12 +30,16 @@ from __future__ import annotations
 import os
 import re
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
+import threading
+import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
+from typing import BinaryIO
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER_PACKAGE = "packages/atode_server"
@@ -40,6 +50,9 @@ SHARED_PLATFORMS = ("vm", "chrome")
 SERVER_PLATFORMS = ("vm",)
 TIMEOUT_VARIABLE = "ATODE_DART_TEST_TIMEOUT_SECONDS"
 DEFAULT_TIMEOUT_SECONDS = 600
+STALL_VARIABLE = "ATODE_DART_TEST_STALL_SECONDS"
+DEFAULT_STALL_SECONDS = 120
+RECORD_DIR = ROOT / "build" / "evidence"
 POSTGRES_CONTAINER = "atode-postgres"
 DATABASE_VARIABLE = "SERVERPOD_DATABASE_NAME"
 RUN_DATABASE = re.compile(r"atode_test_([0-9]+)_[0-9a-f]{8}(?:_migration)?")
@@ -138,6 +151,16 @@ def time_limit(environment: Mapping[str, str]) -> int:
     return int(value)
 
 
+def stall_limit(environment: Mapping[str, str]) -> int:
+    """Return the seconds that a run may print nothing before it stops (#91)."""
+    value = environment.get(STALL_VARIABLE)
+    if value is None:
+        return DEFAULT_STALL_SECONDS
+    if not re.fullmatch(r"[0-9]+", value) or int(value) <= 0:
+        raise SystemExit(f"{STALL_VARIABLE} must be a positive whole number of seconds, not {value!r}.")
+    return int(value)
+
+
 def test_command(member: str) -> list[str]:
     """Return the test command. The member's dart_test.yaml picks the platforms."""
     return ["dart", "test"]
@@ -217,27 +240,56 @@ def run_member(
     directory: Path,
     limit: int,
     environment: Mapping[str, str] | None = None,
+    stall: int | None = None,
+    output: BinaryIO | None = None,
+    record_dir: Path | None = None,
 ) -> bool:
     """Run `command` in `directory` and return True when it passes in time.
 
     The command gets its own process group, so a run over the limit stops
     with every process it started, such as Chrome or the frontend server.
+    Its output goes to `output` (standard output by default) as it comes.
+    With `stall`, a run that prints nothing for that many seconds stops too.
+    Before a stop, the processes of the run go to a record in `record_dir`.
     """
+    sink = output if output is not None else sys.stdout.buffer
     # A signal that comes while Popen runs waits in _signals until the try
     # block below holds the process, so the cleanup can always stop it.
     _signals.starting = True
     try:
-        process = subprocess.Popen(command, cwd=directory, env=environment, start_new_session=True)
+        process = subprocess.Popen(
+            command, cwd=directory, env=environment, start_new_session=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
     except BaseException:
         _signals.starting = False
         raise
+    last_output = [time.monotonic()]
+    copier = threading.Thread(target=_copy_output, args=(process, sink, last_output), daemon=True)
     try:
         _signals.starting = False
         if _signals.pending is not None:
             raise SystemExit(128 + _signals.pending)
-        return process.wait(timeout=limit) == 0
-    except subprocess.TimeoutExpired:
-        print(f"{member}: `{' '.join(command)}` ran longer than {limit} seconds; stopped.", file=sys.stderr)
+        copier.start()
+        started = time.monotonic()
+        while True:
+            try:
+                code = process.wait(timeout=0.2)
+            except subprocess.TimeoutExpired:
+                now = time.monotonic()
+                if now - started > limit:
+                    reason = f"ran longer than {limit} seconds"
+                elif stall is not None and now - last_output[0] > stall:
+                    reason = f"printed nothing for {stall} seconds"
+                else:
+                    continue
+                break
+            copier.join(timeout=5)
+            return code == 0
+        print(f"{member}: `{' '.join(command)}` {reason}; stopped.", file=sys.stderr)
+        record = record_processes(member, process.pid, reason, record_dir or RECORD_DIR)
+        if record is not None:
+            print(f"{member}: the processes of the run are in {record}.", file=sys.stderr)
         stop_group(process, signal.SIGTERM)
         try:
             process.wait(timeout=5)
@@ -246,11 +298,66 @@ def run_member(
         # Children that outlive the parent or ignore SIGTERM stop here.
         stop_group(process, signal.SIGKILL)
         process.wait()
+        copier.join(timeout=5)
         return False
     except BaseException:
         stop_group(process, signal.SIGKILL)
         process.wait()
         raise
+
+
+def _copy_output(process: subprocess.Popen[bytes], sink: BinaryIO, last_output: list[float]) -> None:
+    """Copy the output of `process` to `sink` and note when it last printed."""
+    assert process.stdout is not None
+    fd = process.stdout.fileno()
+    while True:
+        chunk = os.read(fd, 65536)
+        if not chunk:
+            return
+        last_output[0] = time.monotonic()
+        sink.write(chunk)
+        sink.flush()
+
+
+def record_processes(member: str, group: int, reason: str, directory: Path) -> Path | None:
+    """Write the processes of process group `group` to a record, for #91.
+
+    The record has each process with its pid, parent, run time, state, and
+    command, and on macOS a 2-second sample of the call stacks of at most six
+    of them, the Dart processes first. A
+    record that cannot be written gives None: the stop goes on without it.
+    """
+    try:
+        listing = subprocess.run(
+            ["ps", "-axo", "pid=,ppid=,pgid=,etime=,stat=,command="],
+            capture_output=True, text=True, timeout=10, check=False,
+        ).stdout
+        rows = []
+        for line in listing.splitlines():
+            parts = line.split(None, 5)
+            if len(parts) == 6 and parts[2] == str(group):
+                rows.append(parts)
+        lines = [
+            f"{member}: {reason}.",
+            f"Written at {time.strftime('%Y-%m-%dT%H:%M:%S%z')}. Process group {group}.",
+            "",
+            f"{'PID':>7} {'PPID':>7} {'ELAPSED':>11} {'STAT':<5} COMMAND",
+        ]
+        lines += [f"{pid:>7} {ppid:>7} {etime:>11} {stat:<5} {cmd}" for pid, ppid, _, etime, stat, cmd in rows]
+        sample = shutil.which("sample") if sys.platform == "darwin" else None
+        # Chrome has many processes: sample the Dart ones, or the first few.
+        dart = [row for row in rows if "dart" in row[5]] or rows
+        for pid, *_ in dart[:6] if sample else []:
+            result = subprocess.run(
+                [sample, pid, "2"], capture_output=True, text=True, timeout=30, check=False
+            )
+            lines += ["", f"--- sample of {pid} ---", result.stdout.strip() or result.stderr.strip()]
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / f"dart-test-stop-{member.replace('/', '-')}.txt"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
+    except (OSError, subprocess.SubprocessError):
+        return None
 
 
 def stop_group(process: subprocess.Popen[bytes], sig: signal.Signals) -> None:
@@ -312,6 +419,7 @@ def main() -> int:
             print(problem, file=sys.stderr)
         return 1
     limit = time_limit(os.environ)
+    stall = stall_limit(os.environ)
     failed: list[str] = []
     for member in members:
         directory = ROOT / member
@@ -327,10 +435,10 @@ def main() -> int:
             with run_database(docker_postgres) as database:
                 print(f"{member}: {' '.join(command)} (limit {limit} seconds, database {database})", flush=True)
                 environment = {**os.environ, DATABASE_VARIABLE: database}
-                passed = run_member(member, command, directory, limit, environment=environment)
+                passed = run_member(member, command, directory, limit, environment=environment, stall=stall)
         else:
             print(f"{member}: {' '.join(command)} (limit {limit} seconds)", flush=True)
-            passed = run_member(member, command, directory, limit, environment=None)
+            passed = run_member(member, command, directory, limit, environment=None, stall=stall)
         if not passed:
             failed.append(member)
     if failed:

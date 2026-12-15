@@ -103,7 +103,7 @@ Scenario: GH91-AC5 Record the processes of a stopped member
   When the runner stops it
   Then before the stop, it writes build/evidence/dart-test-stop-<member>.txt
   And the file lists each process of the group with its pid, parent, run time, state, and command
-  And on macOS, the file has a 2-second sample of the call stacks of each process
+  And on macOS, the file has a 2-second sample of the call stacks of at most 6 processes, the Dart processes first
   And the runner prints the path of the file
 ```
 
