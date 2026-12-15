@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-15
+
 - A device reports each backup with `backup.report`, and the web session
   reads the last report of each client with `account.listBackupReports`
   (#71). A report has no link data. The new `backup_report` table keeps one
