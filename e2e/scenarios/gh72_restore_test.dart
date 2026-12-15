@@ -203,6 +203,8 @@ void main() {
       'deleted': 0,
       'notValid': 0,
       'tooLarge': 0,
+      // The backup of this run has no article text (GH41-AC46).
+      'articles': {'add': 0, 'kept': 0, 'noLink': 0},
     });
     expect(await serverStates(), isEmpty, reason: 'a dry run writes nothing');
 
