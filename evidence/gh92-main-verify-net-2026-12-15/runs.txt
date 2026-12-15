@@ -1,0 +1,17 @@
+# gh run list --workflow main-verify.yml (run, event, commit, result, created, updated)
+49614287473 push cffdc1c1 success 2026-12-15T18:23:38Z 2026-12-15T18:29:57Z
+49609390671 push 40839ebb success 2026-12-15T18:00:04Z 2026-12-15T18:12:07Z
+49608190060 push 43e376e9 success 2026-12-15T17:54:14Z 2026-12-15T18:06:17Z
+49607468472 push de5cd2db success 2026-12-15T17:50:47Z 2026-12-15T17:58:52Z
+49607057115 workflow_dispatch fbd537da failure 2026-12-15T17:48:49Z 2026-12-15T17:49:15Z
+49605551753 push fbd537da success 2026-12-15T17:41:32Z 2026-12-15T17:48:23Z
+
+# gh run view 49605551753 (jobs)
+Verify main: success 2026-12-15T17:41:35Z 2026-12-15T17:48:11Z
+Open, update, or close the alert: success 2026-12-15T17:48:15Z 2026-12-15T17:48:22Z
+
+# gh issue view 93 (state and comments)
+main verify failed | CLOSED | labels=main-verify | assignees=hectorddmx
+The full verify passed on `de5cd2dbfda12c39d316b75fcafbd7158ba8916e`: https://github.com/NakamaDevs/atode/actions/runs/49607468472
+
+Closing this alert.
