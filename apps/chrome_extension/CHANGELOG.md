@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-15
+
 - The extension sends its build, `chrome-extension/<version>`, with each
   sync pull and with the server check (#77). A server with a minimum
   client version refuses a pull with no build.
