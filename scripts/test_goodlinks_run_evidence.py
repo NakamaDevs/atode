@@ -19,12 +19,15 @@ DRY = {
     "skippedIds": [{"id": "SECRET-ID", "reason": "not-http"}],
 }
 RUN = dict(DRY, dryRun=False, new=141950, alreadyStored=20,
-           skipped={"notHttp": 55, "invalid": 0, "refused": 0},
-           attributes={"namespace": "goodlinks", "updated": 141970, "unchanged": 0, "notFound": 0, "skipped": 0})
+           skipped={"notHttp": 55, "invalid": 0, "refused": 0, "articleTooLarge": 2},
+           attributes={"namespace": "goodlinks", "updated": 141970, "unchanged": 0, "notFound": 0, "skipped": 0},
+           articles={"found": 80002, "stored": 80000, "unchanged": 0, "none": 61968,
+                     "tooLarge": 2, "notFound": 0, "bytes": 987654321})
 RUN.pop("toSend")
 REPEAT = dict(RUN, new=0, alreadyStored=141970,
-              attributes={"namespace": "goodlinks", "updated": 0, "unchanged": 141970, "notFound": 0, "skipped": 0})
-PRODUCTION = {"liveLinks": 141990, "goodlinksNamespace": 141970}
+              attributes={"namespace": "goodlinks", "updated": 0, "unchanged": 141970, "notFound": 0, "skipped": 0},
+              articles=dict(RUN["articles"], stored=0, unchanged=80000))
+PRODUCTION = {"liveLinks": 141990, "goodlinksNamespace": 141970, "articles": 80000}
 
 
 class EvidenceTest(unittest.TestCase):
@@ -36,12 +39,12 @@ class EvidenceTest(unittest.TestCase):
         path.write_text(json.dumps(value))
         return str(path)
 
-    def run_script(self, after=FINGERPRINT, repeat=REPEAT):
+    def run_script(self, after=FINGERPRINT, repeat=REPEAT, run=RUN):
         args = [
             sys.executable, str(SCRIPT),
             "--before", self.write("before.json", FINGERPRINT),
             "--dry-run", self.write("dry.json", DRY),
-            "--run", self.write("run.json", RUN),
+            "--run", self.write("run.json", run),
             "--after", self.write("after.json", after),
             "--repeat", self.write("repeat.json", repeat),
             "--production", self.write("production.json", PRODUCTION),
@@ -56,6 +59,10 @@ class EvidenceTest(unittest.TestCase):
         self.assertIn("| Fingerprints equal | yes |", out)
         self.assertIn("| Second run: namespace values unchanged | 141970 |", out)
         self.assertIn("| Run: warnings | 1 |", out)
+        self.assertIn("| Run: article texts stored | 80000 |", out)
+        self.assertIn("| Run: article text bytes | 987654321 |", out)
+        self.assertIn("| Second run: article texts unchanged | 80000 |", out)
+        self.assertIn("| Production: article texts | 80000 |", out)
         for secret in ("SECRET-ID", "2012-03-04", "http"):
             self.assertNotIn(secret, out)
 
@@ -69,6 +76,18 @@ class EvidenceTest(unittest.TestCase):
         done = self.run_script(repeat=changed)
         self.assertEqual(done.returncode, 1)
         self.assertIn("second run updated 3", done.stderr)
+
+    def test_GH41_AC48_a_second_run_that_stores_an_article_fails(self):
+        changed = dict(REPEAT, articles=dict(REPEAT["articles"], stored=4, unchanged=79996))
+        done = self.run_script(repeat=changed)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("second run stored 4 article texts", done.stderr)
+
+    def test_GH41_AC48_a_run_with_no_articles_fails(self):
+        no_articles = {k: v for k, v in RUN.items() if k != "articles"}
+        done = self.run_script(run=no_articles)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("the run has no article counts", done.stderr)
 
 
 if __name__ == "__main__":

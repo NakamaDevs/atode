@@ -74,6 +74,11 @@ def main(argv):
         failures.append(f"second run updated {updated} namespace values")
     if repeat.get("new") != 0:
         failures.append(f"second run stored {repeat.get('new')} new links")
+    if not isinstance(run.get("articles"), dict):
+        failures.append("the run has no article counts: it ran with --no-articles")
+    stored_again = get(repeat, "articles", "stored")
+    if stored_again != 0:
+        failures.append(f"second run stored {stored_again} article texts")
 
     rows = [
         ("GoodLinks links (before)", number(before.get("links"))),
@@ -97,13 +102,23 @@ def main(argv):
         ("Run: namespace values unchanged", number(get(run, "attributes", "unchanged"))),
         ("Run: namespace link not found", number(get(run, "attributes", "notFound"))),
         ("Run: namespace values skipped", number(get(run, "attributes", "skipped"))),
+        ("Run: article texts found", number(get(run, "articles", "found"))),
+        ("Run: article texts stored", number(get(run, "articles", "stored"))),
+        ("Run: article texts unchanged", number(get(run, "articles", "unchanged"))),
+        ("Run: links with no cached text", number(get(run, "articles", "none"))),
+        ("Run: article texts too large", number(get(run, "articles", "tooLarge"))),
+        ("Run: article link not found", number(get(run, "articles", "notFound"))),
+        ("Run: article text bytes", number(get(run, "articles", "bytes"))),
         ("Run: GoodLinks retries", number(get(run, "retries", "goodlinks"))),
         ("Run: server retries", number(get(run, "retries", "server"))),
         ("Second run: new links", number(repeat.get("new"))),
         ("Second run: namespace values updated", number(get(repeat, "attributes", "updated"))),
         ("Second run: namespace values unchanged", number(get(repeat, "attributes", "unchanged"))),
+        ("Second run: article texts stored", number(get(repeat, "articles", "stored"))),
+        ("Second run: article texts unchanged", number(get(repeat, "articles", "unchanged"))),
         ("Production: live links", number(production.get("liveLinks"))),
         ("Production: links with GoodLinks data", number(production.get("goodlinksNamespace"))),
+        ("Production: article texts", number(production.get("articles"))),
         ("Run: warnings", len(run.get("warnings") or [])),
         ("Second run: warnings", len(repeat.get("warnings") or [])),
     ]

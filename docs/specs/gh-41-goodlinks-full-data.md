@@ -749,27 +749,28 @@ Scenario: GH41-AC47 An older backup restores with no articles
   And the plan has articles add 0, kept 0, noLink 0
 ```
 
-## Real read-only run plan (GH41-AC25)
+## Real read-only run plan (GH41-AC25, GH41-AC48)
 
 The run uses the owner's library and the production account. It starts
 only after the coordinator says to start. Its evidence holds counts and
-hashes only.
+hashes only. `<scratch>` is a new folder outside the repository. It is
+deleted after the evidence is written.
 
-### Before the run
+### Gates
 
-1. The server in production has the migration: the deploy checks of
-   GH41-AC18 passed.
-2. The CLI release with this import is out: `cli-v0.7.0` or later. It
-   holds the pager fix. The run uses that binary.
-3. The clients can hold the library. A load test (#77) showed that each
-   client keeps all links in one stored value, so a first sync of
-   142,000 links takes hours and breaks the Chrome extension. The run
-   waits for the per-link store and the minimum client version guard of
-   #77. The Chrome extension does not keep the full store: it reads
+1. Production has the article store. Server 0.15.0 (`437bfaef`) is
+   deployed, with the migration `20261215053420144-article-text`. A
+   call of `article.digests` with no token answers HTTP 401 (checked
+   2026-12-15). Server 0.14.0 answered 404. The read-only schema check
+   of the `article` table is the first step of "Before the run".
+2. The clients can hold the library. A load test (#77) showed that each
+   client kept all links in one stored value, so a first sync of
+   142,000 links took hours. The run waits for the releases of #77 that
+   move the CLI, the local MCP server, and the desktop app to the bucket
+   store. The Chrome extension does not keep the full store: it reads
    from the server (owner decision, 2026-12-15). So the run also waits
-   for extension 0.13.0, the online popup of #77. It replaces the gate
-   of the extension release with `unlimitedStorage` (#76).
-   Measured on 2026-12-15, before that change:
+   for extension 0.13.0, the online popup of #77. Measured on
+   2026-12-15, before the bucket store:
 
    | Client | 142,025 links |
    |---|---|
@@ -777,56 +778,97 @@ hashes only.
    | Desktop and CLI, one store write | 1.9 s, 143 MiB of files, 1.36 GB peak memory |
    | Desktop and CLI, read all links | 4.0 s |
 
+3. The CLI release holds the article import (`8b1e6457`) and the
+   bucket store. The run uses that installed binary, not `dart run`. Its
+   version names the evidence folder.
 4. The server has room. The account limit is the default 250,000 links
    (`maxLinks` is null, and `guard.env` sets no limit). The `link` table
-   with GoodLinks data for 148,120 synthetic links was 227 MiB, of which
-   123 MiB is the data and its GIN index. The VM had 17 GB free.
-5. GoodLinks runs with no window: `open -gj -a GoodLinks`. If it did
+   with GoodLinks data for 148,120 synthetic links was 227 MiB. The
+   article text adds about 1 GB (Step 3, Measured). The VM must have at
+   least 5 GB free before the run.
+5. The coordinator says to start.
+
+### Before the run
+
+1. Check production with SQL in a read-only transaction, over ssh, as
+   `scripts/schema-deployed.sh` does: the migration, the `article` table,
+   the unique index `article_link_idx` on `"linkId"`, the foreign key to
+   `link` with `ON DELETE CASCADE`, and the free disk. Then write the
+   counts before the run to `<scratch>/production-before.json`:
+
+   ```sql
+   BEGIN TRANSACTION READ ONLY;
+   SELECT count(*) FROM link WHERE "deletedAt" IS NULL;
+   SELECT count(*) FROM link
+     WHERE "customAttributes" @> '{"goodlinks": {"source": "goodlinks"}}';
+   SELECT count(*) FROM article;
+   COMMIT;
+   ```
+
+2. Start GoodLinks with no window: `open -gj -a GoodLinks`. If it did
    not run before, quit it after the run.
-6. Take the first fingerprint, in `packages/atode_cli`:
+3. Take the first fingerprint, in `packages/atode_cli`:
    `dart run tool/goodlinks_fingerprint.dart >| <scratch>/before.json`.
    It uses only `link search` and `highlight search`, and reads links by
    saved time with the import pager. It prints counts and SHA-256 values.
-   (A first version paged by `--offset` only. It was still running after
-   33 minutes, because a deep offset is slow in GoodLinks.)
-7. Run `atode import goodlinks --dry-run --json >| <scratch>/dry.json`.
+4. Run the dry run with no articles:
+   `atode import goodlinks --dry-run --no-articles --json >| <scratch>/dry.json`.
    It records `read`, `toSend`, the skip counts, `highlights`, and
-   `attributesBytes`.
-
-### Stop rules
-
-- Stop when the dry run fails or reads a different link count than the
-  fingerprint.
-- Stop when a gate of "Before the run" is not met.
-- Stop on any GoodLinks subcommand other than the two read commands.
-  The tests prove this (GH41-AC23), and the run sees only the command's
-  own output.
+   `attributesBytes`. The dry run does not read the article text: that
+   takes 3 to 4 hours, and the run reads it again.
 
 ### The run
 
 1. `atode import goodlinks --yes --json --quiet >| <scratch>/run.json`,
-   to the production profile. A stop is safe: the same command goes on from the checkpoint.
+   to the production profile. It sends the links, the GoodLinks data,
+   and the article texts. Expect 4 to 6 hours: 3 to 4 hours are the
+   `link content` calls.
 2. Take the second fingerprint to `<scratch>/after.json`. It must be
    equal to the first one. A change means that GoodLinks changed during
    the run. Then check `modifiedAt` of the changed links, because the
    owner can use GoodLinks at the same time.
-3. Run the same import again with `--restart`, to
-   `<scratch>/repeat.json`. Every value must be `unchanged`, and `new`
-   must be 0.
-4. Check in production, as counts only: the links with a `goodlinks`
-   namespace
-   (`"customAttributes" @> '{"goodlinks": {"source": "goodlinks"}}'`),
-   and that the count of links did not change for the links that the
-   account held before. Write the two counts to
+3. Run the same import again with `--restart`:
+   `atode import goodlinks --restart --yes --json --quiet >| <scratch>/repeat.json`.
+   `new` must be 0, every namespace value `unchanged`, and
+   `articles.stored` 0.
+4. Run the SQL of "Before the run" step 1 again. Write the counts to
    `<scratch>/production.json` as
-   `{"liveLinks": N, "goodlinksNamespace": N}`.
+   `{"liveLinks": N, "goodlinksNamespace": N, "articles": N}`. The live
+   links that the account held before must still be there.
+
+### Stop and resume
+
+- To stop, press Ctrl-C. The import ends with exit code 130. It writes
+  a checkpoint after each page that the server accepted: the links, the
+  GoodLinks data, and the article texts of that page.
+- To resume, run the same command again, with no `--restart`. It goes
+  on from the checkpoint. It sends the last page again, and the server
+  answers `unchanged` for each value that it has. Do not use
+  `--restart` to resume: it reads from the first link again.
+- A failure of GoodLinks or of the server after the retries ends the
+  import with an error code on standard error. Check `mise run smoke` and
+  that GoodLinks runs. Then resume.
+- Stop and report to the coordinator, and do not resume, when:
+  - the dry run fails, or reads a different link count than the
+    fingerprint;
+  - a gate is not met;
+  - a GoodLinks subcommand other than `link search`, `highlight search`,
+    and `link content` runs (GH41-AC23);
+  - the import ends with `articles_unsupported`. Production lost the
+    article store. Do not use `--no-articles` to go on;
+  - the import says `The checkpoint of this import is for another
+    server`. The profile changed.
+- The owner can use GoodLinks during the run. The second fingerprint
+  shows the changes. If GoodLinks caches new article text between the
+  run and the second run, the second run stores it and the evidence
+  check fails. Then run the second run again, and record both results.
 
 ### Evidence
 
 `evidence/cli-v<version>/goodlinks-run.md` holds: the two fingerprints,
-the dry-run counts, the run counts, the second-run counts, and the
-production counts. It holds no ID, title, URL, tag, or text. The scratch
-files are deleted after the run.
+the dry-run counts, the run counts with the article counts, the
+second-run counts, and the production counts. It holds no ID, title,
+URL, tag, or text. The scratch files are deleted after the run.
 
 `scripts/goodlinks_run_evidence.py` writes the table from the six
 scratch files:
@@ -839,7 +881,17 @@ scripts/goodlinks_run_evidence.py --before before.json --dry-run dry.json \
 
 It copies only named counts, never an ID, a time, or the text of a
 warning. It exits 1 when the fingerprints differ, a step did not
-finish, or the second run changed a value or stored a new link.
+finish, the run has no article counts, or the second run changed a
+value, stored a new link, or stored an article text.
+
+```gherkin
+Scenario: GH41-AC48 The run evidence checks the article text
+  Given the six scratch files of the real run
+  When the run has no article counts, or the second run stored an article text
+  Then goodlinks_run_evidence.py exits 1 and names the failed check
+  And the table has the article counts of the run, the second run, and production
+```
+
 
 ## Risks
 
