@@ -227,6 +227,19 @@ void main() {
       expect(h.articles, isEmpty);
     });
 
+    test('a server with no article endpoint stops the import with advice '
+        'to use --no-articles, and --no-articles then works', () async {
+      h.articlesMissing = true;
+      expect(await import(['--yes', '--quiet']), isNot(0));
+      expect('${h.err}', contains('--no-articles'));
+      expect('${h.err}', contains('no article store'));
+      expect(await import(['--yes', '--quiet', '--json']), isNot(0));
+      final error = jsonDecode('${h.err}'.trim()) as Map<String, Object?>;
+      expect(error['code'], 'articles_unsupported');
+      expect(await import(['--yes', '--quiet', '--no-articles']), 0);
+      expect(h.server.states, hasLength(995));
+    });
+
     test('GH41-AC37: the JSON summary has the article counts', () async {
       expect(await import(['--yes', '--quiet', '--json']), 0);
       final json = jsonDecode('${h.out}') as Map<String, Object?>;

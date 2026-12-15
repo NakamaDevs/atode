@@ -87,6 +87,12 @@ final class SinkQuotaExceeded extends SinkException {
 
 /// The server gave an answer that the import cannot use. [reason] holds no
 /// value from a link.
+/// The server has no `article` endpoint: it is older than GH-41 step 3
+/// and answered 404. The import goes on only with `--no-articles`.
+final class SinkArticlesUnsupported extends SinkException {
+  const SinkArticlesUnsupported();
+}
+
 final class SinkFailed extends SinkException {
   const SinkFailed(this.reason);
 
@@ -113,7 +119,15 @@ final class ServerImportSink implements ImportSink {
   Future<List<ArticleResult>> putArticles(
     String source,
     List<ArticleWrite> writes,
-  ) => _call(() => _api.putArticles(source, writes));
+  ) => _call(() async {
+    try {
+      return await _api.putArticles(source, writes);
+    } on ServerpodClientHttpException catch (error) {
+      // Server 0.14.0 and older answer an unknown endpoint with 404.
+      if (error.statusCode == 404) throw const SinkArticlesUnsupported();
+      rethrow;
+    }
+  });
 
   Future<T> _call<T>(Future<T> Function() call) async {
     try {

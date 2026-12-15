@@ -30,8 +30,9 @@ under the new version. See `docs/releasing.md`.
   --auto-download false`, so GoodLinks never downloads a page. A text of
   more than 1 MiB is skipped and counted. The summary has a new
   `articles` row, and the JSON summary an `articles` object. The reads add
-  about 0.1 seconds for each link. `--no-articles` turns them off, and is
-  needed with a server before the `article` endpoint.
+  about 0.1 seconds for each link. `--no-articles` turns them off. A
+  server before the `article` endpoint answers 404: the import then stops
+  with the code `articles_unsupported` and says to use `--no-articles`.
 
 ## [0.7.0] - 2026-12-15
 

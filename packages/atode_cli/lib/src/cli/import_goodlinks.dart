@@ -494,6 +494,13 @@ extension _ImportGoodLinks on _Run {
           'server_failed',
           'The server refused a batch. $resume',
         ),
+        SinkArticlesUnsupported() => (
+          ExitCodes.server,
+          'articles_unsupported',
+          'The server has no article store: it is older than server 0.15.0. '
+              'Run the same command with --no-articles to import the links '
+              'without the article text, or update the server.',
+        ),
       },
       _ => (
         importInterruptedExitCode,

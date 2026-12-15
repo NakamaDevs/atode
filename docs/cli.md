@@ -487,7 +487,9 @@ Error codes: `usage`, `not_signed_in`, `token_refused`, `sign_in_failed`,
 `not_unique` (with `matches`, a list of links), `open_failed`, `no_folder`,
 and `internal`. The import adds `no_goodlinks`, `goodlinks_failed`,
 `link_quota_exceeded`, `interrupted`, `import_running`, `not_confirmed`,
-`checkpoint_mismatch`, `checkpoint_unknown`, and `checkpoint_damaged`; an
+`checkpoint_mismatch`, `checkpoint_unknown`, `checkpoint_damaged`, and
+`articles_unsupported` (the server has no article store; use
+`--no-articles`); an
 import that stops before its end has its counts in `summary`.
 
 Text output replaces each control character and each character that

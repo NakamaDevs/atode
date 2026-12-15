@@ -109,6 +109,10 @@ final class _FakeApi implements AtodeApi {
     List<ArticleWrite> writes,
   ) async {
     await _harness.gateStore(_store);
+    // A server before the article endpoint answers 404 (server 0.14.0).
+    if (_harness.articlesMissing) {
+      throw ServerpodClientUnknownHttpException('Endpoint not found', 404);
+    }
     final states = _harness.server.states;
     return [
       for (final write in writes)
@@ -316,6 +320,9 @@ final class Harness {
 
   /// The article text that the fake server keeps, by key (GH-41 step 3).
   final articles = <String, String>{};
+
+  /// Whether the fake server has no `article` endpoint, as server 0.14.0.
+  var articlesMissing = false;
 
   /// What the next `save` calls throw.
   final saveFailures = <Object>[];
