@@ -16,12 +16,13 @@ account. Sync with an Atode account is optional.
 
 1. Open any web page, for example https://example.com/.
 2. Click the Atode button in the toolbar. The popup shows the page in the
-   list. The button shows a badge.
+   list, as a save that waits. The button shows a badge.
 3. Click the button again on the same page. Atode does not add a second
    copy.
 4. Right-click a link on a page and choose "Save to Atode". The popup
    shows that link.
-5. In the popup, mark a link read, then archive it.
+5. In the popup, choose "Open" on a link. A link that waits has no other
+   button: "Mark read" and "Archive" show after sign-in.
 
 No data leaves the browser in these steps.
 

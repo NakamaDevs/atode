@@ -2,14 +2,13 @@
   "single_purpose": "Save the page you are on to your Atode reading list, and optionally sync that list with your Atode account.",
   "permissions": {
     "activeTab": "When you click the toolbar button or the context menu item, Atode reads the URL and title of that one tab to save it. Atode gets no access to other tabs or to page content.",
-    "alarms": "When a sync with the Atode server fails, the service worker sets a one-time alarm to try again later, also after Chrome stops the worker. Atode syncs only after you sign in.",
+    "alarms": "When a saved link waits for the Atode server, the service worker sets a one-time alarm to send it again later, also after Chrome stops the worker. Atode sends links only after you sign in.",
     "contextMenus": "Atode adds one menu item on pages and links. When you choose it, Atode saves that page or that link.",
     "identity": "When you choose \"Sign in\" on the options page, Atode calls chrome.identity.launchWebAuthFlow to open the sign-in page of your Atode server. Atode reads no Google account data.",
-    "storage": "Atode keeps your saved links and settings in chrome.storage.local. After you sign in, it keeps the refresh token in chrome.storage.local and the access token in chrome.storage.session.",
-    "unlimitedStorage": "A reading list can grow past the 10 MiB limit of chrome.storage.local, and Atode must not drop saved links (#76)."
+    "storage": "Atode keeps your settings, the saved links that wait for the server, and the last 50 links that the popup showed in chrome.storage.local. After you sign in, it keeps the refresh token in chrome.storage.local and the access token in chrome.storage.session."
   },
   "network": {
-    "https://atode.nakamadevs.com/": "The default Atode server. The extension calls it only after you choose \"Sign in\" on the options page, to sign in and then to sync links. A local save sends nothing. You can set a different server on the options page."
+    "https://atode.nakamadevs.com/": "The default Atode server. The extension calls it only after you choose \"Sign in\" on the options page, to sign in, to send the links that you save, and to read your list. Before you sign in, a save sends nothing. You can set a different server on the options page."
   },
   "literals": {
     "http://www.w3.org/1998/Math/MathML": "An XML namespace in the dart2js DOM runtime. It is not a request.",

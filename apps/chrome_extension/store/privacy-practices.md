@@ -13,8 +13,7 @@ that list with your Atode account.
 ## Permission reasons
 
 Copy each reason from `apps/chrome_extension/store/permissions.json`:
-`activeTab`, `alarms`, `contextMenus`, `identity`, `storage`, and
-`unlimitedStorage`. The manifest asks for no host permission.
+`activeTab`, `alarms`, `contextMenus`, `identity`, and `storage`. The manifest asks for no host permission.
 
 ## Remote code
 
@@ -36,11 +35,12 @@ It goes only to the server on the options page. The default is
 
 | Data | When | Source |
 |---|---|---|
-| Address, title, and save time of each saved link | sync, after sign-in | `packages/atode_client/lib/src/link_mapping.dart` |
-| Read, archive, favorite, tags, and the time of each change | sync, after sign-in | `packages/atode_client/lib/src/link_mapping.dart` |
+| Address, title, and save time of each saved link | each save, after sign-in | `packages/atode_client/lib/src/link_mapping.dart` |
+| Read, archive, favorite, tags, and the time of each change | each change in the popup, after sign-in | `packages/atode_client/lib/src/link_mapping.dart` |
+| The words that the person types in the search field of the popup | each search, after sign-in | `lib/src/server_check.dart` (`link.search`) |
 | A device label, such as "Chrome on macOS", and a random installation ID | sign-in | `lib/src/options_controller.dart` (`browserLabel`), `lib/src/sign_in_commands.dart` (`installationKey`) |
 | Sign-in request: PKCE challenge, state, and the redirect `https://<extension id>.chromiumapp.org/oauth` | sign-in | `packages/atode_client/lib/src/browser_handoff.dart` |
-| Access and refresh tokens of the device | each sync call, and sign-out | `packages/atode_local/lib/src/settings_credential_store.dart` |
+| Access and refresh tokens of the device | each server call, and sign-out | `packages/atode_local/lib/src/settings_credential_store.dart` |
 
 Atode reads from the browser only the address and title of the tab that
 the person saves, or the address of the link that the person
