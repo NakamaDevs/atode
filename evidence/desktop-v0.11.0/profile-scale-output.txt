@@ -1,0 +1,74 @@
+# dart run tool/profile_scale.dart, 150,000 links, MacBook (Apple Silicon), Dart SDK version: 3.14.1
+
+## fill <new>
+fill of 150000 links: 15992 ms
+folder: 172.6 MiB
+
+## measure <new>, first process
+one save: 62 ms
+one change by URL (mark read): 26 ms
+one find by URL: 5 ms
+memory after the save, the change, and the find: 292.3 MiB
+the list of every link: 4016 ms, 150001 links
+memory, the most in this process: 917.6 MiB
+folder: 172.6 MiB
+
+## measure <new>, second process
+one save: 64 ms
+one change by URL (mark read): 25 ms
+one find by URL: 4 ms
+memory after the save, the change, and the find: 292.4 MiB
+the list of every link: 3980 ms, 150002 links
+memory, the most in this process: 920.9 MiB
+folder: 172.6 MiB
+
+## fill-old <old>
+folder: 170.7 MiB
+
+## measure <old>: the first use moves the old file
+first use, with the move of the old file: 16286 ms
+one save: 14 ms
+one change by URL (mark read): 19 ms
+one find by URL: 6 ms
+memory after the save, the change, and the find: 1195.5 MiB
+the list of every link: 4102 ms, 150001 links
+memory, the most in this process: 1380.3 MiB
+folder: 172.6 MiB
+
+## measure <old>, after the move
+one save: 62 ms
+one change by URL (mark read): 25 ms
+one find by URL: 4 ms
+memory after the save, the change, and the find: 292.1 MiB
+the list of every link: 3983 ms, 150002 links
+memory, the most in this process: 920.3 MiB
+folder: 172.6 MiB
+old file left: 0
+
+## measure <new>, with the list cache
+one save: 62 ms
+one change by URL (mark read): 26 ms
+one find by URL: 5 ms
+memory after the save, the change, and the find: 294.6 MiB
+the first list of every link: 3890 ms, 150003 links
+the list again, nothing changed: 17 ms, 150003 links
+one more save: 5 ms
+the list after that save: 73 ms, 150004 links
+a search of title and URL in that list: 72 ms, 1 links
+memory with the list in memory: 701.0 MiB
+memory, the most in this process: 706.1 MiB
+folder: 172.6 MiB
+
+## measure <new>, with the list cache and the faster file calls
+one save: 64 ms
+one change by URL (mark read): 25 ms
+one find by URL: 4 ms
+memory after the save, the change, and the find: 293.8 MiB
+the first list of every link: 3919 ms, 150005 links
+the list again, nothing changed: 11 ms, 150005 links
+one more save: 4 ms
+the list after that save: 66 ms, 150006 links
+a search of title and URL in that list: 94 ms, 1 links
+memory with the list in memory: 658.5 MiB
+memory, the most in this process: 736.1 MiB
+folder: 172.6 MiB
