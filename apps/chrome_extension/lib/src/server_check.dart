@@ -1,11 +1,14 @@
 import 'package:atode_client/atode_client.dart';
+import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
+import 'package:atode_sync/atode_sync.dart';
 
+import 'link_service.dart';
 import 'version.dart';
 
 /// What one check of the Atode server found (M5-AC2).
 enum ServerCheck {
-  /// `list` answered with the token.
+  /// `recent` answered with the token.
   connected,
 
   /// The server refused the token.
@@ -35,14 +38,14 @@ Client openClient(SyncSettings settings, CredentialStore credentials) =>
         open: () => openDeviceCalls(settings.serverUrl),
       );
 
-/// Checks the server with one `list` call of one link.
+/// Checks the server with one `recent` call of one link.
 Future<ServerCheck> checkServerpod(
   SyncSettings settings,
   CredentialStore credentials,
 ) async {
   final client = openClient(settings, credentials);
   try {
-    await client.link.list(null, 1, build: clientBuild);
+    await client.link.recent(1, build: clientBuild);
     return ServerCheck.connected;
   } on Object catch (error) {
     return classifyServerError(error);
@@ -51,19 +54,68 @@ Future<ServerCheck> checkServerpod(
   }
 }
 
-/// Opens a [ServerpodSyncBackend] for [settings], for [LinkSyncer]. Each
-/// run opens one, so each run gets its own [CallPacer] (GH38-AC9).
-({ServerpodSyncBackend backend, void Function() close}) openServerpodBackend(
+/// The link calls of a Serverpod server, with the build of the
+/// extension in each read (GH77-AC27).
+final class ServerpodRemoteLinks implements RemoteLinks {
+  ServerpodRemoteLinks(this.link);
+
+  final EndpointLink link;
+
+  /// Runs [call]. An exception that the server made with a message for
+  /// the person comes as [RemoteRefusal].
+  static Future<T> _answer<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on ClientUpdateRequired catch (error) {
+      throw RemoteRefusal(error.message);
+    } on LinkQuotaExceeded catch (error) {
+      // The account can have room later, so a save waits (GH40-AC19).
+      throw RemoteRefusal(error.message, later: true);
+    } on InvalidSaveRequest catch (error) {
+      throw RemoteRefusal(error.message);
+    } on InvalidUpdateRequest catch (error) {
+      throw RemoteRefusal(error.message);
+    } on InvalidListRequest catch (error) {
+      throw RemoteRefusal(error.message);
+    }
+  }
+
+  static RemotePage _page(LinkStatePage page) => (
+    states: [for (final data in page.states) data.toState()],
+    cursor: page.cursor,
+  );
+
+  @override
+  Future<RemotePage> recent({required int limit, String? cursor}) => _answer(
+    () async =>
+        _page(await link.recent(limit, cursor: cursor, build: clientBuild)),
+  );
+
+  @override
+  Future<RemotePage> search(
+    String query, {
+    required int limit,
+    String? cursor,
+  }) => _answer(
+    () async => _page(
+      await link.search(query, limit, cursor: cursor, build: clientBuild),
+    ),
+  );
+
+  @override
+  Future<bool> save(Link saved) =>
+      _answer(() async => (await link.save([saved.toData()])).single.created);
+
+  @override
+  Future<void> update(List<LinkState> states) =>
+      _answer(() => link.update([for (final state in states) state.toData()]));
+}
+
+/// Opens the link calls of the server of [settings], for [LinkService].
+({RemoteLinks links, void Function() close}) openRemoteLinks(
   SyncSettings settings,
   CredentialStore credentials,
 ) {
   final client = openClient(settings, credentials);
-  return (
-    backend: ServerpodSyncBackend(
-      client.link,
-      pacer: CallPacer(),
-      build: clientBuild,
-    ),
-    close: client.close,
-  );
+  return (links: ServerpodRemoteLinks(client.link), close: client.close);
 }

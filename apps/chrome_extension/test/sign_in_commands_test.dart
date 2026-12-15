@@ -6,18 +6,14 @@ import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_local/testing.dart';
-import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
+
+import 'support.dart' show plainWorker;
 
 const redirect =
     'https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/oauth';
 const server = 'https://atode.example/';
 final refresh = 'atode_rt_${'a' * 32}${'B' * 43}';
-
-final class SilentBadge implements Badge {
-  @override
-  Future<void> show(int tabId, String text) async {}
-}
 
 void main() {
   late FakeStorageArea local;
@@ -49,7 +45,6 @@ void main() {
     );
     final settings = StorageAreaSyncSettings(local);
     credentials = SettingsCredentialStore(settings, session);
-    final store = InMemoryLinkStore();
     final signIn = SignInCommands(
       settings: settings,
       credentials: credentials,
@@ -66,9 +61,7 @@ void main() {
       onChanged: changes.add,
       random: Random(7),
     );
-    commands = WorkerCommands(
-      store,
-      TabSaver(store, SilentBadge()),
+    commands = plainWorker(
       settings: SettingsCommands(
         settings,
         (settings) async => ServerCheck.connected,

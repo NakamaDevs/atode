@@ -1,327 +1,302 @@
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
-import 'package:atode_core/atode_core.dart';
-import 'package:atode_local/atode_local.dart';
+import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
 
-/// A [PopupBackend] over a list of links, with recorded calls.
+import 'support.dart';
+
+/// A [PopupBackend] over a worker in memory, with recorded messages.
 final class FakeBackend implements PopupBackend {
   FakeBackend({this.tab, this.saveOutcome = 'created'});
 
   ToolbarTab? tab;
   String saveOutcome;
-  List<Link> links = [];
+  String? saveError;
+
+  /// The links of the server, newest first.
+  List<LinkState> states = [];
+  List<LinkState> waiting = [];
+  var on = true;
+  var fromCache = false;
+  String? listError;
+
   final sent = <Map<String, Object?>>[];
   final opened = <String>[];
-  Map<String, Object?> Function(Map<String, Object?>)? reply;
   Object? sendError;
-  Object? listError;
+  String? changeError;
 
   @override
   Future<ToolbarTab?> toolbarTab() async => tab;
 
   @override
-  Future<List<Link>> recentLinks() async {
-    if (listError != null) throw listError!;
-    return links;
-  }
-
-  @override
   Future<Map<String, Object?>> send(Map<String, Object?> message) async {
     sent.add(message);
     if (sendError != null) throw sendError!;
-    if (reply != null) return reply!(message);
-    return message['type'] == 'save' ? {'outcome': saveOutcome} : {'ok': true};
+    switch (message['type']) {
+      case 'save':
+        return {'outcome': saveOutcome, 'error': ?saveError};
+      case 'list' || 'search':
+        final query = message['query'] as String?;
+        final all = [
+          for (final state in states)
+            if (query == null || state.link.title.contains(query)) state,
+        ];
+        final from = int.parse((message['cursor'] as String?) ?? '0');
+        return {
+          'states': [
+            for (final state in all.skip(from).take(50)) stateToJson(state),
+          ],
+          'cursor': from + 50 < all.length ? '${from + 50}' : null,
+          'waiting': [for (final state in waiting) stateToJson(state)],
+          'on': on,
+          'fromCache': fromCache,
+          'error': listError,
+        };
+      default:
+        return changeError == null ? {'ok': true} : {'error': changeError};
+    }
   }
 
   @override
   Future<void> openTab(String url) async => opened.add(url);
-
-  SyncView view = (
-    on: false,
-    syncedAt: null,
-    error: null,
-    retryAt: null,
-    unsynced: 0,
-  );
-  var syncs = 0;
-  void Function()? onSync;
-  Object? syncError;
-
-  @override
-  Future<void> sync() async {
-    syncs++;
-    if (syncError != null) throw syncError!;
-    onSync?.call();
-  }
-
-  @override
-  Future<SyncView> syncView() async => view;
 }
 
-Link link(String path, {String? title, bool read = false}) {
-  final l = Link.capture(
-    url: 'https://example.com/$path',
-    title: title ?? path,
-    savedAt: DateTime.utc(2026, 12, 7),
-    source: LinkSource.chromeExtension,
-  );
-  return read ? l.markRead(DateTime.utc(2026, 12, 8)) : l;
-}
+List<LinkState> many(int count) => [
+  for (var i = count - 1; i >= 0; i--)
+    state('p${i.toString().padLeft(2, '0')}'),
+];
 
 void main() {
+  Iterable<String?> types(FakeBackend backend) =>
+      backend.sent.map((message) => message['type'] as String?);
+
   group('PopupController', () {
     test('M3-AC4: the toolbar popup saves its tab and says so', () async {
       final backend = FakeBackend(
-        tab: (id: 9, url: 'https://example.com/a', title: 'A'),
-      );
+        tab: (id: 7, url: 'https://example.com/a', title: 'A'),
+      )..states = [state('a')];
       final controller = PopupController(backend);
-      var changes = 0;
-      controller.onChange = () => changes++;
+      expect(controller.state.loading, isTrue);
+
       await controller.start();
+
       expect(backend.sent.first, {
         'type': 'save',
-        'tab': {'id': 9, 'url': 'https://example.com/a', 'title': 'A'},
+        'tab': {'id': 7, 'url': 'https://example.com/a', 'title': 'A'},
       });
-      expect(controller.state.notice, 'Saved.');
+      expect(types(backend), ['save', 'list']);
       expect(controller.state.loading, isFalse);
-      expect(changes, greaterThan(0));
+      expect(controller.state.notice, 'Saved.');
+      expect(controller.state.rows.single.url, 'https://example.com/a');
     });
 
-    test('M3-AC4: each save outcome has its own notice', () async {
-      for (final (outcome, notice) in [
-        ('duplicate', 'Already saved.'),
-        ('refused', "This page can't be saved."),
-        ('failed', 'Could not save this page.'),
-      ]) {
-        final backend = FakeBackend(
-          tab: (id: 1, url: 'chrome://x', title: ''),
-          saveOutcome: outcome,
+    test('M3-AC4, GH77-AC38: each save outcome has its notice', () async {
+      const notices = {
+        'created': 'Saved.',
+        'duplicate': 'Already saved.',
+        'queued': 'Saved. It waits for the server.',
+        'refused': "This page can't be saved.",
+        'failed': 'Could not save this page.',
+      };
+      for (final entry in notices.entries) {
+        final controller = PopupController(
+          FakeBackend(
+            tab: (id: 1, url: 'u', title: 't'),
+            saveOutcome: entry.key,
+          ),
         );
-        final controller = PopupController(backend);
         await controller.start();
-        expect(controller.state.notice, notice, reason: outcome);
+        expect(controller.state.notice, entry.value, reason: entry.key);
       }
+      final full = PopupController(
+        FakeBackend(tab: (id: 1, url: 'u', title: 't'), saveOutcome: 'failed')
+          ..saveError = 'The account is full.',
+      );
+      await full.start();
+      expect(full.state.notice, 'The account is full.');
     });
 
     test('M3-AC4: a popup opened as a page saves nothing', () async {
-      final backend = FakeBackend();
+      final backend = FakeBackend()..states = [state('a')];
       final controller = PopupController(backend);
       await controller.start();
-      expect(backend.sent, isEmpty);
+      expect(types(backend), ['list']);
       expect(controller.state.notice, isNull);
+      expect(controller.state.rows, hasLength(1));
     });
 
     test(
       'M3-AC9: rows show the title, or the url when it is empty, and the host',
       () async {
         final backend = FakeBackend()
-          ..links = [
-            link('a', title: 'Alpha'),
-            link('b', title: '', read: true),
+          ..states = [
+            state('a'),
+            LinkState.created(link('b').copyWith(title: '').markRead(later))
+                .copyWith(readChangedAt: later),
           ];
         final controller = PopupController(backend);
         await controller.start();
         final rows = controller.state.rows;
-        expect(rows.map((r) => r.label), ['Alpha', 'https://example.com/b']);
-        expect(rows.map((r) => r.host), ['example.com', 'example.com']);
-        expect(rows.map((r) => r.isRead), [false, true]);
+        expect(rows[0].label, 'Page a');
+        expect(rows[0].host, 'example.com');
+        expect(rows[0].isRead, isFalse);
+        expect(rows[1].label, 'https://example.com/b');
+        expect(rows[1].isRead, isTrue);
       },
     );
 
-    test('M3-AC10: actions send worker messages and reload the list', () async {
-      final backend = FakeBackend()..links = [link('a'), link('b', read: true)];
+    test('GH77-AC35: "More" adds the next page', () async {
+      final backend = FakeBackend()..states = many(60);
       final controller = PopupController(backend);
       await controller.start();
-      final [a, b] = controller.state.rows;
+      expect(controller.state.rows, hasLength(50));
+      expect(controller.state.hasMore, isTrue);
 
-      await controller.toggleRead(a);
-      await controller.toggleRead(b);
-      backend.links = [link('b')];
-      await controller.archive(a);
-      expect(controller.state.rows.map((r) => r.normalizedUrl), [
-        b.normalizedUrl,
-      ]);
-      await controller.open(a);
+      await controller.more();
+      expect(controller.state.rows, hasLength(60));
+      expect(controller.state.hasMore, isFalse);
+      expect(backend.sent.last, {'type': 'list', 'cursor': '50'});
+      expect({for (final row in controller.state.rows) row.url}, hasLength(60));
+    });
 
-      expect(backend.sent, [
-        {'type': 'markRead', 'normalizedUrl': a.normalizedUrl},
-        {'type': 'markUnread', 'normalizedUrl': b.normalizedUrl},
-        {'type': 'archive', 'normalizedUrl': a.normalizedUrl},
-      ]);
-      expect(backend.opened, [a.url]);
+    test('GH77-AC36: a search shows the answer of the server', () async {
+      final backend = FakeBackend()..states = many(12);
+      final controller = PopupController(backend);
+      await controller.start();
+
+      await controller.search(' p1 ');
+      expect(backend.sent.last, {'type': 'search', 'query': 'p1'});
+      expect(controller.state.query, 'p1');
+      expect(
+        [for (final row in controller.state.rows) row.label],
+        ['Page p11', 'Page p10'],
+      );
+
+      // An empty query shows the newest links again.
+      await controller.search('');
+      expect(backend.sent.last, {'type': 'list'});
+      expect(controller.state.query, '');
+      expect(controller.state.rows, hasLength(12));
+    });
+
+    test(
+      'M3-AC10, GH77-AC41: an action sends the state and loads the list',
+      () async {
+        final backend = FakeBackend()
+          ..states = [state('a'), LinkState.created(link('b').markRead(later))];
+        final controller = PopupController(backend);
+        await controller.start();
+        final a = controller.state.rows[0];
+        final b = controller.state.rows[1];
+        backend.sent.clear();
+
+        await controller.open(a);
+        expect(backend.opened, ['https://example.com/a']);
+
+        await controller.toggleRead(a);
+        await controller.toggleRead(b);
+        await controller.archive(a);
+        expect(types(backend), [
+          'markRead',
+          'list',
+          'markUnread',
+          'list',
+          'archive',
+          'list',
+        ]);
+        expect(stateFromJson(backend.sent[0]['state']), state('a'));
+      },
+    );
+
+    test('GH77-AC41: the list after an action keeps the query', () async {
+      final backend = FakeBackend()..states = many(12);
+      final controller = PopupController(backend);
+      await controller.start();
+      await controller.search('p1');
+      await controller.archive(controller.state.rows.first);
+      expect(backend.sent.last, {'type': 'search', 'query': 'p1'});
     });
 
     test('M3-AC10: a worker error shows as the notice', () async {
-      final backend = FakeBackend()..links = [link('a')];
-      final controller = PopupController(backend);
-      await controller.start();
-      backend.reply = (_) => {'error': 'No link for x.'};
-      await controller.archive(controller.state.rows.single);
-      expect(controller.state.notice, 'No link for x.');
-    });
-
-    test('M3-AC9: unreadable storage ends loading with a notice', () async {
       final backend = FakeBackend()
-        ..listError = const FormatException('atode.links.v1 is not an object');
+        ..states = [state('a')]
+        ..changeError = 'The server did not answer. Try again later.';
       final controller = PopupController(backend);
       await controller.start();
-      expect(controller.state.loading, isFalse);
-      expect(controller.state.notice, 'Could not read the saved links.');
-      expect(controller.state.rows, isEmpty);
+      await controller.archive(controller.state.rows.single);
+      expect(
+        controller.state.notice,
+        'The server did not answer. Try again later.',
+      );
+      expect(controller.state.rows, hasLength(1));
     });
 
     test(
       'M3-AC4: a worker that does not answer ends loading with a notice',
       () async {
-        final backend = FakeBackend(
-          tab: (id: 2, url: 'https://example.com/a', title: 'A'),
-        )..sendError = StateError('Receiving end does not exist.');
+        final backend = FakeBackend(tab: (id: 1, url: 'u', title: 't'))
+          ..sendError = StateError('no worker');
         final controller = PopupController(backend);
         await controller.start();
         expect(controller.state.loading, isFalse);
         expect(controller.state.notice, 'The extension did not answer.');
+        expect(controller.state.rows, isEmpty);
       },
     );
 
-    test(
-      'M3-AC10: an action the worker does not answer shows a notice',
-      () async {
-        final backend = FakeBackend()..links = [link('a')];
-        final controller = PopupController(backend);
-        await controller.start();
-        backend.sendError = StateError('Receiving end does not exist.');
-        await controller.archive(controller.state.rows.single);
-        expect(controller.state.notice, 'The extension did not answer.');
-        expect(controller.state.rows, hasLength(1));
-      },
-    );
+    test('an error of the list shows as the notice', () async {
+      final backend = FakeBackend()..listError = 'Update Atode.';
+      final controller = PopupController(backend);
+      await controller.start();
+      expect(controller.state.notice, 'Update Atode.');
+    });
   });
 
-  group('M5-AC7: the sync status line', () {
-    for (final (name, view, text) in <(String, SyncView, String)>[
-      (
-        'off',
-        (on: false, syncedAt: null, error: null, retryAt: null, unsynced: 0),
-        'Sync is off.',
-      ),
-      (
-        'never synced',
-        (on: true, syncedAt: null, error: null, retryAt: null, unsynced: 0),
-        'Not synced yet.',
-      ),
-      (
-        'synced',
-        (
-          on: true,
-          syncedAt: DateTime(2026, 12, 7, 9, 5),
-          error: null,
-          retryAt: null,
-          unsynced: 0,
-        ),
-        'Synced at 09:05.',
-      ),
-      (
-        'failed',
-        (
-          on: true,
-          syncedAt: DateTime(2026, 12, 7, 9, 5),
-          error: 'could not reach the server',
-          retryAt: null,
-          unsynced: 0,
-        ),
-        'Sync failed: could not reach the server.',
-      ),
-      (
-        'waiting after a 429',
-        (
-          on: true,
-          syncedAt: DateTime(2026, 12, 7, 9, 5),
-          error: null,
-          retryAt: DateTime(2026, 12, 7, 9, 7),
-          unsynced: 0,
-        ),
-        'Sync waits: too many requests. Next try at 09:07.',
-      ),
-      (
-        'one link could not sync',
-        (
-          on: true,
-          syncedAt: DateTime(2026, 12, 7, 9, 5),
-          error: null,
-          retryAt: null,
-          unsynced: 1,
-        ),
-        'Synced at 09:05. 1 link could not sync.',
-      ),
-      (
-        'three links could not sync',
-        (
-          on: true,
-          syncedAt: DateTime(2026, 12, 7, 9, 5),
-          error: null,
-          retryAt: null,
-          unsynced: 3,
-        ),
-        'Synced at 09:05. 3 links could not sync.',
-      ),
-    ]) {
-      test('shows "$text" when $name', () async {
-        final backend = FakeBackend()..view = view;
-        final controller = PopupController(backend);
-        await controller.start();
-        expect(controller.state.syncStatus, text);
-        expect(controller.state.syncOff, name == 'off');
-      });
+  group('GH-77 decision 34: the status line', () {
+    Future<PopupState> stateOf(FakeBackend backend) async {
+      final controller = PopupController(backend);
+      await controller.start();
+      return controller.state;
     }
 
-    test('start syncs after the save and shows the pulled links', () async {
-      final backend =
-          FakeBackend(tab: (id: 9, url: 'https://example.com/a', title: 'A'))
-            ..view = (
-              on: true,
-              syncedAt: null,
-              error: null,
-              retryAt: null,
-              unsynced: 0,
-            );
-      backend.onSync = () {
-        expect(backend.sent, hasLength(1), reason: 'the save goes first');
-        backend
-          ..links = [link('remote'), link('a')]
-          ..view = (
-            on: true,
-            syncedAt: DateTime(2026, 12, 7, 9, 5),
-            error: null,
-            retryAt: null,
-            unsynced: 0,
-          );
-      };
-      final controller = PopupController(backend);
-      await controller.start();
-      expect(backend.syncs, 1);
-      expect(controller.state.rows.map((r) => r.label), ['remote', 'a']);
-      expect(controller.state.notice, 'Saved.');
-      expect(controller.state.syncStatus, 'Synced at 09:05.');
+    test('says nothing when the list came from the server', () async {
+      final shown = await stateOf(FakeBackend()..states = [state('a')]);
+      expect(shown.status, isNull);
+      expect(shown.syncOff, isFalse);
     });
 
-    test('a sync that throws still shows the list and a status', () async {
-      final backend = FakeBackend()
-        ..links = [link('a')]
-        ..view = (
-          on: true,
-          syncedAt: null,
-          error: 'could not reach the server',
-          retryAt: null,
-          unsynced: 0,
-        )
-        ..syncError = StateError('no receiver');
-      final controller = PopupController(backend);
-      await controller.start();
-      expect(controller.state.rows, hasLength(1));
-      expect(
-        controller.state.syncStatus,
-        'Sync failed: could not reach the server.',
+    test('says "Sync is off." with no server', () async {
+      final shown = await stateOf(FakeBackend()..on = false);
+      expect(shown.status, 'Sync is off.');
+      expect(shown.syncOff, isTrue);
+    });
+
+    test('GH77-AC38: counts the saves that wait and shows them', () async {
+      final one = await stateOf(FakeBackend()..waiting = [state('w')]);
+      expect(one.status, '1 save waits for the server.');
+      expect(one.rows.single.waiting, isTrue);
+      expect(one.rows.single.url, 'https://example.com/w');
+
+      final two = await stateOf(
+        FakeBackend()
+          ..on = false
+          ..waiting = [state('w'), state('x')]
+          ..states = [],
       );
+      expect(two.status, 'Sync is off. 2 saves wait for the server.');
+    });
+
+    test('GH77-AC40: says that the links are the last ones shown', () async {
+      final shown = await stateOf(
+        FakeBackend()
+          ..states = [state('a')]
+          ..fromCache = true,
+      );
+      expect(
+        shown.status,
+        'The server did not answer. These are the last links shown.',
+      );
+      expect(shown.rows.single.waiting, isFalse);
+      expect(shown.hasMore, isFalse);
     });
   });
 }

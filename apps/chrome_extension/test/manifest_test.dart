@@ -31,18 +31,17 @@ void main() {
       expect(manifest['name'], 'Atode');
     });
 
-    test('M3-AC11, GH76-AC1: asks only for storage, unlimitedStorage, '
-        'alarms, contextMenus, activeTab, and identity (alarms since #38, '
-        'identity since #53, unlimitedStorage since #76)', () {
+    test('M3-AC11, GH77-AC44: asks only for storage, alarms, contextMenus, '
+        'activeTab, and identity (alarms since #38, identity since #53), '
+        'and not for unlimitedStorage', () {
       expect((manifest['permissions']! as List).toSet(), {
         'storage',
-        'unlimitedStorage',
         'alarms',
         'contextMenus',
         'activeTab',
         'identity',
       });
-      expect(manifest['permissions'], hasLength(6));
+      expect(manifest['permissions'], hasLength(5));
       // The sign-in window needs no OAuth client of Google.
       expect(manifest.containsKey('oauth2'), isFalse);
       for (final key in [
@@ -77,7 +76,7 @@ void main() {
     });
 
     test('M6-AC4, GH-17: has version 0.9.0 and an icon for every size', () {
-      expect(pubspecVersion(), '0.12.0');
+      expect(pubspecVersion(), '0.13.0');
       final icons = {
         for (final size in [16, 32, 48, 128]) '$size': 'icons/atode-$size.png',
       };

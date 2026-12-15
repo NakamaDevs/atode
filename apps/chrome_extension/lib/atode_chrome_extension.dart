@@ -1,6 +1,8 @@
 /// Code of the Atode Chrome extension that does not need `chrome.*`.
 library;
 
+export 'src/link_service.dart';
+export 'src/old_library.dart';
 export 'src/options_controller.dart';
 export 'src/popup_controller.dart';
 export 'src/server_check.dart';

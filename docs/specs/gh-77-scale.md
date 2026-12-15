@@ -438,7 +438,10 @@ per-key store, is the last one with a library in `chrome.storage`.
     The worker is the one place with the client and the tokens.
 27. **A save goes to the server at once** with `link.save`, which says
     if the link is new. When the server gives no answer, or no server
-    is set, the link goes to the outbox and the popup says so.
+    is set, the link goes to the outbox and the popup says so. A link
+    that a full account refuses goes to the outbox too, with the message
+    of the server (GH40-AC19): it can pass when the account has room. A
+    link that the server refuses as not valid does not wait.
 28. **The outbox is one list of link states in `chrome.storage.local`**,
     under `atode.outbox.v1`. The worker sends it with `link.update`, in
     batches of 100, when it starts, when the popup opens, after a save

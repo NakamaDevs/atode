@@ -2,15 +2,11 @@ import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_local/testing.dart';
-import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
 
-const token = 'a-token-that-has-thirty-two-char';
+import 'support.dart' show plainWorker;
 
-final class SilentBadge implements Badge {
-  @override
-  Future<void> show(int tabId, String text) async {}
-}
+const token = 'a-token-that-has-thirty-two-char';
 
 void main() {
   late FakeStorageArea area;
@@ -22,10 +18,7 @@ void main() {
     area = FakeStorageArea();
     changes = [];
     answer = ServerCheck.connected;
-    final store = InMemoryLinkStore();
-    commands = WorkerCommands(
-      store,
-      TabSaver(store, SilentBadge()),
+    commands = plainWorker(
       settings: SettingsCommands(
         StorageAreaSyncSettings(area),
         (settings) async => answer,
@@ -121,8 +114,7 @@ void main() {
     });
 
     test('a worker without settings support refuses the messages', () async {
-      final store = InMemoryLinkStore();
-      final plain = WorkerCommands(store, TabSaver(store, SilentBadge()));
+      final plain = plainWorker();
       expect((await plain.handle({'type': 'clearSettings'})).keys, ['error']);
     });
   });
@@ -148,20 +140,6 @@ void main() {
         classifyServerError(StateError('offline')),
         ServerCheck.unreachable,
       );
-    });
-  });
-
-  group('M5-AC6: the sync message', () {
-    test('runs a sync and replies when it ends', () async {
-      final store = InMemoryLinkStore();
-      var syncs = 0;
-      final worker = WorkerCommands(
-        store,
-        TabSaver(store, SilentBadge()),
-        sync: () async => syncs++,
-      );
-      expect(await worker.handle({'type': 'sync'}), {'ok': true});
-      expect(syncs, 1);
     });
   });
 }

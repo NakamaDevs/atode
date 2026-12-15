@@ -14,6 +14,8 @@ class PopupView extends StatefulComponent {
 }
 
 class _PopupViewState extends State<PopupView> {
+  var _query = '';
+
   @override
   void initState() {
     super.initState();
@@ -32,12 +34,34 @@ class _PopupViewState extends State<PopupView> {
           attributes: {'data-test': 'notice'},
           [Component.text(state.notice!)],
         ),
-      if (state.syncStatus != null)
+      // The search of the server (GH77-AC36). Enter starts it.
+      form(
+        classes: 'search',
+        attributes: {'data-test': 'search-form'},
+        events: {
+          'submit': (event) {
+            event.preventDefault();
+            component.controller.search(_query);
+          },
+        },
+        [
+          input<String>(
+            type: InputType.search,
+            attributes: {
+              'data-test': 'search',
+              'placeholder': 'Search your links',
+              'aria-label': 'Search your links',
+            },
+            onInput: (value) => _query = value,
+          ),
+        ],
+      ),
+      if (state.status != null)
         p(
           classes: 'sync',
           attributes: {'data-test': 'sync-status'},
           [
-            Component.text(state.syncStatus!),
+            Component.text(state.status!),
             if (state.syncOff) ...[
               Component.text(' '),
               a(
@@ -53,18 +77,38 @@ class _PopupViewState extends State<PopupView> {
       else if (state.rows.isEmpty)
         p(
           attributes: {'data-test': 'empty'},
-          [Component.text('No links saved yet.')],
+          [
+            Component.text(
+              state.query.isEmpty ? 'No links saved yet.' : 'No link matches.',
+            ),
+          ],
         )
-      else
+      else ...[
         ul([for (final row in state.rows) _row(row)]),
+        if (state.hasMore)
+          button(
+            classes: 'more',
+            attributes: {'data-action': 'more'},
+            onClick: component.controller.more,
+            [Component.text('More')],
+          ),
+      ],
     ]);
   }
 
   Component _row(LinkRow row) {
     final controller = component.controller;
     return li(
-      classes: row.isRead ? 'link read' : 'link',
-      attributes: {'data-test': 'link-row', 'data-url': row.url},
+      classes: [
+        'link',
+        if (row.isRead) 'read',
+        if (row.waiting) 'waiting',
+      ].join(' '),
+      attributes: {
+        'data-test': 'link-row',
+        'data-url': row.url,
+        if (row.waiting) 'data-waiting': 'true',
+      },
       [
         div(classes: 'text', [
           span(classes: 'label', [Component.text(row.label)]),
@@ -72,14 +116,23 @@ class _PopupViewState extends State<PopupView> {
         ]),
         div(classes: 'actions', [
           _button('open', 'Open', () => controller.open(row)),
-          row.isRead
-              ? _button(
-                  'unread',
-                  'Mark unread',
-                  () => controller.toggleRead(row),
-                )
-              : _button('read', 'Mark read', () => controller.toggleRead(row)),
-          _button('archive', 'Archive', () => controller.archive(row)),
+          // A save that waits is not on the server, so it has no change.
+          if (row.waiting)
+            span(classes: 'host', [Component.text('Waits for the server')])
+          else ...[
+            row.isRead
+                ? _button(
+                    'unread',
+                    'Mark unread',
+                    () => controller.toggleRead(row),
+                  )
+                : _button(
+                    'read',
+                    'Mark read',
+                    () => controller.toggleRead(row),
+                  ),
+            _button('archive', 'Archive', () => controller.archive(row)),
+          ],
         ]),
       ],
     );

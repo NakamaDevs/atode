@@ -1,5 +1,6 @@
-import 'package:atode_core/atode_core.dart';
-import 'package:atode_local/atode_local.dart';
+import 'package:atode_sync/atode_sync.dart';
+
+import 'link_service.dart';
 
 /// A tab the popup can save: the toolbar tab it was opened for.
 typedef ToolbarTab = ({int id, String url, String title});
@@ -11,33 +12,30 @@ abstract interface class PopupBackend {
   /// as a page in a tab.
   Future<ToolbarTab?> toolbarTab();
 
-  /// The stored links that are not archived, newest first.
-  Future<List<Link>> recentLinks();
-
   /// Sends [message] to the worker and returns its reply.
   Future<Map<String, Object?>> send(Map<String, Object?> message);
 
   /// Opens [url] in a new tab.
   Future<void> openTab(String url);
-
-  /// Asks the worker to sync, and ends when the sync ends.
-  Future<void> sync();
-
-  /// What to show about sync.
-  Future<SyncView> syncView();
 }
 
 /// One row of the popup list.
 final class LinkRow {
-  LinkRow(Link link)
-    : url = link.url,
-      normalizedUrl = link.normalizedUrl,
-      label = link.title.isEmpty ? link.url : link.title,
-      host = Uri.parse(link.url).host,
-      isRead = link.isRead;
+  LinkRow(this.linkState, {this.waiting = false})
+    : url = linkState.link.url,
+      label = linkState.link.title.isEmpty
+          ? linkState.link.url
+          : linkState.link.title,
+      host = Uri.parse(linkState.link.url).host,
+      isRead = linkState.link.isRead;
+
+  /// The state of the link, which an action sends back to the worker.
+  final LinkState linkState;
+
+  /// True for a save that waits in the outbox. It has no actions.
+  final bool waiting;
 
   final String url;
-  final String normalizedUrl;
   final String label;
   final String host;
   final bool isRead;
@@ -49,14 +47,18 @@ final class PopupState {
     this.rows = const [],
     this.notice,
     this.loading = true,
-    this.syncStatus,
+    this.status,
     this.syncOff = false,
+    this.hasMore = false,
+    this.query = '',
   });
 
+  /// The saves that wait, then the links of the server.
   final List<LinkRow> rows;
 
-  /// The sync status line (M5-AC7), or null when it cannot be read.
-  final String? syncStatus;
+  /// The status line (GH-77 decision 34), or null when there is nothing to
+  /// say.
+  final String? status;
 
   /// True when no server is set, so the popup links to the options page.
   final bool syncOff;
@@ -64,9 +66,16 @@ final class PopupState {
   /// A one-line message: the save result or an error.
   final String? notice;
   final bool loading;
+
+  /// True when the server has a page after the rows (GH77-AC35).
+  final bool hasMore;
+
+  /// The search that the rows answer, or empty for the newest links.
+  final String query;
 }
 
-/// The popup's behavior, without any rendering.
+/// The popup's behavior, without any rendering. Each list comes from the
+/// worker, which asks the server (GH77-AC35).
 final class PopupController {
   PopupController(this.backend);
 
@@ -76,15 +85,17 @@ final class PopupController {
   /// Called after every change of [state].
   void Function()? onChange;
 
+  String? _cursor;
+
   static const _notices = {
     'created': 'Saved.',
     'duplicate': 'Already saved.',
+    'queued': 'Saved. It waits for the server.',
     'refused': "This page can't be saved.",
     'failed': 'Could not save this page.',
   };
 
-  /// Saves the toolbar tab when there is one, loads the list, then syncs
-  /// and loads the list again, with any pulled links.
+  /// Saves the toolbar tab when there is one, then loads the list.
   Future<void> start() async {
     String? notice;
     try {
@@ -94,18 +105,29 @@ final class PopupController {
           'type': 'save',
           'tab': {'id': tab.id, 'url': tab.url, 'title': tab.title},
         });
-        notice = _notices[reply['outcome']] ?? _errorText(reply);
+        final error = reply['error'];
+        final text = _notices[reply['outcome']] ?? _noAnswer;
+        notice = error is! String
+            ? text
+            : reply['outcome'] == 'queued'
+            ? '$text $error'
+            : error;
       }
     } on Object {
       notice = _noAnswer;
     }
-    await _reload(notice);
-    try {
-      await backend.sync();
-    } on Object {
-      // The sync state says what went wrong.
-    }
-    await _reload(notice);
+    await _load(notice);
+  }
+
+  /// Shows the links that match [query], or the newest links when it has
+  /// no word (GH77-AC36).
+  Future<void> search(String query) => _load(null, query: query.trim());
+
+  /// Adds the next page to the rows (GH77-AC35).
+  Future<void> more() async {
+    final cursor = _cursor;
+    if (cursor == null) return;
+    await _load(state.notice, query: state.query, cursor: cursor);
   }
 
   Future<void> open(LinkRow row) => backend.openTab(row.url);
@@ -120,68 +142,82 @@ final class PopupController {
     try {
       final reply = await backend.send({
         'type': type,
-        'normalizedUrl': row.normalizedUrl,
+        'state': stateToJson(row.linkState),
       });
       if (reply.containsKey('error')) notice = _errorText(reply);
     } on Object {
       notice = _noAnswer;
     }
-    await _reload(notice);
+    await _load(notice, query: state.query);
   }
 
-  /// Loads the list and shows [notice]. Never throws: an error shows as the
-  /// notice, so the popup always leaves "Loading…".
-  Future<void> _reload(String? notice) async {
-    SyncView? view;
+  /// Loads one page and shows [notice]. Never throws: an error shows as
+  /// the notice, so the popup always leaves "Loading…".
+  Future<void> _load(
+    String? notice, {
+    String query = '',
+    String? cursor,
+  }) async {
     try {
-      view = await backend.syncView();
-    } on Object {
-      view = null;
-    }
-    final syncStatus = view == null ? null : syncStatusText(view);
-    final syncOff = view != null && !view.on;
-    try {
-      final links = await backend.recentLinks();
+      final reply = await backend.send({
+        'type': query.isEmpty ? 'list' : 'search',
+        if (query.isNotEmpty) 'query': query,
+        'cursor': ?cursor,
+      });
+      List<LinkState> states(String key) => [
+        if (reply[key] case final List<Object?> items)
+          for (final item in items) ?stateFromJson(item),
+      ];
+      final error = reply['error'];
+      final waiting = states('waiting');
+      final fromCache = reply['fromCache'] == true;
+      final on = reply['on'] != false;
+      final next = reply['cursor'];
+      _cursor = next is String ? next : null;
       state = PopupState(
-        rows: List.unmodifiable(links.map(LinkRow.new)),
-        notice: notice,
+        rows: List.unmodifiable([
+          if (cursor != null)
+            ...state.rows
+          else
+            for (final one in waiting) LinkRow(one, waiting: true),
+          for (final one in states('states')) LinkRow(one),
+        ]),
+        notice: notice ?? (error is String ? error : null),
         loading: false,
-        syncStatus: syncStatus,
-        syncOff: syncOff,
+        status: _status(on: on, waiting: waiting.length, fromCache: fromCache),
+        syncOff: !on,
+        hasMore: _cursor != null,
+        query: query,
       );
     } on Object {
+      _cursor = null;
       state = PopupState(
-        notice: _unreadable,
+        rows: cursor == null ? const [] : state.rows,
+        notice: notice ?? _noAnswer,
         loading: false,
-        syncStatus: syncStatus,
-        syncOff: syncOff,
+        query: query,
       );
     }
     onChange?.call();
   }
 
-  /// The status line for [view], with the time in local time.
-  static String syncStatusText(SyncView view) {
-    if (!view.on) return 'Sync is off.';
-    String two(int n) => n.toString().padLeft(2, '0');
-    final retryAt = view.retryAt?.toLocal();
-    if (retryAt != null) {
-      return 'Sync waits: too many requests. '
-          'Next try at ${two(retryAt.hour)}:${two(retryAt.minute)}.';
-    }
-    if (view.error != null) return 'Sync failed: ${view.error}.';
-    final at = view.syncedAt?.toLocal();
-    if (at == null) return 'Not synced yet.';
-    final synced = 'Synced at ${two(at.hour)}:${two(at.minute)}.';
-    // Changes that the server refused and the sync dropped (GH38-AC13).
-    final unsynced = view.unsynced;
-    if (unsynced == 0) return synced;
-    return '$synced $unsynced ${unsynced == 1 ? 'link' : 'links'} '
-        'could not sync.';
+  /// The status line (GH-77 decision 34).
+  static String? _status({
+    required bool on,
+    required int waiting,
+    required bool fromCache,
+  }) {
+    final parts = [
+      if (!on) 'Sync is off.',
+      if (fromCache)
+        'The server did not answer. These are the last links shown.',
+      if (waiting == 1) '1 save waits for the server.',
+      if (waiting > 1) '$waiting saves wait for the server.',
+    ];
+    return parts.isEmpty ? null : parts.join(' ');
   }
 
   static const _noAnswer = 'The extension did not answer.';
-  static const _unreadable = 'Could not read the saved links.';
 
   static String _errorText(Map<String, Object?> reply) =>
       '${reply['error'] ?? _noAnswer}';

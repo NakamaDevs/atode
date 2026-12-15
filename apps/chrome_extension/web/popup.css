@@ -14,3 +14,7 @@ ul { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: aut
 .actions { display: flex; gap: 4px; flex-wrap: wrap; }
 button { min-height: 1.75rem; padding: 0 0.75rem; font-size: 12px; }
 .sync { margin: 0 0 10px; color: var(--muted-foreground); font-size: 12px; }
+.search { margin: 0 0 10px; }
+.search input { width: 100%; box-sizing: border-box; }
+.more { margin-top: 10px; width: 100%; }
+.link.waiting .label { color: var(--muted-foreground); }

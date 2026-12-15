@@ -4,9 +4,6 @@ library;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:atode_core/atode_core.dart';
-import 'package:atode_local/atode_local.dart';
-
 import 'chrome_api.dart';
 import 'popup_controller.dart';
 
@@ -22,10 +19,6 @@ Future<JSAny?> _call(String api, String method, [JSAny? argument]) =>
         .toDart;
 
 final class ChromePopupBackend implements PopupBackend {
-  // The popup only reads, so it never moves the old value: the worker
-  // does (GH-76).
-  final _store = KeyedLinkStore(ChromeLocalStorage(), moveOldValue: false);
-
   @override
   Future<ToolbarTab?> toolbarTab() async {
     // tabs.getCurrent gives a tab only when the popup runs as a page.
@@ -49,9 +42,6 @@ final class ChromePopupBackend implements PopupBackend {
   }
 
   @override
-  Future<List<Link>> recentLinks() => _store.list();
-
-  @override
   Future<Map<String, Object?>> send(Map<String, Object?> message) async {
     final reply = jsToDart(
       await _call('runtime', 'sendMessage', dartToJs(message)),
@@ -63,13 +53,4 @@ final class ChromePopupBackend implements PopupBackend {
   Future<void> openTab(String url) async {
     await _call('tabs', 'create', dartToJs({'url': url}));
   }
-
-  @override
-  Future<void> sync() => send({'type': 'sync'});
-
-  @override
-  Future<SyncView> syncView() => readSyncView(
-    StorageAreaSyncSettings(ChromeLocalStorage()),
-    SyncStateStore(ChromeLocalStorage()),
-  );
 }

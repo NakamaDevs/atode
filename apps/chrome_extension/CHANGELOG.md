@@ -23,6 +23,19 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   `store/test-instructions.md` draft the Chrome Web Store listing, the
   privacy answers, and the reviewer note (#84). A test keeps the listing
   name and short description equal to the manifest.
+- The extension keeps no link library (#77). The popup reads the newest
+  links from the server, 50 at a time, with a "More" button. It works the
+  same with 150,000 links as with 20.
+- The popup has a search field. The server searches titles and URLs.
+- A save goes to the server at once. With no connection, or with no
+  server, it waits in the browser and goes later. The popup says how
+  many saves wait.
+- "Mark read", "Mark unread", and "Archive" need a connection.
+- The first start after the update removes the links that an older
+  version kept in the browser. Changes that the old sync did not send go
+  to the server first.
+- The extension does not ask for `unlimitedStorage`.
+- The local MCP server, the CLI, and the other apps do not change.
 
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.

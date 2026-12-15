@@ -13,7 +13,8 @@ import 'package:atode_core/sentry_browser.dart';
 import 'package:atode_local/atode_local.dart';
 
 const _menuId = 'atode-save';
-const _retryAlarm = 'atode-sync-retry';
+const _outboxAlarm = 'atode-outbox';
+const _outboxWait = Duration(minutes: 1);
 
 // GH-36: a development build (`-DATODE_SENTRY_LOCAL=true`) reports
 // uncaught errors to `sentry local` on 127.0.0.1. A release build has the
@@ -34,39 +35,32 @@ void main() {
 
 void _start() {
   final local = ChromeLocalStorage();
-  // One key for each link (GH-76). The first call moves the old single
-  // value, so the worker starts it now.
-  final store = KeyedLinkStore(local);
-  unawaited(store.ready());
+  final settings = StorageAreaSyncSettings(local);
   // The refresh token stays in chrome.storage.local, and the access token
   // in chrome.storage.session (GH54-AC38).
-  final credentials = SettingsCredentialStore(
-    StorageAreaSyncSettings(local),
-    ChromeSessionStorage(),
+  final credentials = SettingsCredentialStore(settings, ChromeSessionStorage());
+  // The extension keeps no link library: each read and each change goes
+  // to the server, and only the saves that wait stay here (GH-77, Part 4).
+  final links = LinkService(
+    settings: settings,
+    open: (settings) => openRemoteLinks(settings, credentials),
+    area: local,
+    armAlarm: () => createAlarm(_outboxAlarm, _outboxWait),
   );
-  // The popup commands and the sync share one lock on the store (M11-AC17).
-  final storeLock = SerialLock();
-  final syncer = LinkSyncer(
-    store: store,
-    settings: StorageAreaSyncSettings(local),
-    state: SyncStateStore(local),
-    open: (settings) => openServerpodBackend(settings, credentials),
-    storeLock: storeLock,
-    retryAlarm: (after) => createAlarm(_retryAlarm, after),
-  );
-  final saver = TabSaver(
-    store,
-    ChromeBadge(),
-    onCreated: (link) => syncer.linkCreated(link.normalizedUrl),
-  );
+  final saver = TabSaver(links.save, ChromeBadge());
   void settingsChanged(SyncSettings? settings) {
-    if (settings == null) unawaited(credentials.forget());
-    unawaited(syncer.settingsChanged(settings));
+    if (settings == null) {
+      unawaited(credentials.forget());
+      unawaited(links.signedOut());
+    } else {
+      // A new server: the saves that waited can go now (GH77-AC39).
+      unawaited(links.sendOutbox());
+    }
   }
 
   // "Sign in" of the options page: the browser hand-off (GH-53).
   final signIn = SignInCommands(
-    settings: StorageAreaSyncSettings(local),
+    settings: settings,
     credentials: credentials,
     session: ChromeSessionStorage(),
     local: local,
@@ -75,20 +69,16 @@ void _start() {
     onChanged: settingsChanged,
   );
   final commands = WorkerCommands(
-    store,
+    links,
     saver,
     settings: SettingsCommands(
-      StorageAreaSyncSettings(local),
+      settings,
       (settings) => checkServerpod(settings, credentials),
       onChanged: settingsChanged,
       // Sign out ends the device on the server too (GH53-AC32).
       onClear: signIn.signedOut,
     ),
     signIn: signIn,
-    sync: syncer.requestSync,
-    lock: storeLock,
-    onChanged: syncer.recordChange,
-    onDeleted: syncer.recordDelete,
   );
 
   createMenuOnInstall(_menuId, 'Save to Atode');
@@ -101,8 +91,8 @@ void _start() {
     );
   });
   addMessageListener(commands.handle);
-  // A sync that waits after a 429 for longer than a timer can (GH38-AC8).
-  addAlarmListener(_retryAlarm, syncer.requestSync);
+  // The saves that wait go again each minute (GH77-AC39).
+  addAlarmListener(_outboxAlarm, links.sendOutbox);
 
   // The same handler the popup's save message uses (M3-AC8).
   exposeOnGlobal(
@@ -110,7 +100,12 @@ void _start() {
     (tab) => commands.handle({'type': 'save', 'tab': tab}),
   );
 
-  // Every listener is in place. Sync once each time the worker starts
-  // (M5-AC6); a run without settings does nothing.
-  syncer.requestSync();
+  // Every listener is in place. Each start removes the library of an older
+  // version once (GH77-AC42), then sends the saves that wait.
+  unawaited(
+    removeOldLibrary(
+      local,
+      links.outbox,
+    ).catchError((Object _) => false).whenComplete(links.sendOutbox),
+  );
 }
