@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-15
+
 - The Sync screen starts with one line about the connection (#22): "Sync
   is off.", "Connected to <host> with a saved token.", or "Signed in with a
   passkey as <name>, on <host>." The separate URL line and "A token is
