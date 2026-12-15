@@ -8,12 +8,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
 - The account page has a "Backups" section (#71). For each device that
   reported a backup, it shows the time, and "Good" with the link count or
   "Failed" with the reason. The devices write the backups to iCloud Drive
   or Google Drive; the server has only the reports. A server that gives no
   reports does not stop the rest of the page.
-
 - "Archived links" opens the archive view (#69). Delete one archived link,
   or select some or all and delete them in one action. The page asks first
   and says how many links go. A delete cannot be undone. The other devices
