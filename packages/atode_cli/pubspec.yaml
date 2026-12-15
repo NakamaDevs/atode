@@ -13,6 +13,7 @@ executables:
 dependencies:
   args: 2.7.0
   atode_client: any
+  atode_backup: any
   atode_core: any
   atode_mcp: any
   atode_sync: any

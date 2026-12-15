@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Directory;
 
 import 'package:args/args.dart';
+import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_client/atode_client.dart'
     show ServerpodClientHttpException, revokeDevice;
 import 'package:atode_core/atode_core.dart';
@@ -26,6 +28,7 @@ import '../version.dart';
 import 'cli_io.dart';
 
 part 'alfred.dart';
+part 'backup_restore.dart';
 part 'import_goodlinks.dart';
 
 /// The exit codes of `atode` (GH34-AC17).
@@ -187,6 +190,18 @@ final _commands = <_Command>[
     'goodlinks [--dry-run] [--restart] [--yes]',
     'Copy a GoodLinks library to the account (macOS).',
     _importOptions,
+  ),
+  const _Command(
+    'backup',
+    '<folder>',
+    'Write a backup of the local copy into a folder.',
+    _none,
+  ),
+  const _Command(
+    'restore',
+    '<backup folder> [--dry-run] [--yes]',
+    'Bring the links of a backup back into the account.',
+    _restoreOptions,
   ),
   const _Command(
     'alfred',
@@ -518,6 +533,8 @@ final class _Run {
     'delete' => delete(),
     'sync' => sync(),
     'import' => importGoodLinks(),
+    'backup' => backup(),
+    'restore' => restore(),
     'mcp' => mcp(),
     'alfred' => alfred(),
     _ => throw StateError('No code for the command $name.'),

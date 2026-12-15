@@ -10,6 +10,10 @@ under the new version. See `docs/releasing.md`.
 
 ### Added
 
+- `atode backup <folder>` writes a backup of the local copy in the format of
+  the desktop app, and `atode restore <backup folder>` brings the links of a
+  backup back into the account (#72). The restore shows a plan, asks first,
+  never deletes a link, and never makes a second copy of one.
 - `atode import goodlinks` keeps all GoodLinks data of each link (#41): every
   field of the link object and every highlight, in the `goodlinks`
   namespace of `customAttributes`. It reads highlights with

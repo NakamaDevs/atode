@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io' show Directory;
 import 'dart:math';
 
+import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_client/atode_client.dart'
     show BackupReportData, DeviceCredential, ServerpodClientHttpException;
 import 'package:atode_core/atode_core.dart';
@@ -389,6 +390,69 @@ final class AtodeService {
     } finally {
       api.close();
     }
+  }
+
+  /// Writes a backup of the local copy into [folder] (GH72-AC9), as the
+  /// desktop app does (GH-71). It syncs first when the profile is signed
+  /// in. It keeps the newest [keep] backups of [device].
+  Future<BackupResult> backupTo(
+    Directory folder, {
+    required String device,
+    required String appVersion,
+    int keep = 7,
+  }) async {
+    await sync();
+    final stored = await settings.area.get(StorageAreaLinkStore.storageKey);
+    if (stored != null && stored is! Map) {
+      return const BackupFailed(
+        'The stored links are not a JSON object. Nothing was written.',
+      );
+    }
+    await folder.create(recursive: true);
+    final content = buildBackup(
+      records: {
+        for (final entry in (stored as Map? ?? const {}).entries)
+          '${entry.key}': entry.value,
+      },
+      createdAt: _clock(),
+      device: device,
+      appVersion: appVersion,
+    );
+    return BackupFolder(folder, keep: keep).write(content);
+  }
+
+  /// Reads the backup folder [backup] and the account, and plans the
+  /// restore (GH72-AC2). It writes nothing.
+  ///
+  /// Throws [NoBackupHere], [BackupDamaged], [NotSignedInException], or
+  /// the error of the server call.
+  Future<RestorePlan> planRestoreFrom(Directory backup) async {
+    final records = readBackupRecords(await readBackupFiles(backup));
+    final session = await _session();
+    if (session == null) throw const NotSignedInException();
+    final api = open(session.serverUrl, credentials);
+    try {
+      return await readAccountAndPlan(api.backend, records, now: _clock());
+    } finally {
+      api.close();
+    }
+  }
+
+  /// Writes [plan] to the account, then syncs (GH72-AC6).
+  ///
+  /// Throws [NotSignedInException] or the error of the server call.
+  Future<RestoreResult> applyRestorePlan(RestorePlan plan) async {
+    final session = await _session();
+    if (session == null) throw const NotSignedInException();
+    final api = open(session.serverUrl, credentials);
+    final RestoreResult result;
+    try {
+      result = await applyRestore(api.backend, plan);
+    } finally {
+      api.close();
+    }
+    await sync();
+    return result;
   }
 
   /// Sends the queue and pulls the changes of other clients (GH34-AC11).

@@ -196,6 +196,8 @@ than a keyring: other processes of the same user can read it.
 | `atode delete <ref-or-url>...` | Deletes archived links, then syncs. It cannot be undone, and it asks no question. If one argument names a link that is not archived, it deletes nothing and stops with exit code 1: archive the link first (#69). The other devices drop the links at their next sync. |
 | `atode sync` | Sends local changes and gets the changes of other devices. |
 | `atode import goodlinks` | Copies a GoodLinks library to the account. See [Import from GoodLinks](#import-from-goodlinks). |
+| `atode backup <folder>` | Writes a backup of the local copy into the folder. See [Backup and restore](#backup-and-restore). |
+| `atode restore <backup folder>` | Brings the links of a backup back into the account. See [Backup and restore](#backup-and-restore). |
 | `atode login`, `logout`, `whoami` | See [Sign in](#sign-in). |
 | `atode alfred ...` | The commands that the Alfred workflow calls. See [alfred.md](alfred.md). |
 | `atode mcp serve` | Runs the MCP server for an AI assistant. See [mcp.md](mcp.md). |
@@ -233,6 +235,37 @@ The CLI follows the [sync protocol](sync-protocol.md): it sends at most
 prints `Sync waits: too many requests. Next try at HH:MM:SS.` and exits
 with code 3. A command that you run before that time does not call the
 server.
+
+## Backup and restore
+
+`atode backup <folder>` syncs first when the profile is signed in. Then it
+writes a backup of the local copy into `<folder>`, in the format of the
+desktop app: a folder `atode-backup-<UTC time>-cli-<profile>` with
+`links.json` and `manifest.json` (#71). The newest 7 backups of the profile
+stay.
+
+`atode restore <backup folder>` brings the links of one backup back into
+the account (#72). It needs a sign-in. It checks the backup against its
+manifest, reads the account, and prints a plan:
+
+| Group | What the restore does |
+|---|---|
+| Add | The account does not have the link. The restore writes it with every field of the backup. |
+| Merge | The account has the link. The restore keeps the link and its fields, and adds the `customAttributes` namespaces that the account does not have. For a namespace that both have, the later `importedAt` wins. |
+| Same | Nothing changes. |
+| Deleted in the account | The account has deleted the link. It stays deleted. |
+| Not valid | The record is not a valid link. It is skipped. |
+
+Then it asks for `yes`, writes, and syncs. The restore never deletes a
+link, and it never makes a second copy of one: a link is the same link
+when its normalized URL is the same. A second restore of the same backup
+changes nothing. A field that this version of Atode does not know cannot
+come back.
+
+| Option | What it does |
+|---|---|
+| `--dry-run` | Print the plan, and write nothing. |
+| `--yes` | Write with no question. `--json` needs it, or `--dry-run`. |
 
 ## Import from GoodLinks
 
