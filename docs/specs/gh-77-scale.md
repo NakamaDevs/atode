@@ -341,7 +341,18 @@ Scenario: GH77-AC23 A write of new keys does not write a file again
   And all 2,500 values are read
 ```
 
-Proof: `packages/atode_local/test/bucket_file_storage_area_test.dart`.
+```gherkin
+Scenario: GH77-AC24 The phone app keeps each link in a bucket file
+  Given a phone app folder with the old single link file
+  When the app loads its links
+  Then it shows the links of the old file
+  And the old file is gone and the folder has bucket files
+  And the app shows the same links after a restart
+```
+
+Proof: `packages/atode_local/test/bucket_file_storage_area_test.dart`
+(GH77-AC15 to AC23) and `apps/mobile/test/file_storage_area_test.dart`
+(GH77-AC24).
 The tests for GH77-AC21 to AC23 came with the second design, after its
 first code.
 

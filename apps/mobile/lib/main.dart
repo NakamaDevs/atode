@@ -1,7 +1,7 @@
 import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/widgets.dart';
 
-import 'src/file_storage_area.dart';
+import 'src/link_files.dart';
 import 'src/mobile_controller.dart';
 import 'src/pigeon/share_api.g.dart';
 import 'src/secure_storage_area.dart';
@@ -16,7 +16,7 @@ Future<void> main() async {
   final folder = await host.dataFolder();
   final inbox = await host.inboxFolder();
   final controller = MobileController.open(
-    FileStorageArea('$folder/atode'),
+    openLinkFiles('$folder/atode'),
     secrets: SecureStorageArea(),
   );
   runApp(

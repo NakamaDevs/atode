@@ -19,7 +19,7 @@ const shareChannel = 'dev.flutter.pigeon.atode_mobile.ShareReceiver.onShare';
 /// memory when null), [server] as the sync server, and [check] as the
 /// connection check.
 MobileController controllerFor(
-  StorageArea area, {
+  KeyedStorageArea area, {
   StorageArea? secrets,
   FakeServer? server,
   CheckServer? check,

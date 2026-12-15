@@ -12,9 +12,13 @@ lines under the new version. See `docs/releasing.md`.
   `link.changes` and `link.list`, and the error `ClientUpdateRequired`
   (#77). This component does not send a build yet, so nothing changes for
   the user.
-- A sync applies the links from the server in batches of 500, with one
-  write of the local file for each batch (#76). Before, it wrote the file
-  once for each link, so a first sync of a large library was slow.
+- The app keeps a library of 150,000 links (#77). Each link lives in one
+  of 256 small files, so a save writes one small file and not the full
+  library. Before, each save and each link of a sync wrote the full
+  library again: about 2 seconds for one link at that size. The first
+  start after the update moves the links of the old single file.
+- A sync applies each page of 500 links from the server when it comes,
+  with one write, and saves its place, so a stopped sync continues (#76).
 
 ## [0.6.1] - 2026-12-15
 

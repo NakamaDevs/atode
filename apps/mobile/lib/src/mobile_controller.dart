@@ -39,7 +39,7 @@ final class MobileController extends ChangeNotifier {
   /// [open], [check], [postJson], and [postForm] reach the server, and
   /// [passkeys] shows the passkey sheet. Null uses the real ones.
   factory MobileController.open(
-    StorageArea area, {
+    KeyedStorageArea area, {
     required StorageArea secrets,
     DateTime Function()? clock,
     OpenBackend? open,
@@ -48,7 +48,7 @@ final class MobileController extends ChangeNotifier {
     PostJson? postJson,
     PostForm? postForm,
   }) {
-    final store = StorageAreaLinkStore(area);
+    final store = KeyedLinkStore(area);
     final settings = StorageAreaSyncSettings(secrets);
     final credentials = SettingsCredentialStore(settings, secrets);
     final syncer = LinkSyncer(

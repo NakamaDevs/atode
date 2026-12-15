@@ -79,9 +79,22 @@ void main() {
   });
 }
 
-final class _BrokenArea implements StorageArea {
+final class _BrokenArea implements KeyedStorageArea {
   @override
   Future<Object?> get(String key) async => null;
+
+  @override
+  Future<Map<String, Object?>> getMany(Iterable<String> keys) async => {};
+
+  @override
+  Future<Map<String, Object?>> getPrefixed(String prefix) async => {};
+
+  @override
+  Future<void> setMany(Map<String, Object?> items) =>
+      Future.error(StateError('disk full'));
+
+  @override
+  Future<void> removeMany(Iterable<String> keys) async {}
 
   @override
   Future<void> remove(String key) async {}
