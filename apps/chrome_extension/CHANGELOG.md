@@ -8,11 +8,12 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-15
+
 - The release now builds with `mise run extension:release`. It attaches the
   Store ZIP and one `SHA256SUMS` for the GitHub ZIP and the Store ZIP
   (#84). The task fails when the two ZIPs do not hold the same build. The
   GitHub ZIP keeps its key.
-
 - `mise run extension:store-zip` writes the Chrome Web Store ZIP, without the
   manifest `key`, and its `SHA256SUMS` to `build/store/` (#84). It fails
   closed on version drift, forbidden files, secrets, remote code, and a
@@ -36,10 +37,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   to the server first.
 - The extension does not ask for `unlimitedStorage`.
 - The local MCP server, the CLI, and the other apps do not change.
-
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.
-
 - `atode_core` merges the `atode` namespace of a link by highlight
   (#82). This component does not write the namespace, so nothing changes
   for the user.
