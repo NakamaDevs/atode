@@ -58,9 +58,10 @@ final class DesktopController extends ChangeNotifier {
     )?
     backup,
     Future<String?> Function()? pickFolder,
-    this.articles = const NoArticleSource(),
+    ArticleSource? articles,
     Random? random,
-  }) : _random = random ?? Random.secure(),
+  }) : articles = articles ?? ServiceArticleSource(service),
+       _random = random ?? Random.secure(),
        serverUrl = defaultServerUrl,
        _pickFolder = pickFolder ?? (() async => null) {
     _scheduler = (scheduler ?? (sync) => SyncScheduler(sync: sync))(syncNow);
@@ -143,19 +144,78 @@ final class DesktopController extends ChangeNotifier {
   /// The article text of the open reader, kept for its next content.
   String? _readerArticle;
 
-  /// Opens the reader for the selected link.
+  /// The result of the article call of the open reader, or null while the
+  /// call runs (GH73-AC25).
+  ArticleReadStatus? readerArticleStatus;
+
+  /// The most article texts that the app keeps in memory (GH73-AC30).
+  static const articleCacheSize = 20;
+
+  /// The last article texts, by normalized URL, the oldest first.
+  final _articleCache = <String, String>{};
+
+  /// The number of the last article call. An answer of an older call is
+  /// dropped (GH73-AC29).
+  var _articleCall = 0;
+
+  /// Opens the reader for the selected link at once, and then gets its
+  /// article text (GH73-AC25).
   Future<void> openReader() async {
     final link = selectedLink;
     if (link == null) return;
-    String? text;
-    try {
-      text = await articles.article(link);
-    } on Object {
-      text = null;
-    }
-    _readerArticle = text;
     readerError = null;
-    reader = ReaderContent.fromLink(link, article: text);
+    final key = link.normalizedUrl;
+    final cached = _articleCache.remove(key);
+    if (cached != null) {
+      _articleCall++;
+      _articleCache[key] = cached;
+      _showArticle(link, ArticleRead(ArticleReadStatus.text, cached));
+      return;
+    }
+    _showArticle(link, null);
+    await _loadArticle(link);
+  }
+
+  /// Asks for the article text of the open reader again (GH73-AC28).
+  Future<void> retryArticle() async {
+    final open = reader;
+    if (open == null) return;
+    _showArticle(open.link, null);
+    await _loadArticle(open.link);
+  }
+
+  Future<void> _loadArticle(Link link) async {
+    final call = ++_articleCall;
+    ArticleRead read;
+    try {
+      read = await articles.article(link);
+    } on Object {
+      read = const ArticleRead(ArticleReadStatus.failed);
+    }
+    final open = reader;
+    if (call != _articleCall ||
+        open == null ||
+        open.link.normalizedUrl != link.normalizedUrl) {
+      return;
+    }
+    final text = read.markdown;
+    if (read.status == ArticleReadStatus.text && text != null) {
+      _articleCache[link.normalizedUrl] = text;
+      while (_articleCache.length > articleCacheSize) {
+        _articleCache.remove(_articleCache.keys.first);
+      }
+    }
+    _showArticle(open.link, read);
+  }
+
+  /// Shows [link] in the reader with the article [read], or with no text
+  /// while [read] is null.
+  void _showArticle(Link link, ArticleRead? read) {
+    _readerArticle = read?.markdown;
+    readerArticleStatus = read?.status;
+    reader = ReaderContent.fromLink(link, article: _readerArticle);
+    readerMatches = findMatches(reader!.segments, readerQuery);
+    if (readerMatch >= readerMatches.length) readerMatch = 0;
     notifyListeners();
   }
 
@@ -276,6 +336,8 @@ final class DesktopController extends ChangeNotifier {
     reader = null;
     readerError = null;
     _readerArticle = null;
+    readerArticleStatus = null;
+    _articleCall++;
     readerQuery = '';
     readerMatches = const [];
     readerMatch = 0;

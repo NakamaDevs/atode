@@ -46,6 +46,12 @@ abstract interface class AtodeApi {
     List<ArticleWrite> writes,
   );
 
+  /// The Markdown article text of the live link [normalizedUrl], or null
+  /// when the link has no article (GH-41 Decision 11, GH-73 step 3).
+  /// Throws `ServerpodClientException`. A server with no `article`
+  /// endpoint, such as 0.14.0, answers with HTTP 404.
+  Future<String?> readArticle(String normalizedUrl);
+
   /// Sends the report of one backup of this device (GH71-AC15). Throws
   /// `InvalidBackupReport` or `ServerpodClientException`.
   Future<void> reportBackup(BackupReportData report);
@@ -137,6 +143,10 @@ final class _ServerpodApi implements AtodeApi {
         source: source,
       ),
   ], false);
+
+  @override
+  Future<String?> readArticle(String normalizedUrl) async =>
+      (await _client.article.read(normalizedUrl))?.markdown;
 
   @override
   Future<void> reportBackup(BackupReportData report) =>

@@ -1,3 +1,4 @@
+import 'package:atode_cli/atode_cli.dart' show ArticleReadStatus;
 import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
@@ -409,11 +410,7 @@ class _Page extends StatelessWidget {
                   ),
                 )
               else
-                Text(
-                  'The article text is not stored yet. Open the link to '
-                  'read it.',
-                  style: muted,
-                ),
+                _ArticleStatus(controller: controller, style: muted),
             ],
           ),
         ),
@@ -769,6 +766,45 @@ class _HighlightItemState extends State<_HighlightItem> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// What the reader shows in the place of the article text (GH73-AC25 to
+/// AC28).
+class _ArticleStatus extends StatelessWidget {
+  const _ArticleStatus({required this.controller, required this.style});
+
+  final DesktopController controller;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = controller.readerArticleStatus;
+    final message = switch (status) {
+      null => 'Loading the article text…',
+      ArticleReadStatus.text || ArticleReadStatus.none =>
+        'Atode has no text of this article. Open the link to read it.',
+      ArticleReadStatus.notSignedIn =>
+        'Sign in to read the article text in Atode.',
+      ArticleReadStatus.serverTooOld =>
+        'The server has no article text yet. Open the link to read it.',
+      ArticleReadStatus.failed => 'The article text did not load.',
+    };
+    return Column(
+      key: const Key('reader-article-status'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(message, style: style),
+        if (status == ArticleReadStatus.failed) ...[
+          const SizedBox(height: 8),
+          ShadButton.outline(
+            key: const Key('reader-article-retry'),
+            onPressed: controller.retryArticle,
+            child: const Text('Try again'),
+          ),
+        ],
+      ],
     );
   }
 }

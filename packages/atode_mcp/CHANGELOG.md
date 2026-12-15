@@ -10,6 +10,10 @@ under the new version. See `docs/releasing.md`.
 
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.
+- `AtodeService.readArticle` reads the article text of one link from the
+  server with `article.read` (#73 step 3). The desktop reader uses it.
+  The CLI and the MCP server do not call it, so nothing changes for the
+  user.
 
 - The local sync pulls before it sends the queue of `atode` values, and
   it merges a pulled value into the queue by highlight (#82). So two

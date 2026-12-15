@@ -10,12 +10,16 @@ lines under the new version. See `docs/releasing.md`.
 
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.
+- The reader gets the article text of a link from the server when it
+  opens (#73 step 3). It shows "Loading the article text…" first. When
+  there is no text it says why: no text on the server, no sign-in, a
+  server with no article text, or a failed call with "Try again". The app
+  keeps the last 20 texts in memory only.
 
 - Two Macs that change the note or the highlights of one link before they
   sync keep the work of both (#82). The later change of each highlight
   wins, and the later note wins. A deleted highlight leaves a small mark,
   so a sync does not bring it back. A mark goes away after 90 days.
-
 - The app sends its build, `desktop/<version>`, with each sync pull and
   with the server check (#77). A server with a minimum client version
   refuses a pull with no build.

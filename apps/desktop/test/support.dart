@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:atode_cli/atode_cli.dart';
@@ -6,7 +7,6 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_desktop/src/backup.dart';
 import 'package:atode_desktop/src/desktop_controller.dart';
 import 'package:atode_desktop/src/mcp_control.dart';
-import 'package:atode_desktop/src/reader.dart';
 import 'package:atode_desktop/src/sync_scheduler.dart';
 import 'package:atode_sync/atode_sync.dart';
 
@@ -70,6 +70,18 @@ final class TestVault implements TokenVault {
 /// A server in memory that merges states as the real one does. With
 /// [offline], every call fails as with no network.
 final class FakeServer implements SyncBackend {
+  /// The article text of each normalized URL (GH-73 step 3).
+  final articles = <String, String>{};
+
+  /// The key of each `article.read` call.
+  final articleReads = <String>[];
+
+  /// Errors that the next `article.read` calls throw, in order.
+  final articleFailures = <Object>[];
+
+  /// While not null, each `article.read` call waits for it.
+  Completer<void>? articleGate;
+
   final states = <String, LinkState>{};
 
   /// The backup reports that reached the server (GH71-AC15).
@@ -180,6 +192,20 @@ final class FakeApi implements AtodeApi {
   }
 
   @override
+  Future<String?> readArticle(String normalizedUrl) async {
+    server.articleReads.add(normalizedUrl);
+    final gate = server.articleGate;
+    if (gate != null) await gate.future;
+    if (server.offline) throw const SocketException('offline');
+    if (server.articleFailures.isNotEmpty) {
+      throw server.articleFailures.removeAt(0);
+    }
+    final state = server.states[normalizedUrl];
+    if (state == null || state.isDeleted) return null;
+    return server.articles[normalizedUrl];
+  }
+
+  @override
   Future<List<ArticleResult>> putArticles(
     String source,
     List<ArticleWrite> writes,
@@ -283,16 +309,12 @@ final class TestApp {
             )
           : null,
       defaultServerUrl: serverUrl,
-      articles: articles,
       pickFolder: () async {
         pickFolderCalls++;
         return pickedFolder;
       },
     );
   }
-
-  /// The article text of each normalized URL (GH-73).
-  final articles = FakeArticles();
 
   /// The folder that "Open a backup folder…" gives, or null for Cancel.
   String? pickedFolder;
@@ -316,12 +338,4 @@ final class TestApp {
     vault.tokens['desktop'] = DeviceCredential(token: fakeToken).encode();
     await service.settings.setServerUrl(serverUrl);
   }
-}
-
-/// An [ArticleSource] with synthetic Markdown (GH-73).
-final class FakeArticles implements ArticleSource {
-  final texts = <String, String>{};
-
-  @override
-  Future<String?> article(Link link) async => texts[link.normalizedUrl];
 }

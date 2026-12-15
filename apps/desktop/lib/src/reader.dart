@@ -1,7 +1,8 @@
 import 'dart:math';
 
 import 'package:atode_core/atode_core.dart';
-import 'package:atode_cli/atode_cli.dart' show StorageArea;
+import 'package:atode_cli/atode_cli.dart'
+    show ArticleRead, AtodeService, StorageArea;
 
 /// The words a minute of the reading time (GH-73).
 const wordsPerMinute = 230;
@@ -253,18 +254,22 @@ final class ReaderContent {
   }
 }
 
-/// Gives the Markdown article text of a link, or null (GH-73). The real
-/// source comes after the GH-41 article step is live.
+/// Gives the Markdown article text of a link, or why there is none
+/// (GH-73 step 3).
 abstract interface class ArticleSource {
-  Future<String?> article(Link link);
+  Future<ArticleRead> article(Link link);
 }
 
-/// The source of step 1: no link has article text yet.
-final class NoArticleSource implements ArticleSource {
-  const NoArticleSource();
+/// The article text from the server of the profile, with one
+/// `article.read` call (GH73-AC25).
+final class ServiceArticleSource implements ArticleSource {
+  const ServiceArticleSource(this.service);
+
+  final AtodeService service;
 
   @override
-  Future<String?> article(Link link) async => null;
+  Future<ArticleRead> article(Link link) =>
+      service.readArticle(link.normalizedUrl);
 }
 
 enum ReaderFont {

@@ -239,7 +239,7 @@ void main() {
         ),
       ),
     );
-    app.articles.texts[url] = '''
+    app.server.articles[url] = '''
 # The local copy comes first
 
 Each change goes to the local copy of the device first. The sync sends it

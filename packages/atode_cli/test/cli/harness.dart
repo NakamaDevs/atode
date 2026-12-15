@@ -128,6 +128,21 @@ final class _FakeApi implements AtodeApi {
   }
 
   @override
+  Future<String?> readArticle(String normalizedUrl) async {
+    await _harness.gateStore(_store);
+    _harness.articleReads.add(normalizedUrl);
+    if (_harness.articlesMissing) {
+      throw ServerpodClientUnknownHttpException('Endpoint not found', 404);
+    }
+    if (_harness.articleFailures.isNotEmpty) {
+      throw _harness.articleFailures.removeAt(0);
+    }
+    final state = _harness.server.states[normalizedUrl];
+    if (state == null || state.isDeleted) return null;
+    return _harness.articles[normalizedUrl];
+  }
+
+  @override
   Future<List<AttributesResult>> putAttributes(
     String namespace,
     List<AttributesWrite> writes,
@@ -323,6 +338,12 @@ final class Harness {
 
   /// Whether the fake server has no `article` endpoint, as server 0.14.0.
   var articlesMissing = false;
+
+  /// The keys of each `article.read` call (GH-73 step 3).
+  final articleReads = <String>[];
+
+  /// Errors that the next `article.read` calls throw, in order.
+  final articleFailures = <Object>[];
 
   /// What the next `save` calls throw.
   final saveFailures = <Object>[];

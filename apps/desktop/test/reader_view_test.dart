@@ -1,6 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:atode_cli/atode_cli.dart' show ArticleReadStatus;
+import 'package:atode_client/atode_client.dart'
+    show ServerpodClientUnknownHttpException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_desktop/src/reader.dart';
 import 'package:atode_desktop/src/ui/atode_app.dart';
+import 'package:atode_desktop/src/ui/reader_view.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/gestures.dart';
@@ -91,7 +98,7 @@ Future<TestApp> openReader(
   final app = TestApp();
   await app.signInBefore();
   app.server.put(link ?? readerLink());
-  if (withArticle) app.articles.texts[url] = article;
+  if (withArticle) app.server.articles[url] = article;
   if (settings != null) {
     app.area.values[ReaderSettingsStore.storageKey] = settings;
   }
@@ -143,9 +150,7 @@ void main() {
       'the facts', (tester) async {
     await openReader(tester, withArticle: false);
     expect(
-      find.text(
-        'The article text is not stored yet. Open the link to read it.',
-      ),
+      find.text('Atode has no text of this article. Open the link to read it.'),
       findsOneWidget,
     );
     expect(find.text('A synthetic highlight.'), findsOneWidget);
@@ -328,7 +333,7 @@ void main() {
           ),
         ),
       );
-      app.articles.texts[url] = 'The article text is SYNTHETIC.';
+      app.server.articles[url] = 'The article text is SYNTHETIC.';
       await showApp(tester, app);
       await app.controller.syncNow();
       await tester.pumpAndSettle();
@@ -721,5 +726,186 @@ void main() {
     expect(items.every((h) => h.containsKey('deletedAt')), isTrue);
     expect(find.text('A synthetic mark.'), findsNothing);
     expect(find.text('Delete'), findsNothing);
+  });
+
+  group('GH-73 step 3: the article text from the server', () {
+    const noText =
+        'Atode has no text of this article. Open the link to read it.';
+    const paragraph = 'The first synthetic paragraph of the article.';
+
+    testWidgets('GH73-AC25 the reader opens at once and then asks the '
+        'server for the text', (tester) async {
+      final app = TestApp();
+      await app.signInBefore();
+      app.server.put(readerLink());
+      app.server.articles[url] = article;
+      await showApp(tester, app);
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A synthetic long read'));
+      await tester.pumpAndSettle();
+
+      app.server.articleGate = Completer<void>();
+      await tester.tap(find.byKey(const Key('details-reader')));
+      await tester.pump();
+      expect(find.byKey(const Key('reader')), findsOneWidget);
+      expect(find.text('A synthetic highlight.'), findsOneWidget);
+      expect(find.text('Loading the article text…'), findsOneWidget);
+      expect(find.text(paragraph), findsNothing);
+
+      app.server.articleGate!.complete();
+      app.server.articleGate = null;
+      await tester.pumpAndSettle();
+      expect(app.server.articleReads, [url]);
+      expect(find.text(paragraph), findsOneWidget);
+      expect(find.text('Loading the article text…'), findsNothing);
+      expect(find.textContaining('1150 words'), findsOneWidget);
+    });
+
+    testWidgets('GH73-AC26 a link with no article says so and shows the '
+        'rest', (tester) async {
+      final app = await openReader(tester, withArticle: false);
+      expect(app.server.articleReads, [url]);
+      expect(find.text(noText), findsOneWidget);
+      expect(find.text('A synthetic highlight.'), findsOneWidget);
+      expect(find.byKey(const Key('reader-note-edit')), findsOneWidget);
+    });
+
+    testWidgets('GH73-AC27 an old server says that it has no text', (
+      tester,
+    ) async {
+      final app = TestApp();
+      await app.signInBefore();
+      app.server.put(readerLink());
+      // What server 0.14.0 answers for an endpoint that it does not know.
+      app.server.articleFailures.add(
+        ServerpodClientUnknownHttpException('Not found', 404),
+      );
+      await showApp(tester, app);
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A synthetic long read'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('details-reader')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'The server has no article text yet. Open the link to read it.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('GH73-AC27 with no sign-in the reader asks to sign in and '
+        'makes no call', (tester) async {
+      // With no sign-in the app shows its sign-in view, so the test opens
+      // the reader through the controller.
+      final app = TestApp();
+      await app.service.save(url, title: 'A synthetic long read');
+      await app.controller.load();
+      app.controller.select(app.controller.links.single);
+      await app.controller.openReader();
+      expect(app.controller.readerArticleStatus, ArticleReadStatus.notSignedIn);
+      expect(app.server.articleReads, isEmpty);
+
+      await tester.pumpWidget(
+        ShadApp(
+          home: ReaderView(
+            controller: app.controller,
+            content: app.controller.reader!,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Sign in to read the article text in Atode.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('GH73-AC28 a failed call can try again', (tester) async {
+      final app = TestApp();
+      await app.signInBefore();
+      app.server.put(readerLink());
+      app.server.articles[url] = article;
+      app.server.articleFailures.add(const SocketException('offline'));
+      await showApp(tester, app);
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A synthetic long read'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('details-reader')));
+      await tester.pumpAndSettle();
+      expect(find.text('The article text did not load.'), findsOneWidget);
+      expect(find.text(paragraph), findsNothing);
+
+      await tester.tap(find.byKey(const Key('reader-article-retry')));
+      await tester.pumpAndSettle();
+      expect(find.text(paragraph), findsOneWidget);
+      expect(find.byKey(const Key('reader-article-retry')), findsNothing);
+      expect(app.server.articleReads, [url, url]);
+    });
+
+    testWidgets('GH73-AC29 a late answer for another link is dropped', (
+      tester,
+    ) async {
+      const other = 'https://example.com/synthetic-other';
+      final app = TestApp();
+      await app.signInBefore();
+      app.server.put(readerLink());
+      app.server.put(
+        LinkState.created(
+          Link.capture(
+            url: other,
+            title: 'A synthetic other read',
+            savedAt: DateTime.utc(2026, 12, 11),
+            source: LinkSource.manual,
+          ),
+        ),
+      );
+      app.server.articles[url] = article;
+      app.server.articles[other] = 'The text of the other link.';
+      await showApp(tester, app);
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+
+      Link stored(String key) =>
+          app.controller.links.singleWhere((l) => l.normalizedUrl == key);
+      final gate = app.server.articleGate = Completer<void>();
+      app.controller.select(stored(url));
+      final first = app.controller.openReader();
+      await tester.pump();
+      app.server.articleGate = null;
+      app.controller.select(stored(other));
+      await app.controller.openReader();
+      await tester.pumpAndSettle();
+      expect(find.text('The text of the other link.'), findsOneWidget);
+
+      gate.complete();
+      await first;
+      await tester.pumpAndSettle();
+      expect(app.controller.reader!.link.normalizedUrl, other);
+      expect(find.text('The text of the other link.'), findsOneWidget);
+      expect(find.text(paragraph), findsNothing);
+    });
+
+    testWidgets('GH73-AC30 a second open uses the memory cache, and no '
+        'text is asked again', (tester) async {
+      final app = await openReader(tester);
+      expect(app.server.articleReads, [url]);
+      app.controller.closeReader();
+      await tester.pumpAndSettle();
+      await app.controller.openReader();
+      await tester.pumpAndSettle();
+      expect(find.text(paragraph), findsOneWidget);
+      expect(app.server.articleReads, [url]);
+
+      app.server.articles.remove(url);
+      final none = await openReader(tester, withArticle: false);
+      none.controller.closeReader();
+      await none.controller.openReader();
+      await tester.pumpAndSettle();
+      expect(none.server.articleReads, [url, url]);
+    });
   });
 }

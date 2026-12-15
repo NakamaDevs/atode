@@ -143,9 +143,20 @@ the title, the author, the word count, the reading time, the summary,
 and the GoodLinks highlights with their notes, from the GoodLinks data of
 an import (#41). A link with no GoodLinks data shows only its own fields.
 
-The article text is not stored yet. The reader says so, and "Open" in the
-details pane opens the page in the browser. The article text comes in a
-later step, after the server keeps it (#41).
+The reader gets the article text from the server when it opens (#73
+step 3). It shows the facts at once and "Loading the article text…" in
+the place of the text. The server keeps the text that a GoodLinks import
+sends (#41). The app keeps the last 20 texts in memory, and it writes no
+text to disk. When there is no text, the reader says why:
+
+| The reader says | Why |
+|---|---|
+| Atode has no text of this article. Open the link to read it. | The server has no text for the link |
+| Sign in to read the article text in Atode. | The app is not signed in |
+| The server has no article text yet. Open the link to read it. | The server is older than the `article` endpoint |
+| The article text did not load. | No network, or a server error. **Try again** asks again |
+
+"Open" in the details pane opens the page in the browser.
 
 The bar of the reader sets the font (Sans, Serif, Mono), the size (14 to
 26 points), the width (Narrow, Medium, Wide), and the theme (Like the
@@ -204,9 +215,8 @@ highlight says "From GoodLinks", and the app does not change it. The
 highlights come oldest first.
 
 Your highlights go into the `atode` namespace with the note, and they
-sync in the same way. The app has no source of article text yet (a later
-step of #41), so you can make a highlight only when a source gives the
-text.
+sync in the same way. You can make a highlight only in a link that has
+article text on the server.
 
 ## Restore from a backup (macOS)
 

@@ -94,6 +94,34 @@ final class LinkNotArchivedException implements Exception {
 /// local copy and its queue first, so it works with no network; [sync]
 /// sends the queue and pulls the changes made elsewhere. [list] and
 /// [search] read the local copy and make no call.
+/// The result of [AtodeService.readArticle] (GH-73 step 3).
+enum ArticleReadStatus {
+  /// The server has the text: [ArticleRead.markdown].
+  text,
+
+  /// The server has no article for the link.
+  none,
+
+  /// The profile has no server URL or token. No call was made.
+  notSignedIn,
+
+  /// The server answered HTTP 404: it has no `article` endpoint.
+  serverTooOld,
+
+  /// Another error: no network, a refused token, or a server error.
+  failed,
+}
+
+/// The article text of one link, or why there is none.
+final class ArticleRead {
+  const ArticleRead(this.status, [this.markdown]);
+
+  final ArticleReadStatus status;
+
+  /// The Markdown text when [status] is [ArticleReadStatus.text].
+  final String? markdown;
+}
+
 final class AtodeService {
   AtodeService({
     required this.profile,
@@ -218,6 +246,36 @@ final class AtodeService {
       credential: credentialMark(session.credential),
       api: open(session.serverUrl, credentials),
     );
+  }
+
+  /// Reads the article text of the link [normalizedUrl] from the server
+  /// with one call (GH-73 step 3). It never throws: an error gives
+  /// [ArticleReadStatus.failed].
+  Future<ArticleRead> readArticle(String normalizedUrl) async {
+    final AtodeApi api;
+    try {
+      api = (await openApi()).api;
+    } on NotSignedInException {
+      return const ArticleRead(ArticleReadStatus.notSignedIn);
+    } on Exception {
+      return const ArticleRead(ArticleReadStatus.failed);
+    }
+    try {
+      final markdown = await api.readArticle(normalizedUrl);
+      return markdown == null
+          ? const ArticleRead(ArticleReadStatus.none)
+          : ArticleRead(ArticleReadStatus.text, markdown);
+    } on ServerpodClientHttpException catch (error) {
+      return ArticleRead(
+        error.statusCode == 404
+            ? ArticleReadStatus.serverTooOld
+            : ArticleReadStatus.failed,
+      );
+    } on Exception {
+      return const ArticleRead(ArticleReadStatus.failed);
+    } finally {
+      api.close();
+    }
   }
 
   /// Whether the profile has a server URL and a token. It makes no call,
