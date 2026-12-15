@@ -4,5 +4,6 @@
 /// `docs/specs/gh-71-cloud-backup.md` and `docs/specs/gh-72-restore.md`.
 library;
 
+export 'src/article_store.dart';
 export 'src/backup_format.dart';
 export 'src/restore.dart';

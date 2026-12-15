@@ -124,6 +124,7 @@ Future<DesktopController> openDesktop({
             device: name == 'desktop' ? 'desktop-macos' : 'desktop-macos-$name',
             sync: sync,
             report: report,
+            articles: service.backupArticles,
             home: variables['HOME'],
           )
         : null,

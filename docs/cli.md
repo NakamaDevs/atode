@@ -244,6 +244,13 @@ desktop app: a folder `atode-backup-<UTC time>-cli-<profile>` with
 `links.json` and `manifest.json` (#71). The newest 7 backups of the profile
 stay.
 
+The backup also keeps the article text of each link that has one, in
+`articles/<sha256 of the normalized URL>.md` (#41). The manifest lists
+each article file with its SHA-256. The CLI keeps a copy of the article
+texts in the `articles` folder of the profile. Each backup reads only the
+texts that changed since the last backup. With a server before 0.15.0,
+the backup has no articles, and the links are still written.
+
 `atode restore <backup folder>` brings the links of one backup back into
 the account (#72). It needs a sign-in. It checks the backup against its
 manifest, reads the account, and prints a plan:
@@ -255,6 +262,11 @@ manifest, reads the account, and prints a plan:
 | Same | Nothing changes. |
 | Deleted in the account | The account has deleted the link. It stays deleted. |
 | Not valid | The record is not a valid link. It is skipped. |
+
+The plan also has an `Articles` row: the article texts to add, the
+texts that the account already has (kept), and the texts with no live
+link. The restore never replaces an article text that the account has.
+It sends the articles after the links.
 
 Then it asks for `yes`, writes, and syncs. The restore never deletes a
 link, and it never makes a second copy of one: a link is the same link

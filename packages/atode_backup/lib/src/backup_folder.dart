@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 
 import 'backup_format.dart';
+import 'restore.dart';
 
 /// The result of [BackupFolder.write].
 sealed class BackupResult {
@@ -69,8 +70,18 @@ final class BackupFolder {
     final temporary = Directory(_path('.${content.name}.partial'));
     try {
       await temporary.create();
+      if (content.files.any(
+        (file) => file.name.startsWith('$articlesFolder/'),
+      )) {
+        await Directory('${temporary.path}/$articlesFolder').create();
+      }
       for (final file in content.files) {
-        await _write(File('${temporary.path}/${file.name}'), file.bytes);
+        final target = File('${temporary.path}/${file.name}');
+        if (file.copyFrom case final source?) {
+          await File(source).copy(target.path);
+        } else {
+          await _write(target, file.bytes);
+        }
       }
       final problems = await _check(temporary.path);
       if (problems.isNotEmpty) {
@@ -129,10 +140,7 @@ final class BackupFolder {
   Future<List<String>> _check(String path) async {
     final folder = Directory(path);
     if (!folder.existsSync()) return ['$path does not exist'];
-    return checkBackup({
-      for (final entry in folder.listSync())
-        if (entry is File) _name(entry): await entry.readAsBytes(),
-    });
+    return checkBackupFolder(folder);
   }
 
   void _removeOld(String device) {
@@ -174,6 +182,57 @@ final class NoBackupHere implements Exception {
 
   @override
   String toString() => '$path is not a backup folder: it has no manifest.json.';
+}
+
+/// Checks the backup folder [backup] against its manifest, as
+/// [checkBackup] does. It reads each file as a stream, so a large backup
+/// is never in memory as a whole.
+Future<List<String>> checkBackupFolder(Directory backup) async {
+  final manifest = File('${backup.path}/$manifestFile');
+  if (!manifest.existsSync()) return ['$manifestFile is missing'];
+  final raw = await manifest.readAsBytes();
+  final digests = <String, FileDigest?>{};
+  // A first pass gets the listed names; checkManifest refuses a name
+  // that is not valid before any file of it is read.
+  checkManifest(raw, (name) {
+    digests[name] = null;
+    return null;
+  });
+  for (final name in digests.keys.toList()) {
+    if (name.contains('..') || name.startsWith('/')) continue;
+    final file = File('${backup.path}/$name');
+    if (!file.existsSync()) continue;
+    final hash = await sha256.bind(file.openRead()).first;
+    digests[name] = (bytes: await file.length(), sha256: hash.toString());
+  }
+  return checkManifest(raw, (name) => digests[name]);
+}
+
+/// A backup folder that passed [checkBackupFolder]: its link records and
+/// its articles (GH72-AC1, GH-41 step 3).
+final class BackupRead {
+  BackupRead._(this.folder, this.records, this.articles);
+
+  final Directory folder;
+  final List<Object?> records;
+  final List<BackupArticleRef> articles;
+
+  /// The Markdown of [article].
+  Future<String> readText(BackupArticleRef article) =>
+      File('${folder.path}/${article.path}').readAsString();
+}
+
+/// Reads the backup folder [backup] after a check of every file.
+///
+/// Throws [NoBackupHere] when the folder has no manifest and no links,
+/// and [BackupDamaged] when the check fails.
+Future<BackupRead> readBackup(Directory backup) async {
+  final files = await readBackupFiles(backup);
+  final problems = await checkBackupFolder(backup);
+  if (problems.isNotEmpty) throw BackupDamaged(problems);
+  final links = jsonDecode(utf8.decode(files[linksFile]!));
+  if (links is! List) throw BackupDamaged(['$linksFile is not a list.']);
+  return BackupRead._(backup, links, readBackupArticles(files[manifestFile]!));
 }
 
 /// The files of the backup folder [backup], for [readBackupRecords] (#72).

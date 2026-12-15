@@ -62,8 +62,14 @@ extension _BackupRestore on _Run {
       '  Not valid, skipped: ${counts['notValid']}',
       if (plan.tooLarge > 0)
         '  Too large to merge, kept as they are: ${plan.tooLarge}',
+      if (plan.articles case final a
+          when a.add + a.kept + a.noLink + a.unsupported > 0)
+        '  Articles: ${a.add} to add, ${a.kept} kept (the account has a '
+            'text), ${a.noLink} with no live link'
+            '${a.unsupported > 0 ? ', ${a.unsupported} not sent (the server '
+                      'has no article store)' : ''}',
     ].join('\n');
-    final changes = plan.writes.length;
+    final changes = plan.writes.length + plan.articleWrites.length;
     if (dryRun || changes == 0) {
       emit(changes == 0 ? '$text\nNothing to restore.' : text, {
         'plan': counts,
@@ -73,8 +79,12 @@ extension _BackupRestore on _Run {
     }
     if (!args.flag('yes')) {
       io.err.writeln(text);
+      final links = plan.writes.length;
+      final articles = plan.articleWrites.length;
       final answer = await io.readLine(
-        'Type "yes" to write $changes ${changes == 1 ? 'link' : 'links'} '
+        'Type "yes" to write $links ${links == 1 ? 'link' : 'links'}'
+        '${articles > 0 ? ' and $articles '
+                  '${articles == 1 ? 'article' : 'articles'}' : ''} '
         'to the account: ',
       );
       if (answer?.trim().toLowerCase() != 'yes') {
@@ -93,10 +103,24 @@ extension _BackupRestore on _Run {
     } on Object catch (error) {
       throw ServerException(describeSyncError(error));
     }
+    final articles = plan.articleWrites.isEmpty
+        ? ''
+        : ' Articles: ${result.articlesStored} stored, '
+              '${result.articlesKept} kept, ${result.articlesNotFound} with '
+              'no live link.';
     emit(
       '${this.json ? '' : '$text\n'}Restored: ${result.written} '
-      '${result.written == 1 ? 'link' : 'links'} written.',
-      {'plan': counts, 'written': result.written},
+      '${result.written == 1 ? 'link' : 'links'} written.$articles',
+      {
+        'plan': counts,
+        'written': result.written,
+        if (plan.articleWrites.isNotEmpty)
+          'articles': {
+            'stored': result.articlesStored,
+            'kept': result.articlesKept,
+            'notFound': result.articlesNotFound,
+          },
+      },
     );
     return ExitCodes.success;
   }

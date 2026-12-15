@@ -104,6 +104,7 @@ final class DesktopBackup {
     required this.device,
     required this.sync,
     this.report,
+    this.articles,
     this.home,
     DateTime Function()? clock,
     StartTimer? startTimer,
@@ -127,6 +128,11 @@ final class DesktopBackup {
   Directory? get place => _findPlace();
   final String device;
   final Future<void> Function() sync;
+
+  /// The articles for the backup (GH-41 step 3): `backupArticles` of the
+  /// service. Null, or a call that fails, gives a backup with no
+  /// articles.
+  final Future<List<BackupArticle>> Function()? articles;
 
   /// Sends the report of each backup to the server (GH71-AC15), or null.
   /// Its error never changes the result of the backup.
@@ -309,6 +315,12 @@ final class DesktopBackup {
     } on FileSystemException catch (error) {
       return BackupFailed('${place.path} could not be made: ${error.message}');
     }
+    var texts = const <BackupArticle>[];
+    try {
+      texts = await articles?.call() ?? const [];
+    } on Object {
+      // The links are the backup; the articles are an addition.
+    }
     final content = buildBackup(
       records: {
         for (final entry in (stored as Map? ?? const {}).entries)
@@ -317,6 +329,7 @@ final class DesktopBackup {
       createdAt: _clock(),
       device: device,
       appVersion: desktopVersion,
+      articles: texts,
     );
     return BackupFolder(place, keep: keep).write(content);
   }

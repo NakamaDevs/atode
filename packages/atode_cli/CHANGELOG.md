@@ -8,6 +8,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- `atode backup` keeps the article text of each link in the backup, in
+  `articles/` (#41 step 3). `atode restore` sends the article texts that
+  the account does not have, and never replaces one. With a server before
+  0.15.0, the backup and the restore skip the articles.
+
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.
 - `AtodeService.readArticle` reads the article text of one link from the

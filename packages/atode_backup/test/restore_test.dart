@@ -5,6 +5,8 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
 
+import 'support/fake_article_store.dart';
+
 final saved = DateTime.utc(2026, 12, 1, 8);
 final now = DateTime.utc(2026, 12, 15, 9);
 
@@ -90,7 +92,202 @@ final class FakeBackend implements SyncBackend {
   Future<SyncPage> pull(String? cursor) => throw UnsupportedError('pull');
 }
 
+/// The article refs of a backup with [texts], by key.
+({Map<String, List<int>> files, List<BackupArticleRef> refs}) articleBackup(
+  List<Map<String, Object?>> records,
+  Map<String, String> texts,
+) {
+  final content = buildBackup(
+    records: {for (final r in records) r['normalizedUrl']! as String: r},
+    createdAt: DateTime.utc(2026, 12, 14, 21),
+    device: 'desktop-macos',
+    appVersion: '0.4.0',
+    articles: [
+      for (final MapEntry(:key, :value) in texts.entries)
+        BackupArticle.text(
+          normalizedUrl: key,
+          source: 'goodlinks',
+          text: value,
+        ),
+    ],
+  );
+  final files = content.asMap();
+  return (files: files, refs: readBackupArticles(files['manifest.json']!));
+}
+
 void main() {
+  group('GH-41 step 3: the restore of articles', () {
+    const a = 'https://example.com/a';
+    const b = 'https://example.com/b';
+    const c = 'https://example.com/c';
+
+    test('GH41-AC46: it adds missing articles and keeps newer ones', () async {
+      final backup = articleBackup(
+        [record('a'), record('b'), record('c')],
+        {a: 'backup text of a', b: 'backup text of b', c: 'backup text of c'},
+      );
+      final backend = FakeBackend([
+        live(record('a')),
+        live(record('b')),
+        tombstone(record('c')),
+      ]);
+      final store = FakeArticleStore(live: {a, b})..add(a, 'newer text of a');
+      final plan = await readAccountAndPlan(
+        backend,
+        readBackupRecords(backup.files),
+        now: now,
+        articles: backup.refs,
+        store: store,
+      );
+      expect(plan.toJson()['articles'], {'add': 1, 'kept': 1, 'noLink': 1});
+      expect(plan.articleWrites.map((ref) => ref.normalizedUrl), [b]);
+
+      final texts = {
+        for (final ref in backup.refs)
+          ref.name: utf8.decode(backup.files[ref.path]!),
+      };
+      final result = await applyRestore(
+        backend,
+        plan,
+        store: store,
+        readText: (ref) async => texts[ref.name]!,
+      );
+      expect(result.articlesStored, 1);
+      expect(store.texts[b]!.markdown, 'backup text of b');
+      expect(store.texts[b]!.source, 'goodlinks');
+      expect(store.texts[a]!.markdown, 'newer text of a');
+      expect(store.texts.containsKey(c), isFalse);
+    });
+
+    test('a text that comes after the plan stays', () async {
+      final backup = articleBackup([record('b')], {b: 'backup text of b'});
+      final backend = FakeBackend([live(record('b'))]);
+      final store = FakeArticleStore();
+      final plan = await readAccountAndPlan(
+        backend,
+        readBackupRecords(backup.files),
+        now: now,
+        articles: backup.refs,
+        store: store,
+      );
+      store.add(b, 'a text written after the plan');
+      final result = await applyRestore(
+        backend,
+        plan,
+        store: store,
+        readText: (ref) async => 'backup text of b',
+      );
+      expect(result.articlesStored, 0);
+      expect(result.articlesKept, 1);
+      expect(store.texts[b]!.markdown, 'a text written after the plan');
+    });
+
+    test('a new link of the restore gets its article', () async {
+      final backup = articleBackup([record('a')], {a: 'backup text of a'});
+      final backend = FakeBackend();
+      final store = FakeArticleStore();
+      final plan = await readAccountAndPlan(
+        backend,
+        readBackupRecords(backup.files),
+        now: now,
+        articles: backup.refs,
+        store: store,
+      );
+      expect(plan.count(RestoreGroup.add), 1);
+      expect(plan.articles.add, 1);
+      final result = await applyRestore(
+        backend,
+        plan,
+        store: store,
+        readText: (ref) async => 'backup text of a',
+      );
+      expect(result.written, 1);
+      expect(result.articlesStored, 1);
+    });
+
+    test('batches have at most 50 articles and 1 MiB of text', () async {
+      final keys = [for (var i = 0; i < 120; i++) 'https://example.com/$i'];
+      final large = 'x' * (300 * 1024);
+      final backup = articleBackup(
+        [for (var i = 0; i < 120; i++) record('$i')],
+        {for (final key in keys) key: key.endsWith('/7') ? large : 'text'},
+      );
+      final store = FakeArticleStore();
+      final plan = await readAccountAndPlan(
+        FakeBackend(),
+        readBackupRecords(backup.files),
+        now: now,
+        articles: backup.refs,
+        store: store,
+      );
+      final texts = {
+        for (final ref in backup.refs)
+          ref.name: utf8.decode(backup.files[ref.path]!),
+      };
+      final result = await applyRestore(
+        FakeBackend(),
+        plan,
+        store: store,
+        readText: (ref) async => texts[ref.name]!,
+      );
+      expect(result.articlesStored, 120);
+      expect(store.puts, everyElement(lessThanOrEqualTo(50)));
+      expect(store.puts.fold(0, (a, b) => a + b), 120);
+    });
+
+    test('GH41-AC47: an older backup restores with no articles', () async {
+      final files = backupFiles([record('a')]);
+      final manifest =
+          jsonDecode(utf8.decode(files['manifest.json']!))
+                as Map<String, Object?>
+            ..remove('articleCount')
+            ..remove('articles');
+      files['manifest.json'] = utf8.encode(jsonEncode(manifest));
+      expect(readBackupArticles(files['manifest.json']!), isEmpty);
+      final store = FakeArticleStore();
+      final plan = await readAccountAndPlan(
+        FakeBackend(),
+        readBackupRecords(files),
+        now: now,
+        articles: readBackupArticles(files['manifest.json']!),
+        store: store,
+      );
+      expect(plan.count(RestoreGroup.add), 1);
+      expect(plan.toJson()['articles'], {'add': 0, 'kept': 0, 'noLink': 0});
+      final result = await applyRestore(FakeBackend(), plan, store: store);
+      expect(result.written, 1);
+      expect(store.puts, isEmpty);
+    });
+
+    test('a server with no article store restores the links and sends no '
+        'article', () async {
+      final backup = articleBackup([record('a')], {a: 'backup text of a'});
+      final store = FakeArticleStore(unsupported: true);
+      final backend = FakeBackend();
+      final plan = await readAccountAndPlan(
+        backend,
+        readBackupRecords(backup.files),
+        now: now,
+        articles: backup.refs,
+        store: store,
+      );
+      expect(plan.toJson()['articles'], {
+        'add': 0,
+        'kept': 0,
+        'noLink': 0,
+        'unsupported': 1,
+      });
+      final result = await applyRestore(
+        backend,
+        plan,
+        store: store,
+        readText: (ref) async => 'backup text of a',
+      );
+      expect(result.written, 1);
+      expect(backend.states, hasLength(1));
+    });
+  });
+
   group('GH72-AC1: a damaged backup', () {
     test('is refused and nothing is read', () {
       final files = backupFiles([record('a')]);
@@ -408,6 +605,7 @@ void main() {
         'deleted': 0,
         'notValid': 1,
         'tooLarge': 0,
+        'articles': {'add': 0, 'kept': 0, 'noLink': 0},
       });
     });
   });

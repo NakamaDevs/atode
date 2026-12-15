@@ -3,4 +3,5 @@
 library;
 
 export 'atode_backup.dart';
+export 'src/article_mirror.dart';
 export 'src/backup_folder.dart';

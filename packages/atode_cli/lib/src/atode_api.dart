@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:atode_backup/atode_backup.dart';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
@@ -51,6 +52,11 @@ abstract interface class AtodeApi {
   /// Throws `ServerpodClientException`. A server with no `article`
   /// endpoint, such as 0.14.0, answers with HTTP 404.
   Future<String?> readArticle(String normalizedUrl);
+
+  /// The article store of the server, for a backup and a restore (GH-41
+  /// step 3). A server before the store answers its calls with
+  /// [ArticlesUnsupported].
+  ArticleStore get articles;
 
   /// Sends the report of one backup of this device (GH71-AC15). Throws
   /// `InvalidBackupReport` or `ServerpodClientException`.
@@ -149,9 +155,70 @@ final class _ServerpodApi implements AtodeApi {
       (await _client.article.read(normalizedUrl))?.markdown;
 
   @override
+  late final ArticleStore articles = _ServerArticles(_client);
+
+  @override
   Future<void> reportBackup(BackupReportData report) =>
       _client.backup.report(report);
 
   @override
   void close() => _client.close();
+}
+
+/// The `article` endpoint as an [ArticleStore]. Server 0.14.0 and older
+/// answer an unknown endpoint with 404: that is [ArticlesUnsupported].
+final class _ServerArticles implements ArticleStore {
+  _ServerArticles(this._client);
+
+  final Client _client;
+
+  Future<T> _call<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on ServerpodClientHttpException catch (error) {
+      if (error.statusCode == 404) throw const ArticlesUnsupported();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<ArticleHashPage> articleHashes(String after, int limit) =>
+      _call(() async {
+        final page = await _client.article.digests(after, limit);
+        return ArticleHashPage([
+          for (final digest in page.digests)
+            ArticleHash(digest.normalizedUrl, digest.sha256, digest.bytes),
+        ], hasMore: page.hasMore);
+      });
+
+  @override
+  Future<List<ArticleText>> readArticles(List<String> normalizedUrls) => _call(
+    () async => [
+      for (final article in await _client.article.readMany(normalizedUrls))
+        ArticleText(article.normalizedUrl, article.source, article.markdown),
+    ],
+  );
+
+  @override
+  Future<List<ArticlePutResult>> putArticles(
+    List<ArticleText> articles, {
+    required bool onlyIfMissing,
+  }) => _call(
+    () async => [
+      for (final result in await _client.article.put([
+        for (final article in articles)
+          ArticleUpdate(
+            normalizedUrl: article.normalizedUrl,
+            markdown: article.markdown,
+            source: article.source,
+          ),
+      ], onlyIfMissing))
+        switch (result) {
+          ArticleResult.stored => ArticlePutResult.stored,
+          ArticleResult.unchanged => ArticlePutResult.unchanged,
+          ArticleResult.notFound => ArticlePutResult.notFound,
+          ArticleResult.kept => ArticlePutResult.kept,
+        },
+    ],
+  );
 }

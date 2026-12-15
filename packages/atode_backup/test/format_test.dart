@@ -50,7 +50,122 @@ Object? decode(BackupContent backup, String name) => jsonDecode(
   utf8.decode(backup.files.singleWhere((file) => file.name == name).bytes),
 );
 
+/// A backup of 3 links, 2 of them with synthetic articles.
+BackupContent withArticles() => buildBackup(
+  records: records(3),
+  createdAt: createdAt,
+  device: 'desktop-macos',
+  appVersion: '0.4.0',
+  articles: [
+    BackupArticle.text(
+      normalizedUrl: 'https://example.com/2',
+      source: 'goodlinks',
+      text: '# Synthetic article 2\n\nText with ü and 漢字.\n',
+    ),
+    BackupArticle.text(
+      normalizedUrl: 'https://example.com/1',
+      source: 'goodlinks',
+      text: '# Synthetic article 1\n',
+    ),
+  ],
+);
+
 void main() {
+  group('GH-41 step 3: articles in the format', () {
+    test('GH41-AC43: the backup carries each article, byte for byte', () {
+      final backup = withArticles();
+      final files = backup.asMap();
+      final one = 'articles/${articleName('https://example.com/1')}.md';
+      final two = 'articles/${articleName('https://example.com/2')}.md';
+      expect(utf8.decode(files[one]!), '# Synthetic article 1\n');
+      expect(
+        utf8.decode(files[two]!),
+        '# Synthetic article 2\n\nText with ü and 漢字.\n',
+      );
+      final manifest = decode(backup, 'manifest.json')! as Map;
+      expect(manifest['formatVersion'], 1);
+      expect(manifest['articleCount'], 2);
+      expect(manifest['articles'], [
+        {
+          'normalizedUrl': 'https://example.com/1',
+          'source': 'goodlinks',
+          'name': articleName('https://example.com/1'),
+        },
+        {
+          'normalizedUrl': 'https://example.com/2',
+          'source': 'goodlinks',
+          'name': articleName('https://example.com/2'),
+        },
+      ]);
+      expect(
+        manifest['files'],
+        anyElement(
+          equals({
+            'name': two,
+            'bytes': files[two]!.length,
+            'sha256': sha256.convert(files[two]!).toString(),
+          }),
+        ),
+      );
+      expect(checkBackup(files), isEmpty);
+      expect(readBackupArticles(files['manifest.json']!).map((a) => a.path), [
+        one,
+        two,
+      ]);
+    });
+
+    test('the file name is the SHA-256 of the key', () {
+      expect(
+        articleName('https://example.com/1'),
+        sha256.convert(utf8.encode('https://example.com/1')).toString(),
+      );
+    });
+
+    test('GH41-AC45: a changed byte of an article file is a problem', () {
+      final files = withArticles().asMap();
+      final name = 'articles/${articleName('https://example.com/1')}.md';
+      final bytes = [...files[name]!];
+      bytes[0] ^= 1;
+      files[name] = bytes;
+      expect(checkBackup(files), [
+        '$name has another SHA-256 than the manifest',
+      ]);
+      expect(() => readBackupRecords(files), throwsA(isA<BackupDamaged>()));
+    });
+
+    test('a missing article file is a problem', () {
+      final files = withArticles().asMap()
+        ..remove('articles/${articleName('https://example.com/2')}.md');
+      expect(checkBackup(files), [endsWith(' is missing')]);
+    });
+
+    test('a manifest with a file name outside the backup is refused', () {
+      final files = withArticles().asMap();
+      final manifest = jsonDecode(
+        utf8.decode(files['manifest.json']!),
+      ) as Map<String, Object?>;
+      (manifest['files']! as List).add({
+        'name': '../outside.md',
+        'bytes': 1,
+        'sha256': 'x',
+      });
+      files['manifest.json'] = utf8.encode(jsonEncode(manifest));
+      expect(checkBackup(files), [contains('name that is not valid')]);
+    });
+
+    test('an article entry whose name is not the hash of its key is '
+        'refused', () {
+      final files = withArticles().asMap();
+      final manifest = jsonDecode(
+        utf8.decode(files['manifest.json']!),
+      ) as Map<String, Object?>;
+      final articles = manifest['articles']! as List;
+      (articles.first as Map)['normalizedUrl'] = 'https://example.com/9';
+      files['manifest.json'] = utf8.encode(jsonEncode(manifest));
+      expect(checkBackup(files), [contains('articles list that is not valid')]);
+    });
+  });
+
   group('the format', () {
     test('GH71-AC1: links.json has each stored record, key by key', () {
       final stored = records(3);
@@ -104,6 +219,8 @@ void main() {
             'sha256': sha256.convert(links.bytes).toString(),
           },
         ],
+        'articleCount': 0,
+        'articles': <Object?>[],
       });
     });
 

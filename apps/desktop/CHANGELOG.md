@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The backup keeps the article text of each link, in `articles/` (#41
+  step 3). If the app cannot read the article texts, the backup still
+  writes the links.
+
 ## [0.10.0] - 2026-12-15
 
 - The `atode_client` comment of `link.putAttributes` says that the server

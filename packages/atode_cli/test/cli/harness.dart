@@ -14,8 +14,17 @@ import 'package:atode_client/atode_client.dart'
         InvalidSaveRequest,
         LinkQuotaExceeded,
         ServerpodClientUnknownHttpException;
+import 'package:atode_backup/atode_backup.dart'
+    show
+        ArticleHash,
+        ArticleHashPage,
+        ArticlePutResult,
+        ArticleStore,
+        ArticleText,
+        ArticlesUnsupported;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
+import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 
 import '../sync/fake_server.dart';
@@ -102,6 +111,9 @@ final class _FakeApi implements AtodeApi {
     await _harness.gateStore(_store);
     _harness.backupReports.add(report);
   }
+
+  @override
+  late final ArticleStore articles = _FakeArticles(_harness, _store);
 
   @override
   Future<List<ArticleResult>> putArticles(
@@ -336,6 +348,12 @@ final class Harness {
   /// The article text that the fake server keeps, by key (GH-41 step 3).
   final articles = <String, String>{};
 
+  /// The source of each text in [articles] that a restore wrote.
+  final articleSources = <String, String>{};
+
+  /// The size of each batch read of articles for a backup.
+  final articleBatches = <int>[];
+
   /// Whether the fake server has no `article` endpoint, as server 0.14.0.
   var articlesMissing = false;
 
@@ -510,5 +528,70 @@ final class Harness {
   /// Signs in the default profile.
   Future<void> signIn() async {
     expect(await run(['login', '--token']), 0, reason: '$err');
+  }
+}
+
+/// The article store of the fake server: [Harness.articles] with the
+/// source of each text in [Harness.articleSources] (GH-41 step 3).
+final class _FakeArticles implements ArticleStore {
+  _FakeArticles(this._harness, this._store);
+
+  final Harness _harness;
+  final CredentialStore _store;
+
+  Future<void> _gate() async {
+    await _harness.gateStore(_store);
+    if (_harness.articlesMissing) throw const ArticlesUnsupported();
+  }
+
+  @override
+  Future<ArticleHashPage> articleHashes(String after, int limit) async {
+    await _gate();
+    final keys =
+        _harness.articles.keys.where((key) => key.compareTo(after) > 0).toList()
+          ..sort();
+    return ArticleHashPage([
+      for (final key in keys.take(limit))
+        ArticleHash(
+          key,
+          sha256.convert(utf8.encode(_harness.articles[key]!)).toString(),
+          utf8.encode(_harness.articles[key]!).length,
+        ),
+    ], hasMore: keys.length > limit);
+  }
+
+  @override
+  Future<List<ArticleText>> readArticles(List<String> normalizedUrls) async {
+    await _gate();
+    _harness.articleBatches.add(normalizedUrls.length);
+    return [
+      for (final key in normalizedUrls)
+        if (_harness.articles[key] case final text?)
+          ArticleText(key, _harness.articleSources[key] ?? 'goodlinks', text),
+    ];
+  }
+
+  @override
+  Future<List<ArticlePutResult>> putArticles(
+    List<ArticleText> articles, {
+    required bool onlyIfMissing,
+  }) async {
+    await _gate();
+    final states = _harness.server.states;
+    return [
+      for (final article in articles)
+        () {
+          final state = states[article.normalizedUrl];
+          if (state == null || state.isDeleted) {
+            return ArticlePutResult.notFound;
+          }
+          final old = _harness.articles[article.normalizedUrl];
+          if (old == article.markdown) return ArticlePutResult.unchanged;
+          if (old != null && onlyIfMissing) return ArticlePutResult.kept;
+          _harness.articles[article.normalizedUrl] = article.markdown;
+          _harness.articleSources[article.normalizedUrl] = article.source;
+          return ArticlePutResult.stored;
+        }(),
+    ];
   }
 }

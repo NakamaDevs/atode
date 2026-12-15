@@ -491,6 +491,7 @@ final class AtodeService {
         'The stored links are not a JSON object. Nothing was written.',
       );
     }
+    final articles = await backupArticles();
     await folder.create(recursive: true);
     final content = buildBackup(
       records: {
@@ -500,8 +501,35 @@ final class AtodeService {
       createdAt: _clock(),
       device: device,
       appVersion: appVersion,
+      articles: articles,
     );
     return BackupFolder(folder, keep: keep).write(content);
+  }
+
+  /// The articles for a backup (GH-41 Decision 15). It makes the mirror
+  /// `articles/` of the profile equal to the server, and gives its files.
+  ///
+  /// A profile that is not signed in, or has no folder, gives none. A
+  /// server with no article store gives none. When the server call fails
+  /// for another reason, it gives the files of the last update, so a
+  /// backup still has the articles that the device has.
+  Future<List<BackupArticle>> backupArticles() async {
+    final folder = this.folder;
+    if (folder == null) return const [];
+    final session = await _session();
+    if (session == null) return const [];
+    final mirror = ArticleMirror(Directory('${folder.path}/articles'));
+    final api = open(session.serverUrl, credentials);
+    try {
+      await mirror.update(api.articles);
+    } on ArticlesUnsupported {
+      return const [];
+    } on Object {
+      // The files of the last update stay.
+    } finally {
+      api.close();
+    }
+    return mirror.articles();
   }
 
   /// Reads the backup folder [backup] and the account, and plans the
@@ -510,12 +538,19 @@ final class AtodeService {
   /// Throws [NoBackupHere], [BackupDamaged], [NotSignedInException], or
   /// the error of the server call.
   Future<RestorePlan> planRestoreFrom(Directory backup) async {
-    final records = readBackupRecords(await readBackupFiles(backup));
+    final read = await readBackup(backup);
     final session = await _session();
     if (session == null) throw const NotSignedInException();
     final api = open(session.serverUrl, credentials);
     try {
-      return await readAccountAndPlan(api.backend, records, now: _clock());
+      return await readAccountAndPlan(
+        api.backend,
+        read.records,
+        now: _clock(),
+        articles: read.articles,
+        store: api.articles,
+        readText: read.readText,
+      );
     } finally {
       api.close();
     }
@@ -530,7 +565,7 @@ final class AtodeService {
     final api = open(session.serverUrl, credentials);
     final RestoreResult result;
     try {
-      result = await applyRestore(api.backend, plan);
+      result = await applyRestore(api.backend, plan, store: api.articles);
     } finally {
       api.close();
     }

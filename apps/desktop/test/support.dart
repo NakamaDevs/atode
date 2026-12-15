@@ -1,6 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:atode_backup/atode_backup.dart'
+    show
+        ArticleHashPage,
+        ArticlePutResult,
+        ArticleStore,
+        ArticleText,
+        ArticlesUnsupported;
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
@@ -211,6 +218,10 @@ final class FakeApi implements AtodeApi {
     List<ArticleWrite> writes,
   ) => throw UnsupportedError('The desktop app does not import articles.');
 
+  /// The fake server has no article store, as server 0.14.0.
+  @override
+  ArticleStore get articles => const _NoArticles();
+
   @override
   Future<void> reportBackup(BackupReportData report) async {
     if (server.offline) throw const SocketException('offline');
@@ -338,4 +349,23 @@ final class TestApp {
     vault.tokens['desktop'] = DeviceCredential(token: fakeToken).encode();
     await service.settings.setServerUrl(serverUrl);
   }
+}
+
+/// An article store that answers as a server before GH-41 step 3.
+final class _NoArticles implements ArticleStore {
+  const _NoArticles();
+
+  @override
+  Future<ArticleHashPage> articleHashes(String after, int limit) =>
+      throw const ArticlesUnsupported();
+
+  @override
+  Future<List<ArticleText>> readArticles(List<String> normalizedUrls) =>
+      throw const ArticlesUnsupported();
+
+  @override
+  Future<List<ArticlePutResult>> putArticles(
+    List<ArticleText> articles, {
+    required bool onlyIfMissing,
+  }) => throw const ArticlesUnsupported();
 }

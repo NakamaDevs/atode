@@ -65,12 +65,14 @@ void main() {
     Directory? place,
     Future<void> Function()? sync,
     Future<void> Function(BackupReportData report)? report,
+    Future<List<BackupArticle>> Function()? articles,
   }) => DesktopBackup(
     area: area,
     place: place ?? Directory('${icloud.path}/Atode Backups'),
     device: 'desktop-macos',
     sync: sync ?? () async => syncs++,
     report: report,
+    articles: articles,
     home: home.path,
     clock: () => now,
     startTimer: timers.start,
@@ -84,6 +86,39 @@ void main() {
         entry.uri.pathSegments.lastWhere((s) => s.isNotEmpty),
     ]..sort();
   }
+
+  group('GH-41 step 3: articles in the desktop backup', () {
+    test('GH41-AC43: the backup carries the articles', () async {
+      final result = await backup(
+        articles: () async => [
+          BackupArticle.text(
+            normalizedUrl: 'https://example.com/1',
+            source: 'goodlinks',
+            text: '# Synthetic article\n',
+          ),
+        ],
+      ).now();
+      final path = (result as BackupWritten).path;
+      expect(
+        File('$path/articles/${articleName('https://example.com/1')}.md')
+            .readAsStringSync(),
+        '# Synthetic article\n',
+      );
+      expect(await checkBackupFolder(Directory(path)), isEmpty);
+    });
+
+    test('a failed article update still writes the links', () async {
+      final result = await backup(
+        articles: () async => throw StateError('synthetic failure'),
+      ).now();
+      expect(result, isA<BackupWritten>());
+      final manifest = jsonDecode(
+        File('${(result as BackupWritten).path}/manifest.json')
+            .readAsStringSync(),
+      ) as Map;
+      expect(manifest['articleCount'], 0);
+    });
+  });
 
   group('GH71-AC7: the place', () {
     test('is Atode Backups in iCloud Drive', () {

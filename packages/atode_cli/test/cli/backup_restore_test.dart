@@ -88,6 +88,109 @@ void main() {
     });
   });
 
+  group('GH-41 step 3: articles in atode backup and atode restore', () {
+    const a = 'https://example.com/a';
+    const b = 'https://example.com/b';
+
+    Future<String> backUp() async {
+      final target = '${folder.path}/Atode Backups';
+      expect(await h.run(['backup', target]), 0, reason: '${h.err}');
+      final backups = BackupFolder(Directory(target)).backups('cli-default');
+      return '$target/${backups.first}';
+    }
+
+    setUp(() async {
+      await h.signIn();
+      h.server
+        ..put(LinkState.created(link('a')))
+        ..put(LinkState.created(link('b')))
+        ..put(LinkState.created(link('c')));
+      h.articles
+        ..[a] = '# Synthetic article a\n'
+        ..[b] = '# Synthetic article b with ü\n';
+    });
+
+    test('GH41-AC43: the backup carries the articles of the account', () async {
+      final path = await backUp();
+      final manifest =
+          jsonDecode(File('$path/manifest.json').readAsStringSync()) as Map;
+      expect(manifest['articleCount'], 2);
+      expect(
+        File('$path/articles/${articleName(b)}.md').readAsStringSync(),
+        '# Synthetic article b with ü\n',
+      );
+      expect(await checkBackupFolder(Directory(path)), isEmpty);
+    });
+
+    test('GH41-AC44: a second backup reads only the changed article', () async {
+      await backUp();
+      h.articleBatches.clear();
+      h.articles[a] = '# Synthetic article a, changed\n';
+      h.now = h.now.add(const Duration(hours: 1));
+      final path = await backUp();
+      expect(h.articleBatches, [1]);
+      expect(
+        File('$path/articles/${articleName(a)}.md').readAsStringSync(),
+        '# Synthetic article a, changed\n',
+      );
+    });
+
+    test('a server with no article store gives a backup with no '
+        'articles', () async {
+      h.articlesMissing = true;
+      final path = await backUp();
+      final manifest =
+          jsonDecode(File('$path/manifest.json').readAsStringSync()) as Map;
+      expect(manifest['articleCount'], 0);
+    });
+
+    test('GH41-AC46: the restore adds a missing article and keeps the '
+        'newer one', () async {
+      final path = await backUp();
+      h.articles
+        ..[a] = '# A newer text of a\n'
+        ..remove(b);
+      expect(
+        await h.run(['restore', path, '--json', '--yes']),
+        0,
+        reason: '${h.err}',
+      );
+      expect((h.json['plan']! as Map)['articles'], {
+        'add': 1,
+        'kept': 1,
+        'noLink': 0,
+      });
+      expect(h.json['articles'], {'stored': 1, 'kept': 0, 'notFound': 0});
+      expect(h.articles[b], '# Synthetic article b with ü\n');
+      expect(h.articles[a], '# A newer text of a\n');
+    });
+
+    test('the text plan has an articles row', () async {
+      final path = await backUp();
+      h.articles.remove(b);
+      expect(await h.run(['restore', path, '--dry-run']), 0);
+      expect(
+        '${h.out}',
+        contains(
+          'Articles: 1 to add, 1 kept (the account has a text), 0 with no '
+          'live link',
+        ),
+      );
+      expect(h.articles.containsKey(b), isFalse);
+    });
+
+    test('GH41-AC45: a changed byte in an article file stops the '
+        'restore', () async {
+      final path = await backUp();
+      final file = File('$path/articles/${articleName(a)}.md');
+      final bytes = file.readAsBytesSync();
+      bytes[0] ^= 1;
+      file.writeAsBytesSync(bytes);
+      expect(await h.run(['restore', path, '--yes']), ExitCodes.usage);
+      expect('${h.err}', contains('another SHA-256'));
+    });
+  });
+
   group('GH72-AC10: atode restore', () {
     late String backup;
     late int pushesBefore;
@@ -148,6 +251,7 @@ void main() {
         'deleted': 0,
         'notValid': 0,
         'tooLarge': 0,
+        'articles': {'add': 0, 'kept': 0, 'noLink': 0},
       });
       expect(h.json['written'], 2);
     });

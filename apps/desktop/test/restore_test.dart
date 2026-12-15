@@ -88,6 +88,7 @@ void main() {
         'deleted': 0,
         'notValid': 0,
         'tooLarge': 0,
+        'articles': {'add': 0, 'kept': 0, 'noLink': 0},
       });
       expect(app.controller.restore!.chosen, backup.path);
       expect(app.server.states.containsKey('https://example.com/b'), isFalse);
