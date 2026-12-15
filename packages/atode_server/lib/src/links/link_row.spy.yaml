@@ -41,3 +41,6 @@ indexes:
     unique: true
   link_account_change_seq_idx:
     fields: accountId, changeSeq
+  # The newest-first lists read this index backward (GH-77).
+  link_account_saved_at_idx:
+    fields: accountId, savedAt

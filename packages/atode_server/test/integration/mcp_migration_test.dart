@@ -58,12 +58,12 @@ void main() {
     await admin.close();
   });
 
-  test('GH51-AC26: the GH-51 migration is the newest, and it keeps the '
+  test('GH51-AC26: the GH-51 migration keeps the '
       'tables, the customAttributes column, its index, and the rows of the '
       'migrations before it', () async {
     final all = _migrations();
-    expect(all.last, _gh51);
-    for (final migration in all.sublist(0, all.length - 1)) {
+    expect(all, contains(_gh51));
+    for (final migration in all.sublist(0, all.indexOf(_gh51))) {
       await _run(db, migration);
     }
     const account = '00000000-0000-4000-8000-0000000051aa';

@@ -298,6 +298,11 @@ run = "scripts/smoke.sh"
 description = "Run the M5 E2E against https://atode.nakamadevs.com; writes build/evidence/e2e-deployed-output.txt (M7)"
 run = "scripts/e2e-deployed.sh"
 
+[tasks."load:links"]
+description = "Measure the server of this checkout with 150,000 synthetic links on a new local database, and fail when a number is over its limit; writes build/evidence/load-links-output.txt (#77)"
+depends = ["server:db:up"]
+run = "python scripts/load_links.py --check"
+
 [tasks."schema:deployed"]
 description = "Check that the production database is at the newest migration and keeps the parts of #41, #51, and #71; writes build/evidence/schema-deployed-output.txt (#51)"
 run = "scripts/schema-deployed.sh"

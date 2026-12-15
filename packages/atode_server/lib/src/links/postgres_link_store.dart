@@ -339,8 +339,18 @@ class PostgresLinkStore implements LinkStore {
         if (offset != 0) 'offset': offset,
       }),
     );
-    final order = [for (final row in ids) row.first! as int];
+    return _linksOf(session, [for (final row in ids) row.first! as int]);
+  }
+
+  /// The links with the ids of [order], in that order, each with its
+  /// `customAttributes`. [onRead] gets the number of rows that it read.
+  static Future<List<Link>> _linksOf(
+    Session session,
+    List<int> order, {
+    void Function(int rows)? onRead,
+  }) async {
     if (order.isEmpty) return List.unmodifiable(const <Link>[]);
+    onRead?.call(order.length);
     final rows = await session.db.unsafeQuery(
       'SELECT id, "customAttributes"::text FROM link '
       'WHERE id = ANY(@ids::bigint[])',
@@ -357,6 +367,124 @@ class PostgresLinkStore implements LinkStore {
     return List.unmodifiable([
       for (final id in order) StoredLink(byId[id]!, attributes[id]!).toLink(),
     ]);
+  }
+
+  /// A test sets it to count the full rows that a query reads (GH77-AC4).
+  void Function(int rows)? onRowsRead;
+
+  /// The rows of one page of [search]. The search reads only the id, the
+  /// title, and the two URLs of a row, so a page is small.
+  static const searchPageSize = 5000;
+
+  /// The first [limit] live links, in the order of [list], whose title or
+  /// URL holds each of [words] (GH77-AC1). [words] are in lower case, and
+  /// the comparison is that of Dart's `toLowerCase`, as the local MCP
+  /// server makes it. No word gives no link.
+  ///
+  /// The search reads the titles and URLs of the account in pages of
+  /// [pageSize] rows and stops at [limit] matches. It reads a full row,
+  /// with `customAttributes`, only of a link that it returns. So its
+  /// memory does not grow with the number of links of the account.
+  Future<List<Link>> search(
+    List<String> words, {
+    required bool includeArchived,
+    required int limit,
+    int pageSize = searchPageSize,
+  }) async {
+    if (pageSize < 1) {
+      throw ArgumentError.value(pageSize, 'pageSize', 'must be 1 or more');
+    }
+    if (words.isEmpty || limit < 1) return List.unmodifiable(const <Link>[]);
+    final found = <int>[];
+    String? lastSaved;
+    String? lastKey;
+    while (found.length < limit) {
+      // The page after (lastSaved, lastKey) in the order of the list. The
+      // first condition lets Postgres start at that time in an index.
+      final rows = await _session.db.unsafeQuery(
+        // The text of the time has another name than the column, so
+        // ORDER BY sorts the column and can use its index.
+        'SELECT id, title, url, "savedAt"::text AS saved, "normalizedUrl" '
+        'FROM link '
+        'WHERE "accountId" = @account AND "deletedAt" IS NULL '
+        '${includeArchived ? '' : 'AND "archivedAt" IS NULL '}'
+        '${lastSaved == null ? '' : 'AND "savedAt" <= @saved::timestamp '
+                  'AND ("savedAt" < @saved::timestamp '
+                  'OR "normalizedUrl" COLLATE "C" > @key) '}'
+        'ORDER BY link."savedAt" DESC, "normalizedUrl" COLLATE "C" ASC '
+        'LIMIT @page',
+        parameters: QueryParameters.named({
+          'account': accountId.uuid,
+          'page': pageSize,
+          'saved': ?lastSaved,
+          'key': ?lastKey,
+        }),
+      );
+      for (final row in rows) {
+        final text = '${row[1]}\n${row[2]}'.toLowerCase();
+        if (words.every(text.contains)) {
+          found.add(row[0]! as int);
+          if (found.length == limit) break;
+        }
+      }
+      if (rows.length < pageSize) break;
+      lastSaved = rows.last[3]! as String;
+      lastKey = rows.last[4]! as String;
+    }
+    return _linksOf(_session, found, onRead: onRowsRead);
+  }
+
+  /// The first [limit] live links, in the order of [list], that are
+  /// archived or not as [archived] says, and read or not as [read] says
+  /// (GH77-AC2). A null [read] takes both. The database does the filter
+  /// and the limit.
+  Future<List<Link>> listWhere({
+    required bool archived,
+    required bool? read,
+    required int limit,
+  }) async {
+    if (limit < 1) return List.unmodifiable(const <Link>[]);
+    final ids = await _session.db.unsafeQuery(
+      'SELECT id FROM link WHERE "accountId" = @account '
+      'AND "deletedAt" IS NULL '
+      'AND "archivedAt" IS ${archived ? 'NOT ' : ''}NULL '
+      '${read == null ? '' : 'AND "readAt" IS ${read ? 'NOT ' : ''}NULL '}'
+      'ORDER BY "savedAt" DESC, "normalizedUrl" COLLATE "C" ASC LIMIT @limit',
+      parameters: QueryParameters.named({
+        'account': accountId.uuid,
+        'limit': limit,
+      }),
+    );
+    return _linksOf(_session, [
+      for (final row in ids) row.first! as int,
+    ], onRead: onRowsRead);
+  }
+
+  /// The live links, archived ones too, whose SHA-256 of the normalized
+  /// URL starts with [prefix], in the order of [list] (GH77-AC3). That
+  /// hash is the ref of the `atode` command and of the MCP tools.
+  ///
+  /// Throws [ArgumentError] when [prefix] is not 1 to 64 lower-case
+  /// hexadecimal characters.
+  Future<List<Link>> findByDigestPrefix(String prefix) async {
+    if (!RegExp(r'^[0-9a-f]{1,64}$').hasMatch(prefix)) {
+      throw ArgumentError.value(prefix, 'prefix', 'is not a part of a hash');
+    }
+    final ids = await _session.db.unsafeQuery(
+      'SELECT id FROM link WHERE "accountId" = @account '
+      'AND "deletedAt" IS NULL '
+      "AND left(encode(sha256(convert_to(\"normalizedUrl\", 'UTF8')), "
+      "'hex'), @length) = @prefix "
+      'ORDER BY "savedAt" DESC, "normalizedUrl" COLLATE "C" ASC',
+      parameters: QueryParameters.named({
+        'account': accountId.uuid,
+        'length': prefix.length,
+        'prefix': prefix,
+      }),
+    );
+    return _linksOf(_session, [
+      for (final row in ids) row.first! as int,
+    ], onRead: onRowsRead);
   }
 
   /// Returns up to [limit] rows of the account that changed after position

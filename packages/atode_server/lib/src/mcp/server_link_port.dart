@@ -105,24 +105,25 @@ final class ServerLinkPort implements LinkPort {
         if (word.isNotEmpty) word,
     ];
     if (words.isEmpty) return const [];
-    final all = await _run(
-      (store) => store.list(includeArchived: includeArchived),
+    // The store reads the titles in pages and stops at the limit, so a
+    // call does not load every link of the account (GH77-AC1).
+    return _run(
+      (store) =>
+          store.search(words, includeArchived: includeArchived, limit: limit),
     );
-    return all
-        .where((link) {
-          final text = '${link.title}\n${link.url}'.toLowerCase();
-          return words.every(text.contains);
-        })
-        .take(limit)
-        .toList();
   }
 
   @override
   Future<List<Link>> list(LinkFilter filter, {required int limit}) async {
-    final all = await _run(
-      (store) => store.list(includeArchived: filter == LinkFilter.archived),
+    final (archived, read) = switch (filter) {
+      LinkFilter.saved => (false, null),
+      LinkFilter.unread => (false, false),
+      LinkFilter.read => (false, true),
+      LinkFilter.archived => (true, null),
+    };
+    return _run(
+      (store) => store.listWhere(archived: archived, read: read, limit: limit),
     );
-    return all.where(filter.matches).take(limit).toList();
   }
 
   @override
@@ -143,10 +144,7 @@ final class ServerLinkPort implements LinkPort {
     if (!RegExp(r'^[0-9a-f]{4,64}$').hasMatch(prefix)) {
       throw const PortNoSuchLinkException();
     }
-    final matches = [
-      for (final link in await store.list(includeArchived: true))
-        if (_digest(link).startsWith(prefix)) link,
-    ];
+    final matches = await store.findByDigestPrefix(prefix);
     if (matches.isEmpty) throw const PortNoSuchLinkException();
     if (matches.length > 1) throw PortLinkNotUniqueException(matches);
     return matches.single;

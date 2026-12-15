@@ -1,0 +1,143 @@
+# GH-77: Atode works with 150,000 links in one account
+
+Issue: [#77](https://github.com/NakamaDevs/atode/issues/77).
+Status: part 1 is built and tested on a local stack. Not deployed.
+Results: [2026-12-15 load test](../research/2026-12-15-load-150k-links.md).
+
+## Goal
+
+The GoodLinks import of #41 brings about 142,000 links with
+`customAttributes` into one account. Each part of Atode must work at
+150,000 links. This spec has the measured criteria. The work has parts,
+and each part adds its criteria here:
+
+1. The server, the database, and the first sync (this part).
+2. The web app.
+3. The desktop and mobile apps.
+4. The VM: disk, and the memory of the server container.
+
+## Part 1: what the baseline showed
+
+The load test gives one account 150,000 synthetic links, each with about
+1 KiB of `customAttributes`, and runs the server as a compiled bundle.
+
+- The sync paths are good as they are. The change feed reads its index.
+  The first full sync is 300 pages and 245 MB, takes 15 seconds of work,
+  and the server stays below 100 MiB. One page is about 0.8 MB.
+- The token limit of M9 (300 requests in 60 seconds) stops the first sync
+  one time, for about 38 seconds. A client waits and goes on. This spec
+  does not change the limit.
+- `save` and `putAttributes` of 100 links take about 0.2 seconds each, so
+  the import of #41 has no blocker on the server.
+- **Defect 1.** The remote MCP tools `search_links`, `list_links`, and
+  `get_link` by ref loaded every link of the account, with its
+  `customAttributes`, for each call. A call took 5 to 7 seconds, and the
+  server grew from 41 MiB to 722 MiB.
+- **Defect 2.** The newest-first lists (`account.recentLinks`,
+  `account.archivedLinks`) had no index. Each call read and sorted every
+  link of the account.
+
+## Decisions
+
+1. **Search reads light pages.** `search_links` reads only the id, the
+   title, and the two URLs, in pages of 5,000 rows in list order, and
+   stops at the limit. It reads a full row only of a link that it returns.
+   The comparison stays in Dart (`toLowerCase` and `contains`), so the
+   remote tool gives exactly what the local tool gives, for every
+   language, whatever the collation of the database.
+2. **The database filters a list.** `list_links` sends its state filter
+   and its limit to the database.
+3. **The database finds a ref.** A ref is the start of the SHA-256 of the
+   normalized URL. Postgres computes that hash for the rows of the
+   account. This reads the keys of the account, not the full rows. An
+   index on the hash is not necessary at this size.
+4. **One new index: `link_account_saved_at_idx` on `(accountId,
+   savedAt)`.** Postgres reads it backward for the newest-first order and
+   sorts only links with the same saved time. It is a normal index of the
+   model. The migration only creates the index: about 60 ms and 6 MB for
+   150,000 links, with writes to `link` stopped for that time.
+5. **Not changed, on purpose.**
+   - The count of live links for the link limit reads the rows of the
+     account (21 ms). It runs one time for each `save` that adds links.
+   - `account.archivedLinks` with a large offset reads and sorts the
+     archived links (53 ms at offset 50,000). A cursor is work for the web
+     app part.
+   - `get_link` by ref takes 75 ms.
+6. **A repeatable load test.** `mise run load:links` runs
+   `scripts/load_links.py --check`. It is not part of `verify`, because
+   it takes more than one minute. It uses only a new local database and a
+   local server, with a new random token.
+
+## Acceptance criteria
+
+```gherkin
+Scenario: GH77-AC1 Search gives the same links as a filter of the full list
+  Given an account with links in each state, links with one saved time, deleted links, and titles with non-ASCII letters
+  When search runs for a query, a limit, and a page size
+  Then the result is the first matches of the full list, in list order
+  And a query with no word gives no link
+  And a link in the result has its customAttributes
+```
+
+```gherkin
+Scenario: GH77-AC2 A filtered list comes from the database
+  Given an account with unread, read, and archived links
+  When the list runs for saved, unread, read, or archived links with a limit
+  Then the result is the first links of that state, newest first
+```
+
+```gherkin
+Scenario: GH77-AC3 A ref finds its links
+  Given an account with live, archived, and deleted links
+  When a lookup runs for the start of the SHA-256 of a normalized URL
+  Then it gives each live or archived link whose hash starts with that text
+  And it gives no deleted link and no link of another account
+  And text that is not lower-case hexadecimal is refused
+```
+
+```gherkin
+Scenario: GH77-AC4 A query reads a full row only of a link that it returns
+  Given an account with more links than the limit of a call
+  When search, the filtered list, and the ref lookup run
+  Then each one reads no more full rows than it returns
+```
+
+```gherkin
+Scenario: GH77-AC5 The newest-first lists have an index
+  Given a database with every migration
+  When a test reads the indexes of the link table
+  Then the index link_account_saved_at_idx is on accountId and savedAt
+  And the definition of the newest migration keeps the customAttributes column and its GIN index
+```
+
+```gherkin
+Scenario: GH77-AC6 The load test is local and repeatable
+  Given the local Postgres container
+  When mise run load:links runs
+  Then it makes a new database, starts the server of the checkout on a loopback port with a new token, and seeds 150,000 synthetic links
+  And it measures the database size, the query plans, the first full sync, single calls, and the remote MCP tools
+  And it drops only a database that it made
+  And verify does not run it
+```
+
+```gherkin
+Scenario: GH77-AC7 The load test fails when a path reads every link again
+  Given the results of a run
+  When a query that has an index reads the whole link table
+  Then the check fails and names the query
+  And the check fails when a page, a call, or the memory of the server is over its limit
+```
+
+Proof: `test/integration/link_queries_test.dart` (GH77-AC1 to AC5),
+`scripts/test_migration_hand_lines.py` (GH77-AC5),
+`scripts/test_load_links.py` (GH77-AC6 and AC7), and the run of
+`mise run load:links` in the results note.
+
+## Limits of the load test
+
+- The data is synthetic. Each link has about 1 KiB of `customAttributes`.
+  Real GoodLinks data has a few large links, up to 64 KiB.
+- The server and Postgres run on a Mac, not on the VM (2 CPUs, 4 GB).
+  Times on the VM are longer.
+- One client runs at a time. The test does not measure two first syncs
+  together.

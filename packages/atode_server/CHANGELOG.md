@@ -12,6 +12,22 @@ under the new version. See `docs/releasing.md`.
 
 - The remote MCP server reports the version of `atode_mcp`, now 0.4.0
   (#69). Its tools do not change, and no tool deletes a link.
+
+### Fixed
+
+- The remote MCP tools `search_links`, `list_links`, and `get_link` by ref
+  no longer load every link of the account for each call (#77). With
+  150,000 links, a search took about 5 seconds and the server grew to
+  722 MiB. It now takes at most 0.3 seconds, and the server stays at
+  70 MiB.
+
+### Added
+
+- The index `link_account_saved_at_idx` on `link (accountId, savedAt)`,
+  in the migration `20261215022900183-link-saved-at-index` (#77). The
+  newest-first lists of the web app and of the MCP tools read it and no
+  longer sort every link of the account.
+
 ## [0.13.0] - 2026-12-15
 
 - A device reports each backup with `backup.report`, and the web session
