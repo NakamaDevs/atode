@@ -8,6 +8,12 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- The Store copy in `store/` describes 0.13.0 (#84): the server holds the
+  list and the search, a save waits in the browser only until it reaches
+  the server, and the popup keeps a copy of at most 50 links after the
+  sign-in. A test refuses copy that says links stay in the browser or
+  that the extension works with no account.
+
 ## [0.13.0] - 2026-12-15
 
 - The release now builds with `mise run extension:release`. It attaches the

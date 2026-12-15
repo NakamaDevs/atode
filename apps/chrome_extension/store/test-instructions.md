@@ -9,10 +9,11 @@ only. Do not add them to this repository, to an issue, or to a log.
 
 ## Text for the reviewer
 
-Atode saves the page you are on to a reading list. It works without an
-account. Sync with an Atode account is optional.
+Atode saves the page you are on to a reading list on an Atode server.
+The list and the search come from the server after you sign in. Before
+the sign-in, a save waits in the browser.
 
-### Save a page with no account
+### Save a page before the sign-in
 
 1. Open any web page, for example https://example.com/.
 2. Click the Atode button in the toolbar. The popup shows the page in the
@@ -20,9 +21,10 @@ account. Sync with an Atode account is optional.
 3. Click the button again on the same page. Atode does not add a second
    copy.
 4. Right-click a link on a page and choose "Save to Atode". The popup
-   shows that link.
-5. In the popup, choose "Open" on a link. A link that waits has no other
-   button: "Mark read" and "Archive" show after sign-in.
+   shows that link as a save that waits.
+5. In the popup, choose "Open" on a link. A save that waits shows "Waits
+   for the server" and no other button. "Mark read" and "Archive" show
+   after the sign-in.
 
 No data leaves the browser in these steps.
 
@@ -40,9 +42,13 @@ hold a one-time invite link for a test account.
    with the passkey of step 1.
 5. The window closes. The options page shows "Signed in as" with the
    account name and the device name.
-6. Save a page. Open https://atode.nakamadevs.com/ and sign in with the
+6. Open the popup. The saves of the first steps are now in the list from
+   the server. Type a word of a title in the search field and press
+   Enter.
+7. Save a page. Open https://atode.nakamadevs.com/ and sign in with the
    passkey. The page is in the list.
-7. On the options page, choose "Sign out". The sync stops.
+8. On the options page, choose "Sign out". The extension forgets its
+   sign-in. A save after the sign-out waits in the browser again.
 
 ## Owner steps (not for the reviewer)
 
@@ -52,7 +58,7 @@ hold a one-time invite link for a test account.
     The link works one time, for 7 days (`docs/passkeys.md`). A review
     that starts later finds a dead link.
   - **Option B**: give no account. The note then says that sync needs an
-    invite, and the reviewer tests the local save only. The review can
+    invite, and the reviewer tests only the saves that wait. The review can
     still ask for an account.
 - Never give the reviewer the owner's API token or the owner's account.
 - After the review, revoke the test account devices in the admin site.
@@ -60,5 +66,5 @@ hold a one-time invite link for a test account.
 ## Open items
 
 - The owner chooses option A or option B.
-- What "Sign out" does to the local links is checked in GH84-AC11. This
-  note does not claim it.
+- GH84-AC11 proves that a sign-out removes the device tokens and keeps
+  the saves that wait (`e2e/scenarios/gh84_store_zip_test.dart`).

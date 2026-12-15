@@ -285,6 +285,31 @@ class ListingTest(unittest.TestCase):
         practices = (self.STORE / "privacy-practices.md").read_text()
         self.assertIn(es.load_reasons()["single_purpose"], " ".join(practices.split()))
 
+    # Since 0.13.0 the server holds the list and the search (#81, #77). Only
+    # the saves that wait for the network stay in the browser.
+    STALE_PHRASES = (
+        "works with no account",
+        "works without an account",
+        "no account needed",
+        "links stay in this browser",
+        "links stay in the browser",
+        "your links stay",
+        "the local links",
+        "local copy of your links",
+        "offline library",
+        "link library in the browser",
+    )
+
+    def test_GH84_AC5_no_store_copy_says_that_links_stay_in_the_browser(self) -> None:
+        manifest = json.loads((eb.APP / "web" / "manifest.json").read_text())
+        texts = {path.name: path.read_text() for path in sorted(self.STORE.glob("*.md"))}
+        texts["manifest description"] = manifest["description"]
+        for name, text in texts.items():
+            flat = " ".join(text.lower().split())
+            for phrase in self.STALE_PHRASES:
+                with self.subTest(file=name, phrase=phrase):
+                    self.assertNotIn(phrase, flat)
+
     def test_GH84_AC9_the_store_files_name_only_real_ui_labels(self) -> None:
         for path in sorted(self.STORE.glob("*")):
             with self.subTest(path=path.name):

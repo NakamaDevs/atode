@@ -46,6 +46,22 @@ Atode reads from the browser only the address and title of the tab that
 the person saves, or the address of the link that the person
 right-clicks. It does not read page content, history, or other tabs.
 
+## Data kept in the browser
+
+All in `chrome.storage`, on this device only:
+
+| Data | When | Removed | Source |
+|---|---|---|---|
+| The saves that wait for the server: address, title, and save time | a save with no connection, or before the sign-in | when the server has them | `lib/src/link_service.dart` (`Outbox`, `atode.outbox.v1`) |
+| A copy of the last first page of the popup, at most 50 links | after the sign-in, each time the popup reads that page from the server | at sign-out | `lib/src/link_service.dart` (`RecentCache`, `atode.recent.v1`) |
+| The server URL, the account name, and the device label | at sign-in | at sign-out | `lib/src/sign_in_commands.dart` (`accountKey`) |
+| A random installation ID | at the first sign-in | with the extension | `lib/src/sign_in_commands.dart` (`installationKey`) |
+| The refresh token (`chrome.storage.local`) and the access token (`chrome.storage.session`) | at sign-in | at sign-out | `packages/atode_local/lib/src/settings_credential_store.dart` |
+
+The list of links and the search are on the server. The browser keeps
+no other links. GH84-AC11 proves that a sign-out removes the tokens and
+keeps the saves that wait.
+
 ## Data-use boxes
 
 | Store box | Answer | Why |

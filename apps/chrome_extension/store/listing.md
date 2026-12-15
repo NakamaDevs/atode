@@ -29,12 +29,18 @@ or right-click a page or a link and choose "Save to Atode".
   your history.
 - Atode does not save the same page twice. It ignores tracking parameters
   in the address when it compares pages.
-- The popup shows your saved links. You can open a link, mark it read or
-  unread, and archive it.
-- Atode works with no account. Your links stay in this browser.
-- Sync is optional. In the popup, choose "Set up sync". On the options
-  page, choose "Sign in". Then Atode syncs your links with your Atode account, and you can
-  read them in the Atode web app and on your other devices.
+- Sign in to your Atode account to see your links. The popup lists them
+  from the server, 50 at a time, with a "More" button. The search field
+  searches the titles and addresses on the server. You can open a link,
+  mark it read or unread, and archive it. These changes need a
+  connection.
+- A save never gets lost. With no connection, or before you sign in, the
+  save waits in the browser. The popup shows it as "Waits for the
+  server". Atode sends it after you sign in, or when the connection
+  comes back.
+- To sign in, choose "Set up sync" in the popup, then "Sign in" on the
+  options page. Your links are then also in the Atode web app and on
+  your other devices.
 - An Atode account needs an invite from the owner of the server. You sign
   in with a passkey or with GitHub.
 - You can use the default server, https://atode.nakamadevs.com/, or set
@@ -49,9 +55,10 @@ Atode is open source: https://github.com/NakamaDevs/atode
 | Toolbar button and menu item save | `apps/chrome_extension/web/background.dart`, `lib/src/chrome_api.dart` (`contexts: page, link`) |
 | Address, title, and save time only | `lib/src/tab_saver.dart`, `packages/atode_client/lib/src/link_mapping.dart`; no `scripting` permission, no content script |
 | No duplicate save, tracking parameters ignored | `packages/atode_core/lib/src/normalize_url.dart` |
-| Popup: open, read, unread, archive | `lib/src/popup_view.dart` |
-| No account needed | `lib/src/link_service.dart` keeps the save in `chrome.storage.local`; it sends it only after sign-in |
-| Optional sign-in and sync | `lib/src/popup_view.dart` ("Set up sync"), `lib/src/options_view.dart` ("Sign in"), `lib/src/sign_in_commands.dart`, `lib/src/link_service.dart` |
+| Popup lists from the server, 50 at a time, "More", search | `lib/src/popup_view.dart`, `lib/src/popup_controller.dart`, `lib/src/link_service.dart` (`pageSize`) |
+| Open, read, unread, archive; changes need a connection | `lib/src/popup_view.dart` |
+| A save waits with no connection or before sign-in | `lib/src/link_service.dart` (`Outbox`), `lib/src/popup_view.dart` ("Waits for the server") |
+| Sign-in path | `lib/src/popup_view.dart` ("Set up sync"), `lib/src/options_view.dart` ("Sign in"), `lib/src/sign_in_commands.dart` |
 | Invite, passkey, GitHub | `docs/passkeys.md`, `docs/client-sign-in.md` |
 | Server of your choice | `lib/src/options_controller.dart` (`defaultServerUrl`) |
 
@@ -59,4 +66,8 @@ Atode is open source: https://github.com/NakamaDevs/atode
 
 - The owner confirms the category.
 - The privacy policy URL works only after GH84-AC8 is deployed.
-- Store images come from GH84-AC6.
+- Store images come from GH84-AC6 (blocked by #87).
+- Each claim was checked against the released 0.13.0 Store ZIP
+  (`chrome-extension-v0.13.0`, SHA-256
+  `2e27744ca6d62ff80e301b6b7ed32dd01b11c8469c98238aca02ba94869a4358`) and
+  its source.
