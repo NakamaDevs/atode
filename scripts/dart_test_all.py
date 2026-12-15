@@ -27,6 +27,7 @@ and on any platform that mise supports.
 
 from __future__ import annotations
 
+import io
 import os
 import re
 import secrets
@@ -264,8 +265,28 @@ def run_member(
     except BaseException:
         _signals.starting = False
         raise
+    with _live_lock:
+        _live.add(process)
     last_output = [time.monotonic()]
     copier = threading.Thread(target=_copy_output, args=(process, sink, last_output), daemon=True)
+    try:
+        return _watch(member, command, process, limit, stall, copier, last_output, record_dir)
+    finally:
+        with _live_lock:
+            _live.discard(process)
+
+
+def _watch(
+    member: str,
+    command: list[str],
+    process: subprocess.Popen[bytes],
+    limit: int,
+    stall: int | None,
+    copier: threading.Thread,
+    last_output: list[float],
+    record_dir: Path | None,
+) -> bool:
+    """Wait for `process` within the time and stall limits (see run_member)."""
     try:
         _signals.starting = False
         if _signals.pending is not None:
@@ -360,6 +381,18 @@ def record_processes(member: str, group: int, reason: str, directory: Path) -> P
         return None
 
 
+_live: set[subprocess.Popen[bytes]] = set()
+_live_lock = threading.Lock()
+
+
+def stop_live_groups() -> None:
+    """Stop the process group of every test run that has not ended."""
+    with _live_lock:
+        running = list(_live)
+    for process in running:
+        stop_group(process, signal.SIGKILL)
+
+
 def stop_group(process: subprocess.Popen[bytes], sig: signal.Signals) -> None:
     """Send `sig` to the process group of `process`, if it still has members.
 
@@ -421,31 +454,66 @@ def main() -> int:
     limit = time_limit(os.environ)
     stall = stall_limit(os.environ)
     failed: list[str] = []
-    for member in members:
+    printing = threading.Lock()
+
+    def run_one(member: str) -> None:
+        """Run one member, then print its output whole (GH91-AC8)."""
         directory = ROOT / member
         if not (directory / "test").is_dir():
-            if Path(member).parts[0] == "packages":
-                print(f"{member}: a shared package needs a test/ directory.", file=sys.stderr)
-                failed.append(member)
-            else:
-                print(f"{member}: no test/ directory, skipped.")
-            continue
+            with printing:
+                if Path(member).parts[0] == "packages":
+                    print(f"{member}: a shared package needs a test/ directory.", file=sys.stderr)
+                    failed.append(member)
+                else:
+                    print(f"{member}: no test/ directory, skipped.")
+            return
         command = test_command(member)
+        buffer = io.BytesIO()
+        start = time.monotonic()
         if member == SERVER_PACKAGE:
             with run_database(docker_postgres) as database:
-                print(f"{member}: {' '.join(command)} (limit {limit} seconds, database {database})", flush=True)
+                header = f"{member}: {' '.join(command)} (limit {limit} seconds, database {database})"
                 environment = {**os.environ, DATABASE_VARIABLE: database}
-                passed = run_member(member, command, directory, limit, environment=environment, stall=stall)
+                passed = run_member(
+                    member, command, directory, limit, environment=environment, stall=stall, output=buffer
+                )
         else:
-            print(f"{member}: {' '.join(command)} (limit {limit} seconds)", flush=True)
-            passed = run_member(member, command, directory, limit, environment=None, stall=stall)
-        if not passed:
-            failed.append(member)
+            header = f"{member}: {' '.join(command)} (limit {limit} seconds)"
+            passed = run_member(member, command, directory, limit, environment=None, stall=stall, output=buffer)
+        with printing:
+            print(header, flush=True)
+            sys.stdout.flush()
+            raw = getattr(sys.stdout, "buffer", None)
+            if raw is not None:
+                raw.write(buffer.getvalue())
+                raw.flush()
+            else:
+                sys.stdout.write(buffer.getvalue().decode("utf-8", "replace"))
+            print(f"{member}: {'passed' if passed else 'failed'} in {time.monotonic() - start:.0f} s", flush=True)
+            if not passed:
+                failed.append(member)
+
+    # GH91-AC8: the server tests (the longest member) run in their own lane,
+    # beside the other members, which run one after another in order.
+    lane = None
+    if SERVER_PACKAGE in members:
+        lane = threading.Thread(target=run_one, args=(SERVER_PACKAGE,), daemon=True)
+        lane.start()
+    try:
+        for member in members:
+            if member != SERVER_PACKAGE:
+                run_one(member)
+        if lane is not None:
+            while lane.is_alive():
+                lane.join(timeout=0.2)
+    except BaseException:
+        # A signal reaches this thread only: stop the tests of both lanes.
+        stop_live_groups()
+        raise
     if failed:
-        print(f"Dart tests failed in: {', '.join(failed)}", file=sys.stderr)
+        print(f"Dart tests failed in: {', '.join(m for m in members if m in failed)}", file=sys.stderr)
         return 1
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

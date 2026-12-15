@@ -411,7 +411,7 @@ class VerifyTest(unittest.TestCase):
             for command in commands(name, set()):
                 with self.subTest(task=name, command=command):
                     self.assertNotRegex(command, r"aspire|dev_stack|\bnode\b|\bnpm\b|mise run dev")
-        for script in ("e2e.sh", "test-scripts.sh", "lint-shell.sh", "server-db-up.sh"):
+        for script in ("e2e.sh", "script_tests.py", "lint-shell.sh", "server-db-up.sh"):
             text = (ROOT / "scripts" / script).read_text(encoding="utf-8")
             with self.subTest(script=script):
                 self.assertNotRegex(text, r"\baspire\b|dev_stack|\bnpm\b")
