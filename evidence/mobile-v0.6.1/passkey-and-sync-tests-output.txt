@@ -1,0 +1,29 @@
+00:00 +0: loading apps/mobile/test/passkey_sign_in_test.dart
+00:00 +0: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC12 a passkey sign-in posts the assertion with the app members, and keeps the session in the secure store
+00:00 +1: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +2: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +3: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +4: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +5: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +6: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +7: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +8: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +9: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +10: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +11: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +12: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen signs in with the production server by default
+00:01 +13: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a URL that is not http or https
+00:01 +14: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen has no passkey button on Android yet
+00:01 +15: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a token that is too short
+00:01 +16: apps/mobile/test/sync_test.dart: GH20-AC2 refuses plain http to a host that is not this phone
+00:01 +17: apps/mobile/test/sync_test.dart: the sync line names the app, not the extension
+00:01 +18: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Connected.
+00:01 +19: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
+00:01 +20: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Could not reach the server.
+00:01 +21: apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:01 +22: apps/mobile/test/sync_test.dart: GH20-AC5 a refused token shows a sync error with no secrets
+00:01 +23: apps/mobile/test/sync_test.dart: GH20-AC6 Disconnect clears the secrets and keeps the links
+00:02 +24: apps/mobile/test/sync_test.dart: GH22-AC19 the first line says that sync is off
+00:02 +25: apps/mobile/test/sync_test.dart: GH22-AC19 the first line names the host of a saved token
+00:02 +26: All tests passed!
+EXIT=0

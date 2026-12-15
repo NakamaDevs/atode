@@ -1,0 +1,8 @@
+flutter test test/sync_test.dart test/passkey_sign_in_test.dart, before the code change (spec and tests only):
+apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen signs in with the production server by default [E]
+apps/mobile/test/passkey_sign_in_test.dart: GH22-AC13 a sheet or a server that does not sign in stores nothing cancel [E]
+apps/mobile/test/passkey_sign_in_test.dart: GH22-AC13 a sheet or a server that does not sign in stores nothing no passkey on the phone [E]
+apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store [E]
+apps/mobile/test/sync_test.dart: GH22-AC19 the first line names the host of a saved token [E]
+apps/mobile/test/sync_test.dart: GH22-AC19 the first line says that sync is off [E]
+00:02 +20 -6: Some tests failed.
