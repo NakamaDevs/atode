@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-15
+
 - The backup can go to a folder that you choose (#71): "Choose folder…" in
   the Backup section. Choose a folder that Google Drive for desktop or
   iCloud Drive syncs, and that app uploads the backups. "Use iCloud
