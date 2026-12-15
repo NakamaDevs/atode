@@ -84,10 +84,10 @@ backup (#71) carry the field unchanged.
 | Step | What | Release |
 |---|---|---|
 | 1 | `customAttributes` column, index, wire field, merge rule, `link.putAttributes`, client support | `server-v`, then the clients |
-| 2 | Source-neutral import with the GoodLinks source: all link fields and highlights in `customAttributes`; article text in its own table | `cli-v`, and a second `server-v` for the article table |
+| 2 | Source-neutral import with the GoodLinks source: all link fields and highlights in `customAttributes` | `cli-v` |
+| 3 | Article text in its own table, read on demand, in the import, the backup, and the restore (see "Step 3: article text") | `server-v` with a second migration, then `cli-v` and `desktop-v` |
 
-Step 2 needs a second migration (the article table). Decision 6 explains
-why article text does not go into `customAttributes`.
+Decision 6 explains why article text does not go into `customAttributes`.
 
 ## Decisions
 
@@ -458,9 +458,295 @@ Scenario: GH41-AC25 The real run gives counts only
   And no title, URL, or text goes into the repository or an issue
 ```
 
-Article text (Markdown from `link content --auto-download false`) is a
-later change, with its own table and a second migration. It is ordered
-with the coordinator after step 1 is live.
+Article text (Markdown from `link content --auto-download false`) is
+step 3, with its own table and a second migration.
+
+## Step 3: article text
+
+The desktop reader (#73 step 3) shows the article text of a link.
+GoodLinks keeps a cached copy of many articles, and its CLI gives it as
+Markdown. Step 3 stores that text on the server, reads one article on
+demand, and carries the text in the backup (#71) and the restore (#72).
+
+### Measured (2026-12-15, read-only, counts only)
+
+`goodlinks link content <id> --format markdown --auto-download false`,
+on 120 links (60 of the oldest 1,000 and 60 of the newest 1,000):
+
+| Fact | Value |
+|---|---|
+| Links with cached text | 70 of 120 (58 %); 278 of the newest 300 (93 %) |
+| A link with no cached text | exit code 1, `Error: Not Found` (the same as an unknown ID) |
+| A temporary failure | exit code 1, `Error: Unable to reach the GoodLinks API…` (1 call of 420) |
+| Time of one call | median 0.072 s, 90th percentile 0.187 s, largest 1.6 s |
+| Size of the text | median 3,854 B, mean 12,344 B, 90th percentile 15,865 B, largest 396,765 B |
+
+For 142,025 links that gives about 80,000 articles and about 1 GB of
+Markdown, and about 3 to 4 hours of `link content` calls in one import.
+
+### Decisions
+
+9. **One table, one row for each link.** The table `article` has the
+   columns `linkId` (a relation to `link`, unique, `onDelete=Cascade`),
+   `markdown`, `source`, `sha256` (of the UTF-8 Markdown, 64 lowercase
+   hex digits), `bytes`, and `updatedAt`. The account comes from the
+   link, so the account merge of the bootstrap (M8) moves the articles
+   with their links, with no change. The table is in the Serverpod
+   model, so its migration needs no hand-made line. The migration must
+   still copy the two `customAttributes` lines of Decision 5 into its
+   `definition.sql` (see Risks).
+10. **Not in the sync feed.** An article write changes no `link` row: no
+    `changeSeq`, no clock. `LinkData` has no article field. So the sync
+    pages, the local copy of each client, and the Chrome extension do
+    not grow.
+11. **The endpoint `article`.** Each call needs an API token, and sees
+    only the links of the token's account.
+    - `read(normalizedUrl)` gives `ArticleData {normalizedUrl, markdown,
+      source, sha256, bytes, updatedAt}`, or null when the account has no
+      live link with that key or the link has no article.
+    - `readMany(normalizedUrls)`, at most 50 keys, gives the articles
+      that exist, in request order.
+    - `digests(after, limit)`, `limit` at most 1,000, gives
+      `{normalizedUrl, sha256, bytes}` of the live links with an article,
+      sorted by `normalizedUrl`, after the key `after` (empty for the
+      start), and `hasMore`. The backup uses it to find what changed.
+    - `put(updates)` takes at most 50 `ArticleUpdate {normalizedUrl,
+      markdown, source}` and at most 1 MiB of Markdown in all. It gives
+      one result for each, in request order: `stored`, `unchanged` (the
+      same `sha256` is stored), or `notFound` (no live link). The server
+      computes `sha256`, `bytes`, and `updatedAt`. `source` follows the
+      namespace rule of Decision 2.
+    - `put` with `onlyIfMissing: true` (the restore) gives `kept`, and
+      changes nothing, when the link already has an article.
+12. **Limits.** One article is at most 1 MiB (1,048,576 bytes) of UTF-8.
+    The text must be valid UTF-8 and have no NUL. A `put` that breaks a
+    limit throws `InvalidArticleRequest` and stores nothing. The import
+    skips a larger article and counts it. The server `maxRequestSize`
+    goes from 512 KiB to 2 MiB, so a batch of 1 MiB fits with its JSON
+    escapes.
+13. **A deleted link loses its article.** When a link becomes a
+    tombstone, by `delete`, by a sync merge, or by the archive cleanup,
+    the same transaction deletes its article row. A link that comes back
+    later has no article until the next import. The text is data of the
+    user, so a delete removes it.
+14. **The import.** For each link of a page, after the page is saved,
+    the import runs `goodlinks link content <id> --format markdown
+    --auto-download false`. `--auto-download false` is required: then
+    GoodLinks only reads its cache, and it never downloads. Exit code 1
+    with `Error: Not Found` means "no cached text". Every other failure
+    is retried like a search (GH39-AC9). The texts go to `article.put` in
+    batches of Decision 11, with `source` `goodlinks`. The page
+    checkpoint moves only after the articles of the page are sent, so a
+    stop repeats that page and `put` gives `unchanged`. `--no-articles`
+    turns the step off. A dry run reads the texts too and counts them.
+    The counts are `articles {stored, unchanged, none, tooLarge,
+    notFound, bytes}`.
+15. **The backup.** A backup gets the articles from the server, so a
+    device that is not signed in writes no articles. A device keeps a
+    mirror of the articles, `articles/` in its profile folder, one file
+    for each article, named by the SHA-256 of the normalized URL. Before
+    a backup it reads `digests`, gets only the changed articles with
+    `readMany`, and deletes the files of the keys that are gone. The
+    backup copies the mirror to `articles/<name>.md`. The manifest lists
+    each file with its `bytes` and `sha256` (GH71-AC2), and has
+    `articleCount` and `articles`: `{normalizedUrl, source, name}` for
+    each. `formatVersion` stays 1: an older reader checks the files and
+    reads only `links.json`.
+16. **The restore.** It reads the articles of the manifest. It sends
+    each article of a link that is live after the restore, with
+    `onlyIfMissing: true`, so a restore never replaces newer text. The
+    plan counts `articles {add, kept, noLink}`.
+17. **Releases.** Step 3a: the server (table, endpoint, delete rule,
+    request size), one migration in the deploy order. Step 3b:
+    `atode_client` and the CLI import. Step 3c: `atode_backup`, the CLI
+    backup and restore, and the desktop backup. The reader (#73 step 3)
+    uses `article.read` after step 3a is live.
+
+## Acceptance criteria: step 3 (article text)
+
+### Server
+
+```gherkin
+Scenario: GH41-AC26 The migration makes the article table
+  Given a new database
+  When all migrations run
+  Then the table article has linkId, markdown, source, sha256, bytes, and updatedAt
+  And linkId is unique and refers to link with ON DELETE CASCADE
+  And the column customAttributes and its index still exist
+```
+
+```gherkin
+Scenario: GH41-AC27 put stores an article and gives its digest
+  Given a live link of the account
+  When the client puts Markdown with source "goodlinks" for its key
+  Then the result is stored
+  And read gives the same Markdown, the source, its SHA-256, and its size in bytes
+```
+
+```gherkin
+Scenario: GH41-AC28 The same text again is unchanged
+  Given a link with a stored article
+  When the client puts the same Markdown again
+  Then the result is unchanged
+  And updatedAt does not change
+```
+
+```gherkin
+Scenario: GH41-AC29 An article write is not in the sync feed
+  Given a client that read the change feed to its end
+  When an article is put for one of its links
+  Then the change feed has no new change
+  And the link has the same changeSeq and clocks
+```
+
+```gherkin
+Scenario: GH41-AC30 A missing or deleted link gives notFound
+  Given an account with a tombstone and no link for a second key
+  When the client puts an article for each key
+  Then both results are notFound
+  And no article row exists for them
+```
+
+```gherkin
+Scenario: GH41-AC31 Each account sees only its own articles
+  Given two accounts that have a link with the same normalized URL
+  When the first account puts an article
+  Then read for the second account gives null
+  And the digests of the second account are empty
+```
+
+```gherkin
+Scenario: GH41-AC32 put refuses a request over a limit
+  Given a put with 51 articles, or with 1 MiB and 1 byte of Markdown in one article or in all, or with a NUL, or with a source that is not a namespace name
+  When the client sends it
+  Then the server throws InvalidArticleRequest
+  And it stores nothing of the batch
+```
+
+```gherkin
+Scenario: GH41-AC33 A deleted link loses its article
+  Given three links with articles
+  When one is deleted, one becomes a tombstone through a sync merge, and one is removed by the archive cleanup
+  Then no article row exists for the three links
+  And the articles of the other links stay
+```
+
+```gherkin
+Scenario: GH41-AC34 digests and readMany page through the articles
+  Given 2,500 live links with articles and 1 tombstone
+  When the client reads digests with limit 1000 from the start until hasMore is false
+  Then it gets 2,500 digests once each, sorted by normalizedUrl
+  And readMany of 50 of those keys gives the 50 articles in request order
+  And readMany with 51 keys throws InvalidArticleRequest
+```
+
+```gherkin
+Scenario: GH41-AC35 onlyIfMissing keeps the stored text
+  Given a link with a stored article
+  When the client puts other Markdown with onlyIfMissing true
+  Then the result is kept
+  And read gives the first Markdown
+```
+
+```gherkin
+Scenario: GH41-AC36 A 1 MiB batch fits the request size
+  Given the server config of production
+  When the client puts one article of 1,048,576 bytes of Markdown with many quotes and line ends
+  Then the result is stored
+```
+
+### The import
+
+```gherkin
+Scenario: GH41-AC37 The import stores the cached article text
+  Given a synthetic library of 995 links where 600 have cached Markdown, one has 1 MiB and 1 byte, and one call fails once with "Unable to reach the GoodLinks API"
+  When the import runs to a real server
+  Then 599 articles are stored with source "goodlinks"
+  And the counts are stored 599, none 395, tooLarge 1, and one retry
+  And each request is link content <id> --format markdown --auto-download false
+```
+
+```gherkin
+Scenario: GH41-AC38 A second import changes no article
+  Given the import of GH41-AC37 finished
+  When the same import runs again with --restart
+  Then every article result is unchanged
+  And the server stored no new article row
+```
+
+```gherkin
+Scenario: GH41-AC39 A stop repeats the articles of one page
+  Given a stop after the links of page 2 and before its articles were sent
+  When the import goes on from the checkpoint
+  Then it reads the articles of page 2 again
+  And each article is stored once
+```
+
+```gherkin
+Scenario: GH41-AC40 --no-articles reads no article
+  Given a synthetic library with cached articles
+  When the import runs with --no-articles
+  Then no request uses link content
+  And the summary has no articles counts
+```
+
+```gherkin
+Scenario: GH41-AC41 The dry run counts the articles and sends nothing
+  Given a synthetic library with cached articles
+  When the import runs with --dry-run
+  Then the summary has the article counts and bytes
+  And the server got no call
+```
+
+```gherkin
+Scenario: GH41-AC42 The import output has no article text
+  Given synthetic articles that contain the word "synthetic-article-text"
+  When the import runs with --json, with and without --quiet
+  Then no output and no file of the profile has that word
+```
+
+### Backup and restore
+
+```gherkin
+Scenario: GH41-AC43 The backup carries the articles
+  Given a signed-in device and an account with 3 links, 2 of them with articles
+  When the device makes a backup
+  Then the backup has articles/<name>.md for the 2 articles, byte for byte
+  And the manifest lists each file with bytes and sha256, and has articleCount 2
+  And checkBackup finds no problem
+```
+
+```gherkin
+Scenario: GH41-AC44 A second backup gets only the changed articles
+  Given a backup was made
+  When one article changes on the server and one link is deleted
+  Then the next backup calls readMany for the changed key only
+  And the mirror has no file for the deleted link
+```
+
+```gherkin
+Scenario: GH41-AC45 A backup with a damaged article file is damaged
+  Given a backup with an article file
+  When one byte of the article file changes
+  Then checkBackup reports that file
+  And the restore refuses the backup
+```
+
+```gherkin
+Scenario: GH41-AC46 The restore adds missing articles and keeps newer ones
+  Given a backup with 3 articles and an account where link A has another article, link B has none, and link C is deleted
+  When the restore runs
+  Then the plan has articles add 1, kept 1, noLink 1
+  And after the restore the article of B is the backup text and the article of A did not change
+```
+
+```gherkin
+Scenario: GH41-AC47 An older backup restores with no articles
+  Given a backup of format version 1 with no articles
+  When the restore runs
+  Then it restores the links as before
+  And the plan has articles add 0, kept 0, noLink 0
+```
 
 ## Real read-only run plan (GH41-AC25)
 
@@ -553,6 +839,19 @@ finish, or the second run changed a value or stored a new link.
 
 ## Risks
 
+- **Backup size (step 3).** Each backup is a complete folder (GH-71), so
+  each holds all articles: about 1 GB for this library. Seven kept
+  backups hold about 7 GB in iCloud Drive. A shared article folder for
+  all backups would hold about 1 GB, but a backup is then not one
+  folder. This is a decision for the owner, because the iCloud plan
+  costs money. Until the owner decides, step 3c follows the GH-71
+  format: `articles/` in each backup.
+- **Import time (step 3).** `link content` adds about 3 to 4 hours to an
+  import of 142,025 links, and a repeat run reads every text again.
+  `--no-articles` gives the old time.
+- **Migration of step 3.** It makes a new `definition.sql` from the
+  model. Copy the `customAttributes` lines of Decision 5 into it by
+  hand. GH41-AC8 and GH41-AC26 fail when they are missing.
 - **Local copy size.** About 1 KiB more for each GoodLinks link in the
   local copy of each client (about 150 MB for 148,120 links). The Chrome
   extension and the mobile app keep the full list. Check the extension

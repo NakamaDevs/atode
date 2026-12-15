@@ -93,6 +93,14 @@ link goes to "Same", and the restore counts it as "too large".
   the restore. The states of earlier calls stay, and a second restore
   finishes the work: a link that is in the account is "Same".
 
+### Article text
+
+With #41 step 3, a backup can hold article text in `articles/`. The
+restore sends each article of a link that is live after the restore,
+and only when the account has no article for that link. So it never
+replaces newer text. The plan counts `articles {add, kept, noLink}`.
+See GH-41 Decision 16 and GH41-AC46 to AC47.
+
 ### What a restore cannot bring back
 
 - A field that this version of `Link` does not know. The server cannot

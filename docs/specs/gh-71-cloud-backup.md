@@ -44,8 +44,9 @@ A backup is one folder:
 - `manifest.json`: `format` (`atode-backup`), `formatVersion` (1),
   `createdAt`, `device`, `appVersion`, `linkCount`, and for each other
   file its `name`, `bytes`, and `sha256`.
-- When #41 step 2 lands, the article text goes in `articles/` as one
-  Markdown file for each link, and the manifest lists each file.
+- With #41 step 3, the article text goes in `articles/` as one
+  Markdown file for each link with an article, and the manifest lists
+  each file. See GH-41 Decision 15 and GH41-AC43 to AC45.
 
 JSON and Markdown are open formats. `shasum -a 256` checks each file with
 no Atode code.
