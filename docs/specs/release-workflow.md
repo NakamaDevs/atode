@@ -343,6 +343,72 @@ Scenario: REL-AC18 Verify the release and deployment records
 
 Proof: the run URL and the deployment ID in the issue comment.
 
+## Dispatch with local checks (#78)
+
+On 2026-12-14, 4 of 12 release runs failed after dispatch. Each failure had a
+cause that a local check finds: a bump that was not on `main`, a missing
+`Unreleased` line, a check that `verify` did not run. Each failed run sends
+the owner an email. `mise run release:dispatch <component> <version>` is now
+the only way to start a release. It checks first, and starts the run only
+when every check passes.
+
+Decisions:
+
+1. The command runs `git fetch --tags origin` first, so it compares with the
+   real `origin/main` and knows every tag.
+2. The worktree must be clean, untracked files included. An evidence file
+   that is not committed passes a local check but is missing in the run.
+3. `prepare` and `release:check` run only when HEAD is `origin/main`. On
+   another commit they would check the wrong files.
+4. The version check reads the version files from `origin/main` with
+   `git show`, so its message gives the version that the run would see.
+5. Any Release run that is not `completed` blocks the dispatch. GitHub
+   queues a second run, but its base can change under it.
+6. After the dispatch, the command finds the new run by its commit and by
+   the runs that existed before, prints its URL, and watches it with
+   `gh run watch --exit-status`. Its exit code is the result of the run.
+7. Every check runs, and the command prints every failure, so one attempt
+   shows all the work to do.
+
+```gherkin
+Scenario: REL-AC19 Refuse a dispatch from a commit that is not origin/main
+  Given a worktree with a commit that is not on origin/main, or a change that is not committed
+  When the agent runs mise run release:dispatch with a component and a version
+  Then the command names each problem and starts no run
+```
+
+Proof: script tests.
+
+```gherkin
+Scenario: REL-AC20 Refuse a version, a changelog, or evidence that the run refuses
+  Given HEAD is origin/main
+  When the version files on origin/main have another version, prepare fails, or release:check fails
+  Then the command prints each failure of these checks and starts no run
+  And a missing evidence folder is one of these failures
+```
+
+Proof: script tests.
+
+```gherkin
+Scenario: REL-AC21 Refuse a dispatch while another Release run is not complete
+  Given a Release run is queued or in progress
+  When the agent runs mise run release:dispatch
+  Then the command names that run and starts no run
+```
+
+Proof: script tests.
+
+```gherkin
+Scenario: REL-AC22 Dispatch, print the run, and wait for its result
+  Given every check passes
+  When the agent runs mise run release:dispatch with a component and a version
+  Then the command starts release.yml on main with that component and version
+  And it prints the URL of the new run
+  And it exits with the result of the run
+```
+
+Proof: script tests, and the next releases.
+
 ## Not covered
 
 - Images in the evidence are not scanned. The agent looks at each screenshot
