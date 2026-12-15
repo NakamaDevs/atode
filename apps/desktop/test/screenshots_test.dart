@@ -266,6 +266,19 @@ later, when the network is there.
   screen('desktop-reader', arrange: longRead, act: openLongRead);
 
   screen(
+    'desktop-reader-article-failed',
+    arrange: (app) async {
+      await longRead(app);
+      app.server.articleFailures.add(const SocketException('offline'));
+    },
+    act: (tester, app) async {
+      await openLongRead(tester, app);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('reader-article-retry')));
+    },
+  );
+
+  screen(
     'desktop-reader-search',
     arrange: longRead,
     act: (tester, app) async {

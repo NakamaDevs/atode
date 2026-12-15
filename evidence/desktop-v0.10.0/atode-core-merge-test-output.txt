@@ -1,0 +1,20 @@
+00:00 +0: loading test/atode_attributes_test.dart
+00:00 +0: GH82-AC1: the writes set the times withNote sets noteChangedAt, and an empty note keeps it
+00:00 +1: GH82-AC1: the writes set the times withHighlight adds a trimmed highlight with createdAt
+00:00 +2: GH82-AC1: the writes set the times withHighlightNote sets updatedAt, and an empty note removes it
+00:00 +3: GH82-AC1: the writes set the times withoutHighlight leaves a tombstone with the id and deletedAt
+00:00 +4: GH82-AC1: the writes set the times a new id is h and 16 hexadecimal digits
+00:00 +5: GH82-AC1: the writes set the times atodeValueOf leaves out the keys of the server
+00:00 +6: GH82-AC2: the note the later noteChangedAt wins
+00:00 +7: GH82-AC2: the note a later removal wins over an earlier note
+00:00 +8: GH82-AC2: the note a note with no time loses to a note with a time
+00:00 +9: GH82-AC2: the note on equal times the longer note wins, then the larger
+00:00 +10: GH82-AC3: highlights merge by id the union of both devices, live by createdAt then tombstones
+00:00 +11: GH82-AC3: highlights merge by id for one id the later version wins
+00:00 +12: GH82-AC3: highlights merge by id on equal times the tombstone wins, then the larger JSON
+00:00 +13: GH82-AC3: highlights merge by id an item with no id or not a map is dropped
+00:00 +14: GH82-AC3: highlights merge by id an item of an old client with no time loses to a timed one
+00:00 +15: GH82-AC4: the merge is stable both orders, itself, and a second merge
+00:00 +16: GH82-AC4: the merge is stable a key that the app does not know keeps the larger JSON
+00:00 +17: GH82-AC5: old tombstones end a write drops tombstones over 90 days and keeps 200
+00:00 +18: All tests passed!
