@@ -29,6 +29,7 @@ token. The script uses only the standard library. It needs `dart` and
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -356,6 +357,42 @@ def link_data(index: int, when: str) -> dict:
     }
 
 
+def compact(value: object) -> int:
+    """The bytes of a value as compact JSON."""
+    return len(json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode())
+
+
+def page_parts(states: list[dict]) -> dict[str, int]:
+    """The bytes of each part of the states of one `link.changes` page.
+
+    `customAttributes` is JSON text in a JSON string on the wire. The parts
+    of it are measured in that text, and `attributes: escapes` is what the
+    string adds.
+    """
+    parts = {
+        "base fields": 0, "clocks": 0, "attributes: fields": 0, "attributes: highlights": 0,
+        "attributes: other": 0, "attributes: escapes": 0,
+    }
+    for state in states:
+        link = dict(state["link"])
+        raw = link.pop("customAttributes", None)
+        parts["base fields"] += compact(link)
+        parts["clocks"] += compact({key: value for key, value in state.items() if key != "link"})
+        if raw is None:
+            continue
+        text = raw if isinstance(raw, str) else json.dumps(raw, separators=(",", ":"))
+        parts["attributes: escapes"] += compact(raw) - len(text.encode()) if isinstance(raw, str) else 0
+        fields = highlights = 0
+        for namespace in json.loads(text).values():
+            if isinstance(namespace, dict):
+                fields += compact(namespace.get("fields", {}))
+                highlights += compact(namespace.get("highlights", []))
+        parts["attributes: fields"] += fields
+        parts["attributes: highlights"] += highlights
+        parts["attributes: other"] += len(text.encode()) - fields - highlights
+    return parts
+
+
 def percentile(values: list[float], share: float) -> float:
     ordered = sorted(values)
     return ordered[min(len(ordered) - 1, int(len(ordered) * share))]
@@ -444,6 +481,8 @@ SELECT 'mean customAttributes bytes ' || round(avg(octet_length("customAttribute
 
         say("\n## First full sync of a new client (link.changes, 500 states a page)", out)
         cursor, pages, total_bytes, largest, times, states = None, 0, 0, 0, [], 0
+        sample_bytes = sample_gzip = 0
+        parts: dict[str, int] = {}
         started = time.monotonic()
         with Memory(server.pid) as memory:
             while True:
@@ -453,6 +492,12 @@ SELECT 'mean customAttributes bytes ' || round(avg(octet_length("customAttribute
                 largest = max(largest, size)
                 times.append(seconds)
                 states += len(answer["states"])
+                if pages % 10 == 1:
+                    # One page in ten: what it is made of, and its size with gzip.
+                    for name, size_of_part in page_parts(answer["states"]).items():
+                        parts[name] = parts.get(name, 0) + size_of_part
+                    sample_bytes += size
+                    sample_gzip += len(gzip.compress(json.dumps(answer, separators=(",", ":")).encode(), 6))
                 cursor = answer["cursor"]
                 if not answer["hasMore"]:
                     break
@@ -469,6 +514,14 @@ SELECT 'mean customAttributes bytes ' || round(avg(octet_length("customAttribute
             say(f"{key}: {value}", out)
         if states != arguments.links:
             raise RuntimeError(f"the first sync gave {states} states, not {arguments.links}")
+
+        say("\n## What a sync page is made of (one page in ten)", out)
+        parts["JSON of the page and the states"] = sample_bytes - sum(parts.values())
+        results["pageParts"] = {name: round(100 * size_of_part / sample_bytes, 1) for name, size_of_part in parts.items()}
+        for name, share in results["pageParts"].items():
+            say(f"{share:5.1f} %  {name}", out)
+        results["gzipPercent"] = round(100 * sample_gzip / sample_bytes, 1)
+        say(f"With gzip, a page is {results['gzipPercent']} % of its size. The server sends no gzip today.", out)
 
         say("\n## Single calls", out)
         when = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
