@@ -141,6 +141,27 @@ class Endpoints extends _is.EndpointDispatch {
                 params['limit'],
               ),
         ),
+        'archivedPage': _is.MethodConnector(
+          name: 'archivedPage',
+          params: {
+            'cursor': _is.ParameterDescription(
+              name: 'cursor',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'limit': _is.ParameterDescription(
+              name: 'limit',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).archivedPage(
+                session,
+                params['cursor'],
+                params['limit'],
+              ),
+        ),
         'deleteArchivedLinks': _is.MethodConnector(
           name: 'deleteArchivedLinks',
           params: {

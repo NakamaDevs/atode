@@ -20,7 +20,10 @@ class ApiRefused implements Exception {
 abstract interface class AccountApi {
   Future<String> me();
   Future<List<LinkData>> recentLinks(int limit);
-  Future<List<LinkData>> archivedLinks(int offset, int limit);
+
+  /// One page of the archived links, newest archive first (GH69-AC18).
+  /// A null [cursor] reads the first page.
+  Future<LinkPage> archivedPage(String? cursor, int limit);
   Future<List<String>> deleteArchivedLinks(List<String> normalizedUrls);
   Future<List<ClientInfo>> listClients();
   Future<NewClientToken> createClient(String label);
@@ -50,8 +53,8 @@ class ServerAccountApi implements AccountApi {
       _call(() => _client.account.recentLinks(limit));
 
   @override
-  Future<List<LinkData>> archivedLinks(int offset, int limit) =>
-      _call(() => _client.account.archivedLinks(offset, limit));
+  Future<LinkPage> archivedPage(String? cursor, int limit) =>
+      _call(() => _client.account.archivedPage(cursor, limit));
 
   @override
   Future<List<String>> deleteArchivedLinks(List<String> normalizedUrls) =>

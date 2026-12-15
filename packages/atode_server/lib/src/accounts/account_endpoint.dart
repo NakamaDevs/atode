@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:serverpod/serverpod.dart';
 
 import '../auth/github_sign_in.dart' show sessionCookie;
@@ -130,6 +132,40 @@ class AccountEndpoint extends Endpoint {
       limit: limit,
     );
     return [for (final link in links) link.toData()];
+  }
+
+  /// One page of the archived links of the account that are not deleted,
+  /// newest archive first, at most [limit] (GH69-AC18). A null [cursor]
+  /// starts at the first page; pass the cursor of a page to read the next
+  /// one. A delete between two pages skips no row.
+  ///
+  /// Throws [InvalidListRequest] when [cursor] is not a cursor of this
+  /// method, or when [limit] is not between 1 and
+  /// [LinkEndpoint.maxListLimit].
+  Future<LinkPage> archivedPage(
+    Session session,
+    String? cursor,
+    int limit,
+  ) async {
+    final accountId = await _accountId(session);
+    if (limit < 1 || limit > LinkEndpoint.maxListLimit) {
+      throw InvalidListRequest(
+        message:
+            'The limit must be between 1 and ${LinkEndpoint.maxListLimit}, '
+            'not $limit.',
+      );
+    }
+    final page = await PostgresLinkStore.archivedPageOf(
+      session,
+      accountId: accountId,
+      after: cursor == null ? null : _decodeArchiveCursor(cursor),
+      limit: limit,
+    );
+    return LinkPage(
+      links: [for (final link in page.links) link.toData()],
+      cursor: page.last == null ? '' : _encodeArchiveCursor(page.last!),
+      hasMore: page.hasMore,
+    );
   }
 
   /// Deletes the archived links of [normalizedUrls]: each gets a tombstone
@@ -313,4 +349,40 @@ Future<UuidValue> _accountId(Session session) async {
     );
   }
   return row.accountId;
+}
+
+const _archiveCursorPrefix = 'archived:';
+final _archiveCursorBody = RegExp(r'^(0|[1-9][0-9]{0,17}):([1-9][0-9]{0,17})$');
+
+/// The cursor of the archive page after [last]: its archive time in
+/// microseconds since the epoch and its row id (GH69-AC18).
+String _encodeArchiveCursor(({DateTime at, int id}) last) => base64Url
+    .encode(
+      utf8.encode(
+        '$_archiveCursorPrefix${last.at.microsecondsSinceEpoch}:${last.id}',
+      ),
+    )
+    .replaceAll('=', '');
+
+({DateTime at, int id}) _decodeArchiveCursor(String cursor) {
+  try {
+    final text = utf8.decode(base64Url.decode(base64Url.normalize(cursor)));
+    if (text.startsWith(_archiveCursorPrefix)) {
+      final match = _archiveCursorBody.firstMatch(
+        text.substring(_archiveCursorPrefix.length),
+      );
+      if (match != null) {
+        return (
+          at: DateTime.fromMicrosecondsSinceEpoch(
+            int.parse(match[1]!),
+            isUtc: true,
+          ),
+          id: int.parse(match[2]!),
+        );
+      }
+    }
+  } on FormatException {
+    // Falls through to the refusal below.
+  }
+  throw InvalidListRequest(message: 'The cursor is not valid.');
 }

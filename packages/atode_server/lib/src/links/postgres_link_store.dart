@@ -367,6 +367,72 @@ class PostgresLinkStore implements LinkStore {
     return _linksOf(session, [for (final row in ids) row.first! as int]);
   }
 
+  /// One page of the archived links of the account that are not deleted,
+  /// newest archive first, with the row id as the tie-break (GH69-AC18).
+  /// [after] is the archive time and id of the last link of the page
+  /// before, or null for the first page. It reads at most [limit] links,
+  /// and one more to know whether more follow.
+  ///
+  /// The order is a keyset, so a link that is deleted or archived between
+  /// two pages moves no other link.
+  static Future<
+    ({List<Link> links, ({DateTime at, int id})? last, bool hasMore})
+  >
+  archivedPageOf(
+    Session session, {
+    required UuidValue accountId,
+    ({DateTime at, int id})? after,
+    required int limit,
+  }) async {
+    if (limit < 1) {
+      throw ArgumentError.value(limit, 'limit', 'must be 1 or more');
+    }
+    final rows = await session.db.unsafeQuery(
+      'SELECT id, "archivedAt" FROM link WHERE "accountId" = @account '
+      'AND "deletedAt" IS NULL AND "archivedAt" IS NOT NULL '
+      '${after == null ? '' : 'AND ("archivedAt", id) < (@at::timestamp, @id) '}'
+      'ORDER BY "archivedAt" DESC, id DESC LIMIT @limit',
+      parameters: QueryParameters.named({
+        'account': accountId.uuid,
+        'limit': limit + 1,
+        if (after != null) 'at': _timestampText(after.at),
+        if (after != null) 'id': after.id,
+      }),
+    );
+    final keys = [
+      for (final row in rows.take(limit))
+        (at: _utc(row[1]! as DateTime), id: row[0]! as int),
+    ];
+    return (
+      links: await _linksOf(session, [for (final key in keys) key.id]),
+      last: keys.isEmpty ? after : keys.last,
+      hasMore: rows.length > limit,
+    );
+  }
+
+  /// [time] as `timestamp without time zone` text, in UTC, to the
+  /// microsecond, as Serverpod stores it.
+  static String _timestampText(DateTime time) {
+    final utc = time.toUtc().toIso8601String();
+    return utc.substring(0, utc.length - 1);
+  }
+
+  /// A `timestamp without time zone` value as a UTC time.
+  static DateTime _utc(DateTime time) {
+    return time.isUtc
+        ? time
+        : DateTime.utc(
+            time.year,
+            time.month,
+            time.day,
+            time.hour,
+            time.minute,
+            time.second,
+            time.millisecond,
+            time.microsecond,
+          );
+  }
+
   /// The links with the ids of [order], in that order, each with its
   /// `customAttributes`. [onRead] gets the number of rows that it read.
   static Future<List<Link>> _linksOf(

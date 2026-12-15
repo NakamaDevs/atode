@@ -237,9 +237,16 @@ class AppController {
   String login = '';
   List<LinkRow> links = const [];
 
-  /// The archived links, oldest page last, or null while the archive view
-  /// is closed (GH69-AC6).
+  /// The archived links that the view shows, newest archive first, or
+  /// null while the archive view is closed (GH69-AC6).
   List<LinkRow>? archived;
+
+  /// Whether the server has more archived links after [archived]
+  /// (GH69-AC18).
+  bool moreArchived = false;
+
+  /// The cursor of the last archive page that the view read.
+  String? _archiveCursor;
 
   /// The keys of the archived links that the person selected (GH69-AC7).
   Set<String> selected = {};
@@ -546,23 +553,38 @@ class AppController {
     });
   }
 
-  /// Opens the archive view, with every archived link (GH69-AC6). It
-  /// reads pages of [shownLinks] until a page is not full.
+  /// Opens the archive view with the first page of [shownLinks] archived
+  /// links (GH69-AC6, GH69-AC18). [showMoreArchived] reads the next one.
   Future<void> openArchive() => _run(() async {
-    final rows = <LinkRow>[];
-    while (true) {
-      final page = await _api.archivedLinks(rows.length, shownLinks);
-      rows.addAll([for (final link in page) LinkRow(link)]);
-      if (page.length < shownLinks) break;
-    }
-    archived = rows;
+    archived = const [];
+    _archiveCursor = null;
+    moreArchived = false;
     selected = {};
     _toDelete = null;
+    await _readArchivePage();
   });
+
+  /// Adds the next page of archived links to the view (GH69-AC18). It
+  /// does nothing when the server has no more.
+  Future<void> showMoreArchived() async {
+    if (archived == null || !moreArchived) return;
+    await _run(_readArchivePage);
+  }
+
+  /// Reads the archive page after [_archiveCursor]. The cursor is a key
+  /// of the last link, so a delete before it skips no row.
+  Future<void> _readArchivePage() async {
+    final page = await _api.archivedPage(_archiveCursor, shownLinks);
+    archived = [...?archived, for (final link in page.links) LinkRow(link)];
+    _archiveCursor = page.cursor;
+    moreArchived = page.hasMore;
+  }
 
   /// Closes the archive view.
   void closeArchive() {
     archived = null;
+    _archiveCursor = null;
+    moreArchived = false;
     selected = {};
     _toDelete = null;
     _changed();
@@ -635,6 +657,11 @@ class AppController {
       links = [
         for (final link in await _api.recentLinks(shownLinks)) LinkRow(link),
       ];
+      // A delete of every shown link reads the next page, so the view
+      // does not say "No archived links." while more are there.
+      if ((archived?.isEmpty ?? false) && moreArchived) {
+        await _readArchivePage();
+      }
     });
   }
 
@@ -813,6 +840,8 @@ class AppController {
     login = '';
     links = const [];
     archived = null;
+    _archiveCursor = null;
+    moreArchived = false;
     selected = {};
     _toDelete = null;
     clients = const [];

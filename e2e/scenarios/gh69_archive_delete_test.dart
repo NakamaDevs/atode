@@ -215,8 +215,22 @@ void main() {
         await page.waitForSelector('[data-action="open-archive"]');
         await page.click('[data-action="open-archive"]');
         await page.waitForSelector('[data-test="archived-link"]');
-        expect(await count(page, '[data-test="archived-link"]'), webDeletes);
+        // GH69-AC18: the view reads one page of 500, and more on request.
+        expect(await count(page, '[data-test="archived-link"]'), 500);
         await screenshot(page, 'gh69-archive-view.png');
+        // 1,001 links are 3 pages: "Show more" two times.
+        for (final shown in [1000, webDeletes]) {
+          await page.waitForSelector(
+            '[data-action="more-archived"]:not([disabled])',
+          );
+          await page.click('[data-action="more-archived"]');
+          await page.waitForFunction(
+            '(n) => document.querySelectorAll(\'[data-test="archived-link"]\')'
+            '.length === n',
+            args: [shown],
+          );
+        }
+        expect(await count(page, '[data-action="more-archived"]'), 0);
 
         // GH69-AC6: delete one link. Cancel first: nothing changes.
         const first = '[data-test="archived-link"] [data-action="delete-one"]';

@@ -18,7 +18,9 @@ class BrowserProxy {
 
   final HttpServer _server;
   final Uri _target;
-  final _http = HttpClient();
+  // The answer goes on as it came: a gzip body stays gzip, with its
+  // Content-Encoding header (GH-79).
+  final _http = HttpClient()..autoUncompress = false;
 
   /// The `atode_session` cookie value to send, or null for none.
   String? session;

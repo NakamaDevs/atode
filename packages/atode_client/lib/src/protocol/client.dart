@@ -125,6 +125,20 @@ class EndpointAccount extends _isc.EndpointRef {
         {'offset': offset, 'limit': limit},
       );
 
+  /// One page of the archived links of the account that are not deleted,
+  /// newest archive first, at most [limit] (GH69-AC18). A null [cursor]
+  /// starts at the first page; pass the cursor of a page to read the next
+  /// one. A delete between two pages skips no row.
+  ///
+  /// Throws [InvalidListRequest] when [cursor] is not a cursor of this
+  /// method, or when [limit] is not between 1 and
+  /// [LinkEndpoint.maxListLimit].
+  _ida.Future<_imxvqyh1.LinkPage> archivedPage(String? cursor, int limit) =>
+      caller.callServerEndpoint<_imxvqyh1.LinkPage>('account', 'archivedPage', {
+        'cursor': cursor,
+        'limit': limit,
+      });
+
   /// Deletes the archived links of [normalizedUrls]: each gets a tombstone
   /// that the other clients receive at their next sync (GH69-AC4). A key
   /// of a missing, live, or deleted link is skipped. Returns the deleted

@@ -420,6 +420,36 @@ class _AccountEndpoint {
     });
   }
 
+  _ida.Future<_i2qhy14w.LinkPage> archivedPage(
+    _ist.TestSessionBuilder sessionBuilder,
+    String? cursor,
+    int limit,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'account',
+            method: 'archivedPage',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'account',
+          methodName: 'archivedPage',
+          parameters: _ist.testObjectToJson({'cursor': cursor, 'limit': limit}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_i2qhy14w.LinkPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
   _ida.Future<List<String>> deleteArchivedLinks(
     _ist.TestSessionBuilder sessionBuilder,
     List<String> normalizedUrls,

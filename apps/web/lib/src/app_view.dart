@@ -802,6 +802,17 @@ class _AppViewState extends State<AppView> {
                 ],
               ),
           ]),
+          if (_c.moreArchived)
+            div(classes: 'actions', [
+              p([
+                Component.text(
+                  'Showing ${groupedNumber(rows.length)} archived links.',
+                ),
+              ]),
+              _button('more-archived', 'Show more', () {
+                _c.showMoreArchived();
+              }),
+            ]),
         ],
       ],
     );

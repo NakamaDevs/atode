@@ -70,11 +70,17 @@ Not in scope:
    (`LinkEndpoint.maxUpdateBatch`). It skips a key that is missing, live,
    or already deleted, and returns the keys that it deleted. The tombstone
    time is the server time.
-3. **The web archive view reads with `account.archivedLinks(offset,
-   limit)`.** The order is the order of `list`: `savedAt` newest first,
-   then the normalized URL. The limit is 1 to 500. The view reads all
-   pages before it shows the list, so "Select all" selects every archived
-   link. An archive of 1,000 links is 2 reads.
+3. **The web archive view reads with `account.archivedPage(cursor,
+   limit)` (GH69-AC18).** The order is `archivedAt` newest first, then
+   the row id newest first. The cursor holds the `archivedAt` time in
+   microseconds and the row id of the last link of a page, so a delete
+   or a new archive between two pages skips and repeats no row. The
+   limit is 1 to 500. The view reads the first page, and "Show more"
+   reads the next one. "Select all" selects the links that the view
+   shows. The index `link_account_archived_at_idx` (`accountId`,
+   `archivedAt`, `id`) keeps each page under 1 ms with 142,000 archived
+   links. `account.archivedLinks(offset, limit)` stays for web builds
+   from before 0.6.0; the web app no longer calls it.
 4. **Bulk delete sends batches of 100.** The web app sends
    `deleteArchivedLinks` calls of 100 keys, one after the other: 10 calls
    for 1,000 links. The other clients record all tombstones in one state
@@ -172,7 +178,7 @@ Scenario: GH69-AC6 Delete one archived link in the web app
 
 ```gherkin
 Scenario: GH69-AC7 Delete many archived links in the web app
-  Given a signed-in account with 1,000 archived links
+  Given a signed-in account with 1,000 archived links, all shown after "Show more"
   When the user selects all and selects "Delete selected"
   Then the page asks "Delete 1,000 archived links?"
   And after Delete it sends 10 deleteArchivedLinks calls

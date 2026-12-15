@@ -60,8 +60,8 @@ The load test gives one account 150,000 synthetic links, each with about
    - The count of live links for the link limit reads the rows of the
      account (21 ms). It runs one time for each `save` that adds links.
    - `account.archivedLinks` with a large offset reads and sorts the
-     archived links (53 ms at offset 50,000). A cursor is work for the web
-     app part.
+     archived links (53 ms at offset 50,000). The web app now reads
+     `account.archivedPage` with a keyset cursor instead (GH69-AC18).
    - `get_link` by ref takes 75 ms.
 6. **A repeatable load test.** `mise run load:links` runs
    `scripts/load_links.py --check`. It is not part of `verify`, because

@@ -28,6 +28,14 @@ under the new version. See `docs/releasing.md`.
   up to 3 MiB, from 512 KiB, so a batch of 1 MiB of Markdown fits.
   Migration `20261215053420144-article-text` adds the table.
 
+- `account.archivedPage(cursor, limit)` gives the archived links one page
+  at a time, newest archive first (#69). The cursor holds the archive
+  time and the row id, so a delete between two pages skips no row. A new
+  index on `link` (`accountId`, `archivedAt`, `id`) keeps a page under
+  1 ms with 142,000 archived links. Migration
+  `20261215074340835-link-archived-at-index` adds only the index.
+  `account.archivedLinks` stays for older web builds.
+
 ### Changed
 
 - `atode_core` merges the `atode` namespace of a link by highlight

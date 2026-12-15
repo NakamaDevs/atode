@@ -14,6 +14,10 @@ under the new version. See `docs/releasing.md`.
 - `atode_core` merges the `atode` namespace of a link by highlight
   (#82). This component does not write the namespace, so nothing changes
   for the user.
+- The archive view reads 500 archived links at a time, newest archive
+  first (#69). "Show more" reads the next 500. A large archive opens
+  fast, and a delete between two reads skips no link. "Select all"
+  selects the links that the view shows. This needs server 0.15.0.
 
 - The generated server client has the optional `build` parameter of
   `link.changes` and `link.list`, and the error `ClientUpdateRequired`

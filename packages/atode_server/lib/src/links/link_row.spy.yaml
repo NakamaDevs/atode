@@ -44,3 +44,6 @@ indexes:
   # The newest-first lists read this index backward (GH-77).
   link_account_saved_at_idx:
     fields: accountId, savedAt
+  # The archive pages read this index backward (GH69-AC18).
+  link_account_archived_at_idx:
+    fields: accountId, archivedAt, id

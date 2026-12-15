@@ -6,6 +6,7 @@ account:
   - newRecoveryCode:
   - recentLinks:
   - archivedLinks:
+  - archivedPage:
   - deleteArchivedLinks:
   - listClients:
   - listBackupReports:
