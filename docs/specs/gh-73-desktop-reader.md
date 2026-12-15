@@ -2,7 +2,7 @@
 
 Issue: [#73](https://github.com/NakamaDevs/atode/issues/73).
 GoodLinks data: [GH-41](gh-41-goodlinks-full-data.md).
-Status: step 1 in progress.
+Status: steps 1, 2, 4a, and 4b released; step 3 in progress.
 
 ## Goal
 
@@ -42,8 +42,8 @@ So the reader asks an `ArticleSource` for the Markdown text of a link:
 - Step 1 has no real source in the app. The reader says "The article
   text is not stored yet. Open the link to read it." The tests give a
   source with synthetic Markdown.
-- A later step of this issue adds the real source, after the GH-41
-  article step is live: the server call, and a local cache.
+- Step 3 adds the real source. See [Step 3: the article text from the
+  server](#step-3-the-article-text-from-the-server).
 
 The reader shows Markdown as plain blocks: headings (`#` to `###`),
 paragraphs, block quotes (`>`), and list items (`-`, `*`, `1.`). It shows
@@ -170,13 +170,51 @@ highlights with notes, and tags.
    only from the article text, so this part is useful only after step 3.
    Until then the tests give the article text through `ArticleSource`.
 
+### Step 3: the article text from the server
+
+The server keeps the article text of a link in its own table (GH-41
+Decisions 9 to 11). The call `article.read(normalizedUrl)` gives
+`ArticleData` or null. Null means that the link has no article, that the
+account has no live link with that key, or that the link is a tombstone.
+
+1. **On demand.** The reader opens at once with the facts, the note, and
+   the highlights. In the place of the text it shows "Loading the article
+   text…". Then it asks the server for the text of that one link. The
+   desktop app downloads no article in the background, and a sync does
+   not carry articles (GH-41 Decision 10).
+2. **The call.** `AtodeApi.readArticle(normalizedUrl)` gives the Markdown
+   or null. `AtodeService.readArticle(normalizedUrl)` opens the API of
+   the profile and gives one `ArticleRead`:
+
+   | Result | When | The reader shows |
+   |---|---|---|
+   | `text` | The server has the text | The article blocks |
+   | `none` | The server gives null | "Atode has no text of this article. Open the link to read it." |
+   | `notSignedIn` | The profile has no server or token | "Sign in to read the article text in Atode." |
+   | `serverTooOld` | HTTP 404 from the server: a server before the `article` endpoint | "The server has no article text yet. Open the link to read it." |
+   | `failed` | Another error: no network, a refused token, or a server error | "The article text did not load." and a **Try again** button |
+
+   Server 0.14.0 answers a call of an unknown endpoint with HTTP 404
+   (`ServerpodClientNotFound`). This was measured on a local server at
+   the tag `server-v0.14.0`. An unknown method gives HTTP 400.
+3. **A late answer.** When the person opens another link or closes the
+   reader before the answer comes, the app drops the answer.
+4. **A small cache in memory.** The app keeps the last 20 texts in
+   memory, for one run of the app. A second open of a link shows its text
+   with no call. The app keeps no `none` result, so a text that an import
+   adds later shows at the next open. The app writes no article to disk.
+   The backup mirror of the articles is GH-41 step 3c.
+5. **The text is data.** The reader shows Markdown as plain blocks, as in
+   step 1. It runs no HTML and loads no image or remote file. A text is
+   at most 1 MiB (GH-41 Decision 12).
+
 ### Steps
 
 | Step | Content | Release |
 |---|---|---|
 | 1 | The reader view: the facts, the highlights and notes, the article text through `ArticleSource`, and the reading settings | desktop minor |
 | 2 | Keyboard navigation and search in the text | desktop minor |
-| 3 | The real article source, after the GH-41 article step is live | desktop minor, after the server |
+| 3 | The article text from the server, on demand (GH73-AC25 to AC30) | desktop minor, after the server |
 | 4a | The note of the link and the tags in the reader, and the `atode` namespace write in the sync | desktop minor |
 | 4b | Make highlights from the selected article text, with a note, and delete them | desktop minor |
 
@@ -388,6 +426,56 @@ Scenario: GH73-AC24 Screenshots of the writes are evidence
   Then it writes the light and the dark screenshot
 ```
 
+### Step 3: the article text from the server
+
+```gherkin
+Scenario: GH73-AC25 The reader asks the server for the text on demand
+  Given a signed-in profile and a link that has an article on the server
+  When the person opens the reader of the link
+  Then the reader shows the facts and "Loading the article text…" at once
+  And the app makes one article.read call for the normalized URL of the link
+  And the reader then shows the blocks of the text, and its word count
+```
+
+```gherkin
+Scenario: GH73-AC26 A link with no article
+  Given a link that the server has no article for
+  When the person opens the reader of the link
+  Then the reader shows "Atode has no text of this article. Open the link to read it."
+  And it shows the facts, the note, and the highlights
+```
+
+```gherkin
+Scenario: GH73-AC27 No sign-in and an old server
+  Given a profile with no sign-in, and a server that answers article.read with HTTP 404
+  When the person opens the reader with each of them
+  Then with no sign-in the reader shows "Sign in to read the article text in Atode." and makes no call
+  And with the old server it shows "The server has no article text yet. Open the link to read it."
+```
+
+```gherkin
+Scenario: GH73-AC28 A failed call can try again
+  Given a server that fails the first article.read call
+  When the person opens the reader and then selects Try again
+  Then the first view shows "The article text did not load." and a Try again button
+  And after Try again the reader shows the text
+```
+
+```gherkin
+Scenario: GH73-AC29 A late answer is dropped
+  Given a slow article.read call for link A
+  When the person opens the reader of link A, then the reader of link B, and the answer for A comes
+  Then the reader shows the content of link B only
+```
+
+```gherkin
+Scenario: GH73-AC30 A second open uses the memory cache
+  Given the reader showed the text of a link once
+  When the person opens the reader of that link again
+  Then the reader shows the text with no new article.read call
+  And a link that had no article makes a new call at each open
+```
+
 ## Validation plan
 
 - Unit tests of the reader content in `apps/desktop` (GH73-AC1 to AC3,
@@ -398,12 +486,19 @@ Scenario: GH73-AC24 Screenshots of the writes are evidence
   release (GH73-AC9).
 - Unit tests of the `atode` namespace rules and of the queue in
   `packages/atode_cli`, with a fake `putAttributes` (GH73-AC15 to AC20).
+- Unit tests of `AtodeService.readArticle` in `packages/atode_cli` with
+  a fake API (GH73-AC25 to AC27), and widget tests of the reader with a
+  fake server (GH73-AC25 to AC30).
 - `mise run desktop:check` and `mise run verify`.
 
 ## Risks
 
-- Until the GH-41 article step is live, the reader has no article text
-  in the app. It shows the facts and the highlights only.
+- Production has no article text until a CLI release with the GH-41
+  import and a real import run. Until then each link shows "Atode has no
+  text of this article", and step 3 is tested with synthetic data on a
+  local fake server only.
+- Each open of a link with no cached text makes one server call. The
+  call reads one row by its key, and the reader opens at a human pace.
 - The real GoodLinks import (GH-41) is not in production yet. The
   reader is tested with synthetic data in the GH-41 shape. A field that
   real data gives in another shape is not shown, and it does not stop
