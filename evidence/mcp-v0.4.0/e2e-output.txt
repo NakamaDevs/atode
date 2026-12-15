@@ -1,0 +1,22 @@
+00:00 +0: loading scenarios/gh29_mcp_test.dart
+00:00 +0: (setUpAll)
+atode: atode 0.6.0
+vault: of the system
+00:14 +0: GH29-AC8: before the sign-in, the server starts and a tool says how to sign in
+tool error before the sign-in: Atode is not signed in. Run "atode login --profile e2e-mcp-2dcd873d" in a terminal, then try again.
+00:16 +1: GH29-AC7: with a signed-in profile, atode mcp serve answers a dart_mcp client on stdio
+server: atode 0.4.0, MCP revision 2025-11-25
+tools: save_link, search_links, list_links, get_link, set_link_state
+00:16 +2: GH29-AC10: search_links finds a link that another client saved
+search_links "gamma CLIENT": 35bbb49a Gamma from another client
+00:16 +3: GH29-AC10: save_link saves a link, the server has it, and the extension shows it
+save_link: 3286bab2 created, sync synced
+the extension popup shows: Saved by an assistant
+00:17 +4: GH29-AC10: set_link_state marks the link read, and the server gets the change
+set_link_state read: sync synced
+00:17 +5: GH29-AC7: the server stops with 0 when the client closes, wrote only the protocol on standard output, and no token anywhere
+standard error of the server: atode mcp: serving the profile "e2e-mcp-2dcd873d".
+00:19 +6: GH29-AC7: the server stops within 5 seconds when the client closes while a sync waits for a server that does not answer
+exit after 2005 ms with a sync in flight
+00:24 +7: (tearDownAll)
+00:24 +7: All tests passed!
