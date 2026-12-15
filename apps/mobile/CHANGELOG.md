@@ -11,6 +11,12 @@ lines under the new version. See `docs/releasing.md`.
 - A tap on a saved link opens it in the default browser: Safari on iPhone,
   unless the person chose another browser in Settings (#85). Before, a tap
   did nothing. When the link does not open, a message says so.
+- On iOS 17.4 or later, the Sync screen has "Sign in with GitHub" (#22),
+  between the passkey and the token. It opens the Atode sign-in page in
+  the system browser sheet, which shares the Safari session. The server
+  gives a one-time code back to the app only, and the app trades it for
+  a device session that it keeps in the Keychain. The first line then
+  reads "Signed in with GitHub as <name>, on <host>."
 
 ## [0.7.0] - 2026-12-15
 

@@ -494,3 +494,71 @@ class LinkHost {
     return pigeonVar_replyValue! as bool;
   }
 }
+
+/// The browser of the GitHub hand-off: `ASWebAuthenticationSession` with an
+/// `https` callback (GH22-AC14). iOS only for now: Android follows after
+/// #67.
+class WebAuthHost {
+  /// Constructor for [WebAuthHost]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  WebAuthHost({
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) : pigeonVar_binaryMessenger = binaryMessenger,
+       pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+           ? '.$messageChannelSuffix'
+           : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Whether the `https` callback works on this phone: iOS 17.4 or later.
+  Future<bool> httpsCallbackAvailable() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.atode_mobile.WebAuthHost.httpsCallbackAvailable$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// Opens [url] and returns the URL of the redirect to
+  /// `https://[callbackHost][callbackPath]`. Fails with the code
+  /// `canceled` when the person closes the browser, `unsupported` before
+  /// iOS 17.4, and `failed` otherwise.
+  Future<String> open(
+    String url,
+    String callbackHost,
+    String callbackPath,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.atode_mobile.WebAuthHost.open$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[url, callbackHost, callbackPath],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as String;
+  }
+}

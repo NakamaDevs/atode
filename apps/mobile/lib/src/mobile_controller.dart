@@ -3,13 +3,21 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:atode_client/atode_client.dart'
-    show DeviceCredential, HandoffResult, PostForm, revokeDevice;
+    show
+        DeviceCredential,
+        HandoffException,
+        HandoffRequest,
+        HandoffResult,
+        PostForm,
+        revokeDevice;
 
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
+import 'github_sign_in.dart';
 import 'passkey_sign_in.dart';
 import 'pigeon/share_api.g.dart';
 import 'server_connection.dart';
@@ -29,6 +37,7 @@ final class MobileController extends ChangeNotifier {
     this._check,
     this._secrets,
     this._passkeys,
+    this._browser,
     this._postJson,
     this._postForm,
     this._clock,
@@ -36,8 +45,9 @@ final class MobileController extends ChangeNotifier {
 
   /// A controller with the links in [area] and the secrets in [secrets].
   ///
-  /// [open], [check], [postJson], and [postForm] reach the server, and
-  /// [passkeys] shows the passkey sheet. Null uses the real ones.
+  /// [open], [check], [postJson], and [postForm] reach the server,
+  /// [passkeys] shows the passkey sheet, and [browser] opens the GitHub
+  /// hand-off. Null uses the real ones.
   factory MobileController.open(
     KeyedStorageArea area, {
     required StorageArea secrets,
@@ -45,6 +55,7 @@ final class MobileController extends ChangeNotifier {
     OpenBackend? open,
     CheckServer? check,
     PasskeyPlatform? passkeys,
+    HandoffBrowser? browser,
     PostJson? postJson,
     PostForm? postForm,
   }) {
@@ -77,6 +88,7 @@ final class MobileController extends ChangeNotifier {
       check ?? (s) => checkServerpod(s, credentials),
       secrets,
       passkeys ?? PigeonPasskeys(),
+      browser ?? PigeonBrowser(),
       postJson ?? transportPostJson,
       postForm ?? transportPostForm,
       clock ?? DateTime.now,
@@ -98,13 +110,18 @@ final class MobileController extends ChangeNotifier {
   final CheckServer _check;
   final StorageArea _secrets;
   final PasskeyPlatform _passkeys;
+  final HandoffBrowser _browser;
   final PostJson _postJson;
   final PostForm _postForm;
   final DateTime Function() _clock;
 
-  /// The account name of a passkey sign-in, or null for a pasted token
-  /// and when sync is off.
+  /// The account name of a passkey or GitHub sign-in, or null for a
+  /// pasted token and when sync is off.
   String? accountName;
+
+  /// How the saved session signed in: `passkey` or `github`, or null with
+  /// [accountName].
+  String? signInMethod;
 
   /// The saved links, newest first, archived ones included.
   List<Link> links = const [];
@@ -161,8 +178,9 @@ final class MobileController extends ChangeNotifier {
     if (url == null) return 'Sync is off.';
     final host = Uri.parse(url).authority;
     final name = accountName;
-    return name == null
-        ? 'Connected to $host with a saved token.'
+    if (name == null) return 'Connected to $host with a saved token.';
+    return signInMethod == 'github'
+        ? 'Signed in with GitHub as $name, on $host.'
         : 'Signed in with a passkey as $name, on $host.';
   }
 
@@ -219,20 +237,12 @@ final class MobileController extends ChangeNotifier {
   /// the secure store only, and syncs (GH22-AC12). Returns the message of
   /// the sync screen. A sign-in that fails stores nothing (GH22-AC13).
   Future<String> signInWithPasskey({required String serverUrl}) async {
-    final String url;
-    try {
-      url = SyncSettings.parseServerUrl(serverUrl);
-    } on FormatException catch (error) {
-      return error.message;
-    }
-    if (!Uri.parse(url).isScheme('https') &&
-        !loopbackHosts.contains(Uri.parse(url).host)) {
-      return httpOnlyLoopback;
-    }
+    final url = _signInUrl(serverUrl);
+    if (url.message case final message?) return message;
     final HandoffResult result;
     try {
       result = await passkeySignIn(
-        serverUrl: url,
+        serverUrl: url.url!,
         platform: _passkeys,
         post: _postJson,
         installationId: await _installationId(),
@@ -241,6 +251,76 @@ final class MobileController extends ChangeNotifier {
     } on PasskeyException catch (error) {
       return error.message;
     }
+    return _keep(url.url!, result, method: 'passkey');
+  }
+
+  /// Signs in through the GitHub hand-off in `ASWebAuthenticationSession`
+  /// (GH22-AC14): the server's page, a one-time code on the `https`
+  /// redirect, and the trade with the PKCE verifier. A hand-off that fails
+  /// stores nothing. Returns the message of the sync screen.
+  Future<String> signInWithGitHub({required String serverUrl}) async {
+    final url = _signInUrl(serverUrl);
+    if (url.message case final message?) return message;
+    final host = Uri.parse(url.url!).host;
+    final request = HandoffRequest.create(
+      serverUrl: url.url!,
+      clientId: iosClientId,
+      redirectUri: 'https://$host$iosRedirectPath',
+      label: iosLabel,
+      installationId: await _installationId(),
+    );
+    final String returned;
+    try {
+      returned = await _browser.open(
+        request.authorizeUrl.toString(),
+        host,
+        iosRedirectPath,
+      );
+    } on PlatformException catch (error) {
+      return error.code == 'canceled'
+          ? 'You stopped the sign-in.'
+          : 'The GitHub sign-in did not open. Use a passkey or a token.';
+    }
+    final HandoffResult result;
+    try {
+      final code = request.readRedirect(Uri.parse(returned));
+      result = await request.exchange(code, _postForm, clock: _clock);
+    } on HandoffException catch (error) {
+      return error.message;
+    } on FormatException {
+      return 'Sign-in failed.';
+    }
+    return _keep(url.url!, result, method: 'github');
+  }
+
+  /// Whether this phone can sign in with GitHub (GH22-AC11).
+  Future<bool> gitHubSignInAvailable() =>
+      defaultTargetPlatform == TargetPlatform.iOS
+      ? _browser.available()
+      : Future.value(false);
+
+  /// The server URL of a sign-in, or the message that refuses it.
+  ({String? url, String? message}) _signInUrl(String serverUrl) {
+    final String url;
+    try {
+      url = SyncSettings.parseServerUrl(serverUrl);
+    } on FormatException catch (error) {
+      return (url: null, message: error.message);
+    }
+    if (!Uri.parse(url).isScheme('https') &&
+        !loopbackHosts.contains(Uri.parse(url).host)) {
+      return (url: null, message: httpOnlyLoopback);
+    }
+    return (url: url, message: null);
+  }
+
+  /// Stores the device session of a sign-in in the secure store only, and
+  /// syncs.
+  Future<String> _keep(
+    String url,
+    HandoffResult result, {
+    required String method,
+  }) async {
     final next = SyncSettings.parse(
       serverUrl: url,
       token: result.credential.token,
@@ -256,6 +336,7 @@ final class MobileController extends ChangeNotifier {
     await _secrets.set(accountKey, {
       'name': result.accountName,
       'session': result.credential.sessionId,
+      'method': method,
     });
     await _readSync();
     notifyListeners();
@@ -309,9 +390,11 @@ final class MobileController extends ChangeNotifier {
     }
   }
 
-  /// The account of [settings] when a passkey sign-in stored them, or
-  /// null.
-  Future<String?> _passkeySession(SyncSettings settings) async {
+  /// The account of [settings] when a passkey or GitHub sign-in stored
+  /// them, or null.
+  Future<({String name, String method})?> _passkeySession(
+    SyncSettings settings,
+  ) async {
     try {
       final stored = await _secrets.get(accountKey);
       final session = DeviceCredential(token: settings.token).sessionId;
@@ -319,7 +402,9 @@ final class MobileController extends ChangeNotifier {
         return null;
       }
       final name = stored['name'];
-      return name is String ? name : null;
+      final method = stored['method'];
+      if (name is! String) return null;
+      return (name: name, method: method is String ? method : 'passkey');
     } on Object {
       return null;
     }
@@ -328,7 +413,9 @@ final class MobileController extends ChangeNotifier {
   Future<void> _readSync() async {
     final settings = await _readSettings();
     serverUrl = settings?.serverUrl;
-    accountName = settings == null ? null : await _passkeySession(settings);
+    final account = settings == null ? null : await _passkeySession(settings);
+    accountName = account?.name;
+    signInMethod = account?.method;
     try {
       syncLine = serverUrl == null ? null : syncText(await _syncer.view());
     } on Object {

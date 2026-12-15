@@ -567,3 +567,69 @@ interface LinkHost {
     }
   }
 }
+/**
+ * The browser of the GitHub hand-off: `ASWebAuthenticationSession` with an
+ * `https` callback (GH22-AC14). iOS only for now: Android follows after
+ * #67.
+ *
+ * Generated interface from Pigeon that represents a handler of messages from Flutter.
+ */
+interface WebAuthHost {
+  /** Whether the `https` callback works on this phone: iOS 17.4 or later. */
+  fun httpsCallbackAvailable(): Boolean
+  /**
+   * Opens [url] and returns the URL of the redirect to
+   * `https://[callbackHost][callbackPath]`. Fails with the code
+   * `canceled` when the person closes the browser, `unsupported` before
+   * iOS 17.4, and `failed` otherwise.
+   */
+  suspend fun open(url: String, callbackHost: String, callbackPath: String): String
+
+  companion object {
+    /** The codec used by WebAuthHost. */
+    val codec: MessageCodec<Any?> by lazy {
+      ShareApiPigeonCodec()
+    }
+    /** Sets up an instance of `WebAuthHost` to handle messages through the `binaryMessenger`. */
+    @JvmOverloads
+    fun setUp(binaryMessenger: BinaryMessenger, api: WebAuthHost?, messageChannelSuffix: String = "") {
+      val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.atode_mobile.WebAuthHost.httpsCallbackAvailable$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.httpsCallbackAvailable())
+            } catch (exception: Throwable) {
+              ShareApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.atode_mobile.WebAuthHost.open$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val urlArg = args[0] as String
+            val callbackHostArg = args[1] as String
+            val callbackPathArg = args[2] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.open(urlArg, callbackHostArg, callbackPathArg))
+              } catch (exception: Throwable) {
+                ShareApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+    }
+  }
+}

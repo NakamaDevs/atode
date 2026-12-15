@@ -93,3 +93,19 @@ abstract class LinkHost {
   @async
   bool openExternal(String url);
 }
+
+/// The browser of the GitHub hand-off: `ASWebAuthenticationSession` with an
+/// `https` callback (GH22-AC14). iOS only for now: Android follows after
+/// #67.
+@HostApi()
+abstract class WebAuthHost {
+  /// Whether the `https` callback works on this phone: iOS 17.4 or later.
+  bool httpsCallbackAvailable();
+
+  /// Opens [url] and returns the URL of the redirect to
+  /// `https://[callbackHost][callbackPath]`. Fails with the code
+  /// `canceled` when the person closes the browser, `unsupported` before
+  /// iOS 17.4, and `failed` otherwise.
+  @async
+  String open(String url, String callbackHost, String callbackPath);
+}

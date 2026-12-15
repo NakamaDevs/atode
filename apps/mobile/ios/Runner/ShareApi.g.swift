@@ -540,3 +540,63 @@ class LinkHostSetup {
     }
   }
 }
+/// The browser of the GitHub hand-off: `ASWebAuthenticationSession` with an
+/// `https` callback (GH22-AC14). iOS only for now: Android follows after
+/// #67.
+///
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol WebAuthHost {
+  /// Whether the `https` callback works on this phone: iOS 17.4 or later.
+  func httpsCallbackAvailable() throws -> Bool
+  /// Opens [url] and returns the URL of the redirect to
+  /// `https://[callbackHost][callbackPath]`. Fails with the code
+  /// `canceled` when the person closes the browser, `unsupported` before
+  /// iOS 17.4, and `failed` otherwise.
+  func open(url: String, callbackHost: String, callbackPath: String) async throws -> String
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class WebAuthHostSetup {
+  static var codec: FlutterStandardMessageCodec { ShareApiPigeonCodec.shared }
+  /// Sets up an instance of `WebAuthHost` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: WebAuthHost?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// Whether the `https` callback works on this phone: iOS 17.4 or later.
+    let httpsCallbackAvailableChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.WebAuthHost.httpsCallbackAvailable\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      httpsCallbackAvailableChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.httpsCallbackAvailable()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      httpsCallbackAvailableChannel.setMessageHandler(nil)
+    }
+    /// Opens [url] and returns the URL of the redirect to
+    /// `https://[callbackHost][callbackPath]`. Fails with the code
+    /// `canceled` when the person closes the browser, `unsupported` before
+    /// iOS 17.4, and `failed` otherwise.
+    let openChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.WebAuthHost.open\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      openChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let urlArg = args[0] as! String
+        let callbackHostArg = args[1] as! String
+        let callbackPathArg = args[2] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.open(url: urlArg, callbackHost: callbackHostArg, callbackPath: callbackPathArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      openChannel.setMessageHandler(nil)
+    }
+  }
+}

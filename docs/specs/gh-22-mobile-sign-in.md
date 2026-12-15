@@ -498,11 +498,12 @@ Proof: manual by the owner, with screenshots.
 ```gherkin
 Scenario: GH22-AC19 Show one line for the current connection
   Given the sync screen opens
-  When sync is off, or a pasted token is saved, or a passkey sign-in is saved
+  When sync is off, or a pasted token, a passkey sign-in, or a GitHub sign-in is saved
   Then the first line of the screen is one of these, with the host of the server:
     | Sync is off.                                          |
     | Connected to <host> with a saved token.               |
     | Signed in with a passkey as <name>, on <host>.        |
+    | Signed in with GitHub as <name>, on <host>.           |
   And the screen shows no other line about the connection
 ```
 

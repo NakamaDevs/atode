@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
@@ -28,10 +30,19 @@ class _SyncScreenState extends State<SyncScreen> {
   String? _message;
   var _busy = false;
 
+  /// Whether the phone can sign in with GitHub: iOS 17.4 or later
+  /// (GH22-AC11).
+  var _github = false;
+
   @override
   void initState() {
     super.initState();
     _url.text = widget.controller.serverUrl ?? defaultServerUrl;
+    unawaited(
+      widget.controller.gitHubSignInAvailable().then((available) {
+        if (mounted && available) setState(() => _github = true);
+      }),
+    );
   }
 
   /// The Atode server, for a person who does not run their own.
@@ -40,14 +51,18 @@ class _SyncScreenState extends State<SyncScreen> {
   /// The passkey sheet is on iOS only for now. Android follows after #67.
   bool get _passkeys => defaultTargetPlatform == TargetPlatform.iOS;
 
-  Future<void> _passkey() async {
+  Future<void> _passkey() =>
+      _signIn(() => widget.controller.signInWithPasskey(serverUrl: _url.text));
+
+  Future<void> _gitHub() =>
+      _signIn(() => widget.controller.signInWithGitHub(serverUrl: _url.text));
+
+  Future<void> _signIn(Future<String> Function() signIn) async {
     setState(() {
       _busy = true;
       _message = null;
     });
-    final message = await widget.controller.signInWithPasskey(
-      serverUrl: _url.text,
-    );
+    final message = await signIn();
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -149,6 +164,19 @@ class _SyncScreenState extends State<SyncScreen> {
                     child: const Text('Sign in with a passkey'),
                   ),
                 ),
+                if (_github) ...[
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ShadButton.outline(
+                      key: const ValueKey('github-sign-in'),
+                      enabled: !_busy,
+                      onPressed: _gitHub,
+                      leading: const Icon(LucideIcons.logIn),
+                      child: const Text('Sign in with GitHub'),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 24),
                 const Text('Or use a token instead'),
               ],

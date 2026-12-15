@@ -21,6 +21,7 @@ import UIKit
     ShareHostSetup.setUp(binaryMessenger: registrar.messenger(), api: host)
     PasskeyHostSetup.setUp(binaryMessenger: registrar.messenger(), api: PasskeySheet())
     LinkHostSetup.setUp(binaryMessenger: registrar.messenger(), api: ExternalLinks())
+    WebAuthHostSetup.setUp(binaryMessenger: registrar.messenger(), api: WebAuthBrowser())
   }
 }
 
@@ -141,6 +142,68 @@ final class PasskeySheet: NSObject, PasskeyHost, ASAuthorizationControllerDelega
     continuation = nil
     controller = nil
     waiting?.resume(with: result)
+  }
+}
+
+/// The browser of the GitHub hand-off (GH22-AC14):
+/// `ASWebAuthenticationSession` with an `https` callback on our host. iOS
+/// gives the matching redirect to the session, so the code never reaches a
+/// page. The session shares the cookies of Safari.
+final class WebAuthBrowser: NSObject, WebAuthHost,
+  ASWebAuthenticationPresentationContextProviding
+{
+  private var session: ASWebAuthenticationSession?
+
+  func httpsCallbackAvailable() throws -> Bool {
+    if #available(iOS 17.4, *) { return true }
+    return false
+  }
+
+  func open(url: String, callbackHost: String, callbackPath: String) async throws -> String {
+    guard #available(iOS 17.4, *) else {
+      throw PigeonError(code: "unsupported", message: nil, details: nil)
+    }
+    guard let start = URL(string: url) else {
+      throw PigeonError(code: "failed", message: nil, details: nil)
+    }
+    return try await withCheckedThrowingContinuation { continuation in
+      DispatchQueue.main.async {
+        // One browser at a time.
+        guard self.session == nil else {
+          continuation.resume(throwing: PigeonError(code: "failed", message: nil, details: nil))
+          return
+        }
+        let session = ASWebAuthenticationSession(
+          url: start, callback: .https(host: callbackHost, path: callbackPath)
+        ) { returned, error in
+          self.session = nil
+          if let returned {
+            continuation.resume(returning: returned.absoluteString)
+            return
+          }
+          // The error text stays on the phone: Dart gets the code only.
+          let canceled =
+            (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
+          continuation.resume(
+            throwing: PigeonError(
+              code: canceled ? "canceled" : "failed", message: nil, details: nil))
+        }
+        session.presentationContextProvider = self
+        session.prefersEphemeralWebBrowserSession = false
+        self.session = session
+        if !session.start() {
+          self.session = nil
+          continuation.resume(throwing: PigeonError(code: "failed", message: nil, details: nil))
+        }
+      }
+    }
+  }
+
+  func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+    let windows = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap(\.windows)
+    return windows.first(where: \.isKeyWindow) ?? windows.first ?? ASPresentationAnchor()
   }
 }
 
