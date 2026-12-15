@@ -8,12 +8,15 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
 - The reader has a note and tags for each link (#73). "Write a note"
   keeps a note of up to 4,000 characters in the `atode` namespace of the
   link, and the GoodLinks data does not change. "Add a tag" and the × of
   a tag change the tags. The note syncs with a server of version 0.13.0
   or later. With an older server, the note waits, the status line says
   so, and the other changes still sync.
+
 ## [0.7.0] - 2026-12-15
 
 - The list and the reader work from the keyboard (#73). In the list, Down
