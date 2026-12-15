@@ -410,9 +410,10 @@ void main() {
       expect(find.text('No note.'), findsOneWidget);
       await writeNote(tester, '  Read again before the review.  ');
       final link = await stored(app);
-      expect(link.customAttributes['atode'], {
-        'note': 'Read again before the review.',
-      });
+      final atode = link.customAttributes['atode']! as Map<String, Object?>;
+      expect(atode['note'], 'Read again before the review.');
+      expect(DateTime.tryParse(atode['noteChangedAt']! as String), isNotNull);
+      expect(atode.keys, {'note', 'noteChangedAt'});
       expect(
         link.customAttributes['goodlinks'],
         readerLink().link.customAttributes['goodlinks'],
@@ -421,7 +422,11 @@ void main() {
       expect(find.text('No note.'), findsNothing);
 
       await writeNote(tester, '   ');
-      expect((await stored(app)).customAttributes['atode'], isEmpty);
+      // The removal keeps its time, so it can win a merge (GH82-AC1).
+      final removed =
+          (await stored(app)).customAttributes['atode']!
+              as Map<String, Object?>;
+      expect(removed.keys, {'noteChangedAt'});
       expect(find.text('No note.'), findsOneWidget);
     });
 
@@ -635,14 +640,15 @@ void main() {
       await tester.tap(delete);
       await tester.pumpAndSettle();
 
-      expect(await stored(app), [
-        {
-          'id': 'h000000000000000a',
-          'content': 'A first synthetic mark.',
-          'createdAt': '2026-12-15T09:00:00.000Z',
-          'note': 'Keep this one.',
-        },
-      ]);
+      final items = [for (final h in await stored(app)) h! as Map];
+      expect(items, hasLength(2));
+      expect(items.first['id'], 'h000000000000000a');
+      expect(items.first['content'], 'A first synthetic mark.');
+      expect(items.first['note'], 'Keep this one.');
+      expect(DateTime.tryParse(items.first['updatedAt']! as String), isNotNull);
+      // The delete leaves a tombstone (GH82-AC1).
+      expect(items.last.keys, {'id', 'deletedAt'});
+      expect(items.last['id'], 'h000000000000000b');
       expect(find.text('Keep this one.'), findsOneWidget);
       expect(find.text('A second synthetic mark.'), findsNothing);
       // The GoodLinks highlight has no controls.
@@ -663,5 +669,57 @@ void main() {
       );
       expect(await stored(app), isEmpty);
     });
+  });
+
+  testWidgets('GH82-AC9 the reader writes with times and shows no tombstone', (
+    tester,
+  ) async {
+    final base = readerLink();
+    final app = await openReader(
+      tester,
+      link: LinkState.created(
+        base.link.copyWith(
+          customAttributes: {
+            ...base.link.customAttributes,
+            'atode': {
+              'highlights': [
+                {
+                  'id': 'h000000000000000a',
+                  'content': 'A synthetic mark.',
+                  'createdAt': '2026-12-15T09:00:00.000Z',
+                },
+                {
+                  'id': 'h00000000000000dd',
+                  'deletedAt': '2026-12-15T08:00:00.000Z',
+                },
+              ],
+            },
+          },
+        ),
+      ),
+    );
+    expect(find.text('A synthetic mark.'), findsOneWidget);
+    final delete = find.byKey(
+      const Key('reader-highlight-delete-h000000000000000a'),
+    );
+    await tester.ensureVisible(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await app.controller.saveNote('A synthetic note.');
+    await tester.pumpAndSettle();
+
+    final link = await app.service.find(url);
+    final atode = link.customAttributes['atode']! as Map<String, Object?>;
+    expect(atode['note'], 'A synthetic note.');
+    expect(atode['noteChangedAt'], isA<String>());
+    final items = [for (final h in atode['highlights']! as List) h! as Map];
+    expect(
+      [for (final h in items) h['id']],
+      ['h000000000000000a', 'h00000000000000dd'],
+    );
+    expect(items.every((h) => h.containsKey('deletedAt')), isTrue);
+    expect(find.text('A synthetic mark.'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
   });
 }

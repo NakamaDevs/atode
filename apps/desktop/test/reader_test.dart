@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_desktop/src/reader.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -269,27 +267,6 @@ Text right after.
   });
 
   group('GH-73 step 4a: the note', () {
-    test('GH73-AC15 withNote trims, and an empty note removes the key', () {
-      const value = {
-        'highlights': ['kept'],
-      };
-      expect(withNote(value, '  A note.  '), {
-        'highlights': ['kept'],
-        'note': 'A note.',
-      });
-      expect(withNote({'note': 'Old', 'x': 1}, '   '), {'x': 1});
-      expect(withNote(const {}, 'n' * maxNoteLength), {
-        'note': 'n' * maxNoteLength,
-      });
-    });
-
-    test('GH73-AC16 withNote refuses more than 4,000 characters', () {
-      expect(
-        () => withNote(const {}, 'n' * (maxNoteLength + 1)),
-        throwsA(isA<NoteTooLong>()),
-      );
-    });
-
     test('GH73-AC15 the atode value leaves out the keys of the server, and '
         'the note is searched after the summary', () {
       final noted = link(
@@ -321,83 +298,6 @@ Text right after.
   });
 
   group('GH-73 step 4b: highlights', () {
-    final at = DateTime.utc(2026, 12, 15, 9, 30);
-
-    test('GH73-AC22 withHighlight adds a trimmed highlight at the end', () {
-      final value = withHighlight(
-        {
-          'note': 'Kept',
-          'highlights': [
-            {'id': 'h0000000000000001', 'content': 'First'},
-          ],
-        },
-        '  A selected line.  ',
-        id: 'h00000000000000ff',
-        at: at,
-      );
-      expect(value['note'], 'Kept');
-      expect(value['highlights'], [
-        {'id': 'h0000000000000001', 'content': 'First'},
-        {
-          'id': 'h00000000000000ff',
-          'content': 'A selected line.',
-          'createdAt': '2026-12-15T09:30:00.000Z',
-        },
-      ]);
-    });
-
-    test('GH73-AC22 withHighlight refuses an empty or a long text', () {
-      expect(
-        () => withHighlight(const {}, '   ', id: 'h1', at: at),
-        throwsA(isA<HighlightNotValid>()),
-      );
-      expect(
-        () => withHighlight(
-          const {},
-          'x' * (maxHighlightLength + 1),
-          id: 'h1',
-          at: at,
-        ),
-        throwsA(isA<HighlightNotValid>()),
-      );
-      expect(
-        withHighlight(const {}, 'x' * maxHighlightLength, id: 'h1', at: at),
-        contains('highlights'),
-      );
-    });
-
-    test('GH73-AC22 a new id is h and 16 hexadecimal digits', () {
-      final ids = {for (var i = 0; i < 50; i++) newHighlightId(Random(i))};
-      expect(ids, hasLength(50));
-      for (final id in ids) {
-        expect(id, matches(RegExp(r'^h[0-9a-f]{16}$')));
-      }
-    });
-
-    test('GH73-AC23 a note on a highlight, and a delete', () {
-      const value = {
-        'highlights': [
-          {'id': 'ha', 'content': 'A'},
-          {'id': 'hb', 'content': 'B', 'note': 'Old'},
-        ],
-      };
-      expect(withHighlightNote(value, 'ha', ' New ')['highlights'], [
-        {'id': 'ha', 'content': 'A', 'note': 'New'},
-        {'id': 'hb', 'content': 'B', 'note': 'Old'},
-      ]);
-      expect(withHighlightNote(value, 'hb', '  ')['highlights'], [
-        {'id': 'ha', 'content': 'A'},
-        {'id': 'hb', 'content': 'B'},
-      ]);
-      expect(withoutHighlight(value, 'ha')['highlights'], [
-        {'id': 'hb', 'content': 'B', 'note': 'Old'},
-      ]);
-      expect(
-        () => withHighlightNote(value, 'ha', 'n' * (maxNoteLength + 1)),
-        throwsA(isA<NoteTooLong>()),
-      );
-    });
-
     test('GH73-AC22 the reader merges both kinds of highlights by time, and '
         'marks the GoodLinks ones', () {
       final both = link(

@@ -165,7 +165,7 @@ final class DesktopController extends ChangeNotifier {
     (link) {
       final Map<String, Object?> value;
       try {
-        value = withNote(atodeValueOf(link), text);
+        value = withNote(atodeValueOf(link), text, at: DateTime.now().toUtc());
       } on NoteTooLong {
         return null;
       }
@@ -201,7 +201,12 @@ final class DesktopController extends ChangeNotifier {
     (link) {
       final Map<String, Object?> value;
       try {
-        value = withHighlightNote(atodeValueOf(link), id, text);
+        value = withHighlightNote(
+          atodeValueOf(link),
+          id,
+          text,
+          at: DateTime.now().toUtc(),
+        );
       } on NoteTooLong {
         return null;
       }
@@ -215,7 +220,7 @@ final class DesktopController extends ChangeNotifier {
   Future<void> deleteHighlight(String id) => _writeReader(
     (link) => service.putAtodeAttributes(
       link.normalizedUrl,
-      withoutHighlight(atodeValueOf(link), id),
+      withoutHighlight(atodeValueOf(link), id, at: DateTime.now().toUtc()),
     ),
   );
 

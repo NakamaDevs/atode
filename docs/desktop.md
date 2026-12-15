@@ -187,8 +187,12 @@ before 0.13.0 does not know that call. The note then waits, and the
 status line says "Synced. Notes wait for a newer server." The other
 changes still sync. The tags sync as before.
 
-When two devices change the note of one link before they sync, the later
-sync wins.
+When two devices change the note or the highlights of one link before
+they sync, both keep the work of both (#82). The later change of each
+highlight wins, and the later note wins. A deleted highlight leaves a
+mark with its id and time, so a sync does not bring it back. A mark goes
+away after 90 days. The spec is
+[gh-82-atode-attributes-merge.md](specs/gh-82-atode-attributes-merge.md).
 
 ### Highlights
 

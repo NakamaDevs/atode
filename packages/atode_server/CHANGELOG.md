@@ -21,6 +21,12 @@ under the new version. See `docs/releasing.md`.
   up to 3 MiB, from 512 KiB, so a batch of 1 MiB of Markdown fits.
   Migration `20261215053420144-article-text` adds the table.
 
+### Changed
+
+- `atode_core` merges the `atode` namespace of a link by highlight
+  (#82). This component does not write the namespace, so nothing changes
+  for the user.
+
 ## [0.14.0] - 2026-12-15
 
 - Answers go out with gzip when the client asks for it (#79). This covers

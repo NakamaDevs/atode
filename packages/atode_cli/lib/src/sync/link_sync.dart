@@ -13,13 +13,9 @@ import 'storage_area.dart';
 import 'storage_area_link_store.dart';
 import 'sync_state.dart';
 
-/// The namespace of `customAttributes` that Atode itself writes: the note
-/// of a link and the highlights that the person makes (GH-73).
-const atodeNamespace = 'atode';
-
 /// The `putAttributes` call of a server (GH-41), which replaces one
 /// namespace of each link. A sync run sends the queue of [atodeNamespace]
-/// values with it (GH73-AC18).
+/// values with it, after its pull (GH73-AC18, GH82-AC6).
 typedef PutAttributes = Future<List<AttributesResult>> Function(
   String namespace,
   List<({String normalizedUrl, Map<String, Object?> value})> writes,
@@ -381,11 +377,6 @@ final class LinkSync {
       return [...deletes, ...live];
     });
 
-    // The namespace values go first: the push answer then has them.
-    final attributesWait = putAttributes == null
-        ? snapshot.attributesWait
-        : await _sendAttributes(snapshot, putAttributes, ours);
-
     final merged = outgoing.isEmpty
         ? const <LinkState>[]
         : await backend.pushStates(outgoing);
@@ -410,35 +401,44 @@ final class LinkSync {
       // waits for the server. The answer is then older than the local
       // link, so it is not applied; the pull below brings the new state.
       final now = await store.readAll();
-      await _apply([
+      final applied = await _apply([
         for (final answer in merged)
           if (now[answer.key] == sentLinks[answer.key]) answer,
       ], next);
+      if (!identical(applied, next)) await state.write(applied);
     });
 
     final pulled = await _pull(backend, snapshot.cursor);
 
     await lock.run(() async {
       final current = ours(await state.read());
-      await _apply(pulled.states, current);
+      final applied = await _apply(pulled.states, current);
       await state.write(
-        current.copyWith(
+        applied.copyWith(
           cursor: pulled.cursor,
           clearCursor: pulled.cursor == null,
           syncedAt: _clock().toUtc(),
           clearError: true,
           clearRetry: true,
-          attributesWait: attributesWait,
         ),
       );
     });
+
+    // The queue goes after the pull, so each value is the merge of the
+    // server value and the local one (GH82-AC6).
+    if (putAttributes != null) {
+      final wait = await _sendAttributes(putAttributes, ours);
+      await lock.run(
+        () => _mutate((s) => ours(s).copyWith(attributesWait: wait)),
+      );
+    }
     return SyncOutcome.synced(
       sent: outgoing.length,
       received: pulled.states.length,
     );
   }
 
-  /// Sends the queued [atodeNamespace] values of [snapshot] with
+  /// Sends the queued [atodeNamespace] values with
   /// [putAttributes], at most [maxAttributesBatch] in one call, and removes
   /// each sent value that did not change meanwhile (GH73-AC18). Each result
   /// ends the write: `notFound` means that the server deleted the link.
@@ -449,11 +449,11 @@ final class LinkSync {
   /// `InvalidAttributesRequest`, is not an `HttpException`, so it fails the
   /// run like any other error.
   Future<bool> _sendAttributes(
-    SyncState snapshot,
     PutAttributes putAttributes,
     SyncState Function(SyncState) ours,
   ) async {
-    final queued = snapshot.attributes.entries.toList();
+    final queue = await lock.run(() async => ours(await state.read()));
+    final queued = queue.attributes.entries.toList();
     for (var start = 0; start < queued.length; start += maxAttributesBatch) {
       final batch = queued.sublist(
         start,
@@ -510,9 +510,12 @@ final class LinkSync {
   ///
   /// A key with no unsent local work takes the server's state. A key with
   /// unsent work merges it with the local state, so a later local change
-  /// and a save after a delete are kept.
-  Future<void> _apply(List<LinkState> incoming, SyncState current) async {
-    if (incoming.isEmpty) return;
+  /// and a save after a delete are kept. A queued atode value merges with
+  /// the server's (GH82-AC8). Returns [current] with that queue; the caller
+  /// stores it.
+  Future<SyncState> _apply(List<LinkState> incoming, SyncState current) async {
+    if (incoming.isEmpty) return current;
+    final queue = {...current.attributes};
     final links = await store.readAll();
     final pending = current.pending.toSet();
     // The last result of each key: a link to store, or null to remove.
@@ -525,18 +528,34 @@ final class LinkSync {
       final merged = mine == null || (change == null && !pending.contains(key))
           ? state
           : mergeLinkStates(mine, state);
-      // An unsent atode value stays over the server's (GH73-AC19).
-      final queued = current.attributes[key];
-      final result = queued == null || merged.isDeleted
-          ? merged
-          : merged.copyWith(
-              link: merged.link.copyWith(
-                customAttributes: {
-                  ...merged.link.customAttributes,
-                  atodeNamespace: queued,
-                },
-              ),
-            );
+      // An unsent atode value merges with the server's, and the queue
+      // takes the result (GH82-AC8).
+      final queued = queue[key];
+      var result = merged;
+      if (queued != null && !merged.isDeleted) {
+        final both = mergeAtodeAttributes(atodeValueOf(merged.link), queued);
+        try {
+          result = merged.copyWith(
+            link: merged.link.copyWith(
+              customAttributes: {
+                ...merged.link.customAttributes,
+                atodeNamespace: both,
+              },
+            ),
+          );
+          queue[key] = both;
+        } on ArgumentError {
+          // The merge passes the 64 KiB limit: the local value stays.
+          result = merged.copyWith(
+            link: merged.link.copyWith(
+              customAttributes: {
+                ...merged.link.customAttributes,
+                atodeNamespace: queued,
+              },
+            ),
+          );
+        }
+      }
       if (result.isDeleted) {
         if (links.remove(key) != null) results[key] = null;
       } else if (local != result.link) {
@@ -551,6 +570,12 @@ final class LinkSync {
           if (entry.value == null) entry.key,
       ],
     );
+    final changed =
+        queue.length != current.attributes.length ||
+        queue.entries.any(
+          (e) => !identical(e.value, current.attributes[e.key]),
+        );
+    return changed ? current.copyWith(attributes: queue) : current;
   }
 
   /// The state of the unsent local work on a link: the tombstone of a

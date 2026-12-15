@@ -8,6 +8,10 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- `atode_core` merges the `atode` namespace of a link by highlight
+  (#82). This component does not write the namespace, so nothing changes
+  for the user.
+
 - The extension sends its build, `chrome-extension/<version>`, with each
   sync pull and with the server check (#77). A server with a minimum
   client version refuses a pull with no build.

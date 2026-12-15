@@ -412,8 +412,9 @@ Scenario: GH73-AC24 Screenshots of the writes are evidence
   uses a fallback font.
 - Two devices that change the `atode` namespace of one link before they
   sync: the later `putAttributes` call wins the whole namespace, so a
-  highlight or a note of the other device is lost. Only the desktop app
-  writes the namespace now. A merge by highlight id is a later change.
+  highlight or a note of the other device is lost. GH-82
+  ([spec](gh-82-atode-attributes-merge.md)) merges the namespace by
+  highlight.
 - The production server must be 0.13.0 or later for the notes to sync.
   Until then the notes stay local and queued (GH73-AC20).
 - A change to `packages/atode_cli` is a change of the CLI and the MCP

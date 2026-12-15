@@ -46,6 +46,7 @@ void main() {
   // pushStates calls came before it.
   late List<List<String>> puts;
   late List<int> pushesBefore;
+  late List<int> pullsBefore;
   late List<Object> putFailures;
   late Future<void> Function()? duringPut;
 
@@ -55,6 +56,7 @@ void main() {
   ) async {
     puts.add([for (final write in writes) write.normalizedUrl]);
     pushesBefore.add(server.pushes.length);
+    pullsBefore.add(server.pulls.length);
     if (putFailures.isNotEmpty) throw putFailures.removeAt(0);
     final hook = duringPut;
     duringPut = null;
@@ -89,6 +91,7 @@ void main() {
     now = DateTime.utc(2026, 12, 15, 9);
     puts = [];
     pushesBefore = [];
+    pullsBefore = [];
     putFailures = [];
     duringPut = null;
     sync = LinkSync(
@@ -112,6 +115,8 @@ void main() {
     expect(first.status, SyncStatus.synced, reason: first.error);
     puts.clear();
     pushesBefore.clear();
+    pullsBefore.clear();
+    server.pulls.clear();
     server.pushes.clear();
   }
 
@@ -182,8 +187,8 @@ void main() {
     );
   });
 
-  test('GH73-AC18: 150 queued values go in calls of 100 and 50, before the '
-      'push, and leave the queue', () async {
+  test('GH73-AC18 GH82-AC6: 150 queued values go in calls of 100 and 50, '
+      'after the push and the pull, and leave the queue', () async {
     await synced(150);
     for (var i = 0; i < 150; i++) {
       await sync.putAttributesLocal(key(i), {'note': 'Note $i'});
@@ -192,7 +197,8 @@ void main() {
     final outcome = await run();
     expect(outcome.status, SyncStatus.synced);
     expect(puts.map((call) => call.length), [100, 50]);
-    expect(pushesBefore, [0, 0]);
+    expect(pushesBefore, [1, 1]);
+    expect(pullsBefore, [1, 1]);
     expect(server.pushes, hasLength(1));
     expect((await state.read()).attributes, isEmpty);
     final atode =
@@ -233,31 +239,133 @@ void main() {
     );
   });
 
-  test('GH73-AC19: a pull keeps the queued atode value and takes the other '
-      'namespaces', () async {
+  test('GH82-AC8: a pulled value merges into the queue, and the goodlinks '
+      'namespace comes from the server', () async {
     await synced(2);
     // Another client writes both namespaces on the server.
+    final theirs = withHighlight(
+      withNote(const {}, 'Theirs', at: now),
+      'Their line.',
+      id: 'h0000000000000001',
+      at: now,
+    );
     final stored = server.states[key(1)]!;
     server.states[key(1)] = stored.copyWith(
       link: stored.link.copyWith(
         customAttributes: {
           'goodlinks': {'source': 'goodlinks', 'fields': <String, Object?>{}},
-          'atode': {'note': 'Theirs', 'source': 'atode'},
+          'atode': {...theirs, 'source': 'atode'},
         },
       ),
       attributesChangedAt: now,
     );
     server.log.add(key(1));
-    await sync.putAttributesLocal(key(1), {'note': 'Mine'});
-    // The server does not send the queue: the call is not known.
+    final later = now.add(const Duration(minutes: 1));
+    final mine = withHighlight(
+      withNote(const {}, 'Mine', at: later),
+      'My line.',
+      id: 'h0000000000000002',
+      at: later,
+    );
+    await sync.putAttributesLocal(key(1), mine);
+    // The server does not take the queue, so the merge stays local.
     putFailures.add(methodNotFound());
     await run();
+
+    final both = mergeAtodeAttributes(theirs, mine);
+    expect(both['note'], 'Mine');
+    expect((both['highlights']! as List).length, 2);
     final local = await store.find(key(1));
-    expect(local!.customAttributes['atode'], {'note': 'Mine'});
+    expect(local!.customAttributes['atode'], both);
     expect(local.customAttributes['goodlinks'], {
       'source': 'goodlinks',
       'fields': <String, Object?>{},
     });
+    expect((await state.read()).attributes, {key(1): both});
+  });
+
+  test('GH82-AC7: two devices keep the work of both', () async {
+    // Device B shares the server and the putAttributes call.
+    final areaB = FakeStorageArea();
+    final storeB = StorageAreaLinkStore(areaB);
+    final syncB = LinkSync(
+      store: storeB,
+      state: SyncStateStore(areaB),
+      clock: () => now,
+      random: Random(82),
+      delay: (wait) async => now = now.add(wait),
+    );
+    Future<SyncOutcome> runB() =>
+        syncB.run(serverUrl: serverUrl, backend: server, putAttributes: put);
+    Map<String, Object?> atodeOf(Link? link) => atodeValueOf(link!);
+
+    await synced(2);
+    expect((await runB()).status, SyncStatus.synced);
+    expect(await storeB.find(key(1)), isNotNull);
+
+    // Both devices work offline on link 1.
+    final a = await sync.putAttributesLocal(
+      key(1),
+      withHighlight(
+        withHighlight(
+          withNote(const {}, 'Note of A', at: now),
+          'Line of A.',
+          id: 'h00000000000000a1',
+          at: now,
+        ),
+        'A line that A deletes.',
+        id: 'h00000000000000a2',
+        at: now,
+      ),
+    );
+    final later = now.add(const Duration(minutes: 5));
+    await syncB.putAttributesLocal(
+      key(1),
+      withHighlight(
+        withNote(const {}, 'Note of B', at: later),
+        'Line of B.',
+        id: 'h00000000000000b1',
+        at: later,
+      ),
+    );
+
+    // A syncs, then B, then A deletes one highlight and both sync again.
+    await run();
+    await runB();
+    final deleteAt = later.add(const Duration(minutes: 5));
+    await sync.putAttributesLocal(
+      key(1),
+      withoutHighlight(
+        atodeOf(await store.find(key(1))),
+        'h00000000000000a2',
+        at: deleteAt,
+      ),
+    );
+    expect(a, isNotNull);
+    await run();
+    await runB();
+    await run();
+
+    for (final value in [
+      atodeOf(await store.find(key(1))),
+      atodeOf(await storeB.find(key(1))),
+    ]) {
+      expect(value['note'], 'Note of B');
+      final live = [
+        for (final h in value['highlights']! as List)
+          if ((h! as Map)['content'] != null) h['id'],
+      ];
+      expect(live, ['h00000000000000a1', 'h00000000000000b1']);
+      expect(
+        [
+          for (final h in value['highlights']! as List)
+            if ((h! as Map).containsKey('deletedAt')) h['id'],
+        ],
+        ['h00000000000000a2'],
+      );
+    }
+    expect((await state.read()).attributes, isEmpty);
+    expect((await SyncStateStore(areaB).read()).attributes, isEmpty);
   });
 
   test('GH73-AC20: a server with no putAttributes keeps the queue, and the '

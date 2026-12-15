@@ -8,6 +8,10 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- `atode_core` merges the `atode` namespace of a link by highlight
+  (#82). This component does not write the namespace, so nothing changes
+  for the user.
+
 - The generated server client has the optional `build` parameter of
   `link.changes` and `link.list`, and the error `ClientUpdateRequired`
   (#77). The web app does not call the link feed, so nothing changes for

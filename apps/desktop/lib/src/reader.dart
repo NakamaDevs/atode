@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:atode_core/atode_core.dart';
-import 'package:atode_cli/atode_cli.dart' show StorageArea, atodeNamespace;
+import 'package:atode_cli/atode_cli.dart' show StorageArea;
 
 /// The words a minute of the reading time (GH-73).
 const wordsPerMinute = 230;
@@ -127,110 +127,6 @@ List<ArticleBlock> articleBlocks(String text) {
 
 /// What the reader shows for one link (GH73-AC1 to AC4). A value of the
 /// wrong type is left out.
-/// The most characters of a note, after trim (GH-73 step 4).
-const maxNoteLength = 4000;
-
-/// A note with more than [maxNoteLength] characters.
-final class NoteTooLong implements Exception {
-  const NoteTooLong();
-}
-
-/// The [atodeNamespace] value of [link] as the app writes it: without the
-/// `source` and the `importedAt` that the server adds.
-Map<String, Object?> atodeValueOf(Link link) {
-  final raw = link.customAttributes[atodeNamespace];
-  if (raw is! Map) return {};
-  return {
-    for (final entry in raw.entries)
-      if (entry.key != 'source' && entry.key != 'importedAt')
-        '${entry.key}': entry.value,
-  };
-}
-
-/// [value] with the note [text], trimmed. An empty note removes the key
-/// (GH73-AC15). Throws [NoteTooLong] over [maxNoteLength] characters.
-Map<String, Object?> withNote(Map<String, Object?> value, String text) {
-  final note = text.trim();
-  if (note.length > maxNoteLength) throw const NoteTooLong();
-  return {
-    for (final entry in value.entries)
-      if (entry.key != 'note') entry.key: entry.value,
-    if (note.isNotEmpty) 'note': note,
-  };
-}
-
-/// The most characters of a highlight, after trim (GH-73 step 4).
-const maxHighlightLength = 2000;
-
-/// A highlight that is empty or has more than [maxHighlightLength]
-/// characters.
-final class HighlightNotValid implements Exception {
-  const HighlightNotValid();
-}
-
-/// A new highlight id: `h` and 16 random hexadecimal digits.
-String newHighlightId(Random random) {
-  final digits = StringBuffer('h');
-  for (var i = 0; i < 16; i++) {
-    digits.write(random.nextInt(16).toRadixString(16));
-  }
-  return digits.toString();
-}
-
-List<Map<String, Object?>> _highlightsOf(Map<String, Object?> value) => [
-  for (final item
-      in value['highlights'] is List
-          ? value['highlights']! as List
-          : const <Object?>[])
-    if (item is Map) {for (final e in item.entries) '${e.key}': e.value},
-];
-
-Map<String, Object?> _withHighlights(
-  Map<String, Object?> value,
-  List<Map<String, Object?>> highlights,
-) => {
-  for (final entry in value.entries)
-    if (entry.key != 'highlights') entry.key: entry.value,
-  if (highlights.isNotEmpty) 'highlights': highlights,
-};
-
-/// [value] with a new highlight of [text], trimmed, at the end
-/// (GH73-AC22). Throws [HighlightNotValid] for an empty text or more than
-/// [maxHighlightLength] characters.
-Map<String, Object?> withHighlight(
-  Map<String, Object?> value,
-  String text, {
-  required String id,
-  required DateTime at,
-}) {
-  final content = text.trim();
-  if (content.isEmpty || content.length > maxHighlightLength) {
-    throw const HighlightNotValid();
-  }
-  return _withHighlights(value, [
-    ..._highlightsOf(value),
-    {'id': id, 'content': content, 'createdAt': at.toUtc().toIso8601String()},
-  ]);
-}
-
-/// [value] with the note [text] on the highlight [id], with the rules of
-/// [withNote] (GH73-AC23).
-Map<String, Object?> withHighlightNote(
-  Map<String, Object?> value,
-  String id,
-  String text,
-) => _withHighlights(value, [
-  for (final highlight in _highlightsOf(value))
-    highlight['id'] == id ? withNote(highlight, text) : highlight,
-]);
-
-/// [value] with no highlight [id] (GH73-AC23).
-Map<String, Object?> withoutHighlight(Map<String, Object?> value, String id) =>
-    _withHighlights(value, [
-      for (final highlight in _highlightsOf(value))
-        if (highlight['id'] != id) highlight,
-    ]);
-
 final class ReaderContent {
   ReaderContent._({
     required this.link,
