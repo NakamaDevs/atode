@@ -136,6 +136,23 @@ shows the home folder as `~`. The Backups section of the web app shows the
 last report of each device. A report that fails does not change the
 backup.
 
+## The reader
+
+"Read" in the details pane opens the reader of the link (#73). It shows
+the title, the author, the word count, the reading time, the summary,
+and the GoodLinks highlights with their notes, from the GoodLinks data of
+an import (#41). A link with no GoodLinks data shows only its own fields.
+
+The article text is not stored yet. The reader says so, and "Open" in the
+details pane opens the page in the browser. The article text comes in a
+later step, after the server keeps it (#41).
+
+The bar of the reader sets the font (Sans, Serif, Mono), the size (14 to
+26 points), the width (Narrow, Medium, Wide), and the theme (Like the
+app, Light, Dark). The app keeps them in the profile. "Back" closes the
+reader, and the link stays selected. The spec is
+[gh-73-desktop-reader.md](specs/gh-73-desktop-reader.md).
+
 ## Restore from a backup (macOS)
 
 "Restore…" in the backup section opens the restore view (#72). It lists

@@ -1,0 +1,291 @@
+import 'package:atode_theme/atode_theme.dart';
+import 'package:flutter/widgets.dart';
+import 'package:shad/shad.dart';
+
+import '../desktop_controller.dart';
+import '../reader.dart';
+
+/// The reader of one link (GH-73): the facts, the GoodLinks highlights and
+/// notes, and the article text, with the reading settings.
+class ReaderView extends StatelessWidget {
+  const ReaderView({
+    super.key,
+    required this.controller,
+    required this.content,
+  });
+
+  final DesktopController controller;
+  final ReaderContent content;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = controller.readerSettings;
+    final page = switch (settings.theme) {
+      ReaderTheme.app => ShadTheme.of(context),
+      ReaderTheme.light => atodeLightTheme,
+      ReaderTheme.dark => atodeDarkTheme,
+    };
+    return Column(
+      key: const Key('reader'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Controls(controller: controller, settings: settings),
+        const ShadSeparator.horizontal(margin: EdgeInsets.zero),
+        Expanded(
+          child: ShadTheme(
+            data: page,
+            child: ColoredBox(
+              key: const Key('reader-page'),
+              color: page.colorScheme.background,
+              child: _Page(content: content, settings: settings, theme: page),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Controls extends StatelessWidget {
+  const _Controls({required this.controller, required this.settings});
+
+  final DesktopController controller;
+  final ReaderSettings settings;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    // One row. A narrow window scrolls it to the side.
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: 12,
+        children: [
+          ShadButton.ghost(
+            key: const Key('reader-back'),
+            onPressed: controller.closeReader,
+            leading: const Icon(LucideIcons.arrowLeft),
+            child: const Text('Back'),
+          ),
+          ShadTabs<ReaderFont>(
+            key: const Key('reader-font'),
+            value: settings.font,
+            onChanged: (font) =>
+                controller.setReaderSettings(settings.copyWith(font: font)),
+            tabs: [
+              for (final font in ReaderFont.values)
+                ShadTab(value: font, child: Text(font.label)),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ShadButton.outline(
+                key: const Key('reader-smaller'),
+                size: ShadButtonSize.sm,
+                enabled: settings.size > ReaderSettings.smallest,
+                onPressed: () =>
+                    controller.setReaderSettings(settings.smaller()),
+                child: const Text('A−'),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text('${settings.size} pt'),
+              ),
+              ShadButton.outline(
+                key: const Key('reader-larger'),
+                size: ShadButtonSize.sm,
+                enabled: settings.size < ReaderSettings.largest,
+                onPressed: () =>
+                    controller.setReaderSettings(settings.larger()),
+                child: const Text('A+'),
+              ),
+            ],
+          ),
+          ShadTabs<ReaderWidth>(
+            key: const Key('reader-width'),
+            value: settings.width,
+            onChanged: (width) =>
+                controller.setReaderSettings(settings.copyWith(width: width)),
+            tabs: [
+              for (final width in ReaderWidth.values)
+                ShadTab(value: width, child: Text(width.label)),
+            ],
+          ),
+          ShadTabs<ReaderTheme>(
+            key: const Key('reader-theme'),
+            value: settings.theme,
+            onChanged: (theme) =>
+                controller.setReaderSettings(settings.copyWith(theme: theme)),
+            tabs: [
+              for (final theme in ReaderTheme.values)
+                ShadTab(value: theme, child: Text(theme.label)),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _Page extends StatelessWidget {
+  const _Page({
+    required this.content,
+    required this.settings,
+    required this.theme,
+  });
+
+  final ReaderContent content;
+  final ReaderSettings settings;
+  final ShadThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style;
+    final body = base.copyWith(
+      // Sans is the font of the app (Inter).
+      fontFamily: settings.font == ReaderFont.sans
+          ? base.fontFamily
+          : settings.font.family,
+      fontSize: settings.size.toDouble(),
+      height: 1.6,
+      color: theme.colorScheme.foreground,
+    );
+    final muted = body.copyWith(
+      fontSize: settings.size * 0.8,
+      color: theme.colorScheme.mutedForeground,
+    );
+    TextStyle heading(double scale) => body.copyWith(
+      fontSize: settings.size * scale,
+      fontWeight: FontWeight.w700,
+      height: 1.3,
+    );
+    final facts = [
+      ?content.author,
+      if (content.wordCount case final words?) '$words words',
+      if (content.readingMinutes case final minutes?) '$minutes min read',
+    ];
+    final gap = SizedBox(height: settings.size * 0.9);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          key: const Key('reader-column'),
+          constraints: BoxConstraints(maxWidth: settings.width.pixels),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(content.title, style: heading(1.6)),
+              gap,
+              if (facts.isNotEmpty) Text(facts.join(' · '), style: muted),
+              Text(content.link.url, style: muted),
+              if (content.summary case final summary?) ...[
+                gap,
+                Text(
+                  summary,
+                  style: body.copyWith(fontStyle: FontStyle.italic),
+                ),
+              ],
+              if (content.highlights.isNotEmpty) ...[
+                gap,
+                Text('Highlights', style: heading(1.15)),
+                for (final highlight in content.highlights)
+                  _Highlight(highlight: highlight, body: body, muted: muted),
+              ],
+              gap,
+              if (content.hasArticle)
+                for (final block in content.blocks)
+                  _Block(block: block, body: body, heading: heading)
+              else
+                Text(
+                  'The article text is not stored yet. Open the link to '
+                  'read it.',
+                  style: muted,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Highlight extends StatelessWidget {
+  const _Highlight({
+    required this.highlight,
+    required this.body,
+    required this.muted,
+  });
+
+  final ReaderHighlight highlight;
+  final TextStyle body;
+  final TextStyle muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(color: theme.colorScheme.primary, width: 3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(highlight.content, style: body),
+          if (highlight.note case final note?) Text(note, style: muted),
+        ],
+      ),
+    );
+  }
+}
+
+class _Block extends StatelessWidget {
+  const _Block({
+    required this.block,
+    required this.body,
+    required this.heading,
+  });
+
+  final ArticleBlock block;
+  final TextStyle body;
+  final TextStyle Function(double scale) heading;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final space = (body.fontSize ?? 18) * 0.7;
+    final child = switch (block.kind) {
+      BlockKind.heading1 => Text(block.text, style: heading(1.45)),
+      BlockKind.heading2 => Text(block.text, style: heading(1.25)),
+      BlockKind.heading3 => Text(block.text, style: heading(1.1)),
+      BlockKind.paragraph => Text(block.text, style: body),
+      BlockKind.listItem => Text('• ${block.text}', style: body),
+      BlockKind.quote => Container(
+        padding: const EdgeInsets.only(left: 12),
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(color: theme.colorScheme.border, width: 3),
+          ),
+        ),
+        child: Text(
+          block.text,
+          style: body.copyWith(
+            fontStyle: FontStyle.italic,
+            color: theme.colorScheme.mutedForeground,
+          ),
+        ),
+      ),
+    };
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: block.kind == BlockKind.listItem ? space / 3 : space,
+      ),
+      child: child,
+    );
+  }
+}

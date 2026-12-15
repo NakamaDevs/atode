@@ -6,6 +6,7 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_desktop/src/backup.dart';
 import 'package:atode_desktop/src/desktop_controller.dart';
 import 'package:atode_desktop/src/mcp_control.dart';
+import 'package:atode_desktop/src/reader.dart';
 import 'package:atode_desktop/src/sync_scheduler.dart';
 import 'package:atode_sync/atode_sync.dart';
 
@@ -238,12 +239,16 @@ final class TestApp {
             )
           : null,
       defaultServerUrl: serverUrl,
+      articles: articles,
       pickFolder: () async {
         pickFolderCalls++;
         return pickedFolder;
       },
     );
   }
+
+  /// The article text of each normalized URL (GH-73).
+  final articles = FakeArticles();
 
   /// The folder that "Open a backup folder…" gives, or null for Cancel.
   String? pickedFolder;
@@ -267,4 +272,12 @@ final class TestApp {
     vault.tokens['desktop'] = DeviceCredential(token: fakeToken).encode();
     await service.settings.setServerUrl(serverUrl);
   }
+}
+
+/// An [ArticleSource] with synthetic Markdown (GH-73).
+final class FakeArticles implements ArticleSource {
+  final texts = <String, String>{};
+
+  @override
+  Future<String?> article(Link link) async => texts[link.normalizedUrl];
 }

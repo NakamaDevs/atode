@@ -9,6 +9,7 @@ import '../backup.dart';
 import '../clipboard_url.dart';
 import '../desktop_controller.dart';
 import '../mcp_control.dart';
+import 'reader_view.dart';
 
 /// The Atode desktop app: sign-in, the link list with details, save, and
 /// settings. It draws with shad and the Atode themes, and it follows the
@@ -455,28 +456,33 @@ class _LinksScreenState extends State<LinksScreen> {
           ),
         ),
         const ShadSeparator.horizontal(margin: EdgeInsets.zero),
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(flex: 3, child: _list(context)),
-              if (selected != null) ...[
-                const ShadSeparator.vertical(margin: EdgeInsets.zero),
-                Expanded(
-                  flex: 2,
-                  child: LinkDetails(
-                    link: selected,
-                    synced: !controller.unsynced.contains(
-                      selected.normalizedUrl,
+        if (controller.reader case final content?)
+          Expanded(
+            child: ReaderView(controller: controller, content: content),
+          )
+        else
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(flex: 3, child: _list(context)),
+                if (selected != null) ...[
+                  const ShadSeparator.vertical(margin: EdgeInsets.zero),
+                  Expanded(
+                    flex: 2,
+                    child: LinkDetails(
+                      link: selected,
+                      synced: !controller.unsynced.contains(
+                        selected.normalizedUrl,
+                      ),
+                      controller: controller,
+                      openUrl: widget.openUrl,
                     ),
-                    controller: controller,
-                    openUrl: widget.openUrl,
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
         _StatusLine(controller: controller),
       ],
     );
@@ -764,6 +770,12 @@ class LinkDetails extends StatelessWidget {
           runSpacing: 8,
           children: [
             ShadButton(
+              key: const Key('details-reader'),
+              onPressed: controller.openReader,
+              leading: const Icon(LucideIcons.bookOpen),
+              child: const Text('Read'),
+            ),
+            ShadButton.outline(
               onPressed: () => openUrl(link.url),
               leading: const Icon(LucideIcons.externalLink),
               child: const Text('Open'),

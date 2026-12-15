@@ -1,0 +1,224 @@
+import 'package:atode_core/atode_core.dart';
+import 'package:atode_desktop/src/reader.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support.dart';
+
+Link link({Map<String, Object?> attributes = const {}}) => Link(
+  url: 'https://example.com/reader',
+  normalizedUrl: 'https://example.com/reader',
+  title: 'Synthetic reader link',
+  savedAt: DateTime.utc(2026, 12, 1, 8),
+  source: LinkSource.manual,
+  customAttributes: attributes,
+);
+
+Map<String, Object?> goodLinks({
+  Map<String, Object?> fields = const {},
+  List<Object?> highlights = const [],
+}) => {
+  'goodlinks': {
+    'source': 'goodlinks',
+    'importedAt': '2026-12-14T00:00:00.000Z',
+    'fields': fields,
+    'highlights': highlights,
+  },
+};
+
+void main() {
+  group('GH73-AC1: the GoodLinks facts', () {
+    test('summary, author, word count, and reading time', () {
+      final content = ReaderContent.fromLink(
+        link(
+          attributes: goodLinks(
+            fields: {
+              'summary': 'A synthetic summary.',
+              'author': 'Synthetic Author',
+              'wordCount': 1150,
+            },
+          ),
+        ),
+      );
+      expect(content.summary, 'A synthetic summary.');
+      expect(content.author, 'Synthetic Author');
+      expect(content.wordCount, 1150);
+      expect(content.readingMinutes, 5);
+    });
+
+    test('the reading time is at least 1 minute, rounded up', () {
+      expect(readingMinutes(1), 1);
+      expect(readingMinutes(230), 1);
+      expect(readingMinutes(231), 2);
+    });
+  });
+
+  group('GH73-AC2: a value of the wrong type is not shown', () {
+    test('a number summary and a string word count', () {
+      final content = ReaderContent.fromLink(
+        link(
+          attributes: goodLinks(
+            fields: {'summary': 7, 'author': '  ', 'wordCount': '1150'},
+          ),
+        ),
+      );
+      expect(content.summary, isNull);
+      expect(content.author, isNull);
+      expect(content.wordCount, isNull);
+      expect(content.readingMinutes, isNull);
+    });
+
+    test('a link with no GoodLinks data, or a damaged namespace', () {
+      for (final attributes in <Map<String, Object?>>[
+        // A Link refuses a namespace that is not an object, so that case
+        // cannot reach the reader.
+        const {},
+        {
+          'goodlinks': {'fields': 3, 'highlights': 'x'},
+        },
+        goodLinks(fields: {'wordCount': -4}),
+      ]) {
+        final content = ReaderContent.fromLink(link(attributes: attributes));
+        expect(content.summary, isNull);
+        expect(content.wordCount, isNull);
+        expect(content.highlights, isEmpty);
+        expect(content.title, 'Synthetic reader link');
+      }
+    });
+  });
+
+  test('GH73-AC3: the highlights come oldest first with their notes', () {
+    final content = ReaderContent.fromLink(
+      link(
+        attributes: goodLinks(
+          highlights: [
+            {
+              'id': 'h2',
+              'content': 'Second synthetic highlight',
+              'createdAt': 1765000200,
+            },
+            {'id': 'h0', 'note': 'A note with no content', 'createdAt': 1},
+            {
+              'id': 'h1',
+              'content': 'First synthetic highlight',
+              'note': 'A synthetic note',
+              'createdAt': 1765000100,
+            },
+            'not a map',
+          ],
+        ),
+      ),
+    );
+    expect(
+      [for (final h in content.highlights) h.content],
+      ['First synthetic highlight', 'Second synthetic highlight'],
+    );
+    expect(content.highlights.first.note, 'A synthetic note');
+    expect(content.highlights.last.note, isNull);
+  });
+
+  group('GH73-AC4: the article text as plain blocks', () {
+    test('headings, paragraphs, quotes, and list items', () {
+      final blocks = articleBlocks('''
+# Synthetic title
+
+A first paragraph
+on two lines.
+
+## A part
+
+> A synthetic quote.
+
+- one item
+* two item
+3. three item
+
+### Small
+Text right after.
+''');
+      expect(
+        [for (final b in blocks) (b.kind, b.text)],
+        [
+          (BlockKind.heading1, 'Synthetic title'),
+          (BlockKind.paragraph, 'A first paragraph on two lines.'),
+          (BlockKind.heading2, 'A part'),
+          (BlockKind.quote, 'A synthetic quote.'),
+          (BlockKind.listItem, 'one item'),
+          (BlockKind.listItem, 'two item'),
+          (BlockKind.listItem, 'three item'),
+          (BlockKind.heading3, 'Small'),
+          (BlockKind.paragraph, 'Text right after.'),
+        ],
+      );
+    });
+
+    test('with no word count field, the words of the article count', () {
+      final content = ReaderContent.fromLink(
+        link(),
+        article: List.filled(460, 'word').join(' '),
+      );
+      expect(content.wordCount, 460);
+      expect(content.readingMinutes, 2);
+      expect(content.blocks, hasLength(1));
+    });
+
+    test('the word count field wins over the article', () {
+      final content = ReaderContent.fromLink(
+        link(attributes: goodLinks(fields: {'wordCount': 1000})),
+        article: 'three short words',
+      );
+      expect(content.wordCount, 1000);
+    });
+  });
+
+  group('GH73-AC7 GH73-AC8: the reading settings', () {
+    test('the defaults', () {
+      final settings = ReaderSettings.fromJson(null);
+      expect(settings.font, ReaderFont.serif);
+      expect(settings.size, 18);
+      expect(settings.width, ReaderWidth.medium);
+      expect(settings.theme, ReaderTheme.app);
+    });
+
+    test('a value that is not valid gives its default', () {
+      final settings = ReaderSettings.fromJson({
+        'font': 'comic',
+        'size': 99,
+        'width': 'wide',
+        'theme': 7,
+      });
+      expect(settings.font, ReaderFont.serif);
+      expect(settings.size, 18);
+      expect(settings.width, ReaderWidth.wide);
+      expect(settings.theme, ReaderTheme.app);
+      expect(ReaderSettings.fromJson({'size': 15}).size, 18);
+      expect(ReaderSettings.fromJson('x').size, 18);
+    });
+
+    test('the store keeps the settings in the profile', () async {
+      final area = MemoryArea();
+      final store = ReaderSettingsStore(area);
+      await store.write(
+        const ReaderSettings(
+          font: ReaderFont.sans,
+          size: 22,
+          width: ReaderWidth.wide,
+          theme: ReaderTheme.dark,
+        ),
+      );
+      final read = await ReaderSettingsStore(area).read();
+      expect(read.font, ReaderFont.sans);
+      expect(read.size, 22);
+      expect(read.width, ReaderWidth.wide);
+      expect(read.theme, ReaderTheme.dark);
+      expect(area.values.keys, contains(ReaderSettingsStore.storageKey));
+    });
+
+    test('the size steps stay from 14 to 26', () {
+      const settings = ReaderSettings();
+      expect(settings.larger().size, 20);
+      expect(settings.smaller().size, 16);
+      expect(settings.copyWith(size: 26).larger().size, 26);
+      expect(settings.copyWith(size: 14).smaller().size, 14);
+    });
+  });
+}

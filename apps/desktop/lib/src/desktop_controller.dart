@@ -8,6 +8,7 @@ import 'package:atode_core/atode_core.dart';
 import 'package:flutter/foundation.dart';
 
 import 'mcp_control.dart';
+import 'reader.dart';
 import 'backup.dart';
 import 'sync_scheduler.dart';
 
@@ -56,6 +57,7 @@ final class DesktopController extends ChangeNotifier {
     )?
     backup,
     Future<String?> Function()? pickFolder,
+    this.articles = const NoArticleSource(),
   }) : serverUrl = defaultServerUrl,
        _pickFolder = pickFolder ?? (() async => null) {
     _scheduler = (scheduler ?? (sync) => SyncScheduler(sync: sync))(syncNow);
@@ -120,6 +122,41 @@ final class DesktopController extends ChangeNotifier {
     return null;
   }
 
+  /// The article text of a link (GH-73).
+  final ArticleSource articles;
+
+  /// The reading settings (GH73-AC7).
+  ReaderSettings readerSettings = const ReaderSettings();
+
+  /// The open reader, or null (GH73-AC6).
+  ReaderContent? reader;
+
+  /// Opens the reader for the selected link.
+  Future<void> openReader() async {
+    final link = selectedLink;
+    if (link == null) return;
+    String? text;
+    try {
+      text = await articles.article(link);
+    } on Object {
+      text = null;
+    }
+    reader = ReaderContent.fromLink(link, article: text);
+    notifyListeners();
+  }
+
+  /// Closes the reader. The link stays selected.
+  void closeReader() {
+    reader = null;
+    notifyListeners();
+  }
+
+  Future<void> setReaderSettings(ReaderSettings settings) async {
+    readerSettings = settings;
+    notifyListeners();
+    await ReaderSettingsStore(service.settings.area).write(settings);
+  }
+
   /// Reads the profile, and starts the sync timers when it is signed in.
   Future<void> load() async {
     try {
@@ -130,6 +167,7 @@ final class DesktopController extends ChangeNotifier {
       message = error.message;
     }
     mcpEnabled = await mcp.enabled();
+    readerSettings = await ReaderSettingsStore(service.settings.area).read();
     await refresh();
     if (signedIn == true) _scheduler.start();
     // A backup has the local copy, so it runs also when signed out.

@@ -11,7 +11,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:atode_core/atode_core.dart';
 import 'package:atode_desktop/src/ui/atode_app.dart';
+import 'package:atode_sync/atode_sync.dart';
 import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -48,6 +50,16 @@ Future<void> _loadFonts() async {
             .then(ByteData.sublistView),
       ))
       .load();
+  // The serif font of the reader (GH73-AC9).
+  final georgia = FontLoader('Georgia');
+  for (final face in ['', ' Bold', ' Italic', ' Bold Italic']) {
+    georgia.addFont(
+      File('/System/Library/Fonts/Supplemental/Georgia$face.ttf')
+          .readAsBytes()
+          .then(ByteData.sublistView),
+    );
+  }
+  await georgia.load();
 }
 
 /// Waits until google_fonts has loaded each font that the screen asked for.
@@ -187,6 +199,69 @@ void main() {
         find.byKey(const Key('url')),
         'https://atode.example/a-new-link',
       );
+    },
+  );
+
+  screen(
+    'desktop-reader',
+    arrange: (app) async {
+      await signedInWithLinks(app);
+      const url = 'https://atode.example/a-long-read';
+      app.server.put(
+        LinkState.created(
+          Link(
+            url: url,
+            normalizedUrl: url,
+            title: 'A long read about offline sync',
+            savedAt: DateTime.utc(2026, 12, 14, 9),
+            source: LinkSource.manual,
+            customAttributes: {
+              'goodlinks': {
+                'source': 'goodlinks',
+                'importedAt': '2026-12-14T00:00:00.000Z',
+                'fields': {
+                  'summary':
+                      'Why a local copy first, and a sync later, keeps a '
+                      'reading list fast on every device.',
+                  'author': 'Synthetic Author',
+                  'wordCount': 1150,
+                },
+                'highlights': [
+                  {
+                    'id': 'h1',
+                    'content':
+                        'A change goes to the local copy first, so it works '
+                        'with no network.',
+                    'note': 'The rule of the desktop app.',
+                    'createdAt': 1765000100,
+                  },
+                ],
+              },
+            },
+          ),
+        ),
+      );
+      app.articles.texts[url] = '''
+# The local copy comes first
+
+Each change goes to the local copy of the device first. The sync sends it
+later, when the network is there.
+
+> A reader that waits for the network is a reader that waits.
+
+## What the sync keeps
+
+- The read and archived state of each link
+- The tags and the favorite mark
+- The GoodLinks data of an import
+''';
+    },
+    act: (tester, app) async {
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A long read about offline sync'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('details-reader')));
     },
   );
 

@@ -13,6 +13,11 @@ lines under the new version. See `docs/releasing.md`.
 - The app uses `atode_cli` 0.7.0 (#41). Its GoodLinks import reads every
   link of a large library. The desktop app does not import from GoodLinks,
   so it does not change what it does.
+- "Read" in the details pane opens the reader (#73). It shows the title,
+  the author, the word count, the reading time, the summary, and the
+  GoodLinks highlights and notes of the link. The article text shows when
+  a source has it; the app has no source for it yet. Set the font, the
+  size, the width, and light or dark in the reader. The app keeps them.
 
 ## [0.5.0] - 2026-12-15
 
