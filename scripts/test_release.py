@@ -6,6 +6,7 @@ GIT_* variable from a calling hook, a temporary HOME, and no system config.
 
 from __future__ import annotations
 
+import glob
 import io
 import json
 import os
@@ -132,6 +133,31 @@ class RepoTest(unittest.TestCase):
         )
 
 
+class ExtensionReleaseTaskTest(unittest.TestCase):
+    """GH84-AC2: the release build of the extension makes both ZIPs."""
+
+    def test_GH84_AC2_the_release_task_builds_the_github_zip_then_the_store_zip(self) -> None:
+        tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+        task = tasks["extension:release"]
+        self.assertEqual(task["depends"], ["extension:zip"])
+        self.assertEqual(task["run"], "python scripts/extension_store.py zip --github-zip")
+
+    def test_GH84_AC2_the_github_zip_glob_does_not_take_the_store_zip(self) -> None:
+        # A second copy of the Store ZIP would be a duplicate release file.
+        self.assertEqual(
+            sorted(Path(p).name for p in glob.glob("build/atode-chrome-extension-*.zip", root_dir=self._layout())),
+            ["atode-chrome-extension-0.1.0.zip"],
+        )
+
+    def _layout(self) -> str:
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        (Path(tmp) / "build" / "store").mkdir(parents=True)
+        (Path(tmp) / "build" / "atode-chrome-extension-0.1.0.zip").write_bytes(b"z")
+        (Path(tmp) / "build" / "store" / "atode-chrome-extension-0.1.0-store.zip").write_bytes(b"z")
+        return tmp
+
+
 class ComponentsTest(unittest.TestCase):
     def test_rel_ac1_components_list_their_files_and_runtime_packages(self) -> None:
         components = release.load_components(ROOT)
@@ -142,8 +168,17 @@ class ComponentsTest(unittest.TestCase):
             ["apps/chrome_extension/pubspec.yaml", "apps/chrome_extension/web/manifest.json"],
         )
         self.assertEqual(ext.tag_prefix, "chrome-extension-v")
-        self.assertEqual(ext.build, "extension:zip")
-        self.assertEqual(ext.assets, ["build/atode-chrome-extension-*.zip"])
+        # GH84-AC2: the release ships the unpacked ZIP, the Store ZIP, and
+        # one SHA256SUMS that lists both.
+        self.assertEqual(ext.build, "extension:release")
+        self.assertEqual(
+            ext.assets,
+            [
+                "build/atode-chrome-extension-*.zip",
+                "build/store/atode-chrome-extension-*-store.zip",
+                "build/store/SHA256SUMS",
+            ],
+        )
         server = components["server"]
         self.assertEqual(server.version_files, ["packages/atode_server/pubspec.yaml"])
         self.assertEqual(server.tag_prefix, "server-v")

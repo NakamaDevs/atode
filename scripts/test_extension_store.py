@@ -291,6 +291,50 @@ class ListingTest(unittest.TestCase):
                 self.assertNotIn("Connect to Atode", path.read_text())
 
 
+class ReleaseSumsTest(unittest.TestCase):
+    """GH84-AC2: one SHA256SUMS lists the GitHub ZIP and the Store ZIP."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.build = make_build(self.root, manifest=UNPACKED)
+        self.github = self.root / "atode-chrome-extension-0.1.0.zip"
+        eb.write_zip(self.build, self.github)
+        self.out = self.root / "store"
+
+    def test_GH84_AC2_the_sums_list_both_zips(self) -> None:
+        self.assertEqual(es.make_store_zip(self.build, self.out, "0.1.0", REASONS, github_zip=self.github), [])
+        names = [line.split("  ")[1] for line in (self.out / "SHA256SUMS").read_text().splitlines()]
+        self.assertEqual(names, ["atode-chrome-extension-0.1.0-store.zip", "atode-chrome-extension-0.1.0.zip"])
+        self.assertEqual(es.check_sums(self.out / "SHA256SUMS", also=[self.root]), [])
+
+    def test_GH84_AC2_the_sums_pass_shasum_on_a_flat_download(self) -> None:
+        es.make_store_zip(self.build, self.out, "0.1.0", REASONS, github_zip=self.github)
+        flat = self.root / "download"
+        flat.mkdir()
+        for path in (self.github, self.out / es.store_zip_name("0.1.0"), self.out / "SHA256SUMS"):
+            (flat / path.name).write_bytes(path.read_bytes())
+        self.assertEqual(es.check_sums(flat / "SHA256SUMS"), [])
+
+    def test_GH84_AC2_a_github_zip_of_another_build_fails_and_writes_nothing(self) -> None:
+        (self.build / "popup.dart.js").write_text("// a newer build")
+        errors = es.make_store_zip(self.build, self.out, "0.1.0", REASONS, github_zip=self.github)
+        self.assertTrue(any("popup.dart.js" in e for e in errors), errors)
+        self.assertEqual(sorted(p.name for p in self.out.glob("*")), [])
+
+    def test_GH84_AC2_a_missing_github_zip_fails_and_writes_nothing(self) -> None:
+        self.github.unlink()
+        errors = es.make_store_zip(self.build, self.out, "0.1.0", REASONS, github_zip=self.github)
+        self.assertTrue(any(self.github.name in e for e in errors), errors)
+        self.assertEqual(sorted(p.name for p in self.out.glob("*")), [])
+
+    def test_GH84_AC2_the_github_zip_keeps_its_key(self) -> None:
+        es.make_store_zip(self.build, self.out, "0.1.0", REASONS, github_zip=self.github)
+        with zipfile.ZipFile(self.github) as archive:
+            self.assertEqual(json.loads(archive.read("manifest.json"))["key"], "MIIBIjANBgkq")
+
+
 class MainTest(unittest.TestCase):
     def test_GH84_AC3_verify_needs_a_path(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()):

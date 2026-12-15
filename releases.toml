@@ -17,8 +17,9 @@ directory = "apps/chrome_extension"
 version_files = ["apps/chrome_extension/pubspec.yaml", "apps/chrome_extension/web/manifest.json"]
 tag_prefix = "chrome-extension-v"
 watch = ["apps/chrome_extension", "packages/atode_client", "packages/atode_core", "packages/atode_local", "packages/atode_sync", "packages/atode_web_theme", "packages/atode_theme/fonts"]
-build = "extension:zip"
-assets = ["build/atode-chrome-extension-*.zip"]
+# The Store ZIP has no manifest key (#84). SHA256SUMS lists both ZIPs.
+build = "extension:release"
+assets = ["build/atode-chrome-extension-*.zip", "build/store/atode-chrome-extension-*-store.zip", "build/store/SHA256SUMS"]
 
 [components.server]
 title = "Atode server"

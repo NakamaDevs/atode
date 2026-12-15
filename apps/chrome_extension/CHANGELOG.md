@@ -8,6 +8,11 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- The release now builds with `mise run extension:release`. It attaches the
+  Store ZIP and one `SHA256SUMS` for the GitHub ZIP and the Store ZIP
+  (#84). The task fails when the two ZIPs do not hold the same build. The
+  GitHub ZIP keeps its key.
+
 - `mise run extension:store-zip` writes the Chrome Web Store ZIP, without the
   manifest `key`, and its `SHA256SUMS` to `build/store/` (#84). It fails
   closed on version drift, forbidden files, secrets, remote code, and a

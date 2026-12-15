@@ -127,6 +127,11 @@ description = "Build the extension and write the Chrome Web Store ZIP without th
 depends = ["extension:build"]
 run = "python scripts/extension_store.py zip"
 
+[tasks."extension:release"]
+description = "Release build of the extension: the GitHub ZIP, the Store ZIP, and one build/store/SHA256SUMS for both (#84)"
+depends = ["extension:zip"]
+run = "python scripts/extension_store.py zip --github-zip"
+
 [tasks."extension:store-verify"]
 description = "Dry-run check of a Chrome Web Store ZIP: `mise run extension:store-verify -- <zip>`; reads only (#84)"
 run = "python scripts/extension_store.py verify"

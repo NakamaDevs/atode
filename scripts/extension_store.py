@@ -1,6 +1,7 @@
 """Make and check the Chrome Web Store ZIP of the Atode extension (#84).
 
     python scripts/extension_store.py zip                  # build/store/ ZIP and SHA256SUMS
+    python scripts/extension_store.py zip --github-zip     # the same, and the sums list the GitHub ZIP
     python scripts/extension_store.py verify <zip> [--version V] [--reasons FILE]
     python scripts/extension_store.py sums <SHA256SUMS>    # check each sum
 
@@ -94,8 +95,13 @@ def sha256sums(paths: list[Path]) -> str:
     return "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in paths)
 
 
-def check_sums(sums: Path) -> list[str]:
-    """Problems of the files that the SHA256SUMS file [sums] names; empty means good."""
+def check_sums(sums: Path, also: list[Path] | None = None) -> list[str]:
+    """Problems of the files that the SHA256SUMS file [sums] names; empty means good.
+
+    A file is looked for next to [sums], then in each folder of [also]. In a
+    release download every file is in one folder; in a local build the
+    GitHub ZIP is in build/ (GH84-AC2).
+    """
     if not sums.is_file():
         return [f"{sums} does not exist."]
     errors: list[str] = []
@@ -103,7 +109,8 @@ def check_sums(sums: Path) -> list[str]:
         if not line.strip():
             continue
         digest, _, name = line.partition("  ")
-        path = sums.parent / name
+        found = [folder / name for folder in [sums.parent, *(also or [])] if (folder / name).is_file()]
+        path = found[0] if found else sums.parent / name
         if not path.is_file():
             errors.append(f"{name} is in {sums.name} but does not exist.")
         elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
@@ -240,10 +247,31 @@ def verify_zip(archive: Path, version: str, reasons: dict) -> list[str]:
     return errors
 
 
-def make_store_zip(build: Path, out: Path, version: str, reasons: dict) -> list[str]:
+def same_build(github_zip: Path, store_zip: Path) -> list[str]:
+    """Problems when the two ZIPs do not hold one build: only manifest.json may differ."""
+    if not github_zip.is_file():
+        return [f"{github_zip.name} does not exist. Run `mise run extension:zip` first."]
+    with zipfile.ZipFile(github_zip) as github, zipfile.ZipFile(store_zip) as store:
+        github_names, store_names = set(github.namelist()), set(store.namelist())
+        errors = [f"{name} is only in {github_zip.name}." for name in sorted(github_names - store_names)]
+        errors += [f"{name} is only in {store_zip.name}." for name in sorted(store_names - github_names)]
+        for name in sorted(github_names & store_names):
+            if name != "manifest.json" and github.read(name) != store.read(name):
+                errors.append(f"{name} differs between {github_zip.name} and {store_zip.name}: two builds.")
+        if "manifest.json" in github_names & store_names:
+            if store_manifest(json.loads(github.read("manifest.json"))) != json.loads(store.read("manifest.json")):
+                errors.append("The two manifests differ in more than the key.")
+    return errors
+
+
+def make_store_zip(
+    build: Path, out: Path, version: str, reasons: dict, github_zip: Path | None = None
+) -> list[str]:
     """Write the Store ZIP and SHA256SUMS to [out] and verify them.
 
-    On any problem, [out] keeps neither file, so no unchecked ZIP is left.
+    With [github_zip], the sums list it too, and the two ZIPs must hold one
+    build (GH84-AC2). On any problem, [out] keeps neither file, so no
+    unchecked ZIP is left.
     """
     archive = out / store_zip_name(version)
     sums = out / "SHA256SUMS"
@@ -253,11 +281,13 @@ def make_store_zip(build: Path, out: Path, version: str, reasons: dict) -> list[
     if not errors:
         write_store_zip(build, archive)
         errors = verify_zip(archive, version, reasons)
+    if not errors and github_zip is not None:
+        errors = same_build(github_zip, archive)
     if errors:
         archive.unlink(missing_ok=True)
         return errors
-    sums.write_text(sha256sums([archive]), encoding="utf-8")
-    return check_sums(sums)
+    sums.write_text(sha256sums([archive, *([github_zip] if github_zip else [])]), encoding="utf-8")
+    return check_sums(sums, also=[github_zip.parent] if github_zip else None)
 
 
 def listing_field(listing: Path, field: str) -> str:
@@ -285,10 +315,11 @@ def main(argv: list[str]) -> int:
     version = _option(argv, "--version") or eb.pubspec_version((eb.APP / "pubspec.yaml").read_text(encoding="utf-8"))
     reasons_path = Path(_option(argv, "--reasons") or REASONS_FILE)
     if argv[0] == "sums":
-        errors = check_sums(Path(argv[1]))
+        errors = check_sums(Path(argv[1]), also=[ROOT / "build"])
     elif argv[0] == "zip":
         build = eb.APP / "build"
-        errors = make_store_zip(build, STORE_DIR, version, load_reasons(reasons_path))
+        github_zip = ROOT / "build" / f"atode-chrome-extension-{version}.zip" if "--github-zip" in argv else None
+        errors = make_store_zip(build, STORE_DIR, version, load_reasons(reasons_path), github_zip)
         if not errors:
             archive = STORE_DIR / store_zip_name(version)
             print(f"{archive.relative_to(ROOT)}: version {version}, Store checks passed.")
