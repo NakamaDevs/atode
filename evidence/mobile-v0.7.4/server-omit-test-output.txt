@@ -1,0 +1,16 @@
+Running build hooks...
+00:00 +0: loading test/integration/custom_attributes_test.dart
+00:00 +0: Given customAttributes (GH-41) (setUpAll)
+00:01 +0: Given customAttributes (GH-41) GH41-AC8: the column is jsonb, NOT NULL, with a jsonb_path_ops GIN index, and a row written without it gets {}
+00:02 +1: Given customAttributes (GH-41) GH41-AC9: a @> query finds exactly the matching links, and uses the index
+00:02 +2: Given customAttributes (GH-41) GH41-AC10: save stores the attributes of a new link; list, changes, and the outcome return them; a second save keeps them
+00:02 +3: Given customAttributes (GH-41) GH41-AC11: update merges by the attributes clock; an old client state does not remove them
+00:02 +4: Given customAttributes (GH-41) GH41-AC12: putAttributes replaces one namespace and keeps the rest and the link
+00:02 +5: Given customAttributes (GH-41) GH41-AC12: a repeat is unchanged also when a key sorts after "source"
+00:02 +6: Given customAttributes (GH-41) GH41-AC12: a missing link and a tombstone are notFound and stay as they are
+00:02 +7: Given customAttributes (GH-41) GH41-AC13: putAttributes refuses bad calls and changes nothing
+00:02 +8: Given customAttributes (GH-41) GH41-AC14: save and update refuse attributes that break the rules
+00:02 +9: Given customAttributes (GH-41) GH77-AC59: changes leaves the namespaces of omit out
+00:02 +10: Given customAttributes (GH-41) GH77-AC60: changes refuses an omit list that is not valid
+00:02 +11: Given customAttributes (GH-41) (tearDownAll)
+00:02 +11: All tests passed!

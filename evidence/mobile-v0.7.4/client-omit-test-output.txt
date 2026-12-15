@@ -1,0 +1,50 @@
+00:00 +0: [VM, Kernel] loading test/serverpod_sync_backend_test.dart
+00:00 +0: [VM, Kernel] M4-AC15: push sends at most 100 links in each save call
+00:00 +1: [VM, Kernel] M4-AC15: push also keeps each save call under 256 KiB
+00:00 +2: [VM, Kernel] M4-AC15: pull maps a page and passes the cursor and page size
+00:00 +3: [VM, Kernel] M4-AC15: pull refuses a link the server sent that core rejects
+00:00 +4: [VM, Kernel] M4-AC15: a page size outside 1 to 500 is refused
+00:00 +5: [VM, Kernel] M4-AC15: it is a SyncBackend that pullAll can drive
+00:00 +6: [VM, Kernel] M11-AC14: pushStates sends at most 100 states and 256 KiB a call, and returns the merged states
+00:00 +7: [VM, Kernel] M11-AC14: pullChanges maps a change page, tombstones too
+00:00 +8: [VM, Kernel] GH38-AC9: pacing after the tenth call, each call waits 1 s first
+00:00 +9: [VM, Kernel] GH38-AC9: pacing ten calls or fewer never wait
+00:00 +10: [VM, Kernel] GH38-AC9: pacing a backend with no pacer never waits
+00:00 +11: [VM, Kernel] GH77-AC14: the pulls send the build of the client
+00:00 +12: [VM, Kernel] GH77-AC61: namespaces that the client leaves out the backend sends the list and removes the namespaces
+00:00 +13: [VM, Kernel] GH77-AC61: namespaces that the client leaves out with no list, the backend sends none and removes nothing
+00:00 +14: [VM, Kernel] GH77-AC14: with no build, the pulls send none
+00:04 +15: [Chrome, Dart2Js] M4-AC15: push sends at most 100 links in each save call
+00:04 +16: [Chrome, Dart2Js] M4-AC15: push also keeps each save call under 256 KiB
+00:04 +17: [Chrome, Dart2Js] M4-AC15: pull maps a page and passes the cursor and page size
+00:04 +18: [Chrome, Dart2Js] M4-AC15: pull refuses a link the server sent that core rejects
+00:04 +19: [Chrome, Dart2Js] M4-AC15: a page size outside 1 to 500 is refused
+00:04 +20: [Chrome, Dart2Js] M4-AC15: it is a SyncBackend that pullAll can drive
+00:04 +21: [Chrome, Dart2Js] M11-AC14: pushStates sends at most 100 states and 256 KiB a call, and returns the merged states
+00:04 +22: [Chrome, Dart2Js] M11-AC14: pullChanges maps a change page, tombstones too
+00:04 +23: [Chrome, Dart2Js] GH38-AC9: pacing after the tenth call, each call waits 1 s first
+00:04 +24: [Chrome, Dart2Js] GH38-AC9: pacing ten calls or fewer never wait
+00:04 +25: [Chrome, Dart2Js] GH38-AC9: pacing a backend with no pacer never waits
+00:04 +26: [Chrome, Dart2Js] GH77-AC14: the pulls send the build of the client
+00:04 +27: [Chrome, Dart2Js] GH77-AC61: namespaces that the client leaves out the backend sends the list and removes the namespaces
+00:04 +28: [Chrome, Dart2Js] GH77-AC61: namespaces that the client leaves out with no list, the backend sends none and removes nothing
+00:04 +29: [Chrome, Dart2Js] GH77-AC14: with no build, the pulls send none
+00:04 +30: All tests passed!
+00:00 +0: [VM, Kernel] loading test/custom_attributes_merge_test.dart
+00:00 +0: [VM, Kernel] GH41-AC5: the attributes clock defaults to savedAt
+00:00 +1: [VM, Kernel] GH41-AC5: copyWith and equality include the clock
+00:00 +2: [VM, Kernel] mergeLinkStates GH41-AC6: the later attributes clock wins the whole object
+00:00 +3: [VM, Kernel] mergeLinkStates GH41-AC6: on equal clocks the longer text wins, in both orders
+00:00 +4: [VM, Kernel] mergeLinkStates GH41-AC6: an old client with no attributes never removes them
+00:00 +5: [VM, Kernel] mergeLinkStates GH41-AC6: other fields merge as before
+00:00 +6: [VM, Kernel] GH41-AC7: clampTo clamps the attributes clock
+00:00 +7: [VM, Kernel] GH77-AC63: a state with a namespace left out removes nothing
+00:03 +8: [Chrome, Dart2Js] GH41-AC5: the attributes clock defaults to savedAt
+00:03 +9: [Chrome, Dart2Js] GH41-AC5: copyWith and equality include the clock
+00:03 +10: [Chrome, Dart2Js] mergeLinkStates GH41-AC6: the later attributes clock wins the whole object
+00:03 +11: [Chrome, Dart2Js] mergeLinkStates GH41-AC6: on equal clocks the longer text wins, in both orders
+00:03 +12: [Chrome, Dart2Js] mergeLinkStates GH41-AC6: an old client with no attributes never removes them
+00:03 +13: [Chrome, Dart2Js] mergeLinkStates GH41-AC6: other fields merge as before
+00:03 +14: [Chrome, Dart2Js] GH41-AC7: clampTo clamps the attributes clock
+00:03 +15: [Chrome, Dart2Js] GH77-AC63: a state with a namespace left out removes nothing
+00:03 +16: All tests passed!
