@@ -800,6 +800,20 @@ Scenario: GH77-AC57 A list sees the change of another program
   Then the next list of the second store has the three changes
 ```
 
+```gherkin
+Scenario: GH77-AC58 The web app works with 150,000 links on the server
+  Given a local server with 150,000 links, 30,000 of them archived
+  When a person signs in to the web app in Chrome
+  Then the newest links show in less than 3 s, at most 500 of them
+  And the archive opens in less than 3 s with its first page
+  And "Show more" adds the next page in less than 3 s
+```
+
+GH77-AC58 has the scenario `e2e/scenarios/gh77_web_scale_test.dart`.
+`mise run desktop:scale` drives the desktop app window on a local server
+with 150,000 links and prints the time of each step; it is a
+measurement too.
+
 GH77-AC55 is a measurement, not a part of `mise run verify`:
 `dart run tool/profile_scale.dart` in `packages/atode_cli`. Its numbers
 are in `docs/research/2026-12-15-load-150k-links.md`. The other criteria
