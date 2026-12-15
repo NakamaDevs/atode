@@ -478,6 +478,199 @@ class LanesTest(unittest.TestCase):
                 self.fail(f"test process {pid} still runs after SIGTERM")
 
 
+def selection_root() -> Path:
+    """A workspace: core <- sync <- client <- web, core <- mcp, e2e reads README.md."""
+    root = Path(tempfile.mkdtemp())
+    packages = {
+        "packages/atode_core": ("atode_core", []),
+        "packages/atode_sync": ("atode_sync", ["atode_core"]),
+        "packages/atode_client": ("atode_client", ["atode_core", "atode_sync"]),
+        "packages/atode_mcp": ("atode_mcp", ["atode_core"]),
+        "apps/web": ("atode_web", ["atode_client"]),
+        "e2e": ("atode_e2e", []),
+    }
+    (root / "pubspec.yaml").write_text(
+        "workspace:\n" + "".join(f"  - {m}\n" for m in packages), encoding="utf-8"
+    )
+    for member, (name, deps) in packages.items():
+        (root / member / "test").mkdir(parents=True)
+        lines = [f"name: {name}", "resolution: workspace", "dependencies:"]
+        lines += [f"  {d}: any" for d in deps] or ["  path: ^1.9.0"]
+        lines += ["dev_dependencies:", "  test: ^1.25.0"]
+        (root / member / "pubspec.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return root
+
+
+class SelectionTest(unittest.TestCase):
+    """GH92-AC11 to AC16: test only the Dart members a change can affect."""
+
+    def setUp(self) -> None:
+        self.root = selection_root()
+        self.members = runner.workspace_members((self.root / "pubspec.yaml").read_text(encoding="utf-8"))
+        self.dependencies = runner.member_dependencies(self.root, self.members)
+
+    def select(self, changed: list[str]) -> list[str]:
+        return runner.select_members(self.members, self.dependencies, changed)[0]
+
+    def test_gh92_ac11_reads_the_workspace_dependencies(self) -> None:
+        self.assertEqual(self.dependencies["apps/web"], {"packages/atode_client"})
+        self.assertEqual(self.dependencies["packages/atode_client"], {"packages/atode_core", "packages/atode_sync"})
+        self.assertEqual(self.dependencies["packages/atode_core"], set())
+
+    def test_gh92_ac11_a_change_runs_its_member_and_each_member_that_depends_on_it(self) -> None:
+        self.assertEqual(
+            self.select(["packages/atode_sync/lib/src/a.dart"]),
+            ["packages/atode_sync", "packages/atode_client", "apps/web"],
+        )
+        self.assertEqual(self.select(["apps/web/test/a_test.dart"]), ["apps/web"])
+        self.assertEqual(
+            self.select(["packages/atode_core/pubspec.yaml"]),
+            ["packages/atode_core", "packages/atode_sync", "packages/atode_client", "packages/atode_mcp", "apps/web"],
+        )
+
+    def test_gh92_ac11_a_change_outside_every_member_runs_none(self) -> None:
+        self.assertEqual(self.select(["docs/specs/x.md", "scripts/release.py", "apps/mobile/lib/main.dart"]), [])
+        self.assertEqual(self.select([]), [])
+
+    def test_gh92_ac11_a_prefix_is_not_a_member(self) -> None:
+        self.assertEqual(self.select(["packages/atode_core_extra/lib/a.dart", "e2e_notes.md"]), [])
+
+    def test_gh92_ac11_main_prints_what_it_runs_and_skips(self) -> None:
+        ran: list[str] = []
+
+        def fake_run(member: str, command: list[str], directory: Path, limit: int, **kwargs: object) -> bool:
+            ran.append(member)
+            return True
+
+        out = io.StringIO()
+        with mock.patch.object(runner, "ROOT", self.root), mock.patch.object(
+            runner, "install_signal_handlers"
+        ), mock.patch.object(runner, "run_member", side_effect=fake_run), mock.patch.object(
+            runner, "changed_paths", return_value=["packages/atode_mcp/lib/a.dart"]
+        ), mock.patch.dict(os.environ, {"ATODE_DART_TEST_ALL": "", "CI": ""}), redirect_stdout(out), redirect_stderr(
+            io.StringIO()
+        ):
+            code = runner.main()
+        self.assertEqual(code, 0)
+        self.assertEqual(ran, ["packages/atode_mcp"])
+        text = out.getvalue()
+        self.assertIn("Dart test selection (GH-92)", text)
+        self.assertIn("running packages/atode_mcp", text)
+        self.assertIn("skipped packages/atode_core, packages/atode_sync", text)
+
+    def test_gh92_ac12_a_shared_file_runs_every_member(self) -> None:
+        for path in (
+            "pubspec.yaml",
+            "pubspec.lock",
+            "packages/atode_core/dart_test.yaml",
+            "apps/web/analysis_options.yaml",
+            "analysis_options.yaml",
+            "mise.toml",
+            "mise.lock",
+            "scripts/dart_test_all.py",
+        ):
+            with self.subTest(path=path):
+                selected, reason = runner.select_members(self.members, self.dependencies, ["docs/a.md", path])
+                self.assertEqual(selected, self.members)
+                self.assertIn(path, reason)
+
+    def test_gh92_ac13_the_environment_can_ask_for_every_member(self) -> None:
+        for environment in ({"ATODE_DART_TEST_ALL": "1"}, {"CI": "true"}):
+            with self.subTest(environment=environment):
+                selected, reason = runner.selection(
+                    self.root, self.members, environment, changed=lambda root: ["docs/a.md"]
+                )
+                self.assertEqual(selected, self.members)
+                self.assertIn(next(iter(environment)), reason)
+        selected, _ = runner.selection(self.root, self.members, {}, changed=lambda root: ["docs/a.md"])
+        self.assertEqual(selected, [])
+
+    def test_gh92_ac13_the_workflows_ask_for_every_member(self) -> None:
+        for name in ("ci.yml", "release.yml", "main-verify.yml"):
+            with self.subTest(workflow=name):
+                text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+                self.assertRegex(text, r'(?m)^env:\n(?:  .*\n)*  ATODE_DART_TEST_ALL: "1"\n')
+
+    def test_gh92_ac14_an_unknown_change_runs_every_member(self) -> None:
+        selected, reason = runner.selection(self.root, self.members, {}, changed=lambda root: None)
+        self.assertEqual(selected, self.members)
+        self.assertIn("not known", reason)
+
+    def test_gh92_ac14_changed_paths_joins_the_branch_and_the_work_tree(self) -> None:
+        calls: list[list[str]] = []
+        answers = {
+            "diff --no-renames --name-only origin/main...HEAD": "packages/atode_core/lib/a.dart\n",
+            "diff --no-renames --name-only HEAD": "apps/web/lib/b.dart\npackages/atode_core/lib/a.dart\n",
+            "ls-files --others --exclude-standard": "e2e/test/new_test.dart\n",
+        }
+
+        def git(args: list[str]) -> str:
+            calls.append(args)
+            return answers[" ".join(args)]
+
+        self.assertEqual(
+            runner.changed_paths(self.root, git=git),
+            ["apps/web/lib/b.dart", "e2e/test/new_test.dart", "packages/atode_core/lib/a.dart"],
+        )
+        self.assertEqual(len(calls), 3)
+
+    def test_gh92_ac14_a_git_failure_gives_an_unknown_change(self) -> None:
+        def broken(args: list[str]) -> str:
+            raise subprocess.CalledProcessError(128, ["git", *args])
+
+        def missing(args: list[str]) -> str:
+            raise OSError("no git")
+
+        self.assertIsNone(runner.changed_paths(self.root, git=broken))
+        self.assertIsNone(runner.changed_paths(self.root, git=missing))
+
+    def test_gh92_ac14_git_runs_without_the_git_variables_of_a_hook(self) -> None:
+        seen: dict[str, object] = {}
+
+        def fake(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            seen.update(kwargs)
+            seen["args"] = args
+            return subprocess.CompletedProcess(args, 0, "", "")
+
+        with mock.patch.object(runner.subprocess, "run", side_effect=fake), mock.patch.dict(
+            os.environ, {"GIT_DIR": "/elsewhere/.git", "GIT_INDEX_FILE": "/elsewhere/index"}
+        ):
+            runner.git_output(self.root, ["status"])
+        environment = seen["env"]
+        assert isinstance(environment, dict)
+        self.assertFalse([k for k in environment if k.startswith("GIT_")])
+        self.assertEqual(seen["args"][:3], ["git", "-C", str(self.root)])
+
+    def test_gh92_ac15_an_outside_input_runs_its_member(self) -> None:
+        self.assertEqual(runner.OUTSIDE_INPUTS["e2e"], ("docs/screenshots/", "README.md"))
+        self.assertEqual(self.select(["README.md"]), ["e2e"])
+        self.assertEqual(self.select(["docs/screenshots/a.png"]), ["e2e"])
+        self.assertEqual(self.select(["packages/atode_core/README.md"]), [
+            "packages/atode_core", "packages/atode_sync", "packages/atode_client", "packages/atode_mcp", "apps/web",
+        ])
+
+    def test_gh92_ac15_a_test_that_reads_the_root_needs_listed_outside_inputs(self) -> None:
+        members = runner.workspace_members((ROOT / "pubspec.yaml").read_text(encoding="utf-8"))
+        readers = []
+        for member in members:
+            for test in (ROOT / member / "test").rglob("*.dart") if (ROOT / member / "test").is_dir() else []:
+                text = test.read_text(encoding="utf-8")
+                if "Directory.current.path, '..'" in text or "Directory.current.parent" in text:
+                    readers.append(member)
+        self.assertIn("e2e", readers)
+        for member in readers:
+            with self.subTest(member=member):
+                self.assertIn(member, runner.OUTSIDE_INPUTS)
+
+    def test_gh92_ac16_the_real_workspace_has_a_full_dependency_map(self) -> None:
+        members = runner.workspace_members((ROOT / "pubspec.yaml").read_text(encoding="utf-8"))
+        dependencies = runner.member_dependencies(ROOT, members)
+        self.assertEqual(set(dependencies), set(members))
+        self.assertIn("packages/atode_core", dependencies["packages/atode_server"])
+        selected, _ = runner.select_members(members, dependencies, ["packages/atode_core/lib/atode_core.dart"])
+        self.assertEqual(set(selected), set(members) - {"apps/admin"})
+
+
 class FakePostgres:
     """Records the docker exec arguments and serves a database list."""
 

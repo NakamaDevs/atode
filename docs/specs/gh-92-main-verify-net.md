@@ -158,11 +158,24 @@ Proof: the evidence of #92.
 
 ## The selection (phase 3, only after GH92-AC10)
 
+GH92-AC10 passed on 2026-12-15 (`evidence/gh92-main-verify-net-2026-12-15/`).
+
+The change is the set of paths in `git diff --no-renames --name-only
+origin/main...HEAD`, plus the uncommitted and untracked paths. In the push
+command, verify runs after `git rebase origin/main`, so the change is
+exactly what the push adds.
+
+A member depends on another member when its `pubspec.yaml` names that
+member's package. A member is affected when a changed path is inside its
+directory, or is one of its outside inputs, or when it depends on an
+affected member.
+
 ```gherkin
 Scenario: GH92-AC11 Test only the Dart members that a change can affect
-  Given the change is git diff origin/main...HEAD
+  Given the change touches a file inside one member
   When the local verify runs the Dart tests
-  Then it runs each member with a changed file, and each member that depends on one of them
+  Then it runs that member and each member that depends on it, directly or through other members
+  And it runs no other member
   And it prints which members it runs and which it skips
 ```
 
@@ -170,7 +183,7 @@ Proof: script test with a fake workspace.
 
 ```gherkin
 Scenario: GH92-AC12 Run all members when a shared file changes
-  Given the change touches pubspec.yaml, pubspec.lock, a dart_test.yaml, analysis_options.yaml, mise.toml, or scripts/dart_test_all.py
+  Given the change touches pubspec.yaml, pubspec.lock, a dart_test.yaml, an analysis_options.yaml, mise.toml, mise.lock, or scripts/dart_test_all.py
   When the local verify runs the Dart tests
   Then it runs every member
 ```
@@ -179,14 +192,43 @@ Proof: script test.
 
 ```gherkin
 Scenario: GH92-AC13 Keep the full run where it counts
-  Given the release workflow or main-verify.yml runs verify
+  Given ci.yml, release.yml, or main-verify.yml runs verify
   When the Dart tests run
-  Then they run every member
+  Then they run every member, because each of these workflows sets ATODE_DART_TEST_ALL to 1
+  And CI set to true also runs every member
   And ATODE_DART_TEST_ALL=1 runs every member locally
 ```
 
-Proof: script test of the two workflow files and the runner.
+Proof: script test of the three workflow files and the runner.
 
-The Python script tests and all the other verify steps stay as they are.
-#91 measured that choosing Python tests by path would miss tests that read
-`README.md`, `AGENTS.md`, and the docs.
+```gherkin
+Scenario: GH92-AC14 Run all members when the change is not known
+  Given git fails, or origin/main is not in the checkout
+  When the local verify runs the Dart tests
+  Then it runs every member and says why
+```
+
+Proof: script test with a fake git.
+
+```gherkin
+Scenario: GH92-AC15 Count the files a member reads outside its directory
+  Given the e2e tests read docs/screenshots/ and README.md
+  When the change touches one of these paths
+  Then the runner runs e2e
+  And a script test fails when a Dart test reads the repository root and its member has no outside inputs listed
+```
+
+Proof: script test.
+
+```gherkin
+Scenario: GH92-AC16 Change nothing else in verify
+  Given the selection is on
+  When verify runs
+  Then dart:get, dart:format, dart:analyze, and every other verify step still check the whole workspace
+  And the Python script tests still run every module
+```
+
+Proof: the script test of the verify task list (GH91-AC9) passes without a change.
+
+The Python script tests stay whole. #91 found that choosing them by path
+would miss tests that read `README.md`, `AGENTS.md`, and the docs.
