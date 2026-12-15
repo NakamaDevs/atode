@@ -57,8 +57,36 @@ stops its pull at once.
 | `mise run smoke`. It calls `link.list` with no build, so the feed still answers a client of today | 27 passed | `gh77-guard-smoke-output.txt` |
 | `mise run e2e:deployed` | 20 passed, 21 skipped | `gh77-guard-e2e-deployed-output.txt` |
 
+## #79: gzip on the server answers
+
+Issue: [#79](https://github.com/NakamaDevs/atode/issues/79). Spec:
+[GH-79](../../docs/specs/gh-79-gzip-answers.md).
+
+Commit `ab35d22f`. A middleware compresses each answer of at least 1,024
+bytes of a text, JSON, JavaScript, XML, or SVG type with gzip, when the
+client asks for it. The deploy has no migration. Rollback step, not used:
+`mise run rollback -- 0.13.0-0780a1ce8d9f`.
+
+| Check | Result | File |
+|---|---|---|
+| `mise run load:links` on `6e3f88e2`, before, 150,000 links | first sync 244.5 MB on the wire, page median 48 ms, P95 65 ms, peak 97 MiB | `gh79-load-before.txt` |
+| `mise run load:links` with the change, 150,000 links | first sync **13.0 MB** on the wire of 244.5 MB of JSON, page median 51 ms, P95 69 ms, peak 100 MiB | `gh79-load-after.txt` |
+| Unit and HTTP tests GH79-AC1 to AC5, and the load tool tests GH79-AC6 | passed in `mise run verify`, in the pre-push hook of `ab35d22f` | not kept |
+| `mise run deploy`: image `0.13.0-ab35d22f9f88`, GitHub deployment 8557904220, status `success` | deployed | `gh79-deploy-output.txt` |
+| `mise run schema:deployed` | passed | `gh79-schema-output.txt` |
+| `mise run smoke` | passed | `gh79-smoke-output.txt` |
+| `mise run e2e:deployed`. The Dart client and the extension sync through the compressed answers | 20 passed, 21 skipped | `gh79-e2e-deployed-output.txt` |
+| Production sizes before and after: `main.dart.js` 393,610 bytes to 117,117 on the wire, a weak ETag, `304` with it, and no gzip when the client does not ask | passed | `gh79-sizes.txt` |
+
+The deployed E2E deletes its own synthetic test account
+(00000000-0000-4000-8000-000000006101) with SQL, as before. No other row
+was deleted.
+
 ### Not checked
 
 - The guard with the setting on in production.
 - The load test on the VM. It ran on a Mac with a local database.
 - `mise run e2e` on these commits.
+- A sync page of a real account in production with gzip. A page of the
+  synthetic test account is under 1,024 bytes, and the owner's token was
+  not used. The local load test measures the sync pages.

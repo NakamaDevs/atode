@@ -1,0 +1,19 @@
+Production answer sizes, curl with "Accept-Encoding: gzip", https://atode.nakamadevs.com
+
+Before: 0.13.0-0780a1ce8d9f, 2026-12-15 about 05:00Z
+/                                         wire    367  no encoding
+/main.dart.js                             wire 393610  no encoding
+/styles.css                               wire   2126  no encoding
+/atode.css                                wire   6997  no encoding
+/.well-known/apple-app-site-association   wire     63  no encoding
+
+After: 0.13.0-ab35d22f9f88, deployment 8557904220, 2026-12-15 after 05:12Z
+/                                         wire    367  no encoding (under 1,024 bytes)
+/main.dart.js                             wire 117117  content-encoding: gzip, etag W/"fd5ea987..."
+/styles.css                               wire    811  content-encoding: gzip, etag W/"bb36bfbc..."
+/atode.css                                wire   2130  content-encoding: gzip, etag W/"c0b974dc..."
+/.well-known/apple-app-site-association   wire     63  no encoding (under 1,024 bytes)
+
+/main.dart.js with gzip, decoded with gunzip: 393610 bytes (equal to the file)
+/main.dart.js with "If-None-Match: <the weak etag>": 304
+/main.dart.js without Accept-Encoding: 393610 bytes, no encoding
