@@ -129,6 +129,12 @@ backup keeps the older ones. A closed app makes no backup; the next start
 makes the one that is due. The format is in
 [gh-71-cloud-backup.md](specs/gh-71-cloud-backup.md).
 
+When the app is signed in, it tells the server the result of each backup.
+The report has the time, good or failed, the link count, the folder name,
+and the SHA-256 of `links.json`. It has no link, title, or URL. A reason
+shows the home folder as `~`. A report that fails does not change the
+backup.
+
 ## The local MCP server
 
 The app holds the `atode` binary of the CLI: at

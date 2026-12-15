@@ -2,7 +2,7 @@
 
 Issue: [#71](https://github.com/NakamaDevs/atode/issues/71).
 Spike: [2026-12-14-cloud-backup.md](../research/2026-12-14-cloud-backup.md).
-Status: step 1 (macOS) done in desktop 0.4.0. Step 4 in progress.
+Status: step 1 (macOS) done in desktop 0.4.0. Step 4: the server method and the desktop report are done; the web view is in progress.
 
 ## Goal
 

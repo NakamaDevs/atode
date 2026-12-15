@@ -7,6 +7,7 @@ import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart'
     show
         AttributesResult,
+        BackupReportData,
         CredentialStore,
         DeviceCredential,
         InvalidSaveRequest,
@@ -93,6 +94,12 @@ final class _FakeApi implements AtodeApi {
           return true;
         }(),
     ];
+  }
+
+  @override
+  Future<void> reportBackup(BackupReportData report) async {
+    await _harness.gateStore(_store);
+    _harness.backupReports.add(report);
   }
 
   @override
@@ -279,6 +286,9 @@ final class Harness {
 
   /// The sizes of the `save` calls of an import.
   final saveCalls = <int>[];
+
+  /// The backup reports that reached the server (GH71-AC15).
+  final backupReports = <BackupReportData>[];
 
   /// The size of each putAttributes call (GH-41).
   final attributeCalls = <int>[];

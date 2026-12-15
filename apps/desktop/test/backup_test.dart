@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_cli/atode_cli.dart';
+import 'package:atode_client/atode_client.dart' show BackupReportData;
 import 'package:atode_desktop/src/backup.dart';
 import 'package:atode_desktop/src/version.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,15 +60,20 @@ void main() {
     syncs = 0;
   });
 
-  DesktopBackup backup({Directory? place, Future<void> Function()? sync}) =>
-      DesktopBackup(
-        area: area,
-        place: place ?? Directory('${icloud.path}/Atode Backups'),
-        device: 'desktop-macos',
-        sync: sync ?? () async => syncs++,
-        clock: () => now,
-        startTimer: timers.start,
-      );
+  DesktopBackup backup({
+    Directory? place,
+    Future<void> Function()? sync,
+    Future<void> Function(BackupReportData report)? report,
+  }) => DesktopBackup(
+    area: area,
+    place: place ?? Directory('${icloud.path}/Atode Backups'),
+    device: 'desktop-macos',
+    sync: sync ?? () async => syncs++,
+    report: report,
+    home: home.path,
+    clock: () => now,
+    startTimer: timers.start,
+  );
 
   List<String> written() {
     final folder = Directory('${icloud.path}/Atode Backups');
@@ -181,6 +187,84 @@ void main() {
       await control.load();
       final result = await control.now();
       expect((result as BackupWritten).linkCount, 0);
+    });
+  });
+
+  group('GH71-AC15: the app reports each backup', () {
+    test('a good backup reports the result and no link data', () async {
+      final reports = <BackupReportData>[];
+      final result = await backup(report: (r) async => reports.add(r)).now();
+      final name = (result as BackupWritten).name;
+      final report = reports.single;
+      expect(report.ok, isTrue);
+      expect(report.device, 'desktop-macos');
+      expect(report.at, now);
+      expect(report.linkCount, 2);
+      expect(report.name, name);
+      expect(report.error, isNull);
+      expect(report.appVersion, desktopVersion);
+      expect(report.formatVersion, backupFormatVersion);
+      final manifest = jsonDecode(
+        File('${icloud.path}/Atode Backups/$name/manifest.json')
+            .readAsStringSync(),
+      ) as Map<String, Object?>;
+      final links = (manifest['files']! as List)
+          .cast<Map<String, Object?>>()
+          .singleWhere((file) => file['name'] == 'links.json');
+      expect(report.linksSha256, links['sha256']);
+      final sent = jsonEncode(report.toJson());
+      expect(sent, isNot(contains('example.com')));
+      expect(sent, isNot(contains('synthetic link')));
+    });
+
+    test(
+      'a failed backup reports the reason with the home folder as ~',
+      () async {
+        final reports = <BackupReportData>[];
+        final file = File('${icloud.path}/Atode Backups')
+          ..writeAsStringSync('');
+        final result = await backup(
+          place: Directory(file.path),
+          report: (r) async => reports.add(r),
+        ).now();
+        expect(result, isA<BackupFailed>());
+        final report = reports.single;
+        expect(report.ok, isFalse);
+        expect(report.linkCount, 0);
+        expect(report.name, isNull);
+        expect(report.linksSha256, isNull);
+        expect(report.error, isNotEmpty);
+        expect(report.error, isNot(contains(home.path)));
+        expect(report.error, contains('~/Library/Mobile Documents'));
+      },
+    );
+
+    test('a report that fails does not change the backup', () async {
+      final b = backup(report: (r) async => throw const SocketException('x'));
+      final result = await b.now();
+      expect(result, isA<BackupWritten>());
+      expect(b.status.lastError, isNull);
+      expect(b.status.lastGoodAt, now);
+    });
+
+    test('the controller reports only when signed in', () async {
+      // Both apps have the same fixed clock, so each has its own folder.
+      final out = TestApp(
+        backup: true,
+        backupPlace: Directory('${icloud.path}/Signed out'),
+      );
+      await out.controller.load();
+      await out.controller.backupNow();
+      expect(out.server.backupReports, isEmpty);
+
+      final signedIn = TestApp(
+        backup: true,
+        backupPlace: Directory('${icloud.path}/Signed in'),
+      );
+      await signedIn.signInBefore();
+      await signedIn.controller.load();
+      await signedIn.controller.backupNow();
+      expect(signedIn.server.backupReports.single.ok, isTrue);
     });
   });
 

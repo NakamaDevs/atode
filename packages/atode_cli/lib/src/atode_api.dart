@@ -35,6 +35,10 @@ abstract interface class AtodeApi {
     List<AttributesWrite> writes,
   );
 
+  /// Sends the report of one backup of this device (GH71-AC15). Throws
+  /// `InvalidBackupReport` or `ServerpodClientException`.
+  Future<void> reportBackup(BackupReportData report);
+
   /// Releases the connection.
   void close();
 }
@@ -96,6 +100,10 @@ final class _ServerpodApi implements AtodeApi {
         value: jsonEncode(write.value),
       ),
   ]);
+
+  @override
+  Future<void> reportBackup(BackupReportData report) =>
+      _client.backup.report(report);
 
   @override
   void close() => _client.close();

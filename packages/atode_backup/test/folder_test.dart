@@ -45,6 +45,10 @@ void main() {
           '${root.path}/atode-backup-20261214T210005Z-desktop-macos',
         );
         expect(await folder.check(written.name), isEmpty);
+        final manifest = File('${written.path}/manifest.json')
+            .readAsStringSync();
+        expect(manifest, contains('"sha256": "${written.linksSha256}"'));
+        expect(written.linksSha256, matches(RegExp(r'^[0-9a-f]{64}$')));
       },
     );
 

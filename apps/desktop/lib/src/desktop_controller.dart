@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:atode_cli/atode_cli.dart';
+import 'package:atode_client/atode_client.dart' show BackupReportData;
 import 'package:atode_core/atode_core.dart';
 import 'package:flutter/foundation.dart';
 
@@ -24,10 +25,15 @@ final class DesktopController extends ChangeNotifier {
     required this.mcp,
     required String defaultServerUrl,
     SyncScheduler Function(Future<void> Function() sync)? scheduler,
-    DesktopBackup Function(Future<void> Function() sync)? backup,
+    DesktopBackup Function(
+      Future<void> Function() sync,
+      Future<void> Function(BackupReportData report) report,
+    )?
+    backup,
   }) : serverUrl = defaultServerUrl {
     _scheduler = (scheduler ?? (sync) => SyncScheduler(sync: sync))(syncNow);
-    this.backup = backup?.call(_syncBeforeBackup)?..onChange = notifyListeners;
+    this.backup = backup?.call(_syncBeforeBackup, _reportBackup)
+      ?..onChange = notifyListeners;
   }
 
   final AtodeService service;
@@ -108,6 +114,12 @@ final class DesktopController extends ChangeNotifier {
   /// newest data (GH71-AC8).
   Future<void> _syncBeforeBackup() async {
     if (signedIn == true) await syncNow();
+  }
+
+  /// A backup reports to the server when the profile is signed in
+  /// (GH71-AC15).
+  Future<void> _reportBackup(BackupReportData report) async {
+    if (signedIn == true) await service.reportBackup(report);
   }
 
   Future<void> setBackupEnabled(bool on) async => backup?.setEnabled(on);

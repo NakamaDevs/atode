@@ -8,6 +8,13 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- When the app is signed in, it reports each backup to the server, good or
+  failed (#71). The report has the time, the result, the link count, the
+  folder name, and the SHA-256 of `links.json`, and no link data. A reason
+  shows the home folder as `~`. A report that fails does not change the
+  backup. A server without the report method refuses the call, and the
+  backup stays good.
+
 ## [0.4.0] - 2026-12-14
 
 - Scheduled backup to iCloud Drive on macOS (#71). Settings has a switch,

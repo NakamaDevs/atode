@@ -70,6 +70,9 @@ final class TestVault implements TokenVault {
 /// [offline], every call fails as with no network.
 final class FakeServer implements SyncBackend {
   final states = <String, LinkState>{};
+
+  /// The backup reports that reached the server (GH71-AC15).
+  final backupReports = <BackupReportData>[];
   final log = <String>[];
   var offline = false;
   var calls = 0;
@@ -136,6 +139,12 @@ final class FakeApi implements AtodeApi {
     String namespace,
     List<AttributesWrite> writes,
   ) => throw UnsupportedError('putAttributes');
+
+  @override
+  Future<void> reportBackup(BackupReportData report) async {
+    if (server.offline) throw const SocketException('offline');
+    server.backupReports.add(report);
+  }
 
   @override
   void close() {}
@@ -218,11 +227,12 @@ final class TestApp {
       mcp: mcp,
       scheduler: (sync) => SyncScheduler(sync: sync, startTimer: timers.start),
       backup: backup
-          ? (sync) => DesktopBackup(
+          ? (sync, report) => DesktopBackup(
               area: area,
               place: backupPlace,
               device: 'desktop-macos',
               sync: sync,
+              report: report,
               clock: () => DateTime.utc(2026, 12, 14, 21),
               startTimer: timers.start,
             )

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
 import 'backup_format.dart';
 
 /// The result of [BackupFolder.write].
@@ -9,11 +11,14 @@ sealed class BackupResult {
 
 /// A complete and checked backup under its final name.
 final class BackupWritten extends BackupResult {
-  const BackupWritten(this.name, this.path, this.linkCount);
+  const BackupWritten(this.name, this.path, this.linkCount, this.linksSha256);
 
   final String name;
   final String path;
   final int linkCount;
+
+  /// The hex SHA-256 of `links.json`, as in the manifest.
+  final String linksSha256;
 }
 
 /// A backup that was not written. No older backup changed.
@@ -80,7 +85,13 @@ final class BackupFolder {
       );
     }
     _removeOld(device);
-    return BackupWritten(content.name, target.path, content.linkCount);
+    final links = content.files.firstWhere((file) => file.name == linksFile);
+    return BackupWritten(
+      content.name,
+      target.path,
+      content.linkCount,
+      sha256.convert(links.bytes).toString(),
+    );
   }
 
   /// Checks the backup [name] in this folder (GH71-AC3).

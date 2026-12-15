@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_cli/atode_cli.dart';
+import 'package:atode_client/atode_client.dart' show BackupReportData;
 
 import 'sync_scheduler.dart' show StartTimer;
 import 'version.dart';
@@ -102,6 +103,8 @@ final class DesktopBackup {
     Directory? Function()? findPlace,
     required this.device,
     required this.sync,
+    this.report,
+    this.home,
     DateTime Function()? clock,
     StartTimer? startTimer,
     this.check = const Duration(hours: 1),
@@ -124,6 +127,13 @@ final class DesktopBackup {
   Directory? get place => _findPlace();
   final String device;
   final Future<void> Function() sync;
+
+  /// Sends the report of each backup to the server (GH71-AC15), or null.
+  /// Its error never changes the result of the backup.
+  final Future<void> Function(BackupReportData report)? report;
+
+  /// The home folder. A reason in a report has it as `~`.
+  final String? home;
   final Duration check;
   final int keep;
   final DateTime Function() _clock;
@@ -210,12 +220,54 @@ final class DesktopBackup {
           status.lastError = reason;
       }
       await area.set(storageKey, status.toJson());
+      await _report(result, at);
       return result;
     } finally {
       running = false;
       onChange?.call();
     }
   }
+
+  Future<void> _report(BackupResult result, DateTime at) async {
+    final send = report;
+    if (send == null) return;
+    final data = switch (result) {
+      BackupWritten(:final name, :final linkCount, :final linksSha256) =>
+        BackupReportData(
+          device: device,
+          at: at,
+          ok: true,
+          linkCount: linkCount,
+          appVersion: desktopVersion,
+          formatVersion: backupFormatVersion,
+          name: name,
+          linksSha256: linksSha256,
+        ),
+      BackupFailed(:final reason) => BackupReportData(
+        device: device,
+        at: at,
+        ok: false,
+        linkCount: 0,
+        error: _short(_withoutHome(reason)),
+        appVersion: desktopVersion,
+        formatVersion: backupFormatVersion,
+      ),
+    };
+    try {
+      await send(data);
+    } on Object {
+      // The backup is in iCloud Drive. The next backup reports again.
+    }
+  }
+
+  String _withoutHome(String text) {
+    final home = this.home;
+    return home == null || home.isEmpty ? text : text.replaceAll(home, '~');
+  }
+
+  /// The server takes a reason of at most 500 characters.
+  static String _short(String text) =>
+      text.length <= 500 ? text : '${text.substring(0, 499)}…';
 
   Future<BackupResult> _backup() async {
     final place = this.place;

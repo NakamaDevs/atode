@@ -3,7 +3,7 @@ import 'dart:io' show Directory;
 import 'dart:math';
 
 import 'package:atode_client/atode_client.dart'
-    show DeviceCredential, ServerpodClientHttpException;
+    show BackupReportData, DeviceCredential, ServerpodClientHttpException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:crypto/crypto.dart';
@@ -375,6 +375,20 @@ final class AtodeService {
       at,
     );
     return changed ?? (throw NoSuchLinkException(refOrUrl));
+  }
+
+  /// Sends the report of one backup to the server (GH71-AC15). Does
+  /// nothing when the profile is not signed in. Throws the error of the
+  /// call: the caller decides that a failed report changes nothing.
+  Future<void> reportBackup(BackupReportData report) async {
+    final session = await _session();
+    if (session == null) return;
+    final api = open(session.serverUrl, credentials);
+    try {
+      await api.reportBackup(report);
+    } finally {
+      api.close();
+    }
   }
 
   /// Sends the queue and pulls the changes of other clients (GH34-AC11).

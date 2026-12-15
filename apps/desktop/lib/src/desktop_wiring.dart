@@ -76,7 +76,7 @@ Future<DesktopController> openDesktop({
     // GH-71: iCloud Drive is on macOS only. The device name holds the
     // profile, so a test profile never deletes a backup of the app.
     backup: operatingSystem == 'macos'
-        ? (sync) => DesktopBackup(
+        ? (sync, report) => DesktopBackup(
             area: service.settings.area,
             findPlace: () => icloudBackupPlace(
               home: variables['HOME'] ?? '',
@@ -84,6 +84,8 @@ Future<DesktopController> openDesktop({
             ),
             device: name == 'desktop' ? 'desktop-macos' : 'desktop-macos-$name',
             sync: sync,
+            report: report,
+            home: variables['HOME'],
           )
         : null,
   );
