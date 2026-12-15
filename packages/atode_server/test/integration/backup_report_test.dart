@@ -119,26 +119,40 @@ void main() {
       expect(report.name, 'atode-backup-20261214T210000Z-desktop-macos');
     });
 
-    test('a newer report replaces it, and an older one changes nothing', () async {
-      final account = await setUpAccount(71, 'Desktop on macOS');
-      await account.device.backup.report(good());
-      await account.device.backup.report(failed());
-      var report = (await account.web.account.listBackupReports()).single;
-      expect(report.ok, isFalse);
-      expect(report.error, 'iCloud Drive is off on this Mac.');
-      await account.device.backup.report(good(at: DateTime.utc(2026, 12, 14, 20)));
-      report = (await account.web.account.listBackupReports()).single;
-      expect(report.ok, isFalse, reason: 'the older report is ignored');
-      final rows = await db((session) => session.db.unsafeQuery('SELECT count(*) FROM backup_report'));
-      expect(rows.single.single, 1);
-    });
+    test(
+      'a newer report replaces it, and an older one changes nothing',
+      () async {
+        final account = await setUpAccount(71, 'Desktop on macOS');
+        await account.device.backup.report(good());
+        await account.device.backup.report(failed());
+        var report = (await account.web.account.listBackupReports()).single;
+        expect(report.ok, isFalse);
+        expect(report.error, 'iCloud Drive is off on this Mac.');
+        await account.device.backup.report(
+          good(at: DateTime.utc(2026, 12, 14, 20)),
+        );
+        report = (await account.web.account.listBackupReports()).single;
+        expect(report.ok, isFalse, reason: 'the older report is ignored');
+        final rows = await db(
+          (session) =>
+              session.db.unsafeQuery('SELECT count(*) FROM backup_report'),
+        );
+        expect(rows.single.single, 1);
+      },
+    );
 
     test('a report needs a device token', () async {
       final client = Client(serverUri(pod).toString());
       addTearDown(client.close);
       await expectLater(
         client.backup.report(good()),
-        throwsA(isA<ServerpodClientHttpException>().having((e) => e.statusCode, 'statusCode', HttpStatus.unauthorized)),
+        throwsA(
+          isA<ServerpodClientHttpException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            HttpStatus.unauthorized,
+          ),
+        ),
       );
     });
   });
@@ -161,19 +175,27 @@ void main() {
         'good with no name': base.copyWith(name: null),
         'good with an error': base.copyWith(error: 'x'),
         'format 0': base.copyWith(formatVersion: 0),
-        'in the future': base.copyWith(at: DateTime.now().toUtc().add(const Duration(minutes: 6))),
+        'in the future': base.copyWith(
+          at: DateTime.now().toUtc().add(const Duration(minutes: 6)),
+        ),
         'failed with no reason': failed().copyWith(error: null),
         'long reason': failed().copyWith(error: 'e' * 501),
       };
       for (final MapEntry(:key, :value) in wrong.entries) {
-        await expectLater(account.device.backup.report(value), refused, reason: key);
+        await expectLater(
+          account.device.backup.report(value),
+          refused,
+          reason: key,
+        );
       }
       expect(await account.web.account.listBackupReports(), isEmpty);
     });
 
     test('a time 4 minutes ahead is taken', () async {
       final account = await setUpAccount(72, 'Desktop on macOS');
-      await account.device.backup.report(good(at: DateTime.now().toUtc().add(const Duration(minutes: 4))));
+      await account.device.backup.report(
+        good(at: DateTime.now().toUtc().add(const Duration(minutes: 4))),
+      );
       expect(await account.web.account.listBackupReports(), hasLength(1));
     });
   });
@@ -192,7 +214,10 @@ void main() {
       await second.device.backup.report(good(linkCount: 3));
 
       final reports = await first.web.account.listBackupReports();
-      expect([for (final r in reports) r.clientLabel], ['Desktop on macOS', 'iPhone']);
+      expect(
+        [for (final r in reports) r.clientLabel],
+        ['Desktop on macOS', 'iPhone'],
+      );
       expect(reports.last.ok, isFalse);
       final other = await second.web.account.listBackupReports();
       expect([for (final r in other) r.linkCount], [3]);
@@ -202,7 +227,13 @@ void main() {
       final client = await browser('not-a-session');
       await expectLater(
         client.account.listBackupReports(),
-        throwsA(isA<ServerpodClientHttpException>().having((e) => e.statusCode, 'statusCode', HttpStatus.unauthorized)),
+        throwsA(
+          isA<ServerpodClientHttpException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            HttpStatus.unauthorized,
+          ),
+        ),
       );
     });
   });
