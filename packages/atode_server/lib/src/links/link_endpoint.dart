@@ -6,6 +6,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import 'link_mapping.dart';
+import 'client_versions.dart';
 import 'link_quota.dart';
 import 'postgres_link_store.dart';
 
@@ -140,8 +141,16 @@ class LinkEndpoint extends Endpoint {
   ///
   /// A null [cursor] starts at the beginning. Throws [InvalidListRequest]
   /// when [limit] is not between 1 and [maxListLimit], or when [cursor] is
-  /// not one that [list] or [changes] returned.
-  Future<LinkPage> list(Session session, String? cursor, int limit) async {
+  /// not one that [list] or [changes] returned. Throws
+  /// [ClientUpdateRequired] when the server does not serve [build]
+  /// (GH77-AC10).
+  Future<LinkPage> list(
+    Session session,
+    String? cursor,
+    int limit, {
+    String? build,
+  }) async {
+    _checkBuild(build);
     final store = _store(session);
     final after = await _checkFeedRequest(store, cursor, limit);
     final rows = await store.feed(after: after, limit: limit + 1);
@@ -193,8 +202,14 @@ class LinkEndpoint extends Endpoint {
 
   /// Returns the states that changed after [cursor], tombstones included,
   /// in change order, at most [limit] (M11-AC10). The cursor and limit
-  /// rules are those of [list].
-  Future<ChangePage> changes(Session session, String? cursor, int limit) async {
+  /// and build rules are those of [list].
+  Future<ChangePage> changes(
+    Session session,
+    String? cursor,
+    int limit, {
+    String? build,
+  }) async {
+    _checkBuild(build);
     final store = _store(session);
     final after = await _checkFeedRequest(store, cursor, limit);
     final rows = await store.feed(
@@ -227,6 +242,16 @@ class LinkEndpoint extends Endpoint {
     }
     return after;
   }
+}
+
+/// Throws [ClientUpdateRequired] when the server does not serve [build].
+void _checkBuild(String? build) {
+  final refusal = ClientVersions.current.refusal(build);
+  if (refusal == null) return;
+  throw ClientUpdateRequired(
+    message: refusal.message,
+    minimumVersion: refusal.minimumVersion,
+  );
 }
 
 /// The store of the account and client that the authentication handler

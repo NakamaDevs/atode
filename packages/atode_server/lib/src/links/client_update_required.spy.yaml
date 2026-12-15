@@ -1,0 +1,8 @@
+### A feed call from a client build that the server no longer serves
+### (GH-77). The client must not retry; the user must update Atode.
+exception: ClientUpdateRequired
+fields:
+  message: String
+  ### The lowest version of this client that the server serves. Null when
+  ### the client sent no build that the server can read.
+  minimumVersion: String?

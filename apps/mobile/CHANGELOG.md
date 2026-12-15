@@ -16,6 +16,10 @@ lines under the new version. See `docs/releasing.md`.
   iOS gives the same code for a cancel and for "no passkey", so the
   message says both: if iOS showed no passkey, the phone has none for
   that host. Make one in the Atode web app, or use a token.
+- The generated server client has the optional `build` parameter of
+  `link.changes` and `link.list`, and the error `ClientUpdateRequired`
+  (#77). This component does not send a build yet, so nothing changes for
+  the user.
 
 ## [0.6.0] - 2026-12-15
 

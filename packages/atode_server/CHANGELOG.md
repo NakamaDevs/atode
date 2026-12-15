@@ -13,6 +13,14 @@ under the new version. See `docs/releasing.md`.
 - The remote MCP server reports the version of `atode_mcp`, now 0.4.0
   (#69). Its tools do not change, and no tool deletes a link.
 
+### Added
+
+- The setting `ATODE_MIN_CLIENT_VERSIONS` (#77). With it, `link.changes`
+  and `link.list` refuse a client build below a minimum version with
+  `ClientUpdateRequired` ("Update Atode"), so an old client does not start
+  a full pull of a large account. Both calls take the new optional
+  parameter `build`. With no setting, nothing changes.
+
 ### Fixed
 
 - The remote MCP tools `search_links`, `list_links`, and `get_link` by ref

@@ -779,8 +779,9 @@ class _LinkEndpoint {
   _ida.Future<_i2qhy14w.LinkPage> list(
     _ist.TestSessionBuilder sessionBuilder,
     String? cursor,
-    int limit,
-  ) async {
+    int limit, {
+    String? build,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -792,7 +793,11 @@ class _LinkEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'link',
           methodName: 'list',
-          parameters: _ist.testObjectToJson({'cursor': cursor, 'limit': limit}),
+          parameters: _ist.testObjectToJson({
+            'cursor': cursor,
+            'limit': limit,
+            'build': build,
+          }),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(
@@ -838,8 +843,9 @@ class _LinkEndpoint {
   _ida.Future<_iotyinum.ChangePage> changes(
     _ist.TestSessionBuilder sessionBuilder,
     String? cursor,
-    int limit,
-  ) async {
+    int limit, {
+    String? build,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -851,7 +857,11 @@ class _LinkEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'link',
           methodName: 'changes',
-          parameters: _ist.testObjectToJson({'cursor': cursor, 'limit': limit}),
+          parameters: _ist.testObjectToJson({
+            'cursor': cursor,
+            'limit': limit,
+            'build': build,
+          }),
           serializationManager: _serializationManager,
         );
         var _localReturnValue = await (_localCallContext.method.call(

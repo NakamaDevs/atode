@@ -323,12 +323,18 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<int>(),
               nullable: false,
             ),
+            'build': _is.ParameterDescription(
+              name: 'build',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
           },
           call: (_is.Session session, Map<String, dynamic> params) async =>
               (endpoints['link'] as _iu7d81qv.LinkEndpoint).list(
                 session,
                 params['cursor'],
                 params['limit'],
+                build: params['build'],
               ),
         ),
         'update': _is.MethodConnector(
@@ -359,12 +365,18 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<int>(),
               nullable: false,
             ),
+            'build': _is.ParameterDescription(
+              name: 'build',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
           },
           call: (_is.Session session, Map<String, dynamic> params) async =>
               (endpoints['link'] as _iu7d81qv.LinkEndpoint).changes(
                 session,
                 params['cursor'],
                 params['limit'],
+                build: params['build'],
               ),
         ),
       },

@@ -133,6 +133,96 @@ Proof: `test/integration/link_queries_test.dart` (GH77-AC1 to AC5),
 `scripts/test_load_links.py` (GH77-AC6 and AC7), and the run of
 `mise run load:links` in the results note.
 
+## Part 2: the server refuses an old client
+
+The clients before the per-link store keep every link under one storage
+key (`StorageAreaLinkStore`). Each link that sync pulls reads and writes
+the whole value. With 150,000 links, one pulled link takes about 3 s, and
+the Chrome extension passes the 10 MiB limit of `chrome.storage.local`
+(#76). The numbers are in the
+[results note](../research/2026-12-15-load-150k-links.md). So an old
+client must not start a full pull of a large account.
+
+### Decisions
+
+7. **The feed calls take a build.** `link.changes` and `link.list` get an
+   optional named parameter `build`, of the form `<name>/<version>`, such
+   as `mobile/0.7.0`. An old client sends none. A header is not possible:
+   the preflight answer of the server does not allow a new header, so a
+   browser client cannot send it.
+8. **The setting.** `ATODE_MIN_CLIENT_VERSIONS` is a comma-separated list
+   of `<name>=<major>.<minor>.<patch>`. Unset or empty means no check;
+   this is the default, so a deploy of the server changes nothing for the
+   installed clients. The owner turns it on before a large import.
+9. **The rule, when the setting is on.** A call with no build, or with a
+   build that is not `<name>/<version>`, gets `ClientUpdateRequired`. A
+   build below the minimum of its name gets it too, with the minimum. A
+   pre-release of the minimum version is below it. A name with no minimum
+   passes, so a tool such as the smoke check needs no entry.
+10. **Only the feed is closed.** `link.save`, `link.update`, and
+    `link.putAttributes` still work for a refused client. A link that the
+    user saves in an old extension still reaches the server when that
+    client sends before it pulls; if it pulls first, the link stays in the
+    client until the update.
+11. **What an old client shows.** An installed client does not know
+    `ClientUpdateRequired`, so it shows its usual sync error. The message
+    "Update Atode" is for the clients from this change on, which show it.
+12. **The build is a claim.** A client can send any build. The check
+    protects a client from a pull that it cannot do; it is not a security
+    control.
+
+```gherkin
+Scenario: GH77-AC8 The server reads the minimum versions at start
+  Given the variable ATODE_MIN_CLIENT_VERSIONS
+  When the server starts
+  Then an unset or empty variable gives no minimum
+  And a list of name=version entries gives one minimum for each name
+  And a bad entry stops the server with an error that names the variable
+```
+
+```gherkin
+Scenario: GH77-AC9 With no minimum, every client reads the feed
+  Given a server with no minimum versions
+  When a client calls link.changes or link.list with or without a build
+  Then the server answers as before this change
+```
+
+```gherkin
+Scenario: GH77-AC10 A call with no build is refused
+  Given a server with a minimum version
+  When a client calls link.changes or link.list with no build or with a build that is not name/version
+  Then the server answers ClientUpdateRequired
+  And the message tells the user to update Atode
+```
+
+```gherkin
+Scenario: GH77-AC11 A build below the minimum is refused
+  Given a server with the minimum 0.10.0 for the name mobile
+  When a client calls the feed with the build mobile/0.9.0
+  Then the server answers ClientUpdateRequired with the minimum version 0.10.0
+  And the build mobile/0.10.0 reads the feed
+  And the numbers compare as numbers, so 0.9.12 is below 0.10.0
+```
+
+```gherkin
+Scenario: GH77-AC12 A name with no minimum reads the feed
+  Given a server with a minimum for the name mobile only
+  When a client calls the feed with the build smoke/1.0.0
+  Then the server answers the page
+```
+
+```gherkin
+Scenario: GH77-AC13 A refused client can still save
+  Given a server with a minimum version and a client that sends no build
+  When the client calls link.save with a new link
+  Then the server stores the link
+```
+
+Proof: `test/client_versions_test.dart` (GH77-AC8 to AC12) and
+`test/integration/client_versions_http_test.dart` (GH77-AC10 to AC13).
+The feed tests from before this change send no build to a server with no
+minimum (GH77-AC9).
+
 ## Limits of the load test
 
 - The data is synthetic. Each link has about 1 KiB of `customAttributes`.

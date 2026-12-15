@@ -8,6 +8,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The generated server client has the optional `build` parameter of
+  `link.changes` and `link.list`, and the error `ClientUpdateRequired`
+  (#77). This component does not send a build yet, so nothing changes for
+  the user.
+
 ## [0.4.0] - 2026-12-15
 
 ### Added

@@ -652,6 +652,25 @@ server: `docker compose restart server`.
 The websocket paths (`/websocket`, `/v1/websocket`) answer 404. Atode has
 no streaming endpoints.
 
+## Minimum client versions
+
+Spec: [GH-77](specs/gh-77-scale.md).
+
+A client from before the per-link store cannot pull a large account. To
+stop such a client before it starts, write
+`ATODE_MIN_CLIENT_VERSIONS=<name>=<version>,<name>=<version>` to
+`shared/guard.env` and run `docker compose up -d server` in
+`atode/current`. An example is `chrome-extension=0.12.0,mobile=0.7.0`.
+
+With the setting, `link.changes` and `link.list` answer
+`ClientUpdateRequired` (status 400) to a call with no build and to a build
+below the minimum of its name. `link.save` and `link.update` still work.
+A name that is not in the list passes. Unset or empty means no check. The
+server does not start with a value that it cannot read.
+
+Turn the setting on only after the client releases with the minimum
+versions are out: each older installed client stops its sync at once.
+
 ## Link limit
 
 Spec: [GH-40](specs/gh-40-link-quota.md). Issue:

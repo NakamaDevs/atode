@@ -51,6 +51,7 @@ import 'handoff/oauth_client_row.dart' as _ioefv2ws;
 import 'links/attributes_result.dart' as _i61jef07;
 import 'links/attributes_update.dart' as _i5opvpfz;
 import 'links/change_page.dart' as _igaoatkm;
+import 'links/client_update_required.dart' as _iu609ebc;
 import 'links/invalid_attributes_request.dart' as _ijkl4edi;
 import 'links/invalid_list_request.dart' as _irlvw18e;
 import 'links/invalid_save_request.dart' as _inf45dli;
@@ -89,6 +90,7 @@ export 'handoff/oauth_client_row.dart';
 export 'links/attributes_result.dart';
 export 'links/attributes_update.dart';
 export 'links/change_page.dart';
+export 'links/client_update_required.dart';
 export 'links/invalid_attributes_request.dart';
 export 'links/invalid_list_request.dart';
 export 'links/invalid_save_request.dart';
@@ -141,6 +143,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i61jef07.AttributesResult>,
           _is.getType<_i5opvpfz.AttributesUpdate>,
           _is.getType<_igaoatkm.ChangePage>,
+          _is.getType<_iu609ebc.ClientUpdateRequired>,
           _is.getType<_ijkl4edi.InvalidAttributesRequest>,
           _is.getType<_irlvw18e.InvalidListRequest>,
           _is.getType<_inf45dli.InvalidSaveRequest>,
@@ -179,6 +182,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i61jef07.AttributesResult?>,
           _is.getType<_i5opvpfz.AttributesUpdate?>,
           _is.getType<_igaoatkm.ChangePage?>,
+          _is.getType<_iu609ebc.ClientUpdateRequired?>,
           _is.getType<_ijkl4edi.InvalidAttributesRequest?>,
           _is.getType<_irlvw18e.InvalidListRequest?>,
           _is.getType<_inf45dli.InvalidSaveRequest?>,
@@ -232,6 +236,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'AttributesResult',
           'AttributesUpdate',
           'ChangePage',
+          'ClientUpdateRequired',
           'InvalidAttributesRequest',
           'InvalidListRequest',
           'InvalidSaveRequest',
@@ -1874,6 +1879,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _igaoatkm.ChangePage) {
       return _igaoatkm.ChangePage.fromJson(data) as T;
     }
+    if (t == _iu609ebc.ClientUpdateRequired) {
+      return _iu609ebc.ClientUpdateRequired.fromJson(data) as T;
+    }
     if (t == _ijkl4edi.InvalidAttributesRequest) {
       return _ijkl4edi.InvalidAttributesRequest.fromJson(data) as T;
     }
@@ -2009,6 +2017,12 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_igaoatkm.ChangePage?>()) {
       return (data != null ? _igaoatkm.ChangePage.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iu609ebc.ClientUpdateRequired?>()) {
+      return (data != null
+              ? _iu609ebc.ClientUpdateRequired.fromJson(data)
+              : null)
+          as T;
     }
     if (t == _is.getType<_ijkl4edi.InvalidAttributesRequest?>()) {
       return (data != null
@@ -2176,6 +2190,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _i61jef07.AttributesResult => 'AttributesResult',
       _i5opvpfz.AttributesUpdate => 'AttributesUpdate',
       _igaoatkm.ChangePage => 'ChangePage',
+      _iu609ebc.ClientUpdateRequired => 'ClientUpdateRequired',
       _ijkl4edi.InvalidAttributesRequest => 'InvalidAttributesRequest',
       _irlvw18e.InvalidListRequest => 'InvalidListRequest',
       _inf45dli.InvalidSaveRequest => 'InvalidSaveRequest',
@@ -2250,6 +2265,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'AttributesUpdate';
       case _igaoatkm.ChangePage():
         return 'ChangePage';
+      case _iu609ebc.ClientUpdateRequired():
+        return 'ClientUpdateRequired';
       case _ijkl4edi.InvalidAttributesRequest():
         return 'InvalidAttributesRequest';
       case _irlvw18e.InvalidListRequest():
@@ -2361,6 +2378,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'ChangePage') {
       return deserialize<_igaoatkm.ChangePage>(data['data']);
+    }
+    if (dataClassName == 'ClientUpdateRequired') {
+      return deserialize<_iu609ebc.ClientUpdateRequired>(data['data']);
     }
     if (dataClassName == 'InvalidAttributesRequest') {
       return deserialize<_ijkl4edi.InvalidAttributesRequest>(data['data']);

@@ -273,12 +273,18 @@ class EndpointLink extends _isc.EndpointRef {
   ///
   /// A null [cursor] starts at the beginning. Throws [InvalidListRequest]
   /// when [limit] is not between 1 and [maxListLimit], or when [cursor] is
-  /// not one that [list] or [changes] returned.
-  _ida.Future<_imxvqyh1.LinkPage> list(String? cursor, int limit) =>
-      caller.callServerEndpoint<_imxvqyh1.LinkPage>('link', 'list', {
-        'cursor': cursor,
-        'limit': limit,
-      });
+  /// not one that [list] or [changes] returned. Throws
+  /// [ClientUpdateRequired] when the server does not serve [build]
+  /// (GH77-AC10).
+  _ida.Future<_imxvqyh1.LinkPage> list(
+    String? cursor,
+    int limit, {
+    String? build,
+  }) => caller.callServerEndpoint<_imxvqyh1.LinkPage>('link', 'list', {
+    'cursor': cursor,
+    'limit': limit,
+    'build': build,
+  });
 
   /// Merges [states] into the stored links and returns the merged state of
   /// each, in request order (M11-AC5 to M11-AC9).
@@ -298,12 +304,16 @@ class EndpointLink extends _isc.EndpointRef {
 
   /// Returns the states that changed after [cursor], tombstones included,
   /// in change order, at most [limit] (M11-AC10). The cursor and limit
-  /// rules are those of [list].
-  _ida.Future<_iq04zb5p.ChangePage> changes(String? cursor, int limit) =>
-      caller.callServerEndpoint<_iq04zb5p.ChangePage>('link', 'changes', {
-        'cursor': cursor,
-        'limit': limit,
-      });
+  /// and build rules are those of [list].
+  _ida.Future<_iq04zb5p.ChangePage> changes(
+    String? cursor,
+    int limit, {
+    String? build,
+  }) => caller.callServerEndpoint<_iq04zb5p.ChangePage>('link', 'changes', {
+    'cursor': cursor,
+    'limit': limit,
+    'build': build,
+  });
 }
 
 class Client extends _isc.ServerpodClientShared {

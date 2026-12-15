@@ -25,6 +25,7 @@ import 'src/passkeys/passkey_config.dart';
 import 'src/guard/guard_config.dart';
 import 'src/guard/guard_middleware.dart';
 import 'src/guard/request_guard.dart';
+import 'src/links/client_versions.dart';
 import 'src/links/link_quota.dart';
 import 'src/mcp/mcp_config.dart';
 import 'src/mcp/mcp_route.dart';
@@ -286,6 +287,7 @@ _build(
     maxLinks: readMaxLinks(environment),
     log: quotaLog,
   );
+  ClientVersions.current = readMinClientVersions(environment);
   final guard = RequestGuard(
     GuardConfig.fromEnvironment(environment),
     log: guardLog,
