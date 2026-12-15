@@ -70,9 +70,10 @@ Read on `main` at `1a04b67b` on 2026-12-15.
   `https://atode.nakamadevs.com/privacy` returns `400`, and
   `https://nakamadevs.com/privacy` returns `404` (checked on 2026-12-15).
 - Field evidence: the GitHub `chrome-extension-v0.11.0` ZIP is installed
-  unpacked and pinned on the MacBook Neo. A local save worked, and
-  "Connect to Atode" opened the production sign-in. Sync from that Mac is
-  not verified.
+  unpacked and pinned on the MacBook Neo. A local save worked, and the
+  sign-in of the extension opened the production sign-in page. Sync from
+  that Mac is not verified. The source has no "Connect to Atode" label:
+  the popup has "Set up sync", and the options page has "Sign in".
 
 ## Facts from the Store documentation
 
@@ -294,6 +295,15 @@ Scenario: GH84-AC9 Prepare the reviewer note
   And it holds no password, token, or code
   And it says the owner types the credentials into the Store form only
 ```
+
+Accounts are invite-only, and sign-in uses a passkey or GitHub. The owner
+picks one reviewer path before submission:
+
+- **Option A:** a one-time invite link, valid for 7 days, that the owner
+  types into the credentials fields of the Store form.
+- **Option B:** the reviewer checks only the local save, with no account.
+
+The owner's API token never goes to a reviewer.
 
 Proof: review. Gate: now (text), owner (account).
 
