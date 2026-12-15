@@ -51,44 +51,6 @@ Future<bool> onServer(String url) async => (await server.sql(
 Future<int> rowCount(Page popup) async =>
     (await popup.$$('[data-test="link-row"]')).length;
 
-/// Seeds [count] links with a `goodlinks` namespace of about 1 KiB into
-/// the account of the token, in one SQL statement. The local database has
-/// one token. Every clock is the `savedAt` of the link, as for a new link:
-/// a clock before it is not a valid state.
-Future<void> seedLibrary(int count) => server.sql('''
-WITH owner AS (
-  SELECT c."accountId", c.id AS "clientId"
-  FROM api_token t JOIN client c ON c.id = t."clientId" LIMIT 1
-)
-INSERT INTO link (url, "normalizedUrl", title, "savedAt", tags, favorite,
-  "readAt", "archivedAt", source, "readChangedAt", "archivedChangedAt",
-  "tagsChangedAt", "favoriteChangedAt", "attributesChangedAt", "deletedAt",
-  "changeSeq", "accountId", "clientId", "customAttributes")
-SELECT
-  '$seeded' || g,
-  '$seeded' || g,
-  'Synthetic GoodLinks link ' || g,
-  saved,
-  '[]'::json, false, NULL, NULL, 'manual',
-  saved, saved, saved, saved, saved, NULL,
-  nextval('link_id_seq'),
-  owner."accountId",
-  owner."clientId",
-  jsonb_build_object('goodlinks', jsonb_build_object(
-    'fields', jsonb_build_object(
-      'id', 'synthetic-' || g,
-      'summary', repeat('s', 300),
-      'author', 'Synthetic Author',
-      'tags', jsonb_build_array('one', 'two'),
-      'wordCount', 1234),
-    'highlights', jsonb_build_array(jsonb_build_object(
-      'id', 'h' || g, 'content', repeat('h', 300), 'note', '')),
-    'source', 'goodlinks',
-    'importedAt', '2026-12-15T00:00:00.000Z'))
-FROM generate_series(1, $count) AS g, owner,
-  LATERAL (SELECT timestamp '2020-01-01' + g * interval '1 minute' AS saved) AS t;
-''');
-
 /// Opens the options page, saves the server URL and token, and waits for
 /// "Connected.".
 Future<void> connect() async {
@@ -206,7 +168,7 @@ void main() {
     '$libraryLinks links on the server, and the extension keeps no library',
     skip: deployedRun ? 'seeds a local database' : false,
     () async {
-      await seedLibrary(libraryLinks);
+      await server.seedLibrary(libraryLinks, seeded);
       // The start of the server made one feed call of its own. Only the
       // calls from here are those of the extension.
       final logStart = server.log.length;

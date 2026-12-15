@@ -204,6 +204,10 @@ run = "python scripts/mobile_e2e.py"
 description = "GH30-AC15 on an Apple Silicon Mac: build the app, drive it against a local server, and check the bundled MCP server; writes build/evidence/desktop-e2e-output.txt (#30; local only)"
 run = "scripts/desktop-e2e.sh"
 
+[tasks."desktop:scale"]
+description = "GH-77 on an Apple Silicon Mac: drive the desktop app on a local server with 150,000 links and print the time of each step; writes build/evidence/desktop-scale-output.txt (#77; local only)"
+run = "scripts/desktop-scale.sh"
+
 [tasks."cli:check:secret-service"]
 description = "Check the CLI's Linux token vault against GNOME Keyring in a container; writes build/evidence/cli-secret-service-output.txt (#34; local only, needs Docker)"
 run = "scripts/cli-secret-service-check.sh"

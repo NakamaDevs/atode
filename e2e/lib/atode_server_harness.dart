@@ -490,6 +490,45 @@ final class AtodeServerHarness {
     }
   }
 
+  /// Seeds [count] links with a `goodlinks` namespace of about 1 KiB into
+  /// the account of the token, in one SQL statement (GH-77). The local
+  /// database has one token. The URL of link `n` is [prefix] and `n`.
+  /// Every clock is the `savedAt` of the link, as for a new link: a clock
+  /// before it is not a valid state.
+  Future<void> seedLibrary(int count, String prefix) => sql('''
+WITH owner AS (
+  SELECT c."accountId", c.id AS "clientId"
+  FROM api_token t JOIN client c ON c.id = t."clientId" LIMIT 1
+)
+INSERT INTO link (url, "normalizedUrl", title, "savedAt", tags, favorite,
+  "readAt", "archivedAt", source, "readChangedAt", "archivedChangedAt",
+  "tagsChangedAt", "favoriteChangedAt", "attributesChangedAt", "deletedAt",
+  "changeSeq", "accountId", "clientId", "customAttributes")
+SELECT
+  '$prefix' || g,
+  '$prefix' || g,
+  'Synthetic GoodLinks link ' || g,
+  saved,
+  '[]'::json, false, NULL, NULL, 'manual',
+  saved, saved, saved, saved, saved, NULL,
+  nextval('link_id_seq'),
+  owner."accountId",
+  owner."clientId",
+  jsonb_build_object('goodlinks', jsonb_build_object(
+    'fields', jsonb_build_object(
+      'id', 'synthetic-' || g,
+      'summary', repeat('s', 300),
+      'author', 'Synthetic Author',
+      'tags', jsonb_build_array('one', 'two'),
+      'wordCount', 1234),
+    'highlights', jsonb_build_array(jsonb_build_object(
+      'id', 'h' || g, 'content', repeat('h', 300), 'note', '')),
+    'source', 'goodlinks',
+    'importedAt', '2026-12-15T00:00:00.000Z'))
+FROM generate_series(1, $count) AS g, owner,
+  LATERAL (SELECT timestamp '2020-01-01' + g * interval '1 minute' AS saved) AS t;
+''');
+
   /// Runs the SQL [command] in the database of this local run and returns
   /// the output of `psql`: one line a row, with `|` between the columns.
   /// A scenario uses it to move the time of a row, in place of a wait of
