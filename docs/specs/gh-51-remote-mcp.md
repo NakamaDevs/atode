@@ -4,7 +4,7 @@ Issue: [#51](https://github.com/NakamaDevs/atode/issues/51). Status: built and t
 
 This spec is the second half of
 [gh-29-mcp-server.md](gh-29-mcp-server.md). It replaces the remote criteria
-GH29-AC11 to GH29-AC19 with GH51-AC1 to GH51-AC25. A table at the end
+GH29-AC11 to GH29-AC19 with GH51-AC1 to GH51-AC26. A table at the end
 names the GH-29 criterion that each one covers.
 
 ## Goal
@@ -479,6 +479,23 @@ Scenario: GH51-AC25 The deploy check reads the MCP routes
   And a rate limited answer does not fail the check
 ```
 
+```gherkin
+Scenario: GH51-AC26 The migration keeps the parts of the migrations before it
+  Given a database with every earlier migration, a client, and a link with customAttributes
+  When the GH-51 migration runs
+  Then the table backup_report and the columns of link do not change
+  And the customAttributes value and its GIN index stay
+  And the client row has no oauthClientId and the table oauth_client is empty
+
+Scenario: GH51-AC26 Check the schema of production after the deploy
+  Given a deploy that applied more than one migration
+  When mise run schema:deployed runs
+  Then it passes only when the database is at the newest migration
+  And the tables backup_report and oauth_client and the column client.oauthClientId exist
+  And the column link.customAttributes is jsonb with its GIN index
+  And the SQL runs in a read-only transaction and reads no row of a person
+```
+
 Proof: unit tests for the URL, address, document, and redirect rules
 (`test/mcp_clients_test.dart`) and for the fetcher
 (`test/metadata_fetcher_test.dart`). Integration tests on a database for
@@ -489,7 +506,9 @@ and `mcp_off_test.dart`). The run with Claude Code on a local server is
 manual evidence in
 [the research note](../research/2026-12-14-claude-code-remote-mcp.md). It
 signed in with the stub GitHub, not with a passkey. `scripts/test_smoke.py`
-covers GH51-AC25. The production scenario is an owner step.
+covers GH51-AC25. `test/integration/mcp_migration_test.dart` and
+`scripts/test_schema_deployed.py` cover GH51-AC26. The production scenario
+is an owner step.
 
 ## Mapping to GH-29
 

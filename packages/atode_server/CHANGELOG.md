@@ -50,12 +50,16 @@ under the new version. See `docs/releasing.md`.
   browser with MCP authorization: the server publishes protected resource
   metadata, takes Client ID Metadata Documents and Dynamic Client
   Registration, and always shows a consent page for an MCP client. An MCP
-  token works only on `/mcp`. A new migration adds the table
-  `oauth_client` and the column `client.oauthClientId`. It changes no row.
+  token works only on `/mcp`. The migration
+  `20261215003620486-mcp-clients` adds the table `oauth_client` and the
+  column `client.oauthClientId`. It changes no row.
   `ATODE_MCP=off` turns the endpoint off.
 - `mise run smoke` checks the protected resource metadata of `/mcp`, and
   that a call to `/mcp` with no token gets 401 with the URL of that
   metadata (#51).
+- `mise run schema:deployed` checks, read-only, that the production
+  database is at the newest migration and keeps the parts of #41, #51,
+  and #71 (#51).
 
 ## [0.12.0] - 2026-12-14
 

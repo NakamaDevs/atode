@@ -298,6 +298,10 @@ run = "scripts/smoke.sh"
 description = "Run the M5 E2E against https://atode.nakamadevs.com; writes build/evidence/e2e-deployed-output.txt (M7)"
 run = "scripts/e2e-deployed.sh"
 
+[tasks."schema:deployed"]
+description = "Check that the production database is at the newest migration and keeps the parts of #41, #51, and #71; writes build/evidence/schema-deployed-output.txt (#51)"
+run = "scripts/schema-deployed.sh"
+
 [tasks."e2e:rate-limit:deployed"]
 description = "Check the M9 rate limits of https://atode.nakamadevs.com from the VM; writes build/evidence/rate-limit-deployed-output.txt (M9)"
 run = "scripts/rate-limit-deployed.sh"

@@ -180,6 +180,7 @@ mise run smoke          # build/evidence/smoke-output.txt
 mise run e2e:deployed   # build/evidence/e2e-deployed-output.txt
 mise run e2e:rate-limit:deployed  # build/evidence/rate-limit-deployed-output.txt
 mise run e2e:link-quota:deployed  # build/evidence/link-quota-deployed-output.txt
+mise run schema:deployed  # build/evidence/schema-deployed-output.txt
 ```
 
 - `mise run smoke` checks that `list` with no token, a wrong token, and an
@@ -202,6 +203,12 @@ mise run e2e:link-quota:deployed  # build/evidence/link-quota-deployed-output.tx
   checks that `https://atode-hdd.exe.xyz:8090/` with no exe.dev login gets
   401 with `WWW-Authenticate: Basic realm="exe.dev"`, so the admin site is
   behind the exe.dev login (GH13-AC3).
+- `mise run schema:deployed` reads the schema of the production database
+  in a read-only transaction (#51). It fails when the database is not at
+  the newest migration of the checkout, when the table `backup_report` or
+  `oauth_client` or the column `client.oauthClientId` is missing, or when
+  the column `link.customAttributes` or its GIN index is gone. Run it
+  after a deploy that applies a migration. It reads no row of a person.
 - `mise run e2e:deployed` runs the M5 E2E against the deployed server. For the
   offline check, it stops and starts the `server` service, so the API is down
   for a few seconds. It runs in the test account `atode-e2e-deployed`
@@ -586,6 +593,14 @@ not found in the project files". To go back to `0.12.0-ca27c2df9d5e`, stop
 the server, restore `before-0.13.0-ddb3d5ce1f2f.dump` as shown in the restore
 steps above, and then run `mise run rollback -- 0.12.0-ca27c2df9d5e`. Links
 saved after that dump are then no longer on the server.
+
+The same applies below the release with the GH-51 migration
+(`20261215003620486-mcp-clients`). The migration adds the table
+`oauth_client` and the column `client.oauthClientId`, and the older server
+does not start on that database. To go back, stop the server, restore the
+`before-<release>.dump` of that install, and then run `mise run rollback`.
+Links saved after that dump are then no longer on the server, each MCP
+client must sign in again, and the older release has no `/mcp`.
 
 ## Rate limits and bot blocks
 
