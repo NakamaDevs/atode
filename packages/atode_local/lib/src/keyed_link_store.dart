@@ -177,13 +177,16 @@ final class KeyedLinkStore implements BatchLinkStore {
   Future<List<Link>> _cachedList(PartitionedStorageArea area) async {
     var changed = _sorted == null;
     for (var partition = 0; partition < area.partitionCount; partition++) {
-      final stamp = await area.partitionStamp(partition);
       final known = _partitions[partition];
-      if (known != null && known.stamp == stamp) continue;
-      if (stamp == null) {
-        _partitions[partition] = (stamp: null, links: const []);
-        changed = changed || (known != null && known.links.isNotEmpty);
-        continue;
+      // The first list reads each partition with no check before it.
+      if (known != null) {
+        final stamp = await area.partitionStamp(partition);
+        if (known.stamp == stamp) continue;
+        if (stamp == null) {
+          _partitions[partition] = (stamp: null, links: const []);
+          changed = changed || known.links.isNotEmpty;
+          continue;
+        }
       }
       final read = await area.readPartition(partition);
       _partitions[partition] = (

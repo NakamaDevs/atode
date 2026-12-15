@@ -119,8 +119,18 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
     final values = <String, Object?>{};
     var lines = 0;
     var clean = true;
-    if (await file.exists()) {
-      final text = await file.readAsString();
+    // One read, with no check first, and with the call that does not go
+    // through the event loop: a list of a large library reads 256 small
+    // files, and the other call costs about ten times more for each.
+    List<int>? bytes;
+    try {
+      bytes = file.readAsBytesSync();
+    } on PathNotFoundException {
+      bytes = null;
+    }
+    _lastReadLength = bytes?.length;
+    if (bytes != null) {
+      final text = utf8.decode(bytes, allowMalformed: true);
       clean = text.isEmpty || text.endsWith('\n');
       for (final line in const LineSplitter().convert(text)) {
         lines++;
@@ -150,9 +160,13 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
     return values;
   }
 
+  /// The byte count of the last file that [_readBucket] read, or null
+  /// when there was no file.
+  int? _lastReadLength;
+
   /// The size and the time of [file], or null when it is missing.
   static Future<(int, DateTime)?> _stamp(File file) async {
-    final stat = await file.stat();
+    final stat = file.statSync();
     if (stat.type == FileSystemEntityType.notFound) return null;
     return (stat.size, stat.modified);
   }
@@ -181,13 +195,14 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
 
   @override
   Future<PartitionRead> readPartition(int partition) => _serial(() async {
-    final before = await _stamp(_bucketFile(partition));
     final values = await _readBucket(partition);
+    final read = _lastReadLength;
     final after = _buckets[partition]!.stamp;
     return (
-      // Another process wrote the file during the read: the values can be
-      // of either state, so the caller must read again.
-      stamp: before == after
+      // The stamp is taken after the read. When its size is not the size
+      // that was read, another process wrote the file between the two:
+      // the stamp is then of a newer file, so the caller must read again.
+      stamp: after?.$1 == read
           ? _stampText(after)
           : 'changed during read ${_unstableReads++}',
       values: values,
