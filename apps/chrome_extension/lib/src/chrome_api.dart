@@ -99,10 +99,7 @@ base class ChromeStorage implements KeyedStorageArea {
   Future<void> setMany(Map<String, Object?> items) async {
     if (items.isEmpty) return;
     await _api('storage.$area')
-        .callMethod<JSPromise<JSAny?>>(
-          'set'.toJS,
-          _parse(jsonEncode(items)),
-        )
+        .callMethod<JSPromise<JSAny?>>('set'.toJS, _parse(jsonEncode(items)))
         .toDart;
   }
 
@@ -112,10 +109,7 @@ base class ChromeStorage implements KeyedStorageArea {
     final list = keys.toList();
     if (list.isEmpty) return;
     await _api('storage.$area')
-        .callMethod<JSPromise<JSAny?>>(
-          'remove'.toJS,
-          _parse(jsonEncode(list)),
-        )
+        .callMethod<JSPromise<JSAny?>>('remove'.toJS, _parse(jsonEncode(list)))
         .toDart;
   }
 
