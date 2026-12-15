@@ -10,6 +10,12 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The iOS app can sign in with GitHub through the browser hand-off (#22).
+  The client `atode-ios` takes only the redirect
+  `https://<public host>/app/oauth/ios`. That page tells the person to go
+  back to the app, and never shows the code. The Apple file adds
+  `applinks` with that path only. Android follows with #67.
+
 - `link.putAttributes` merges a write to the `atode` namespace with the
   stored value by highlight, in the transaction that holds the link write
   lock (#83). So two devices that write the note and the highlights of

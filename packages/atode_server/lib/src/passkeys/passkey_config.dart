@@ -55,6 +55,17 @@ final class PasskeyConfig {
       ? null
       : jsonEncode({
           'webcredentials': {'apps': iosAppIds},
+          // The hand-off redirect of the iOS app (GH22-AC10).
+          'applinks': {
+            'details': [
+              {
+                'appIDs': iosAppIds,
+                'components': [
+                  {'/': '/app/oauth/ios'},
+                ],
+              },
+            ],
+          },
         });
 
   /// The body of `/.well-known/assetlinks.json`, or null with no Android

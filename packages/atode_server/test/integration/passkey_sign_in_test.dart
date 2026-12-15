@@ -794,6 +794,34 @@ void main() {
       expect(await ownerOf(second), isNotNull);
     });
 
+    test('GH22-AC14 the iOS app gets its code on the https redirect and '
+        'trades it for a device session', () async {
+      final made = await newAccount();
+      const ios = 'https://localhost/app/oauth/ios';
+      final redirect = await handoffRedirect(
+        made.key,
+        clientId: 'atode-ios',
+        redirectUri: ios,
+        installationId: 'i' * 16,
+      );
+      expect(redirect.replace(query: '').toString(), '$ios?');
+      expect(redirect.queryParameters['state'], 'state-1');
+      expect(redirect.queryParameters['iss'], origin());
+      final reply = await token(
+        redirect.queryParameters['code']!,
+        redirectUri: ios,
+        clientId: 'atode-ios',
+      );
+      expect(reply.status, HttpStatus.ok, reason: reply.body);
+      final access = jsonOf(reply)['access_token']! as String;
+      expect(await ownerOf(access), isNotNull);
+      final client = await withSession(
+        (s) async => (await ClientRow.db.find(s)).single,
+      );
+      expect(client.kind, 'atode-ios');
+      expect(client.label, 'Work laptop');
+    });
+
     test('GH53-AC24 Deny goes back to the client with access_denied, and '
         'the request ends', () async {
       final made = await newAccount();
@@ -1192,13 +1220,76 @@ void main() {
       );
       expect(apple.status, HttpStatus.ok);
       expect(apple.headers.contentType!.mimeType, 'application/json');
+      expect(jsonOf(apple)['webcredentials'], {
+        'apps': ['ABCDE12345.com.example.atode'],
+      });
+      final android = await send('GET', '/.well-known/assetlinks.json');
+      expect(android.status, HttpStatus.notFound);
+    });
+
+    test('GH22-AC10 the Apple file keeps webcredentials and has the '
+        'iOS redirect path only', () async {
+      final apple = await send(
+        'GET',
+        '/.well-known/apple-app-site-association',
+      );
+      expect(apple.status, HttpStatus.ok);
+      expect(apple.headers.contentType!.mimeType, 'application/json');
       expect(jsonOf(apple), {
         'webcredentials': {
           'apps': ['ABCDE12345.com.example.atode'],
         },
+        'applinks': {
+          'details': [
+            {
+              'appIDs': ['ABCDE12345.com.example.atode'],
+              'components': [
+                {'/': '/app/oauth/ios'},
+              ],
+            },
+          ],
+        },
       });
-      final android = await send('GET', '/.well-known/assetlinks.json');
+    });
+
+    test('GH22-AC9 the iOS redirect page says to go back to the app and '
+        'shows no code or state', () async {
+      final page = await send(
+        'GET',
+        '/app/oauth/ios?code=code-secret-1234567890'
+            '&state=state-secret-1234567890&iss=x',
+      );
+      expect(page.status, HttpStatus.ok);
+      expect(page.headers.contentType!.mimeType, 'text/html');
+      expect(page.headers.value('referrer-policy'), 'no-referrer');
+      expect(page.headers.value('cache-control'), contains('no-store'));
+      expect(page.body, contains('Go back to the Atode app'));
+      expect(page.body, isNot(contains('code-secret')));
+      expect(page.body, isNot(contains('state-secret')));
+      final android = await send('GET', '/app/oauth/android?code=x');
       expect(android.status, HttpStatus.notFound);
+    });
+
+    test('GH22-AC8 the authorize page takes the iOS redirect on the public '
+        'host and refuses another', () async {
+      final good = await authorize(
+        clientId: 'atode-ios',
+        redirectUri: 'https://localhost/app/oauth/ios',
+        label: 'iPhone app',
+      );
+      expect(good.status, HttpStatus.ok, reason: good.body);
+      for (final bad in [
+        'https://localhost:${pod.server.port}/app/oauth/ios',
+        'https://other.example/app/oauth/ios',
+        'atode://app/oauth/ios',
+      ]) {
+        final refused = await authorize(
+          clientId: 'atode-ios',
+          redirectUri: bad,
+        );
+        expect(refused.status, HttpStatus.badRequest, reason: bad);
+        expect(refused.location, isNull, reason: bad);
+      }
     });
 
     test('the page script and style have the right types', () async {

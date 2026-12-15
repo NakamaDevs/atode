@@ -19,6 +19,10 @@ enum RedirectKind {
   /// A redirect URI from the registration of an MCP client (GH-51). The
   /// registry does not check it.
   mcp,
+
+  /// `https://<public host>/app/oauth/ios`, which iOS gives to the app's
+  /// `ASWebAuthenticationSession` (GH22-AC8). Android follows with #67.
+  app,
 }
 
 /// One kind of client.
@@ -34,7 +38,11 @@ const _kinds = <ClientKind>[
   (id: 'atode-alfred', redirect: RedirectKind.loopback, name: 'Alfred'),
   (id: 'atode-desktop', redirect: RedirectKind.loopback, name: 'Desktop app'),
   (id: 'atode-mcp-local', redirect: RedirectKind.loopback, name: 'MCP server'),
+  (id: 'atode-ios', redirect: RedirectKind.app, name: 'iPhone app'),
 ];
+
+/// The redirect path of each app kind (GH22-AC8).
+const appRedirectPaths = {'atode-ios': '/app/oauth/ios'};
 
 final _extensionId = RegExp(r'^[a-p]{32}$');
 final _extensionRedirect = RegExp(
@@ -83,8 +91,10 @@ final class ClientRegistry {
   ///
   /// The whole text must match: no query, fragment, user info, other path,
   /// or trailing slash. A loopback port is 1 to 65535 with no leading
-  /// zero, and the host is the literal `127.0.0.1` or `[::1]`.
-  bool allows(ClientKind kind, String redirectUri) {
+  /// zero, and the host is the literal `127.0.0.1` or `[::1]`. An app
+  /// redirect is `https://[appHost]<path>` with no port, and nothing
+  /// without [appHost], the host of the public origin.
+  bool allows(ClientKind kind, String redirectUri, {String? appHost}) {
     switch (kind.redirect) {
       case RedirectKind.extension:
         final id = _extensionRedirect.firstMatch(redirectUri)?.group(1);
@@ -94,6 +104,12 @@ final class ClientRegistry {
         return port != null && int.parse(port) <= 65535;
       case RedirectKind.mcp:
         return false;
+      case RedirectKind.app:
+        final path = appRedirectPaths[kind.id];
+        return appHost != null &&
+            appHost.isNotEmpty &&
+            path != null &&
+            redirectUri == 'https://$appHost$path';
     }
   }
 
@@ -105,6 +121,7 @@ final class ClientRegistry {
       RedirectKind.extension => 'extension ${uri.host.split('.').first}',
       RedirectKind.loopback ||
       RedirectKind.mcp => '${uri.host} port ${uri.port}',
+      RedirectKind.app => 'this iPhone',
     };
   }
 }

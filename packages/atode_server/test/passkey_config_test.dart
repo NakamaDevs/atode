@@ -162,10 +162,19 @@ void main() {
       final config = read({
         iosAppIdsVariable: 'ABCDE12345.com.example.atode, ABCDE12345.dev.x',
       });
-      expect(jsonDecode(config.appleAppSiteAssociation!), {
-        'webcredentials': {
-          'apps': ['ABCDE12345.com.example.atode', 'ABCDE12345.dev.x'],
-        },
+      final file = jsonDecode(config.appleAppSiteAssociation!) as Map;
+      expect(file['webcredentials'], {
+        'apps': ['ABCDE12345.com.example.atode', 'ABCDE12345.dev.x'],
+      });
+      expect(file['applinks'], {
+        'details': [
+          {
+            'appIDs': ['ABCDE12345.com.example.atode', 'ABCDE12345.dev.x'],
+            'components': [
+              {'/': '/app/oauth/ios'},
+            ],
+          },
+        ],
       });
       expect(() => read({iosAppIdsVariable: 'com.example.atode'}), badSetting);
     });
@@ -212,13 +221,14 @@ void main() {
       );
     });
 
-    test('knows the five client kinds only', () {
+    test('knows the six client kinds only', () {
       for (final known in [
         'atode-chrome-extension',
         'atode-cli',
         'atode-alfred',
         'atode-desktop',
         'atode-mcp-local',
+        'atode-ios',
       ]) {
         expect(registry.kind(known), isNotNull, reason: known);
       }
@@ -273,6 +283,69 @@ void main() {
       ]) {
         expect(registry.allows(cli, bad), isFalse, reason: bad);
       }
+    });
+  });
+
+  group('GH22-AC8 the redirect of the iOS app', () {
+    final registry = ClientRegistry();
+    final ios = registry.kind('atode-ios')!;
+    const host = 'atode.example';
+
+    test('is the app kind, named iPhone app', () {
+      expect(ios.redirect, RedirectKind.app);
+      expect(ios.name, 'iPhone app');
+      expect(registry.kind('atode-android'), isNull);
+    });
+
+    test('allows only https://<public host>/app/oauth/ios', () {
+      expect(
+        registry.allows(ios, 'https://$host/app/oauth/ios', appHost: host),
+        isTrue,
+      );
+      for (final bad in [
+        'atode://app/oauth/ios',
+        'com.nakamadevs.atode:/app/oauth/ios',
+        'http://$host/app/oauth/ios',
+        'https://other.example/app/oauth/ios',
+        'https://$host.evil.example/app/oauth/ios',
+        'https://$host:8443/app/oauth/ios',
+        'https://$host/app/oauth/ios?x=1',
+        'https://$host/app/oauth/ios#x',
+        'https://user@$host/app/oauth/ios',
+        'https://$host/app/oauth/ios/',
+        'https://$host/app/oauth/android',
+        'https://$host/app/oauth/IOS',
+        'https://$host/app/oauth/ios\nx',
+        'http://127.0.0.1:49152/callback',
+      ]) {
+        expect(registry.allows(ios, bad, appHost: host), isFalse, reason: bad);
+      }
+    });
+
+    test('allows nothing when the server has no public host', () {
+      expect(registry.allows(ios, 'https://$host/app/oauth/ios'), isFalse);
+    });
+
+    test('the other kinds take no app redirect', () {
+      final cli = registry.kind('atode-cli')!;
+      expect(
+        registry.allows(cli, 'https://$host/app/oauth/ios', appHost: host),
+        isFalse,
+      );
+    });
+
+    test('the authorize query takes it, with iPhone app as the label', () {
+      final request = readAuthorize(registry, {
+        'client_id': 'atode-ios',
+        'redirect_uri': 'https://$host/app/oauth/ios',
+        'response_type': 'code',
+        'state': 'state',
+        'code_challenge': 'A' * 43,
+        'code_challenge_method': 'S256',
+      }, appHost: host);
+      expect(request.kind.id, 'atode-ios');
+      expect(request.label, 'iPhone app');
+      expect(registry.describe(ios, request.redirectUri), 'this iPhone');
     });
   });
 

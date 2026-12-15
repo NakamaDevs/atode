@@ -57,7 +57,8 @@ Middleware signInRoutes(
     final known =
         path.startsWith('/auth/passkey/') ||
         path.startsWith('/oauth/') ||
-        path.startsWith('/.well-known/');
+        path.startsWith('/.well-known/') ||
+        appRedirectPaths.containsValue(path);
     if (!known) return next(request);
     final settings = resolved ??= config();
     final routes = _Routes(pod, settings, registry, mcp, source, log);
@@ -118,6 +119,7 @@ final class _Routes {
       '/.well-known/oauth-protected-resource/mcp': {Method.get: _resource},
     },
     '/.well-known/apple-app-site-association': {Method.get: _apple},
+    for (final path in appRedirectPaths.values) path: {Method.get: _backToApp},
     '/.well-known/assetlinks.json': {Method.get: _android},
   };
 
@@ -524,7 +526,7 @@ final class _Routes {
           resource: mcpResource(origin),
         );
       } else {
-        authorize = readAuthorize(registry, query);
+        authorize = readAuthorize(registry, query, appHost: origin.host);
       }
     } on AuthorizeRefused catch (refused) {
       if (!refused.redirect) {
@@ -879,6 +881,15 @@ final class _Routes {
       _file(signInStyle, MimeType.css);
 
   /// No redirect, status 200, and `application/json` (GH53-AC18).
+  /// The app redirect, when the app did not catch it (GH22-AC9). The page
+  /// never shows the code or the state.
+  Future<Response> _backToApp(Session session, Request request) async => _page(
+    errorPage(
+      'Go back to the Atode app',
+      'The sign-in continues in the app. You can close this page.',
+    ),
+  );
+
   Future<Response> _apple(Session session, Request request) async =>
       _file(config.appleAppSiteAssociation, MimeType.json);
 

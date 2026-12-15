@@ -226,6 +226,21 @@ if [ "$apple_ok" = yes ] &&
 else
   check no "the Apple file answered $apple, or does not name SZP43QR59Q.com.nakamadevs.atode"
 fi
+# The hand-off redirect of the iOS app (GH22-AC10, AC9).
+if [ "$apple_ok" = yes ] &&
+  grep -q '"components":\[{"/":"/app/oauth/ios"}\]' "$work/body"; then
+  check yes "the Apple file gives /app/oauth/ios to the iOS app"
+else
+  check no "the Apple file gives no /app/oauth/ios to the iOS app"
+fi
+code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' "$url/app/oauth/ios?code=smoke-code&state=smoke-state" || true)
+if [ "$code" = 200 ] && grep -q 'Go back to the Atode app' "$work/body" &&
+  ! grep -q 'smoke-code\|smoke-state\|code=' "$work/body"; then
+  check yes "the iOS sign-in page says to go back to the app ($code)"
+else
+  check no "the iOS sign-in page answered $code, or shows the code"
+fi
 printf '%s' '{"purpose":"sign-in","client_id":"atode-ios"}' >"$work/options"
 code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
   --write-out '%{http_code}' --header 'Content-Type: application/json' \

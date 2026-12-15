@@ -61,13 +61,14 @@ AuthorizeRequest readAuthorize(
   ClientRegistry registry,
   Map<String, String> query, {
   String Function(ClientKind kind)? defaultLabel,
+  String? appHost,
 }) {
   final kind = registry.kind(query['client_id']);
   final redirectUri = query['redirect_uri'];
   if (kind == null || redirectUri == null) {
     throw const AuthorizeRefused('invalid_request', redirect: false);
   }
-  if (!registry.allows(kind, redirectUri)) {
+  if (!registry.allows(kind, redirectUri, appHost: appHost)) {
     throw const AuthorizeRefused('invalid_request', redirect: false);
   }
   final state = query['state'];

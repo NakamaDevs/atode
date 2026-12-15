@@ -222,6 +222,36 @@ host. The match is exact: no other path, query, fragment, or port.
 - The Apple file adds `applinks` with these two paths only, for the apps of
   `ATODE_IOS_APP_IDS`.
 
+### The iOS hand-off (changed 2026-12-15)
+
+The coordinator split the work: the iOS hand-off now, and Android after
+the Play app (#67). Until then the registry has no `atode-android` row,
+and the Apple file has no Android path.
+
+- The app opens the hand-off in `ASWebAuthenticationSession` with the
+  callback `.https(host: <public host>, path: "/app/oauth/ios")`. iOS gives
+  the matching redirect to the session, not to Safari, so the code never
+  reaches a page. The callback needs iOS 17.4 or later
+  ([Apple documentation](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession/callback)).
+- Reports say that an `https` callback needs the associated domain with
+  `webcredentials` for the host
+  ([Aaron Parecki, 2024](https://aaronparecki.com/2024/04/11/23/2024-04-11%20OSW%20Native%20Apps%20Presented.pdf),
+  [Auth0](https://support.auth0.com/center/s/article/auth0-https-scheme-does-not-work-for-ios-universal-link)).
+  The app has `webcredentials:atode.nakamadevs.com` since 0.6.0. Apple
+  does not say it in its documentation, so the Apple file also gets the
+  `applinks` path of GH22-AC10.
+- Below iOS 17.4 the app does not show "Sign in with GitHub". The passkey
+  and the token stay. The app keeps iOS 15 as its lowest version.
+- The session is not ephemeral (`prefersEphemeralWebBrowserSession` is
+  false). It shares the cookies of Safari, so a person who signed in to
+  the web app or to GitHub in Safari does not sign in again. iOS asks
+  first: "Atode wants to use atode.nakamadevs.com to sign in".
+- A developer reports that the `https` callback works on a phone but not
+  on the simulator
+  ([Apple forums 763621](https://developer.apple.com/forums/thread/763621)).
+  GH22-AC2 records what the simulator does. If it fails there, GH22-AC16
+  runs the iOS part on the owner's iPhone, by hand.
+
 ### The app
 
 - The sign-in screen has three buttons, in this order: "Sign in with a
@@ -281,7 +311,8 @@ Scenario: GH22-AC2 Check the https redirect of the hand-off on both platforms
   And the record names the lowest iOS and Chrome versions that each path needs
 ```
 
-Proof: manual on the simulator and the emulator, recorded. The result sets
+Proof: manual on the simulator and the emulator, recorded. The iOS part
+runs now. The Android part waits for #67. The result sets
 the minimum OS versions in the app.
 
 ### Part B. Server
@@ -342,18 +373,17 @@ Proof: integration.
 
 ```gherkin
 Scenario: GH22-AC8 Accept only the exact https redirect of each app client
-  Given the registry has atode-ios and atode-android with the redirect kind app
+  Given the registry has atode-ios with the redirect kind app
   When it checks a redirect URI
   Then it accepts only https://<public host>/app/oauth/ios for atode-ios
-  And it accepts only https://<public host>/app/oauth/android for atode-android
   And it refuses a custom scheme, another host, a port, a query, a fragment, user info, and a trailing slash
 ```
 
-Proof: unit.
+Proof: unit. The `atode-android` row and its path come with #67.
 
 ```gherkin
 Scenario: GH22-AC9 Show a safe page when the app does not catch the redirect
-  Given the browser opens /app/oauth/ios or /app/oauth/android with a code and a state
+  Given the browser opens /app/oauth/ios with a code and a state
   When the server answers
   Then the page says to go back to the app and does not show the code or the state
   And the answer has Referrer-Policy: no-referrer and Cache-Control: no-store
@@ -366,7 +396,7 @@ Scenario: GH22-AC10 Add the app redirect paths to the Apple file
   Given ATODE_IOS_APP_IDS has one or more app IDs
   When a client requests /.well-known/apple-app-site-association
   Then the file keeps webcredentials for those apps
-  And it has applinks for those apps with the paths /app/oauth/ios and /app/oauth/android only
+  And it has applinks for those apps with the path /app/oauth/ios only
   And the route still answers 200 with application/json and no redirect, as in GH53-AC18
 ```
 
@@ -376,9 +406,10 @@ Proof: integration, and the deployed check of GH22-AC17.
 
 ```gherkin
 Scenario: GH22-AC11 Show the three sign-in ways in order
-  Given the app has no device session and no token
-  When the sign-in screen opens
+  Given the app runs on iOS 17.4 or later
+  When the sync screen opens
   Then it shows Sign in with a passkey, Sign in with GitHub, and Use a token instead, in this order
+  And below iOS 17.4 it shows no Sign in with GitHub
 ```
 
 Proof: widget test, and screenshots on the simulator and the emulator.

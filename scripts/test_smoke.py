@@ -106,8 +106,13 @@ case $url in
     printf '%s' "${FAKE_OPTIONS_CODE:-200}"; exit 0 ;;
   */.well-known/apple-app-site-association)
     echo "curl apple" >>"$FAKE_LOG"
-    printf '%s' "${FAKE_APPLE_BODY-{\"webcredentials\":{\"apps\":[\"SZP43QR59Q.com.nakamadevs.atode\"]\}\}}" >"$out"
+    apple_body='{"webcredentials":{"apps":["SZP43QR59Q.com.nakamadevs.atode"]},"applinks":{"details":[{"appIDs":["SZP43QR59Q.com.nakamadevs.atode"],"components":[{"/":"/app/oauth/ios"}]}]}}'
+    printf '%s' "${FAKE_APPLE_BODY-$apple_body}" >"$out"
     printf '%s' "${FAKE_APPLE_CODE:-200} ${FAKE_APPLE_TYPE-application/json}"; exit 0 ;;
+  */app/oauth/ios\?*)
+    echo "curl app redirect page" >>"$FAKE_LOG"
+    printf '%s' "${FAKE_APP_PAGE_BODY-<h1>Go back to the Atode app</h1>}" >"$out"
+    printf '%s' "${FAKE_APP_PAGE_CODE:-200}"; exit 0 ;;
   */auth/email/status)
     echo "curl email status" >>"$FAKE_LOG"
     printf '' >"$out"; printf '%s' "${FAKE_EMAIL_STATUS_CODE:-401}"; exit 0 ;;
@@ -605,6 +610,22 @@ class SmokeTest(unittest.TestCase):
         self.assertIn("PASS the Apple file names the iOS app for passkeys (200 application/json)", result.stdout)
         self.assertIn("PASS the iOS app gets a passkey challenge (200)", result.stdout)
         self.assertIn("PASS an iOS passkey sign-in with a made-up answer is refused (403)", result.stdout)
+
+    def test_GH22_AC17_the_ios_hand_off_routes(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS the Apple file gives /app/oauth/ios to the iOS app", result.stdout)
+        self.assertIn("PASS the iOS sign-in page says to go back to the app (200)", result.stdout)
+
+    def test_GH22_AC17_fails_without_the_ios_hand_off_routes(self) -> None:
+        for extra, line in (
+            ({"FAKE_APPLE_BODY": '{"webcredentials":{"apps":["SZP43QR59Q.com.nakamadevs.atode"]}}'}, "FAIL the Apple file gives"),
+            ({"FAKE_APP_PAGE_CODE": "404"}, "FAIL the iOS sign-in page"),
+            ({"FAKE_APP_PAGE_BODY": "<h1>code=abc</h1>"}, "FAIL the iOS sign-in page"),
+        ):
+            result = self.smoke(**extra)
+            self.assertNotEqual(result.returncode, 0, extra)
+            self.assertIn(line, result.stdout, extra)
 
     def test_GH22_AC17_takes_a_charset_on_the_apple_file(self) -> None:
         result = self.smoke(FAKE_APPLE_TYPE="application/json; charset=utf-8")
