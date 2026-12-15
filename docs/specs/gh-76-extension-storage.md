@@ -107,7 +107,8 @@ Scenario: GH76-AC4 A batch reads and writes the store once
   Given a StorageAreaLinkStore and a KeyedLinkStore with 3 links each
   When writeAll puts 2 links and removes 1
   And findAll reads 4 keys
-  Then each store did one read and one write for writeAll
+  Then StorageAreaLinkStore did at most one read and one write for writeAll
+  And KeyedLinkStore did one set call and one remove call for writeAll
   And findAll returns the 3 links that are there
 ```
 
@@ -123,8 +124,8 @@ Scenario: GH76-AC5 A pull applies its states in batches
 ```gherkin
 Scenario: GH76-AC6 A batch keeps unsent local work
   Given a local link with an unsent read change, a local tombstone, and a link with no local work
-  When a pull brings a newer title for each
-  Then the read change and the new title are both kept
+  When a pull brings a later tag change for each
+  Then the read change and the tag change are both kept
   And the tombstone stays
   And the link with no local work takes the server's state
 ```

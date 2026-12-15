@@ -1514,6 +1514,76 @@ void main() {
     });
   });
 
+  group('GH76-AC5 and AC6: batches with a keyed store', () {
+    late FakeStorageArea linksArea;
+    late KeyedLinkStore keyed;
+    late LinkSyncer batching;
+
+    setUp(() async {
+      linksArea = FakeStorageArea();
+      keyed = KeyedLinkStore(linksArea);
+      batching = LinkSyncer(
+        store: keyed,
+        settings: StorageAreaSyncSettings(area),
+        state: SyncStateStore(area),
+        open: (settings) => (backend: server, close: () {}),
+        clock: () => noon,
+        syncDelay: Duration.zero,
+      );
+      await configure();
+      await batching.requestSync();
+    });
+
+    test('GH76-AC5 a pull of 1,200 links writes the store 3 times', () async {
+      for (var i = 0; i < 1200; i++) {
+        server.add(link_(i));
+      }
+      linksArea.writes = 0;
+      area.writes = 0;
+
+      await batching.requestSync();
+
+      expect(await keyed.list(includeArchived: true), hasLength(1200));
+      expect(linksArea.writes, 3);
+      expect(area.writes, lessThanOrEqualTo(4));
+      expect((await state()).cursor, '1200');
+    });
+
+    test('GH76-AC6 a batch keeps unsent local work', () async {
+      final a = link('a');
+      final b = link('b');
+      final c = link('c');
+      for (final l in [a, b, c]) {
+        await keyed.save(l);
+        await batching.linkCreated(l.normalizedUrl);
+      }
+      server.error = StateError('offline');
+      await keyed.update(a.markRead(at(3)));
+      await batching.linkChanged(a, a.markRead(at(3)), at(3));
+      await keyed.delete(b.normalizedUrl);
+      await batching.linkDeleted(b, at(3));
+      server.error = null;
+      for (final l in [a, b, c]) {
+        server.put(
+          LinkState.created(l).copyWith(
+            link: l.copyWith(tags: ['server']),
+            tagsChangedAt: at(2),
+          ),
+        );
+      }
+
+      await batching.requestSync();
+
+      final localA = (await keyed.find(a.normalizedUrl))!;
+      expect(localA.readAt, at(3));
+      expect(localA.tags, ['server']);
+      expect(await keyed.find(b.normalizedUrl), isNull);
+      expect(server.stateOf(b.normalizedUrl)!.isDeleted, isTrue);
+      expect((await keyed.find(c.normalizedUrl))!.tags, ['server']);
+      expect(server.stateOf(a.normalizedUrl)!.link.readAt, at(3));
+    });
+  });
+
   group('GH69-AC1 and AC2: delete archived links', () {
     test('deletes only archived links, with one store write', () async {
       final linksArea = FakeStorageArea();
