@@ -1,0 +1,66 @@
+Atode mobile iOS E2E, 2026-12-15 09:10:45Z, run b8ef65
+Commit: 8803a2f3
+Xcode: Xcode 27.2 Build version 27B52
+Device: iPhone 18 Pro, iOS 27.2 (0AE8F534-031B-432A-933E-774B284A1C79)
+Booting the simulator headless (simctl boot, no Simulator window) ...
+Building the simulator zip (mise run mobile:package:ios) ...
+  ok: atode-mobile-0.7.0-ios-simulator.zip exists
+GH19-AC7: the integration test on the simulator
+  ok: integration_test/ios_inbox_test.dart passed
+GH19-AC1: the zipped app installs with no team
+  ok: the extension binary links no Flutter framework
+  ok: simctl lists the group.com.nakamadevs.atode container
+GH21-AC9: a new install starts and shows the empty list
+  ok: the app shows "No saved links yet."
+  ok: the store has no link
+  screenshot: build/evidence/mobile-ios/ios-0-first-start.png
+GH19-AC2: share a page from Safari
+  screenshot: build/evidence/mobile-ios/ios-1-share-sheet.png
+  the Atode item is at 80%,75%
+  ok: the extension showed "Saved to Atode" and closed
+  ok: the extension wrote one inbox file
+  inbox file 3C0E70D9-A60B-439B-B3C0-65FE2E4B1706.json: {"at": "2026-12-15T09:14:04Z", "subject": "Synthetic iOS share b8ef65 one", "text": null, "url": "http://127.0.0.1:51615/ios-first-b8ef65.html", "v": 1}
+  ok: the file has v 1
+  ok: the file has the page URL
+  ok: the file has the page title
+  screenshot: build/evidence/mobile-ios/ios-2-after-share.png
+GH19-AC3, GH19-AC4: a cold start saves the file and rejects a bad one
+  ok: the app shows "Saved" and "Synthetic iOS share b8ef65 one"
+  ok: the inbox file is gone
+  ok: the bad file is in rejected/
+  ok: the store has the page one time, and no other link
+  screenshot: build/evidence/mobile-ios/ios-3-app-saved.png
+GH19-AC5: a share while the app is in the background is saved on resume
+  screenshot: build/evidence/mobile-ios/ios-4-second-share-sheet.png
+  the Atode item is at 80%,75%
+  ok: the extension showed "Saved to Atode" and closed
+  ok: the extension wrote one more inbox file
+  ok: the app resumed in the same process (90948)
+  ok: the app shows both pages
+  ok: the second inbox file is gone
+  screenshot: build/evidence/mobile-ios/ios-5-app-resumed.png
+GH21-AC11: a second share of the same page saves nothing more
+  ok: the store has the two pages, each one time
+  screenshot: build/evidence/mobile-ios/ios-6-same-page-share-sheet.png
+  the Atode item is at 80%,75%
+  ok: the extension showed "Saved to Atode" and closed
+  ok: the extension wrote one inbox file for the same page
+  ok: the app resumed in the same process (90948)
+  ok: the app shows "Already saved"
+  ok: the inbox file of the same page is gone
+  ok: the list has one row for each page
+  ok: the store did not change
+  screenshot: build/evidence/mobile-ios/ios-7-already-saved.png
+GH21-AC10: the links stay after the app stops and starts again
+  ok: the app started in a new process (25323, not 90948)
+  ok: the list has one row for each page after the new start
+  ok: the store is the same as before the stop
+  ok: the inbox is empty
+  screenshot: build/evidence/mobile-ios/ios-8-app-reopened.png
+GH-85: a tap on a saved-link row opens the link in Safari
+  ok: Safari asked for /ios-first-b8ef65.html again after the tap
+  ok: Safari shows the synthetic page body, which the app never shows
+  ok: the tap did not change the store
+  screenshot: build/evidence/mobile-ios/ios-9-link-opened-in-safari.png
+PASS: all iOS checks passed.
+Shut down the simulator that this run booted.
