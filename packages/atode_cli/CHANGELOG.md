@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
 ### Added
 
 - `atode backup <folder>` writes a backup of the local copy in the format of
