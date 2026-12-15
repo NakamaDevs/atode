@@ -82,16 +82,24 @@ class FakeApi implements AccountApi {
     ),
   );
 
-  /// The archived links that archivedLinks pages through (GH-69).
+  /// The archived links that archivedPage pages through (GH-69), in
+  /// their order. The cursor is the title of the last link of a page, so
+  /// a delete between two pages moves no row, as on the server.
   List<LinkData> archived = [];
 
   @override
-  Future<List<LinkData>> archivedLinks(int offset, int limit) =>
-      _answer('archivedLinks($offset, $limit)', () {
-        final end = offset + limit;
-        return archived.sublist(
-          offset.clamp(0, archived.length),
-          end.clamp(0, archived.length),
+  Future<LinkPage> archivedPage(String? cursor, int limit) =>
+      _answer('archivedPage($cursor, $limit)', () {
+        int number(String title) => int.parse(title.substring(1));
+        final after = [
+          for (final l in archived)
+            if (cursor == null || number(l.title) > number(cursor)) l,
+        ];
+        final page = after.take(limit).toList();
+        return LinkPage(
+          links: page,
+          cursor: page.isEmpty ? (cursor ?? '') : page.last.title,
+          hasMore: after.length > limit,
         );
       });
 
@@ -414,22 +422,44 @@ void main() {
       await controller.openArchive();
     }
 
-    test('reads every page of the archive', () async {
+    test('GH69-AC18: reads only the first page, and more on request', () async {
       await openArchive(1001);
+      expect(api.calls, ['archivedPage(null, 500)']);
+      expect(controller.archived, hasLength(500));
+      expect(controller.archived!.first.title, 'a0');
+      expect(controller.moreArchived, isTrue);
+      await controller.showMoreArchived();
+      await controller.showMoreArchived();
       expect(api.calls, [
-        'archivedLinks(0, 500)',
-        'archivedLinks(500, 500)',
-        'archivedLinks(1000, 500)',
+        'archivedPage(null, 500)',
+        'archivedPage(a499, 500)',
+        'archivedPage(a999, 500)',
       ]);
       expect(controller.archived, hasLength(1001));
-      expect(controller.archived!.first.title, 'a0');
+      expect(controller.moreArchived, isFalse);
+      await controller.showMoreArchived();
+      expect(api.calls, hasLength(3));
+    });
+
+    test('GH69-AC18: a delete of the whole page reads the next one', () async {
+      await openArchive(600);
+      controller
+        ..selectAll()
+        ..askDeleteSelected();
+      expect(controller.deleteQuestion, 'Delete 500 archived links?');
+      await controller.confirmDelete();
+      // The next page starts after the last deleted link: no row skipped.
+      expect(api.calls.last, 'archivedPage(a499, 500)');
+      expect(controller.archived, hasLength(100));
+      expect(controller.archived!.first.title, 'a500');
+      expect(controller.moreArchived, isFalse);
     });
 
     test('deletes one link after the confirmation', () async {
       await openArchive(3);
       controller.askDeleteOne('https://example.com/a1');
       expect(controller.deleteQuestion, 'Delete 1 archived link?');
-      expect(api.calls, ['archivedLinks(0, 500)']);
+      expect(api.calls, ['archivedPage(null, 500)']);
       await controller.confirmDelete();
       expect(api.calls, contains('deleteArchivedLinks(1)'));
       expect([for (final r in controller.archived!) r.title], ['a0', 'a2']);
@@ -441,7 +471,7 @@ void main() {
       controller.askDeleteOne('https://example.com/a1');
       controller.cancelDelete();
       expect(controller.deleteQuestion, isNull);
-      expect(api.calls, ['archivedLinks(0, 500)']);
+      expect(api.calls, ['archivedPage(null, 500)']);
       expect(controller.archived, hasLength(3));
     });
 
@@ -458,15 +488,15 @@ void main() {
       expect(controller.selected, isEmpty);
     });
 
-    test('select all deletes 1,000 links in 10 calls', () async {
-      await openArchive(1000);
+    test('select all deletes the 500 shown links in 5 calls', () async {
+      await openArchive(500);
       controller.selectAll();
       controller.askDeleteSelected();
-      expect(controller.deleteQuestion, 'Delete 1,000 archived links?');
+      expect(controller.deleteQuestion, 'Delete 500 archived links?');
       await controller.confirmDelete();
       expect(
         api.calls.where((c) => c.startsWith('deleteArchivedLinks')),
-        List.filled(10, 'deleteArchivedLinks(100)'),
+        List.filled(5, 'deleteArchivedLinks(100)'),
       );
       expect(controller.archived, isEmpty);
       expect(api.archived, isEmpty);
@@ -508,8 +538,8 @@ class _FailSecond implements AccountApi {
   }
 
   @override
-  Future<List<LinkData>> archivedLinks(int offset, int limit) =>
-      inner.archivedLinks(offset, limit);
+  Future<LinkPage> archivedPage(String? cursor, int limit) =>
+      inner.archivedPage(cursor, limit);
 
   @override
   Future<String> me() => inner.me();

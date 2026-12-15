@@ -391,6 +391,79 @@ void main() {
       }
     });
 
+    group('GH69-AC18: archivedPage', () {
+      Future<List<String>> pages(Client client, int limit) async {
+        final titles = <String>[];
+        String? cursor;
+        while (true) {
+          final page = await client.account.archivedPage(cursor, limit);
+          titles.addAll([for (final l in page.links) l.title]);
+          if (!page.hasMore) return titles;
+          cursor = page.cursor;
+        }
+      }
+
+      test('gives each archived link once, newest archive first', () async {
+        final token = await seeded(331);
+        // b2 is archived after the others, so it comes first. a1 to a3
+        // have one archive time, so the row id decides: newest row first.
+        await token.link.save([
+          LinkData(
+            url: key('b2'),
+            normalizedUrl: key('b2'),
+            title: 'b2',
+            savedAt: day,
+            tags: [],
+            favorite: false,
+            archivedAt: day.add(const Duration(days: 9, microseconds: 7)),
+            source: 'chromeExtension',
+          ),
+        ]);
+        final client = await browser(await signIn(331));
+        final one = await client.account.archivedPage(null, 500);
+        expect([for (final l in one.links) l.title], ['b2', 'a3', 'a2', 'a1']);
+        expect(one.hasMore, isFalse);
+        expect(await pages(client, 1), ['b2', 'a3', 'a2', 'a1']);
+        expect(await pages(client, 3), ['b2', 'a3', 'a2', 'a1']);
+      });
+
+      test('a delete between two pages skips no row', () async {
+        await seeded(332);
+        final client = await browser(await signIn(332));
+        final first = await client.account.archivedPage(null, 1);
+        expect([for (final l in first.links) l.title], ['a3']);
+        await client.account.deleteArchivedLinks([key('a3')]);
+        final rest = await client.account.archivedPage(first.cursor, 500);
+        expect([for (final l in rest.links) l.title], ['a2', 'a1']);
+        expect(rest.hasMore, isFalse);
+      });
+
+      test('a bad cursor or limit, or no session, is refused', () async {
+        await seeded(333);
+        final client = await browser(await signIn(333));
+        for (final (cursor, limit) in [
+          (null, 0),
+          (null, 501),
+          ('not a cursor', 10),
+          ('', 10),
+          // A negative id, a time that is not a number, another prefix.
+          ('YXJjaGl2ZWQ6MTc2NTAwMDAwMDAwMDAwMDotNA', 10),
+          ('YXJjaGl2ZWQ6eDox', 10),
+          ('Y2hhbmdlczoxMg', 10),
+        ]) {
+          await expectLater(
+            client.account.archivedPage(cursor, limit),
+            throwsA(isA<InvalidListRequest>()),
+            reason: '$cursor, $limit',
+          );
+        }
+        await expectLater(
+          (await browser(null)).account.archivedPage(null, 10),
+          unauthenticated,
+        );
+      });
+    });
+
     test(
       'deleteArchivedLinks makes tombstones of archived links only',
       () async {

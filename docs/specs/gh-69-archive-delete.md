@@ -298,4 +298,14 @@ Scenario: GH69-AC17 The mobile app deletes archived links on the iOS simulator
   And the server has 3 tombstones of the run
 ```
 
+```gherkin
+Scenario: GH69-AC18 The web archive reads one page at a time and skips no row
+  Given an account with 142,000 archived links
+  When the person opens the archive in the web app
+  Then the app reads only the first 500 links with archivedPage, newest archive first
+  And "Show more" reads the next 500 after the cursor of the last page
+  And a link that is deleted or archived between two pages makes no other link skip or repeat
+  And the cursor holds the archive time to the microsecond and the row id, so equal times keep one order
+```
+
 Proof: `mise run mobile:e2e:sync ios`, headless.

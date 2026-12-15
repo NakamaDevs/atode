@@ -8,7 +8,8 @@ final _id1 = UuidValue.fromString('00000000-0000-4000-8000-000000000001');
 
 class FakeAccount implements AccountApi {
   @override
-  Future<List<LinkData>> archivedLinks(int offset, int limit) async => [];
+  Future<LinkPage> archivedPage(String? cursor, int limit) async =>
+      LinkPage(links: [], cursor: '', hasMore: false);
 
   @override
   Future<List<String>> deleteArchivedLinks(List<String> normalizedUrls) async =>
