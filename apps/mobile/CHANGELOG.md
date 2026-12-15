@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-15
+
 - On iOS 17.4 or later, the Sync screen has "Sign in with GitHub" (#22),
   between the passkey and the token. It opens the Atode sign-in page in
   the system browser sheet, which shares the Safari session. The server
