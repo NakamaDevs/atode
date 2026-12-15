@@ -306,6 +306,14 @@ Scenario: GH30-AC19 Produce and test Linux packages
   And a fresh Ubuntu 24.04 container installs the .deb with apt and passes the AC16 --self-check
 ```
 
+```gherkin
+Scenario: GH30-AC20 Open link opens only http and https
+  Given a link whose URL is not an absolute http or https URL, such as a file path or a text that starts with "-"
+  When the person selects Open link
+  Then the app does not run the opener of the system
+  And an http or https URL still opens in the browser
+```
+
 Proof: package test and an install test in a container.
 
 ## End outputs
