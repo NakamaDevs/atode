@@ -348,7 +348,7 @@ then 130.
 | `--show-skipped` | Print the GoodLinks ID and the reason of each skipped link. |
 | `--quiet` | Print no progress. |
 | `--batch-size <1-100>` | The most links in one call to the server. Default: 100. |
-| `--page-size <1-1000>` | The links in one GoodLinks request. Default: 250. Do not go above 250: GoodLinks times out on larger pages. |
+| `--page-size <1-1000>` | The links in one GoodLinks request. Default: 1000. A smaller page can miss links: GoodLinks does not keep a stable order for links with the same saved time. |
 | `--goodlinks-bin <path>` | The `goodlinks` CLI. Default: the one in `/Applications/GoodLinks.app`, then `PATH`. |
 | `--goodlinks-retries <n>` | The tries for one GoodLinks request. Default: 10. |
 | `--goodlinks-pause <seconds>` | The wait between two tries. Default: 15. |

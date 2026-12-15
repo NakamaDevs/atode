@@ -7,7 +7,22 @@ import 'package:atode_cli/src/import/goodlinks/goodlinks_cli.dart';
 /// `example.org`, or `example.net`, and every title is "Synthetic link
 /// 000123". No value comes from a real library.
 final class SyntheticLibrary {
-  SyntheticLibrary(this.links, {this.highlights = const []});
+  SyntheticLibrary(
+    this.links, {
+    this.highlights = const [],
+    this.fractional = false,
+  });
+
+  /// Whether each link has a hidden fraction of a second, as in GoodLinks
+  /// 4.1: `addedAt` shows whole seconds, but `--added-after` and
+  /// `--added-before` compare the full time (found on the owner's library,
+  /// 2026-12-15).
+  final bool fractional;
+
+  /// The full time of [link]: its shown second plus a stable fraction.
+  DateTime trueTime(GoodLinksLink link) => fractional
+      ? link.addedAt.add(Duration(milliseconds: 1 + _n(link.id) * 37 % 999))
+      : link.addedAt;
 
   /// Makes [count] links, oldest first, one minute apart from 2012-01-01.
   ///
@@ -26,6 +41,7 @@ final class SyntheticLibrary {
     int duplicates = 0,
     int highlights = 0,
     String marker = 'synthetic',
+    bool fractional = false,
   }) {
     Set<int> spread(int n, int shift) => n == 0
         ? const {}
@@ -89,7 +105,7 @@ final class SyntheticLibrary {
         ),
       });
     }
-    return SyntheticLibrary(links, highlights: made);
+    return SyntheticLibrary(links, highlights: made, fractional: fractional);
   }
 
   /// The highlights, oldest first, as `highlight search` gives them.
@@ -198,10 +214,18 @@ final class SyntheticLibrary {
     }
     var matches = [
       for (final link in links)
-        if ((after == null || link.addedAt.isAfter(after)) &&
-            (before == null || link.addedAt.isBefore(before)))
+        if ((after == null || trueTime(link).isAfter(after)) &&
+            (before == null || trueTime(link).isBefore(before)))
           link,
     ];
+    if (fractional) {
+      // Oldest first by the full time; the sort is stable.
+      final order = {for (var i = 0; i < links.length; i++) links[i]: i};
+      matches.sort((a, b) {
+        final byTime = trueTime(a).compareTo(trueTime(b));
+        return byTime != 0 ? byTime : order[a]!.compareTo(order[b]!);
+      });
+    }
     if (unstableNext > 0) {
       unstableNext--;
       matches = _shuffleEqualTimes(matches);

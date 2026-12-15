@@ -41,8 +41,14 @@ void main() {
     await h.signIn();
   });
 
-  Future<int> import([List<String> options = const ['--yes']]) =>
-      h.run(['import', 'goodlinks', ...options]);
+  // Pages of 250 keep the paging steps of these tests; the default is
+  // 1,000 (GH39-AC7).
+  Future<int> import([List<String> options = const ['--yes']]) => h.run([
+    'import',
+    'goodlinks',
+    if (!options.contains('--page-size')) ...['--page-size', '250'],
+    ...options,
+  ]);
 
   String allFiles() => [
     for (final file in h.home.listSync(recursive: true).whereType<File>())

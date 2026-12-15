@@ -33,7 +33,7 @@ void _importOptions(ArgParser parser) => parser
   ..addOption(
     'page-size',
     valueHelp: '1-1000',
-    help: 'The links in one GoodLinks request. Default: 250.',
+    help: 'The links in one GoodLinks request. Default: 1000.',
   )
   ..addOption(
     'goodlinks-bin',
@@ -75,7 +75,7 @@ extension _ImportGoodLinks on _Run {
     final dryRun = args.flag('dry-run');
     final quiet = args.flag('quiet') || this.json;
     final batchSize = _number('batch-size', 100, 1, 100);
-    final pageSize = _number('page-size', 250, 1, 1000);
+    final pageSize = _number('page-size', 1000, 1, 1000);
     final tries = _number('goodlinks-retries', 10, 1, 100);
     final pause = _number('goodlinks-pause', 15, 0, 3600);
 

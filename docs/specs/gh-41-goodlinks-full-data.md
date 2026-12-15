@@ -66,6 +66,14 @@ backup (#71) carry the field unchanged.
 - **The sender is namespace-neutral.** `ImportSender(namespace:)` sends
   `ImportItem(link, value)` for any source. GoodLinks is the first user;
   a second source needs no server change (GH41-AC20).
+- **The GoodLinks pager missed links.** A read-only check of the owner's
+  library on 2026-12-15 compared the pager with a second reader. With
+  pages of 250, the pager missed 945 of 142,025 links, and it stopped with
+  "goodlinks gave the same links for another --offset". Two causes:
+  GoodLinks compares fractions of a second that it does not show, and it
+  gives links with one time in an order that is not stable. The pager now
+  skips links that it gave before, and the default page is 1,000. Then it
+  read 142,025 of 142,025 links. The fingerprint tool uses the same pager.
 - **A value over the limit does not stop the link.** The importer checks
   the size with room for `source` and `importedAt`. A value that is too
   large is not sent; the link is stored and the value is counted as
@@ -467,10 +475,12 @@ passed its checks. Its evidence holds counts and hashes only.
 2. The CLI release with this import is out. The run uses that binary.
 3. GoodLinks runs with no window: `open -gj -a GoodLinks`. If it did
    not run before, quit it after the run.
-4. Take the first fingerprint:
-   `python3 scripts/goodlinks_fingerprint.py >| <scratch>/before.json`.
-   It uses only `link search` and `highlight search`. It prints counts
-   and SHA-256 values.
+4. Take the first fingerprint, in `packages/atode_cli`:
+   `dart run tool/goodlinks_fingerprint.dart >| <scratch>/before.json`.
+   It uses only `link search` and `highlight search`, and reads links by
+   saved time with the import pager. It prints counts and SHA-256 values.
+   (A first version paged by `--offset` only. It was still running after
+   33 minutes, because a deep offset is slow in GoodLinks.)
 5. Run `atode import goodlinks --dry-run --json`. Record `read`,
    `toSend`, the skip counts, `highlights`, and `attributesBytes`.
 

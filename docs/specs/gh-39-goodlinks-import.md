@@ -207,7 +207,7 @@ Proof: unit test.
 Scenario: GH39-AC3 Page through distinct save times
   Given the library has 1,000 links with distinct addedAt times
   When the import runs
-  Then the first request uses --sort oldest-saved --limit 250
+  Then the first request uses --sort oldest-saved --limit <page size, default 1000>
   And later requests add --added-after <addedAt of the last link, minus 1 second>
   And no request uses --offset and the importer reads each link once
 ```
@@ -258,8 +258,9 @@ Proof: unit test of the parser.
 Scenario: GH39-AC7 Page within a crowded second
   Given all links on a page have addedAt T and hasMore is true
   When the importer reads that second
-  Then it uses --added-after <T minus 1 s> --added-before <T plus 1 s> --limit 250
-  And --offset advances through 0, 250, 500 and so on until hasMore is false
+  Then it uses --added-after <T minus 1 s> --added-before <T plus 1 s> --limit <page size>
+  And --offset advances by the page size until hasMore is false
+  And a link that the importer gave before is not given again
   And the next request uses --added-after <T> without an offset
 ```
 
@@ -805,9 +806,20 @@ atode import goodlinks [--dry-run] [--restart] [--yes] [--show-skipped]
                        [--profile <name>] [--json] [--quiet]
 ```
 
-Defaults: page size 250, batch size 100, 10 retries, 15 s pause. The
-note measured that a 1,000-link page times out, so `docs/cli.md` advises
-against a page size over 250.
+Defaults: page size 1,000, batch size 100, 10 retries, 15 s pause. The
+note of 2026-12-08 measured that a 1,000-link page timed out. A read of
+the owner's library on 2026-12-15 (GH-41) found the opposite, and a
+defect at 250: GoodLinks gives links with one time in an order that is
+not stable, so an `--offset` inside such a second can miss links. Pages
+of 250 missed 945 of 142,025 links. Pages of 1,000 missed none, and the
+whole read took 137 s.
+
+GoodLinks also shows whole seconds but compares the full time, with its
+fraction, in `--added-after` and `--added-before`. So a request after
+`T minus 1 s` also gives links shown at that earlier second, and a
+request after `T` gives the links of `T` again. The pager skips links
+that it gave before, and goes on with `--offset` until a page reaches
+past `T`.
 
 Exit codes are those of GH34-AC17: 0 success, 1 usage error, 2 sign-in
 error, 3 network, server, or GoodLinks error (which includes the quota

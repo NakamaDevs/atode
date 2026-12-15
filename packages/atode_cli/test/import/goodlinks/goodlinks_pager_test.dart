@@ -166,8 +166,8 @@ void main() {
     expect(result.ids.toSet(), hasLength(800));
   });
 
-  test('stops, and does not loop, when goodlinks gives a second again '
-      'after a request for later links', () async {
+  test('ends, and gives each link one time, when goodlinks gives a second '
+      'again after a request for later links', () async {
     // A goodlinks whose --added-after is not strict.
     final library = SyntheticLibrary([
       for (var i = 0; i < 600; i++) at('s$i', 1000),
@@ -184,18 +184,22 @@ void main() {
         }
         return library.answer(arguments);
       }, delay: (_) async {}),
+      pageSize: 250,
     );
     var cursor = ImportCursor.start;
-    Future<void> readOn() async {
-      for (var steps = 0; steps < 50; steps++) {
-        final step = await loose.next(cursor, (_) async {});
-        cursor = step.cursor;
-        if (!step.hasMore) return;
-      }
-      fail('the pager does not end');
+    final ids = <String>[];
+    for (var steps = 0; ; steps++) {
+      expect(steps, lessThan(50), reason: 'the pager does not end');
+      final step = await loose.next(
+        cursor,
+        (links) async => ids.addAll(links.map((link) => link.id)),
+      );
+      cursor = step.cursor;
+      if (!step.hasMore) break;
     }
-
-    await expectLater(readOn(), throwsA(isA<GoodLinksException>()));
+    // It skips the links of the second again, and gives each link once.
+    expect(ids.toSet(), hasLength(library.links.length));
+    expect(ids, hasLength(library.links.length));
   });
 
   test('stops, and does not loop, when --offset changes nothing', () async {
@@ -209,6 +213,7 @@ void main() {
           i < 0 ? arguments : ([...arguments]..[i + 1] = '0'),
         );
       }, delay: (_) async {}),
+      pageSize: 250,
     );
     await expectLater(
       pager.next(ImportCursor.start, (_) async {}),
@@ -237,6 +242,7 @@ void main() {
         }
         return library.answer(arguments);
       }, delay: (_) async {}),
+      pageSize: 250,
     );
     final ids = <String>[];
     final warnings = <String>[];
@@ -267,6 +273,7 @@ void main() {
         if (arguments.contains('--added-before')) library.unstableNext = 1;
         return library.answer(arguments);
       }, delay: (_) async {}),
+      pageSize: 250,
     );
     final ids = <String>[];
     final warnings = <String>[];
@@ -289,5 +296,74 @@ void main() {
     expect(warnings.single, contains('2012-'));
     expect(warnings.single, contains('different links'));
     expect(warnings.single, isNot(contains('example')));
+  });
+
+  group('GoodLinks keeps fractions of a second', () {
+    test('GH39-AC7, GH39-AC8: two full seconds next to each other are each '
+        'read one time', () async {
+      // As in the owner's library: 711 links in one second, 705 in the
+      // next, with links before and after.
+      final library = SyntheticLibrary([
+        for (var i = 0; i < 300; i++) at('a$i', i * 60),
+        for (var i = 0; i < 711; i++) at('b$i', 20000),
+        for (var i = 0; i < 705; i++) at('c$i', 20001),
+        for (var i = 0; i < 300; i++) at('d$i', 30000 + i * 60),
+      ], fractional: true);
+      final read = await readAll(library);
+      expect(read.ids, hasLength(2016));
+      expect(read.ids.toSet(), hasLength(2016));
+    });
+
+    test('GH39-AC3: a library with fractions is read with each link one '
+        'time', () async {
+      final library = SyntheticLibrary.generate(
+        count: 3000,
+        sameSecond: [300, 600],
+        fractional: true,
+      );
+      final read = await readAll(library);
+      expect(read.ids.toSet(), hasLength(3000));
+      expect(read.ids, hasLength(3000));
+    });
+
+    test('GH39-AC3: links one second apart, more than a page, are each read '
+        'one time', () async {
+      final library = SyntheticLibrary([
+        for (var i = 0; i < 900; i++) at('e$i', i ~/ 3),
+      ], fractional: true);
+      final read = await readAll(library);
+      expect(read.ids.toSet(), hasLength(900));
+      expect(read.ids, hasLength(900));
+    });
+  });
+
+  test('GH39-AC7: the default page of 1,000 reads a second of 711 links in '
+      'one request, with no --offset', () async {
+    // GoodLinks gives links with one time in an order that is not stable,
+    // so an --offset inside such a second can miss links. On the owner's
+    // library, pages of 250 missed 945 of 142,025 links; pages of 1,000
+    // missed none (2026-12-15).
+    final library = SyntheticLibrary([
+      for (var i = 0; i < 300; i++) at('a$i', i * 60),
+      for (var i = 0; i < 711; i++) at('b$i', 20000),
+      for (var i = 0; i < 300; i++) at('d$i', 30000 + i * 60),
+    ], fractional: true);
+    final pager = GoodLinksPager(
+      GoodLinksCli(library.run, delay: (_) async {}),
+    );
+    expect(pager.pageSize, 1000);
+    final ids = <String>[];
+    var cursor = ImportCursor.start;
+    while (true) {
+      final step = await pager.next(
+        cursor,
+        (links) async => ids.addAll(links.map((link) => link.id)),
+      );
+      cursor = step.cursor;
+      if (!step.hasMore) break;
+    }
+    expect(ids.toSet(), hasLength(1311));
+    expect(ids, hasLength(1311));
+    expect(library.requests.where((r) => r.contains('--offset')), isEmpty);
   });
 }

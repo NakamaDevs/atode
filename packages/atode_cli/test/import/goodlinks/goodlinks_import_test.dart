@@ -93,7 +93,7 @@ void main() {
   }) {
     final cli = GoodLinksCli(run ?? library.run, tries: 2, delay: (_) async {});
     return GoodLinksImport(
-      pager: GoodLinksPager(cli),
+      pager: GoodLinksPager(cli, pageSize: 250),
       cli: cli,
       files: ImportFiles(temp),
       server: serverUrl,
@@ -560,7 +560,7 @@ Future<void> main(List<String> a) async {
       final before = ProcessInfo.currentRss;
       final watch = Stopwatch()..start();
       final summary = await GoodLinksImport(
-        pager: GoodLinksPager(cli),
+        pager: GoodLinksPager(cli, pageSize: 250),
         cli: cli,
         files: ImportFiles(temp),
         server: server,

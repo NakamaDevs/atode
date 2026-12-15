@@ -27,6 +27,16 @@ under the new version. See `docs/releasing.md`.
   It refuses a link that is not archived and then deletes nothing. A
   delete cannot be undone.
 
+### Fixed
+
+- `atode import goodlinks` no longer misses links of a large GoodLinks
+  library (#41). GoodLinks compares fractions of a second that it does not
+  show, and it gives links with one saved time in an order that is not
+  stable. The importer skips links that it read before, and its default
+  page is 1,000 links, from 250. On a library of 142,025 links, the old
+  pager missed 945 links and could stop with "goodlinks gave the same links
+  for another --offset"; the new one reads all of them.
+
 ### Changed
 
 - The Serverpod client is 4.2.0, from 3.4.13 (#63). An HTTP error from the
