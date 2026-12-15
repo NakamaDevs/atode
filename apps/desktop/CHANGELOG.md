@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
 - The list and the reader work from the keyboard (#73). In the list, Down
   or `j` and Up or `k` move the selection, and Return opens the reader. In
   the reader, Escape closes it, Command-= and Command-- change the size,
