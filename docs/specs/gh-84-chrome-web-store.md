@@ -124,6 +124,11 @@ Read on 2026-12-15. Sources: [register](https://developer.chrome.com/docs/websto
    the `key` field removed and nothing else changed. A separate file,
    `atode-chrome-extension-<version>-store.zip`, holds it. The GitHub ZIP keeps
    its `key`. Both come from one build in one release run.
+   `scripts/extension_store.py` has `zip`, `verify <zip>`, and
+   `sums <file>`. `mise run extension:store-zip` writes
+   `build/store/atode-chrome-extension-<version>-store.zip` and
+   `build/store/SHA256SUMS`. `mise run extension:store-verify` runs the
+   checks of AC3 on a ZIP.
 3. **Checksums.** The release writes `SHA256SUMS` for both ZIPs. The owner
    uploads only a file whose sum matches the release.
 4. **Allowlists add, never replace.** After the Store ID is verified,
@@ -163,15 +168,16 @@ authorization).
 ```gherkin
 Scenario: GH84-AC1 Build the Store ZIP from the release build
   Given a clean build of apps/chrome_extension
-  When extension_build.py store-zip runs
-  Then build/atode-chrome-extension-<version>-store.zip exists
+  When mise run extension:store-zip runs
+  Then build/store/atode-chrome-extension-<version>-store.zip exists
   And manifest.json is at the root of the ZIP
   And its manifest is the build manifest without the key field
   And every other file has the same bytes as in the GitHub ZIP
   And two runs give the same bytes
 ```
 
-Proof: unit test in `scripts/test_extension_build.py`. Gate: now.
+Proof: `scripts/test_extension_store.py` (`scripts/extension_store.py`).
+Gate: now.
 
 ```gherkin
 Scenario: GH84-AC2 Write checksums for both ZIPs
@@ -187,7 +193,7 @@ the sums. Gate: now (test), release (run).
 ```gherkin
 Scenario: GH84-AC3 Refuse a package that drifts
   Given a build with one problem from the drift list
-  When the store check runs
+  When mise run extension:store-verify runs
   Then it fails and names the problem
   And it writes no ZIP
 ```
