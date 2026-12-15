@@ -12,7 +12,9 @@ import 'package:test/test.dart';
 
 final root = p.normalize(p.join(Directory.current.path, '..'));
 final buildDir = p.join(root, 'apps', 'chrome_extension', 'build');
-const storageKey = 'atode.links.v1';
+
+/// The start of the storage key of each link (GH-76).
+const linkKeyPrefix = 'atode.link/';
 
 late Browser browser;
 late HttpServer server;
@@ -107,8 +109,15 @@ Future<Map<String, Object?>> saveThroughWorker(Page page, {String? url}) async {
 
 Future<Map<String, Object?>> storedLinks() async {
   final stored = await inWorker<Map<dynamic, dynamic>>(
-    'async (key) => (await chrome.storage.local.get(key))[key] ?? {}',
-    [storageKey],
+    '''async (prefix) => {
+        const all = await chrome.storage.local.get(null);
+        const links = {};
+        for (const [key, value] of Object.entries(all)) {
+          if (key.startsWith(prefix)) links[key.slice(prefix.length)] = value;
+        }
+        return links;
+      }''',
+    [linkKeyPrefix],
   );
   return stored!.cast<String, Object?>();
 }
@@ -167,6 +176,8 @@ void main() {
       );
       expect((manifest['permissions']! as List).toSet(), {
         'storage',
+        // A library of 150,000 links is more than 10 MiB (GH-76).
+        'unlimitedStorage',
         'alarms',
         'contextMenus',
         'activeTab',

@@ -26,7 +26,8 @@ import 'package:path/path.dart' as p;
 import 'package:puppeteer/protocol/target.dart' show TargetInfo;
 import 'package:puppeteer/puppeteer.dart';
 
-const storageKey = 'atode.links.v1';
+/// The start of the storage key of each link (GH-76).
+const linkKeyPrefix = 'atode.link/';
 
 Future<void> main(List<String> args) async {
   final withServer = args.contains('--server');
@@ -160,8 +161,10 @@ Future<Object?> readStorage(Browser browser, String id) async {
     final result = await session
         .send('Runtime.evaluate', {
           'expression':
-              '(async () => (await chrome.storage.local.get("$storageKey"))'
-              '["$storageKey"] ?? {})()',
+              '(async () => Object.fromEntries(Object.entries('
+              'await chrome.storage.local.get(null)).filter(([key]) => '
+              'key.startsWith("$linkKeyPrefix")).map(([key, value]) => '
+              '[key.slice(${linkKeyPrefix.length}), value])))()',
           'awaitPromise': true,
           'returnByValue': true,
         })

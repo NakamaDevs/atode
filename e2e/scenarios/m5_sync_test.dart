@@ -17,7 +17,6 @@ import 'package:test/test.dart';
 
 final root = p.normalize(p.join(Directory.current.path, '..'));
 const settingsKey = 'atode.settings.v1';
-const linksKey = 'atode.links.v1';
 
 final server = AtodeServerHarness(root);
 final chrome = ExtensionHarness(root);
@@ -93,6 +92,8 @@ void main() {
     });
     expect((manifest['permissions']! as List).toSet(), {
       'storage',
+      // A library of 150,000 links is more than 10 MiB (GH-76).
+      'unlimitedStorage',
       'alarms',
       'contextMenus',
       'activeTab',
@@ -188,7 +189,7 @@ void main() {
       await server.stop();
       final page = await chrome.openPage('offline');
       expect(await chrome.saveThroughWorker(page), '✓');
-      final links = (await chrome.stored(linksKey))! as Map;
+      final links = await chrome.storedLinks();
       expect(links.keys, contains(normalizeUrl(chrome.pageUrl('offline'))));
 
       final failed = await chrome.openPopup();

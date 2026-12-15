@@ -18,7 +18,6 @@ import 'package:puppeteer/puppeteer.dart';
 import 'package:test/test.dart';
 
 final root = p.normalize(p.join(Directory.current.path, '..'));
-const linksKey = 'atode.links.v1';
 
 final server = AtodeServerHarness(root);
 final chrome = ExtensionHarness(root);
@@ -59,8 +58,7 @@ Future<void> otherClientUpdates(List<LinkState> states) async {
 }
 
 /// The links the extension stores, by normalized url.
-Future<Map<String, Object?>> localLinks() async =>
-    Map<String, Object?>.from((await chrome.stored(linksKey) ?? {}) as Map);
+Future<Map<String, Object?>> localLinks() => chrome.storedLinks();
 
 String row(String url) => '[data-test="link-row"][data-url="$url"]';
 
@@ -273,11 +271,14 @@ void main() {
     expect(deletedLinks, hasLength(2));
     // A client that missed both deletes: the links are back in the store.
     await chrome.inWorker<void>(
-      '''async (key, links) => {
-          const stored = (await chrome.storage.local.get(key))[key] ?? {};
-          await chrome.storage.local.set({[key]: {...stored, ...links}});
+      '''async (prefix, links) => {
+          const items = {};
+          for (const [url, link] of Object.entries(links)) {
+            items[prefix + url] = link;
+          }
+          await chrome.storage.local.set(items);
         }''',
-      [linksKey, deletedLinks],
+      [ExtensionHarness.linkKeyPrefix, deletedLinks],
     );
     expect((await localLinks()).keys, containsAll(deletedLinks.keys));
 

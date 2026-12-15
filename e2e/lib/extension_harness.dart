@@ -167,6 +167,26 @@ final class ExtensionHarness {
   }
 
   /// The JSON value under [key] in `chrome.storage.local`, or null.
+  /// The start of the storage key of each link (GH-76).
+  static const linkKeyPrefix = 'atode.link/';
+
+  /// The links that the extension stores, by normalized url. Each link has
+  /// its own key in `chrome.storage.local`.
+  Future<Map<String, Object?>> storedLinks() async {
+    final links = await inWorker<Map<dynamic, dynamic>>(
+      '''async (prefix) => {
+        const all = await chrome.storage.local.get(null);
+        const links = {};
+        for (const [key, value] of Object.entries(all)) {
+          if (key.startsWith(prefix)) links[key.slice(prefix.length)] = value;
+        }
+        return links;
+      }''',
+      [linkKeyPrefix],
+    );
+    return links!.cast<String, Object?>();
+  }
+
   Future<Object?> stored(String key) => inWorker<Object?>(
     'async (key) => (await chrome.storage.local.get(key))[key] ?? null',
     [key],
