@@ -1,0 +1,15 @@
+00:00 +0: loading /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-22-ios-passkey-sign-in/apps/mobile/test/passkey_sign_in_test.dart
+00:00 +0: GH22-AC12 a passkey sign-in posts the assertion with the app members, and keeps the session in the secure store
+00:00 +1: GH22-AC12 the installation ID is made one time and reused
+00:00 +2: GH22-AC13 a sheet or a server that does not sign in stores nothing cancel
+00:00 +3: GH22-AC13 a sheet or a server that does not sign in stores nothing no passkey on the phone
+00:00 +4: GH22-AC13 a sheet or a server that does not sign in stores nothing the server refuses
+00:00 +5: GH22-AC13 a sheet or a server that does not sign in stores nothing a URL that is not https
+00:00 +6: GH22-AC15 sign out revokes the session, then deletes it
+00:00 +7: GH22-AC15 sign out deletes the session when the revoke call fails
+00:00 +8: GH22-AC15 sign out a pasted token is not revoked
+00:00 +9: GH22-AC15 sign out no token is in a message or the file-backed store
+00:00 +10: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:00 +11: GH22-AC11 the sync screen signs in with the production server by default
+00:01 +12: GH22-AC11 the sync screen has no passkey button on Android yet
+00:01 +13: All tests passed!

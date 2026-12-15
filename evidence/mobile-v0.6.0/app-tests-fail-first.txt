@@ -1,0 +1,154 @@
+00:00 +0: loading /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-22-ios-passkey-sign-in/apps/mobile/test/passkey_sign_in_test.dart
+test/passkey_sign_in_test.dart:6:8: Error: Error when reading 'lib/src/passkey_sign_in.dart': No such file or directory
+import 'package:atode_mobile/src/passkey_sign_in.dart';
+       ^
+test/passkey_sign_in_test.dart:21:34: Error: Type 'PasskeyPlatform' not found.
+final class FakeSheet implements PasskeyPlatform {
+                                 ^^^^^^^^^^^^^^^
+test/passkey_sign_in_test.dart:97:5: Error: No named parameter with the name 'passkeys'.
+    passkeys: sheet,
+    ^^^^^^^^
+lib/src/mobile_controller.dart:29:11: Context: Found this candidate, but the arguments don't match.
+  factory MobileController.open(
+          ^^^^
+test/passkey_sign_in_test.dart:231:9: Error: No named parameter with the name 'passkeys'.
+        passkeys: sheet,
+        ^^^^^^^^
+lib/src/mobile_controller.dart:29:11: Context: Found this candidate, but the arguments don't match.
+  factory MobileController.open(
+          ^^^^
+test/passkey_sign_in_test.dart:112:31: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+    final message = await app.signInWithPasskey(serverUrl: server);
+                              ^^^^^^^^^^^^^^^^^
+test/passkey_sign_in_test.dart:140:16: Error: The getter 'accountName' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'accountName'.
+    expect(app.accountName, 'Ada');
+               ^^^^^^^^^^^
+test/passkey_sign_in_test.dart:145:15: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+    await app.signInWithPasskey(serverUrl: server);
+              ^^^^^^^^^^^^^^^^^
+test/passkey_sign_in_test.dart:146:15: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+    await app.signInWithPasskey(serverUrl: server);
+              ^^^^^^^^^^^^^^^^^
+test/passkey_sign_in_test.dart:167:28: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+        await controller().signInWithPasskey(serverUrl: server),
+                           ^^^^^^^^^^^^^^^^^
+test/passkey_sign_in_test.dart:175:28: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+        await controller().signInWithPasskey(serverUrl: server),
+                           ^^^^^^^^^^^^^^^^^
+test/passkey_sign_in_test.dart:184:28: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+        await controller().signInWithPasskey(serverUrl: server),
+                           ^^^^^^^^^^^^^^^^^
+test/passkey_sign_in_test.dart:191:28: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+        await controller().signInWithPasskey(serverUrl: 'http://atode.example'),
+                           ^^^^^^^^^^^^^^^^^
+test/passkey_sign_in_test.dart:201:17: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+      await app.signInWithPasskey(serverUrl: server);
+                ^^^^^^^^^^^^^^^^^
+test/passkey_sign_in_test.dart:205:18: Error: The getter 'accountName' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'accountName'.
+      expect(app.accountName, isNull);
+                 ^^^^^^^^^^^
+test/passkey_sign_in_test.dart:211:17: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+ - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+      await app.signInWithPasskey(serverUrl: server);
+                ^^^^^^^^^^^^^^^^^
+00:00 +0 -1: loading /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-22-ios-passkey-sign-in/apps/mobile/test/passkey_sign_in_test.dart [E]
+  Failed to load "/Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-22-ios-passkey-sign-in/apps/mobile/test/passkey_sign_in_test.dart":
+  Compilation failed for testPath=/Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-22-ios-passkey-sign-in/apps/mobile/test/passkey_sign_in_test.dart: test/passkey_sign_in_test.dart:6:8: Error: Error when reading 'lib/src/passkey_sign_in.dart': No such file or directory
+  import 'package:atode_mobile/src/passkey_sign_in.dart';
+         ^
+  test/passkey_sign_in_test.dart:21:34: Error: Type 'PasskeyPlatform' not found.
+  final class FakeSheet implements PasskeyPlatform {
+                                   ^^^^^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:97:5: Error: No named parameter with the name 'passkeys'.
+      passkeys: sheet,
+      ^^^^^^^^
+  lib/src/mobile_controller.dart:29:11: Context: Found this candidate, but the arguments don't match.
+    factory MobileController.open(
+            ^^^^
+  test/passkey_sign_in_test.dart:231:9: Error: No named parameter with the name 'passkeys'.
+          passkeys: sheet,
+          ^^^^^^^^
+  lib/src/mobile_controller.dart:29:11: Context: Found this candidate, but the arguments don't match.
+    factory MobileController.open(
+            ^^^^
+  test/passkey_sign_in_test.dart:112:31: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+      final message = await app.signInWithPasskey(serverUrl: server);
+                                ^^^^^^^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:140:16: Error: The getter 'accountName' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing getter, or defining a getter or field named 'accountName'.
+      expect(app.accountName, 'Ada');
+                 ^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:145:15: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+      await app.signInWithPasskey(serverUrl: server);
+                ^^^^^^^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:146:15: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+      await app.signInWithPasskey(serverUrl: server);
+                ^^^^^^^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:167:28: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+          await controller().signInWithPasskey(serverUrl: server),
+                             ^^^^^^^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:175:28: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+          await controller().signInWithPasskey(serverUrl: server),
+                             ^^^^^^^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:184:28: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+          await controller().signInWithPasskey(serverUrl: server),
+                             ^^^^^^^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:191:28: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+          await controller().signInWithPasskey(serverUrl: 'http://atode.example'),
+                             ^^^^^^^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:201:17: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+        await app.signInWithPasskey(serverUrl: server);
+                  ^^^^^^^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:205:18: Error: The getter 'accountName' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing getter, or defining a getter or field named 'accountName'.
+        expect(app.accountName, isNull);
+                   ^^^^^^^^^^^
+  test/passkey_sign_in_test.dart:211:17: Error: The method 'signInWithPasskey' isn't defined for the type 'MobileController'.
+   - 'MobileController' is from 'package:atode_mobile/src/mobile_controller.dart' ('lib/src/mobile_controller.dart').
+  Try correcting the name to the name of an existing method, or defining a method named 'signInWithPasskey'.
+        await app.signInWithPasskey(serverUrl: server);
+                  ^^^^^^^^^^^^^^^^^
+  .
+00:00 +0 -1: Some tests failed.
+
+Failing tests:
+  /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-22-ios-passkey-sign-in/apps/mobile/test/passkey_sign_in_test.dart: loading /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-22-ios-passkey-sign-in/apps/mobile/test/passkey_sign_in_test.dart
