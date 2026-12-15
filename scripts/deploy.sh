@@ -40,7 +40,7 @@ tag=$(cat build/server/image-tag)
 bundle=build/server/bundle
 rm -rf "$bundle"
 mkdir -p "$bundle"
-cp deploy/compose.yaml deploy/install-exe.sh deploy/backup.sh deploy/owner.env "$bundle/"
+cp deploy/compose.yaml deploy/compose.replication.yaml deploy/install-exe.sh deploy/backup.sh deploy/owner.env "$bundle/"
 docker save --output "$bundle/image.tar" "$tag"
 gzip -n "$bundle/image.tar"
 # The OCI manifest digest: the image ID after docker load on the VM.

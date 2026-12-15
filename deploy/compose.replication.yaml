@@ -1,0 +1,9 @@
+# The main Postgres port for a mirror (GH-86 decision 2). install-exe.sh
+# adds this file with COMPOSE_FILE only when shared/replication.env sets
+# ATODE_REPLICATION_BIND, the Tailscale address of this host. Postgres then
+# publishes 5432 on that address only. main-setup.sh lets only the
+# replication role of the mirror address in.
+services:
+  postgres:
+    ports:
+      - "${ATODE_REPLICATION_BIND:?ATODE_REPLICATION_BIND must be the Tailscale address of this host}:5432:5432"

@@ -50,7 +50,7 @@ exit "${FAKE_MAIN_READY:-2}"
 echo "pg_basebackup $* [password set: ${PGPASSWORD:+yes}]" >>"$FAKE_LOG"
 [ "${FAKE_BASEBACKUP_FAILS:-0}" = 1 ] && { echo "pg_basebackup: error: connection failed" >&2; exit 1; }
 while [ $# -gt 0 ]; do
-  case $1 in -D) dir=$2; shift ;; esac
+  case $1 in -D|--pgdata) dir=$2; shift ;; esac
   shift
 done
 mkdir -p "$dir"

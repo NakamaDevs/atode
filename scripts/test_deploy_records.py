@@ -108,7 +108,7 @@ class Sandbox:
         (self.repo / "deploy").mkdir()
         for name in ("deploy.sh", "rollback.sh", "github-deployment.sh", "atode-hosts.sh"):
             shutil.copy(ROOT / "scripts" / name, self.repo / "scripts" / name)
-        for name in ("compose.yaml", "install-exe.sh", "backup.sh", "owner.env", "rollback-exe.sh"):
+        for name in ("compose.yaml", "compose.replication.yaml", "install-exe.sh", "backup.sh", "owner.env", "rollback-exe.sh"):
             shutil.copy(ROOT / "deploy" / name, self.repo / "deploy" / name)
         (self.repo / "scripts" / "server-image.sh").write_text(SERVER_IMAGE, encoding="utf-8")
         (self.repo / "scripts" / "image-digest.sh").write_text(IMAGE_DIGEST, encoding="utf-8")

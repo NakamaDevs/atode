@@ -1,0 +1,72 @@
+# An Atode mirror server (GH-86): a Postgres standby of the main Postgres
+# and the Atode server in mirror mode. Any Docker or Dokploy host can run
+# it. Every value comes from the environment; mirror.env.example lists the
+# names. See docs/mirror.md.
+#
+# Until promote.sh promotes the standby, the server answers 503 to every
+# request but GET /mirror/status (GH86-AC1). After the promotion it starts
+# as a main server by itself (GH86-AC3), so this file does not change.
+name: atode-mirror
+
+services:
+  postgres:
+    # The image of deploy/compose.yaml: a standby must run the same major
+    # version as the main Postgres (PostgreSQL 19.0).
+    image: cgr.dev/chainguard/postgres@sha256:fb82fd849d4685de9f5398a5b55bebb6a98357f73c50a25e5402ec41f1189c5f
+    entrypoint: ["/bin/sh", "/atode/standby-entrypoint.sh"]
+    environment:
+      POSTGRES_USER: atode
+      POSTGRES_DB: atode
+      PGDATA: /var/lib/postgresql/data
+      # The Tailscale address of the main host. The copy and the WAL stream
+      # go only over the private link (GH-86 decision 2).
+      ATODE_MIRROR_MAIN_HOST: ${ATODE_MIRROR_MAIN_HOST:?ATODE_MIRROR_MAIN_HOST must be the Tailscale address of the main host}
+      ATODE_MIRROR_MAIN_PORT: ${ATODE_MIRROR_MAIN_PORT:-5432}
+      ATODE_REPLICA_PASSWORD: ${ATODE_REPLICA_PASSWORD:?ATODE_REPLICA_PASSWORD must be the password of main-setup.sh}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./standby-entrypoint.sh:/atode/standby-entrypoint.sh:ro
+      - ./promote.sh:/atode/promote.sh:ro
+      - ./status.sh:/atode/status.sh:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "atode", "--dbname", "atode"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      # The first start copies the whole main database.
+      start_period: 30m
+
+  server:
+    image: ${ATODE_IMAGE:?ATODE_IMAGE must name the server image, such as ghcr.io/nakamadevs/atode-server@sha256:...}
+    environment:
+      ATODE_MIRROR: "true"
+      # The values of the main server: the standby has its roles, tokens,
+      # and sessions (GH-86 decision 8).
+      SERVERPOD_DATABASE_PASSWORD: ${ATODE_DB_PASSWORD:?ATODE_DB_PASSWORD must be the database password of the main server}
+      SERVERPOD_PASSWORD_atodeApiToken: ${ATODE_API_TOKEN:?ATODE_API_TOKEN must be the API token of the main server}
+      ATODE_OWNER_GITHUB_ID: ${ATODE_OWNER_GITHUB_ID:?ATODE_OWNER_GITHUB_ID must be set as on the main server}
+      ATODE_OWNER_GITHUB_LOGIN: ${ATODE_OWNER_GITHUB_LOGIN:?ATODE_OWNER_GITHUB_LOGIN must be set as on the main server}
+      ATODE_ALLOWED_GITHUB_IDS: ${ATODE_ALLOWED_GITHUB_IDS:?ATODE_ALLOWED_GITHUB_IDS must be set as on the main server}
+      # Optional, as on the main server. An empty value turns the feature off.
+      SERVERPOD_PASSWORD_githubClientId: ${ATODE_GITHUB_CLIENT_ID:-}
+      SERVERPOD_PASSWORD_githubClientSecret: ${ATODE_GITHUB_CLIENT_SECRET:-}
+      ATODE_EXTENSION_IDS: ${ATODE_EXTENSION_IDS:-}
+      ATODE_IOS_APP_IDS: ${ATODE_IOS_APP_IDS:-}
+      ATODE_IOS_PASSKEY_ORIGINS: ${ATODE_IOS_PASSKEY_ORIGINS:-}
+      # Another public name than atode.nakamadevs.com (GH-86 decision 7).
+      SERVERPOD_API_SERVER_PUBLIC_HOST: ${ATODE_PUBLIC_HOST:-atode.nakamadevs.com}
+    ports:
+      - "${ATODE_MIRROR_BIND:-127.0.0.1}:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pgdata:

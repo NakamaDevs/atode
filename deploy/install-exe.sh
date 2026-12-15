@@ -60,6 +60,19 @@ if [ -e "$target" ]; then
   rm -rf "$target"
 fi
 
+# The main Postgres port for a mirror, only when the owner writes
+# shared/replication.env (GH86-AC7). The value is one IPv4 address: the
+# Tailscale address of this host.
+replication_bind=
+if [ -e "$shared/replication.env" ]; then
+  replication_bind=$(sed -n 's/^ATODE_REPLICATION_BIND=\(.*\)$/\1/p' "$shared/replication.env" | head -n 1)
+  bad_bind() { fail "shared/replication.env has no valid ATODE_REPLICATION_BIND (one IPv4 address)."; }
+  case $replication_bind in '' | *[!0-9.]* | .* | *. | *..* | 0.0.0.0) bad_bind ;; esac
+  # shellcheck disable=SC2086 # Split the address on dots on purpose.
+  parts=$(IFS=.; set -- $replication_bind; echo $#)
+  [ "$parts" -eq 4 ] || bad_bind
+fi
+
 # 1. Secrets. Each one is made once and kept across releases.
 mkdir -p "$root/releases" "$shared/backups"
 chmod 700 "$shared" "$shared/backups"
@@ -113,6 +126,10 @@ cleanup() {
 trap cleanup EXIT
 mkdir "$target"
 cp -R "$incoming/." "$target/"
+if [ -n "$replication_bind" ]; then
+  printf 'COMPOSE_FILE=compose.yaml:compose.replication.yaml\nATODE_REPLICATION_BIND=%s\n' \
+    "$replication_bind" >>"$target/.env"
+fi
 docker load --input "$target/image.tar.gz" >/dev/null
 loaded=$(docker image inspect --format '{{.Id}}' "$image")
 [ "$loaded" = "$image_id" ] || fail "the loaded image ID $loaded is not $image_id from release.env."
