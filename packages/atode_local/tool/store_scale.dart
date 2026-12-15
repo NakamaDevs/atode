@@ -1,6 +1,10 @@
-// Measures the one-key link store with many links (GH-77).
+// Measures the client link stores with many links (GH-77).
 //
-//     dart run tool/store_scale.dart [links ...]
+//     dart run tool/store_scale.dart [--no-attributes] [links ...]
+//     dart run tool/store_scale.dart --keyed [--no-attributes] [links ...]
+//
+// With `--keyed` it measures the keyed store on bucket files. Without it,
+// it measures the one-key store, as follows.
 //
 // For each size it fills a store that keeps its value as one JSON file, as
 // the mobile app and the CLI do. Then it times what the sync engine does
@@ -12,6 +16,7 @@ import 'dart:io';
 
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
+import 'package:atode_local/io.dart';
 
 /// Keeps each key as one JSON file, like `FileStorageArea` of the apps.
 final class _FileArea implements StorageArea {
@@ -60,8 +65,72 @@ Map<String, Object?> _link(int index, {required bool attributes}) => {
     },
 };
 
+/// Times the keyed store on bucket files: a first sync in pages of 500,
+/// then one save, one find, and one list of every link.
+Future<void> _keyed(List<int> sizes, {required bool attributes}) async {
+  stdout.writeln(
+    'Keyed link store on bucket files, '
+    '${attributes ? 'with' : 'without'} customAttributes',
+  );
+  stdout.writeln(
+    'links, folder MB, all pages s, last page ms, save ms, find ms, list ms',
+  );
+  for (final size in sizes) {
+    final folder = Directory.systemTemp.createTempSync('atode-store-scale-');
+    try {
+      final store = KeyedLinkStore(
+        BucketFileStorageArea(
+          folder.path,
+          bucketPrefix: KeyedLinkStore.keyPrefix,
+        ),
+      );
+      final all = Stopwatch()..start();
+      var lastPage = 0;
+      for (var start = 0; start < size; start += 500) {
+        final page = Stopwatch()..start();
+        final links = [
+          for (var i = start; i < start + 500 && i < size; i++)
+            Link.fromJson(_link(i, attributes: attributes)),
+        ];
+        await store.findAll([for (final link in links) link.normalizedUrl]);
+        await store.writeAll(put: links);
+        lastPage = page.elapsedMilliseconds;
+      }
+      all.stop();
+      var bytes = 0;
+      for (final entity in folder.listSync()) {
+        if (entity is File) bytes += entity.lengthSync();
+      }
+      final save = Stopwatch()..start();
+      await store.save(Link.fromJson(_link(size, attributes: attributes)));
+      save.stop();
+      final find = Stopwatch()..start();
+      await store.find('https://load.example/a/7');
+      find.stop();
+      final list = Stopwatch()..start();
+      final links = await store.list(includeArchived: true);
+      list.stop();
+      if (links.length != size + 1) throw StateError('${links.length} links');
+      stdout.writeln(
+        '$size, ${(bytes / 1e6).toStringAsFixed(1)}, '
+        '${(all.elapsedMilliseconds / 1000).toStringAsFixed(1)}, $lastPage, '
+        '${save.elapsedMilliseconds}, ${find.elapsedMilliseconds}, '
+        '${list.elapsedMilliseconds}',
+      );
+    } finally {
+      folder.deleteSync(recursive: true);
+    }
+  }
+}
+
 Future<void> main(List<String> arguments) async {
   final attributes = !arguments.contains('--no-attributes');
+  if (arguments.contains('--keyed')) {
+    return _keyed([
+      for (final argument in arguments)
+        if (int.tryParse(argument) case final int size) size,
+    ], attributes: attributes);
+  }
   final sizes = [
     for (final argument in arguments)
       if (int.tryParse(argument) case final int size) size,

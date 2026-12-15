@@ -235,6 +235,116 @@ Proof: `packages/atode_client/test/serverpod_sync_backend_test.dart`
 The feed tests from before this change send no build to a server with no
 minimum (GH77-AC9).
 
+## Part 3: the per-link store of the clients
+
+The store code is shared in `atode_local`. The Chrome extension part
+comes from [GH-76](gh-76-extension-storage.md): `KeyedLinkStore` keeps
+each link under its own key of a `KeyedStorageArea`, moves the old single
+value at the first start, and the sync loop applies each pulled page as
+one batch and saves its place after each page.
+
+This part adds the storage area for clients with files: the phone app,
+and later the CLI and the desktop app.
+
+### Decisions
+
+13. **Bucket files, no database.** `BucketFileStorageArea` keeps the link
+    keys in 256 files. A hash of the key (FNV-1a) selects the file. A new
+    dependency for a database needs native code on five platforms; plain
+    files need none. `dart run tool/store_scale.dart --keyed` gives the
+    numbers.
+14. **Each bucket file is a list of changes.** A line `["key",value]`
+    stores a value, and a line `["key"]` removes it. A write adds lines.
+    The first design wrote the full file again for each write. A pulled
+    page of 500 links has keys in almost every bucket, so each page wrote
+    almost the full library again: 458 s for a first sync of 150,000
+    links. With added lines it is 14 s.
+15. **The keys of a bucket stay in memory** after its first read. A write
+    of new keys then reads no file. This is about 100 bytes for each link
+    that the process touched.
+16. **A file gets small again** when it has more than two lines for each
+    key, plus 64.
+17. **Other keys stay plain files** (`<key>.json`), so the settings, the
+    sync state, and the old single link value stay readable, and
+    `KeyedLinkStore` moves the old value as in the extension.
+18. **A list of every link still reads every bucket** (about 4 s for
+    150,000 links with attributes on a Mac, 1.4 s with none). A list view
+    that does not read the full library is later work.
+
+```gherkin
+Scenario: GH77-AC15 A key outside the buckets is one plain file
+  Given a bucket file storage area with the bucket prefix atode.link/
+  When a value is stored for the key atode.sync.v1
+  Then the folder has the file atode.sync.v1.json with that value
+  And the area reads a plain file that an earlier version wrote
+```
+
+```gherkin
+Scenario: GH77-AC16 Bucket keys go to at most 256 files
+  Given 2,000 keys with the bucket prefix and with any characters
+  When they are stored
+  Then the folder has at most 256 files, each named bucket-<two hex digits>.jsonl
+  And every value is read again by key, by many keys, and by prefix
+```
+
+```gherkin
+Scenario: GH77-AC17 A write of one key changes one file
+  Given an area with 2,000 bucket keys
+  When one key gets a new value
+  Then exactly one file changes
+```
+
+```gherkin
+Scenario: GH77-AC18 A removed key is gone and an empty bucket has no file
+  Given an area with three bucket keys
+  When they are removed with remove and removeMany
+  Then no key is read again
+  And the folder has no file
+```
+
+```gherkin
+Scenario: GH77-AC19 Writes are whole and do not lose a value
+  Given an area with bucket keys
+  When a second area opens the folder, or 200 writes overlap
+  Then the folder has no temporary file
+  And every value is read
+```
+
+```gherkin
+Scenario: GH77-AC20 The keyed link store works on bucket files
+  Given a folder with the old single link file atode.links.v1.json
+  When a keyed link store on a bucket file storage area lists the links
+  Then it returns the links of the old file
+  And the old file is gone
+```
+
+```gherkin
+Scenario: GH77-AC21 A file does not grow without limit
+  Given one bucket key
+  When it gets a new value 400 times
+  Then its file stays smaller than 100 values
+```
+
+```gherkin
+Scenario: GH77-AC22 A part of a line at the end is left out
+  Given a bucket file that ends with a part of a line
+  When an area reads it and then writes a key of that file
+  Then the readable values are returned
+  And the new value is read by a new area
+```
+
+```gherkin
+Scenario: GH77-AC23 A write of new keys does not write a file again
+  Given an area that stored 2,000 bucket keys
+  When 500 keys that are not stored are looked up and then stored
+  Then no file gets smaller
+  And all 2,500 values are read
+```
+
+Proof: `packages/atode_local/test/bucket_file_storage_area_test.dart`.
+The tests for GH77-AC21 to AC23 came with the second design, after its
+first code.
+
 ## Limits of the load test
 
 - The data is synthetic. Each link has about 1 KiB of `customAttributes`.
