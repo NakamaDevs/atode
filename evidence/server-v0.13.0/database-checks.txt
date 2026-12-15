@@ -1,0 +1,31 @@
+# Before the deploy (release 0.12.0-ca27c2df9d5e)
+/home/exedev/atode/releases/0.12.0-ca27c2df9d5e
+Output format is unaligned.
+migration atode 20261214102304395-upgrade-4-0
+migration serverpod 20261016112037532
+live 20
+tombstones 8
+customAttributes missing
+gin missing
+clientId missing
+
+# Right after the deploy, before smoke
+/home/exedev/atode/releases/0.13.0-ddb3d5ce1f2f
+Output format is unaligned.
+migration atode 20261214221021772-ios-passkey-client
+migration serverpod 20261016112037532
+live 20
+tombstones 8
+customAttributes jsonb
+gin CREATE INDEX link_custom_attributes_idx ON public.link USING gin ("customAttributes" jsonb_path_ops)
+clientId text
+
+# The query
+\pset tuples_only on
+\pset format unaligned
+SELECT 'migration ' || module || ' ' || version FROM serverpod_migrations ORDER BY module;
+SELECT 'live ' || count(*) FROM link WHERE "deletedAt" IS NULL;
+SELECT 'tombstones ' || count(*) FROM link WHERE "deletedAt" IS NOT NULL;
+SELECT 'customAttributes ' || coalesce((SELECT data_type FROM information_schema.columns WHERE table_name='link' AND column_name='customAttributes'),'missing');
+SELECT 'gin ' || coalesce((SELECT indexdef FROM pg_indexes WHERE indexname='link_custom_attributes_idx'),'missing');
+SELECT 'clientId ' || coalesce((SELECT data_type FROM information_schema.columns WHERE table_name='auth_challenge' AND column_name='clientId'),'missing');
