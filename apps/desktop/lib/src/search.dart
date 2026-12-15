@@ -1,7 +1,9 @@
-import 'dart:convert';
-
 import 'package:atode_client/atode_client.dart' show LinkQuery;
 import 'package:atode_cli/atode_cli.dart' show StorageArea;
+import 'package:atode_core/atode_core.dart' show attributesJson;
+
+// GH-99: the attribute rule lives in atode_core, for the web app too.
+export 'package:atode_core/atode_core.dart' show attributesJson;
 
 /// The tabs of the link list.
 enum LinkFilter { unread, read, archived }
@@ -148,33 +150,6 @@ final class DesktopSearch {
       attributeValue: typed<String>('attributeValue') ?? '',
     );
   }
-}
-
-/// The JSON text of the attribute filter: [path] split at each `.` into
-/// nested keys, with [value] at the end (GH97-AC19). A [value] that is
-/// valid JSON but not an object or a list is that value, so `1200` is a
-/// number and `"1200"` is a string. Any other value is a string. An empty
-/// [path] gives null.
-///
-/// Throws [FormatException] when a key of [path] is empty.
-String? attributesJson(String path, String value) {
-  final trimmed = path.trim();
-  if (trimmed.isEmpty) return null;
-  final keys = trimmed.split('.');
-  if (keys.any((key) => key.trim().isEmpty)) {
-    throw FormatException('The attribute path "$trimmed" has an empty key.');
-  }
-  Object? leaf = value;
-  try {
-    final decoded = jsonDecode(value.trim());
-    if (decoded is! Map && decoded is! List) leaf = decoded;
-  } on FormatException {
-    // A plain string.
-  }
-  for (final key in keys.reversed) {
-    leaf = {key.trim(): leaf};
-  }
-  return jsonEncode(leaf);
 }
 
 /// Keeps the last [DesktopSearch] in the profile (GH97-AC18).

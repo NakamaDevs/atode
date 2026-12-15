@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The rule that makes the attribute filter JSON is now in `atode_core`,
+  so the web app uses the same rule (#99). The filter works as before.
 - Search and filter all links on the server (#97). The search reads the
   title, the URL, the tags, the summary, the note, the highlights, and the
   article text. The Filters panel has tags, highlights, article text,

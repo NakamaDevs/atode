@@ -5,6 +5,7 @@
 library;
 
 export 'src/atode_attributes.dart';
+export 'src/attributes_json.dart';
 export 'src/custom_attributes.dart';
 export 'src/link.dart';
 export 'src/normalize_url.dart';
