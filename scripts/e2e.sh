@@ -11,7 +11,9 @@ cd "$(git rev-parse --show-toplevel)"
 mkdir -p build/evidence
 out=${ATODE_E2E_OUTPUT:-build/evidence/e2e-output.txt}
 chrome=${CHROME_EXECUTABLE:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
-mise run extension:build
+# extension:release builds the extension, the GitHub ZIP, and the Store ZIP
+# with its SHA256SUMS: GH84-AC10 loads the exact Store ZIP.
+mise run extension:release
 mise run web:build
 mise run admin:build
 mise run server:db:up
