@@ -142,6 +142,22 @@ class EndpointAccount extends _isc.EndpointRef {
         'limit': limit,
       });
 
+  /// One page of the live links of the account that match [query], as
+  /// `link.find` gives it, for the search of the web app (GH99-AC1). A null
+  /// [cursor] reads the first page; pass the cursor of a page to read the
+  /// next one. The cursors work in `link.find` too (GH99-AC2).
+  ///
+  /// Throws [InvalidListRequest] when `link.find` would (GH99-AC3).
+  _ida.Future<_iplzzf2v.LinkStatePage> findLinks(
+    _ivukn1wk.LinkQuery query,
+    int limit, {
+    String? cursor,
+  }) => caller.callServerEndpoint<_iplzzf2v.LinkStatePage>(
+    'account',
+    'findLinks',
+    {'query': query, 'limit': limit, 'cursor': cursor},
+  );
+
   /// Deletes the archived links of [normalizedUrls]: each gets a tombstone
   /// that the other clients receive at their next sync (GH69-AC4). A key
   /// of a missing, live, or deleted link is skipped. Returns the deleted

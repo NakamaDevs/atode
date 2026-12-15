@@ -453,6 +453,41 @@ class _AccountEndpoint {
     });
   }
 
+  _ida.Future<_iwr46cdv.LinkStatePage> findLinks(
+    _ist.TestSessionBuilder sessionBuilder,
+    _ir825n2k.LinkQuery query,
+    int limit, {
+    String? cursor,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'account',
+            method: 'findLinks',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'account',
+          methodName: 'findLinks',
+          parameters: _ist.testObjectToJson({
+            'query': query,
+            'limit': limit,
+            'cursor': cursor,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_iwr46cdv.LinkStatePage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
   _ida.Future<List<String>> deleteArchivedLinks(
     _ist.TestSessionBuilder sessionBuilder,
     List<String> normalizedUrls,

@@ -168,6 +168,27 @@ class AccountEndpoint extends Endpoint {
     );
   }
 
+  /// One page of the live links of the account that match [query], as
+  /// `link.find` gives it, for the search of the web app (GH99-AC1). A null
+  /// [cursor] reads the first page; pass the cursor of a page to read the
+  /// next one. The cursors work in `link.find` too (GH99-AC2).
+  ///
+  /// Throws [InvalidListRequest] when `link.find` would (GH99-AC3).
+  Future<LinkStatePage> findLinks(
+    Session session,
+    LinkQuery query,
+    int limit, {
+    String? cursor,
+  }) async {
+    final accountId = await _accountId(session);
+    return LinkEndpoint.findIn(
+      PostgresLinkStore.reader(session, accountId: accountId),
+      query,
+      limit,
+      cursor,
+    );
+  }
+
   /// Deletes the archived links of [normalizedUrls]: each gets a tombstone
   /// that the other clients receive at their next sync (GH69-AC4). A key
   /// of a missing, live, or deleted link is skipped. Returns the deleted

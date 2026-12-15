@@ -248,10 +248,25 @@ class LinkEndpoint extends Endpoint {
     String? build,
   }) async {
     _checkBuild(build);
+    return findIn(_store(session), query, limit, cursor);
+  }
+
+  /// One page of [find] from [store]: the checks, the query, and the
+  /// cursor of [find]. The `account.findLinks` call of the web app uses it
+  /// too, so both give the same pages and refusals (GH99-AC2, AC3).
+  static Future<LinkStatePage> findIn(
+    PostgresLinkStore store,
+    LinkQuery query,
+    int limit,
+    String? cursor,
+  ) async {
     final after = _checkPageRequest(cursor, limit);
     final filter = _checkQuery(query);
-    final page = await _store(session)
-        .findPage(filter: filter, limit: limit, after: after);
+    final page = await store.findPage(
+      filter: filter,
+      limit: limit,
+      after: after,
+    );
     return LinkStatePage(
       states: [for (final state in page.states) state.toData()],
       cursor: page.next == null ? null : _encodePlace(page.next!),

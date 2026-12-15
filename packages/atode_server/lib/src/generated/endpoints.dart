@@ -163,6 +163,33 @@ class Endpoints extends _is.EndpointDispatch {
                 params['limit'],
               ),
         ),
+        'findLinks': _is.MethodConnector(
+          name: 'findLinks',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<_ir825n2k.LinkQuery>(),
+              nullable: false,
+            ),
+            'limit': _is.ParameterDescription(
+              name: 'limit',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'cursor': _is.ParameterDescription(
+              name: 'cursor',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).findLinks(
+                session,
+                params['query'],
+                params['limit'],
+                cursor: params['cursor'],
+              ),
+        ),
         'deleteArchivedLinks': _is.MethodConnector(
           name: 'deleteArchivedLinks',
           params: {

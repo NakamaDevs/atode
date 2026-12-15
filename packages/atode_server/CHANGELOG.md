@@ -12,6 +12,11 @@ under the new version. See `docs/releasing.md`.
 
 ### Added
 
+- `account.findLinks` gives the web app the search and the filters of
+  `link.find`, through the session cookie (#99). It runs the same checks
+  and the same query, so the pages, the cursors, and the refusals are the
+  same. The web app has no API token, so it cannot call `link.find`.
+
 - `link.find` searches and filters all links of the account, one page
   at a time (#97). It takes a `LinkQuery`: text words, read and
   archived, tags, highlights, article text, source, a saved date range,

@@ -26,6 +26,16 @@ class PostgresLinkStore implements LinkStore {
     this.maxLinks = defaultMaxLinks,
   });
 
+  /// A store that only reads the links of [accountId], for a call of the
+  /// web app, which has no client (GH-99). Do not save through it: its
+  /// [clientId] is the nil UUID.
+  PostgresLinkStore.reader(Session session, {required UuidValue accountId})
+    : this(session, accountId: accountId, clientId: _noClient);
+
+  static final _noClient = UuidValue.fromString(
+    '00000000-0000-0000-0000-000000000000',
+  );
+
   final Session _session;
 
   /// Whose links this store reads and writes.

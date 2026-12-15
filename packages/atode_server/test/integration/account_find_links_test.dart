@@ -126,7 +126,10 @@ void main() {
     expect([for (final s in page.states) s.link.title], ['zephyr-ada']);
     expect(page.cursor, isNull);
     final attributesJson = page.states.single.link.customAttributes;
-    expect(jsonDecode(attributesJson ?? '{}'), containsPair('gh99', isA<Map>()));
+    expect(
+      jsonDecode(attributesJson ?? '{}'),
+      containsPair('gh99', isA<Map<String, Object?>>()),
+    );
   });
 
   test('GH99-AC2: account.findLinks gives the pages of link.find, and the '
