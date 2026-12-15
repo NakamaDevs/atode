@@ -258,6 +258,107 @@ class TimeLimitTest(unittest.TestCase):
             self.assertEqual(seen, ["apps/a", "apps/b"])
 
 
+class StallTest(unittest.TestCase):
+    """GH-91: a member that prints nothing stops early, with a record."""
+
+    def run_quiet(self, script: str, limit: int, stall: int, record: Path) -> tuple[bool, float, str, bytes]:
+        out = io.BytesIO()
+        start = time.monotonic()
+        with redirect_stderr(io.StringIO()) as err:
+            passed = runner.run_member(
+                "packages/quiet", ["sh", "-c", script], record, limit,
+                stall=stall, output=out, record_dir=record,
+            )
+        return passed, time.monotonic() - start, err.getvalue(), out.getvalue()
+
+    def test_gh91_ac1_a_member_that_prints_nothing_stops_at_the_stall_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            marker = Path(directory) / "child.pid"
+            script = f"echo started; sleep 30 & echo $! > {marker}; wait"
+            passed, took, err, out = self.run_quiet(script, 60, 1, Path(directory))
+            self.assertFalse(passed)
+            self.assertLess(took, 20)
+            self.assertIn("packages/quiet", err)
+            self.assertIn("printed nothing for 1 seconds", err)
+            self.assertIn(b"started", out)
+            child = int(marker.read_text().strip())
+            for _ in range(100):
+                try:
+                    os.kill(child, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail(f"child process {child} still runs")
+
+    def test_gh91_ac1_main_passes_the_stall_limit_to_each_member(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "pubspec.yaml").write_text("workspace:\n  - apps/a\n", encoding="utf-8")
+            (root / "apps/a/test").mkdir(parents=True)
+            seen: list[object] = []
+
+            def fake_run(member: str, command: list[str], directory: Path, limit: int, **kwargs: object) -> bool:
+                seen.append(kwargs.get("stall"))
+                return True
+
+            with mock.patch.object(runner, "ROOT", root), mock.patch.object(
+                runner, "install_signal_handlers"
+            ), mock.patch.object(runner, "run_member", side_effect=fake_run), mock.patch.dict(
+                os.environ, {"ATODE_DART_TEST_STALL_SECONDS": "7"}
+            ), redirect_stdout(io.StringIO()):
+                self.assertEqual(runner.main(), 0)
+            self.assertEqual(seen, [7])
+
+    def test_gh91_ac2_the_stall_limit_comes_from_the_environment(self) -> None:
+        self.assertEqual(runner.stall_limit({}), 120)
+        self.assertEqual(runner.stall_limit({"ATODE_DART_TEST_STALL_SECONDS": "42"}), 42)
+        for value in ["0", "-1", "abc", "", "1.5"]:
+            with self.subTest(value=value), self.assertRaises(SystemExit):
+                runner.stall_limit({"ATODE_DART_TEST_STALL_SECONDS": value})
+
+    def test_gh91_ac3_each_line_of_a_member_reaches_the_output_unchanged(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            out = io.BytesIO()
+            script = "printf 'one\\n'; sleep 0.3; printf 'two \\342\\234\\223\\n'; printf 'three' >&2"
+            self.assertTrue(
+                runner.run_member("apps/x", ["sh", "-c", script], Path(directory), 10, stall=5, output=out)
+            )
+            self.assertEqual(out.getvalue(), "one\ntwo \u2713\nthree".encode())
+
+    def test_gh91_ac4_a_member_that_prints_still_stops_at_the_time_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            script = "while true; do echo tick; sleep 0.2; done"
+            passed, took, err, _ = self.run_quiet(script, 2, 1, Path(directory))
+            self.assertFalse(passed)
+            self.assertLess(took, 20)
+            self.assertIn("ran longer than 2 seconds", err)
+            self.assertNotIn("printed nothing", err)
+        self.assertEqual(runner.time_limit({}), 600)
+
+    def test_gh91_ac5_a_stopped_member_leaves_a_record_of_its_processes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            record = Path(directory)
+            script = "exec sleep 37"
+            passed, _, err, _ = self.run_quiet(script, 60, 1, record)
+            self.assertFalse(passed)
+            path = record / "dart-test-stop-packages-quiet.txt"
+            self.assertIn(str(path), err)
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("packages/quiet", text)
+            self.assertRegex(text, r"(?m)^\s*PID\s+PPID\s+ELAPSED\s+STAT\s+COMMAND")
+            self.assertRegex(text, r"(?m)^\s*\d+\s+\d+\s+\S+\s+\S+\s+sleep 37$")
+            if sys.platform == "darwin":
+                self.assertIn("Call graph:", text)
+
+    def test_gh91_ac5_a_record_at_the_time_limit_too(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            record = Path(directory)
+            passed, _, err, _ = self.run_quiet("while true; do echo tick; sleep 0.2; done", 1, 60, record)
+            self.assertFalse(passed)
+            self.assertTrue((record / "dart-test-stop-packages-quiet.txt").is_file())
+
+
 class FakePostgres:
     """Records the docker exec arguments and serves a database list."""
 
