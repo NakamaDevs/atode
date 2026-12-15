@@ -57,10 +57,12 @@ that image.
 of #46 takes their files, checks their text, and writes the gallery page
 and `visible-text.txt`. The "Made from" block names six versions.
 
-The block names released versions. The version of a component is its
-newest release tag. A pubspec can hold a newer version that is not
-released yet. So the capture compares the files that draw the screens of
-each component with that tag, and it stops when they differ.
+Since #90, the block names the pubspec version of each component with its
+release state, and the capture does not stop when the screens differ from
+a release. See [gh-90-gallery-from-checkout.md](gh-90-gallery-from-checkout.md).
+Before #90, the block named released versions only, and the capture
+stopped when the screens of a component differed from its newest release
+tag.
 
 The capture stops when the checkout has local changes. Then the commit in
 the "Made from" block is the commit that made the images.
@@ -129,13 +131,7 @@ Scenario: GH66-AC7 Make the images from a clean checkout
   Then it stops before it makes an image
 ```
 
-```gherkin
-Scenario: GH66-AC8 Name released versions only
-  Given a component whose pubspec has a version that is not released yet
-  When the capture writes the "Made from" block
-  Then the block names the newest release tag of the component
-  And the capture stops if the files that draw its screens differ from that tag
-```
+GH66-AC8 ("Name released versions only") is replaced by GH90-AC1 to AC5.
 
 ## Validation plan
 
