@@ -40,7 +40,8 @@ final class PigeonPasskeys implements PasskeyPlatform {
 
 /// Why a passkey sign-in did not end with a session.
 enum PasskeyFailure {
-  /// The person closed the sheet.
+  /// The sheet ended with `canceled`. iOS gives this code also when the
+  /// phone has no passkey for the host (GH22-AC20).
   canceled,
 
   /// The phone has no passkey for the host, or the sheet failed.
@@ -55,11 +56,14 @@ enum PasskeyFailure {
   /// No answer from the server.
   network;
 
-  /// The message of the sync screen. It never holds server text.
-  String get message => switch (this) {
-    canceled => 'You stopped the sign-in.',
+  /// The message of the sync screen for the relying party [rpId]. It
+  /// never holds server text.
+  String message(String rpId) => switch (this) {
+    canceled =>
+      'The sign-in stopped. If iOS showed no passkey, this phone has none '
+          'for $rpId. Make one in the Atode web app, or use a token.',
     noPasskey =>
-      'No passkey signed in. Make a passkey in the Atode web app first, '
+      'No passkey for $rpId on this phone. Make one in the Atode web app, '
           'or use a token.',
     unsupported => 'This phone cannot use passkeys here. Use a token.',
     refused => 'The server refused the passkey.',
@@ -69,9 +73,15 @@ enum PasskeyFailure {
 
 /// A passkey sign-in that did not give a session.
 final class PasskeyException implements Exception {
-  const PasskeyException(this.failure);
+  const PasskeyException(this.failure, {this.rpId = ''});
 
   final PasskeyFailure failure;
+
+  /// The relying party ID that the server sent, or empty before it.
+  final String rpId;
+
+  /// The message of the sync screen.
+  String get message => failure.message(rpId);
 
   @override
   String toString() => 'PasskeyException(${failure.name})';
@@ -107,7 +117,7 @@ Future<HandoffResult> passkeySignIn({
       'canceled' => PasskeyFailure.canceled,
       'unsupported' => PasskeyFailure.unsupported,
       _ => PasskeyFailure.noPasskey,
-    });
+    }, rpId: rpId);
   }
   final json = await _post(post, base.resolve('auth/passkey/sign-in'), {
     'id': assertion.credentialId,

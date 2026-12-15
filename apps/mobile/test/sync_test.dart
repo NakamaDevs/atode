@@ -85,8 +85,10 @@ void main() {
     for (final json in files.values.values) {
       expect(json, isNot(contains(_token)));
     }
-    expect(find.text('A token is saved.'), findsOneWidget);
-    expect(find.text('$_url/'), findsOneWidget);
+    expect(
+      find.text('Connected to localhost:8080 with a saved token.'),
+      findsOneWidget,
+    );
     final field = tester.widget<ShadInput>(find.byKey(const ValueKey('token')));
     expect(field.controller!.text, isEmpty);
     expect(field.obscureText, isTrue);
@@ -238,10 +240,44 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('disconnect')));
     await tester.pumpAndSettle();
     expect(secrets.values, isEmpty);
-    expect(find.text('A token is saved.'), findsNothing);
+    expect(
+      find.text('Connected to localhost:8080 with a saved token.'),
+      findsNothing,
+    );
+    // One line tells the state, and no second message repeats it
+    // (GH22-AC19).
+    expect(find.text('Sync is off.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('sync-back')));
     await tester.pumpAndSettle();
     expect(find.text('Synthetic kept'), findsOneWidget);
     expect(find.textContaining('Synced at'), findsNothing);
+  });
+
+  testWidgets('GH22-AC19 the first line says that sync is off', (tester) async {
+    await start(tester, controller());
+    await tester.tap(find.byKey(const ValueKey('open-sync')));
+    await tester.pumpAndSettle();
+    final line = find.byKey(const ValueKey('connection'));
+    expect(tester.widget<Text>(line).data, 'Sync is off.');
+    expect(
+      tester.getTopLeft(line).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('server-url'))).dy),
+    );
+    expect(find.byKey(const ValueKey('disconnect')), findsNothing);
+  });
+
+  testWidgets('GH22-AC19 the first line names the host of a saved token', (
+    tester,
+  ) async {
+    connected();
+    await start(tester, controller());
+    await tester.tap(find.byKey(const ValueKey('open-sync')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('connection'))).data,
+      'Connected to localhost:8080 with a saved token.',
+    );
+    expect(find.text('A token is saved.'), findsNothing);
+    expect(find.byKey(const ValueKey('saved-url')), findsNothing);
   });
 }

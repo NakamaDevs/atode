@@ -138,6 +138,34 @@ exchange, but the hand-off would still depend on one guard only. An
 check the files on our host first. If the check fails, the redirect opens
 our own page in the browser, and the code goes back to our server only.
 
+### What iOS tells the app
+
+On 2026-12-15 the owner's iPhone showed the sheet "You don't have any
+passwords or passkeys saved for this app". When the owner closed it, the
+app got `ASAuthorizationError.canceled` (1001). A person who closes a sheet
+that has passkeys gets the same code. So the app cannot tell the two
+cases apart.
+
+- Developers on the Apple developer forums report that a cancel and "no
+  credentials" both give `canceled`. A reply there says that a difference
+  in timing is not a safe test, because the behavior can change
+  ([thread 735867](https://developer.apple.com/forums/thread/735867),
+  [thread 713321](https://developer.apple.com/forums/thread/713321)).
+- `performRequests(options: .preferImmediatelyAvailableCredentials)`
+  fails with no sheet when the phone has no passkey. But reports say that
+  it does not include third-party providers such as 1Password
+  ([thread 751705](https://developer.apple.com/forums/thread/751705),
+  [thread 737010](https://developer.apple.com/forums/thread/737010)). The
+  owner keeps passkeys in 1Password, so the app does not use this option.
+- A vendor article says that code 1005 (`notInteractive`) means "no
+  credential" with that option
+  ([Corbado](https://www.corbado.com/blog/apple-passkey-error-codes)). This
+  is not in Apple's documentation, and the app does not depend on it.
+
+The production incident: the phone had no passkey for
+`atode.nakamadevs.com`. An "Atode Passkey" item in 1Password was for another
+site, so iOS did not offer it.
+
 ## Design
 
 ### Sign-in at a glance
@@ -435,6 +463,35 @@ Scenario: GH22-AC18 Sign in on the owner's real phones
 ```
 
 Proof: manual by the owner, with screenshots.
+
+```gherkin
+Scenario: GH22-AC19 Show one line for the current connection
+  Given the sync screen opens
+  When sync is off, or a pasted token is saved, or a passkey sign-in is saved
+  Then the first line of the screen is one of these, with the host of the server:
+    | Sync is off.                                          |
+    | Connected to <host> with a saved token.               |
+    | Signed in with a passkey as <name>, on <host>.        |
+  And the screen shows no other line about the connection
+```
+
+Proof: widget test.
+
+```gherkin
+Scenario: GH22-AC20 Name the passkey host when the sheet ends with no passkey
+  Given the server sends the relying party ID <rpId>
+  When the passkey sheet ends with an error
+  Then the app shows the message for the code of the error, with <rpId>:
+    | canceled | The sign-in stopped. If iOS showed no passkey, this phone has none for <rpId>. Make one in the Atode web app, or use a token. |
+    | other    | No passkey for <rpId> on this phone. Make one in the Atode web app, or use a token.                                         |
+  And it stores nothing
+```
+
+Proof: unit with a fake passkey API.
+
+iOS does not let the app tell a cancel from "no passkey" (see
+[What iOS tells the app](#what-ios-tells-the-app)), so the cancel message
+names both causes.
 
 ## Configuration
 

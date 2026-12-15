@@ -167,7 +167,8 @@ void main() {
       sheet.error = PlatformException(code: 'canceled');
       await expectNothing(
         await controller().signInWithPasskey(serverUrl: server),
-        'You stopped the sign-in.',
+        'The sign-in stopped. If iOS showed no passkey, this phone has none '
+        'for atode.example. Make one in the Atode web app, or use a token.',
       );
     });
 
@@ -175,8 +176,8 @@ void main() {
       sheet.error = PlatformException(code: 'failed');
       await expectNothing(
         await controller().signInWithPasskey(serverUrl: server),
-        'No passkey signed in. Make a passkey in the Atode web app first, '
-        'or use a token.',
+        'No passkey for atode.example on this phone. Make one in the Atode '
+        'web app, or use a token.',
       );
     });
 
@@ -277,8 +278,11 @@ void main() {
         routes.calls.first.url.toString(),
         'https://atode.nakamadevs.com/auth/passkey/options',
       );
-      expect(find.text('Signed in as Ada.'), findsOneWidget);
-      expect(find.text('A token is saved.'), findsNothing);
+      expect(
+        find.text('Signed in with a passkey as Ada, on atode.nakamadevs.com.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('saved token'), findsNothing);
       debugDefaultTargetPlatformOverride = null;
     });
 

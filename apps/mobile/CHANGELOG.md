@@ -8,6 +8,15 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The Sync screen starts with one line about the connection (#22): "Sync
+  is off.", "Connected to <host> with a saved token.", or "Signed in with a
+  passkey as <name>, on <host>." The separate URL line and "A token is
+  saved." are gone.
+- When the iOS passkey sheet stops, the app names the passkey host (#22).
+  iOS gives the same code for a cancel and for "no passkey", so the
+  message says both: if iOS showed no passkey, the phone has none for
+  that host. Make one in the Atode web app, or use a token.
+
 ## [0.6.0] - 2026-12-15
 
 - The Serverpod client is 4.2.0, from 3.4.13 (#63). The behavior does not

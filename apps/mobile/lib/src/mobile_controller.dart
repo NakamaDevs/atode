@@ -154,6 +154,18 @@ final class MobileController extends ChangeNotifier {
   /// token never leaves the secure store.
   String? serverUrl;
 
+  /// The one line of the sync screen about the current connection
+  /// (GH22-AC19). It names the host, never the token.
+  String get connection {
+    final url = serverUrl;
+    if (url == null) return 'Sync is off.';
+    final host = Uri.parse(url).authority;
+    final name = accountName;
+    return name == null
+        ? 'Connected to $host with a saved token.'
+        : 'Signed in with a passkey as $name, on $host.';
+  }
+
   /// The sync line, or null when sync is off. It never holds a token or a
   /// server message (V2-AC17).
   String? syncLine;
@@ -227,7 +239,7 @@ final class MobileController extends ChangeNotifier {
         clock: _clock,
       );
     } on PasskeyException catch (error) {
-      return error.failure.message;
+      return error.message;
     }
     final next = SyncSettings.parse(
       serverUrl: url,

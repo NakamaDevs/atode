@@ -88,7 +88,8 @@ class _SyncScreenState extends State<SyncScreen> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _message = 'Sync is off.';
+      // The connection line says "Sync is off." (GH22-AC19).
+      _message = null;
     });
   }
 
@@ -106,18 +107,15 @@ class _SyncScreenState extends State<SyncScreen> {
         listenable: widget.controller,
         builder: (context, _) {
           final serverUrl = widget.controller.serverUrl;
-          final account = widget.controller.accountName;
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              if (serverUrl != null) ...[
-                Text(serverUrl, key: const ValueKey('saved-url')),
-                Text(
-                  account == null
-                      ? 'A token is saved.'
-                      : 'Signed in as $account.',
-                ),
-                const SizedBox(height: 8),
+              Text(
+                widget.controller.connection,
+                key: const ValueKey('connection'),
+              ),
+              const SizedBox(height: 8),
+              if (serverUrl != null)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: ShadButton.outline(
@@ -127,8 +125,7 @@ class _SyncScreenState extends State<SyncScreen> {
                     child: const Text('Disconnect'),
                   ),
                 ),
-                const SizedBox(height: 24),
-              ],
+              const SizedBox(height: 24),
               Field(
                 label: 'Server URL',
                 focusNode: _urlFocus,
