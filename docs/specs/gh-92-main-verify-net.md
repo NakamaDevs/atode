@@ -122,12 +122,16 @@ Scenario: GH92-AC8 Make the alert visible to the owner
   Given the alert job opens an issue
   When GitHub sends notifications
   Then the issue is assigned to the repository owner, so GitHub notifies the owner
-  And the issue is in the Atode project
+  And the alert job does not add the issue to a project
 ```
 
-Proof: script test with a fake gh. The project item needs a token with
-project scope. If the workflow token cannot add it, this is an owner step,
-and the spec records that.
+Proof: script test with a fake gh.
+
+The alert job uses the default `GITHUB_TOKEN` with `issues: write` only
+(coordinator decision, 2026-12-15). That token cannot add an item to an
+organization project: a project item needs a token with project scope. So
+the alert issue is not in the Atode project. An agent that sees the alert
+can add it with `gh project item-add 5 --owner NakamaDevs --url <issue>`.
 
 ```gherkin
 Scenario: GH92-AC9 Test the alert without a broken commit
