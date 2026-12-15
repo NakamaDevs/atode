@@ -926,8 +926,11 @@ class _AppViewState extends State<AppView> {
                 textInput(
                   'search-from',
                   draft.from == null ? '' : dayText(draft.from!),
-                  (v) => _edit((f) => f.copyWith(from: () => readDay(v))),
-                  type: InputType.date,
+                  (v) =>
+                      _edit((f) => f.copyWith(from: () => readDay(v.trim()))),
+                  // A text field: Jaspr reads a date field as a number, and
+                  // an empty date field then throws (GH-99).
+                  placeholder: 'YYYY-MM-DD',
                 ),
               ),
               field(
@@ -936,8 +939,10 @@ class _AppViewState extends State<AppView> {
                 textInput(
                   'search-to',
                   draft.to == null ? '' : dayText(draft.to!),
-                  (v) => _edit((f) => f.copyWith(to: () => readDay(v))),
-                  type: InputType.date,
+                  (v) => _edit((f) => f.copyWith(to: () => readDay(v.trim()))),
+                  // A text field: Jaspr reads a date field as a number, and
+                  // an empty date field then throws (GH-99).
+                  placeholder: 'YYYY-MM-DD',
                 ),
               ),
               field(

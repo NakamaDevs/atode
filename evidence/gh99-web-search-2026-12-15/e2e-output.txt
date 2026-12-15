@@ -1,0 +1,58 @@
+00:00 +0: loading scenarios/gh99_web_search_test.dart
+00:00 +0: GH-99 web search (setUpAll)
+00:11 +0: GH-99 web search GH99-AC15 and AC16: search and filter in Chrome with 150000 links on the server
+text search "zephyr": 0:00:00.111995
+text, tag, and attribute: 0:00:00.136778
+text search "synthetic" (each link): 0:00:01.351656
+the plan of a word of each link, after the step:
+Limit (actual rows=51 loops=1)
+  ->  Sort (actual rows=51 loops=1)
+        Sort Key: link."savedAt" DESC, ((link."normalizedUrl")::text) COLLATE "C"
+        Sort Method: top-N heapsort  Memory: 30kB
+        ->  Nested Loop (actual rows=149970 loops=1)
+              ->  HashAggregate (actual rows=149970 loops=1)
+                    Group Key: found.id
+                    Batches: 5  Memory Usage: 10305kB  Disk Usage: 1672kB
+                    ->  Append (actual rows=149970 loops=1)
+                          ->  Bitmap Heap Scan on link found (actual rows=149970 loops=1)
+                                Recheck Cond: (atode_link_search(title, url, tags, "customAttributes") @@ '''synthetic'':*'::tsquery)
+                                Heap Blocks: exact=21429
+                                ->  Bitmap Index Scan on link_search_idx (actual rows=150000 loops=1)
+                                      Index Cond: (atode_link_search(title, url, tags, "customAttributes") @@ '''synthetic'':*'::tsquery)
+                          ->  Bitmap Heap Scan on article (actual rows=0 loops=1)
+                                Recheck Cond: (to_tsvector('simple'::regconfig, "left"(markdown, 100000)) @@ '''synthetic'':*'::tsquery)
+                                ->  Bitmap Index Scan on article_search_idx (actual rows=0 loops=1)
+                                      Index Cond: (to_tsvector('simple'::regconfig, "left"(markdown, 100000)) @@ '''synthetic'':*'::tsquery)
+              ->  Index Scan using link_pkey on link (actual rows=1 loops=149970)
+                    Index Cond: (id = found.id)
+                    Filter: ("deletedAt" IS NULL)
+Planning Time: 1.186 ms
+Execution Time: 654.358 ms
+"Show more": 0:00:01.210533
+open the address of a search: 0:00:01.977282
+filter state: read: 0:00:00.166493
+  state: read: No link matches the search.
+filter has highlights: 0:00:00.565557
+  has highlights: 50 links match so far.
+filter has article text: 0:00:00.075836
+  has article text: No link matches the search.
+filter source: 0:00:00.554348
+  source: 50 links match so far.
+filter saved from 2020-02-01 on: 0:00:00.353939
+  saved from 2020-02-01 on: 50 links match so far.
+filter attribute author Ada: 0:00:00.075649
+
+GH-99 step times with 150000 links:
+  text search "zephyr": 111 ms
+  text, tag, and attribute: 136 ms
+  text search "synthetic" (each link): 1351 ms
+  "Show more": 1210 ms
+  open the address of a search: 1977 ms
+  filter state: read: 166 ms
+  filter has highlights: 565 ms
+  filter has article text: 75 ms
+  filter source: 554 ms
+  filter saved from 2020-02-01 on: 353 ms
+  filter attribute author Ada: 75 ms
+00:35 +1: GH-99 web search (tearDownAll)
+00:37 +1: All tests passed!
