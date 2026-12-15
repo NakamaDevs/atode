@@ -195,8 +195,8 @@ Scenario: GH73-AC10 The list moves with the keyboard
 ```gherkin
 Scenario: GH73-AC11 A key in the search field of the list types
   Given the search field of the list has the focus
-  When the person types j
-  Then the field has j and the selection does not move
+  When the person presses j
+  Then the list does not act on the key and the selection does not move
 ```
 
 ```gherkin

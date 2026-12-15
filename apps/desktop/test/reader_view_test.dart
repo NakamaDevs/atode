@@ -3,6 +3,7 @@ import 'package:atode_desktop/src/reader.dart';
 import 'package:atode_desktop/src/ui/atode_app.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:atode_theme/atode_theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -205,5 +206,181 @@ void main() {
       find.byKey(const Key('reader-page')),
     );
     expect(page.color, atodeLightTheme.colorScheme.background);
+  });
+
+  group('step 2: the keyboard', () {
+    Future<TestApp> threeLinks(WidgetTester tester) async {
+      final app = TestApp();
+      await app.signInBefore();
+      for (final (path, minute) in [('one', 3), ('two', 2), ('three', 1)]) {
+        app.server.put(
+          LinkState.created(
+            Link(
+              url: 'https://example.com/$path',
+              normalizedUrl: 'https://example.com/$path',
+              title: 'Synthetic $path',
+              savedAt: DateTime.utc(2026, 12, 1, 8, minute),
+              source: LinkSource.manual,
+            ),
+          ),
+        );
+      }
+      await showApp(tester, app);
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Synthetic one'));
+      await tester.pumpAndSettle();
+      return app;
+    }
+
+    testWidgets('GH73-AC10 Down, j, and k move the selection, and Return '
+        'opens the reader', (tester) async {
+      final app = await threeLinks(tester);
+      expect(app.controller.selected, 'https://example.com/one');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(app.controller.selected, 'https://example.com/two');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+      await tester.pumpAndSettle();
+      expect(app.controller.selected, 'https://example.com/three');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+      await tester.pumpAndSettle();
+      expect(app.controller.selected, 'https://example.com/three');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.pumpAndSettle();
+      expect(app.controller.selected, 'https://example.com/two');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(app.controller.selected, 'https://example.com/one');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reader')), findsOneWidget);
+      expect(app.controller.reader!.link.url, 'https://example.com/one');
+    });
+
+    testWidgets('GH73-AC11 a key in the search field of the list does not '
+        'move the selection', (tester) async {
+      final app = await threeLinks(tester);
+      await tester.tap(find.byKey(const Key('search')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(app.controller.selected, 'https://example.com/one');
+      expect(find.byKey(const Key('reader')), findsNothing);
+    });
+
+    testWidgets('GH73-AC12 Command-= makes the text larger, and Escape '
+        'closes the reader', (tester) async {
+      final app = await openReader(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+      await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(app.controller.readerSettings.size, 22);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.minus);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(app.controller.readerSettings.size, 20);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reader')), findsNothing);
+      expect(app.controller.selected, url);
+    });
+  });
+
+  group('step 2: search in the text', () {
+    /// A link whose summary, highlight, note, and article each have
+    /// "synthetic" one time, and whose title does not.
+    Future<TestApp> searchable(WidgetTester tester) async {
+      final app = TestApp();
+      await app.signInBefore();
+      app.server.put(
+        LinkState.created(
+          Link(
+            url: url,
+            normalizedUrl: url,
+            title: 'A long read',
+            savedAt: DateTime.utc(2026, 12, 1, 8),
+            source: LinkSource.manual,
+            customAttributes: {
+              'goodlinks': {
+                'source': 'goodlinks',
+                'importedAt': '2026-12-14T00:00:00.000Z',
+                'fields': {'summary': 'A synthetic summary.'},
+                'highlights': [
+                  {
+                    'content': 'A synthetic highlight.',
+                    'note': 'A Synthetic note.',
+                    'createdAt': 1,
+                  },
+                ],
+              },
+            },
+          ),
+        ),
+      );
+      app.articles.texts[url] = 'The article text is SYNTHETIC.';
+      await showApp(tester, app);
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A long read'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('details-reader')));
+      await tester.pumpAndSettle();
+      return app;
+    }
+
+    testWidgets('GH73-AC13 Command-F, a search, and the next and previous '
+        'match', (tester) async {
+      final app = await searchable(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('reader-search'));
+      expect(
+        tester.binding.focusManager.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>(),
+        isNotNull,
+        reason: 'Command-F gives the focus to the search field',
+      );
+      await tester.enterText(field, 'SYNTHETIC');
+      await tester.pumpAndSettle();
+      expect(find.text('1 of 4'), findsOneWidget);
+      expect(app.controller.readerMatches, hasLength(4));
+      expect(find.byKey(const Key('reader-match-current')), findsOneWidget);
+      expect(find.byKey(const Key('reader-match')), findsNWidgets(3));
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('2 of 4'), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('1 of 4'), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('4 of 4'), findsOneWidget, reason: 'it wraps');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('1 of 4'), findsOneWidget);
+    });
+
+    testWidgets('GH73-AC14 a search with no match says so', (tester) async {
+      await searchable(tester);
+      await tester.enterText(find.byKey(const Key('reader-search')), 'nowhere');
+      await tester.pumpAndSettle();
+      expect(find.text('No match'), findsOneWidget);
+      expect(find.byKey(const Key('reader-match')), findsNothing);
+      expect(find.byKey(const Key('reader-match-current')), findsNothing);
+    });
   });
 }

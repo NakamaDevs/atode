@@ -1,4 +1,5 @@
 import 'package:atode_theme/atode_theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
@@ -6,8 +7,9 @@ import '../desktop_controller.dart';
 import '../reader.dart';
 
 /// The reader of one link (GH-73): the facts, the GoodLinks highlights and
-/// notes, and the article text, with the reading settings.
-class ReaderView extends StatelessWidget {
+/// notes, and the article text, with the reading settings, the keys, and
+/// the search in the text.
+class ReaderView extends StatefulWidget {
   const ReaderView({
     super.key,
     required this.controller,
@@ -18,6 +20,47 @@ class ReaderView extends StatelessWidget {
   final ReaderContent content;
 
   @override
+  State<ReaderView> createState() => _ReaderViewState();
+}
+
+class _ReaderViewState extends State<ReaderView> {
+  final _focus = FocusNode(debugLabel: 'reader');
+  final _searchFocus = FocusNode(debugLabel: 'reader search');
+  final _search = TextEditingController();
+
+  /// The mark of the current match, to scroll to it.
+  final _current = GlobalKey(debugLabel: 'current match');
+  (String, int)? _shown;
+
+  DesktopController get controller => widget.controller;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _searchFocus.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _larger() =>
+      controller.setReaderSettings(controller.readerSettings.larger());
+
+  void _smaller() =>
+      controller.setReaderSettings(controller.readerSettings.smaller());
+
+  /// Scrolls to the current match after the frame, when it changed.
+  void _scrollToMatch() {
+    final now = (controller.readerQuery, controller.readerMatch);
+    if (controller.readerMatches.isEmpty || now == _shown) return;
+    _shown = now;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _current.currentContext;
+      if (context == null || !context.mounted) return;
+      Scrollable.ensureVisible(context, alignment: 0.3);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final settings = controller.readerSettings;
     final page = switch (settings.theme) {
@@ -25,107 +68,150 @@ class ReaderView extends StatelessWidget {
       ReaderTheme.light => atodeLightTheme,
       ReaderTheme.dark => atodeDarkTheme,
     };
-    return Column(
-      key: const Key('reader'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _Controls(controller: controller, settings: settings),
-        const ShadSeparator.horizontal(margin: EdgeInsets.zero),
-        Expanded(
-          child: ShadTheme(
-            data: page,
-            child: ColoredBox(
-              key: const Key('reader-page'),
-              color: page.colorScheme.background,
-              child: _Page(content: content, settings: settings, theme: page),
+    _scrollToMatch();
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape):
+            controller.closeReader,
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
+            _searchFocus.requestFocus,
+        const SingleActivator(LogicalKeyboardKey.keyG, meta: true):
+            controller.nextMatch,
+        const SingleActivator(LogicalKeyboardKey.keyG, meta: true, shift: true):
+            controller.previousMatch,
+        const SingleActivator(LogicalKeyboardKey.enter, shift: true):
+            controller.previousMatch,
+        const SingleActivator(LogicalKeyboardKey.equal, meta: true): _larger,
+        const SingleActivator(LogicalKeyboardKey.minus, meta: true): _smaller,
+      },
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        child: Column(
+          key: const Key('reader'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _controls(settings),
+            const ShadSeparator.horizontal(margin: EdgeInsets.zero),
+            Expanded(
+              child: ShadTheme(
+                data: page,
+                child: ColoredBox(
+                  key: const Key('reader-page'),
+                  color: page.colorScheme.background,
+                  child: _Page(
+                    content: widget.content,
+                    settings: settings,
+                    theme: page,
+                    matches: controller.readerMatches,
+                    current: controller.readerMatch,
+                    currentKey: _current,
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
-}
 
-class _Controls extends StatelessWidget {
-  const _Controls({required this.controller, required this.settings});
-
-  final DesktopController controller;
-  final ReaderSettings settings;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    // One row. A narrow window scrolls it to the side.
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        spacing: 12,
-        children: [
-          ShadButton.ghost(
-            key: const Key('reader-back'),
-            onPressed: controller.closeReader,
-            leading: const Icon(LucideIcons.arrowLeft),
-            child: const Text('Back'),
-          ),
-          ShadTabs<ReaderFont>(
-            key: const Key('reader-font'),
-            value: settings.font,
-            onChanged: (font) =>
-                controller.setReaderSettings(settings.copyWith(font: font)),
-            tabs: [
-              for (final font in ReaderFont.values)
-                ShadTab(value: font, child: Text(font.label)),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ShadButton.outline(
-                key: const Key('reader-smaller'),
-                size: ShadButtonSize.sm,
-                enabled: settings.size > ReaderSettings.smallest,
-                onPressed: () =>
-                    controller.setReaderSettings(settings.smaller()),
-                child: const Text('A−'),
+  Widget _controls(ReaderSettings settings) {
+    final matches = controller.readerMatches.length;
+    final query = controller.readerQuery.trim();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      // One row. A narrow window scrolls it to the side.
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          spacing: 12,
+          children: [
+            ShadButton.ghost(
+              key: const Key('reader-back'),
+              onPressed: controller.closeReader,
+              leading: const Icon(LucideIcons.arrowLeft),
+              child: const Text('Back'),
+            ),
+            SizedBox(
+              width: 220,
+              child: ShadInput(
+                key: const Key('reader-search'),
+                controller: _search,
+                focusNode: _searchFocus,
+                onChanged: controller.setReaderQuery,
+                onSubmitted: (_) {
+                  controller.nextMatch();
+                  _searchFocus.requestFocus();
+                },
+                placeholder: const Text('Find in the text'),
+                leading: const Icon(LucideIcons.search, size: 16),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text('${settings.size} pt'),
+            ),
+            if (query.isNotEmpty)
+              Text(
+                matches == 0
+                    ? 'No match'
+                    : '${controller.readerMatch + 1} of $matches',
               ),
-              ShadButton.outline(
-                key: const Key('reader-larger'),
-                size: ShadButtonSize.sm,
-                enabled: settings.size < ReaderSettings.largest,
-                onPressed: () =>
-                    controller.setReaderSettings(settings.larger()),
-                child: const Text('A+'),
-              ),
-            ],
-          ),
-          ShadTabs<ReaderWidth>(
-            key: const Key('reader-width'),
-            value: settings.width,
-            onChanged: (width) =>
-                controller.setReaderSettings(settings.copyWith(width: width)),
-            tabs: [
-              for (final width in ReaderWidth.values)
-                ShadTab(value: width, child: Text(width.label)),
-            ],
-          ),
-          ShadTabs<ReaderTheme>(
-            key: const Key('reader-theme'),
-            value: settings.theme,
-            onChanged: (theme) =>
-                controller.setReaderSettings(settings.copyWith(theme: theme)),
-            tabs: [
-              for (final theme in ReaderTheme.values)
-                ShadTab(value: theme, child: Text(theme.label)),
-            ],
-          ),
-        ],
+            ShadTabs<ReaderFont>(
+              key: const Key('reader-font'),
+              value: settings.font,
+              onChanged: (font) =>
+                  controller.setReaderSettings(settings.copyWith(font: font)),
+              tabs: [
+                for (final font in ReaderFont.values)
+                  ShadTab(value: font, child: Text(font.label)),
+              ],
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ShadButton.outline(
+                  key: const Key('reader-smaller'),
+                  size: ShadButtonSize.sm,
+                  enabled: settings.size > ReaderSettings.smallest,
+                  onPressed: _smaller,
+                  child: const Text('A−'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text('${settings.size} pt'),
+                ),
+                ShadButton.outline(
+                  key: const Key('reader-larger'),
+                  size: ShadButtonSize.sm,
+                  enabled: settings.size < ReaderSettings.largest,
+                  onPressed: _larger,
+                  child: const Text('A+'),
+                ),
+              ],
+            ),
+            ShadTabs<ReaderWidth>(
+              key: const Key('reader-width'),
+              value: settings.width,
+              onChanged: (width) =>
+                  controller.setReaderSettings(settings.copyWith(width: width)),
+              tabs: [
+                for (final width in ReaderWidth.values)
+                  ShadTab(value: width, child: Text(width.label)),
+              ],
+            ),
+            ShadTabs<ReaderTheme>(
+              key: const Key('reader-theme'),
+              value: settings.theme,
+              onChanged: (theme) =>
+                  controller.setReaderSettings(settings.copyWith(theme: theme)),
+              tabs: [
+                for (final theme in ReaderTheme.values)
+                  ShadTab(value: theme, child: Text(theme.label)),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Page extends StatelessWidget {
@@ -133,11 +219,17 @@ class _Page extends StatelessWidget {
     required this.content,
     required this.settings,
     required this.theme,
+    required this.matches,
+    required this.current,
+    required this.currentKey,
   });
 
   final ReaderContent content;
   final ReaderSettings settings;
   final ShadThemeData theme;
+  final List<TextMatch> matches;
+  final int current;
+  final GlobalKey currentKey;
 
   @override
   Widget build(BuildContext context) {
@@ -160,12 +252,18 @@ class _Page extends StatelessWidget {
       fontWeight: FontWeight.w700,
       height: 1.3,
     );
+    // Each searched text, in the order of ReaderContent.segments.
+    var segment = 0;
+    Widget text(String value, TextStyle style, {String prefix = ''}) =>
+        _marked(value, segment++, style, prefix: prefix);
+
     final facts = [
       ?content.author,
       if (content.wordCount case final words?) '$words words',
       if (content.readingMinutes case final minutes?) '$minutes min read',
     ];
     final gap = SizedBox(height: settings.size * 0.9);
+    final space = settings.size * 0.7;
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Align(
@@ -176,27 +274,77 @@ class _Page extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(content.title, style: heading(1.6)),
+              text(content.title, heading(1.6)),
               gap,
               if (facts.isNotEmpty) Text(facts.join(' · '), style: muted),
               Text(content.link.url, style: muted),
               if (content.summary case final summary?) ...[
                 gap,
-                Text(
-                  summary,
-                  style: body.copyWith(fontStyle: FontStyle.italic),
-                ),
+                text(summary, body.copyWith(fontStyle: FontStyle.italic)),
               ],
               if (content.highlights.isNotEmpty) ...[
                 gap,
                 Text('Highlights', style: heading(1.15)),
                 for (final highlight in content.highlights)
-                  _Highlight(highlight: highlight, body: body, muted: muted),
+                  Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(
+                          color: theme.colorScheme.primary,
+                          width: 3,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        text(highlight.content, body),
+                        if (highlight.note case final note?) text(note, muted),
+                      ],
+                    ),
+                  ),
               ],
               gap,
               if (content.hasArticle)
                 for (final block in content.blocks)
-                  _Block(block: block, body: body, heading: heading)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: block.kind == BlockKind.listItem
+                          ? space / 3
+                          : space,
+                    ),
+                    child: switch (block.kind) {
+                      BlockKind.heading1 => text(block.text, heading(1.45)),
+                      BlockKind.heading2 => text(block.text, heading(1.25)),
+                      BlockKind.heading3 => text(block.text, heading(1.1)),
+                      BlockKind.paragraph => text(block.text, body),
+                      BlockKind.listItem => text(
+                        block.text,
+                        body,
+                        prefix: '• ',
+                      ),
+                      BlockKind.quote => Container(
+                        padding: const EdgeInsets.only(left: 12),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            left: BorderSide(
+                              color: theme.colorScheme.border,
+                              width: 3,
+                            ),
+                          ),
+                        ),
+                        child: text(
+                          block.text,
+                          body.copyWith(
+                            fontStyle: FontStyle.italic,
+                            color: theme.colorScheme.mutedForeground,
+                          ),
+                        ),
+                      ),
+                    },
+                  )
               else
                 Text(
                   'The article text is not stored yet. Open the link to '
@@ -209,83 +357,53 @@ class _Page extends StatelessWidget {
       ),
     );
   }
-}
 
-class _Highlight extends StatelessWidget {
-  const _Highlight({
-    required this.highlight,
-    required this.body,
-    required this.muted,
-  });
-
-  final ReaderHighlight highlight;
-  final TextStyle body;
-  final TextStyle muted;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
-      decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(color: theme.colorScheme.primary, width: 3),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(highlight.content, style: body),
-          if (highlight.note case final note?) Text(note, style: muted),
-        ],
-      ),
-    );
-  }
-}
-
-class _Block extends StatelessWidget {
-  const _Block({
-    required this.block,
-    required this.body,
-    required this.heading,
-  });
-
-  final ArticleBlock block;
-  final TextStyle body;
-  final TextStyle Function(double scale) heading;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
-    final space = (body.fontSize ?? 18) * 0.7;
-    final child = switch (block.kind) {
-      BlockKind.heading1 => Text(block.text, style: heading(1.45)),
-      BlockKind.heading2 => Text(block.text, style: heading(1.25)),
-      BlockKind.heading3 => Text(block.text, style: heading(1.1)),
-      BlockKind.paragraph => Text(block.text, style: body),
-      BlockKind.listItem => Text('• ${block.text}', style: body),
-      BlockKind.quote => Container(
-        padding: const EdgeInsets.only(left: 12),
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: theme.colorScheme.border, width: 3),
+  /// [value] with each match of the search marked (GH73-AC13).
+  Widget _marked(
+    String value,
+    int segment,
+    TextStyle style, {
+    String prefix = '',
+  }) {
+    final hits = [
+      for (var i = 0; i < matches.length; i++)
+        if (matches[i].segment == segment) (i, matches[i]),
+    ];
+    if (hits.isEmpty) return Text('$prefix$value', style: style);
+    final spans = <InlineSpan>[if (prefix.isNotEmpty) TextSpan(text: prefix)];
+    var at = 0;
+    for (final (index, match) in hits) {
+      if (match.start > at) {
+        spans.add(TextSpan(text: value.substring(at, match.start)));
+      }
+      final isCurrent = index == current;
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: DecoratedBox(
+            key: Key(isCurrent ? 'reader-match-current' : 'reader-match'),
+            decoration: BoxDecoration(
+              color: isCurrent
+                  ? const Color(0xFFFFB020)
+                  : const Color(0x66FFD060),
+              borderRadius: BorderRadius.circular(2),
+            ),
+            child: KeyedSubtree(
+              key: isCurrent ? currentKey : null,
+              child: Text(
+                value.substring(match.start, match.end),
+                style: isCurrent
+                    ? style.copyWith(color: const Color(0xFF000000))
+                    : style,
+              ),
+            ),
           ),
         ),
-        child: Text(
-          block.text,
-          style: body.copyWith(
-            fontStyle: FontStyle.italic,
-            color: theme.colorScheme.mutedForeground,
-          ),
-        ),
-      ),
-    };
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: block.kind == BlockKind.listItem ? space / 3 : space,
-      ),
-      child: child,
-    );
+      );
+      at = match.end;
+    }
+    if (at < value.length) spans.add(TextSpan(text: value.substring(at)));
+    return Text.rich(TextSpan(children: spans), style: style);
   }
 }

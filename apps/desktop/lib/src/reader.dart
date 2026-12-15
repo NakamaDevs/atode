@@ -15,6 +15,28 @@ int _minutesOf(int words) => max(1, (words / wordsPerMinute).ceil());
 int countWords(String text) =>
     text.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).length;
 
+/// One match of a search in the reader: the segment and its range.
+final class TextMatch {
+  const TextMatch(this.segment, this.start, this.end);
+
+  final int segment;
+  final int start;
+  final int end;
+}
+
+/// Each match of [query] in [segments], with any case, in order
+/// (GH73-AC13). A blank query finds nothing.
+List<TextMatch> findMatches(List<String> segments, String query) {
+  final words = query.trim();
+  if (words.isEmpty) return const [];
+  final pattern = RegExp(RegExp.escape(words), caseSensitive: false);
+  return [
+    for (var i = 0; i < segments.length; i++)
+      for (final match in pattern.allMatches(segments[i]))
+        TextMatch(i, match.start, match.end),
+  ];
+}
+
 /// One GoodLinks highlight, with its note.
 final class ReaderHighlight {
   const ReaderHighlight(this.content, {this.note, this.createdAt});
@@ -140,6 +162,15 @@ final class ReaderContent {
   final bool hasArticle;
 
   String get title => link.title.isEmpty ? link.url : link.title;
+
+  /// The texts that the search reads, in the order of the reader: the
+  /// title, the summary, each highlight and its note, and each block.
+  List<String> get segments => [
+    title,
+    ?summary,
+    for (final highlight in highlights) ...[highlight.content, ?highlight.note],
+    for (final block in blocks) block.text,
+  ];
 
   int? get readingMinutes {
     final words = wordCount;

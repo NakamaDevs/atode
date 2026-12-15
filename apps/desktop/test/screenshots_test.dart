@@ -202,46 +202,44 @@ void main() {
     },
   );
 
-  screen(
-    'desktop-reader',
-    arrange: (app) async {
-      await signedInWithLinks(app);
-      const url = 'https://atode.example/a-long-read';
-      app.server.put(
-        LinkState.created(
-          Link(
-            url: url,
-            normalizedUrl: url,
-            title: 'A long read about offline sync',
-            savedAt: DateTime.utc(2026, 12, 14, 9),
-            source: LinkSource.manual,
-            customAttributes: {
-              'goodlinks': {
-                'source': 'goodlinks',
-                'importedAt': '2026-12-14T00:00:00.000Z',
-                'fields': {
-                  'summary':
-                      'Why a local copy first, and a sync later, keeps a '
-                      'reading list fast on every device.',
-                  'author': 'Synthetic Author',
-                  'wordCount': 1150,
-                },
-                'highlights': [
-                  {
-                    'id': 'h1',
-                    'content':
-                        'A change goes to the local copy first, so it works '
-                        'with no network.',
-                    'note': 'The rule of the desktop app.',
-                    'createdAt': 1765000100,
-                  },
-                ],
+  Future<void> longRead(TestApp app) async {
+    await signedInWithLinks(app);
+    const url = 'https://atode.example/a-long-read';
+    app.server.put(
+      LinkState.created(
+        Link(
+          url: url,
+          normalizedUrl: url,
+          title: 'A long read about offline sync',
+          savedAt: DateTime.utc(2026, 12, 14, 9),
+          source: LinkSource.manual,
+          customAttributes: {
+            'goodlinks': {
+              'source': 'goodlinks',
+              'importedAt': '2026-12-14T00:00:00.000Z',
+              'fields': {
+                'summary':
+                    'Why a local copy first, and a sync later, keeps a '
+                    'reading list fast on every device.',
+                'author': 'Synthetic Author',
+                'wordCount': 1150,
               },
+              'highlights': [
+                {
+                  'id': 'h1',
+                  'content':
+                      'A change goes to the local copy first, so it works '
+                      'with no network.',
+                  'note': 'The rule of the desktop app.',
+                  'createdAt': 1765000100,
+                },
+              ],
             },
-          ),
+          },
         ),
-      );
-      app.articles.texts[url] = '''
+      ),
+    );
+    app.articles.texts[url] = '''
 # The local copy comes first
 
 Each change goes to the local copy of the device first. The sync sends it
@@ -255,13 +253,30 @@ later, when the network is there.
 - The tags and the favorite mark
 - The GoodLinks data of an import
 ''';
-    },
+  }
+
+  Future<void> openLongRead(WidgetTester tester, TestApp app) async {
+    await app.controller.syncNow();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A long read about offline sync'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('details-reader')));
+  }
+
+  screen('desktop-reader', arrange: longRead, act: openLongRead);
+
+  screen(
+    'desktop-reader-search',
+    arrange: longRead,
     act: (tester, app) async {
-      await app.controller.syncNow();
+      await openLongRead(tester, app);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('A long read about offline sync'));
+      await tester.enterText(
+        find.byKey(const Key('reader-search')),
+        'local copy',
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('details-reader')));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
     },
   );
 

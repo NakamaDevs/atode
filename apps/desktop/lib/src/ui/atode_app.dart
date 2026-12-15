@@ -337,9 +337,14 @@ class LinksScreen extends StatefulWidget {
 class _LinksScreenState extends State<LinksScreen> {
   late final _search = TextEditingController(text: widget.controller.query);
 
+  /// The focus of the list, for its keys (GH73-AC10). The search field is
+  /// not in it, so a key there types in the field (GH73-AC11).
+  final _listFocus = FocusNode(debugLabel: 'link list');
+
   @override
   void dispose() {
     _search.dispose();
+    _listFocus.dispose();
     super.dispose();
   }
 
@@ -465,7 +470,24 @@ class _LinksScreenState extends State<LinksScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(flex: 3, child: _list(context)),
+                Expanded(
+                  flex: 3,
+                  child: CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(LogicalKeyboardKey.arrowDown):
+                          controller.selectNext,
+                      const SingleActivator(LogicalKeyboardKey.keyJ):
+                          controller.selectNext,
+                      const SingleActivator(LogicalKeyboardKey.arrowUp):
+                          controller.selectPrevious,
+                      const SingleActivator(LogicalKeyboardKey.keyK):
+                          controller.selectPrevious,
+                      const SingleActivator(LogicalKeyboardKey.enter):
+                          controller.openReader,
+                    },
+                    child: Focus(focusNode: _listFocus, child: _list(context)),
+                  ),
+                ),
                 if (selected != null) ...[
                   const ShadSeparator.vertical(margin: EdgeInsets.zero),
                   Expanded(
@@ -515,6 +537,7 @@ class _LinksScreenState extends State<LinksScreen> {
           selected: link.normalizedUrl == controller.selected,
           controller: controller,
           onDelete: () => _askDelete([link.normalizedUrl]),
+          onSelected: _listFocus.requestFocus,
         );
       },
     );
@@ -566,12 +589,17 @@ class LinkTile extends StatefulWidget {
     required this.selected,
     required this.controller,
     this.onDelete,
+    this.onSelected,
   });
 
   final Link link;
   final bool synced;
   final bool selected;
   final DesktopController controller;
+
+  /// Called after a click selects the link, so the list takes the focus
+  /// for its keys (GH73-AC10).
+  final VoidCallback? onSelected;
 
   /// Asks to delete the link. An archived link only shows it (GH69-AC9).
   final VoidCallback? onDelete;
@@ -605,7 +633,10 @@ class _LinkTileState extends State<LinkTile> {
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: _select,
+        onTap: () {
+          _select();
+          widget.onSelected?.call();
+        },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           child: DecoratedBox(

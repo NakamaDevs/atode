@@ -148,6 +148,48 @@ final class DesktopController extends ChangeNotifier {
   /// Closes the reader. The link stays selected.
   void closeReader() {
     reader = null;
+    readerQuery = '';
+    readerMatches = const [];
+    readerMatch = 0;
+    notifyListeners();
+  }
+
+  /// The search in the text of the reader (GH73-AC13).
+  String readerQuery = '';
+  List<TextMatch> readerMatches = const [];
+
+  /// The index of the current match in [readerMatches].
+  int readerMatch = 0;
+
+  void setReaderQuery(String query) {
+    readerQuery = query;
+    readerMatches = findMatches(reader?.segments ?? const [], query);
+    readerMatch = 0;
+    notifyListeners();
+  }
+
+  void nextMatch() => _moveMatch(1);
+
+  void previousMatch() => _moveMatch(-1);
+
+  void _moveMatch(int step) {
+    final count = readerMatches.length;
+    if (count == 0) return;
+    readerMatch = (readerMatch + step) % count;
+    notifyListeners();
+  }
+
+  /// Selects the next link of the list, or the first (GH73-AC10).
+  void selectNext() => _moveSelection(1);
+
+  /// Selects the previous link of the list, or the first.
+  void selectPrevious() => _moveSelection(-1);
+
+  void _moveSelection(int step) {
+    if (links.isEmpty) return;
+    final at = links.indexWhere((link) => link.normalizedUrl == selected);
+    final next = at < 0 ? 0 : (at + step).clamp(0, links.length - 1);
+    selected = links[next].normalizedUrl;
     notifyListeners();
   }
 

@@ -8,6 +8,13 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The list and the reader work from the keyboard (#73). In the list, Down
+  or `j` and Up or `k` move the selection, and Return opens the reader. In
+  the reader, Escape closes it, Command-= and Command-- change the size,
+  and Command-F finds words in the title, the summary, the highlights, the
+  notes, and the article text. Return and Command-G go to the next match,
+  and Shift-Return and Command-Shift-G to the previous one.
+
 ## [0.6.0] - 2026-12-15
 
 - The app builds with `atode_mcp` 0.4.0 (#69). The desktop app does not

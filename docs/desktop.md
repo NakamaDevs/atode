@@ -153,6 +153,22 @@ app, Light, Dark). The app keeps them in the profile. "Back" closes the
 reader, and the link stays selected. The spec is
 [gh-73-desktop-reader.md](specs/gh-73-desktop-reader.md).
 
+| Where | Key | Action |
+|---|---|---|
+| List | Down, `j` | Select the next link |
+| List | Up, `k` | Select the previous link |
+| List | Return | Open the reader |
+| Reader | Escape | Close the reader |
+| Reader | Command-F | Find in the text |
+| Reader | Return, Command-G | The next match |
+| Reader | Shift-Return, Command-Shift-G | The previous match |
+| Reader | Command-= and Command-- | A larger or smaller text |
+
+The list keys act after a click on a link. A key in the search field of
+the list types in the field. The search of the reader reads the title,
+the summary, the highlights, the notes, and the article text, with any
+case. It shows "N of M", or "No match".
+
 ## Restore from a backup (macOS)
 
 "Restore…" in the backup section opens the restore view (#72). It lists

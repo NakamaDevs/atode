@@ -221,4 +221,48 @@ Text right after.
       expect(settings.copyWith(size: 14).smaller().size, 14);
     });
   });
+
+  group('GH73-AC13 GH73-AC14: matches in the text', () {
+    test('each match, with any case, in the order of the text', () {
+      final matches = findMatches([
+        'A long read',
+        'Synthetic summary, synthetic again',
+        'no hit',
+        'SYNTHETIC',
+      ], 'synthetic');
+      expect(
+        [for (final m in matches) (m.segment, m.start, m.end)],
+        [(1, 0, 9), (1, 19, 28), (3, 0, 9)],
+      );
+    });
+
+    test('an empty query, or a query with no hit, finds nothing', () {
+      expect(findMatches(['text'], ''), isEmpty);
+      expect(findMatches(['text'], '   '), isEmpty);
+      expect(findMatches(['text'], 'none'), isEmpty);
+      expect(findMatches(['a.b'], '.'), hasLength(1));
+    });
+
+    test('the segments come in the order of the reader', () {
+      final content = ReaderContent.fromLink(
+        link(
+          attributes: goodLinks(
+            fields: {'summary': 'S'},
+            highlights: [
+              {'content': 'H', 'note': 'N', 'createdAt': 1},
+            ],
+          ),
+        ),
+        article: '# T\n\nP',
+      );
+      expect(content.segments, [
+        'Synthetic reader link',
+        'S',
+        'H',
+        'N',
+        'T',
+        'P',
+      ]);
+    });
+  });
 }
