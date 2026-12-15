@@ -28,10 +28,30 @@ Map<String, String> desktopEnvironment(Map<String, String> environment) => {
     if (entry.key != EnvironmentVault.variable) entry.key: entry.value,
 };
 
-/// Opens [url] in the browser of the person.
-Future<void> openInBrowser(String url) async {
-  final opener = Platform.isMacOS ? 'open' : 'xdg-open';
-  await Process.run(opener, [url]);
+/// Runs [executable] with [arguments], as [Process.run] does.
+typedef CommandRunner = Future<void> Function(
+  String executable,
+  List<String> arguments,
+);
+
+Future<void> _runCommand(String executable, List<String> arguments) =>
+    Process.run(executable, arguments);
+
+/// Opens [url] in the browser of the person (GH30-AC20). Only an absolute
+/// http or https URL with a host goes to the opener of the system: it
+/// reads a text that starts with "-" as an option, and opens a file path
+/// or another scheme with its own handler.
+Future<void> openInBrowser(
+  String url, {
+  CommandRunner run = _runCommand,
+}) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null ||
+      !(uri.isScheme('http') || uri.isScheme('https')) ||
+      uri.host.isEmpty) {
+    return;
+  }
+  await run(Platform.isMacOS ? 'open' : 'xdg-open', [url]);
 }
 
 /// Shows the folder picker of macOS, and gives the POSIX path of the

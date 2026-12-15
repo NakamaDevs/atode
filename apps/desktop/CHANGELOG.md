@@ -34,6 +34,8 @@ lines under the new version. See `docs/releasing.md`.
   GoodLinks" and stay as they are. Your highlights go into the `atode`
   namespace and sync with the note. The app has no source of article
   text yet, so this works when a source gives the text.
+- "Open link" opens only an absolute `http` or `https` URL (#30). Other
+  URLs, such as a file path or a text that starts with `-`, open nothing.
 
 ## [0.8.0] - 2026-12-15
 
