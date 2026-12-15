@@ -65,8 +65,10 @@ later features follow it:
 2. **The data leaves the main host only over Tailscale.** The main
    Postgres publishes port 5432 only on the address in
    `ATODE_REPLICATION_BIND`, the Tailscale address of the main host. The
-   default stays `127.0.0.1`, so nothing changes until the owner sets it.
-   WireGuard encrypts the link. The `pg_hba.conf` line allows only the
+   port is in a second compose file, `deploy/compose.replication.yaml`.
+   `install-exe.sh` adds it with `COMPOSE_FILE` only when the owner
+   writes `shared/replication.env`, so the main deploy does not change
+   until then. WireGuard encrypts the link. The `pg_hba.conf` line allows only the
    replication role, only from the one Tailscale address of the mirror,
    with `scram-sha-256`.
 3. **A slot with a size limit.** The slot `atode_mirror` keeps the WAL
@@ -109,7 +111,12 @@ later features follow it:
    `ghcr.io/nakamadevs/atode-server:<version>` and names its digest in the
    release notes. The compose files name the image by digest. Making the
    GHCR package public is an owner step.
-10. **Configuration from the environment only.** The mirror compose file
+10. **The scripts run in the Postgres containers.** `main-setup.sh`,
+    `promote.sh`, and `status.sh` run with
+    `docker compose exec -T <service> sh -s < <script>`. They use only
+    `psql`, `pg_isready`, and `sh` of the Postgres image, so they work on
+    any host that runs the compose files, Dokploy included.
+11. **Configuration from the environment only.** The mirror compose file
     reads every value from environment variables, so Dokploy can deploy
     it as is. `deploy/mirror/mirror.env.example` lists the names with no
     values. No secret goes in the image or the repository.
@@ -118,6 +125,7 @@ later features follow it:
 
 | File | Use |
 |---|---|
+| `deploy/compose.replication.yaml` | The main Postgres port on the Tailscale address |
 | `deploy/mirror/compose.yaml` | The mirror: Postgres standby and the server in mirror mode |
 | `deploy/mirror/standby-entrypoint.sh` | Starts the standby; makes it with `pg_basebackup` when the volume is empty |
 | `deploy/mirror/main-setup.sh` | Runs on the main host: the replication role, the slot, the size limit, one `pg_hba.conf` line |
@@ -189,11 +197,13 @@ Scenario: GH86-AC6 The main setup refuses a wide address
 ```
 
 ```gherkin
-Scenario: GH86-AC7 The main Postgres publishes no port by default
-  Given deploy/compose.yaml with no ATODE_REPLICATION_BIND
-  When docker compose config runs
-  Then Postgres publishes 5432 only on 127.0.0.1
-  And with ATODE_REPLICATION_BIND=100.64.0.1 it publishes only on 100.64.0.1
+Scenario: GH86-AC7 The main Postgres publishes its port only when the owner asks
+  Given a main host with no shared/replication.env
+  When install-exe.sh installs a release
+  Then the release .env has no COMPOSE_FILE, and Postgres publishes no port
+  And with ATODE_REPLICATION_BIND=100.64.0.1 in shared/replication.env, the release .env adds compose.replication.yaml
+  And Postgres publishes 5432 only on 100.64.0.1
+  And a value that is not one IP address stops the install
 ```
 
 ### Mirror host
@@ -231,8 +241,8 @@ Scenario: GH86-AC11 Promote waits for the received changes, then promotes
   Given a mirror whose main Postgres does not answer for 3 checks over 15 seconds
   When promote.sh runs
   Then it waits until the received WAL is replayed, for at most 60 seconds
-  And it runs pg_promote and waits until /mirror/status says role "main"
-  And it prints the time of the last replayed commit and the DNS step
+  And it runs pg_promote and waits until the database is out of recovery
+  And it prints the time of the last replayed commit, the status URL to check, and the DNS step
 ```
 
 ### Public image
