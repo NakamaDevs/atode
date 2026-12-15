@@ -99,6 +99,21 @@ screenshot first.
    `Unreleased` lines under the version. `release:check` needs the new tag:
    when it is missing, the check says to run `git fetch --tags`.
 
+## The check after each push
+
+Each push to `main` starts `.github/workflows/main-verify.yml` (GH-92). It
+runs the full `mise run verify` on a GitHub-hosted runner. Nobody waits for
+it: the local verify in the push lock stays the gate of the push.
+
+When the run fails, it opens an issue with the title `main verify failed`
+and the label `main-verify`, assigned to the owner. A second failure adds a
+comment to the same issue. The next run that passes closes it. The issue is
+not in the project, because the workflow token cannot add a project item.
+
+When you see an open `main verify failed` issue, fix `main` first. To test
+the alert path, start the workflow by hand with `alert_test` set to true:
+the verify job fails at once, and no verify runs.
+
 ## What the workflow does
 
 1. **Prepare** (read only): the dispatch must be on `main`. It checks the

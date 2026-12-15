@@ -1,0 +1,92 @@
+name: Main verify
+
+# GH-92: a full `mise run verify` on each push to main, as a safety net
+# behind the local verify in the push lock. Nobody waits for it. When it
+# fails, the alert job opens or updates one issue with the label
+# main-verify; when it passes again, the alert job closes that issue.
+# Atode is public and uses GitHub-hosted runners (owner decision,
+# 2026-12-07). Pushes of the release workflow use the workflow token, so
+# they start no run here.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      alert_test:
+        description: "Fail at once, with no verify, to test the alert (GH92-AC9)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  MISE_LOCKED: "1"
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+
+# Each push gets a run, or a newer push replaces its waiting run. The newer
+# tree contains the older commits. A run in progress is never cancelled.
+concurrency:
+  group: main-verify
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify main
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Fail on purpose for an alert test
+        if: inputs.alert_test
+        run: |
+          echo "::error::This is an alert test of main-verify.yml (GH92-AC9). No verify ran."
+          exit 1
+      # The same setup as the verify job of release.yml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: actionlint gitleaks python shellcheck http:dart
+      # dart test -p chrome needs a Chrome binary. ubuntu-latest ships one.
+      - name: Use the runner's Google Chrome for browser tests
+        run: |
+          chrome="$(command -v google-chrome || command -v google-chrome-stable || true)"
+          if [ -z "$chrome" ]; then
+            echo "::error::Google Chrome is not on this runner; dart test -p chrome cannot run."
+            exit 1
+          fi
+          "$chrome" --version
+          echo "CHROME_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
+      - run: mise run verify
+
+  alert:
+    name: Open, update, or close the alert
+    needs: verify
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The only job that writes, and only issues. The default token cannot add
+    # a project item, so the alert issue is not in the project (GH92-AC8).
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.verify.result }}
+          COMMIT: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ALERT_ASSIGNEE: hectorddmx
+          ALERT_TEST: ${{ inputs.alert_test }}
+        run: python3 scripts/main_verify_alert.py
