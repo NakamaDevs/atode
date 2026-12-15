@@ -567,11 +567,14 @@ its log has "Failed to apply database migrations" at each start. That line
 is expected then. An account that has only a passkey cannot sign in to the
 web app on the older release, and its device sessions keep working.
 
-The same applies below `server-v0.13.0` (GH-22). Its migration adds one
-optional column to `auth_challenge`. An older release logs "Failed to apply
-database migrations" at each start, and works as before. The iOS app cannot
-sign in with a passkey on it, and an iOS device session that it made keeps
-working.
+Below `server-v0.13.0` (GH-22 and GH-41), `mise run rollback` alone does not
+work. Its migrations add `auth_challenge.clientId` and
+`link.customAttributes`. An older release does not know them, and its
+server does not start: "DB has migration version ... registered but it is
+not found in the project files". To go back to `0.12.0-ca27c2df9d5e`, stop
+the server, restore `before-0.13.0-ddb3d5ce1f2f.dump` as shown in the restore
+steps above, and then run `mise run rollback -- 0.12.0-ca27c2df9d5e`. Links
+saved after that dump are then no longer on the server.
 
 ## Rate limits and bot blocks
 
