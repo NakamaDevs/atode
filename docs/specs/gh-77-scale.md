@@ -640,6 +640,144 @@ Proof: `packages/atode_server/test/integration/link_recent_test.dart`
 `e2e/scenarios/gh77_extension_on_demand_test.dart` (GH77-AC45, with
 AC35 to AC38 and AC42 in a real Chrome).
 
+## Part 5: the CLI, the local MCP server, and the desktop app
+
+These three clients share the code of `packages/atode_cli` and one
+profile folder format. Before this part they kept every link in one
+file, `atode.links.v1.json`. With 150,000 links one save took 3.1 s, and
+the process used about 1.2 GiB, because each save read and wrote the full
+file. The owner uses the desktop app, so the #41 import waits for this
+part.
+
+### Decisions
+
+37. **The profile folder uses the bucket files of Part 3.** `atode_cli`
+    opens its folder with `BucketFileStorageArea` and keeps the links in
+    the `KeyedLinkStore` of `atode_local`. The settings and the sync
+    queue stay plain files with the same names, so a sign-in stays.
+38. **The files stay private.** The folder has mode `0700`. Each bucket
+    file and each plain file has mode `0600`, set while the file is
+    empty (GH34-AC9, GH77-AC26).
+39. **The first use after the update moves the old file.** The store
+    moves each entry of `atode.links.v1.json` to its own key, 500 at a
+    time, and then removes the file. An entry that is not readable moves
+    as it is. The unsent queue is not part of that file and does not
+    change. A move that stops starts again at the next use.
+40. **The move never replaces a link that has its own key.** An older
+    program can run on a profile after the move: an older `atode`, or an
+    older desktop app. It sees no links, and a save in it makes the old
+    file again. The next newer program moves those entries, but an entry
+    whose link already has a key stays out, because the keyed link is the
+    newer one. The same rule makes a second move after a stop safe. This
+    changes `KeyedLinkStore` for every client that uses it.
+41. **Update the three programs together.** An older program on a moved
+    profile shows an empty list until its next full pull. It loses no
+    data, but it is not a supported state. The release notes say so.
+42. **A sync reads only the links that it changes.** The sync loop of the
+    CLI read every link three times in each run. It now reads the keys
+    of its queue and of each answer. It applies each pulled page when it
+    comes and saves its place, as the phone does, so a first sync of
+    150,000 links does not hold them all in memory, and a stopped sync
+    continues.
+43. **A list, a search, and a ref still read every bucket** (decision
+    18). `atode read <ref>` finds the link by a part of a hash, so it
+    reads the library too. A URL in place of a ref reads one bucket.
+44. **A backup reads the keyed links.** `atode backup` and the backup of
+    the desktop app write the same records as before, from the buckets.
+
+### Acceptance criteria
+
+```gherkin
+Scenario: GH77-AC46 A save in a profile writes one bucket file
+  Given a profile folder with 2,000 links
+  When one link is saved through the service
+  Then one bucket file and the sync queue change
+  And no other bucket file changes
+  And the folder has no file atode.links.v1.json
+```
+
+```gherkin
+Scenario: GH77-AC47 The first use moves the old file and loses nothing
+  Given a profile folder of an older version with links in atode.links.v1.json
+  And one link has custom attributes, and one entry is not readable
+  And the sync queue has an unsent save, an unsent change, and an unsent delete
+  When a command of the new version uses the profile
+  Then each link is read again with every field
+  And the entry that is not readable is stored as it was
+  And the sync queue is the same
+  And the file atode.links.v1.json is gone
+```
+
+```gherkin
+Scenario: GH77-AC48 A move that stopped starts again
+  Given a profile folder where some entries of the old file already have their own key
+  When a command of the new version uses the profile
+  Then each link of the old file is stored one time
+  And the file atode.links.v1.json is gone
+```
+
+```gherkin
+Scenario: GH77-AC49 The move never replaces a link that has its own key
+  Given a store with a link under its own key
+  And an old single value with another state of that link and with a second link
+  When the store is used
+  Then the first link is the one under its own key
+  And the second link is stored
+```
+
+```gherkin
+Scenario: GH77-AC50 The files of a profile are private
+  Given a new profile folder
+  When a link is saved
+  Then the folder has mode 0700
+  And each file in it has mode 0600
+```
+
+```gherkin
+Scenario: GH77-AC51 A sync reads only the links that it changes
+  Given a profile with 2,000 links and one unsent change
+  When a sync runs and the server sends one changed link
+  Then the store reads the two links by key
+  And it does not read every link
+```
+
+```gherkin
+Scenario: GH77-AC52 A sync applies each page and saves its place
+  Given a server that sends three pages of changes and fails on the fourth call
+  When a sync runs
+  Then the links of the three pages are stored
+  And the next sync starts at the cursor of the third page
+```
+
+```gherkin
+Scenario: GH77-AC53 Two programs share one profile folder
+  Given two services on one profile folder, as the CLI and the desktop app
+  When the first saves a link
+  Then the second finds it
+  And a save in the second is read by the first
+```
+
+```gherkin
+Scenario: GH77-AC54 A backup has every link of the keyed store
+  Given a profile with links in bucket files, one with custom attributes
+  When a backup is written by the CLI and by the desktop app
+  Then the backup has one record for each link, with every field
+```
+
+```gherkin
+Scenario: GH77-AC55 A profile with 150,000 links stays fast
+  Given a profile folder with 150,000 links with GoodLinks attributes
+  When one link is saved, and one link is marked read by its URL
+  Then each step takes less than 0.5 s
+  And the process uses less memory than the old store did
+```
+
+GH77-AC55 is a measurement, not a part of `mise run verify`:
+`dart run tool/profile_scale.dart` in `packages/atode_cli`. Its numbers
+are in `docs/research/2026-12-15-load-150k-links.md`. The other criteria
+have tests in `packages/atode_cli/test`, `packages/atode_local/test`, and
+`apps/desktop/test`.
+
 ## Limits of the load test
 
 - The data is synthetic. Each link has about 1 KiB of `customAttributes`.
