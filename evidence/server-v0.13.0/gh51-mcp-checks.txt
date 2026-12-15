@@ -1,0 +1,63 @@
+# MCP checks on production, 2026-12-15T01:26:45Z, with no account and no token
+
+## GET /.well-known/oauth-authorization-server
+{
+    "issuer": "https://atode.nakamadevs.com",
+    "authorization_endpoint": "https://atode.nakamadevs.com/oauth/authorize",
+    "token_endpoint": "https://atode.nakamadevs.com/oauth/token",
+    "revocation_endpoint": "https://atode.nakamadevs.com/oauth/revoke",
+    "response_types_supported": [
+        "code"
+    ],
+    "grant_types_supported": [
+        "authorization_code",
+        "refresh_token"
+    ],
+    "code_challenge_methods_supported": [
+        "S256"
+    ],
+    "token_endpoint_auth_methods_supported": [
+        "none"
+    ],
+    "authorization_response_iss_parameter_supported": true,
+    "registration_endpoint": "https://atode.nakamadevs.com/oauth/register",
+    "client_id_metadata_document_supported": true,
+    "scopes_supported": [
+        "links"
+    ]
+}
+
+## GET /.well-known/oauth-protected-resource/mcp
+{
+    "resource": "https://atode.nakamadevs.com/mcp",
+    "authorization_servers": [
+        "https://atode.nakamadevs.com"
+    ],
+    "scopes_supported": [
+        "links"
+    ],
+    "bearer_methods_supported": [
+        "header"
+    ],
+    "resource_name": "Atode"
+}
+
+## GET /mcp
+HTTP/2 405 
+allow: POST
+
+## POST /mcp with Origin https://evil.example
+403
+
+## GET /oauth/authorize as Claude Code (its Client ID Metadata Document), page load
+200
+ client: Claude Code
+ source: claude.ai
+ target: localhost port 53124
+ says the name is not checked: True
+
+## The same request with a redirect URI that the document does not have
+400 redirect=
+
+## oauth_client rows after the page load
+cimd|Claude Code|https://claude.ai/oauth/claude-code-client-metadata|["http://localhost/callback","http://127.0.0.1/callback"]

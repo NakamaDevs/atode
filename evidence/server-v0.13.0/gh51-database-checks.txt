@@ -1,0 +1,66 @@
+# Before the #51 deploy
+/home/exedev/atode/releases/0.13.0-ddb3d5ce1f2f
+migration atode 20261214221021772-ios-passkey-client
+migration serverpod 20261016112037532
+live 20
+tombstones 10
+accounts 1
+clients 4
+device sessions 3
+links with customAttributes 0
+customAttributes jsonb
+gin CREATE INDEX link_custom_attributes_idx ON public.link USING gin ("customAttributes" jsonb_path_ops)
+backup_report missing
+oauth_client missing
+client.oauthClientId missing
+
+# Right after the #51 deploy, before smoke
+/home/exedev/atode/releases/0.13.0-0f9d94145520
+migration atode 20261215003620486-mcp-clients
+migration serverpod 20261016112037532
+live 20
+tombstones 10
+accounts 1
+clients 4
+device sessions 3
+links with customAttributes 0
+customAttributes jsonb
+gin CREATE INDEX link_custom_attributes_idx ON public.link USING gin ("customAttributes" jsonb_path_ops)
+backup_report backup_report
+oauth_client oauth_client
+client.oauthClientId text
+
+# The dump that the install made before the migration
+/home/exedev/atode/shared/backups/before-0.13.0-0f9d94145520.dump 96954 bytes
+pg_restore --list reads the dump: TABLE DATA entries 28
+entries that name oauth_client or backup_report 0
+
+# Server log after the start (docker compose logs, lines about migrations, MCP, warnings, and errors)
+Remote MCP: on.
+applyMigrations: true
+applyRepairMigration: false
+Applied database migrations:
+WARNING: The database does not match the target database:
+ - Table "link" is not like the target database:
+ - Missing Column "customAttributes".
+ - Missing Index "link_custom_attributes_idx".
+Hint: Did you forget to run `serverpod generate`, apply the migrations (--apply-migrations), or run a repair migration (--apply-repair-migration)?
+WARNING: Database does not match target state.
+
+# The query
+\pset tuples_only on
+\pset format unaligned
+BEGIN TRANSACTION READ ONLY;
+SELECT 'migration ' || module || ' ' || version FROM serverpod_migrations ORDER BY module;
+SELECT 'live ' || count(*) FROM link WHERE "deletedAt" IS NULL;
+SELECT 'tombstones ' || count(*) FROM link WHERE "deletedAt" IS NOT NULL;
+SELECT 'accounts ' || count(*) FROM account;
+SELECT 'clients ' || count(*) FROM client;
+SELECT 'device sessions ' || count(*) FROM device_session;
+SELECT 'links with customAttributes ' || count(*) FROM link WHERE "customAttributes" <> '{}'::jsonb;
+SELECT 'customAttributes ' || coalesce((SELECT data_type FROM information_schema.columns WHERE table_name='link' AND column_name='customAttributes'),'missing');
+SELECT 'gin ' || coalesce((SELECT indexdef FROM pg_indexes WHERE indexname='link_custom_attributes_idx'),'missing');
+SELECT 'backup_report ' || coalesce(to_regclass('public.backup_report')::text,'missing');
+SELECT 'oauth_client ' || coalesce(to_regclass('public.oauth_client')::text,'missing');
+SELECT 'client.oauthClientId ' || coalesce((SELECT data_type FROM information_schema.columns WHERE table_name='client' AND column_name='oauthClientId'),'missing');
+COMMIT;
