@@ -54,6 +54,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  atode_local_io:
+    dependency: "direct main"
+    description:
+      path: "../../packages/atode_local_io"
+      relative: true
+    source: path
+    version: "0.0.0"
   atode_sync:
     dependency: "direct main"
     description:
