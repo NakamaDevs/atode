@@ -102,6 +102,8 @@ with no code change.
 2. Desktop app: the query, the filter panel, the pages, the local copy,
    the kept query. Widget and controller tests.
 3. The measurement with 150,000 links.
+4. `e2e:deployed` checks `link.find` on the deployed server (AC22 to
+   AC24).
 
 ## Acceptance criteria
 
@@ -266,6 +268,35 @@ Scenario: GH97-AC20 The time of a search with 150,000 links
   And the plan of the text search uses link_search_idx
 ```
 
+The deployed server has the links of the owner, so its check uses only the
+synthetic test account of `e2e:deployed` (`atode-e2e-deployed`). The
+scale times stay from AC20.
+
+```gherkin
+Scenario: GH97-AC22 The deployed check seeds synthetic links in the test account only
+  Given the deployed E2E run made its test account
+  When the find check seeds its links
+  Then each row of the seed SQL names the test account and its client
+  And each link URL is on find-check.example
+```
+
+```gherkin
+Scenario: GH97-AC23 The deployed check runs each search and filter
+  Given the seeded links on the deployed server
+  When the find check calls link.find through AtodeService.findLinks
+  Then each text search and each filter gives its expected count
+  And a page of one link at a time gives the same links
+  And the output has counts and times only
+```
+
+```gherkin
+Scenario: GH97-AC24 A failed find check fails the deployed run
+  Given the deployed E2E run passed
+  When the find check fails
+  Then e2e:deployed fails
+  And the cleanup still deletes the test account and its links
+```
+
 ## Tests
 
 - `packages/atode_server/test/integration/link_find_test.dart`: AC1 to
@@ -273,3 +304,8 @@ Scenario: GH97-AC20 The time of a search with 150,000 links
 - `apps/desktop/test/search_test.dart`: AC15 to AC19 and AC21.
 - AC20: `mise run load:links` and the `EXPLAIN` output, in the research
   note.
+- `packages/atode_cli/test/find_check_test.dart`: AC22, and that a wrong
+  count of AC23 fails, with a fake `find` call.
+- `scripts/test_e2e_deployed.py`: AC22 to AC24 for `e2e-deployed.sh`.
+- AC23 on the deployed server: `mise run e2e:find:deployed`, which runs
+  only this check, or `mise run e2e:deployed`.

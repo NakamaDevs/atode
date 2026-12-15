@@ -20,6 +20,11 @@
 #    The same step makes a random web session value and inserts its hash in
 #    web_session, so the web app can sign in to the test account
 #    (GH69-AC16). The value goes to the run in ATODE_E2E_WEB_SESSION;
+#    Then packages/atode_cli/tool/find_check.dart seeds a few synthetic
+#    links in the test account, and checks each search and filter of
+#    link.find through AtodeService.findLinks (GH97-AC22 to AC24). It gets
+#    the token in ATODE_TOKEN and a scratch ATODE_HOME, and prints counts
+#    and times only;
 # 3. fails when any evidence file holds the token or the web session value
 #    (M7-AC10, GH69-AC16);
 # 4. deletes the links of the test account, the account, its client, its
@@ -30,8 +35,9 @@
 # <evidence>/e2e-deployed-output.txt.
 #
 # scripts/atode-hosts.sh sets the public URL and the ssh host.
-# ATODE_EVIDENCE_DIR (default build/evidence), and ATODE_E2E_SCRIPT (default
-# scripts/e2e.sh) exist for the tests.
+# ATODE_EVIDENCE_DIR (default build/evidence), ATODE_E2E_SCRIPT (default
+# scripts/e2e.sh), and ATODE_FIND_CHECK (default: dart run of
+# tool/find_check.dart) exist for the tests.
 # shellcheck source=/dev/null # scripts/atode-hosts.sh, read from this directory
 . "$(dirname "$0")/atode-hosts.sh"
 set -eu
@@ -46,7 +52,17 @@ account=00000000-0000-4000-8000-000000006101
 client=00000000-0000-4000-8000-000000006102
 mkdir -p "$evidence"
 out=$evidence/e2e-deployed-output.txt
+# A new file for each run: e2e:find:deployed runs no E2E that would write it.
+: >"$out"
 work=$(mktemp -d)
+
+find_check() { # runs tool/find_check.dart, or the fake of the tests
+  if [ -n "${ATODE_FIND_CHECK:-}" ]; then
+    "$ATODE_FIND_CHECK" "$@"
+  else
+    (cd packages/atode_cli && dart run tool/find_check.dart "$@")
+  fi
+}
 
 say() {
   printf '%s\n' "$*" | tee -a "$out"
@@ -141,6 +157,33 @@ ATODE_E2E_TOKEN=$token ATODE_E2E_WEB_SESSION=$session \
   ATODE_E2E_SERVER_URL="$ATODE_PUBLIC_URL/" \
   ATODE_E2E_SSH_HOST=$host ATODE_E2E_OUTPUT=$out "$e2e"
 status=$?
+
+# GH-97: link.find in the test account. The seed SQL names the test account
+# in each statement; the cleanup deletes the links and, by the foreign key,
+# their article text.
+mkdir -p "$work/home"
+if find_check seed-sql "$account" "$client" >"$work/find-seed.sql" \
+  && psql_on_vm >/dev/null <"$work/find-seed.sql" \
+  && ATODE_HOME="$work/home" ATODE_TOKEN=$token \
+    find_check check "$ATODE_PUBLIC_URL/" >"$work/find-check.txt" 2>&1; then
+  find_status=0
+else
+  find_status=1
+fi
+ATODE_REDACT=$token sh scripts/redact.sh <"$work/find-check.txt" 2>/dev/null | tee -a "$out" || true
+if [ "$find_status" = 0 ]; then
+  say "PASS link.find check"
+else
+  say "FAIL link.find check"
+  status=1
+fi
+# The evidence has the redacted lines only, so the leak check of the
+# evidence below cannot see a token that the check printed. Check the raw
+# output here.
+if grep -qF -f "$work/token" "$work/find-check.txt"; then
+  say "FAIL the link.find check output holds the token"
+  status=1
+fi
 set -e
 unset token session
 

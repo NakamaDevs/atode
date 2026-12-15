@@ -325,6 +325,10 @@ run = "python3 scripts/mirror_e2e.py"
 description = "Run the M5 E2E against https://atode.nakamadevs.com; writes build/evidence/e2e-deployed-output.txt (M7)"
 run = "scripts/e2e-deployed.sh"
 
+[tasks."e2e:find:deployed"]
+description = "Check link.find on https://atode.nakamadevs.com in the test account only, with no M5 E2E, no server stop, and no browser (GH-97)"
+run = "ATODE_E2E_SCRIPT=/usr/bin/true scripts/e2e-deployed.sh"
+
 [tasks."load:links"]
 description = "Measure the server of this checkout with 150,000 synthetic links on a new local database, and fail when a number is over its limit; writes build/evidence/load-links-output.txt (#77)"
 depends = ["server:db:up"]

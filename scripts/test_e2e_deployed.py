@@ -65,6 +65,28 @@ exit "${FAKE_E2E_STATUS:-0}"
 """
 
 
+FAKE_FIND_CHECK = """#!/bin/sh
+case $1 in
+  seed-sql)
+    echo "find-check seed-sql $2 $3" >>"$FAKE_LOG"
+    echo "INSERT INTO link (url, \\"accountId\\") VALUES ('https://find-check.example/1', '$2');"
+    ;;
+  check)
+    hash=$(printf '%s' "$ATODE_TOKEN" | shasum -a 256 | cut -d' ' -f1)
+    {
+      echo "find-check check $2"
+      [ "$hash" = "$(cat "$FAKE_STATE/hash" 2>/dev/null)" ] && echo "find token: right" || echo "find token: wrong"
+      [ -d "$ATODE_HOME" ] && [ -z "$(ls -A "$ATODE_HOME")" ] && echo "find home: new and empty"
+    } >>"$FAKE_LOG"
+    printf '%s' "$ATODE_HOME" >"$FAKE_STATE/find-home"
+    echo "PASS text, each seeded link: 4 links in 9 ms"
+    [ -n "${FAKE_FIND_LEAK:-}" ] && echo "leak $ATODE_TOKEN"
+    exit "${FAKE_FIND_STATUS:-0}"
+    ;;
+esac
+"""
+
+
 class RedactTest(unittest.TestCase):
     """scripts/redact.sh hides the token that e2e.sh output could hold, for
     example in a failed expect() that prints the stored settings."""
@@ -104,7 +126,8 @@ class E2EDeployedTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         (self.tmp / "bin").mkdir()
         (self.tmp / "state").mkdir()
-        for name, body in (("ssh", FAKE_SSH), ("fake-e2e.sh", FAKE_E2E)):
+        for name, body in (("ssh", FAKE_SSH), ("fake-e2e.sh", FAKE_E2E),
+                           ("fake-find-check", FAKE_FIND_CHECK)):
             (self.tmp / "bin" / name).write_text(body, encoding="utf-8")
             (self.tmp / "bin" / name).chmod(0o755)
         self.evidence = self.tmp / "evidence"
@@ -121,6 +144,7 @@ class E2EDeployedTest(unittest.TestCase):
                 "TMPDIR": str(self.tmp),
                 "ATODE_EVIDENCE_DIR": str(self.evidence),
                 "ATODE_E2E_SCRIPT": str(self.tmp / "bin" / "fake-e2e.sh"),
+                "ATODE_FIND_CHECK": str(self.tmp / "bin" / "fake-find-check"),
                 "FAKE_STATE": str(self.tmp / "state"),
                 "FAKE_LOG": str(self.log),
                 **env,
@@ -277,6 +301,43 @@ class E2EDeployedTest(unittest.TestCase):
         calls = self.log.read_text()
         cleanup = calls[calls.index("args:"):]
         self.assertIn(f"(SELECT count(*) FROM web_session WHERE \"accountId\" = '{ACCOUNT}')", cleanup)
+
+    def test_GH97_AC22_seeds_the_find_check_links_in_the_test_account(self) -> None:
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        calls = self.log.read_text()
+        self.assertIn(f"find-check seed-sql {ACCOUNT} 00000000-0000-4000-8000-000000006102", calls)
+        seed = calls.index("https://find-check.example/1")
+        self.assertIn(ACCOUNT, calls[seed:calls.index("--", seed)])
+        self.assertLess(calls.index("INSERT INTO account"), seed)
+        self.assertLess(seed, calls.rindex("DELETE FROM account"))
+
+    def test_GH97_AC23_runs_the_find_check_with_the_test_token(self) -> None:
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        calls = self.log.read_text()
+        self.assertIn("find-check check https://atode.nakamadevs.com/", calls)
+        self.assertIn("find token: right", calls)
+        self.assertIn("find home: new and empty", calls)
+        self.assertFalse(Path((self.tmp / "state" / "find-home").read_text()).exists())
+        output = (self.evidence / "e2e-deployed-output.txt").read_text()
+        self.assertIn("PASS text, each seeded link: 4 links in 9 ms", output)
+        self.assertIn("PASS link.find check", output)
+
+    def test_GH97_AC24_a_failed_find_check_fails_the_run(self) -> None:
+        result = self.run_script(FAKE_FIND_STATUS="1")
+        self.assertEqual(result.returncode, 1)
+        output = (self.evidence / "e2e-deployed-output.txt").read_text()
+        self.assertIn("FAIL link.find check", output)
+        self.assertIn("the test account, its client, its token, its web session, and its links are deleted", output)
+        self.assertFalse((self.tmp / "state" / "hash").exists())
+
+    def test_GH97_AC23_fails_when_the_find_check_output_holds_the_token(self) -> None:
+        result = self.run_script(FAKE_FIND_LEAK="1")
+        self.assertEqual(result.returncode, 1)
+        output = (self.evidence / "e2e-deployed-output.txt").read_text()
+        self.assertIn("FAIL the link.find check output holds the token", output)
+        self.assertIn("PASS no evidence file holds the token", output)
 
 
 if __name__ == "__main__":

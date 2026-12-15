@@ -178,6 +178,7 @@ commit again. The current release cannot be installed a second time.
 ```sh
 mise run smoke          # build/evidence/smoke-output.txt
 mise run e2e:deployed   # build/evidence/e2e-deployed-output.txt
+mise run e2e:find:deployed  # the link.find check only, same output file
 mise run e2e:rate-limit:deployed  # build/evidence/rate-limit-deployed-output.txt
 mise run e2e:link-quota:deployed  # build/evidence/link-quota-deployed-output.txt
 mise run schema:deployed  # build/evidence/schema-deployed-output.txt
@@ -220,6 +221,15 @@ mise run schema:deployed  # build/evidence/schema-deployed-output.txt
   then the account with `psql`. It still needs the local Chrome and
   Docker, like `mise run e2e`, because it builds the extension and starts the
   local Postgres container.
+  After the M5 E2E, it checks `link.find` in the same test account (GH-97):
+  `packages/atode_cli/tool/find_check.dart` seeds five synthetic links on
+  `find-check.example`, then runs each text search and each filter through
+  `AtodeService.findLinks`, the code of the desktop app, and compares the
+  counts. The output has counts and times only. A failed check fails the run.
+- `mise run e2e:find:deployed` runs only the `link.find` check, in the test
+  account, with the same setup and cleanup. It does not stop the server,
+  build the extension, or open a browser. Use it after a deploy that changes
+  `link.find`, or when the full run must not stop the API.
 - `mise run e2e:rate-limit:deployed` checks the M9 limits from the VM
   through the public URL, so the owner's address is never limited. A burst
   of GET `/livez` must get 429, wrong tokens must slow down to 429, and the
