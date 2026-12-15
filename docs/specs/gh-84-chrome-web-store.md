@@ -149,8 +149,11 @@ Read on 2026-12-15. Sources: [register](https://developer.chrome.com/docs/websto
    unpacked install to 0.13.0 or later, sign in on it, and wait until its
    outbox is empty. Then sign in on the Store install, which reads the
    same links from the server. No export or import is needed: since #77,
-   the only data that exists only in one install is its outbox, and a
-   sign-in sends it. No install deletes or empties the data of another
+   the only links that exist only in one install are in its outbox, and
+   a sign-in sends them. After sign-in, the install also keeps
+   `atode.recent.v1` (`RecentCache`, GH77-AC40): a copy of the last first
+   page of the popup, at most 50 links, for a popup with no network. That
+   copy comes from the server, and a sign-out removes it. No install deletes or empties the data of another
    install. The person removes the unpacked build only after the check
    of AC14.
 6. **Privacy policy.** The policy lives in `apps/chrome_extension/store/privacy-policy.md`
@@ -201,7 +204,11 @@ Scenario: GH84-AC2 Write checksums for both ZIPs
 ```
 
 Proof: `scripts/test_release.py` for the asset list; the release run for
-the sums. Gate: now (test), release (run).
+the sums. Gate: now (test), release (run). First release run:
+`chrome-extension-v0.13.0` has both ZIPs and `SHA256SUMS`. On 2026-12-15,
+`shasum -a 256 -c SHA256SUMS` passed for both files. The Store ZIP
+`2e27744ca6d62ff80e301b6b7ed32dd01b11c8469c98238aca02ba94869a4358` has no
+`key`, and `extension_store.py verify` passed on it.
 
 ```gherkin
 Scenario: GH84-AC3 Refuse a package that drifts
@@ -254,7 +261,19 @@ Scenario: GH84-AC5 Draft the listing copy
   And it names the explicit save, the optional account sync, and the self-hosted server choice
   And it has the website https://atode.nakamadevs.com/ and a support link to the GitHub issues
   And it has no claim that the code does not support
+  And it describes the offline saves that wait as their own item, not as an offline library
+  And each claim is true for the exact final Store ZIP and its source
 ```
+
+Since #77 and the owner decision in #81 (comment 7729595840), the server
+holds the list and the search. The browser keeps the saves that wait and,
+after sign-in, a copy of the last first page of the popup (at most 50
+links, `atode.recent.v1`), which a sign-out removes. The copy names each
+of these as its own item, never as an offline library. On 2026-12-15, `listing.md:34` of `origin/main` still said "Atode
+works with no account. Your links stay in this browser." That sentence is
+false for 0.13.0. The same check applies to the manifest description,
+`privacy-practices.md`, and `test-instructions.md`. The check reads the
+exact Store ZIP that the owner will upload, not only the source tree.
 
 Proof: review against the source; a test that the short description equals
 the manifest description. Gate: now.
@@ -386,6 +405,28 @@ Scenario: GH84-AC14 Move from the unpacked build side by side
 Proof: a manual check by the owner on the MacBook Neo with the runbook,
 after Private release. Gate: draft-ID, owner.
 
+```gherkin
+Scenario: GH84-AC18 Move a legacy 0.11.0 profile without loss
+  Given a synthetic profile with the unpacked GitHub build 0.11.0 and its folder
+  And one link that the server acknowledged, and one save that never synced
+  When the person installs the Private Store build with the real Store ID and signs in
+  Then the Store build shows the acknowledged link, checked by itself
+  And the Store build shows the never-synced save, checked by itself
+  And the old extension and its folder stay until both items are accounted for
+  And no step deletes or silently migrates the old profile
+```
+
+The synthetic tests of AC10 to AC12 use a clean profile and one version.
+They do not prove this move. The never-synced save reaches the server only
+through the old install: by its own sync after sign-in, or after it
+updates to 0.13.0 and sends its outbox (GH77-AC42). The record names the
+path that was used. An item that the Store build does not show stops the
+move. The person keeps the old extension and its folder, and reports it on
+#84.
+
+Proof: the owner's record on #84 with synthetic links only. Gate:
+draft-ID, owner (Private release).
+
 ### Part 4: release and recovery
 
 ```gherkin
@@ -403,7 +444,7 @@ Proof: review. Gate: now.
 Scenario: GH84-AC16 Release to trusted testers first
   Given an approved review with deferred publishing and Private visibility
   When the owner publishes to the trusted testers
-  Then a tester installs from the Store and passes GH84-AC10, GH84-AC11, and GH84-AC14 with the Store ID
+  Then a tester installs from the Store and passes GH84-AC10, GH84-AC11, GH84-AC14, and GH84-AC18 with the Store ID
   And Public or Unlisted waits for the owner's written approval on #84
 ```
 
@@ -448,7 +489,9 @@ Order:
    Store ID. The agent then deploys with both IDs.
 9. **Submit** with deferred publishing. After approval, publish to the
    trusted testers.
-10. **Test** with the Store install (GH84-AC16), then decide visibility.
+10. **Test** with the Store install (GH84-AC16) and the legacy move
+    (GH84-AC18). Keep the old unpacked extension and its folder until
+    both items of AC18 are accounted for. Then decide visibility.
     Record the decision on #84.
 11. **Rollback.** For a bad version: roll back in the dashboard when it
     offers it, or upload a fixed version with a higher number. Never
@@ -462,6 +505,8 @@ Order:
 | Draft upload gives the Store ID | AC13, AC14, AC16 | Owner, runbook steps 5 and 6 |
 | Public privacy page deployed | Submission | Server deploy through the coordinator |
 | Production allowlist change | Store sign-in | Owner authorization on #84 |
+| Store copy true for the final ZIP (AC5) | Submission | Implementer slice; `listing.md:34` is false today |
+| Legacy 0.11.0 move (AC18) | Public install | Owner, with the Private Store build |
 | Submission and visibility | Public install | Owner |
 
 Earliest evidence an agent can produce now, in this order:
