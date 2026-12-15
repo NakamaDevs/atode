@@ -3,7 +3,8 @@
 Issue: [#84](https://github.com/NakamaDevs/atode/issues/84). Component:
 `chrome-extension`. Related: M3 ([m3-chrome-extension.md](m3-chrome-extension.md)),
 #53 (the fixed extension ID and the `chromiumapp.org` redirect), #56 (the
-secret-scan rule for the manifest key), #76 (`unlimitedStorage`), and the
+secret-scan rule for the manifest key), #77 (the extension keeps no link
+library), and the
 [release workflow](release-workflow.md).
 
 ## Goal
@@ -43,8 +44,9 @@ Read on `main` at `1a04b67b` on 2026-12-15.
   `0.12.0`, `minimum_chrome_version` `120`, and a `key` that fixes the
   unpacked ID `hcmmleoimidfhekojfiemiehkocohfod`. Nobody keeps the private
   key of that `key` (docs/client-sign-in.md).
-- Permissions: `storage`, `unlimitedStorage`, `alarms`, `contextMenus`,
-  `activeTab`, `identity`. No `host_permissions`, no optional permissions,
+- Permissions: `storage`, `alarms`, `contextMenus`, `activeTab`,
+  `identity`. Since #77 (`792797e8`) the manifest does not ask for
+  `unlimitedStorage`. No `host_permissions`, no optional permissions,
   no content scripts.
 - `scripts/extension_build.py check` already fails on: a manifest version
   that is not 3, a version that differs from the pubspec, a permission set
@@ -64,7 +66,13 @@ Read on `main` at `1a04b67b` on 2026-12-15.
   the person clicks the toolbar button or the "Save to Atode" menu item, or
   the URL of a link the person right-clicks. No page content, no history,
   no other tab.
-- No export or import of links exists in the extension.
+- Since #77 (`792797e8`, version 0.13.0) the extension keeps no link
+  library. A save goes to the server at once. An outbox in
+  `chrome.storage.local` holds the saves that wait: with no sign-in, or
+  when the server does not answer. The popup lists and searches through
+  the server. The first start of 0.13.0 moves the unsent links of an
+  older version to the outbox, and then removes the old library
+  (`old_library.dart`, GH77-AC42 and AC43). No export or import exists.
 - `docs/privacy.md` lists server data. It has no section on the extension
   and no Limited Use statement. No public privacy page exists:
   `https://atode.nakamadevs.com/privacy` returns `400`, and
@@ -136,12 +144,15 @@ Read on 2026-12-15. Sources: [register](https://developer.chrome.com/docs/websto
    production gets `ATODE_EXTENSION_IDS=hcmm…,<store id>`. The passkey
    origin list gets the Store origin only if extension passkey sign-in
    needs it, and only through the passkey lane owner.
-5. **Moving links.** The person keeps both installs side by side. The
-   default path is sync: sign in on both, and the server carries the
-   links. For links that were never synced, the extension gets an export
-   to a JSON file and an import from that file. Import merges like a sync
-   pull and never deletes. Nothing moves without a click, and no install
-   deletes or empties the data of another install.
+5. **Moving to the Store build.** The person keeps both installs side
+   by side. The server holds the links, so the move is: update the
+   unpacked install to 0.13.0 or later, sign in on it, and wait until its
+   outbox is empty. Then sign in on the Store install, which reads the
+   same links from the server. No export or import is needed: since #77,
+   the only data that exists only in one install is its outbox, and a
+   sign-in sends it. No install deletes or empties the data of another
+   install. The person removes the unpacked build only after the check
+   of AC14.
 6. **Privacy policy.** The policy lives in `apps/chrome_extension/store/privacy-policy.md`
    and the server serves it at `https://atode.nakamadevs.com/privacy`
    without sign-in. It holds the Limited Use statement. The listing names
@@ -155,7 +166,8 @@ Read on 2026-12-15. Sources: [register](https://developer.chrome.com/docs/websto
 - Payment, in-app purchase, analytics, or any third-party data recipient.
 - A new permission, a content script, or host permissions.
 - Firefox, Edge, or Safari stores.
-- Changes to passkey, extension storage (#76, #81), or the reader.
+- Changes to passkey, extension storage (#76, #77, #81), or the reader.
+- An export or import of links in the extension (see decision 5).
 
 ## Acceptance criteria
 
@@ -314,14 +326,14 @@ Scenario: GH84-AC10 Test the exact Store ZIP in a clean profile
   Given the Store ZIP from the release, with a matching SHA-256
   And a new Chrome profile with no Atode install
   When the ZIP is unpacked to a temporary folder and loaded unpacked for the test
-  Then a click saves the current page locally
-  And a second click on the same page shows the duplicate badge and keeps one link
-  And the links stay after the service worker restarts
+  Then a click with no server puts the current page in the outbox
+  And a second click on the same page shows the duplicate badge and keeps one waiting save
+  And the waiting saves stay after the service worker stops
   And the evidence records that this load has a random ID, not the Store ID
 ```
 
 Proof: `e2e/scenarios/gh84_store_zip_test.dart` with synthetic pages, local
-only. Gate: now.
+only. Done in `4837dcdc` on 0.13.0. Gate: now.
 
 ```gherkin
 Scenario: GH84-AC11 Keep the optional account flows of the Store build
@@ -329,25 +341,24 @@ Scenario: GH84-AC11 Keep the optional account flows of the Store build
   And the dev stack allows the ID of that load
   When the person signs in, saves, syncs, and signs out
   Then the save reaches the server
-  And sign out removes the tokens and keeps the local links
-  And a closed or refused sign-in window shows an error and keeps the local links
+  And sign out removes the tokens and keeps the waiting saves
+  And a closed or refused sign-in window shows an error and keeps the waiting saves
 ```
 
 Proof: local E2E against the dev stack, synthetic account. Gate: now.
 
 ```gherkin
-Scenario: GH84-AC12 Export and import links between installs
-  Given install A with links that were never synced
-  When the person exports from the options page of A
-  And imports that file on the options page of install B
-  Then B has every link of A, merged by normalized URL
-  And B keeps its own links and deletes none
-  And A has the same links as before the export
-  And a file with a bad entry imports the good entries and names the bad ones
+Scenario: GH84-AC12 Send the waiting saves of one install before the move
+  Given install A, the GitHub ZIP, with saves in its outbox and no sign-in
+  And install B, the Store ZIP, in the same profile against the local dev stack
+  When the person signs in on A and A sends its outbox
+  And the person signs in on B with the same account
+  Then B lists every save of A from the server
+  And the outbox of A is empty and A still runs
+  And B changed nothing in the storage of A
 ```
 
-Proof: unit tests for the format and the merge; E2E with two profiles. Gate:
-now.
+Proof: local E2E with two loaded ZIPs and a synthetic account. Gate: now.
 
 ```gherkin
 Scenario: GH84-AC13 Register the Store ID exactly
@@ -364,13 +375,12 @@ release.
 
 ```gherkin
 Scenario: GH84-AC14 Move from the unpacked build side by side
-  Given a profile with the unpacked GitHub build and local links
-  When the person installs the Store build in the same profile
-  Then both installs run, each with its own ID and links
-  And the person signs in to the Store build and sees the synced links
-  And the person exports unsynced links from the unpacked build and imports them
-  And the unpacked build still has all of its links
-  And the runbook tells the person to remove the unpacked build only after a check
+  Given a profile with the unpacked GitHub build, updated to 0.13.0 or later
+  When the person signs in on the unpacked build and its outbox is empty
+  And the person installs the Store build in the same profile and signs in
+  Then both installs run, each with its own ID
+  And the Store build lists the same links as the unpacked build
+  And the runbook tells the person to remove the unpacked build only after this check
 ```
 
 Proof: a manual check by the owner on the MacBook Neo with the runbook,
@@ -460,7 +470,8 @@ Earliest evidence an agent can produce now, in this order:
 2. AC4: `apps/chrome_extension/store/permissions.json` with its manifest test.
 3. AC5 to AC7 and AC9: the drafts in `apps/chrome_extension/store/`.
 4. AC10: the exact-ZIP E2E in a clean profile.
-5. AC12, then AC8 and AC11.
+5. AC11 and AC12, then AC8.
+6. AC6 after #87 is on `main` (the screenshot gallery fails).
 
 ## Implementation slices
 
@@ -474,6 +485,6 @@ first, and a `CHANGELOG.md` line when the extension changes.
 4. `feat(extension)`: store images from synthetic data (AC6).
 5. `ci(release)`: the Store ZIP and `SHA256SUMS` in the release (AC2).
 6. `test(e2e)`: the exact-ZIP test (AC10, AC11).
-7. `feat(extension)`: export and import (AC12).
+7. `test(e2e)`: the move of waiting saves between two installs (AC12).
 8. `feat(server)`: the `/privacy` page (AC8), after the server lane agrees.
 9. `docs(runbook)`: the owner runbook (AC15).
