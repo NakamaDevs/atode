@@ -39,6 +39,15 @@ final class FakeServer implements SyncBackend {
   /// Refuses any cursor, like a server whose database was reset (M4-AC11).
   var refuseCursors = false;
 
+  /// The most states of one change page, or null for one page (GH76-AC9).
+  int? pageSize;
+
+  /// The pull call, counted from 0, that throws (GH76-AC9).
+  int? failPullAt;
+
+  /// The cursor of each pull call, in order (GH76-AC9).
+  final pulledFrom = <String?>[];
+
   /// The live links, in change order.
   List<Link> get links => [
     for (final (_, state) in _ordered())
@@ -117,15 +126,28 @@ final class FakeServer implements SyncBackend {
     if (refuseCursors && cursor != null) {
       throw InvalidListRequest(message: 'Unknown cursor.');
     }
+    final call = pulledFrom.length;
+    pulledFrom.add(cursor);
+    if (call == failPullAt) throw StateError('The page failed.');
     pulls++;
     final from = cursor == null ? 0 : int.parse(cursor);
+    final after = [
+      for (final entry in _ordered())
+        if (entry.$1 > from) entry,
+    ];
+    final size = pageSize;
+    if (size == null || after.length <= size) {
+      return StatePage(
+        states: [for (final (_, state) in after) state],
+        cursor: '$_seq',
+        hasMore: false,
+      );
+    }
+    final page = after.take(size).toList();
     return StatePage(
-      states: [
-        for (final (seq, state) in _ordered())
-          if (seq > from) state,
-      ],
-      cursor: '$_seq',
-      hasMore: false,
+      states: [for (final (_, state) in page) state],
+      cursor: '${page.last.$1}',
+      hasMore: true,
     );
   }
 }
@@ -1548,6 +1570,32 @@ void main() {
       expect(area.writes, lessThanOrEqualTo(4));
       expect((await state()).cursor, '1200');
     });
+
+    test(
+      'GH76-AC9 a stopped pull continues after the last saved page',
+      () async {
+        for (var i = 0; i < 1200; i++) {
+          server.add(link_(i));
+        }
+        server
+          ..pageSize = 500
+          ..failPullAt = server.pulledFrom.length + 2;
+
+        await batching.requestSync();
+
+        expect(await keyed.list(includeArchived: true), hasLength(1000));
+        expect((await state()).cursor, '1000');
+        server
+          ..failPullAt = null
+          ..pulledFrom.clear();
+
+        await batching.requestSync();
+
+        expect(server.pulledFrom, ['1000']);
+        expect(await keyed.list(includeArchived: true), hasLength(1200));
+        expect((await state()).cursor, '1200');
+      },
+    );
 
     test('GH76-AC6 a batch keeps unsent local work', () async {
       final a = link('a');

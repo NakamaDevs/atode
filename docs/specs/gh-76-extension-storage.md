@@ -63,7 +63,13 @@ link. Both are too slow.
 5. **Same merge.** A batch applies each state as `_apply` does today: a key
    with no unsent local work takes the server's state, and a key with
    unsent work merges it. A batch runs inside the store lock.
-6. **The other apps.** The mobile app keeps `StorageAreaLinkStore` in one
+6. **One page at a time.** The sync applies each pulled page when it comes,
+   and then saves the cursor of that page. A first sync of 150,000 links
+   reads 300 pages: about 5 minutes with the call pacer of GH-38. Before,
+   it applied nothing until the last page came, and a worker that stopped
+   in that time lost every page. Now the next sync continues after the
+   last saved page. A key in two pages takes the later page, as before.
+7. **The other apps.** The mobile app keeps `StorageAreaLinkStore` in one
    file, and gets the batches of decision 4. A per-key store for mobile is
    follow-up work. The CLI has its own store and does not change.
 
@@ -128,6 +134,17 @@ Scenario: GH76-AC6 A batch keeps unsent local work
   Then the read change and the tag change are both kept
   And the tombstone stays
   And the link with no local work takes the server's state
+```
+
+```gherkin
+Scenario: GH76-AC9 A stopped pull continues after the last saved page
+  Given a server with 1,200 new links in pages of 500
+  And the third page fails
+  When the client syncs
+  Then the store has the 1,000 links of the first two pages
+  And the sync state holds the cursor of the second page
+  And the next sync asks the server only for the pages after that cursor
+  And after it the store has the 1,200 links
 ```
 
 ```gherkin

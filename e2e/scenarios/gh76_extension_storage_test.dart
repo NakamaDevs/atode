@@ -30,18 +30,27 @@ const libraryLinks = 150000;
 /// The start of the key of each link in the extension store.
 const linkPrefix = 'atode.link/';
 
-/// How many link keys `chrome.storage.local` holds.
-Future<int> storedLinkKeys() async =>
-    (await chrome.inWorker<int>('''async (prefix) => {
+/// How many keys of `chrome.storage.local` start with [prefix].
+Future<int> storedLinkKeys([String prefix = linkPrefix]) async =>
+    (await chrome.inWorker<int>(
+      '''async (prefix) => {
       const keys = chrome.storage.local.getKeys
         ? await chrome.storage.local.getKeys()
         : Object.keys(await chrome.storage.local.get(null));
       return keys.filter((k) => k.startsWith(prefix)).length;
-    }''', [linkPrefix]))!;
+    }''',
+      [prefix],
+    ))!;
 
 /// Seeds [count] links with a `goodlinks` namespace of about 1 KiB into
-/// the test account, in one SQL statement.
+/// the account of the token, in one SQL statement. The local database has
+/// one token. Every clock is the `savedAt` of the link, as for a new link:
+/// a clock before it is not a valid state.
 Future<void> seedLibrary(int count) => server.sql('''
+WITH owner AS (
+  SELECT c."accountId", c.id AS "clientId"
+  FROM api_token t JOIN client c ON c.id = t."clientId" LIMIT 1
+)
 INSERT INTO link (url, "normalizedUrl", title, "savedAt", tags, favorite,
   "readAt", "archivedAt", source, "readChangedAt", "archivedChangedAt",
   "tagsChangedAt", "favoriteChangedAt", "attributesChangedAt", "deletedAt",
@@ -50,14 +59,12 @@ SELECT
   'https://example.com/gh76/' || g,
   'https://example.com/gh76/' || g,
   'Synthetic GoodLinks link ' || g,
-  timestamp '2020-01-01' + g * interval '1 minute',
+  saved,
   '[]'::json, false, NULL, NULL, 'manual',
-  timestamp '2020-01-01', timestamp '2020-01-01',
-  timestamp '2020-01-01', timestamp '2020-01-01',
-  timestamp '2020-01-01' + g * interval '1 minute', NULL,
+  saved, saved, saved, saved, saved, NULL,
   nextval('link_id_seq'),
-  '$e2eAccountId',
-  (SELECT id FROM client WHERE "accountId" = '$e2eAccountId' LIMIT 1),
+  owner."accountId",
+  owner."clientId",
   jsonb_build_object('goodlinks', jsonb_build_object(
     'fields', jsonb_build_object(
       'id', 'synthetic-' || g,
@@ -69,7 +76,8 @@ SELECT
       'id', 'h' || g, 'content', repeat('h', 300), 'note', '')),
     'source', 'goodlinks',
     'importedAt', '2026-12-15T00:00:00.000Z'))
-FROM generate_series(1, $count) AS g;
+FROM generate_series(1, $count) AS g, owner,
+  LATERAL (SELECT timestamp '2020-01-01' + g * interval '1 minute' AS saved) AS t;
 ''');
 
 /// Opens the options page, saves the server URL and token, and waits for
@@ -157,16 +165,13 @@ void main() {
             source: LinkSource.manual,
           ).toJson(),
       };
-      // The data of an extension before 0.12.0, then a new worker, as after
-      // an update.
+      // The data of an extension before 0.12.0. Then the worker stops, and
+      // the next event starts a new one, as after an update.
       await chrome.inWorker<void>(
-        '''async (old) => {
-          await chrome.storage.local.set({'atode.links.v1': old});
-          setTimeout(() => chrome.runtime.reload(), 100);
-        }''',
+        "async (old) => { await chrome.storage.local.set({'atode.links.v1': old}); }",
         [old],
       );
-      await Future<void>.delayed(const Duration(seconds: 2));
+      await chrome.stopWorker();
       final popup = await chrome.openPopup();
       for (final name in ['one', 'two', 'three']) {
         expect(
@@ -177,8 +182,15 @@ void main() {
           isNotNull,
         );
       }
+      // A message from the popup is an event, so Chrome starts the worker.
+      await popup.evaluate<Object?>(
+        '() => chrome.runtime.sendMessage({type: "ping"})',
+      );
       await popup.close();
-      expect(await chrome.stored('atode.links.v1'), isNull);
+      await ExtensionHarness.eventually(
+        () async => await chrome.stored('atode.links.v1') == null,
+        reason: 'The new worker did not move atode.links.v1.',
+      );
       expect(await storedLinkKeys(), 3);
     },
   );
@@ -192,7 +204,9 @@ void main() {
       final sync = Stopwatch()..start();
       await connect();
       await ExtensionHarness.eventually(
-        () async => await storedLinkKeys() >= libraryLinks + 3,
+        () async =>
+            await storedLinkKeys('${linkPrefix}https://example.com/gh76/') ==
+            libraryLinks,
         reason: 'The extension did not store $libraryLinks links.',
         timeout: const Duration(minutes: 15),
       );

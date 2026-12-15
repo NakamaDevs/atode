@@ -25,38 +25,43 @@ void main() {
   });
 
   group('GH76-AC2: one key for each link', () {
-    test('saves, finds, lists, changes, and deletes as the old store', () async {
-      final a = link('a', savedAt: noon);
-      final b = link('b', savedAt: noon.add(const Duration(hours: 1)));
-      expect((await store.save(a)).created, isTrue);
-      expect((await store.save(a)).created, isFalse);
-      await store.save(b);
-      expect(await store.find(a.normalizedUrl), a);
-      expect(await store.list(), [b, a]);
-      await store.update(a.archive(noon));
-      expect(await store.list(), [b]);
-      expect(await store.list(includeArchived: true, limit: 1), [b]);
-      expect(await store.delete(b.normalizedUrl), isTrue);
-      expect(await store.delete(b.normalizedUrl), isFalse);
-      expect(await store.list(includeArchived: true), [a.archive(noon)]);
-      await expectLater(
-        store.update(link('missing')),
-        throwsA(isA<LinkNotFoundException>()),
-      );
-    });
+    test(
+      'saves, finds, lists, changes, and deletes as the old store',
+      () async {
+        final a = link('a', savedAt: noon);
+        final b = link('b', savedAt: noon.add(const Duration(hours: 1)));
+        expect((await store.save(a)).created, isTrue);
+        expect((await store.save(a)).created, isFalse);
+        await store.save(b);
+        expect(await store.find(a.normalizedUrl), a);
+        expect(await store.list(), [b, a]);
+        await store.update(a.archive(noon));
+        expect(await store.list(), [b]);
+        expect(await store.list(includeArchived: true, limit: 1), [b]);
+        expect(await store.delete(b.normalizedUrl), isTrue);
+        expect(await store.delete(b.normalizedUrl), isFalse);
+        expect(await store.list(includeArchived: true), [a.archive(noon)]);
+        await expectLater(
+          store.update(link('missing')),
+          throwsA(isA<LinkNotFoundException>()),
+        );
+      },
+    );
 
-    test('keeps each link under its own key, and a change writes one key',
-        () async {
-      final a = link('a');
-      final b = link('b');
-      await store.save(a);
-      await store.save(b);
-      expect(area.values.keys, containsAll([keyOf(a), keyOf(b)]));
-      expect(area.values, isNot(contains(StorageAreaLinkStore.storageKey)));
-      area.writtenKeys.clear();
-      await store.update(a.markRead(noon));
-      expect(area.writtenKeys, [keyOf(a)]);
-    });
+    test(
+      'keeps each link under its own key, and a change writes one key',
+      () async {
+        final a = link('a');
+        final b = link('b');
+        await store.save(a);
+        await store.save(b);
+        expect(area.values.keys, containsAll([keyOf(a), keyOf(b)]));
+        expect(area.values, isNot(contains(StorageAreaLinkStore.storageKey)));
+        area.writtenKeys.clear();
+        await store.update(a.markRead(noon));
+        expect(area.writtenKeys, [keyOf(a)]);
+      },
+    );
   });
 
   group('GH76-AC3: the move from the old single value', () {
@@ -91,6 +96,20 @@ void main() {
     });
   });
 
+  group('GH76-AC8: a store that does not move the old value', () {
+    test('reads the old value too, and never writes', () async {
+      final a = link('a');
+      await StorageAreaLinkStore(area).writeAll(put: [a]);
+      final reader = KeyedLinkStore(area, moveOldValue: false);
+      area.writes = 0;
+
+      expect(await reader.list(), [a]);
+      expect(await reader.find(a.normalizedUrl), a);
+      expect(area.writes, 0);
+      expect(area.values, contains(StorageAreaLinkStore.storageKey));
+    });
+  });
+
   group('GH76-AC4: batches', () {
     for (final kind in ['StorageAreaLinkStore', 'KeyedLinkStore']) {
       test('$kind reads and writes once for a batch', () async {
@@ -107,9 +126,10 @@ void main() {
           ..writes = 0
           ..reads = 0;
 
-        await batch.writeAll(put: [a.markRead(noon), link('d')], remove: [
-          b.normalizedUrl,
-        ]);
+        await batch.writeAll(
+          put: [a.markRead(noon), link('d')],
+          remove: [b.normalizedUrl],
+        );
 
         // Chrome has no call that sets and removes keys at once, so the
         // keyed store makes one set call and one remove call.

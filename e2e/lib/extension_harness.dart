@@ -141,6 +141,31 @@ final class ExtensionHarness {
     return (reply['result'] as Map)['value'] as T?;
   }
 
+  /// Stops the extension worker, as Chrome does when it is idle or after
+  /// an update. The next event starts a new one (GH76-AC8).
+  Future<void> stopWorker() async {
+    // A DevTools session left on the worker keeps Chrome from starting it
+    // again (M3-AC7). Detach first.
+    for (final session in _sessions.values) {
+      await (session.detach() as Future<void>);
+    }
+    _sessions.clear();
+    final page = await browser.newPage();
+    try {
+      final serviceWorkers = page.devTools.serviceWorker;
+      await serviceWorkers.enable();
+      await serviceWorkers.stopAllWorkers();
+      for (var i = 0; i < 50 && (await liveWorkers()).isNotEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    } finally {
+      await page.close();
+    }
+    if ((await liveWorkers()).isNotEmpty) {
+      throw StateError('The extension worker did not stop.');
+    }
+  }
+
   /// The JSON value under [key] in `chrome.storage.local`, or null.
   Future<Object?> stored(String key) => inWorker<Object?>(
     'async (key) => (await chrome.storage.local.get(key))[key] ?? null',
