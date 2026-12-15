@@ -122,6 +122,15 @@ description = "Build the extension and zip it to build/atode-chrome-extension-<v
 depends = ["extension:build"]
 run = "python scripts/extension_build.py zip"
 
+[tasks."extension:store-zip"]
+description = "Build the extension and write the Chrome Web Store ZIP without the manifest key, plus SHA256SUMS, to build/store/; fails closed (#84)"
+depends = ["extension:build"]
+run = "python scripts/extension_store.py zip"
+
+[tasks."extension:store-verify"]
+description = "Dry-run check of a Chrome Web Store ZIP: `mise run extension:store-verify -- <zip>`; reads only (#84)"
+run = "python scripts/extension_store.py verify"
+
 [tasks."cli:build"]
 description = "Compile the atode CLI for Linux x64 and arm64 into build/cli/ archives, and for this Mac when it is one (#34)"
 run = "scripts/cli-build.sh"

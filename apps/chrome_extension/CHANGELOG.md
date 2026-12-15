@@ -8,6 +8,13 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- `mise run extension:store-zip` writes the Chrome Web Store ZIP, without the
+  manifest `key`, and its `SHA256SUMS` to `build/store/` (#84). It fails
+  closed on version drift, forbidden files, secrets, remote code, and a
+  permission or URL without a reason in `store/permissions.json`.
+  `mise run extension:store-verify` checks a ZIP and changes nothing. The
+  GitHub ZIP keeps its key, so the unpacked ID does not change.
+
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.
 
