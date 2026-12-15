@@ -108,3 +108,28 @@ Scenario: GH91-AC5 Record the processes of a stopped member
 ```
 
 Proof: script test. The sample is checked on macOS only.
+
+## Tests that depend on how they start
+
+A trial that ran the Python test modules in parallel failed two tests of
+`scripts/test_deploy_records.py` in 2 runs of 2:
+`test_rel_ac14_an_interrupt_sets_error_not_failure` and
+`test_rel_ac15_an_interrupt_sets_error`. Load is not the cause. The trial
+started the modules as a job with `&` in a script. Such a job starts with
+SIGINT ignored, and a shell cannot trap a signal that was ignored when it
+started. So the INT trap of `deploy.sh` and `rollback.sh` did nothing, and
+the deployment got `failure`, not `error`.
+
+A real deploy runs from a terminal, where SIGINT is not ignored. The test
+box must start its scripts with the default SIGINT action, so the result
+does not depend on how the tests start.
+
+```gherkin
+Scenario: GH91-AC6 Test an interrupt the same way in every start
+  Given the process that runs the deploy record tests ignores SIGINT
+  When the fake ssh sends SIGINT to deploy.sh or rollback.sh
+  Then the script still runs its INT trap
+  And the deployment gets the status error
+```
+
+Proof: script test.

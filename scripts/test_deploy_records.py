@@ -13,9 +13,12 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -89,6 +92,16 @@ exit 0
 IMAGE_DIGEST = f"""#!/bin/sh
 echo {IMAGE_ID}
 """
+
+
+@contextmanager
+def ignored_sigint() -> Iterator[None]:
+    """Ignore SIGINT in this process, as a job started with & in a script does."""
+    previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGINT, previous)
 
 
 class Sandbox:
@@ -225,6 +238,14 @@ class DeployRecordTest(unittest.TestCase):
         final = [b for b in self.box.gh_inputs() if b.get("state") == "error"][0]
         self.assertIn("unknown", final["description"])
 
+    def test_gh91_ac6_a_deploy_interrupt_sets_error_when_the_parent_ignores_sigint(self) -> None:
+        # GH-91: a job started with & in a script, such as a parallel test
+        # run, starts with SIGINT ignored. The deploy must still see it.
+        with ignored_sigint():
+            result = self.box.run("deploy.sh", FAKE_INSTALL_INTERRUPTS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.box.statuses(), ["in_progress", "error"])
+
     def test_gh42_success_marks_the_earlier_active_deployments_inactive(self) -> None:
         result = self.box.run("deploy.sh", **EARLIER)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -294,6 +315,12 @@ class RollbackRecordTest(unittest.TestCase):
 
     def test_rel_ac15_an_interrupt_sets_error(self) -> None:
         result = self.rollback(self.release, FAKE_ROLLBACK_INTERRUPTS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.box.statuses(), ["in_progress", "error"])
+
+    def test_gh91_ac6_a_rollback_interrupt_sets_error_when_the_parent_ignores_sigint(self) -> None:
+        with ignored_sigint():
+            result = self.rollback(self.release, FAKE_ROLLBACK_INTERRUPTS="1")
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.box.statuses(), ["in_progress", "error"])
 
