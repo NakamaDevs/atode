@@ -43,7 +43,10 @@ subsection.
 
 ## Cut a release
 
-1. Bump the version in every version file, in a commit on `main`.
+1. Bump the version in every version file, in a commit on `main`. The
+   `version_files` of the component in `releases.toml` list them. A Dart
+   app or package also has `lib/src/version.dart`. `mise run release:check`
+   stops when the files of one component differ (REL-AC23).
 2. Run the checks for the component and keep their output. For the extension,
    `mise run e2e` and the desktop acceptance. For the server, deploy first,
    then `mise run smoke` and `mise run e2e:deployed`.

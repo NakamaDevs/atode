@@ -409,6 +409,23 @@ Scenario: REL-AC22 Dispatch, print the run, and wait for its result
 
 Proof: script tests, and the next releases.
 
+On 2026-12-15 the run of mobile 0.7.2 failed in its tests. The bump
+changed `apps/mobile/pubspec.yaml`, but `apps/mobile/lib/src/version.dart`
+still said `0.7.1`, and the app test GH77-AC27 compares the two. A Dart
+version constant is now a version file, and `release:check` compares the
+version files of each component, so the pre-push verify stops such a bump.
+
+```gherkin
+Scenario: REL-AC23 Keep every version file of a component at one version
+  Given a component has more than one version file, such as pubspec.yaml and lib/src/version.dart
+  When release:check runs, or release:dispatch runs its checks
+  Then it names each file whose version is not the version of the first file
+  And a Dart file gives its version in one line: const <name> = '<version>';
+  And every component with lib/src/version.dart lists that file in releases.toml
+```
+
+Proof: script tests.
+
 ## Not covered
 
 - Two agents that run `release:dispatch` in the same seconds can both pass

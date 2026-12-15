@@ -112,7 +112,13 @@ def read_version(path: Path) -> str | None:
 
 
 def version_in(name: str, text: str) -> str | None:
-    """The version in the text of a pubspec.yaml or a manifest.json."""
+    """The version in the text of a pubspec.yaml, a manifest.json, or a Dart file.
+
+    A Dart file gives it in one line, `const <name> = '<version>';` (REL-AC23).
+    """
+    if name.endswith(".dart"):
+        match = re.search(r"^const \w+ = '([^']+)';\s*$", text, re.MULTILINE)
+        return match.group(1) if match else None
     if name.endswith(".json"):
         value = json.loads(text).get("version")
         return value if isinstance(value, str) else None
@@ -446,6 +452,20 @@ def evidence_errors(folder: Path) -> list[str]:
 # --- commands -------------------------------------------------------------
 
 
+def version_file_errors(root: Path, component: Component) -> list[str]:
+    """REL-AC23. Each version file holds the version of the first one."""
+    first, *others = component.version_files
+    expected = read_version(root / first)
+    errors = []
+    for file in others:
+        found = read_version(root / file) if (root / file).exists() else None
+        if found != expected:
+            errors.append(
+                f"{component.name}: {file} has version {found!r}, but {first} has {expected!r}. Bump every version file."
+            )
+    return errors
+
+
 def check(root: Path, env: dict[str, str] | None = None) -> list[str]:
     errors: list[str] = []
     for component in load_components(root).values():
@@ -454,6 +474,7 @@ def check(root: Path, env: dict[str, str] | None = None) -> list[str]:
             errors.append(f"{component.name}: {component.changelog} is missing.")
             continue
         errors += [f"{component.changelog}: {e}" for e in changelog_errors(path.read_text(encoding="utf-8"))]
+        errors += version_file_errors(root, component)
     errors += unreleased_errors(root, env)
     evidence = root / "evidence"
     ignored = git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "--", "evidence", env=env, check=False)

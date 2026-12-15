@@ -165,7 +165,11 @@ class ComponentsTest(unittest.TestCase):
         self.assertEqual(ext.directory, "apps/chrome_extension")
         self.assertEqual(
             ext.version_files,
-            ["apps/chrome_extension/pubspec.yaml", "apps/chrome_extension/web/manifest.json"],
+            [
+                "apps/chrome_extension/pubspec.yaml",
+                "apps/chrome_extension/web/manifest.json",
+                "apps/chrome_extension/lib/src/version.dart",
+            ],
         )
         self.assertEqual(ext.tag_prefix, "chrome-extension-v")
         # GH84-AC2: the release ships the unpacked ZIP, the Store ZIP, and
@@ -524,6 +528,52 @@ class EvidenceTest(unittest.TestCase):
         for folder in sorted(p for p in root.iterdir() if p.is_dir()):
             with self.subTest(folder.name):
                 self.assertEqual(release.evidence_errors(folder), [])
+
+
+class VersionFilesTest(RepoTest):
+    """REL-AC23."""
+
+    def test_rel_ac23_a_dart_constant_is_a_version(self) -> None:
+        self.assertEqual(
+            release.version_in("version.dart", "/// The version.\nconst mobileVersion = '0.7.2';\n"),
+            "0.7.2",
+        )
+        self.assertIsNone(release.version_in("version.dart", "const other = 1;\n"))
+
+    def test_rel_ac23_release_check_names_a_version_file_that_differs(self) -> None:
+        self.assertEqual(release.check(self.repo.path, self.repo.env), [])
+        self.repo.write("app/manifest.json", '{"version": "0.1.9"}\n')
+        errors = release.check(self.repo.path, self.repo.env)
+        self.assertIn(
+            "app: app/manifest.json has version '0.1.9', but app/pubspec.yaml has '0.2.0'. Bump every version file.",
+            errors,
+        )
+
+    def test_rel_ac23_a_dart_version_file_that_differs_stops_prepare(self) -> None:
+        self.repo.write(
+            "releases.toml",
+            (self.repo.path / "releases.toml")
+            .read_text(encoding="utf-8")
+            .replace('"app/manifest.json"]', '"app/manifest.json", "app/lib/src/version.dart"]'),
+        )
+        self.repo.write("app/lib/src/version.dart", "const appVersion = '0.1.9';\n")
+        self.repo.evidence()
+        self.repo.commit("evidence")
+        self.assertIn(
+            "app/lib/src/version.dart has version '0.1.9', not '0.2.0'. Bump it in a commit first.",
+            release.prepare(self.repo.path, "app", "0.2.0", "refs/heads/main", env=self.repo.env),
+        )
+
+    def test_rel_ac23_each_dart_version_constant_is_listed(self) -> None:
+        for name, component in release.load_components(ROOT).items():
+            constant = f"{component.directory}/lib/src/version.dart"
+            if (ROOT / constant).exists():
+                self.assertIn(constant, component.version_files, name)
+                self.assertEqual(
+                    release.read_version(ROOT / constant),
+                    release.read_version(ROOT / component.version_files[0]),
+                    name,
+                )
 
 
 class PrepareTest(RepoTest):
