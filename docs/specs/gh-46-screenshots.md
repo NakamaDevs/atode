@@ -51,7 +51,7 @@ surface, a viewport width, and one sentence that says what the image shows.
 |---|---|
 | `extension-popup-empty.png` | The popup after install: no links, and sync is off |
 | `extension-popup-links.png` | The popup with links, one of them read, after a good sync |
-| `extension-popup-sync-waits.png` | The popup while sync waits after "too many requests" (429) |
+| `extension-popup-sync-waits.png` | The popup after "too many requests" (429): the last links shown, and a save that waits |
 | `extension-popup-account-full.png` | The popup when the account on the server is full |
 | `extension-options-first-run.png` | The options page before setup |
 | `extension-options-token-refused.png` | The options page after the server refused the token |
@@ -365,8 +365,16 @@ text are those of the real app. `docs/screenshots/README.md` states this.
 - "Sync waits": the extension connects through `TooManyProxy`, which moves
   from `e2e/scenarios/gh38_backoff_test.dart` to `e2e/lib/` with no change in
   behavior. While it refuses, one save makes the popup show the wait.
+  Since extension 0.13.0 (GH-77, Part 4), a `429` is no answer: the save
+  waits in the outbox, and the popup shows the last links shown with a line
+  that says so (GH77-AC38, AC40).
 - "Account full": the server runs with `ATODE_MAX_LINKS_PER_ACCOUNT` equal to
   the number of seeded links, and one more save makes the account full.
+  Since extension 0.13.0, the save waits in the outbox, and the popup shows
+  the message of the server (GH40-AC19, GH-77 decision 28).
+- Before setup, a save has no server, so it waits in the outbox and the
+  badge is `…` (GH77-AC38). The saves go to the server after "Connected."
+  (GH77-AC39). This changed with #88.
 
 ### Images
 

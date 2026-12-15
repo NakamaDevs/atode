@@ -62,7 +62,7 @@ const shots = [
   Shot(
     'extension-popup-sync-waits.png',
     Surface.popup,
-    'The popup while sync waits after "too many requests" (429)',
+    'The popup after "too many requests" (429): the last links shown, and a save that waits',
   ),
   Shot(
     'extension-popup-account-full.png',

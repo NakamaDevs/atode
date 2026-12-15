@@ -244,10 +244,12 @@ void main() {
     // A normal tab, so the worker has an active tab for its badge.
     final anchor = await chrome.openPage('anchor');
 
-    /// Saves [link] as the toolbar button would, with no page opened.
-    Future<void> saveInExtension(Fake link) async {
+    /// Saves [link] as the toolbar button would, with no page opened, and
+    /// expects [badge]: `✓` when the server took it, `…` when it waits in
+    /// the outbox (GH77-AC37, AC38).
+    Future<void> saveInExtension(Fake link, {String badge = '✓'}) async {
       await anchor.bringToFront();
-      final badge = await chrome.inWorker<String>(
+      final shown = await chrome.inWorker<String>(
         '''async (url, title) => {
           const [tab] = await chrome.tabs.query({active: true, lastFocusedWindow: true});
           await globalThis.atodeSaveTab({id: tab.id, url, title});
@@ -255,7 +257,7 @@ void main() {
         }''',
         [link.url, link.title],
       );
-      expect(badge, '✓', reason: link.url);
+      expect(shown, badge, reason: link.url);
     }
 
     Future<Page> openPopup() async {
@@ -284,8 +286,10 @@ void main() {
     await options.waitForSelector('[data-test="server-url"]');
     await capture(options, 'extension-options-first-run.png');
 
+    // No server yet: the saves wait in the outbox (GH77-AC38). They go to
+    // the server after "Connected." (GH77-AC39).
     for (final link in [tidePools, sourdough, nightTrains]) {
-      await saveInExtension(link);
+      await saveInExtension(link, badge: '…');
     }
 
     // --- The options page -------------------------------------------------
@@ -354,7 +358,8 @@ void main() {
     await popup.waitForSelector(row(pencil));
     await click(popup, '${row(sourdough)} [data-action="read"]');
     await popup.waitForSelector('${row(sourdough)}.read');
-    await waitForText(popup, '[data-test="sync-status"]', 'Synced at');
+    // Nothing waits and the server answers: the popup has no status line.
+    await popup.waitForSelector('[data-test="sync-status"]', hidden: true);
     await captureBoth(
       popup,
       'extension-popup-links.png',
@@ -367,7 +372,8 @@ void main() {
 
     proxy.refusing = true;
     final refusedBefore = proxy.refused;
-    await saveInExtension(darkSky);
+    // A 429 is no answer: the save waits in the outbox (GH77-AC38).
+    await saveInExtension(darkSky, badge: '…');
     // Only the proxy is polled: a DevTools call into the worker every 200 ms
     // keeps its 2 s timer from firing (GH-38).
     await ExtensionHarness.eventually(
@@ -377,12 +383,14 @@ void main() {
     );
     await Future<void>.delayed(const Duration(milliseconds: 500));
     popup = await openPopup();
+    // The popup shows the last links shown and the save that waits
+    // (GH77-AC40).
     await waitForText(
       popup,
       '[data-test="sync-status"]',
-      'Sync waits: too many requests. Next try at',
+      'These are the last links shown. 1 save waits for the server.',
     );
-    await popup.waitForSelector(row(darkSky));
+    await popup.waitForSelector('${row(darkSky)}[data-waiting="true"]');
     await capture(popup, 'extension-popup-sync-waits.png');
     await popup.close();
     proxy.refusing = false;
@@ -398,14 +406,21 @@ void main() {
     // --- The account is full ----------------------------------------------
 
     expect(await onServer(), hasLength(limit));
-    await saveInExtension(birdSongs);
+    // The full account keeps the save in the outbox, and the popup shows
+    // the message of the server (GH40-AC19, GH-77 decision 28).
+    await saveInExtension(birdSongs, badge: '…');
     popup = await openPopup();
     await waitForText(
       popup,
-      '[data-test="sync-status"]',
-      'the account is full',
+      '[data-test="notice"]',
+      'The account holds at most $limit links.',
     );
-    await popup.waitForSelector(row(birdSongs));
+    await waitForText(
+      popup,
+      '[data-test="sync-status"]',
+      '1 save waits for the server.',
+    );
+    await popup.waitForSelector('${row(birdSongs)}[data-waiting="true"]');
     await capture(popup, 'extension-popup-account-full.png');
     await popup.close();
 

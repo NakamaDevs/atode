@@ -55,9 +55,9 @@ The popup with links, one of them read, after a good sync.
 
 ### `extension-popup-sync-waits.png`
 
-![The popup while sync waits after "too many requests" (429)](extension-popup-sync-waits.png)
+![The popup after "too many requests" (429): the last links shown, and a save that waits](extension-popup-sync-waits.png)
 
-The popup while sync waits after "too many requests" (429).
+The popup after "too many requests" (429): the last links shown, and a save that waits.
 
 ### `extension-popup-account-full.png`
 
