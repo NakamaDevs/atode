@@ -10,6 +10,17 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- A mirror server can follow the main server and take over (#86). With
+  `ATODE_MIRROR=true`, the server waits while its database is a
+  PostgreSQL standby: it answers 503 with `Retry-After: 30` to every
+  request but `GET /mirror/status`, which gives the role and the replay
+  delay. When the database is promoted, the server starts as the main
+  server by itself. `deploy/mirror/` has the compose file and the setup,
+  standby, and promote scripts, and `docs/mirror.md` is the guide. The
+  main Postgres publishes port 5432 only when `shared/replication.env`
+  names the Tailscale address of the host. Without that file and without
+  `ATODE_MIRROR`, nothing changes.
+
 ## [0.15.0] - 2026-12-15
 
 - The iOS app can sign in with GitHub through the browser hand-off (#22).
