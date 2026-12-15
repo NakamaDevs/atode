@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
 
+import 'src/mirror/mirror_mode.dart';
+import 'src/mirror/mirror_postgres.dart';
 import 'src/accounts/accounts.dart';
 import 'src/accounts/bootstrap.dart';
 import 'src/accounts/cleanup.dart';
@@ -101,6 +103,8 @@ Future<Serverpod> startServer(
   SentryLocalConfig? sentryLocal,
 }) async {
   final env = environment ?? Platform.environment;
+  // A wrong value stops the start before anything binds (GH-86).
+  final mirror = readMirrorMode(env);
   final (:pod, :legacyToken, :owner, :errors) = _build(
     args,
     env,
@@ -224,6 +228,19 @@ Future<Serverpod> startServer(
       log: adminLog,
       guard: localOnly ? loopbackOnly() : null,
     );
+  }
+
+  // A mirror waits for the promotion of its database before Serverpod
+  // applies migrations or binds a port (GH86-AC1, GH86-AC3).
+  if (mirror) {
+    final read = postgresMirrorState(pod.config.database!);
+    pod.server.addMiddleware(mirrorStatus(read));
+    final gate = await MirrorGate.start(
+      read: read,
+      port: pod.config.apiServer.port,
+      log: stderr.writeln,
+    );
+    await gate.promoted;
   }
 
   await pod.start();

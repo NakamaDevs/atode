@@ -23,6 +23,10 @@ dependencies:
   # 4.0.0 was published on 2025-02-19. It checks the ES256 and RS256
   # signatures of passkeys in pure Dart (GH-53).
   pointycastle: 4.0.0
+  # 3.7.0 was published on 2026-11-22. Serverpod already depends on it. A
+  # mirror reads its replication state with it before Serverpod starts
+  # (GH-86), and the M8 migration test talks to Postgres directly.
+  postgres: 3.7.0
   # 4.2.0 was published on 2026-12-05, outside the 7-day quarantine.
   serverpod: 4.2.0
 
@@ -30,8 +34,5 @@ dev_dependencies:
   atode_client: any
   atode_sync_testing: any
   lints: 6.1.0
-  # 3.7.0 was published on 2026-11-22. Serverpod already depends on it; the
-  # M8 migration test talks to Postgres directly.
-  postgres: 3.7.0
   serverpod_test: 4.2.0
   test: 1.33.0
