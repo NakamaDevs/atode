@@ -407,6 +407,224 @@ Proof: `packages/atode_local_io/test/bucket_file_storage_area_test.dart`
 The tests for GH77-AC21 to AC23 came with the second design, after its
 first code.
 
+## Part 4: the Chrome extension reads from the server
+
+The owner decided on 2026-12-15 that the Chrome extension does not keep
+the link library. It reads from the server when the popup needs links,
+as the web app does. This part replaces the extension part of GH-76
+(GH76-AC1, AC7, AC8) and issue #81. Extension 0.12.0, which has the
+per-key store, is the last one with a library in `chrome.storage`.
+
+### Decisions
+
+21. **The server gets `link.recent` and `link.search` for a client
+    token.** Before, only the web session could read the newest links,
+    and only the remote MCP server could search. Both new methods give
+    pages in the order of the list: newest `savedAt` first, then the
+    normalized URL. A page has at most 100 links and an opaque cursor.
+    A null cursor in the answer says that no link follows.
+22. **A page holds link states with no `customAttributes`.** The popup
+    shows the title and the host only. The clocks come with each link,
+    so the extension can send a change of one field with `link.update`.
+    The state that it sends back has an empty attribute map with the
+    same clock, and the merge then keeps the map of the server.
+23. **Both methods have the build check of GH77-AC10.**
+24. **The popup shows the links that are not archived**, as before. The
+    search does the same.
+25. **The server compresses its answers with gzip** since GH-79. The
+    browser asks for it in each request, so the extension needs no
+    code for it.
+26. **The worker makes each server call.** The popup sends a message.
+    The worker is the one place with the client and the tokens.
+27. **A save goes to the server at once** with `link.save`, which says
+    if the link is new. When the server gives no answer, or no server
+    is set, the link goes to the outbox and the popup says so.
+28. **The outbox is one list of link states in `chrome.storage.local`**,
+    under `atode.outbox.v1`. The worker sends it with `link.update`, in
+    batches of 100, when it starts, when the popup opens, after a save
+    that got an answer, and each minute by an alarm while the outbox
+    has states. A state leaves the outbox only after the server took
+    it. The server refuses a state only when it is not valid or the
+    account is full; the worker then keeps the outbox and the popup
+    shows the error.
+29. **The extension keeps a cache of the last first page**, at most 50
+    links, under `atode.recent.v1`. The popup shows it when the server
+    gives no answer, with a line that says so. It never keeps a search
+    result or a later page.
+30. **"Mark read", "Mark unread", and "Archive" need the server.** The
+    popup sends the state of the row with the change and its time.
+    With no answer, nothing changes and the popup says so. These
+    changes have no queue: the outbox is for saves only.
+31. **The worker has no `delete` command.** The popup has no Delete
+    button since GH-69. A person deletes archived links in the web
+    app, the desktop app, the phone app, or the CLI.
+32. **The first start after the update removes the old library.** The
+    worker reads the old single value and each `atode.link/` key. The
+    states that the old sync did not send go to the outbox first: those
+    in the list of pending changes, or every link when no sync ever
+    ran. Then the worker removes the links, the sync cursor, and the
+    pending list. A flag under `atode.store.v2` says that this is done,
+    so it runs once.
+33. **The manifest does not ask for `unlimitedStorage`.** The outbox
+    and the cache are far below the 10 MiB of `chrome.storage.local`.
+34. **The status line of the popup changes.** It says "Sync is off."
+    with no server, "N saves wait for the server." with a full outbox,
+    and nothing more when the list came from the server.
+
+### Acceptance criteria
+
+```gherkin
+Scenario: GH77-AC29 The server gives the newest links in pages
+  Given an account with 120 links that are not archived, 3 archived links, and 2 deleted links
+  When a client calls link.recent with limit 50, then with each cursor that it gets
+  Then the calls give 50, 50, and 20 link states, newest savedAt first, then by normalized URL
+  And no state is archived or deleted
+  And the last answer has no cursor
+```
+
+```gherkin
+Scenario: GH77-AC30 A page of recent links has clocks and no attributes
+  Given a link with a customAttributes map and a read change
+  When a client calls link.recent
+  Then the state has the clocks of the link
+  And its customAttributes is null
+```
+
+```gherkin
+Scenario: GH77-AC31 The server refuses a bad recent or search request
+  Given a client with a valid token
+  When it calls link.recent or link.search with limit 0, limit 101, or a cursor that the server did not make
+  Then the server throws InvalidListRequest
+```
+
+```gherkin
+Scenario: GH77-AC32 The server searches titles and URLs in pages
+  Given an account where 7 links that are not archived have "dart" in the title or the URL, and one archived link has it too
+  When a client calls link.search with "DART" and limit 5, then with the cursor that it gets
+  Then the calls give 5 and 2 link states in the order of the list
+  And the archived link is in no answer
+  And a query with no word gives no link and no cursor
+```
+
+```gherkin
+Scenario: GH77-AC33 The new methods have the build check
+  Given a server with ATODE_MIN_CLIENT_VERSIONS set to chrome-extension=0.13.0
+  When a client calls link.recent or link.search with no build, or with chrome-extension/0.12.0
+  Then the server throws ClientUpdateRequired
+  And the same calls with chrome-extension/0.13.0 give an answer
+```
+
+```gherkin
+Scenario: GH77-AC34 A change sent back from a page keeps the attributes
+  Given a link on the server with a customAttributes map
+  When a client takes its state from link.recent, sets it read with a new read clock, and sends it with link.update
+  Then the link on the server is read
+  And its customAttributes map did not change
+```
+
+```gherkin
+Scenario: GH77-AC35 The popup lists links from the server
+  Given a signed-in extension and a server with 60 links
+  When the popup opens
+  Then the worker calls link.recent once with limit 50
+  And the popup shows those 50 links and a "More" button
+  And a click of "More" adds the next 10 links
+  And the extension made no link.list and no link.changes call
+```
+
+```gherkin
+Scenario: GH77-AC36 The popup searches through the server
+  Given a signed-in extension
+  When the person types a query in the search field and presses Enter
+  Then the worker calls link.search with the query
+  And the popup shows the answer
+  And an empty query shows the newest links again
+```
+
+```gherkin
+Scenario: GH77-AC37 A save goes to the server at once
+  Given a signed-in extension and a server that answers
+  When the person saves a page
+  Then the worker calls link.save with the link and source chromeExtension
+  And the outcome is created for a new link and duplicate for a known link
+  And the outbox is empty
+```
+
+```gherkin
+Scenario: GH77-AC38 A save with no answer waits in the outbox
+  Given an extension whose server gives no answer, or an extension with no server
+  When the person saves a page
+  Then the state of the link is in the outbox
+  And the popup says that the save waits for the server
+  And a second save of the same page says "Already saved." and adds nothing
+```
+
+```gherkin
+Scenario: GH77-AC39 The worker sends the outbox
+  Given an outbox with 150 states and a server that answers again
+  When the worker starts, the popup opens, or the outbox alarm fires
+  Then the worker calls link.update with 100 states, then with 50
+  And the outbox is empty
+  And a batch that the server did not answer stays in the outbox
+```
+
+```gherkin
+Scenario: GH77-AC40 The popup shows the cache when the server gives no answer
+  Given an extension that showed 50 links from the server before
+  When the popup opens and the server gives no answer
+  Then the popup shows the links of the cache
+  And a line says that these are the last links shown
+  And the cache never has more than 50 links
+```
+
+```gherkin
+Scenario: GH77-AC41 A read or archive change goes to the server at once
+  Given a popup with a link from the server
+  When the person clicks "Mark read", "Mark unread", or "Archive"
+  Then the worker sends the state of that link with the change and a new clock in link.update
+  And the popup loads the list again
+  And with no answer from the server, the popup says so and the outbox stays as it was
+```
+
+```gherkin
+Scenario: GH77-AC42 The update removes the old library and keeps unsent work
+  Given an extension of version 0.12.0 or older with stored links, of which 2 have changes that the sync did not send
+  When the worker of the new version starts
+  Then those 2 states are in the outbox
+  And chrome.storage.local has no atode.links.v1 value, no atode.link/ key, and no sync cursor
+  And a second start changes nothing
+```
+
+```gherkin
+Scenario: GH77-AC43 An extension that never synced keeps every link in the outbox
+  Given an extension of version 0.12.0 or older with 3 stored links and no server
+  When the worker of the new version starts
+  Then the 3 states are in the outbox
+  And the stored links are removed
+```
+
+```gherkin
+Scenario: GH77-AC44 The manifest does not ask for unlimitedStorage
+  Given the manifest of the extension
+  When its permissions are read
+  Then unlimitedStorage is not one of them
+```
+
+```gherkin
+Scenario: GH77-AC45 The extension works with a library of 150,000 links
+  Given a server with 150,000 links with GoodLinks attributes and a signed-in extension
+  When the popup opens, the person searches, and the person saves a page
+  Then each step ends in less than 3 seconds
+  And chrome.storage.local uses less than 1 MiB
+  And the extension made no link.list and no link.changes call
+```
+
+Proof: `packages/atode_server/test/integration/link_recent_test.dart`
+(GH77-AC29 to AC34), the unit tests of `apps/chrome_extension`
+(GH77-AC35 to AC44), and
+`e2e/scenarios/gh77_extension_on_demand_test.dart` (GH77-AC45, with
+AC35 to AC38 and AC42 in a real Chrome).
+
 ## Limits of the load test
 
 - The data is synthetic. Each link has about 1 KiB of `customAttributes`.

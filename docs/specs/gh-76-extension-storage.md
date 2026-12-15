@@ -4,6 +4,12 @@ Issue: [#76](https://github.com/NakamaDevs/atode/issues/76). Release:
 `chrome-extension-v0.12.0`. The #41 import of the owner's GoodLinks library
 (148,120 links) waits for this release.
 
+> **Replaced for the Chrome extension.** Since extension 0.13.0 the
+> extension keeps no link library (owner decision of 2026-12-15, spec
+> `gh-77-scale.md`, Part 4). GH76-AC1, AC7, and AC8 applied to extension
+> 0.12.0 only. The keyed store and the page writes of the sync
+> (GH76-AC2 to AC6, AC9) stay: the phone app uses them.
+
 ## Goal
 
 The Chrome extension keeps a library of 150,000 links with GoodLinks
