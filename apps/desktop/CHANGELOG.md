@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-15
+
 - The reader makes highlights (#73). Select text in the article, then
   press Command-Shift-H or the highlighter button. Each of your
   highlights has "Note…" and "Delete". GoodLinks highlights say "From
