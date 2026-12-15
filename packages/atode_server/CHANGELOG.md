@@ -10,17 +10,17 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-15
+
 - The iOS app can sign in with GitHub through the browser hand-off (#22).
   The client `atode-ios` takes only the redirect
   `https://<public host>/app/oauth/ios`. That page tells the person to go
   back to the app, and never shows the code. The Apple file adds
   `applinks` with that path only. Android follows with #67.
-
 - A client with a token can read its newest links and search them:
   `link.recent` and `link.search` (#77). Each gives pages of at most 100
   links that are not archived, newest first, with no `customAttributes`.
   The Chrome extension uses them in place of a full sync.
-
 - `link.putAttributes` merges a write to the `atode` namespace with the
   stored value by highlight, in the transaction that holds the link write
   lock (#83). So two devices that write the note and the highlights of
@@ -38,7 +38,6 @@ under the new version. See `docs/releasing.md`.
   that becomes a tombstone loses its article. The server takes requests
   up to 3 MiB, from 512 KiB, so a batch of 1 MiB of Markdown fits.
   Migration `20261215053420144-article-text` adds the table.
-
 - `account.archivedPage(cursor, limit)` gives the archived links one page
   at a time, newest archive first (#69). The cursor holds the archive
   time and the row id, so a delete between two pages skips no row. A new
