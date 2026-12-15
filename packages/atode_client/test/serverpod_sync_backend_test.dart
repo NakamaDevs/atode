@@ -11,6 +11,7 @@ class _FakeLink extends EndpointLink {
 
   final saves = <List<LinkData>>[];
   final lists = <(String?, int)>[];
+  final builds = <String?>[];
   final pages = <LinkPage>[];
   final updates = <List<LinkStateData>>[];
   final changePages = <ChangePage>[];
@@ -25,8 +26,9 @@ class _FakeLink extends EndpointLink {
   }
 
   @override
-  Future<ChangePage> changes(String? cursor, int limit) async {
+  Future<ChangePage> changes(String? cursor, int limit, {String? build}) async {
     lists.add((cursor, limit));
+    builds.add(build);
     return changePages.removeAt(0);
   }
 
@@ -37,8 +39,9 @@ class _FakeLink extends EndpointLink {
   }
 
   @override
-  Future<LinkPage> list(String? cursor, int limit) async {
+  Future<LinkPage> list(String? cursor, int limit, {String? build}) async {
     lists.add((cursor, limit));
+    builds.add(build);
     return pages.removeAt(0);
   }
 }
@@ -251,5 +254,22 @@ void main() {
           .push([for (var i = 0; i < 1200; i++) link(i)]);
       expect(fake.saves, hasLength(12));
     });
+  });
+
+  test('GH77-AC14: the pulls send the build of the client', () async {
+    final fake = _FakeLink(client)
+      ..pages.add(LinkPage(links: [], cursor: 'a', hasMore: false))
+      ..changePages.add(ChangePage(states: [], cursor: 'c', hasMore: false));
+    final backend = ServerpodSyncBackend(fake, build: 'mobile/0.7.0');
+    await backend.pull(null);
+    await backend.pullChanges(null);
+    expect(fake.builds, ['mobile/0.7.0', 'mobile/0.7.0']);
+  });
+
+  test('GH77-AC14: with no build, the pulls send none', () async {
+    final fake = _FakeLink(client)
+      ..changePages.add(ChangePage(states: [], cursor: 'c', hasMore: false));
+    await ServerpodSyncBackend(fake).pullChanges(null);
+    expect(fake.builds, [null]);
   });
 }

@@ -34,7 +34,7 @@ class CountingLink extends EndpointLink {
   }
 
   @override
-  Future<ChangePage> changes(String? cursor, int limit) async {
+  Future<ChangePage> changes(String? cursor, int limit, {String? build}) async {
     changeCalls++;
     return ChangePage(states: [], cursor: 'c1', hasMore: false);
   }

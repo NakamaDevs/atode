@@ -218,7 +218,19 @@ Scenario: GH77-AC13 A refused client can still save
   Then the server stores the link
 ```
 
-Proof: `test/client_versions_test.dart` (GH77-AC8 to AC12) and
+```gherkin
+Scenario: GH77-AC14 The sync backend sends the build of the client
+  Given a sync backend with the build mobile/0.7.0
+  When it pulls links or changes
+  Then each call carries that build
+  And a backend with no build sends none
+```
+
+Each client gives its build to the backend in the release that has the
+per-link store.
+
+Proof: `packages/atode_client/test/serverpod_sync_backend_test.dart`
+(GH77-AC14), `test/client_versions_test.dart` (GH77-AC8 to AC12) and
 `test/integration/client_versions_http_test.dart` (GH77-AC10 to AC13).
 The feed tests from before this change send no build to a server with no
 minimum (GH77-AC9).

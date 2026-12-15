@@ -42,8 +42,17 @@ final class ServerpodSyncBackend implements SyncBackend {
   ///
   /// With [pacer], each call to the server first passes it (GH38-AC9).
   ///
+  /// With [build], each pull tells the server the client build, such as
+  /// `mobile/0.7.0` (GH77-AC14). A server with a minimum client version
+  /// refuses a pull with no build.
+  ///
   /// Throws [ArgumentError] when [pageSize] is not from 1 to [maxPageSize].
-  ServerpodSyncBackend(this._link, {this.pageSize = maxPageSize, this.pacer}) {
+  ServerpodSyncBackend(
+    this._link, {
+    this.pageSize = maxPageSize,
+    this.pacer,
+    this.build,
+  }) {
     RangeError.checkValueInInterval(pageSize, 1, maxPageSize, 'pageSize');
   }
 
@@ -64,6 +73,9 @@ final class ServerpodSyncBackend implements SyncBackend {
 
   /// Spaces the calls, or null to send them at once.
   final CallPacer? pacer;
+
+  /// The client build that each pull sends, as `<name>/<version>`.
+  final String? build;
 
   Future<T> _call<T>(Future<T> Function() call) async {
     await pacer?.beforeCall();
@@ -96,7 +108,7 @@ final class ServerpodSyncBackend implements SyncBackend {
   /// rejects.
   @override
   Future<SyncPage> pull(String? cursor) async {
-    final page = await _call(() => _link.list(cursor, pageSize));
+    final page = await _call(() => _link.list(cursor, pageSize, build: build));
     return SyncPage(
       links: [for (final data in page.links) data.toLink()],
       cursor: page.cursor,
@@ -143,7 +155,9 @@ final class ServerpodSyncBackend implements SyncBackend {
   /// atode_sync rejects.
   @override
   Future<StatePage> pullChanges(String? cursor) async {
-    final page = await _call(() => _link.changes(cursor, pageSize));
+    final page = await _call(
+      () => _link.changes(cursor, pageSize, build: build),
+    );
     return StatePage(
       states: [for (final data in page.states) data.toState()],
       cursor: page.cursor,
