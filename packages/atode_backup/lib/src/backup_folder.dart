@@ -147,3 +147,26 @@ final class BackupFolder {
     _ => '$error',
   };
 }
+
+/// A folder that has no `manifest.json` and no `links.json`.
+final class NoBackupHere implements Exception {
+  const NoBackupHere(this.path);
+
+  final String path;
+
+  @override
+  String toString() => '$path is not a backup folder: it has no manifest.json.';
+}
+
+/// The files of the backup folder [backup], for [readBackupRecords] (#72).
+///
+/// Throws [NoBackupHere] when the folder has neither file.
+Future<Map<String, List<int>>> readBackupFiles(Directory backup) async {
+  final files = <String, List<int>>{};
+  for (final name in [manifestFile, linksFile]) {
+    final file = File('${backup.path}/$name');
+    if (file.existsSync()) files[name] = await file.readAsBytes();
+  }
+  if (files.isEmpty) throw NoBackupHere(backup.path);
+  return files;
+}

@@ -1,5 +1,5 @@
 name: atode_backup
-description: The backup format of Atode and a writer for a backup folder (#71).
+description: The backup format of Atode, a writer for a backup folder (#71), and the restore plan (#72).
 publish_to: none
 resolution: workspace
 
@@ -7,6 +7,8 @@ environment:
   sdk: ^3.14.1
 
 dependencies:
+  atode_core: any
+  atode_sync: any
   crypto: 3.0.8
 
 dev_dependencies:
