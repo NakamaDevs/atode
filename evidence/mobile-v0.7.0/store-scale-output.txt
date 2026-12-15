@@ -1,0 +1,4 @@
+Keyed link store on bucket files, with customAttributes
+links, folder MB, all pages s, last page ms, save ms, find ms, list ms
+150000, 205.1, 18.9, 59, 0, 11, 4263
+150000, 45.8, 16.9, 49, 0, 13, 1417

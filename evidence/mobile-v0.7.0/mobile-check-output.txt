@@ -1,0 +1,175 @@
+[mobile:check] $ scripts/mobile-check.sh
+Flutter 3.50.2 • channel stable • git@github.com:flutter/flutter.git
+Framework • revision 7ba05ddf9b (10 days ago) • 2026-12-04 15:16:04 -0800
+Engine • hash 30b324ad2b91dcbebcffcb12b29235730e06170e (revision 243fd89367) (12 days ago) • 2026-12-02 22:13:26.000Z
+Tools • Dart 3.14.2 • DevTools 2.61.0
+Resolving dependencies...
+Downloading packages...
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+  cupertino_http 3.2.0 (3.3.0 available)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+12 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Resolving dependencies...
+Downloading packages...
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  http 1.6.0 (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+10 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing atode_theme...                                        
+No issues found! (ran in 2.0s)
+Formatted 2 files (0 changed) in 0.01 seconds.
+00:00 +0: loading packages/atode_theme/test/theme_test.dart
+00:00 +0: GH60-AC2 the light theme is the theme of the owner
+00:00 +1: GH60-AC3 the dark theme matches the light theme
+00:00 +2: GH60-AC4 each bundled Inter file is the file that google_fonts 9.0.0 names
+00:00 +3: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +4: GH60-AC5 no request starts, also for a weight that is not in the package
+00:00 +5: GH60-AC6 the license of Inter is an asset and a license entry
+00:00 +6: All tests passed!
+Resolving dependencies...
+Downloading packages...
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+  cupertino_http 3.2.0 (3.3.0 available)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+12 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing mobile...                                             
+No issues found! (ran in 2.5s)
+Share Extension: one Swift file, 110 lines, no Flutter.
+Android backup: the secure store is excluded.
+Formatted 31 files (0 changed) in 0.07 seconds.
+00:00 +0: loading apps/mobile/test/secure_storage_area_test.dart
+00:00 +0: apps/mobile/test/secure_storage_area_test.dart: V2-AC15 keeps JSON values in the secure store
+00:00 +1: apps/mobile/test/secure_storage_area_test.dart: an unreadable value reads as missing
+00:00 +2: apps/mobile/test/share_text_test.dart: V2-AC7 the URL comes from the text, the title from the subject
+00:00 +3: apps/mobile/test/share_text_test.dart: V2-AC7 with no subject, the title is the text around the URL
+00:00 +4: apps/mobile/test/share_text_test.dart: V2-AC7 a URL alone has an empty title
+00:00 +5: apps/mobile/test/share_text_test.dart: V2-AC7 trailing punctuation is not part of the URL
+00:00 +6: apps/mobile/test/share_text_test.dart: V2-AC7 a closing bracket that belongs to the URL stays
+00:00 +7: apps/mobile/test/share_text_test.dart: V2-AC7 a separate url field wins over the text
+00:00 +8: apps/mobile/test/share_text_test.dart: V2-AC7 a text with no http or https URL gives nothing
+00:00 +9: apps/mobile/test/transport_test.dart: GH21-AC16: iOS and macOS use URLSession, the others use dart:io
+00:00 +10: apps/mobile/test/transport_test.dart: GH21-AC16: the dart:io kind opens the dart:io client
+00:00 +11: apps/mobile/test/transport_test.dart: GH21-AC16: no file of the app makes the generated client
+00:06 +12: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +13: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +14: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +15: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +16: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +17: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +18: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +19: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +20: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +21: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +22: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +23: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +24: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +25: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +26: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +27: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +28: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +29: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +30: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +31: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +32: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +33: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +34: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +35: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~1: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~2: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~3: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~4: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~5: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~6: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~7: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~8: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +36 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +37 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +38 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +39 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +40 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +41 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +42 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +43 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +44 ~8: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a URL that is not http or https
+00:07 +45 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen signs in with the production server by default
+00:07 +46 ~8: apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:07 +47 ~8: apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:07 +48 ~8: apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:08 +49 ~8: apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:08 +50 ~8: apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:08 +51 ~8: apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:08 +52 ~8: apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:08 +53 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:08 +54 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:08 +55 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:08 +56 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:08 +57 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:08 +58 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:08 +59 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:08 +60 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:08 +61 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:08 +62 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:08 +63 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:09 +64 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:09 +65 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:09 +66 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:09 +67 ~8: apps/mobile/test/shad_test.dart: GH60-AC12 the root of the app is ShadApp with the Atode themes
+00:09 +68 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC12 delete one archived link after the confirmation
+00:09 +69 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC12 delete one archived link after the confirmation
+00:09 +70 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:09 +71 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:09 +72 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 the icon buttons keep their labels with a tap action, and Back goes back
+00:09 +73 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 the system back action closes the sync screen
+00:09 +74 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 a row is one node with the title, a line break, and the host
+00:09 +75 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 a tap on the label of a field puts the cursor in that field
+00:10 +76 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 each field has its name as its label
+00:10 +77 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 Save and Disconnect are off while a check runs
+00:10 +78 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 on iOS, a swipe from the left edge goes back
+00:10 +79 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 the fields keep their keyboard settings
+00:10 +80 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on android
+00:10 +81 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on iOS
+00:10 +82 ~8: All tests passed!
+Pigeon output matches pigeons/share.dart.
