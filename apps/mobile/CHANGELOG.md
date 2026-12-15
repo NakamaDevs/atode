@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-15
+
 - The app does not keep the GoodLinks data of a link (#77). It asks the
   server to leave the `goodlinks` values out of each sync page, and it
   removes them from each answer of the server. With a library of 150,000
