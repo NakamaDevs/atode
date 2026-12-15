@@ -13,7 +13,9 @@ random token (e2e/bin/mobile_sync_server.dart). Then it checks:
 4. GH20-AC4, GH20-AC7: a link that another client saves shows in the app
    after a pull to refresh, with "Synced at".
 5. V2-AC15: no app log (Android) and no app file (iOS) holds the token.
-6. GH20-AC6: Disconnect removes the token.
+6. GH69-AC17: the archive screen deletes 1 archived link, then 2 more with
+   Select all, and the server keeps 3 tombstones.
+7. GH20-AC6: Disconnect removes the token.
 
 The token goes to Maestro only in the environment variable
 MAESTRO_ATODE_TOKEN. This script never prints it: every logged text has the
@@ -366,6 +368,22 @@ def main() -> int:
         maestro("sync_pull.yaml", TITLE=title)
         check(True, 'the list shows the link and "Synced at"')
         device.screenshot("3-synced")
+        log()
+
+        log("GH69-AC17: the archive screen deletes archived links")
+        archived_base = f"{base}/archived"
+        archived_title = f"Synthetic archived {run_id}"
+        check(server.ask(f"archived {archived_base} 3 {archived_title}") == "ok",
+              "another client saved 3 archived links")
+        marker = f"Synthetic marker {run_id}"
+        check(server.ask(f"save {base}/marker {marker}") == "ok", "another client saved a live marker link")
+        maestro("archive_delete.yaml", MARKER=marker, TITLE=archived_title)
+        check(True, 'the app deleted 1 link, then 2 with "Select all", and shows "No archived links."')
+        device.screenshot("3b-archive-empty")
+        wait_for("3 tombstones on the server",
+                 lambda: server.ask(f"tombstones {archived_base}") == "3", timeout=60)
+        check(True, "the server has 3 tombstones of the run")
+        maestro("sync_back.yaml")
         log()
 
         log("V2-AC15: the token is in no app log or file")

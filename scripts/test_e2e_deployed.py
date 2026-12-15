@@ -31,6 +31,9 @@ if os.environ.get("FAKE_SSH_FAIL") == ("seed" if seed else "cleanup"):
 if seed:
     hash_ = re.search(r"VALUES \('([0-9a-f]{64})'", sql).group(1)
     open(os.path.join(state, "hash"), "w").write(hash_)
+    session = re.search(r"INSERT INTO web_session[^;]*VALUES \('([0-9a-f]{64})'", sql)
+    if session:
+        open(os.path.join(state, "session-hash"), "w").write(session.group(1))
 elif "DELETE FROM account" in sql:
     try:
         os.remove(os.path.join(state, "hash"))
@@ -47,11 +50,16 @@ hash=$(printf '%s' "$ATODE_E2E_TOKEN" | shasum -a 256 | cut -d' ' -f1)
   echo "url: $ATODE_E2E_SERVER_URL"
   echo "host: $ATODE_E2E_SSH_HOST"
   [ "$hash" = "$(cat "$FAKE_STATE/hash" 2>/dev/null)" ] && echo "token: right" || echo "token: wrong"
+  session=$(printf '%s' "$ATODE_E2E_WEB_SESSION" | shasum -a 256 | cut -d' ' -f1)
+  [ -n "$ATODE_E2E_WEB_SESSION" ] && [ "$session" = "$(cat "$FAKE_STATE/session-hash" 2>/dev/null)" ] \
+    && echo "session: right" || echo "session: wrong"
   echo "output: $ATODE_E2E_OUTPUT"
 } >>"$FAKE_LOG"
 printf '%s' "$ATODE_E2E_TOKEN" >"$FAKE_STATE/token"
+printf '%s' "$ATODE_E2E_WEB_SESSION" >"$FAKE_STATE/session"
 echo "E2E ran" >"$ATODE_E2E_OUTPUT"
 [ -n "${FAKE_LEAK:-}" ] && echo "leak $ATODE_E2E_TOKEN" >>"$ATODE_E2E_OUTPUT"
+[ -n "${FAKE_LEAK_SESSION:-}" ] && echo "leak $ATODE_E2E_WEB_SESSION" >>"$ATODE_E2E_OUTPUT"
 [ -n "${FAKE_E2E_KILL:-}" ] && kill -TERM "$PPID" && sleep 5
 exit "${FAKE_E2E_STATUS:-0}"
 """
@@ -214,6 +222,57 @@ class E2EDeployedTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("FAIL an evidence file holds the token: e2e-deployed-output.txt", result.stdout)
         self.assertNotIn(self.token(), result.stdout + result.stderr)
+
+
+    # GH69-AC16: a web session of the test account, for the web app.
+
+    def session(self) -> str:
+        """The web session value that the E2E run got."""
+        return (self.tmp / "state" / "session").read_text()
+
+    def test_GH69_AC16_makes_a_web_session_of_the_test_account(self) -> None:
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        calls = self.log.read_text()
+        seed = calls.split("\n--\n")[0]
+        self.assertRegex(
+            seed,
+            r"INSERT INTO web_session \(\"sessionHash\", \"accountId\", \"createdAt\"\)\s*"
+            rf"VALUES \('[0-9a-f]{{64}}', '{ACCOUNT}', now\(\)\);",
+        )
+        self.assertLess(seed.index("INSERT INTO api_token"), seed.index("INSERT INTO web_session"))
+        self.assertIn("session: right", calls)
+        self.assertRegex(self.session(), r"^[A-Za-z0-9_-]{43}$")
+        self.assertNotEqual(self.session(), self.token())
+
+    def test_GH69_AC16_each_run_has_a_new_web_session(self) -> None:
+        self.run_script()
+        first = self.session()
+        self.run_script()
+        self.assertNotEqual(first, self.session())
+
+    def test_GH69_AC16_the_web_session_is_never_printed_or_left(self) -> None:
+        result = self.run_script()
+        session = self.session()
+        self.assertNotIn(session, result.stdout + result.stderr)
+        self.assertNotIn(session, self.log.read_text())
+        output = (self.evidence / "e2e-deployed-output.txt").read_text()
+        self.assertIn("PASS no evidence file holds the web session", output)
+        left = [p for p in self.tmp.rglob("*") if p.is_file() and p.parent.name != "state"
+                and session in p.read_text(errors="ignore")]
+        self.assertEqual(left, [])
+
+    def test_GH69_AC16_fails_when_the_output_holds_the_web_session(self) -> None:
+        result = self.run_script(FAKE_LEAK_SESSION="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FAIL an evidence file holds the web session: e2e-deployed-output.txt", result.stdout)
+        self.assertNotIn(self.session(), result.stdout + result.stderr)
+
+    def test_GH69_AC16_the_cleanup_counts_the_web_sessions_too(self) -> None:
+        self.run_script()
+        calls = self.log.read_text()
+        cleanup = calls[calls.index("args:"):]
+        self.assertIn(f"(SELECT count(*) FROM web_session WHERE \"accountId\" = '{ACCOUNT}')", cleanup)
 
 
 if __name__ == "__main__":

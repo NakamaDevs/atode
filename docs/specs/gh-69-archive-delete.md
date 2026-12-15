@@ -253,3 +253,49 @@ Scenario: GH69-AC15 A second client drops the deleted links
   Then client B has none of the 3 links
   And the server still has the 3 rows, with deletedAt set
 ```
+
+### Against production and on a phone (added after the release)
+
+The release left two gaps: the web delete was not checked against
+production, and the mobile delete was checked only with widget tests.
+
+Decisions:
+
+1. The deployed run signs in to the web app with a web session of the
+   synthetic test account (00000000-0000-4000-8000-000000006101).
+   `scripts/e2e-deployed.sh` makes a random session value, stores only its
+   SHA-256 hash in `web_session`, and gives the value to the E2E in
+   `ATODE_E2E_WEB_SESSION`, as it does with the token. The leak check
+   covers the value. The account delete at the end removes the session
+   (`onDelete=Cascade`), and the check of rows that are left counts it.
+2. A scenario never writes SQL to production. Locally, the scenario makes
+   the session with `server.sql()`, so the same steps run in both modes.
+3. The run deletes 121 archived links: 1 alone, then 120 in one bulk
+   delete, which is two `deleteArchivedLinks` calls of at most 100. The
+   local GH69-AC15 keeps the large case of 1,001 links.
+4. The mobile check runs in `mise run mobile:e2e:sync ios`: the simulator
+   boots with `xcrun simctl boot`, which opens no window, and Maestro taps
+   the labels of the archive screen.
+
+```gherkin
+Scenario: GH69-AC16 The web app deletes archived links on the deployed server
+  Given the deployed server and the synthetic test account with a web session
+  And another client archived 121 links and 1 live link of that account
+  When the web app deletes 1 archived link, then the other 120 in one bulk delete
+  Then the CLI as a second client syncs and has only the live link
+  And the server has 121 tombstones of the run
+  And no evidence file holds the token or the session value
+```
+
+Proof: `mise run e2e:deployed`, and the same scenario in `mise run e2e`.
+
+```gherkin
+Scenario: GH69-AC17 The mobile app deletes archived links on the iOS simulator
+  Given the mobile app on the iOS simulator, synced with a local server
+  And another client archived 3 links of the account
+  When the app deletes 1 archived link, then the other 2 with Select all
+  Then the archive screen shows "No archived links."
+  And the server has 3 tombstones of the run
+```
+
+Proof: `mise run mobile:e2e:sync ios`, headless.

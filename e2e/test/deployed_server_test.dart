@@ -65,6 +65,38 @@ void main() {
     });
   });
 
+  group('GH69-AC16: the web session of the test account', () {
+    final session = 's' * 43;
+
+    test('reads ATODE_E2E_WEB_SESSION, or null without it', () {
+      final env = {
+        'ATODE_E2E_SERVER_URL': 'https://atode.nakamadevs.com',
+        'ATODE_E2E_TOKEN': token,
+      };
+      expect(DeployedServer.fromEnvironment(env)!.webSession, isNull);
+      expect(
+        DeployedServer.fromEnvironment({
+          ...env,
+          'ATODE_E2E_WEB_SESSION': session,
+        })!.webSession,
+        session,
+      );
+    });
+
+    test('refuses a short value, and the error never shows it', () {
+      try {
+        DeployedServer.fromEnvironment({
+          'ATODE_E2E_SERVER_URL': 'https://atode.nakamadevs.com',
+          'ATODE_E2E_TOKEN': token,
+          'ATODE_E2E_WEB_SESSION': 'short-session-value',
+        });
+        fail('expected an ArgumentError');
+      } on ArgumentError catch (e) {
+        expect('$e', isNot(contains('short-session-value')));
+      }
+    });
+  });
+
   group('deleteLinksUnder', () {
     test('GH61-AC5: deletes only links of the test account under one E2E '
         'page server', () {

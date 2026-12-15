@@ -1,0 +1,37 @@
+# GH69-AC17: pull the archived links of another client, open the archive,
+# delete one link, then the other two with Select all. MARKER is the title
+# of a live link that the same client saved last, so when it shows, the
+# pull has the archived links too. TITLE is the start of each archived
+# title.
+appId: com.nakamadevs.atode
+---
+- swipe:
+    start: 50%, 30%
+    end: 50%, 75%
+    duration: 800
+- extendedWaitUntil:
+    visible: '${MARKER}[\s\S]*'
+    timeout: 30000
+- tapOn: "Archived links"
+- extendedWaitUntil:
+    visible: '${TITLE} 1[\s\S]*'
+    timeout: 15000
+- assertVisible: '${TITLE} 2[\s\S]*'
+- assertVisible: '${TITLE} 3[\s\S]*'
+- tapOn:
+    text: "Delete"
+    index: 0
+- assertVisible: "Delete 1 archived link?"
+- assertVisible: "This cannot be undone."
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Delete selected \\(0\\)"
+    timeout: 15000
+- tapOn: "Select all"
+- assertVisible: "Delete selected \\(2\\)"
+- tapOn: "Delete selected \\(2\\)"
+- assertVisible: "Delete 2 archived links?"
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "No archived links."
+    timeout: 30000
