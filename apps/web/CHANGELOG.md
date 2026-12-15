@@ -8,6 +8,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The generated server client has the optional `build` parameter of
+  `link.changes` and `link.list`, and the error `ClientUpdateRequired`
+  (#77). The web app does not call the link feed, so nothing changes for
+  the user.
+
 ## [0.5.0] - 2026-12-15
 
 - The account page has a "Backups" section (#71). For each device that
