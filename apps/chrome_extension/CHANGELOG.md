@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-15
+
 - The popup only archives (#69). It has no Delete button. Delete archived
   links in the web app, the desktop app, the mobile app, or with
   `atode delete`. The extension drops them at its next sync.
