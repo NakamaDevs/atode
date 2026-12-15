@@ -1,0 +1,44 @@
+Starting the local server ...
+Booting iPhone 18 Pro (iOS 27.2) headless ...
+Atode mobile sync E2E on ios (GH20-AC7)
+date:    2026-12-15T05:55:06Z
+commit:  930de02e2c20da6f40098d82a4893b518cd60b70 (with local changes)
+device:  iPhone 18 Pro, iOS 27.2
+server:  http://localhost:54739/ (local, new database, random token of 64 characters)
+run:     e7b35319
+app: atode-mobile-0.6.1-ios-simulator.zip
+
+GH20-AC3: a wrong token
+  ok: the app shows "The server refused the token."
+  screenshot: build/evidence/mobile-sync/ios-1-refused.png
+
+GH20-AC1 GH20-AC3: the run token
+  ok: the app shows "Connected." and "Connected to <host> with a saved token."
+  ok: no text on the screen holds the token
+  screenshot: build/evidence/mobile-sync/ios-2-connected.png
+
+GH20-AC4 GH20-AC7: a shared link reaches the server
+  ok: the server has the shared link
+
+GH20-AC4 GH20-AC7: a link from another client shows after a pull
+  ok: another client saved a link
+  ok: the list shows the link and "Synced at"
+  screenshot: build/evidence/mobile-sync/ios-3-synced.png
+
+GH69-AC17: the archive screen deletes archived links
+  ok: another client saved 3 archived links
+  ok: another client saved a live marker link
+  ok: the app deleted 1 link, then 2 with "Select all", and shows "No archived links."
+  screenshot: build/evidence/mobile-sync/ios-3b-archive-empty.png
+  ok: the server has 3 tombstones of the run
+
+V2-AC15: the token is in no app log or file
+  ok: no file or log line in the app containers and the app log holds the run token
+
+GH20-AC6: Disconnect
+  ok: the app shows "Sync is off."
+  screenshot: build/evidence/mobile-sync/ios-4-disconnected.png
+
+Maestro debug files with the run token: 3 (deleted with the folder)
+The local server stopped and its database was dropped.
+PASS: all sync checks passed.
