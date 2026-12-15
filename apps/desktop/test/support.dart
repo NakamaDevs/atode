@@ -238,8 +238,16 @@ final class TestApp {
             )
           : null,
       defaultServerUrl: serverUrl,
+      pickFolder: () async {
+        pickFolderCalls++;
+        return pickedFolder;
+      },
     );
   }
+
+  /// The folder that "Open a backup folder…" gives, or null for Cancel.
+  String? pickedFolder;
+  var pickFolderCalls = 0;
 
   final area = MemoryArea();
   final TestVault vault;

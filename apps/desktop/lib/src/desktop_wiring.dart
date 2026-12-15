@@ -33,6 +33,23 @@ Future<void> openInBrowser(String url) async {
   await Process.run(opener, [url]);
 }
 
+/// Shows the folder picker of macOS, and gives the POSIX path of the
+/// chosen folder, or null when the person cancels (GH-72). It runs only
+/// when the person selects "Open a backup folder…".
+Future<String?> pickFolderOnMac() async {
+  final result = await Process.run('osascript', [
+    '-e',
+    'POSIX path of (choose folder with prompt "Choose an Atode backup '
+        'folder (atode-backup-…)")',
+  ]);
+  if (result.exitCode != 0) return null;
+  final path = '${result.stdout}'.trim();
+  if (path.isEmpty) return null;
+  return path.length > 1 && path.endsWith('/')
+      ? path.substring(0, path.length - 1)
+      : path;
+}
+
 /// The controller of the installed app on this computer. [vault] replaces
 /// the vault of the system, and [binary] the bundled `atode`, for a test.
 Future<DesktopController> openDesktop({
@@ -88,5 +105,6 @@ Future<DesktopController> openDesktop({
             home: variables['HOME'],
           )
         : null,
+    pickFolder: operatingSystem == 'macos' ? pickFolderOnMac : null,
   );
 }

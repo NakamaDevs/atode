@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io' show Directory;
 
+import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart' show BackupReportData;
 import 'package:atode_core/atode_core.dart';
@@ -8,6 +10,29 @@ import 'package:flutter/foundation.dart';
 import 'mcp_control.dart';
 import 'backup.dart';
 import 'sync_scheduler.dart';
+
+/// The state of the restore view (GH-72).
+final class RestoreView {
+  RestoreView(this.backups);
+
+  /// The backups in the backup place, newest first.
+  final List<BackupSummary> backups;
+
+  /// The path of the chosen backup folder.
+  String? chosen;
+
+  /// The plan of [chosen]. Null until it is read, and after a restore.
+  RestorePlan? plan;
+
+  /// Whether a read or a write runs.
+  var working = false;
+
+  /// The result of the last restore.
+  String? result;
+
+  /// Why the last step failed. Never holds a token.
+  String? error;
+}
 
 /// The three lists of the main screen.
 enum LinkFilter { unread, read, archived }
@@ -30,7 +55,9 @@ final class DesktopController extends ChangeNotifier {
       Future<void> Function(BackupReportData report) report,
     )?
     backup,
-  }) : serverUrl = defaultServerUrl {
+    Future<String?> Function()? pickFolder,
+  }) : serverUrl = defaultServerUrl,
+       _pickFolder = pickFolder ?? (() async => null) {
     _scheduler = (scheduler ?? (sync) => SyncScheduler(sync: sync))(syncNow);
     this.backup = backup?.call(_syncBeforeBackup, _reportBackup)
       ?..onChange = notifyListeners;
@@ -130,6 +157,92 @@ final class DesktopController extends ChangeNotifier {
   /// "Back up now" (GH71-AC9).
   Future<void> backupNow() async {
     await backup?.now();
+  }
+
+  /// Shows a folder picker, and gives the chosen path or null.
+  final Future<String?> Function() _pickFolder;
+
+  /// The restore view, or null when it is closed (GH-72).
+  RestoreView? restore;
+
+  /// "Restore…": lists the backups of the backup place (GH72-AC11).
+  void openRestore() {
+    final place = backup?.place;
+    restore = RestoreView(place == null ? const [] : BackupFolder(place).all());
+    notifyListeners();
+  }
+
+  void closeRestore() {
+    restore = null;
+    notifyListeners();
+  }
+
+  /// "Open a backup folder…": plans the folder that the person picks.
+  Future<void> pickBackupFolder() async {
+    final path = await _pickFolder();
+    if (path == null || path.isEmpty) return;
+    await chooseBackup(path);
+  }
+
+  /// Reads the backup [path] and the account, and shows the plan. It
+  /// writes nothing (GH72-AC11). Signed out, it says to sign in first
+  /// (GH72-AC12).
+  Future<void> chooseBackup(String path) async {
+    final view = restore ??= RestoreView(const []);
+    view
+      ..chosen = path
+      ..plan = null
+      ..result = null
+      ..error = null;
+    if (signedIn != true) {
+      view.error =
+          'Sign in first. A restore writes the links to the account on the '
+          'server.';
+      notifyListeners();
+      return;
+    }
+    await _restoreStep(view, () async {
+      view.plan = await service.planRestoreFrom(Directory(path));
+    });
+  }
+
+  /// "Restore N links": writes the plan, then syncs (GH72-AC12).
+  Future<void> runRestore() async {
+    final view = restore;
+    final plan = view?.plan;
+    if (view == null || plan == null || signedIn != true) return;
+    await _restoreStep(view, () async {
+      final result = await service.applyRestorePlan(plan);
+      view
+        ..plan = null
+        ..result =
+            'Restored: ${result.written} '
+            '${result.written == 1 ? 'link' : 'links'} written.';
+    });
+    await refresh();
+  }
+
+  Future<void> _restoreStep(
+    RestoreView view,
+    Future<void> Function() step,
+  ) async {
+    if (view.working) return;
+    view.working = true;
+    notifyListeners();
+    try {
+      await step();
+    } on NoBackupHere catch (error) {
+      view.error = '$error';
+    } on BackupDamaged catch (error) {
+      view.error = '$error';
+    } on NotSignedInException {
+      view.error = 'Sign in first.';
+    } on Object catch (error) {
+      view.error = 'The restore failed: ${describeSyncError(error)}.';
+    } finally {
+      view.working = false;
+      notifyListeners();
+    }
   }
 
   /// Reads the links of [filter] and [query] from the local copy.

@@ -2,7 +2,8 @@
 
 Issue: [#72](https://github.com/NakamaDevs/atode/issues/72).
 Backup format: [gh-71-cloud-backup.md](gh-71-cloud-backup.md).
-Status: step 1 (shared restore, CLI, desktop) in progress.
+Status: step 1 (shared restore, CLI, desktop) is done on its branch.
+Google Drive and the phone apps come in later steps.
 
 ## Goal
 

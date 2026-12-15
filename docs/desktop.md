@@ -136,6 +136,21 @@ shows the home folder as `~`. The Backups section of the web app shows the
 last report of each device. A report that fails does not change the
 backup.
 
+## Restore from a backup (macOS)
+
+"Restore…" in the backup section opens the restore view (#72). It lists
+the backups in `iCloud Drive/Atode Backups`, newest first, with the time,
+the device, and the link count. "Open a backup folder…" takes any other
+backup folder, such as one of `atode backup`. A restore needs a sign-in,
+because it writes to the account on the server.
+
+After the choice, the view checks the backup against its manifest, reads
+the account, and shows the plan: Add, Merge, Same, and the links that the
+account deleted, which stay deleted. It writes nothing yet. "Restore N
+links" writes the plan, and then the app syncs. A restore never deletes a
+link and never makes a second copy of one. The rules are the same as for
+`atode restore`; see [Backup and restore](cli.md#backup-and-restore).
+
 ## The local MCP server
 
 The app holds the `atode` binary of the CLI: at

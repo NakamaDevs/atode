@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- "Restore…" in the backup section brings the links of a backup back into
+  the account (#72). It lists the backups in iCloud Drive, or opens any
+  backup folder, and shows the plan before it writes. Then the app syncs.
+  A restore never deletes a link and never makes a second copy of one.
 - When the app is signed in, it reports each backup to the server, good or
   failed (#71). The report has the time, the result, the link count, the
   folder name, and the SHA-256 of `links.json`, and no link data. A reason

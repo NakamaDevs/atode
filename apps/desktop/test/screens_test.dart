@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_cli/atode_cli.dart';
+import 'package:atode_core/atode_core.dart';
 import 'package:atode_desktop/src/backup.dart';
 import 'package:atode_desktop/src/ui/atode_app.dart';
 import 'package:atode_theme/atode_theme.dart';
@@ -514,6 +516,111 @@ void main() {
       find.textContaining('failed: iCloud Drive is off on this Mac.'),
       findsOneWidget,
     );
+  });
+
+  /// A backup folder with a backup of two synthetic links.
+  Future<(Directory, BackupWritten)> backupPlace(WidgetTester tester) async {
+    final place = Directory.systemTemp.createTempSync('atode-desktop-gh72-');
+    addTearDown(() => place.deleteSync(recursive: true));
+    final written = await tester.runAsync(
+      () => BackupFolder(place).write(
+        buildBackup(
+          records: {
+            for (final path in ['a', 'b'])
+              'https://example.com/$path': Link(
+                url: 'https://example.com/$path',
+                normalizedUrl: 'https://example.com/$path',
+                title: 'Synthetic $path',
+                savedAt: DateTime.utc(2026, 12, 1),
+                source: LinkSource.manual,
+              ).toJson(),
+          },
+          createdAt: DateTime.utc(2026, 12, 14, 21),
+          device: 'desktop-macos',
+          appVersion: '0.4.0',
+        ),
+      ),
+    );
+    return (place, written! as BackupWritten);
+  }
+
+  /// Taps [key], and waits for the restore step to end. The step reads
+  /// files in real time, and its sync waits on futures of the fake zone,
+  /// so the wait switches between real time and pumps.
+  Future<void> tapRestoreStep(
+    WidgetTester tester,
+    TestApp app,
+    String key,
+  ) async {
+    await tester.ensureVisible(find.byKey(Key(key)));
+    var started = false;
+    void watch() => started |= app.controller.restore?.working ?? false;
+    app.controller.addListener(watch);
+    addTearDown(() => app.controller.removeListener(watch));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => tester.tap(find.byKey(Key(key))));
+    for (var i = 0; i < 100; i++) {
+      if (started && app.controller.restore?.working == false) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(started, isTrue, reason: 'the tap on $key started no step');
+    expect(app.controller.restore?.working, isFalse, reason: '$key hangs');
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('GH72-AC11 GH72-AC12 "Restore…" lists the backups, shows the '
+      'plan, and restores', (tester) async {
+    final (place, written) = await backupPlace(tester);
+    final app = TestApp(backup: true, backupPlace: place);
+    await app.signInBefore();
+    await show(tester, app);
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('restore-open')));
+    await tester.tap(find.byKey(const Key('restore-open')));
+    await tester.pumpAndSettle();
+
+    final time = DateTime.utc(
+      2026,
+      12,
+      14,
+      21,
+    ).toLocal().toIso8601String().substring(0, 16).replaceFirst('T', ' ');
+    expect(find.text('$time · desktop-macos · 2 links'), findsOneWidget);
+    expect(find.text('Open a backup folder…'), findsOneWidget);
+    expect(find.byKey(const Key('restore-run')), findsNothing);
+
+    await tapRestoreStep(tester, app, 'restore-backup-${written.name}');
+    expect(find.text('Add: 2'), findsOneWidget);
+    expect(find.text('Merge: 0'), findsOneWidget);
+    expect(find.text('Restore 2 links'), findsOneWidget);
+    expect(app.server.states, isEmpty, reason: 'the plan writes nothing');
+
+    await tapRestoreStep(tester, app, 'restore-run');
+    expect(app.controller.restore!.error, isNull);
+    expect(find.text('Restored: 2 links written.'), findsOneWidget);
+    expect(app.server.states, hasLength(2));
+    expect(find.byKey(const Key('restore-run')), findsNothing);
+  });
+
+  testWidgets('GH72-AC1 the restore view shows why a backup is damaged, '
+      'and offers no restore', (tester) async {
+    final (place, written) = await backupPlace(tester);
+    File('${written.path}/links.json').writeAsStringSync('[]');
+    final app = TestApp(backup: true, backupPlace: place);
+    await app.signInBefore();
+    await show(tester, app);
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('restore-open')));
+    await tester.tap(find.byKey(const Key('restore-open')));
+    await tester.pumpAndSettle();
+    await tapRestoreStep(tester, app, 'restore-backup-${written.name}');
+    expect(find.textContaining('The backup is damaged'), findsOneWidget);
+    expect(find.byKey(const Key('restore-run')), findsNothing);
   });
 
   testWidgets('GH71-AC9 an app with no backup shows no backup section', (

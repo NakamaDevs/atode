@@ -1,3 +1,4 @@
+import 'package:atode_backup/atode_backup.dart' show RestoreGroup;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/services.dart';
@@ -1117,12 +1118,123 @@ class _BackupSection extends StatelessWidget {
                     .copyWith(color: theme.colorScheme.destructive),
         ),
         const SizedBox(height: 8),
-        ShadButton.outline(
-          key: const Key('backup-now'),
-          enabled: !backup.running,
-          onPressed: controller.backupNow,
-          child: Text(backup.running ? 'Backing up' : 'Back up now'),
+        Wrap(
+          spacing: 8,
+          children: [
+            ShadButton.outline(
+              key: const Key('backup-now'),
+              enabled: !backup.running,
+              onPressed: controller.backupNow,
+              child: Text(backup.running ? 'Backing up' : 'Back up now'),
+            ),
+            ShadButton.outline(
+              key: const Key('restore-open'),
+              onPressed: controller.restore == null
+                  ? controller.openRestore
+                  : controller.closeRestore,
+              child: Text(controller.restore == null ? 'Restore…' : 'Close'),
+            ),
+          ],
         ),
+        if (controller.restore case final view?) ...[
+          const SizedBox(height: 16),
+          _RestoreSection(controller: controller, view: view),
+        ],
+      ],
+    );
+  }
+}
+
+/// The restore view (GH72-AC11, GH72-AC12): the backups, the plan, and
+/// the result.
+class _RestoreSection extends StatelessWidget {
+  const _RestoreSection({required this.controller, required this.view});
+
+  final DesktopController controller;
+  final RestoreView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final plan = view.plan;
+    final writes = plan?.writes.length ?? 0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Restore', style: theme.textTheme.large),
+        const SizedBox(height: 4),
+        Text(
+          'A restore adds the links of a backup to the account. It never '
+          'deletes a link and never makes a second copy of one.',
+          style: _muted(theme),
+        ),
+        const SizedBox(height: 12),
+        if (view.backups.isEmpty)
+          Text('No backup in the backup place.', style: _muted(theme)),
+        for (final backup in view.backups)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: ShadButton.ghost(
+              key: Key('restore-backup-${backup.name}'),
+              enabled: !view.working,
+              onPressed: () => controller.chooseBackup(backup.path),
+              child: Text(
+                '${_BackupSection._time(backup.createdAt)} · '
+                '${backup.device} · ${backup.linkCount} '
+                '${backup.linkCount == 1 ? 'link' : 'links'}',
+              ),
+            ),
+          ),
+        const SizedBox(height: 4),
+        ShadButton.outline(
+          key: const Key('restore-pick'),
+          enabled: !view.working,
+          onPressed: controller.pickBackupFolder,
+          child: const Text('Open a backup folder…'),
+        ),
+        if (view.chosen case final chosen?) ...[
+          const SizedBox(height: 12),
+          _Selectable(chosen, style: _muted(theme)),
+        ],
+        if (view.working) ...[
+          const SizedBox(height: 8),
+          const Text('Reading…'),
+        ],
+        if (plan != null) ...[
+          const SizedBox(height: 8),
+          Text('Add: ${plan.count(RestoreGroup.add)}'),
+          Text('Merge: ${plan.count(RestoreGroup.merge)}'),
+          Text('Same: ${plan.count(RestoreGroup.same)}'),
+          Text(
+            'Deleted in the account, stays deleted: '
+            '${plan.count(RestoreGroup.deleted)}',
+          ),
+          Text('Not valid, skipped: ${plan.notValid}'),
+          if (plan.tooLarge > 0)
+            Text('Too large to merge, kept as they are: ${plan.tooLarge}'),
+          const SizedBox(height: 8),
+          if (writes == 0)
+            const Text('Nothing to restore.')
+          else
+            ShadButton(
+              key: const Key('restore-run'),
+              enabled: !view.working,
+              onPressed: controller.runRestore,
+              child: Text('Restore $writes ${writes == 1 ? 'link' : 'links'}'),
+            ),
+        ],
+        if (view.result case final result?) ...[
+          const SizedBox(height: 8),
+          Text(result),
+        ],
+        if (view.error case final error?) ...[
+          const SizedBox(height: 8),
+          Text(
+            error,
+            style: DefaultTextStyle.of(context).style
+                .copyWith(color: theme.colorScheme.destructive),
+          ),
+        ],
       ],
     );
   }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -108,6 +109,23 @@ final class BackupFolder {
     ]..sort((a, b) => b.compareTo(a));
   }
 
+  /// The complete backups of every device in this folder, newest first
+  /// (GH72-AC11). A folder whose manifest does not read is not in the list.
+  List<BackupSummary> all() {
+    if (!directory.existsSync()) return const [];
+    final pattern = RegExp(r'^atode-backup-\d{8}T\d{6}Z-[a-z0-9-]+$');
+    final found = <BackupSummary>[];
+    for (final entry in directory.listSync()) {
+      if (entry is! Directory || !pattern.hasMatch(_name(entry))) continue;
+      final summary = BackupSummary._read(entry, _name(entry));
+      if (summary != null) found.add(summary);
+    }
+    return found..sort((a, b) {
+      final time = b.createdAt.compareTo(a.createdAt);
+      return time != 0 ? time : b.name.compareTo(a.name);
+    });
+  }
+
   Future<List<String>> _check(String path) async {
     final folder = Directory(path);
     if (!folder.existsSync()) return ['$path does not exist'];
@@ -169,4 +187,40 @@ Future<Map<String, List<int>>> readBackupFiles(Directory backup) async {
   }
   if (files.isEmpty) throw NoBackupHere(backup.path);
   return files;
+}
+
+/// One backup in a folder, as its manifest describes it.
+final class BackupSummary {
+  const BackupSummary({
+    required this.name,
+    required this.path,
+    required this.createdAt,
+    required this.device,
+    required this.linkCount,
+  });
+
+  final String name;
+  final String path;
+  final DateTime createdAt;
+  final String device;
+  final int linkCount;
+
+  static BackupSummary? _read(Directory folder, String name) {
+    try {
+      final manifest = jsonDecode(
+        File('${folder.path}/$manifestFile').readAsStringSync(),
+      );
+      if (manifest is! Map) return null;
+      final createdAt = DateTime.parse(manifest['createdAt'] as String);
+      return BackupSummary(
+        name: name,
+        path: folder.path,
+        createdAt: createdAt.toUtc(),
+        device: manifest['device'] as String,
+        linkCount: manifest['linkCount'] as int,
+      );
+    } on Object {
+      return null;
+    }
+  }
 }

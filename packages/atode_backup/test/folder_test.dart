@@ -163,5 +163,34 @@ void main() {
       expect(again, isA<BackupFailed>());
       expect((again as BackupFailed).reason, contains('exists'));
     });
+
+    test('GH72-AC11: all lists the backups of every device, newest first, '
+        'from their manifests', () async {
+      final folder = BackupFolder(root);
+      await folder.write(content(count: 2, at: DateTime.utc(2026, 12, 10)));
+      await folder.write(
+        content(count: 5, at: DateTime.utc(2026, 12, 12), device: 'cli-work'),
+      );
+      await folder.write(content(at: DateTime.utc(2026, 12, 11)));
+      Directory('${root.path}/.atode-backup-20261213T000000Z-x.partial')
+          .createSync();
+      Directory('${root.path}/atode-backup-20261214T000000Z-damaged')
+          .createSync();
+      Directory('${root.path}/Other folder').createSync();
+      final all = folder.all();
+      expect(
+        [for (final b in all) b.name],
+        [
+          'atode-backup-20261212T000000Z-cli-work',
+          'atode-backup-20261211T000000Z-desktop-macos',
+          'atode-backup-20261210T000000Z-desktop-macos',
+        ],
+      );
+      expect(all.first.device, 'cli-work');
+      expect(all.first.linkCount, 5);
+      expect(all.first.createdAt, DateTime.utc(2026, 12, 12));
+      expect(all.first.path, '${root.path}/${all.first.name}');
+      expect(BackupFolder(Directory('${root.path}/none')).all(), isEmpty);
+    });
   });
 }
