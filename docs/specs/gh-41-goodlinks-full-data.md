@@ -765,7 +765,10 @@ hashes only.
    client keeps all links in one stored value, so a first sync of
    142,000 links takes hours and breaks the Chrome extension. The run
    waits for the per-link store and the minimum client version guard of
-   #77, and for the extension release with `unlimitedStorage` (#76).
+   #77. The Chrome extension does not keep the full store: it reads
+   from the server (owner decision, 2026-12-15). So the run also waits
+   for extension 0.13.0, the online popup of #77. It replaces the gate
+   of the extension release with `unlimitedStorage` (#76).
    Measured on 2026-12-15, before that change:
 
    | Client | 142,025 links |
@@ -858,9 +861,9 @@ finish, or the second run changed a value or stored a new link.
   model. Copy the `customAttributes` lines of Decision 5 into it by
   hand. GH41-AC8 and GH41-AC26 fail when they are missing.
 - **Local copy size.** About 1 KiB more for each GoodLinks link in the
-  local copy of each client (about 150 MB for 148,120 links). The Chrome
-  extension and the mobile app keep the full list. Check the extension
-  storage before the import; a later change can keep only some
+  local copy of each client (about 150 MB for 148,120 links). The mobile
+  app keeps the full list. The Chrome extension from 0.13.0 reads from
+  the server and keeps no full list. A later change can keep only some
   namespaces on a client.
 - **Hand-made column.**
   `serverpod create-migration` does not know the column. A later
