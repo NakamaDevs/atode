@@ -216,11 +216,101 @@ SELECT n, 'https://load.example/a/' || g, 'https://load.example/a/' || g,
       'wordCount', 300 + g % 4000, 'summary', repeat(md5(g::text) || ' ', 24)),
     'highlights', CASE WHEN g % 20 = 0 THEN jsonb_build_array(jsonb_build_object(
       'id', md5('h' || g), 'content', repeat('highlight text ', 20))) ELSE '[]'::jsonb END))
+    -- GH-97: a note on 1 link in 30, with a word of no title.
+    || CASE WHEN g % 30 = 0 THEN jsonb_build_object('atode', jsonb_build_object(
+      'note', 'A note about the kestrel ' || g)) ELSE '{{}}'::jsonb END
 FROM (SELECT g, nextval('link_id_seq') AS n,
         timestamp '2015-01-01' + g * interval '40 minutes' AS t
       FROM generate_series(1, {links}) AS g) AS s;
+-- GH-97: article text of about 2 KB on 1 link in 10. The word osprey is
+-- in the article of 1 link in 100 only.
+INSERT INTO article ("linkId", markdown, source, sha256, bytes, "updatedAt")
+SELECT id, m, 'goodlinks', encode(sha256(convert_to(m, 'UTF8')), 'hex'),
+  octet_length(m), "savedAt"
+FROM (SELECT id, "savedAt", '# Article ' || g || E'\n\n'
+        || repeat('A paragraph of article text ' || md5(g::text) || '. ', 40)
+        || CASE WHEN g % 100 = 0 THEN ' The osprey dives.' ELSE '' END AS m
+      FROM (SELECT id, "savedAt", substring(url FROM '[0-9]+$')::int AS g FROM link
+            WHERE "accountId" = '{account}' AND "deletedAt" IS NULL) AS l
+      WHERE g % 10 = 0) AS a;
 ANALYZE link;
+ANALYZE article;
 """
+
+
+# GH-97: the queries of link.find that the measurement times. Each runs
+# twice; the second time counts, so a cold cache does not decide.
+FIND_QUERIES = {
+    "text, a word of 1 in 7 titles": {"text": "charlie"},
+    "text, a word of 1 note in 30": {"text": "kestrel"},
+    "text, a word of 1 article in 100": {"text": "osprey"},
+    "text, a word of one link": {"text": "@one"},
+    "text, a word of no link": {"text": "zulu"},
+    "text, two words": {"text": "charlie kestrel"},
+    "unread, not archived": {"read": False, "archived": False},
+    "archived": {"archived": True},
+    "tag of 1 link in 40": {"tags": ["tag5"]},
+    "with highlights": {"hasHighlights": True},
+    "with article text": {"hasArticle": True},
+    "source goodLinks (each link)": {"source": "goodLinks"},
+    "source manual (no link)": {"source": "manual"},
+    "saved in one month": {"savedFrom": "2020-03-01T00:00:00.000Z", "savedBefore": "2020-04-01T00:00:00.000Z"},
+    "attribute, author of 1 link in 900": {"attributes": '{"goodlinks":{"fields":{"author":"Author 17"}}}'},
+    "attribute, no link": {"attributes": '{"goodlinks":{"fields":{"author":"Nobody"}}}'},
+    "attribute of each link": {"attributes": '{"goodlinks":{"source":"goodlinks"}}'},
+    "text, tag, and attribute": {"text": "charlie", "tags": ["tag5"],
+                                 "attributes": '{"goodlinks":{"fields":{"author":"Author 5"}}}'},
+}
+
+# The SQL of link.find for the plans, as PostgresLinkStore.findPage makes it.
+FIND_WORD = (
+    "id IN (SELECT id FROM link AS found WHERE found.\"accountId\" = '{account}' AND "
+    "atode_link_search(title, url, tags, found.\"customAttributes\") @@ to_tsquery('simple', '{word}:*') "
+    "UNION ALL SELECT \"linkId\" FROM article WHERE "
+    "to_tsvector('simple'::regconfig, left(markdown, 100000)) @@ to_tsquery('simple', '{word}:*'))"
+)
+FIND_PLANS = {
+    "text, a word of 1 in 7 titles": FIND_WORD.replace("{word}", "charlie"),
+    "text, a word of 1 note in 30": FIND_WORD.replace("{word}", "kestrel"),
+    "text, a word of 1 article in 100": FIND_WORD.replace("{word}", "osprey"),
+    "attribute, author of 1 link in 900": "\"customAttributes\" @> '{{\"goodlinks\":{{\"fields\":{{\"author\":\"Author 17\"}}}}}}'::jsonb",
+    "attribute, no link": "\"customAttributes\" @> '{{\"goodlinks\":{{\"fields\":{{\"author\":\"Nobody\"}}}}}}'::jsonb",
+    "attribute of each link": "\"customAttributes\" @> '{{\"goodlinks\":{{\"source\":\"goodlinks\"}}}}'::jsonb",
+}
+
+
+def find_section(api: "Api", database: str, account: str, out) -> dict:
+    """Times link.find for a text search and each filter, and gives the
+    plans of three queries (GH97-AC20)."""
+    one = psql(database, "SELECT md5('75000')").strip()[:12]
+    found: dict[str, dict] = {}
+    for name, query in FIND_QUERIES.items():
+        if query.get("text") == "@one":
+            query = {"text": one}
+        body = {"method": "find", "query": query, "limit": 50}
+        for _ in range(2):
+            answer, size, seconds = api.call("link", body)
+        found[name] = {"ms": round(seconds * 1000), "links": len(answer["states"]),
+                       "more": answer.get("cursor") is not None, "bytes": size}
+        say(f"{found[name]['ms']:7d} ms  {len(answer['states']):3d} links"
+            f"{'+' if answer.get('cursor') else ' '} {name}", out)
+    plans: dict[str, dict] = {}
+    say("\nPlans of link.find (EXPLAIN ANALYZE):", out)
+    for name, where in FIND_PLANS.items():
+        # As PostgresLinkStore.findPage: an expression order with attributes.
+        order = "(link.\"savedAt\" + interval '0 s')" if "customAttributes\" @>" in where else "link.\"savedAt\""
+        sql = (
+            f"SELECT id FROM link WHERE \"accountId\" = '{account}' AND \"deletedAt\" IS NULL "
+            f"AND {where.format(account=account)} "
+            f"ORDER BY {order} DESC, \"normalizedUrl\" COLLATE \"C\" ASC LIMIT 51"
+        )
+        plan = psql(database, f"EXPLAIN (ANALYZE, BUFFERS OFF, COSTS OFF, TIMING OFF, SUMMARY ON) {sql}")
+        millis = float(re.search(r"Execution Time: ([0-9.]+) ms", plan).group(1))
+        indexes = sorted(set(re.findall(r"(?:Index|Bitmap Index) (?:Only )?Scan(?: Backward)? (?:using|on) (\w+)", plan)))
+        plans[name] = {"ms": millis, "indexes": indexes, "plan": plan}
+        say(f"{millis:9.1f} ms  {name}: {', '.join(indexes) or 'no index'}", out)
+        say(plan, out)
+    return {"calls": found, "plans": plans}
 
 
 def free_port() -> int:
@@ -571,6 +661,9 @@ SELECT 'mean customAttributes bytes ' || round(avg(octet_length("customAttribute
             ]},
         )
         results["calls"] = calls
+
+        say("\n## link.find, first page of 50 (GH-97)", out)
+        results["find"] = find_section(api, database, account, out)
 
         say("\n## The remote MCP tools (/mcp)", out)
         mcp_token = "atode_mt_" + secrets.token_urlsafe(32)[:43].ljust(43, "A")

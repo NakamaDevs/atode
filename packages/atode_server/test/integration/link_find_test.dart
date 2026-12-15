@@ -381,6 +381,27 @@ void main() {
       ]);
     });
 
+    test('GH97-AC10: pages with an attributes filter keep the order', () async {
+      final tagged = {
+        'goodlinks': {
+          'fields': {'author': 'Ada'},
+        },
+      };
+      for (var i = 0; i < 5; i++) {
+        await put('ada-$i', minutes: i, attributes: tagged);
+      }
+      await put('ada-same', minutes: 2, attributes: tagged);
+      await put('other', minutes: 9);
+      expect(await find(LinkQuery(attributes: jsonEncode(tagged)), limit: 2), [
+        'ada-4',
+        'ada-3',
+        'ada-2',
+        'ada-same',
+        'ada-1',
+        'ada-0',
+      ]);
+    });
+
     test('GH97-AC11: the answer keeps customAttributes', () async {
       await put(
         'noted',

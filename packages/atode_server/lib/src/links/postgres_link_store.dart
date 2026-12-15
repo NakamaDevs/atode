@@ -678,11 +678,19 @@ class PostgresLinkStore implements LinkStore {
       if (filter.savedBefore != null) '"savedAt" < @before::timestamp',
       if (filter.attributes != null) '"customAttributes" @> @attributes::jsonb',
     ];
+    // With an attributes filter, the order is an expression that no index
+    // gives. Postgres then reads link_custom_attributes_idx and sorts the
+    // matches. Else, as it does not know how few rows match, it walks
+    // link_account_saved_at_idx: 165 ms for no match at 150,000 links,
+    // against 3 ms (GH97-AC20).
+    final order = filter.attributes == null
+        ? 'link."savedAt"'
+        : '(link."savedAt" + interval \'0 s\')';
     final rows = await _session.db.unsafeQuery(
       'SELECT id, "savedAt"::text AS saved, "normalizedUrl", '
       '"customAttributes"::text AS attributes FROM link '
       'WHERE ${where.join(' AND ')} '
-      'ORDER BY link."savedAt" DESC, "normalizedUrl" COLLATE "C" ASC '
+      'ORDER BY $order DESC, "normalizedUrl" COLLATE "C" ASC '
       'LIMIT @limit',
       parameters: QueryParameters.named({
         'account': accountId.uuid,
