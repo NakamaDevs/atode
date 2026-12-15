@@ -261,6 +261,36 @@ class ReasonsFileTest(unittest.TestCase):
             self.assertTrue(text.strip(), url)
 
 
+class ListingTest(unittest.TestCase):
+    """The listing drafts agree with the source (GH84-AC5, AC7, AC9)."""
+
+    STORE = eb.APP / "store"
+
+    def test_GH84_AC5_the_short_description_is_the_manifest_description(self) -> None:
+        manifest = json.loads((eb.APP / "web" / "manifest.json").read_text())
+        self.assertEqual(es.listing_field(self.STORE / "listing.md", "Short description"), manifest["description"])
+
+    def test_GH84_AC5_the_listing_name_is_the_manifest_name(self) -> None:
+        manifest = json.loads((eb.APP / "web" / "manifest.json").read_text())
+        self.assertEqual(es.listing_field(self.STORE / "listing.md", "Name"), manifest["name"])
+
+    def test_GH84_AC5_a_missing_field_is_an_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            listing = Path(tmp) / "listing.md"
+            listing.write_text("| Field | Value |\n|---|---|\n| Name | Atode |\n")
+            with self.assertRaises(KeyError):
+                es.listing_field(listing, "Short description")
+
+    def test_GH84_AC7_the_single_purpose_is_the_same_in_both_files(self) -> None:
+        practices = (self.STORE / "privacy-practices.md").read_text()
+        self.assertIn(es.load_reasons()["single_purpose"], " ".join(practices.split()))
+
+    def test_GH84_AC9_the_store_files_name_only_real_ui_labels(self) -> None:
+        for path in sorted(self.STORE.glob("*")):
+            with self.subTest(path=path.name):
+                self.assertNotIn("Connect to Atode", path.read_text())
+
+
 class MainTest(unittest.TestCase):
     def test_GH84_AC3_verify_needs_a_path(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()):

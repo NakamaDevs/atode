@@ -14,6 +14,10 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   permission or URL without a reason in `store/permissions.json`.
   `mise run extension:store-verify` checks a ZIP and changes nothing. The
   GitHub ZIP keeps its key, so the unpacked ID does not change.
+- `store/listing.md`, `store/privacy-practices.md`, and
+  `store/test-instructions.md` draft the Chrome Web Store listing, the
+  privacy answers, and the reviewer note (#84). A test keeps the listing
+  name and short description equal to the manifest.
 
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.

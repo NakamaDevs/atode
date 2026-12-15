@@ -1,0 +1,92 @@
+# Chrome Web Store privacy practices draft
+
+Draft for GH-84 (GH84-AC7). The owner types these answers into the Privacy
+tab of the Store dashboard. The reasons for each permission and each URL
+are in `apps/chrome_extension/store/permissions.json`, and the store check
+keeps that file equal to the manifest.
+
+## Single purpose
+
+Save the page you are on to your Atode reading list, and optionally sync
+that list with your Atode account.
+
+## Permission reasons
+
+Copy each reason from `apps/chrome_extension/store/permissions.json`:
+`activeTab`, `alarms`, `contextMenus`, `identity`, `storage`, and
+`unlimitedStorage`. The manifest asks for no host permission.
+
+## Remote code
+
+Answer: **No, I am not using remote code.**
+
+Reason: all JavaScript is in the package. It is compiled from Dart with
+`dart compile js`. The pages load only scripts from the package, and the
+manifest has no remote script source. The extension sends and receives
+only JSON data. `scripts/extension_store.py verify` fails on `eval`,
+`new Function`, `importScripts`, a remote script tag, and a content
+security policy that allows remote or eval code.
+
+## Data that leaves the browser
+
+Data leaves the browser only after the person chooses "Sign in" on the
+options page (the popup links there with "Set up sync").
+It goes only to the server on the options page. The default is
+`https://atode.nakamadevs.com/`. With no sign-in, Atode sends nothing.
+
+| Data | When | Source |
+|---|---|---|
+| Address, title, and save time of each saved link | sync, after sign-in | `packages/atode_client/lib/src/link_mapping.dart` |
+| Read, archive, favorite, tags, and the time of each change | sync, after sign-in | `packages/atode_client/lib/src/link_mapping.dart` |
+| A device label, such as "Chrome on macOS", and a random installation ID | sign-in | `lib/src/options_controller.dart` (`browserLabel`), `lib/src/sign_in_commands.dart` (`installationKey`) |
+| Sign-in request: PKCE challenge, state, and the redirect `https://<extension id>.chromiumapp.org/oauth` | sign-in | `packages/atode_client/lib/src/browser_handoff.dart` |
+| Access and refresh tokens of the device | each sync call, and sign-out | `packages/atode_local/lib/src/settings_credential_store.dart` |
+
+Atode reads from the browser only the address and title of the tab that
+the person saves, or the address of the link that the person
+right-clicks. It does not read page content, history, or other tabs.
+
+## Data-use boxes
+
+| Store box | Answer | Why |
+|---|---|---|
+| Personally identifiable information | Yes | The Atode account has a name and an email. The extension shows the account name after sign-in. |
+| Health information | No | |
+| Financial and payment information | No | |
+| Authentication information | Yes | The device tokens, after sign-in. |
+| Personal communications | No | |
+| Location | No | |
+| Web history | Yes | Only the pages that the person saves. Not the browsing history. |
+| User activity | No | Atode records no clicks, keys, or scrolls. |
+| Website content | No | Atode keeps the title only. No page text. |
+
+The owner checks the boxes that the final policy text supports. If the
+reviewer reads "Web history" as the full history, the answer stays "Yes"
+with the reason above.
+
+## Certifications
+
+Check all three:
+
+1. I do not sell or transfer user data to third parties, apart from the
+   approved use cases.
+2. I do not use or transfer user data for purposes that are unrelated to
+   my item's single purpose.
+3. I do not use or transfer user data to determine creditworthiness or
+   for lending purposes.
+
+## Limited Use
+
+Atode calls no Google API that gives user data.
+`chrome.identity.launchWebAuthFlow` opens the sign-in page of the Atode
+server. It does not use a Google account. The privacy policy still holds
+the Limited Use statement word for word (GH84-AC8):
+
+> The use of information received from Google APIs will adhere to the
+> Chrome Web Store User Data Policy, including the Limited Use
+> requirements.
+
+## Open items
+
+- The privacy policy page is not live (GH84-AC8).
+- A test must compare these data items with the privacy policy (GH84-AC8).

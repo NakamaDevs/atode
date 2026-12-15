@@ -1,0 +1,63 @@
+# Chrome Web Store test instructions draft
+
+Draft for GH-84 (GH84-AC9). The owner types this text into the "Test
+instructions" field of the Store dashboard.
+
+**This file holds no password, token, or code.** The owner makes the
+reviewer test account and types its sign-in details into the Store form
+only. Do not add them to this repository, to an issue, or to a log.
+
+## Text for the reviewer
+
+Atode saves the page you are on to a reading list. It works without an
+account. Sync with an Atode account is optional.
+
+### Save a page with no account
+
+1. Open any web page, for example https://example.com/.
+2. Click the Atode button in the toolbar. The popup shows the page in the
+   list. The button shows a badge.
+3. Click the button again on the same page. Atode does not add a second
+   copy.
+4. Right-click a link on a page and choose "Save to Atode". The popup
+   shows that link.
+5. In the popup, mark a link read, then archive it.
+
+No data leaves the browser in these steps.
+
+### Optional: sign in and sync
+
+An Atode account needs an invite. The "Credentials" fields of this form
+hold a one-time invite link for a test account.
+
+1. Open the invite link. Enter a name and select "Make a passkey". Your
+   device saves the passkey. Save the recovery code that the page shows.
+2. In the Atode popup, choose "Set up sync". The options page opens in a
+   tab.
+3. Keep the server URL `https://atode.nakamadevs.com/`.
+4. Choose "Sign in". A sign-in window opens on the Atode server. Sign in
+   with the passkey of step 1.
+5. The window closes. The options page shows "Signed in as" with the
+   account name and the device name.
+6. Save a page. Open https://atode.nakamadevs.com/ and sign in with the
+   passkey. The page is in the list.
+7. On the options page, choose "Sign out". The sync stops.
+
+## Owner steps (not for the reviewer)
+
+- Choose the reviewer path before the submission:
+  - **Option A**: make a one-time invite link in the admin site on the day
+    of the submission. Type it only into the Store "Credentials" fields.
+    The link works one time, for 7 days (`docs/passkeys.md`). A review
+    that starts later finds a dead link.
+  - **Option B**: give no account. The note then says that sync needs an
+    invite, and the reviewer tests the local save only. The review can
+    still ask for an account.
+- Never give the reviewer the owner's API token or the owner's account.
+- After the review, revoke the test account devices in the admin site.
+
+## Open items
+
+- The owner chooses option A or option B.
+- What "Sign out" does to the local links is checked in GH84-AC11. This
+  note does not claim it.

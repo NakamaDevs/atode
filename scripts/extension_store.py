@@ -260,6 +260,15 @@ def make_store_zip(build: Path, out: Path, version: str, reasons: dict) -> list[
     return check_sums(sums)
 
 
+def listing_field(listing: Path, field: str) -> str:
+    """The value of [field] in the Markdown table of listing.md (GH84-AC5)."""
+    for line in listing.read_text(encoding="utf-8").splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) >= 2 and cells[0] == field:
+            return cells[1]
+    raise KeyError(f"{listing.name} has no {field} row.")
+
+
 def _option(argv: list[str], name: str) -> str | None:
     if name in argv:
         index = argv.index(name)
