@@ -34,7 +34,10 @@ void main() {
 
 void _start() {
   final local = ChromeLocalStorage();
-  final store = StorageAreaLinkStore(local);
+  // One key for each link (GH-76). The first call moves the old single
+  // value, so the worker starts it now.
+  final store = KeyedLinkStore(local);
+  unawaited(store.ready());
   // The refresh token stays in chrome.storage.local, and the access token
   // in chrome.storage.session (GH54-AC38).
   final credentials = SettingsCredentialStore(

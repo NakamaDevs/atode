@@ -30,7 +30,7 @@ DEV_BUILD = ROOT / "build" / "extension-dev"
 # Text that only the sentry local reporter puts in compiled code (GH36-AC7).
 REPORTER_MARKERS = ("api/0/envelope", "atode@127.0.0.1")
 # `identity` opens the sign-in window of the server (#53).
-PERMISSIONS = {"storage", "alarms", "contextMenus", "activeTab", "identity"}
+PERMISSIONS = {"storage", "unlimitedStorage", "alarms", "contextMenus", "activeTab", "identity"}
 # The shared web theme and the Inter files that it names (GH-65).
 THEME_CSS = Path("packages") / "atode_web_theme" / "atode.css"
 THEME_FONT_DIR = Path("packages") / "atode_theme" / "fonts"

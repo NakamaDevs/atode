@@ -29,7 +29,7 @@ JSObject _api(String path) {
 /// One area of `chrome.storage` as a [StorageArea].
 ///
 /// Values cross the boundary as JSON text, so Dart sees plain maps and lists.
-base class ChromeStorage implements StorageArea {
+base class ChromeStorage implements KeyedStorageArea {
   ChromeStorage(this.area);
 
   /// `local` or `session`.
@@ -58,6 +58,73 @@ base class ChromeStorage implements StorageArea {
     await _api('storage.$area')
         .callMethod<JSPromise<JSAny?>>('remove'.toJS, key.toJS)
         .toDart;
+  }
+
+  /// One `get` with an array of keys (GH-76).
+  @override
+  Future<Map<String, Object?>> getMany(Iterable<String> keys) async {
+    final list = keys.toList();
+    if (list.isEmpty) return {};
+    final result = await _api('storage.$area')
+        .callMethod<JSPromise<JSObject>>('get'.toJS, _parse(jsonEncode(list)))
+        .toDart;
+    return _decodeItems(result);
+  }
+
+  /// `getKeys` and one `get` of the matching keys. Chrome before 130 has no
+  /// `getKeys`: then one `get(null)` (GH-76).
+  @override
+  Future<Map<String, Object?>> getPrefixed(String prefix) async {
+    final storage = _api('storage.$area');
+    if (storage.has('getKeys')) {
+      final keys = await storage
+          .callMethod<JSPromise<JSArray<JSString>>>('getKeys'.toJS)
+          .toDart;
+      return getMany([
+        for (final key in keys.toDart)
+          if (key.toDart.startsWith(prefix)) key.toDart,
+      ]);
+    }
+    final all = await storage
+        .callMethod<JSPromise<JSObject>>('get'.toJS, null)
+        .toDart;
+    return {
+      for (final entry in _decodeItems(all).entries)
+        if (entry.key.startsWith(prefix)) entry.key: entry.value,
+    };
+  }
+
+  /// One `set` with every item (GH-76).
+  @override
+  Future<void> setMany(Map<String, Object?> items) async {
+    if (items.isEmpty) return;
+    await _api('storage.$area')
+        .callMethod<JSPromise<JSAny?>>(
+          'set'.toJS,
+          _parse(jsonEncode(items)),
+        )
+        .toDart;
+  }
+
+  /// One `remove` with an array of keys (GH-76).
+  @override
+  Future<void> removeMany(Iterable<String> keys) async {
+    final list = keys.toList();
+    if (list.isEmpty) return;
+    await _api('storage.$area')
+        .callMethod<JSPromise<JSAny?>>(
+          'remove'.toJS,
+          _parse(jsonEncode(list)),
+        )
+        .toDart;
+  }
+
+  /// The items of a `get` result as Dart values.
+  static Map<String, Object?> _decodeItems(JSObject result) {
+    final decoded = jsonDecode(_stringify(result));
+    return decoded is Map
+        ? {for (final entry in decoded.entries) '${entry.key}': entry.value}
+        : {};
   }
 }
 

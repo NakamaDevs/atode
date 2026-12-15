@@ -12,6 +12,11 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   `link.changes` and `link.list`, and the error `ClientUpdateRequired`
   (#77). This component does not send a build yet, so nothing changes for
   the user.
+- The extension keeps a library of 150,000 links (#76). It asks for
+  `unlimitedStorage`, which shows no new warning on install, and it keeps
+  each link under its own key. The first start after the update moves
+  the links of the old single value. A sync applies each page of 500
+  links when it comes and saves its place, so a stopped sync continues.
 
 ## [0.11.0] - 2026-12-15
 

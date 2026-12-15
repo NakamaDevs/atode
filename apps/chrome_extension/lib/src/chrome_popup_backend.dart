@@ -22,7 +22,9 @@ Future<JSAny?> _call(String api, String method, [JSAny? argument]) =>
         .toDart;
 
 final class ChromePopupBackend implements PopupBackend {
-  final _store = StorageAreaLinkStore(ChromeLocalStorage());
+  // The popup only reads, so it never moves the old value: the worker
+  // does (GH-76).
+  final _store = KeyedLinkStore(ChromeLocalStorage(), moveOldValue: false);
 
   @override
   Future<ToolbarTab?> toolbarTab() async {
