@@ -10,6 +10,19 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `link.find` searches and filters all links of the account, one page
+  at a time (#97). It takes a `LinkQuery`: text words, read and
+  archived, tags, highlights, article text, source, a saved date range,
+  and a `customAttributes` object that the link must contain. A text
+  word matches the start of a word in the title, the URL, the tags, the
+  summary, the note, the highlights, or the first 100,000 characters of
+  the article text. The migration `20261215183000000-link-search` adds
+  the function `atode_link_search` and the GIN indexes `link_search_idx`
+  and `article_search_idx`. Serverpod logs a "Missing Index" warning for
+  each at start, as for `link_custom_attributes_idx`.
+
 - `link.changes` takes `omit`, a list of at most 8 namespace names (#77).
   Each state of the page then has its `customAttributes` without those
   namespaces. The database removes them, and the clocks stay the same.

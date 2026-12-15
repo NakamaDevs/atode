@@ -39,6 +39,7 @@ import 'package:atode_client/src/protocol/links/attributes_update.dart'
 import 'package:atode_client/src/protocol/links/change_page.dart' as _iq04zb5p;
 import 'package:atode_client/src/protocol/links/link_data.dart' as _ihr6x9py;
 import 'package:atode_client/src/protocol/links/link_page.dart' as _imxvqyh1;
+import 'package:atode_client/src/protocol/links/link_query.dart' as _ivukn1wk;
 import 'package:atode_client/src/protocol/links/link_state_data.dart'
     as _i796pnt3;
 import 'package:atode_client/src/protocol/links/link_state_page.dart'
@@ -398,6 +399,25 @@ class EndpointLink extends _isc.EndpointRef {
     String? cursor,
     String? build,
   }) => caller.callServerEndpoint<_iplzzf2v.LinkStatePage>('link', 'search', {
+    'query': query,
+    'limit': limit,
+    'cursor': cursor,
+    'build': build,
+  });
+
+  /// Returns one page of the live links that match [query], in the order
+  /// of [recent], at most [limit], with their customAttributes (GH-97).
+  /// The cursor of the answer is null when no link follows.
+  ///
+  /// Throws [InvalidListRequest] as [recent] does, and when [query] is not
+  /// valid (GH97-AC12). Throws [ClientUpdateRequired] when the server does
+  /// not serve [build].
+  _ida.Future<_iplzzf2v.LinkStatePage> find(
+    _ivukn1wk.LinkQuery query,
+    int limit, {
+    String? cursor,
+    String? build,
+  }) => caller.callServerEndpoint<_iplzzf2v.LinkStatePage>('link', 'find', {
     'query': query,
     'limit': limit,
     'cursor': cursor,

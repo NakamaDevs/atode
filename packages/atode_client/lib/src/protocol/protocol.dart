@@ -58,6 +58,7 @@ import 'links/invalid_save_request.dart' as _inf45dli;
 import 'links/invalid_update_request.dart' as _ids5wzwf;
 import 'links/link_data.dart' as _irdcztoh;
 import 'links/link_page.dart' as _ibkwe0ve;
+import 'links/link_query.dart' as _is5avviz;
 import 'links/link_quota_exceeded.dart' as _ir23no55;
 import 'links/link_state_data.dart' as _iqbaac7h;
 import 'links/link_state_page.dart' as _i97uagpf;
@@ -89,6 +90,7 @@ export 'links/invalid_save_request.dart';
 export 'links/invalid_update_request.dart';
 export 'links/link_data.dart';
 export 'links/link_page.dart';
+export 'links/link_query.dart';
 export 'links/link_quota_exceeded.dart';
 export 'links/link_state_data.dart';
 export 'links/link_state_page.dart';
@@ -135,6 +137,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ids5wzwf.InvalidUpdateRequest>,
           _isc.getType<_irdcztoh.LinkData>,
           _isc.getType<_ibkwe0ve.LinkPage>,
+          _isc.getType<_is5avviz.LinkQuery>,
           _isc.getType<_ir23no55.LinkQuotaExceeded>,
           _isc.getType<_iqbaac7h.LinkStateData>,
           _isc.getType<_i97uagpf.LinkStatePage>,
@@ -166,6 +169,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ids5wzwf.InvalidUpdateRequest?>,
           _isc.getType<_irdcztoh.LinkData?>,
           _isc.getType<_ibkwe0ve.LinkPage?>,
+          _isc.getType<_is5avviz.LinkQuery?>,
           _isc.getType<_ir23no55.LinkQuotaExceeded?>,
           _isc.getType<_iqbaac7h.LinkStateData?>,
           _isc.getType<_i97uagpf.LinkStatePage?>,
@@ -176,6 +180,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_iqbaac7h.LinkStateData>>,
           _isc.getType<List<String>>,
           _isc.getType<List<_irdcztoh.LinkData>>,
+          _isc.getType<List<String>?>,
           _isc.getType<List<_ii38wkd0.PasskeyInfo>>,
           _isc.getType<List<_ihr6x9py.LinkData>>,
           _isc.getType<List<String>>,
@@ -217,6 +222,7 @@ class Protocol extends _isc.SerializationManager
           'InvalidUpdateRequest',
           'LinkData',
           'LinkPage',
+          'LinkQuery',
           'LinkQuotaExceeded',
           'LinkStateData',
           'LinkStatePage',
@@ -321,6 +327,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _ibkwe0ve.LinkPage) {
       return _ibkwe0ve.LinkPage.fromJson(data) as T;
+    }
+    if (t == _is5avviz.LinkQuery) {
+      return _is5avviz.LinkQuery.fromJson(data) as T;
     }
     if (t == _ir23no55.LinkQuotaExceeded) {
       return _ir23no55.LinkQuotaExceeded.fromJson(data) as T;
@@ -445,6 +454,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_ibkwe0ve.LinkPage?>()) {
       return (data != null ? _ibkwe0ve.LinkPage.fromJson(data) : null) as T;
     }
+    if (t == _isc.getType<_is5avviz.LinkQuery?>()) {
+      return (data != null ? _is5avviz.LinkQuery.fromJson(data) : null) as T;
+    }
     if (t == _isc.getType<_ir23no55.LinkQuotaExceeded?>()) {
       return (data != null ? _ir23no55.LinkQuotaExceeded.fromJson(data) : null)
           as T;
@@ -488,6 +500,12 @@ class Protocol extends _isc.SerializationManager
       return (data as List)
               .map((e) => deserialize<_irdcztoh.LinkData>(e))
               .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<String>?>()) {
+      return (data != null
+              ? (data as List).map((e) => deserialize<String>(e)).toList()
+              : null)
           as T;
     }
     if (t == List<_ii38wkd0.PasskeyInfo>) {
@@ -595,6 +613,7 @@ class Protocol extends _isc.SerializationManager
       _ids5wzwf.InvalidUpdateRequest => 'InvalidUpdateRequest',
       _irdcztoh.LinkData => 'LinkData',
       _ibkwe0ve.LinkPage => 'LinkPage',
+      _is5avviz.LinkQuery => 'LinkQuery',
       _ir23no55.LinkQuotaExceeded => 'LinkQuotaExceeded',
       _iqbaac7h.LinkStateData => 'LinkStateData',
       _i97uagpf.LinkStatePage => 'LinkStatePage',
@@ -665,6 +684,8 @@ class Protocol extends _isc.SerializationManager
         return 'LinkData';
       case _ibkwe0ve.LinkPage():
         return 'LinkPage';
+      case _is5avviz.LinkQuery():
+        return 'LinkQuery';
       case _ir23no55.LinkQuotaExceeded():
         return 'LinkQuotaExceeded';
       case _iqbaac7h.LinkStateData():
@@ -761,6 +782,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'LinkPage') {
       return deserialize<_ibkwe0ve.LinkPage>(data['data']);
+    }
+    if (dataClassName == 'LinkQuery') {
+      return deserialize<_is5avviz.LinkQuery>(data['data']);
     }
     if (dataClassName == 'LinkQuotaExceeded') {
       return deserialize<_ir23no55.LinkQuotaExceeded>(data['data']);

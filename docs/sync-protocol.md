@@ -23,6 +23,7 @@ client's API token as `Authorization: Bearer <token>` (M8).
 | `list(cursor, limit)` | Returns the live links that changed after `cursor` (M4). Older clients use it. | `limit` 1 to 500 |
 | `recent(limit, cursor)` | Returns one page of the links that are not archived, newest `savedAt` first, as states with no `customAttributes` (#77). | `limit` 1 to 100 |
 | `search(query, limit, cursor)` | Returns one page of `recent` with only the links whose title or URL holds each word of `query`, in any letter case (#77). | `limit` 1 to 100, `query` 200 characters |
+| `find(query, limit, cursor)` | Returns one page of the live links that match a `LinkQuery`, in the order of `recent`, as states with their `customAttributes` (#97). The text words match word starts in the title, URL, tags, summary, note, highlights, and article text. The filters are the state, tags, highlights, article text, source, a saved date range, and a `customAttributes` containment. | `limit` 1 to 100, text 200 characters and 16 words, attributes 4 KiB |
 
 `recent` and `search` are for a client that keeps no copy of the links.
 The Chrome extension uses them (#77). The cursor of an answer is null when
@@ -31,7 +32,10 @@ client can change one field and send the state with `update`. The merge
 keeps the `customAttributes` of the server: the state has an empty map
 with the same clock, and on equal clocks the longer text wins.
 
-`changes`, `list`, `recent`, and `search` take an optional `build`,
+The desktop app uses `find` (#97). Its cursor has the form of the
+`recent` cursor.
+
+`changes`, `list`, `recent`, `search`, and `find` take an optional `build`,
 `<name>/<version>`. With `ATODE_MIN_CLIENT_VERSIONS` set, the server
 refuses a build below the minimum of its name with `ClientUpdateRequired`.
 

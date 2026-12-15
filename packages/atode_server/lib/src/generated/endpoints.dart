@@ -17,6 +17,7 @@ import 'package:atode_server/src/generated/backups/backup_report_data.dart'
 import 'package:atode_server/src/generated/links/attributes_update.dart'
     as _ixnofejf;
 import 'package:atode_server/src/generated/links/link_data.dart' as _ikshofeo;
+import 'package:atode_server/src/generated/links/link_query.dart' as _ir825n2k;
 import 'package:atode_server/src/generated/links/link_state_data.dart'
     as _ind7eirx;
 import 'package:serverpod/serverpod.dart' as _is;
@@ -494,6 +495,39 @@ class Endpoints extends _is.EndpointDispatch {
           },
           call: (_is.Session session, Map<String, dynamic> params) async =>
               (endpoints['link'] as _iu7d81qv.LinkEndpoint).search(
+                session,
+                params['query'],
+                params['limit'],
+                cursor: params['cursor'],
+                build: params['build'],
+              ),
+        ),
+        'find': _is.MethodConnector(
+          name: 'find',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<_ir825n2k.LinkQuery>(),
+              nullable: false,
+            ),
+            'limit': _is.ParameterDescription(
+              name: 'limit',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'cursor': _is.ParameterDescription(
+              name: 'cursor',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'build': _is.ParameterDescription(
+              name: 'build',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['link'] as _iu7d81qv.LinkEndpoint).find(
                 session,
                 params['query'],
                 params['limit'],

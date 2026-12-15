@@ -227,6 +227,90 @@ class LinkEndpoint extends Endpoint {
     );
   }
 
+  /// The most words of a [find] text (GH-97).
+  static const maxQueryWords = 16;
+
+  /// The most characters of the [find] attributes JSON (GH-97).
+  static const maxAttributesLength = 4096;
+
+  /// Returns one page of the live links that match [query], in the order
+  /// of [recent], at most [limit], with their customAttributes (GH-97).
+  /// The cursor of the answer is null when no link follows.
+  ///
+  /// Throws [InvalidListRequest] as [recent] does, and when [query] is not
+  /// valid (GH97-AC12). Throws [ClientUpdateRequired] when the server does
+  /// not serve [build].
+  Future<LinkStatePage> find(
+    Session session,
+    LinkQuery query,
+    int limit, {
+    String? cursor,
+    String? build,
+  }) async {
+    _checkBuild(build);
+    final after = _checkPageRequest(cursor, limit);
+    final filter = _checkQuery(query);
+    final page = await _store(session)
+        .findPage(filter: filter, limit: limit, after: after);
+    return LinkStatePage(
+      states: [for (final state in page.states) state.toData()],
+      cursor: page.next == null ? null : _encodePlace(page.next!),
+    );
+  }
+
+  /// [query] as a [FindFilter], after the checks of GH97-AC12.
+  static FindFilter _checkQuery(LinkQuery query) {
+    Never refuse(String message) => throw InvalidListRequest(message: message);
+    final text = query.text ?? '';
+    if (text.length > maxQueryLength) {
+      refuse('The text must have at most $maxQueryLength characters.');
+    }
+    final words = searchWords(text);
+    if (words.length > maxQueryWords) {
+      refuse('The text must have at most $maxQueryWords words.');
+    }
+    final source = query.source;
+    if (source != null && !LinkSource.values.any((s) => s.name == source)) {
+      refuse('The source "$source" is not known.');
+    }
+    String? attributes;
+    if (query.attributes case final String json) {
+      if (json.length > maxAttributesLength) {
+        refuse(
+          'The attributes must have at most $maxAttributesLength '
+          'characters.',
+        );
+      }
+      Object? value;
+      try {
+        value = jsonDecode(json);
+      } on FormatException {
+        refuse('The attributes must be the JSON text of an object.');
+      }
+      if (value is! Map) {
+        refuse('The attributes must be the JSON text of an object.');
+      }
+      attributes = jsonEncode(value);
+    }
+    final from = query.savedFrom?.toUtc();
+    final before = query.savedBefore?.toUtc();
+    if (from != null && before != null && !before.isAfter(from)) {
+      refuse('savedBefore must be after savedFrom.');
+    }
+    return FindFilter(
+      words: words,
+      archived: query.archived,
+      read: query.read,
+      tags: [...?query.tags],
+      hasHighlights: query.hasHighlights,
+      hasArticle: query.hasArticle,
+      source: source,
+      savedFrom: from,
+      savedBefore: before,
+      attributes: attributes,
+    );
+  }
+
   static LinkStatePage _statePage(
     ({List<LinkState> states, ListPlace? next}) page,
   ) => LinkStatePage(

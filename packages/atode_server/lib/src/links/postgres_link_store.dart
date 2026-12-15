@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:serverpod/serverpod.dart';
@@ -633,6 +635,87 @@ class PostgresLinkStore implements LinkStore {
     ], onRead: onRowsRead);
   }
 
+  /// One page of the live links that match [filter], in the order of
+  /// [list], as states with their `customAttributes` (GH-97). The page
+  /// starts after [after] and has at most [limit] links. `next` is the
+  /// place of its last link when a link follows, or null.
+  Future<({List<LinkState> states, ListPlace? next})> findPage({
+    required FindFilter filter,
+    required int limit,
+    ListPlace? after,
+  }) async {
+    if (limit < 1) {
+      throw ArgumentError.value(limit, 'limit', 'must be 1 or more');
+    }
+    final where = <String>[
+      '"accountId" = @account',
+      '"deletedAt" IS NULL',
+      if (filter.archived case final archived?)
+        '"archivedAt" IS ${archived ? 'NOT ' : ''}NULL',
+      if (filter.read case final read?) '"readAt" IS ${read ? 'NOT ' : ''}NULL',
+      if (after != null)
+        '"savedAt" <= @saved::timestamp AND ("savedAt" < @saved::timestamp '
+            'OR "normalizedUrl" COLLATE "C" > @key)',
+      // Each word in the link text or in the article text (GH97-AC3). One
+      // subquery for each word joins the ids from the two GIN indexes. An
+      // OR of the two conditions would make Postgres read every link.
+      for (var i = 0; i < filter.words.length; i++)
+        'id IN (SELECT id FROM link AS found '
+            'WHERE found."accountId" = @account AND '
+            "${_linkSearch.replaceAll('"customAttributes"', 'found."customAttributes"')} "
+            "@@ to_tsquery('simple', @word$i) "
+            'UNION ALL SELECT "linkId" FROM article '
+            "WHERE $_articleSearch @@ to_tsquery('simple', @word$i))",
+      if (filter.tags.isNotEmpty) 'tags::jsonb @> @tags::jsonb',
+      if (filter.hasHighlights case final has?)
+        '${has ? '' : 'NOT '}jsonb_path_exists("customAttributes", '
+            '$_highlightPath)',
+      if (filter.hasArticle case final has?)
+        '${has ? '' : 'NOT '}EXISTS (SELECT 1 FROM article '
+            'WHERE article."linkId" = link.id)',
+      if (filter.source != null) 'source = @source',
+      if (filter.savedFrom != null) '"savedAt" >= @from::timestamp',
+      if (filter.savedBefore != null) '"savedAt" < @before::timestamp',
+      if (filter.attributes != null) '"customAttributes" @> @attributes::jsonb',
+    ];
+    final rows = await _session.db.unsafeQuery(
+      'SELECT id, "savedAt"::text AS saved, "normalizedUrl", '
+      '"customAttributes"::text AS attributes FROM link '
+      'WHERE ${where.join(' AND ')} '
+      'ORDER BY link."savedAt" DESC, "normalizedUrl" COLLATE "C" ASC '
+      'LIMIT @limit',
+      parameters: QueryParameters.named({
+        'account': accountId.uuid,
+        'limit': limit + 1,
+        'saved': ?after?.saved,
+        'key': ?after?.key,
+        for (final (i, word) in filter.words.indexed) 'word$i': '$word:*',
+        if (filter.tags.isNotEmpty) 'tags': jsonEncode(filter.tags),
+        'source': ?filter.source,
+        if (filter.savedFrom case final from?) 'from': _timestampText(from),
+        if (filter.savedBefore case final before?)
+          'before': _timestampText(before),
+        'attributes': ?filter.attributes,
+      }),
+    );
+    final page = rows.take(limit).toList();
+    final found = await LinkRow.db.find(
+      _session,
+      where: (t) => t.id.inSet({for (final row in page) row[0]! as int}),
+    );
+    final byId = {for (final row in found) row.id!: row};
+    final last = page.isEmpty ? null : page.last;
+    return (
+      states: List<LinkState>.unmodifiable([
+        for (final row in page)
+          StoredLink(byId[row[0]! as int]!, row[3]! as String).toState(),
+      ]),
+      next: rows.length > limit && last != null
+          ? (saved: last[1]! as String, key: last[2]! as String)
+          : null,
+    );
+  }
+
   /// The live links, archived ones too, whose SHA-256 of the normalized
   /// URL starts with [prefix], in the order of [list] (GH77-AC3). That
   /// hash is the ref of the `atode` command and of the MCP tools.
@@ -854,3 +937,58 @@ String? _asciiPattern(String word) {
 /// A place in the list of an account: the `savedAt` of a link as Postgres
 /// writes it, and its normalized URL (GH77-AC29).
 typedef ListPlace = ({String saved, String key});
+
+/// The ASCII characters that are not letters or digits, and white space.
+/// They separate words in the text of a link and in a [FindFilter] text
+/// (GH-97 Decision 4). Postgres uses the same set in `atode_link_search`.
+final _wordBreak = RegExp(r'[\x00-\x2F\x3A-\x40\x5B-\x60\x7B-\x7F\s]+');
+
+/// The words of the search [text] of `link.find` (GH-97). A word has no
+/// ASCII punctuation, so it is safe in a `tsquery`.
+List<String> searchWords(String text) => [
+  for (final word in text.split(_wordBreak))
+    if (word.isNotEmpty) word,
+];
+
+/// The checked filters of `link.find` (GH-97). Null takes both values.
+final class FindFilter {
+  const FindFilter({
+    this.words = const [],
+    this.archived,
+    this.read,
+    this.tags = const [],
+    this.hasHighlights,
+    this.hasArticle,
+    this.source,
+    this.savedFrom,
+    this.savedBefore,
+    this.attributes,
+  });
+
+  /// Words of [searchWords]. Each must start a word of the link text or
+  /// of the article text.
+  final List<String> words;
+  final bool? archived;
+  final bool? read;
+  final List<String> tags;
+  final bool? hasHighlights;
+  final bool? hasArticle;
+
+  /// A `LinkSource` name.
+  final String? source;
+  final DateTime? savedFrom;
+  final DateTime? savedBefore;
+
+  /// The JSON text of an object that `customAttributes` must contain.
+  final String? attributes;
+}
+
+/// The `tsvector` of the link text, as the index `link_search_idx` has it.
+const _linkSearch = 'atode_link_search(title, url, tags, "customAttributes")';
+
+/// The `tsvector` of an article text, as `article_search_idx` has it.
+const _articleSearch =
+    "to_tsvector('simple'::regconfig, left(markdown, 100000))";
+
+/// A deleted highlight has no `content` (GH82-AC1).
+const _highlightPath = r"'$.*.highlights[*] ? (exists(@.content))'";

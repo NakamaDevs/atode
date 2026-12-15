@@ -1,0 +1,25 @@
+### What link.find looks for (GH-97). Each field is optional, and each
+### given field must match. An empty query takes each live link.
+class: LinkQuery
+fields:
+  ### Words. Each word must start a word of the link text or of the
+  ### article text, in any letter case (GH97-AC1 to AC3).
+  text: String?
+  ### Archived links only (true), or not archived only (false).
+  archived: bool?
+  ### Read links only (true), or unread only (false).
+  read: bool?
+  ### The link has each of these tags.
+  tags: List<String>?
+  ### The link has a highlight that is not deleted (true), or none (false).
+  hasHighlights: bool?
+  ### The link has article text on the server (true), or none (false).
+  hasArticle: bool?
+  ### The name of a LinkSource value, for example goodLinks.
+  source: String?
+  ### The first savedAt that matches.
+  savedFrom: DateTime?
+  ### The first savedAt after the range: savedAt is before it.
+  savedBefore: DateTime?
+  ### The JSON text of an object that customAttributes must contain (@>).
+  attributes: String?

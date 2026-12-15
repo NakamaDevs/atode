@@ -41,6 +41,7 @@ import 'package:atode_server/src/generated/links/attributes_update.dart'
 import 'package:atode_server/src/generated/links/change_page.dart' as _iotyinum;
 import 'package:atode_server/src/generated/links/link_data.dart' as _ikshofeo;
 import 'package:atode_server/src/generated/links/link_page.dart' as _i2qhy14w;
+import 'package:atode_server/src/generated/links/link_query.dart' as _ir825n2k;
 import 'package:atode_server/src/generated/links/link_state_data.dart'
     as _ind7eirx;
 import 'package:atode_server/src/generated/links/link_state_page.dart'
@@ -1036,6 +1037,43 @@ class _LinkEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'link',
           methodName: 'search',
+          parameters: _ist.testObjectToJson({
+            'query': query,
+            'limit': limit,
+            'cursor': cursor,
+            'build': build,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_iwr46cdv.LinkStatePage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iwr46cdv.LinkStatePage> find(
+    _ist.TestSessionBuilder sessionBuilder,
+    _ir825n2k.LinkQuery query,
+    int limit, {
+    String? cursor,
+    String? build,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'link',
+            method: 'find',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'link',
+          methodName: 'find',
           parameters: _ist.testObjectToJson({
             'query': query,
             'limit': limit,
