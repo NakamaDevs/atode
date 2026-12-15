@@ -291,7 +291,10 @@ void main() {
     });
 
     test('GH41-AC34: digests and readMany page through the articles', () async {
-      final paths = [for (var i = 0; i < 2500; i++) 'p${'$i'.padLeft(4, '0')}'];
+      // 120 articles in pages of 50 give three pages, the last one short.
+      // A small fixture keeps the test well under its timeout on a busy
+      // machine.
+      final paths = [for (var i = 0; i < 120; i++) 'p${'$i'.padLeft(4, '0')}'];
       for (var start = 0; start < paths.length; start += 100) {
         final chunk = paths.skip(start).take(100).toList();
         await endpoints.link.save(client, [for (final p in chunk) link(p)]);
@@ -314,8 +317,10 @@ void main() {
 
       final seen = <String>[];
       var after = '';
+      var pages = 0;
       while (true) {
-        final page = await endpoints.article.digests(client, after, 1000);
+        final page = await endpoints.article.digests(client, after, 50);
+        pages++;
         for (final d in page.digests) {
           seen.add(d.normalizedUrl);
           expect(
@@ -327,8 +332,9 @@ void main() {
         after = page.digests.last.normalizedUrl;
       }
       expect(seen, [for (final p in paths) key(p)]);
+      expect(pages, 3);
 
-      final wanted = [for (var i = 49; i >= 0; i--) key(paths[i * 7])];
+      final wanted = [for (var i = 49; i >= 0; i--) key(paths[i * 2])];
       final many = await endpoints.article.readMany(client, wanted);
       expect([for (final a in many) a.normalizedUrl], wanted);
       await expectLater(
