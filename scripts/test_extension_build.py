@@ -369,8 +369,11 @@ class ThemeTest(unittest.TestCase):
         self.assertTrue(any("atode.css" in e for e in errors), errors)
         self.assertTrue(any("Inter-Regular.ttf" in e for e in errors), errors)
 
-    def test_GH65_AC7_the_permissions_stay_those_of_0_9_0(self) -> None:
-        self.assertEqual(eb.PERMISSIONS, {"storage", "alarms", "contextMenus", "activeTab", "identity"})
+    def test_GH65_AC7_and_GH76_AC1_the_permissions_are_those_of_0_9_0_and_unlimitedStorage(self) -> None:
+        self.assertEqual(
+            eb.PERMISSIONS,
+            {"storage", "unlimitedStorage", "alarms", "contextMenus", "activeTab", "identity"},
+        )
         manifest = json.loads((APP / "web" / "manifest.json").read_text())
         self.assertEqual(sorted(manifest["permissions"]), sorted(eb.PERMISSIONS))
         self.assertNotIn("host_permissions", manifest)

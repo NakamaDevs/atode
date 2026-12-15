@@ -31,16 +31,18 @@ void main() {
       expect(manifest['name'], 'Atode');
     });
 
-    test('M3-AC11: asks only for storage, alarms, contextMenus, activeTab, '
-        'and identity (alarms since #38, identity since #53)', () {
+    test('M3-AC11, GH76-AC1: asks only for storage, unlimitedStorage, '
+        'alarms, contextMenus, activeTab, and identity (alarms since #38, '
+        'identity since #53, unlimitedStorage since #76)', () {
       expect((manifest['permissions']! as List).toSet(), {
         'storage',
+        'unlimitedStorage',
         'alarms',
         'contextMenus',
         'activeTab',
         'identity',
       });
-      expect(manifest['permissions'], hasLength(5));
+      expect(manifest['permissions'], hasLength(6));
       // The sign-in window needs no OAuth client of Google.
       expect(manifest.containsKey('oauth2'), isFalse);
       for (final key in [
