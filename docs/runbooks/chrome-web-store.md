@@ -154,12 +154,26 @@ The testers install from the Store, with the real Store ID.
       same account.
    4. Check that the Store build lists the same links as the unpacked
       build, and that both builds still run.
-3. **GH84-AC18 (move of an old profile).** Move a synthetic profile with
-   the 0.11.0 unpacked build through the Private Store build with the
-   real ID, as the spec describes. Use synthetic links only.
+3. **GH84-AC18 (move of an old 0.11.0 profile).** Use a synthetic
+   profile with the unpacked GitHub build 0.11.0 and its folder. Use
+   synthetic links only. The profile has two items:
+   - one link that the server acknowledged;
+   - one save that never synced.
+
+   Install the Private Store build, with the real Store ID, and sign in.
+   Then check each item by itself:
+   1. The Store build shows the acknowledged link.
+   2. The Store build shows the never-synced save. That save reaches the
+      server only through the old install: by its own sync after the
+      sign-in, or after it updates to 0.13.0 and sends its outbox
+      (GH77-AC42). Record the path that was used.
+
+   If the Store build does not show an item, stop the move. Keep the old
+   extension and its folder, and report it on #84.
 4. **Keep the old build.** Do not remove the unpacked extension, and do
-   not delete its folder, until both GH84-AC14 and GH84-AC18 pass. A
-   removed unpacked extension takes its saves that wait with it.
+   not delete its folder, until both items of GH84-AC18 are accounted
+   for, and GH84-AC14 passed. No step deletes the old profile or moves
+   its data silently.
 5. Decide the visibility: stay Private, or go Unlisted or Public. Public
    and Unlisted get the same review as Private.
 
