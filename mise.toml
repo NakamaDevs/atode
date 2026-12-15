@@ -315,6 +315,10 @@ run = "scripts/schema-deployed.sh"
 description = "Check the M9 rate limits of https://atode.nakamadevs.com from the VM; writes build/evidence/rate-limit-deployed-output.txt (M9)"
 run = "scripts/rate-limit-deployed.sh"
 
+[tasks."e2e:atode-merge:deployed"]
+description = "Check the merge of the atode namespace on https://atode.nakamadevs.com with a synthetic test account; writes build/evidence/atode-merge-deployed-output.txt (#83)"
+run = "scripts/atode-merge-deployed.sh"
+
 [tasks."e2e:link-quota:deployed"]
 description = "Check the link limit of https://atode.nakamadevs.com with a test account; writes build/evidence/link-quota-deployed-output.txt (#40)"
 run = "scripts/link-quota-deployed.sh"
