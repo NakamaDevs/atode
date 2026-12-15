@@ -53,6 +53,13 @@ abstract interface class AtodeApi {
   /// endpoint, such as 0.14.0, answers with HTTP 404.
   Future<String?> readArticle(String normalizedUrl);
 
+  /// One page of the links that match [query], newest `savedAt` first,
+  /// with the `link.find` call (GH-97). [cursor] is the cursor of the page
+  /// before, or null for the first page. Throws `InvalidListRequest` or
+  /// `ServerpodClientException`. A server before #97 answers with HTTP 400
+  /// or 404.
+  Future<LinkFindPage> findLinks(LinkQuery query, int limit, String? cursor);
+
   /// The article store of the server, for a backup and a restore (GH-41
   /// step 3). A server before the store answers its calls with
   /// [ArticlesUnsupported].
@@ -64,6 +71,17 @@ abstract interface class AtodeApi {
 
   /// Releases the connection.
   void close();
+}
+
+/// One page of [AtodeApi.findLinks] (GH-97).
+final class LinkFindPage {
+  const LinkFindPage({required this.links, this.cursor});
+
+  /// The links, newest `savedAt` first.
+  final List<Link> links;
+
+  /// The cursor of the next page, or null when no link follows.
+  final String? cursor;
 }
 
 /// One write of [AtodeApi.putAttributes]: the key of a link and the new
@@ -115,6 +133,24 @@ final class _ServerpodApi implements AtodeApi {
 
   @override
   Future<void> check() => _client.link.list(null, 1, build: _build);
+
+  @override
+  Future<LinkFindPage> findLinks(
+    LinkQuery query,
+    int limit,
+    String? cursor,
+  ) async {
+    final page = await _client.link.find(
+      query,
+      limit,
+      cursor: cursor,
+      build: _build,
+    );
+    return LinkFindPage(
+      links: [for (final state in page.states) state.link.toLink()],
+      cursor: page.cursor,
+    );
+  }
 
   @override
   Future<List<bool>> saveLinks(List<Link> links) async => [

@@ -10,6 +10,9 @@ import 'package:flutter/foundation.dart';
 
 import 'mcp_control.dart';
 import 'reader.dart';
+import 'search.dart';
+
+export 'search.dart' show DesktopSearch, LinkFilter;
 import 'backup.dart';
 import 'sync_scheduler.dart';
 
@@ -35,9 +38,6 @@ final class RestoreView {
   /// Why the last step failed. Never holds a token.
   String? error;
 }
-
-/// The three lists of the main screen.
-enum LinkFilter { unread, read, archived }
 
 /// The state of the app and every action of its screens.
 ///
@@ -85,11 +85,30 @@ final class DesktopController extends ChangeNotifier {
   /// The server of the profile, or the default before a sign-in.
   String serverUrl;
 
-  LinkFilter filter = LinkFilter.unread;
-  String query = '';
+  /// The search and the filters of the list (GH-97).
+  DesktopSearch search = const DesktopSearch();
 
-  /// The links of [filter] that match [query], newest first.
+  /// The tab of the list.
+  LinkFilter get filter => search.tab;
+
+  /// The text of the search field.
+  String get query => search.text;
+
+  /// The links of [filter] that match [search], newest first.
   List<Link> links = const [];
+
+  /// The links of one `link.find` page (GH-97).
+  static const findPageSize = 50;
+
+  /// The cursor of the next `link.find` page, or null.
+  String? _cursor;
+
+  /// Whether "Show more" can read another page (GH97-AC16).
+  bool get hasMore => _cursor != null;
+
+  /// Why the list comes from the local copy for a search that needs the
+  /// server, or null (GH97-AC17).
+  String? searchNote;
 
   /// The normalized URLs that the server does not have yet.
   Set<String> unsynced = const {};
@@ -400,6 +419,7 @@ final class DesktopController extends ChangeNotifier {
     }
     mcpEnabled = await mcp.enabled();
     readerSettings = await ReaderSettingsStore(service.settings.area).read();
+    search = await DesktopSearchStore(service.settings.area).read();
     await refresh();
     if (signedIn == true) _scheduler.start();
     // A backup has the local copy, so it runs also when signed out.
@@ -532,27 +552,76 @@ final class DesktopController extends ChangeNotifier {
     }
   }
 
-  /// Reads the links of [filter] and [query] from the local copy.
+  /// Whether [link] is in the list of [tab].
+  static bool _inTab(Link link, LinkFilter tab) => switch (tab) {
+    LinkFilter.unread => !link.isArchived && !link.isRead,
+    LinkFilter.read => !link.isArchived && link.isRead,
+    LinkFilter.archived => link.isArchived,
+  };
+
+  /// The links of the tab that have each word of the search in the title
+  /// or the URL, from the local copy.
+  Future<List<Link>> _localLinks(DesktopSearch search) async {
+    final words = search.text.trim();
+    final all = words.isEmpty
+        ? await service.list(includeArchived: true)
+        : await service.search(words, includeArchived: true);
+    return [
+      for (final link in all)
+        if (_inTab(link, search.tab)) link,
+    ];
+  }
+
+  /// [found] with the local copy of each link that the app has, and only
+  /// the links of [tab] (GH97-AC21). A change that waits for the next sync
+  /// so shows at once.
+  Future<List<Link>> _withLocalCopy(List<Link> found, LinkFilter tab) async {
+    final local = await service.store.findAll([
+      for (final link in found) link.normalizedUrl,
+    ]);
+    return [
+      for (final link in found)
+        if (_inTab(local[link.normalizedUrl] ?? link, tab))
+          local[link.normalizedUrl] ?? link,
+    ];
+  }
+
+  static const _localOnly =
+      'The list comes from this Mac: the search reads titles and URLs, '
+      'and the other filters are off.';
+
+  /// Reads the links of [search]: from the server for a search or a
+  /// filter when the app is signed in, else from the local copy (GH-97).
   Future<void> refresh() async {
     // Two reads can overlap, as a sync ends while the person types. Only the
     // newest one may set the state, or an older read shows old links.
     final generation = ++_refreshes;
-    final words = query.trim();
-    final all = words.isEmpty
-        ? await service.list(includeArchived: true)
-        : await service.search(words, includeArchived: true);
-    final matches = [
-      for (final link in all)
-        if (switch (filter) {
-          LinkFilter.unread => !link.isArchived && !link.isRead,
-          LinkFilter.read => !link.isArchived && link.isRead,
-          LinkFilter.archived => link.isArchived,
-        })
-          link,
-    ];
+    final search = this.search;
+    List<Link>? matches;
+    String? cursor;
+    String? note;
+    if (search.usesServer && signedIn == true) {
+      try {
+        final page = await service.findLinks(
+          search.toLinkQuery(),
+          limit: findPageSize,
+        );
+        matches = await _withLocalCopy(page.links, search.tab);
+        cursor = page.cursor;
+      } on FormatException catch (error) {
+        note = '${error.message} $_localOnly';
+      } on Object {
+        note = 'The server did not answer. $_localOnly';
+      }
+    } else if (search.hasFilters) {
+      note = 'Sign in to use the filters. $_localOnly';
+    }
+    matches ??= await _localLinks(search);
     final state = await SyncStateStore(service.settings.area).read();
     if (generation != _refreshes) return;
     links = matches;
+    _cursor = cursor;
+    searchNote = note;
     unsynced = {
       ...state.pending,
       ...state.changes.keys,
@@ -623,7 +692,9 @@ final class DesktopController extends ChangeNotifier {
     try {
       final result = await service.save(url.trim());
       selected = result.link.normalizedUrl;
-      if (filter == LinkFilter.archived) filter = LinkFilter.unread;
+      if (filter == LinkFilter.archived) {
+        search = search.copyWith(tab: LinkFilter.unread);
+      }
       _scheduler.changed();
       await refresh();
       return null;
@@ -690,14 +761,43 @@ final class DesktopController extends ChangeNotifier {
   }
 
   Future<void> setFilter(LinkFilter value) async {
-    filter = value;
     checked = {};
+    await setSearch(search.copyWith(tab: value));
+  }
+
+  Future<void> setQuery(String value) =>
+      setSearch(search.copyWith(text: value));
+
+  /// Shows the links of [value], and keeps it for the next start
+  /// (GH97-AC15, AC18).
+  Future<void> setSearch(DesktopSearch value) async {
+    search = value;
+    await DesktopSearchStore(service.settings.area).write(value);
     await refresh();
   }
 
-  Future<void> setQuery(String value) async {
-    query = value;
-    await refresh();
+  /// Adds the next `link.find` page to the list (GH97-AC16).
+  Future<void> showMore() async {
+    final cursor = _cursor;
+    if (cursor == null) return;
+    final search = this.search;
+    final generation = _refreshes;
+    try {
+      final page = await service.findLinks(
+        search.toLinkQuery(),
+        cursor: cursor,
+        limit: findPageSize,
+      );
+      final more = await _withLocalCopy(page.links, search.tab);
+      if (generation != _refreshes) return;
+      links = [...links, ...more];
+      _cursor = page.cursor;
+      searchNote = null;
+    } on Object {
+      if (generation != _refreshes) return;
+      searchNote = 'The server did not answer. Try "Show more" again.';
+    }
+    notifyListeners();
   }
 
   /// The window got focus.

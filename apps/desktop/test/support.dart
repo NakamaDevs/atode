@@ -113,6 +113,38 @@ final class FakeServer implements SyncBackend {
 
   /// The backup reports that reached the server (GH71-AC15).
   final backupReports = <BackupReportData>[];
+
+  /// Each `link.find` call (GH-97).
+  final findCalls = <({LinkQuery query, int limit, String? cursor})>[];
+
+  /// The `link.find` of the server, with a part of its rules: the words in
+  /// the title or URL, the state, and the tags. The cursor is an offset.
+  LinkFindPage find(LinkQuery query, int limit, String? cursor) {
+    findCalls.add((query: query, limit: limit, cursor: cursor));
+    if (offline) throw const SocketException('offline');
+    final words = [
+      for (final word in (query.text ?? '').toLowerCase().split(' '))
+        if (word.isNotEmpty) word,
+    ];
+    final matches = [
+      for (final state in states.values)
+        if (!state.isDeleted &&
+            words.every(
+              '${state.link.title} ${state.link.url}'.toLowerCase().contains,
+            ) &&
+            (query.archived == null ||
+                state.link.isArchived == query.archived) &&
+            (query.read == null || state.link.isRead == query.read) &&
+            (query.tags ?? const []).every(state.link.tags.contains))
+          state.link,
+    ]..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+    final from = cursor == null ? 0 : int.parse(cursor);
+    return LinkFindPage(
+      links: matches.skip(from).take(limit).toList(),
+      cursor: from + limit < matches.length ? '${from + limit}' : null,
+    );
+  }
+
   final log = <String>[];
   var offline = false;
   var calls = 0;
@@ -176,6 +208,13 @@ final class FakeApi implements AtodeApi {
   Future<void> check() async {
     if (server.offline) throw const SocketException('offline');
   }
+
+  @override
+  Future<LinkFindPage> findLinks(
+    LinkQuery query,
+    int limit,
+    String? cursor,
+  ) async => server.find(query, limit, cursor);
 
   @override
   Future<List<bool>> saveLinks(List<Link> links) =>

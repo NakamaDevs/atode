@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart'
     show
+        LinkQuery,
         ArticleResult,
         AttributesResult,
         BackupReportData,
@@ -72,6 +73,10 @@ final class _FakeApi implements AtodeApi {
 
   @override
   Future<void> check() => _harness.gateStore(_store);
+
+  @override
+  Future<LinkFindPage> findLinks(LinkQuery query, int limit, String? cursor) =>
+      throw UnsupportedError('The CLI does not call link.find.');
 
   @override
   Future<List<bool>> saveLinks(List<Link> links) async {

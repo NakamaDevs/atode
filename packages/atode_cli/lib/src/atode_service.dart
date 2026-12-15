@@ -4,7 +4,11 @@ import 'dart:math';
 
 import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_client/atode_client.dart'
-    show BackupReportData, DeviceCredential, ServerpodClientHttpException;
+    show
+        BackupReportData,
+        DeviceCredential,
+        LinkQuery,
+        ServerpodClientHttpException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:crypto/crypto.dart';
@@ -277,6 +281,21 @@ final class AtodeService {
       );
     } on Exception {
       return const ArticleRead(ArticleReadStatus.failed);
+    } finally {
+      api.close();
+    }
+  }
+
+  /// One page of the links on the server that match [query] (GH-97).
+  /// Throws [NotSignedInException], and what [AtodeApi.findLinks] throws.
+  Future<LinkFindPage> findLinks(
+    LinkQuery query, {
+    String? cursor,
+    int limit = 50,
+  }) async {
+    final api = (await openApi()).api;
+    try {
+      return await api.findLinks(query, limit, cursor);
     } finally {
       api.close();
     }

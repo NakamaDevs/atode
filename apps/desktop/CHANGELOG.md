@@ -8,6 +8,14 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- Search and filter all links on the server (#97). The search reads the
+  title, the URL, the tags, the summary, the note, the highlights, and the
+  article text. The Filters panel has tags, highlights, article text,
+  source, a saved date range, and one `customAttributes` filter, such as
+  `goodlinks.fields.author` with `Ada`. "Show more" reads the next page.
+  The app keeps the last search and filters. Without a sign-in, or when
+  the server does not answer or is older than `link.find`, the list comes
+  from this Mac with the title and URL search, and a note says so.
 - The list cache compares the size and the time of a link file before
   and after it reads the file (#77). Before, a second program that wrote
   the file again with the same size during the read was not seen.

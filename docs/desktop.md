@@ -103,6 +103,33 @@ The app syncs at start, when its window gets focus, 2 seconds after a
 change, and every 5 minutes. A link that the server does not have yet shows
 "Not synced". The status line at the bottom shows the last sync result.
 
+## Search and filters
+
+The search field and the **Filters** button find any link of the account
+on the server (#97):
+
+- The search reads the title, the URL, the tags, the summary, the note,
+  the highlights, and the first 100,000 characters of the article text.
+  A word finds each word that starts with it, in any letter case: `trai`
+  finds "trains". Each word must match.
+- **Filters**: tags (each one must be on the link), highlights, article
+  text, source, the saved date range (`YYYY-MM-DD`; the "before" day is
+  not in the range), and one attribute. The attribute is a path in
+  `customAttributes` and a value, for example `goodlinks.fields.author`
+  and `Ada`. A value such as `1200`, `true`, or `"1200"` is read as JSON;
+  any other value is text.
+- The Unread, Read, and Archived tabs apply to the results.
+- "Show more" reads the next 50 links.
+- The app keeps the last search and filters for the next start.
+
+With no search and no filter, the list comes from this Mac, as before. A
+result shows the copy of the link on this Mac, so a change that waits for
+the next sync shows at once. When the app is not signed in, or the server
+does not answer, the list also comes from this Mac: the search then reads
+only titles and URLs, the other filters are off, and a note says so. The
+server needs `link.find`, which comes with the first server release after
+0.15.0 that has #97.
+
 ## Backup to iCloud Drive or a folder (macOS)
 
 Settings has a backup section (#71). Turn on the switch, and pick

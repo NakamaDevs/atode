@@ -10,6 +10,7 @@ import '../clipboard_url.dart';
 import '../desktop_controller.dart';
 import '../mcp_control.dart';
 import 'reader_view.dart';
+import 'search_filters.dart';
 
 /// The Atode desktop app: sign-in, the link list with details, save, and
 /// settings. It draws with shad and the Atode themes, and it follows the
@@ -337,6 +338,9 @@ class LinksScreen extends StatefulWidget {
 class _LinksScreenState extends State<LinksScreen> {
   late final _search = TextEditingController(text: widget.controller.query);
 
+  /// Whether the filter panel is open (GH-97).
+  var _filtersOpen = false;
+
   /// The focus of the list, for its keys (GH73-AC10). The search field is
   /// not in it, so a key there types in the field (GH73-AC11).
   final _listFocus = FocusNode(debugLabel: 'link list');
@@ -444,7 +448,18 @@ class _LinksScreenState extends State<LinksScreen> {
                     size: 16,
                     color: theme.colorScheme.mutedForeground,
                   ),
-                  placeholder: const Text('Search titles and URLs'),
+                  placeholder: const Text(
+                    'Search titles, URLs, notes, highlights, and articles',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ShadButton.outline(
+                key: const Key('search-filters'),
+                onPressed: () => setState(() => _filtersOpen = !_filtersOpen),
+                leading: const Icon(LucideIcons.listFilter, size: 16),
+                child: Text(
+                  controller.search.hasFilters ? 'Filters (on)' : 'Filters',
                 ),
               ),
               const SizedBox(width: 16),
@@ -460,6 +475,23 @@ class _LinksScreenState extends State<LinksScreen> {
             ],
           ),
         ),
+        if (_filtersOpen)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: SearchFilters(controller: controller),
+          ),
+        if (controller.searchNote case final note?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                note,
+                key: const Key('search-note'),
+                style: _muted(theme),
+              ),
+            ),
+          ),
         const ShadSeparator.horizontal(margin: EdgeInsets.zero),
         if (controller.reader case final content?)
           Expanded(
@@ -515,7 +547,7 @@ class _LinksScreenState extends State<LinksScreen> {
     if (links.isEmpty) {
       return Center(
         child: Text(switch ((
-          controller.query.trim().isEmpty,
+          !controller.search.usesServer,
           controller.filter,
         )) {
           (false, _) => 'No links match the search.',
@@ -527,8 +559,20 @@ class _LinksScreenState extends State<LinksScreen> {
     }
     final list = ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      itemCount: links.length,
+      itemCount: links.length + (controller.hasMore ? 1 : 0),
       itemBuilder: (context, index) {
+        if (index == links.length) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: ShadButton.ghost(
+                key: const Key('show-more'),
+                onPressed: controller.showMore,
+                child: const Text('Show more'),
+              ),
+            ),
+          );
+        }
         final link = links[index];
         return LinkTile(
           key: const ValueKey('link-tile'),

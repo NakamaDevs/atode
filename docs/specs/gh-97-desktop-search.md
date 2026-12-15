@@ -67,9 +67,14 @@ with no code change.
      indexes. Serverpod logs a "Missing Index" warning for each at start,
      as for `link_custom_attributes_idx`. That is expected.
 6. **The desktop app.**
-   - When the app is signed in, the list comes from `link.find`. The
-     search field and a filter panel make the query. "Show more" reads
-     the next page.
+   - When the app is signed in, a search or a filter asks `link.find`.
+     The search field and a filter panel make the query. "Show more"
+     reads the next page.
+   - The list with no search and no filter comes from the local copy, as
+     before, with the Unread, Read, and Archived tabs.
+   - A result shows the local copy of its link when the app has one, and
+     the tab applies to that copy. So a change that waits for the next
+     sync shows at once.
    - When the app is not signed in, or the server does not answer, the
      list comes from the local copy, as before: the title and the URL
      search, and the Unread, Read, and Archived tabs. The other filters
@@ -246,6 +251,14 @@ Scenario: GH97-AC19 The attribute filter of the desktop app
 ```
 
 ```gherkin
+Scenario: GH97-AC21 A change that waits for sync shows in the results
+  Given a signed-in desktop app with a search result that the server gives as unread
+  And the person marked that link as read, and no sync ran yet
+  When the app shows the results on the Unread tab
+  Then the list does not hold the link
+```
+
+```gherkin
 Scenario: GH97-AC20 The time of a search with 150,000 links
   Given 150,000 synthetic links on a local server
   When the measurement runs a text search and each filter
@@ -257,6 +270,6 @@ Scenario: GH97-AC20 The time of a search with 150,000 links
 
 - `packages/atode_server/test/integration/link_find_test.dart`: AC1 to
   AC14.
-- `apps/desktop/test/search_test.dart`: AC15 to AC19.
+- `apps/desktop/test/search_test.dart`: AC15 to AC19 and AC21.
 - AC20: `mise run load:links` and the `EXPLAIN` output, in the research
   note.
