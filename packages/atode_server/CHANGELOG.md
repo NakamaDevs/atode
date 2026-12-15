@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The remote MCP server reports the version of `atode_mcp`, now 0.4.0
+  (#69). Its tools do not change, and no tool deletes a link.
 ## [0.13.0] - 2026-12-15
 
 - A device reports each backup with `backup.report`, and the web session
