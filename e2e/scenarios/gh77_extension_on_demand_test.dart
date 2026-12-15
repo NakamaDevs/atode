@@ -147,6 +147,12 @@ void main() {
         savedAt: DateTime.utc(2026, 12, 1),
         source: LinkSource.manual,
       ).toJson();
+      // The worker of this install sets the flag at its first start. Wait
+      // for it, or it can set the flag after the old data is in place.
+      await ExtensionHarness.eventually(
+        () async => await chrome.stored('atode.store.v2') == true,
+        reason: 'The worker did not end its first start.',
+      );
       // The data of extension 0.12.0 after a sync: one link for each key,
       // the cursor of the sync, and one save that it did not send. Plus
       // the single value of 0.11.0. The flag of the new version goes, as
