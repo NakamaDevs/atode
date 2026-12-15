@@ -169,6 +169,26 @@ the list types in the field. The search of the reader reads the title,
 the summary, the highlights, the notes, and the article text, with any
 case. It shows "N of M", or "No match".
 
+### Notes and tags
+
+Under the summary, the reader shows the note of the link and its tags.
+
+- "Write a note" or "Edit note" opens the note. "Save" or Command-Return
+  keeps it, and "Cancel" or Escape closes it with no change. An empty
+  note removes the note. A note has at most 4,000 characters.
+- Type a tag in "Add a tag" and press Return. The × next to a tag
+  removes it. A list is a tag: Atode has no other kind of list.
+
+The note goes into the `atode` namespace of `customAttributes`. Atode
+never changes the `goodlinks` namespace. The note is saved on the Mac
+first, and the next sync sends it with `link.putAttributes`. A server
+before 0.13.0 does not know that call. The note then waits, and the
+status line says "Synced. Notes wait for a newer server." The other
+changes still sync. The tags sync as before.
+
+When two devices change the note of one link before they sync, the later
+sync wins.
+
 ## Restore from a backup (macOS)
 
 "Restore…" in the backup section opens the restore view (#72). It lists

@@ -78,6 +78,13 @@ final class FakeServer implements SyncBackend {
   var offline = false;
   var calls = 0;
 
+  /// When true, the server is older than 0.13.0 and does not know
+  /// `putAttributes` (GH73-AC20).
+  var attributesUnknown = false;
+
+  /// The size of each `putAttributes` call that the server took.
+  final attributeCalls = <int>[];
+
   void put(LinkState state) {
     final stored = states[state.key];
     states[state.key] = stored == null ? state : mergeLinkStates(stored, state);
@@ -139,7 +146,38 @@ final class FakeApi implements AtodeApi {
   Future<List<AttributesResult>> putAttributes(
     String namespace,
     List<AttributesWrite> writes,
-  ) => throw UnsupportedError('putAttributes');
+  ) async {
+    server.calls++;
+    if (server.offline) throw const SocketException('offline');
+    if (server.attributesUnknown) {
+      // What Serverpod answers for a method that it does not know.
+      throw ServerpodClientUnknownHttpException(
+        'Bad request: Method not found in endpoint',
+        400,
+      );
+    }
+    server.attributeCalls.add(writes.length);
+    return [
+      for (final write in writes)
+        () {
+          final state = server.states[write.normalizedUrl];
+          if (state == null || state.isDeleted) {
+            return AttributesResult.notFound;
+          }
+          server.states[write.normalizedUrl] = state.copyWith(
+            link: state.link.copyWith(
+              customAttributes: {
+                ...state.link.customAttributes,
+                namespace: {...write.value, 'source': namespace},
+              },
+            ),
+            attributesChangedAt: DateTime.utc(2026, 12, 12, 9, 30),
+          );
+          server.log.add(write.normalizedUrl);
+          return AttributesResult.updated;
+        }(),
+    ];
+  }
 
   @override
   Future<void> reportBackup(BackupReportData report) async {

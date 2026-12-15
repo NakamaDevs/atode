@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:atode_core/atode_core.dart';
-import 'package:atode_cli/atode_cli.dart' show StorageArea;
+import 'package:atode_cli/atode_cli.dart' show StorageArea, atodeNamespace;
 
 /// The words a minute of the reading time (GH-73).
 const wordsPerMinute = 230;
@@ -114,6 +114,38 @@ List<ArticleBlock> articleBlocks(String text) {
 
 /// What the reader shows for one link (GH73-AC1 to AC4). A value of the
 /// wrong type is left out.
+/// The most characters of a note, after trim (GH-73 step 4).
+const maxNoteLength = 4000;
+
+/// A note with more than [maxNoteLength] characters.
+final class NoteTooLong implements Exception {
+  const NoteTooLong();
+}
+
+/// The [atodeNamespace] value of [link] as the app writes it: without the
+/// `source` and the `importedAt` that the server adds.
+Map<String, Object?> atodeValueOf(Link link) {
+  final raw = link.customAttributes[atodeNamespace];
+  if (raw is! Map) return {};
+  return {
+    for (final entry in raw.entries)
+      if (entry.key != 'source' && entry.key != 'importedAt')
+        '${entry.key}': entry.value,
+  };
+}
+
+/// [value] with the note [text], trimmed. An empty note removes the key
+/// (GH73-AC15). Throws [NoteTooLong] over [maxNoteLength] characters.
+Map<String, Object?> withNote(Map<String, Object?> value, String text) {
+  final note = text.trim();
+  if (note.length > maxNoteLength) throw const NoteTooLong();
+  return {
+    for (final entry in value.entries)
+      if (entry.key != 'note') entry.key: entry.value,
+    if (note.isNotEmpty) 'note': note,
+  };
+}
+
 final class ReaderContent {
   ReaderContent._({
     required this.link,
@@ -123,6 +155,7 @@ final class ReaderContent {
     required this.highlights,
     required this.blocks,
     required this.hasArticle,
+    required this.note,
   });
 
   /// Reads [link] and its GoodLinks data, and the Markdown [article] text
@@ -148,6 +181,7 @@ final class ReaderContent {
       highlights: _highlights(rawHighlights),
       blocks: blocks,
       hasArticle: article != null && blocks.isNotEmpty,
+      note: _text(atodeValueOf(link)['note']),
     );
   }
 
@@ -161,6 +195,9 @@ final class ReaderContent {
   /// Whether the article text came from the source.
   final bool hasArticle;
 
+  /// The note of the person on the link, from the atode namespace.
+  final String? note;
+
   String get title => link.title.isEmpty ? link.url : link.title;
 
   /// The texts that the search reads, in the order of the reader: the
@@ -168,6 +205,7 @@ final class ReaderContent {
   List<String> get segments => [
     title,
     ?summary,
+    ?note,
     for (final highlight in highlights) ...[highlight.content, ?highlight.note],
     for (final block in blocks) block.text,
   ];

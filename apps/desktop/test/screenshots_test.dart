@@ -281,6 +281,20 @@ later, when the network is there.
   );
 
   screen(
+    'desktop-reader-notes',
+    arrange: longRead,
+    act: (tester, app) async {
+      await openLongRead(tester, app);
+      await tester.pumpAndSettle();
+      await app.controller.saveNote(
+        'Read again before the sync review. The queue part matters most.',
+      );
+      await app.controller.addTag('sync');
+      await app.controller.addTag('offline');
+    },
+  );
+
+  screen(
     'desktop-settings',
     arrange: signedInWithLinks,
     act: (tester, app) async {

@@ -131,6 +131,12 @@ final class DesktopController extends ChangeNotifier {
   /// The open reader, or null (GH73-AC6).
   ReaderContent? reader;
 
+  /// Why the last write in the reader changed nothing, or null.
+  String? readerError;
+
+  /// The article text of the open reader, kept for its next content.
+  String? _readerArticle;
+
   /// Opens the reader for the selected link.
   Future<void> openReader() async {
     final link = selectedLink;
@@ -141,13 +147,80 @@ final class DesktopController extends ChangeNotifier {
     } on Object {
       text = null;
     }
+    _readerArticle = text;
+    readerError = null;
     reader = ReaderContent.fromLink(link, article: text);
     notifyListeners();
+  }
+
+  /// Saves [text] as the note of the open link, in the atode namespace
+  /// (GH73-AC15). An empty text removes the note.
+  Future<void> saveNote(String text) => _writeReader(
+    (link) {
+      final Map<String, Object?> value;
+      try {
+        value = withNote(atodeValueOf(link), text);
+      } on NoteTooLong {
+        return null;
+      }
+      return service.putAtodeAttributes(link.normalizedUrl, value);
+    },
+    refused: 'A note has at most 4,000 characters.',
+    tooLarge: 'The note is too long for this link.',
+  );
+
+  /// Adds [tag] to the open link (GH73-AC21).
+  Future<void> addTag(String tag) => _writeReader(
+    (link) => service.setTags(link.normalizedUrl, [...link.tags, tag]),
+  );
+
+  /// Removes [tag] from the open link (GH73-AC21).
+  Future<void> removeTag(String tag) => _writeReader(
+    (link) => service.setTags(link.normalizedUrl, [
+      for (final t in link.tags)
+        if (t != tag) t,
+    ]),
+  );
+
+  /// Runs [write] on the link of the open reader, and shows the new link.
+  /// When [write] gives null, the reader shows [refused]. A write that
+  /// breaks a GH-41 limit changes nothing, and the reader shows [tooLarge]
+  /// (GH73-AC16).
+  Future<void> _writeReader(
+    Future<Link>? Function(Link link) write, {
+    String refused = '',
+    String tooLarge = 'The link cannot take this change.',
+  }) async {
+    final open = reader;
+    if (open == null) return;
+    readerError = null;
+    try {
+      final pending = write(open.link);
+      if (pending == null) {
+        readerError = refused;
+        notifyListeners();
+        return;
+      }
+      final changed = await pending;
+      if (reader != null) {
+        reader = ReaderContent.fromLink(changed, article: _readerArticle);
+        readerMatches = findMatches(reader!.segments, readerQuery);
+        if (readerMatch >= readerMatches.length) readerMatch = 0;
+      }
+      _scheduler.changed();
+    } on ArgumentError {
+      readerError = tooLarge;
+    } on NoSuchLinkException {
+      readerError = 'That link is not saved any more.';
+    }
+    await refresh();
   }
 
   /// Closes the reader. The link stays selected.
   void closeReader() {
     reader = null;
+    readerError = null;
+    _readerArticle = null;
     readerQuery = '';
     readerMatches = const [];
     readerMatch = 0;
@@ -346,7 +419,12 @@ final class DesktopController extends ChangeNotifier {
     final state = await SyncStateStore(service.settings.area).read();
     if (generation != _refreshes) return;
     links = matches;
-    unsynced = {...state.pending, ...state.changes.keys};
+    unsynced = {
+      ...state.pending,
+      ...state.changes.keys,
+      // A queued note counts too (GH73-AC17).
+      ...state.attributes.keys,
+    };
     notifyListeners();
   }
 
@@ -502,7 +580,10 @@ final class DesktopController extends ChangeNotifier {
       if (outcome != null) message = null;
       syncStatus = switch (outcome?.status) {
         null => null,
-        SyncStatus.synced => 'Synced.',
+        SyncStatus.synced =>
+          await service.attributesWait()
+              ? 'Synced. Notes wait for a newer server.'
+              : 'Synced.',
         SyncStatus.waits =>
           'The server asked to wait. Atode tries again later.',
         SyncStatus.refused =>

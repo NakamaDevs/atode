@@ -341,6 +341,31 @@ final class AtodeService {
     (link, at) => link.isArchived ? link : link.archive(at),
   );
 
+  /// Sets the `atode` namespace of the link that [refOrUrl] names to
+  /// [value]: its note and the highlights that the person made (GH73-AC15).
+  /// The change is local first and queued for the sync (GH73-AC17).
+  ///
+  /// Throws [NoSuchLinkException], or [ArgumentError] when the attributes
+  /// then break a GH-41 rule (GH73-AC16). Nothing changes then.
+  Future<Link> putAtodeAttributes(
+    String refOrUrl,
+    Map<String, Object?> value,
+  ) async {
+    final found = await find(refOrUrl);
+    final changed = await links.putAttributesLocal(found.normalizedUrl, value);
+    return changed ?? (throw NoSuchLinkException(refOrUrl));
+  }
+
+  /// Whether the last sync found a server that does not know
+  /// `putAttributes`, so the notes wait in the queue (GH73-AC20).
+  Future<bool> attributesWait() async =>
+      (await links.state.read()).attributesWait;
+
+  /// Replaces the tags of the link that [refOrUrl] names, with the tag
+  /// rules of `Link` (GH73-AC21). The change syncs with the tags clock.
+  Future<Link> setTags(String refOrUrl, Iterable<String> tags) =>
+      _change(refOrUrl, (link, at) => link.copyWith(tags: tags));
+
   /// Deletes the archived links that [refsOrUrls] name, and queues the
   /// deletes (GH69-AC8). Checks every argument first: it throws
   /// [NoSuchLinkException], [LinkNotUniqueException], or
@@ -467,6 +492,7 @@ final class AtodeService {
       return await links.run(
         serverUrl: session.serverUrl,
         backend: api.backend,
+        putAttributes: api.putAttributes,
         tries: tries,
       );
     } finally {

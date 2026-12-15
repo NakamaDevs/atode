@@ -148,6 +148,8 @@ final class SyncState {
     this.error,
     this.retryAt,
     this.retries = 0,
+    this.attributes = const {},
+    this.attributesWait = false,
   });
 
   /// The server this state belongs to. A different URL resets it.
@@ -176,6 +178,14 @@ final class SyncState {
   /// How many `429` answers came in a row. A good run resets it.
   final int retries;
 
+  /// The unsent values of the `atode` namespace, by normalized url: the
+  /// last value of each link (GH73-AC17).
+  final Map<String, Map<String, Object?>> attributes;
+
+  /// Whether the server did not know `putAttributes` in the last run, so
+  /// [attributes] wait for a newer server (GH73-AC20).
+  final bool attributesWait;
+
   SyncState copyWith({
     String? serverUrl,
     String? cursor,
@@ -188,6 +198,8 @@ final class SyncState {
     DateTime? retryAt,
     int? retries,
     bool clearRetry = false,
+    Map<String, Map<String, Object?>>? attributes,
+    bool? attributesWait,
   }) => SyncState(
     serverUrl: serverUrl ?? this.serverUrl,
     cursor: clearCursor ? null : cursor ?? this.cursor,
@@ -197,6 +209,8 @@ final class SyncState {
     error: clearError ? null : error ?? this.error,
     retryAt: clearRetry ? null : retryAt ?? this.retryAt,
     retries: clearRetry ? 0 : retries ?? this.retries,
+    attributes: attributes ?? this.attributes,
+    attributesWait: attributesWait ?? this.attributesWait,
   );
 
   Map<String, Object?> toJson() => {
@@ -210,6 +224,9 @@ final class SyncState {
     'error': error,
     'retryAt': retryAt?.toIso8601String(),
     'retries': retries,
+    // Only when set, so the JSON stays that of the extension (GH34-AC9).
+    if (attributes.isNotEmpty) 'attributes': attributes,
+    if (attributesWait) 'attributesWait': true,
   };
 
   /// Reads [json], or returns an empty state when it is not valid. A change
@@ -223,6 +240,7 @@ final class SyncState {
     final syncedAt = text('syncedAt');
     final retryAt = text('retryAt');
     final retries = json['retries'];
+    final attributes = json['attributes'];
     return SyncState(
       serverUrl: text('serverUrl'),
       cursor: text('cursor'),
@@ -241,6 +259,17 @@ final class SyncState {
       error: text('error'),
       retryAt: retryAt == null ? null : DateTime.tryParse(retryAt)?.toUtc(),
       retries: retries is int && retries > 0 ? retries : 0,
+      attributes: attributes is Map
+          ? Map.unmodifiable({
+              for (final entry in attributes.entries)
+                if (entry.key is String && entry.value is Map)
+                  entry.key as String: Map<String, Object?>.unmodifiable({
+                    for (final field in (entry.value as Map).entries)
+                      '${field.key}': field.value,
+                  }),
+            })
+          : const <String, Map<String, Object?>>{},
+      attributesWait: json['attributesWait'] == true,
     );
   }
 }

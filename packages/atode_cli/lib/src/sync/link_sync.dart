@@ -1,13 +1,29 @@
 import 'dart:math';
 
 import 'package:atode_client/atode_client.dart'
-    show InvalidListRequest, LinkQuotaExceeded, ServerpodClientHttpException;
+    show
+        AttributesResult,
+        InvalidListRequest,
+        LinkQuotaExceeded,
+        ServerpodClientHttpException;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'storage_area.dart';
 import 'storage_area_link_store.dart';
 import 'sync_state.dart';
+
+/// The namespace of `customAttributes` that Atode itself writes: the note
+/// of a link and the highlights that the person makes (GH-73).
+const atodeNamespace = 'atode';
+
+/// The `putAttributes` call of a server (GH-41), which replaces one
+/// namespace of each link. A sync run sends the queue of [atodeNamespace]
+/// values with it (GH73-AC18).
+typedef PutAttributes = Future<List<AttributesResult>> Function(
+  String namespace,
+  List<({String normalizedUrl, Map<String, Object?> value})> writes,
+);
 
 /// How one sync run ended.
 enum SyncStatus {
@@ -155,6 +171,31 @@ final class LinkSync {
     return store.save(link);
   });
 
+  /// Sets the [atodeNamespace] value of the stored link of [normalizedUrl]
+  /// to [value], and queues it for the sync (GH73-AC15, GH73-AC17). The
+  /// other namespaces do not change. Returns the new link, or null when no
+  /// link is stored for [normalizedUrl].
+  ///
+  /// Throws [ArgumentError], and changes nothing, when the attributes then
+  /// break a GH-41 rule, such as the 64 KiB limit (GH73-AC16).
+  Future<Link?> putAttributesLocal(
+    String normalizedUrl,
+    Map<String, Object?> value,
+  ) => lock.run(() async {
+    final before = await store.find(normalizedUrl);
+    if (before == null) return null;
+    final after = before.copyWith(
+      customAttributes: {...before.customAttributes, atodeNamespace: value},
+    );
+    final queued =
+        after.customAttributes[atodeNamespace]! as Map<String, Object?>;
+    await _mutate(
+      (s) => s.copyWith(attributes: {...s.attributes, normalizedUrl: queued}),
+    );
+    await store.update(after);
+    return after;
+  });
+
   /// Replaces the stored link of [normalizedUrl] with what [change] returns
   /// for it, and queues each field that differs with the time [at]. Returns
   /// the new link, or null when no link is stored for [normalizedUrl].
@@ -253,6 +294,7 @@ final class LinkSync {
   Future<SyncOutcome> run({
     required String serverUrl,
     required SyncBackend backend,
+    PutAttributes? putAttributes,
     int tries = 3,
   }) async {
     RangeError.checkNotNegative(tries - 1, 'tries');
@@ -269,7 +311,7 @@ final class LinkSync {
     }
     for (var attempt = 1; ; attempt++) {
       try {
-        return await _once(serverUrl, backend);
+        return await _once(serverUrl, backend, putAttributes);
       } on Object catch (error) {
         if (error is! ServerpodClientHttpException || error.statusCode != 429) {
           // Not a 429: the error shows, and the 429 count starts again.
@@ -311,7 +353,11 @@ final class LinkSync {
   }
 
   /// One push and one pull.
-  Future<SyncOutcome> _once(String serverUrl, SyncBackend backend) async {
+  Future<SyncOutcome> _once(
+    String serverUrl,
+    SyncBackend backend,
+    PutAttributes? putAttributes,
+  ) async {
     SyncState ours(SyncState s) =>
         s.serverUrl == serverUrl ? s : throw const _ServerChanged();
 
@@ -334,6 +380,11 @@ final class LinkSync {
       }
       return [...deletes, ...live];
     });
+
+    // The namespace values go first: the push answer then has them.
+    final attributesWait = putAttributes == null
+        ? snapshot.attributesWait
+        : await _sendAttributes(snapshot, putAttributes, ours);
 
     final merged = outgoing.isEmpty
         ? const <LinkState>[]
@@ -377,6 +428,7 @@ final class LinkSync {
           syncedAt: _clock().toUtc(),
           clearError: true,
           clearRetry: true,
+          attributesWait: attributesWait,
         ),
       );
     });
@@ -385,6 +437,59 @@ final class LinkSync {
       received: pulled.states.length,
     );
   }
+
+  /// Sends the queued [atodeNamespace] values of [snapshot] with
+  /// [putAttributes], at most [maxAttributesBatch] in one call, and removes
+  /// each sent value that did not change meanwhile (GH73-AC18). Each result
+  /// ends the write: `notFound` means that the server deleted the link.
+  ///
+  /// Returns true when the server does not know the call (GH73-AC20): a
+  /// server before 0.13.0 answers HTTP 400 with a plain text body. The queue
+  /// then stays, and the rest of the run goes on. A typed error, such as
+  /// `InvalidAttributesRequest`, is not an `HttpException`, so it fails the
+  /// run like any other error.
+  Future<bool> _sendAttributes(
+    SyncState snapshot,
+    PutAttributes putAttributes,
+    SyncState Function(SyncState) ours,
+  ) async {
+    final queued = snapshot.attributes.entries.toList();
+    for (var start = 0; start < queued.length; start += maxAttributesBatch) {
+      final batch = queued.sublist(
+        start,
+        min(start + maxAttributesBatch, queued.length),
+      );
+      try {
+        await putAttributes(atodeNamespace, [
+          for (final entry in batch)
+            (normalizedUrl: entry.key, value: entry.value),
+        ]);
+      } on ServerpodClientHttpException catch (error) {
+        if (error.statusCode == 400) return true;
+        rethrow;
+      }
+      final sent = {for (final entry in batch) entry.key: entry.value};
+      await lock.run(
+        () => _mutate(
+          (s) => ours(s).copyWith(
+            attributes: {
+              for (final entry in s.attributes.entries)
+                if (!sent.containsKey(entry.key) ||
+                    !sameCustomAttributes(
+                      {atodeNamespace: sent[entry.key]},
+                      {atodeNamespace: entry.value},
+                    ))
+                  entry.key: entry.value,
+            },
+          ),
+        ),
+      );
+    }
+    return false;
+  }
+
+  /// The most values in one `putAttributes` call (GH-41 Decision 8).
+  static const maxAttributesBatch = 100;
 
   /// The wait after [retries] `429` answers in a row: a random time from 0
   /// to `min(maxRetryWait, firstRetryWait × 2^retries)`, "full jitter"
@@ -417,9 +522,21 @@ final class LinkSync {
       final change = current.changes[key];
       final local = links[key];
       final mine = _localState(change, local);
-      final result = mine == null || (change == null && !pending.contains(key))
+      final merged = mine == null || (change == null && !pending.contains(key))
           ? state
           : mergeLinkStates(mine, state);
+      // An unsent atode value stays over the server's (GH73-AC19).
+      final queued = current.attributes[key];
+      final result = queued == null || merged.isDeleted
+          ? merged
+          : merged.copyWith(
+              link: merged.link.copyWith(
+                customAttributes: {
+                  ...merged.link.customAttributes,
+                  atodeNamespace: queued,
+                },
+              ),
+            );
       if (result.isDeleted) {
         if (links.remove(key) != null) results[key] = null;
       } else if (local != result.link) {

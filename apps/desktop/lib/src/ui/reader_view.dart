@@ -100,6 +100,7 @@ class _ReaderViewState extends State<ReaderView> {
                   key: const Key('reader-page'),
                   color: page.colorScheme.background,
                   child: _Page(
+                    controller: controller,
                     content: widget.content,
                     settings: settings,
                     theme: page,
@@ -216,6 +217,7 @@ class _ReaderViewState extends State<ReaderView> {
 
 class _Page extends StatelessWidget {
   const _Page({
+    required this.controller,
     required this.content,
     required this.settings,
     required this.theme,
@@ -224,6 +226,7 @@ class _Page extends StatelessWidget {
     required this.currentKey,
   });
 
+  final DesktopController controller;
   final ReaderContent content;
   final ReaderSettings settings;
   final ShadThemeData theme;
@@ -282,6 +285,16 @@ class _Page extends StatelessWidget {
                 gap,
                 text(summary, body.copyWith(fontStyle: FontStyle.italic)),
               ],
+              gap,
+              _Annotations(
+                controller: controller,
+                content: content,
+                // The note is a searched text, after the summary.
+                note: content.note == null ? null : text(content.note!, body),
+                heading: heading(1.15),
+                muted: muted,
+                error: theme.colorScheme.destructive,
+              ),
               if (content.highlights.isNotEmpty) ...[
                 gap,
                 Text('Highlights', style: heading(1.15)),
@@ -405,5 +418,184 @@ class _Page extends StatelessWidget {
     }
     if (at < value.length) spans.add(TextSpan(text: value.substring(at)));
     return Text.rich(TextSpan(children: spans), style: style);
+  }
+}
+
+/// The note and the tags of the link, which the person can change
+/// (GH73-AC15, GH73-AC21).
+class _Annotations extends StatefulWidget {
+  const _Annotations({
+    required this.controller,
+    required this.content,
+    required this.note,
+    required this.heading,
+    required this.muted,
+    required this.error,
+  });
+
+  final DesktopController controller;
+  final ReaderContent content;
+
+  /// The shown note, with the search marks, or null for no note.
+  final Widget? note;
+  final TextStyle heading;
+  final TextStyle muted;
+  final Color error;
+
+  @override
+  State<_Annotations> createState() => _AnnotationsState();
+}
+
+class _AnnotationsState extends State<_Annotations> {
+  final _note = TextEditingController();
+  final _tag = TextEditingController();
+  var _editing = false;
+
+  DesktopController get controller => widget.controller;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    _tag.dispose();
+    super.dispose();
+  }
+
+  void _edit() {
+    _note.text = widget.content.note ?? '';
+    setState(() => _editing = true);
+  }
+
+  void _cancel() => setState(() => _editing = false);
+
+  Future<void> _save() async {
+    await controller.saveNote(_note.text);
+    if (mounted && controller.readerError == null) {
+      setState(() => _editing = false);
+    }
+  }
+
+  /// Shift-Return is "previous match" in the reader. In the note it adds a
+  /// line, as Return does.
+  void _newLine() {
+    final value = _note.value;
+    final selection = value.selection.isValid
+        ? value.selection
+        : TextSelection.collapsed(offset: value.text.length);
+    _note.value = TextEditingValue(
+      text: value.text.replaceRange(selection.start, selection.end, '\n'),
+      selection: TextSelection.collapsed(offset: selection.start + 1),
+    );
+  }
+
+  Future<void> _addTag(String value) async {
+    final tag = value.trim();
+    if (tag.isEmpty) return;
+    _tag.clear();
+    await controller.addTag(tag);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final error = controller.readerError;
+    final tags = widget.content.link.tags;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Text('Note', style: widget.heading),
+        if (_editing) ...[
+          CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): _cancel,
+              const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+                  _save,
+              const SingleActivator(LogicalKeyboardKey.enter, shift: true):
+                  _newLine,
+            },
+            child: ShadTextarea(
+              key: const Key('reader-note-input'),
+              controller: _note,
+              autofocus: true,
+              minHeight: 96,
+              maxHeight: 320,
+              placeholder: const Text('Write a note on this link'),
+            ),
+          ),
+          Row(
+            spacing: 8,
+            children: [
+              ShadButton(
+                key: const Key('reader-note-save'),
+                size: ShadButtonSize.sm,
+                onPressed: _save,
+                child: const Text('Save'),
+              ),
+              ShadButton.outline(
+                key: const Key('reader-note-cancel'),
+                size: ShadButtonSize.sm,
+                onPressed: _cancel,
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        ] else ...[
+          widget.note ?? Text('No note.', style: widget.muted),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ShadButton.outline(
+              key: const Key('reader-note-edit'),
+              size: ShadButtonSize.sm,
+              onPressed: _edit,
+              leading: const Icon(LucideIcons.pencil, size: 14),
+              child: Text(
+                widget.content.note == null ? 'Write a note' : 'Edit note',
+              ),
+            ),
+          ),
+        ],
+        if (error != null)
+          Text(
+            error,
+            key: const Key('reader-error'),
+            style: widget.muted.copyWith(color: widget.error),
+          ),
+        const SizedBox(height: 4),
+        Text('Tags', style: widget.heading),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final tag in tags)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ShadBadge.outline(
+                    key: Key('reader-tag-$tag'),
+                    child: Text(tag),
+                  ),
+                  ShadIconButton.ghost(
+                    key: Key('reader-tag-remove-$tag'),
+                    semanticLabel: 'Remove the tag $tag',
+                    icon: const Icon(LucideIcons.x, size: 14),
+                    width: 24,
+                    height: 24,
+                    onPressed: () => controller.removeTag(tag),
+                  ),
+                ],
+              ),
+            SizedBox(
+              width: 180,
+              child: ShadInput(
+                key: const Key('reader-tag-input'),
+                controller: _tag,
+                placeholder: const Text('Add a tag'),
+                onSubmitted: _addTag,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }

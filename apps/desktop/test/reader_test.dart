@@ -265,4 +265,56 @@ Text right after.
       ]);
     });
   });
+
+  group('GH-73 step 4a: the note', () {
+    test('GH73-AC15 withNote trims, and an empty note removes the key', () {
+      const value = {
+        'highlights': ['kept'],
+      };
+      expect(withNote(value, '  A note.  '), {
+        'highlights': ['kept'],
+        'note': 'A note.',
+      });
+      expect(withNote({'note': 'Old', 'x': 1}, '   '), {'x': 1});
+      expect(withNote(const {}, 'n' * maxNoteLength), {
+        'note': 'n' * maxNoteLength,
+      });
+    });
+
+    test('GH73-AC16 withNote refuses more than 4,000 characters', () {
+      expect(
+        () => withNote(const {}, 'n' * (maxNoteLength + 1)),
+        throwsA(isA<NoteTooLong>()),
+      );
+    });
+
+    test('GH73-AC15 the atode value leaves out the keys of the server, and '
+        'the note is searched after the summary', () {
+      final noted = link(
+        attributes: {
+          'goodlinks': {
+            'fields': {'summary': 'A summary.'},
+          },
+          'atode': {
+            'note': ' A note. ',
+            'source': 'atode',
+            'importedAt': '2026-12-15T00:00:00.000Z',
+          },
+        },
+      );
+      expect(atodeValueOf(noted), {'note': ' A note. '});
+      final content = ReaderContent.fromLink(noted);
+      expect(content.note, 'A note.');
+      expect(content.segments.take(3), [
+        content.title,
+        'A summary.',
+        'A note.',
+      ]);
+      expect(atodeValueOf(link()), isEmpty);
+      expect(
+        atodeValueOf(link(attributes: {'atode': <String, Object?>{}})),
+        isEmpty,
+      );
+    });
+  });
 }

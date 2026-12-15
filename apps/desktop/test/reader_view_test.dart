@@ -13,34 +13,37 @@ import 'support.dart';
 const url = 'https://example.com/synthetic-reader';
 
 /// A synthetic link with GoodLinks data in the GH-41 shape.
-LinkState readerLink() => LinkState.created(
-  Link(
-    url: url,
-    normalizedUrl: url,
-    title: 'A synthetic long read',
-    savedAt: DateTime.utc(2026, 12, 1, 8),
-    source: LinkSource.manual,
-    customAttributes: {
-      'goodlinks': {
-        'source': 'goodlinks',
-        'importedAt': '2026-12-14T00:00:00.000Z',
-        'fields': {
-          'summary': 'A synthetic summary of the long read.',
-          'author': 'Synthetic Author',
-          'wordCount': 1150,
-        },
-        'highlights': [
-          {
-            'id': 'h1',
-            'content': 'A synthetic highlight.',
-            'note': 'A synthetic note.',
-            'createdAt': 1765000100,
+LinkState readerLink({List<String> tags = const [], String padding = ''}) =>
+    LinkState.created(
+      Link(
+        url: url,
+        normalizedUrl: url,
+        title: 'A synthetic long read',
+        savedAt: DateTime.utc(2026, 12, 1, 8),
+        source: LinkSource.manual,
+        tags: tags,
+        customAttributes: {
+          'goodlinks': {
+            'source': 'goodlinks',
+            'importedAt': '2026-12-14T00:00:00.000Z',
+            'fields': {
+              'summary': 'A synthetic summary of the long read.',
+              'author': 'Synthetic Author',
+              'wordCount': 1150,
+              if (padding.isNotEmpty) 'padding': padding,
+            },
+            'highlights': [
+              {
+                'id': 'h1',
+                'content': 'A synthetic highlight.',
+                'note': 'A synthetic note.',
+                'createdAt': 1765000100,
+              },
+            ],
           },
-        ],
-      },
-    },
-  ),
-);
+        },
+      ),
+    );
 
 const article = '''
 # The synthetic heading
@@ -81,10 +84,11 @@ Future<TestApp> openReader(
   WidgetTester tester, {
   bool withArticle = true,
   Map<String, Object?>? settings,
+  LinkState? link,
 }) async {
   final app = TestApp();
   await app.signInBefore();
-  app.server.put(readerLink());
+  app.server.put(link ?? readerLink());
   if (withArticle) app.articles.texts[url] = article;
   if (settings != null) {
     app.area.values[ReaderSettingsStore.storageKey] = settings;
@@ -381,6 +385,112 @@ void main() {
       expect(find.text('No match'), findsOneWidget);
       expect(find.byKey(const Key('reader-match')), findsNothing);
       expect(find.byKey(const Key('reader-match-current')), findsNothing);
+    });
+  });
+
+  group('GH-73 step 4a: the note and the tags', () {
+    Future<void> writeNote(WidgetTester tester, String text) async {
+      await tester.ensureVisible(find.byKey(const Key('reader-note-edit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('reader-note-edit')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('reader-note-input')), text);
+      await tester.tap(find.byKey(const Key('reader-note-save')));
+      await tester.pumpAndSettle();
+    }
+
+    Future<Link> stored(TestApp app) async => (await app.service.find(url));
+
+    testWidgets('GH73-AC15 a note goes into the atode namespace only', (
+      tester,
+    ) async {
+      final app = await openReader(tester);
+      expect(find.text('No note.'), findsOneWidget);
+      await writeNote(tester, '  Read again before the review.  ');
+      final link = await stored(app);
+      expect(link.customAttributes['atode'], {
+        'note': 'Read again before the review.',
+      });
+      expect(
+        link.customAttributes['goodlinks'],
+        readerLink().link.customAttributes['goodlinks'],
+      );
+      expect(find.text('Read again before the review.'), findsOneWidget);
+      expect(find.text('No note.'), findsNothing);
+
+      await writeNote(tester, '   ');
+      expect((await stored(app)).customAttributes['atode'], isEmpty);
+      expect(find.text('No note.'), findsOneWidget);
+    });
+
+    testWidgets('GH73-AC16 a note over 4,000 characters changes nothing', (
+      tester,
+    ) async {
+      final app = await openReader(tester);
+      await writeNote(tester, 'x' * 4001);
+      expect(find.text('A note has at most 4,000 characters.'), findsOneWidget);
+      expect((await stored(app)).customAttributes['atode'], isNull);
+    });
+
+    testWidgets('GH73-AC16 a note over the 64 KiB limit of the link changes '
+        'nothing', (tester) async {
+      final app = await openReader(
+        tester,
+        link: readerLink(padding: 'p' * 63000),
+      );
+      await writeNote(tester, 'n' * 3000);
+      expect(find.text('The note is too long for this link.'), findsOneWidget);
+      expect((await stored(app)).customAttributes['atode'], isNull);
+      expect(app.area.values['atode.sync.v1'], isNot(contains('attributes')));
+    });
+
+    testWidgets('GH73-AC21 the reader changes the tags of the link', (
+      tester,
+    ) async {
+      final app = await openReader(
+        tester,
+        link: readerLink(tags: ['work', 'later']),
+      );
+      expect(find.byKey(const Key('reader-tag-work')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('reader-tag-input')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('reader-tag-input')), 'rust');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('reader-tag-remove-later')));
+      await tester.pumpAndSettle();
+      expect((await stored(app)).tags, ['work', 'rust']);
+      expect(find.byKey(const Key('reader-tag-rust')), findsOneWidget);
+      expect(find.byKey(const Key('reader-tag-later')), findsNothing);
+
+      await app.controller.syncNow();
+      expect(app.server.states[url]!.link.tags, ['work', 'rust']);
+    });
+
+    testWidgets('GH73-AC18 GH73-AC20 notes wait for a newer server, and '
+        'then sync', (tester) async {
+      final app = await openReader(tester);
+      app.server.attributesUnknown = true;
+      await writeNote(tester, 'A synthetic note.');
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+      expect(
+        app.controller.syncStatus,
+        'Synced. Notes wait for a newer server.',
+      );
+      expect(app.server.states[url]!.link.customAttributes['atode'], isNull);
+      expect(app.controller.unsynced, {url});
+
+      app.server.attributesUnknown = false;
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+      expect(app.controller.syncStatus, 'Synced.');
+      expect(app.controller.unsynced, isEmpty);
+      expect(app.server.attributeCalls, [1]);
+      final atode =
+          app.server.states[url]!.link.customAttributes['atode']!
+              as Map<String, Object?>;
+      expect(atode['note'], 'A synthetic note.');
     });
   });
 }
