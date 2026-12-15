@@ -10,6 +10,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- Answers go out with gzip when the client asks for it (#79). This covers
+  the sync pages, the other API answers, the web app files, and the MCP
+  answers of at least 1,024 bytes, of a text, JSON, JavaScript, XML, or
+  SVG type. A streamed answer goes out as it is. Every client already asks
+  for gzip and decodes it, so no client changes.
 - The remote MCP server reports the version of `atode_mcp`, now 0.4.0
   (#69). Its tools do not change, and no tool deletes a link.
 

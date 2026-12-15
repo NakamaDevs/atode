@@ -31,6 +31,7 @@ import 'src/mcp/mcp_config.dart';
 import 'src/mcp/mcp_route.dart';
 import 'src/telemetry/sentry_local.dart';
 import 'src/telemetry/tracing.dart';
+import 'src/web/gzip_answers.dart';
 import 'src/web/legacy_host.dart';
 import 'src/web/loopback_only.dart';
 import 'src/web/web_files.dart';
@@ -143,6 +144,9 @@ Future<Serverpod> startServer(
   // server that uses one (GH48-AC14). Serverpod binds every interface.
   final localOnly = usesStubGitHub(env);
   if (localOnly) pod.server.addMiddleware(loopbackOnly());
+  // gzip for each answer that gains from it, when the client asks for it
+  // (GH-79). It is the outer layer, so it covers every answer below.
+  pod.server.addMiddleware(gzipAnswers());
   pod.server.addMiddleware(
     gitHubSignIn(
       pod,

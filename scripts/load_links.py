@@ -123,6 +123,8 @@ MAX_PAGE_P95_MS = 1000
 MAX_CALL_MS = 2000
 MAX_MCP_MS = 2000
 MAX_MEMORY_MIB = 300
+# The server compresses the sync pages (GH-79). Measured: about 6 %.
+MAX_WIRE_PERCENT = 50
 
 
 def problems(results: dict) -> list[str]:
@@ -143,6 +145,11 @@ def problems(results: dict) -> list[str]:
             found.append(f"the MCP call \"{name}\" gave a tool error")
         if call["ms"] > MAX_MCP_MS:
             found.append(f"the MCP call \"{name}\" takes {call['ms']} ms, over {MAX_MCP_MS}")
+    if sync["wireMegabytes"] > sync["megabytes"] * MAX_WIRE_PERCENT / 100:
+        found.append(
+            f"the first sync sends {sync['wireMegabytes']} MB on the wire, over {MAX_WIRE_PERCENT} % "
+            f"of its {sync['megabytes']} MB of JSON: the server does not compress the sync pages"
+        )
     for name in ("memoryPeakMiB",):
         if sync[name] > MAX_MEMORY_MIB:
             found.append(f"the server uses {sync[name]} MiB in the first sync, over {MAX_MEMORY_MIB}")
@@ -275,21 +282,31 @@ class Api:
         self._token = token
         self.waits = 0
         self.waited = 0.0
+        # The bytes on the wire of the last call, compressed or not (GH79-AC6).
+        self.last_wire = 0
 
     def call(self, endpoint: str, body: dict) -> tuple[dict | list, int, float]:
-        """Returns the answer, its size in bytes, and the time of the call
-        that worked. A 429 answer waits as `Retry-After` says, then tries
-        again."""
+        """Returns the answer, its size in bytes of JSON, and the time of the
+        call that worked. It asks for gzip, as the clients do, and keeps the
+        bytes on the wire in `last_wire`. A 429 answer waits as
+        `Retry-After` says, then tries again."""
         data = json.dumps(body).encode()
         while True:
             request = urllib.request.Request(
                 f"{self.url}/{endpoint}", data=data,
-                headers={"Authorization": f"Bearer {self._token}", "Content-Type": "application/json"},
+                headers={
+                    "Authorization": f"Bearer {self._token}",
+                    "Content-Type": "application/json",
+                    "Accept-Encoding": "gzip",
+                },
             )
             started = time.monotonic()
             try:
                 with urllib.request.urlopen(request, timeout=120) as response:
-                    raw = response.read()
+                    wire = response.read()
+                    packed = response.headers.get("Content-Encoding", "").strip().lower() == "gzip"
+                raw = gzip.decompress(wire) if packed else wire
+                self.last_wire = len(wire)
                 return json.loads(raw), len(raw), time.monotonic() - started
             except urllib.error.HTTPError as error:
                 if error.code != 429:
@@ -481,6 +498,7 @@ SELECT 'mean customAttributes bytes ' || round(avg(octet_length("customAttribute
 
         say("\n## First full sync of a new client (link.changes, 500 states a page)", out)
         cursor, pages, total_bytes, largest, times, states = None, 0, 0, 0, [], 0
+        wire_bytes = 0
         sample_bytes = sample_gzip = 0
         parts: dict[str, int] = {}
         started = time.monotonic()
@@ -489,6 +507,7 @@ SELECT 'mean customAttributes bytes ' || round(avg(octet_length("customAttribute
                 answer, size, seconds = api.call("link", {"method": "changes", "cursor": cursor, "limit": PAGE})
                 pages += 1
                 total_bytes += size
+                wire_bytes += api.last_wire
                 largest = max(largest, size)
                 times.append(seconds)
                 states += len(answer["states"])
@@ -504,6 +523,7 @@ SELECT 'mean customAttributes bytes ' || round(avg(octet_length("customAttribute
         wall = time.monotonic() - started
         results["firstSync"] = {
             "pages": pages, "states": states, "megabytes": round(total_bytes / 1e6, 1),
+            "wireMegabytes": round(wire_bytes / 1e6, 1),
             "largestPageKB": round(largest / 1e3), "seconds": round(wall, 1),
             "secondsWaitedFor429": round(api.waited, 1), "answers429": api.waits,
             "pageMedianMs": round(percentile(times, 0.5) * 1000),
@@ -521,7 +541,9 @@ SELECT 'mean customAttributes bytes ' || round(avg(octet_length("customAttribute
         for name, share in results["pageParts"].items():
             say(f"{share:5.1f} %  {name}", out)
         results["gzipPercent"] = round(100 * sample_gzip / sample_bytes, 1)
-        say(f"With gzip, a page is {results['gzipPercent']} % of its size. The server sends no gzip today.", out)
+        say(f"With gzip at level 6, a page is {results['gzipPercent']} % of its size. "
+            f"On the wire, the first sync is {results['firstSync']['wireMegabytes']} MB "
+            f"of {results['firstSync']['megabytes']} MB of JSON.", out)
 
         say("\n## Single calls", out)
         when = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
