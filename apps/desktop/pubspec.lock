@@ -30,7 +30,7 @@ packages:
       path: "../../packages/atode_cli"
       relative: true
     source: path
-    version: "0.7.0"
+    version: "0.8.0"
   atode_client:
     dependency: "direct main"
     description:
@@ -65,7 +65,7 @@ packages:
       path: "../../packages/atode_mcp"
       relative: true
     source: path
-    version: "0.4.0"
+    version: "0.5.0"
   atode_sync:
     dependency: "direct main"
     description:
