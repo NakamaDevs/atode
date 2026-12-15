@@ -137,7 +137,10 @@ class ProductionConfigTest(unittest.TestCase):
         self.assertEqual(config["apiServer.publicHost"], "atode.nakamadevs.com")
         self.assertEqual(config["apiServer.publicPort"], "443")
         self.assertEqual(config["apiServer.publicScheme"], "https")
-        self.assertEqual(config["maxRequestSize"], "524288")
+        # 3 MiB since GH-41 step 3: 1 MiB of article Markdown in JSON.
+        self.assertEqual(config["maxRequestSize"], "3145728")
+        development = yaml_scalars(SERVER / "config" / "development.yaml")
+        self.assertEqual(development["maxRequestSize"], config["maxRequestSize"])
 
     def test_M7_AC2_database_and_no_other_servers(self) -> None:
         config = yaml_scalars(SERVER / "config" / "production.yaml")

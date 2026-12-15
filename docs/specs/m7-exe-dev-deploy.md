@@ -66,7 +66,7 @@ Scenario: M7-AC2 Configure the production API
   When I read the production settings
   Then the API listens on 8080 and advertises https://atode-hdd.exe.xyz on 443
   And the atode user connects to database atode on host postgres at port 5432
-  And the request limit matches development at 512 KiB
+  And the request limit matches development at 3 MiB (512 KiB before GH-41 step 3)
   And the file has no passwords, tokens, Insights server or web server
 ```
 
