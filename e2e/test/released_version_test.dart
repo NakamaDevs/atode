@@ -21,38 +21,39 @@ void main() {
         _ => throw ArgumentError.value(arguments, 'arguments'),
       };
 
-  test('GH66-AC8: a released version is the version of the newest tag', () {
+  test('GH90-AC2: a version with its tag and the same screens is released', () {
     final tags = ['mobile-v0.2.0', 'mobile-v0.10.0', 'mobile-v0.4.0'];
-    expect(releasedVersion(mobile, '0.10.0', git(tags)), '0.10.0');
+    expect(galleryVersion(mobile, '0.10.0', git(tags)), '0.10.0, released');
   });
 
-  test('GH66-AC8: a version that is not released yet names the last '
-      'release, when the screens are the same', () {
-    final tags = ['mobile-v0.3.0', 'mobile-v0.4.0'];
-    expect(releasedVersion(mobile, '0.5.0', git(tags)), '0.4.0');
-  });
-
-  test('GH66-AC8: screens that changed since the release stop the capture', () {
+  test('GH90-AC1: screens that changed since the tag of the version do not '
+      'stop the capture', () {
     final tags = ['mobile-v0.3.0', 'mobile-v0.4.0'];
     final changed = git(tags, changedSince: {'mobile-v0.4.0'});
     expect(
-      () => releasedVersion(mobile, '0.5.0', changed),
-      throwsA(
-        isA<StateError>().having(
-          (e) => e.message,
-          'message',
-          allOf(contains('mobile-v0.4.0'), contains('release the component')),
-        ),
-      ),
+      galleryVersion(mobile, '0.4.0', changed),
+      '0.4.0, with changes after the release',
     );
-    expect(() => releasedVersion(mobile, '0.4.0', changed), throwsStateError);
   });
 
-  test('GH66-AC8: the diff reads the screen paths at the tag', () {
+  test('GH90-AC3: a version with no tag is not released yet', () {
+    final tags = ['mobile-v0.3.0', 'mobile-v0.4.0'];
+    expect(
+      galleryVersion(mobile, '0.5.0', git(tags)),
+      '0.5.0, not released yet',
+    );
+    expect(
+      galleryVersion(mobile, '0.1.0', git(const [])),
+      '0.1.0, not released yet',
+    );
+  });
+
+  test('GH90-AC2: the diff reads the screen paths at the tag of the pubspec '
+      'version', () {
     final calls = <List<String>>[];
-    releasedVersion(mobile, '0.4.0', (arguments) {
+    galleryVersion(mobile, '0.4.0', (arguments) {
       calls.add(arguments);
-      return (exitCode: 0, stdout: 'mobile-v0.4.0\n');
+      return (exitCode: 0, stdout: 'mobile-v0.4.0\nmobile-v0.3.0\n');
     });
     expect(calls.last, [
       'diff',
@@ -65,19 +66,34 @@ void main() {
     ]);
   });
 
-  test('GH66-AC8: no release tag, or an older pubspec, is an error', () {
-    expect(() => releasedVersion(mobile, '0.4.0', git([])), throwsStateError);
+  test(
+    'GH90-AC4: a pubspec older than the newest release stops the capture',
+    () {
+      expect(
+        () => galleryVersion(mobile, '0.3.0', git(['mobile-v0.4.0'])),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('Mobile app'), contains('0.3.0'), contains('0.4.0')),
+          ),
+        ),
+      );
+    },
+  );
+
+  test('GH90-AC4: git that fails stops the capture', () {
     expect(
-      () => releasedVersion(mobile, '0.4.0', git(['desktop-v0.3.0-rc'])),
-      throwsStateError,
-    );
-    expect(
-      () => releasedVersion(mobile, '0.3.0', git(['mobile-v0.4.0'])),
+      () => galleryVersion(
+        mobile,
+        '0.4.0',
+        (arguments) => (exitCode: 128, stdout: ''),
+      ),
       throwsStateError,
     );
   });
 
-  test('GH66-AC8: the six components are the six of the gallery page', () {
+  test('GH90: the six components are the six of the gallery page', () {
     expect(
       [for (final c in releasedComponents) c.name],
       [

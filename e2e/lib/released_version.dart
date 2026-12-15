@@ -1,4 +1,5 @@
-/// Which released version of a component the gallery images show (GH-66).
+/// The version and the release state of each component of the gallery
+/// (GH-66, GH-90).
 library;
 
 /// Runs `git` with [arguments] in the repository and gives its exit code
@@ -67,49 +68,55 @@ int _compare(String a, String b) {
   return 0;
 }
 
-/// The released version of [component] that the checkout shows (GH66-AC8).
+/// The version of [component] in the checkout, with its release state, as
+/// the "Made from" block names it (GH-90). It is one of:
 ///
-/// It is the newest release tag of the component. [pubspecVersion] can be
-/// newer than that tag: a version that is not released yet. In each case
-/// the files of [Released.screenPaths] must be the same as at the tag, so
-/// that the images show the screens of that release. Throws [StateError]
-/// when the component has no release tag, or when those files differ.
-String releasedVersion(Released component, String pubspecVersion, Git git) {
+/// - `<version>, released`
+/// - `<version>, with changes after the release`
+/// - `<version>, not released yet`
+///
+/// [pubspecVersion] is the version in the pubspec of the component. The
+/// state compares the files of [Released.screenPaths] with the tag of that
+/// version. Throws [StateError] when git fails, or when the pubspec version
+/// is older than the newest release tag (GH90-AC4).
+String galleryVersion(Released component, String pubspecVersion, Git git) {
   final listed = git(['tag', '--list', '${component.tagPrefix}*']);
+  if (listed.exitCode != 0) {
+    throw StateError(
+      'git cannot list the tags ${component.tagPrefix}* of '
+      '${component.name}.',
+    );
+  }
   final versions = [
     for (final tag in listed.stdout.split('\n'))
       if (RegExp(r'^\d+\.\d+\.\d+$')
           .hasMatch(tag.trim().replaceFirst(component.tagPrefix, '')))
         tag.trim().replaceFirst(component.tagPrefix, ''),
   ]..sort(_compare);
-  if (listed.exitCode != 0 || versions.isEmpty) {
-    throw StateError(
-      '${component.name} has no release tag ${component.tagPrefix}*. '
-      'Run `git fetch --tags`.',
-    );
-  }
-  final newest = versions.last;
-  if (_compare(pubspecVersion, newest) < 0) {
+  if (versions.isNotEmpty && _compare(pubspecVersion, versions.last) < 0) {
     throw StateError(
       '${component.name} is $pubspecVersion in ${component.pubspec}, which '
-      'is older than the release $newest.',
+      'is older than the release ${versions.last}. Run the capture on a '
+      'checkout of main.',
     );
   }
-  final tag = '${component.tagPrefix}$newest';
+  if (!versions.contains(pubspecVersion)) {
+    return '$pubspecVersion, not released yet';
+  }
   final diff = git([
     'diff',
     '--quiet',
-    tag,
+    '${component.tagPrefix}$pubspecVersion',
     'HEAD',
     '--',
     ...component.screenPaths,
   ]);
-  if (diff.exitCode != 0) {
-    throw StateError(
-      'The screens of ${component.name} changed since $tag '
-      '(${component.screenPaths.join(', ')}). The gallery shows released '
-      'versions only: release the component first.',
-    );
-  }
-  return newest;
+  return switch (diff.exitCode) {
+    0 => '$pubspecVersion, released',
+    1 => '$pubspecVersion, with changes after the release',
+    _ => throw StateError(
+      'git cannot compare the screens of ${component.name} with '
+      '${component.tagPrefix}$pubspecVersion.',
+    ),
+  };
 }

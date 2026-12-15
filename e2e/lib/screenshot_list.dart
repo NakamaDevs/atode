@@ -302,6 +302,10 @@ bar, and no keyboard. The mobile app has the same screens on iOS and on
 Android, so it has one set of images. Its server in these tests is not
 real: `https://atode.example/` or `https://atode.example.com/`.
 
+The images show the commit below, released or not. Each component line
+gives the version in its pubspec and its state: `released`, `with changes
+after the release`, or `not released yet` (#90).
+
 $_madeFromStart
 $madeFrom
 $_madeFromEnd

@@ -241,6 +241,32 @@ class ScreenshotsBlockTest(RepositoryCopy):
                     overview.screenshots_block(self.root)
                 page.write_text(before, encoding="utf-8")
 
+    def test_gh90_ac5_a_released_version_shows_as_the_version(self) -> None:
+        self.edit(f"{overview.GALLERY}/README.md", "- Web app ", "- Web app 7.7.7, released\n- Old web app ")
+        versions = overview.gallery_versions(self.root)
+        self.assertEqual(versions["Web app"], "7.7.7")
+        block = overview.screenshots_block(self.root)
+        self.assertIn("the web app 7.7.7,", block)
+
+    def test_gh90_ac5_another_state_shows_in_parentheses(self) -> None:
+        self.edit(
+            f"{overview.GALLERY}/README.md",
+            "- Server ",
+            "- Server 7.7.8, with changes after the release\n- Old server ",
+        )
+        self.edit(f"{overview.GALLERY}/README.md", "- Mobile app ", "- Mobile app 7.7.9, not released yet\n- Old mobile app ")
+        versions = overview.gallery_versions(self.root)
+        self.assertEqual(versions["Server"], "7.7.8 (with changes after the release)")
+        self.assertEqual(versions["Mobile app"], "7.7.9 (not released yet)")
+        block = overview.screenshots_block(self.root)
+        self.assertIn("the server 7.7.8 (with changes after the release)", block.replace("\n", " "))
+        self.assertIn("Mobile app 7.7.9 (not released yet).", block)
+
+    def test_gh90_ac5_an_unknown_state_is_an_error(self) -> None:
+        self.edit(f"{overview.GALLERY}/README.md", "- Web app ", "- Web app 7.7.7, maybe\n- Old web app ")
+        with self.assertRaises(overview.OverviewError):
+            overview.gallery_versions(self.root)
+
     def test_gh66_ac6_the_readme_shows_each_surface_and_a_dark_image(self) -> None:
         shown = {component for _, component, _ in overview.SHOWN}
         self.assertEqual(shown, {"Chrome extension", "Web app", "Admin app", "Desktop app", "Mobile app"})

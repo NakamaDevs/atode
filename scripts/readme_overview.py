@@ -317,6 +317,9 @@ def stack_block(root: Path) -> str:
 # The components that the "Made from" block of the gallery page names.
 GALLERY_COMPONENTS = ("Chrome extension", "Web app", "Admin app", "Server", "Desktop app", "Mobile app")
 
+# The states of a component in the "Made from" block, besides "released" (GH-90).
+GALLERY_STATES = ("with changes after the release", "not released yet")
+
 # The images that the README shows: the file and the component that the
 # caption names. Each surface is here (GH66-AC6), and three of them have a
 # light and a dark image.
@@ -340,10 +343,17 @@ def gallery_versions(root: Path) -> dict[str, str]:
     text = page.read_text(encoding="utf-8")
     versions = {}
     for name in GALLERY_COMPONENTS:
-        match = re.search(rf"^- {name} (\S+)$", text, re.MULTILINE)
+        # GH90-AC5: "- <name> <version>, <state>"; an older page has no state.
+        match = re.search(rf"^- {name} (\S+?)(?:, (.+))?$", text, re.MULTILINE)
         if not match:
             raise OverviewError(f"{GALLERY}/README.md does not name the version of: {name}.")
-        versions[name] = match.group(1)
+        version, state = match.group(1), match.group(2)
+        if state is None or state == "released":
+            versions[name] = version
+        elif state in GALLERY_STATES:
+            versions[name] = f"{version} ({state})"
+        else:
+            raise OverviewError(f"{GALLERY}/README.md gives {name} the state {state!r}, which is not one of {GALLERY_STATES}.")
     return versions
 
 

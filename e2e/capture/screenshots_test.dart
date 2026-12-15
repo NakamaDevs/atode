@@ -617,8 +617,9 @@ void main() {
       r'^version: (\S+)$',
       multiLine: true,
     ).firstMatch(File(p.join(root, pubspec)).readAsStringSync())!.group(1)!;
-    // GH66-AC8: the page names released versions. It stops when the screens
-    // of a component differ from its last release.
+    // GH-90: the page names the version of each component in this
+    // checkout, with its release state. The checkout is clean, so the
+    // commit is the one that made the images.
     ({int exitCode, String stdout}) git(List<String> arguments) {
       final result = Process.runSync('git', arguments, workingDirectory: root);
       return (exitCode: result.exitCode, stdout: '${result.stdout}');
@@ -630,7 +631,7 @@ void main() {
       '',
       for (final component in releasedComponents)
         '- ${component.name} '
-            '${releasedVersion(component, version(component.pubspec), git)}',
+            '${galleryVersion(component, version(component.pubspec), git)}',
       '- $chromeVersion',
       '- Flutter ${Platform.environment['ATODE_FLUTTER_VERSION'] ?? 'unknown'}',
     ].join('\n');
