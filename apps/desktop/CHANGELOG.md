@@ -10,6 +10,10 @@ lines under the new version. See `docs/releasing.md`.
 
 - The app builds with `atode_mcp` 0.4.0 (#69). The desktop app does not
   run the MCP server, so it does not change.
+- The app uses `atode_cli` 0.7.0 (#41). Its GoodLinks import reads every
+  link of a large library. The desktop app does not import from GoodLinks,
+  so it does not change what it does.
+
 ## [0.5.0] - 2026-12-15
 
 - "Restore…" in the backup section brings the links of a backup back into
