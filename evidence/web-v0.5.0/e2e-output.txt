@@ -1,0 +1,12 @@
+00:00 +0: loading scenarios/gh69_archive_delete_test.dart
+00:00 +0: scenarios/gh69_archive_delete_test.dart: GH-69 archive and delete (setUpAll)
+00:15 +0: scenarios/m10_web_app_test.dart: M10 web app M10-AC18: sign in, see links, add, rotate, revoke, sign out
+00:17 +1: scenarios/gh69_archive_delete_test.dart: GH-69 archive and delete GH69-AC15: the web app and the CLI delete archived links, and the other client drops them
+client B before: 1004 links
+cli: Deleted 2 archived links. Synced.
+00:22 +2: scenarios/gh69_archive_delete_test.dart: GH-69 archive and delete GH69-AC15: the web app and the CLI delete archived links, and the other client drops them
+web: 11 deleteArchivedLinks calls
+client B after: 1 link
+server: 1003 tombstones, rows kept
+00:25 +3: scenarios/gh69_archive_delete_test.dart: GH-69 archive and delete (tearDownAll)
+00:26 +3: All tests passed!
