@@ -2,7 +2,9 @@
 
 Issue: [#71](https://github.com/NakamaDevs/atode/issues/71).
 Spike: [2026-12-14-cloud-backup.md](../research/2026-12-14-cloud-backup.md).
-Status: step 1 (macOS) done in desktop 0.4.0. Step 4 is done on main; its server part is not deployed yet.
+Status: step 1 (macOS) done in desktop 0.4.0. Step 4 is in production
+with server 0.15.0. Step 1b (a folder that the person chooses) is in
+progress. Steps 2 and 3 wait for owner steps.
 
 ## Goal
 
@@ -21,6 +23,7 @@ has after its last sync.
 | Step | Platform | Where | Owner step |
 |---|---|---|---|
 | 1 | macOS desktop app | `~/Library/Mobile Documents/com~apple~CloudDocs/Atode Backups/` | Approve the first real write in iCloud Drive (GH71-AC10) |
+| 1b | macOS desktop app | `Atode Backups` in a folder that the person chooses | None |
 | 2 | iPhone app | The `Documents` folder of the iCloud container `iCloud.com.nakamadevs.atode` | Make the container in the Apple developer portal |
 | 3 | Android app | Google Drive, folder `Atode Backups`, scope `drive.file` | A Google Cloud project and an OAuth client for Android |
 | 4 | Server and web app | The web app shows the last report of each device | None |
@@ -233,6 +236,94 @@ Scenario: GH71-AC15 The desktop app reports each backup
   And a failed report does not change the result of the backup
 ```
 
+### Step 1b: a folder that the person chooses (macOS)
+
+iCloud Drive is the default place, but a person can choose another folder.
+Examples are a folder that Google Drive for desktop syncs, a folder that
+iCloud Drive syncs, or an external disk. The sync client of that folder
+uploads the backup, so Atode needs no Google account and no API key for
+it. This step needs no owner step.
+
+- **Choose.** "Choose folder…" in the Backup section shows the folder
+  picker of macOS. The backups then go in the folder `Atode Backups` in
+  the chosen folder. When the chosen folder has the name `Atode Backups`,
+  the backups go in it directly, so no second level is made.
+- **Default.** "Use iCloud Drive" sets the place back to iCloud Drive.
+  With no choice, the place is iCloud Drive, as in step 1.
+- **Keep.** The profile keeps the path of the chosen folder with the other
+  backup settings. The setting stays after a restart.
+- **A folder that is not there.** Atode never makes the chosen folder. When
+  it is not there, for example a disk that is not connected or a Google
+  Drive that is not mounted, the backup fails with
+  `The backup folder <path> is not there.`, with the home folder as `~`.
+  It writes nothing, and it does not write to iCloud Drive in its place.
+  The older backups stay.
+- **A change of place.** The backups in the old place stay. The rule of
+  the newest 7 backups applies to the place of each backup.
+- **Restore.** "Restore…" lists the backups of the current place, so a
+  backup in the chosen folder can be restored. "Open a backup folder…"
+  of GH-72 stays for a backup in any other place.
+- **Same format.** A backup in the chosen folder has the same files as in
+  iCloud Drive: `links.json`, `manifest.json`, and `articles/` with the
+  article texts (GH-41 step 3).
+- **Limits.** Atode sees when the files are complete on the Mac. It does
+  not see when Google Drive or iCloud Drive finishes the upload. The
+  Linux build has no backup yet: it has no folder picker in this step.
+
+```gherkin
+Scenario: GH71-AC16 The person chooses a backup folder
+  Given the Backup section with iCloud Drive as the place
+  When the person chooses a folder in the folder picker of "Choose folder…"
+  Then the place is the folder Atode Backups in the chosen folder
+  And the next backup is written there and not in iCloud Drive
+  And the setting stays after a restart of the app
+```
+
+```gherkin
+Scenario: GH71-AC17 A chosen folder with the name Atode Backups is the place
+  Given the Backup section
+  When the person chooses a folder with the name Atode Backups
+  Then the place is that folder, with no second Atode Backups folder in it
+```
+
+```gherkin
+Scenario: GH71-AC18 A chosen folder that is not there stops the backup
+  Given a chosen backup folder that is not there
+  When a backup runs
+  Then the backup fails with "The backup folder <path> is not there." with the home folder as ~
+  And no folder is made, nothing is written in iCloud Drive, and the older backups stay
+```
+
+```gherkin
+Scenario: GH71-AC19 Use iCloud Drive again
+  Given a chosen backup folder
+  When the person clicks "Use iCloud Drive"
+  Then the place is Atode Backups in iCloud Drive
+  And the backups in the chosen folder stay
+```
+
+```gherkin
+Scenario: GH71-AC20 Cancel in the folder picker changes nothing
+  Given the Backup section
+  When the person cancels the folder picker of "Choose folder…"
+  Then the place does not change
+```
+
+```gherkin
+Scenario: GH71-AC21 Restore lists the backups of the chosen folder
+  Given a backup in the chosen folder
+  When the person clicks "Restore…"
+  Then the list has that backup
+```
+
+```gherkin
+Scenario: GH71-AC22 A backup in the chosen folder has the article texts
+  Given links with article texts and a chosen backup folder
+  When a backup runs
+  Then the backup in the chosen folder has articles/ with the texts, listed in manifest.json
+  And the check of GH71-AC3 passes on it
+```
+
 ## Validation plan
 
 - Unit tests in `packages/atode_backup` for GH71-AC1 to AC6, with a
@@ -241,3 +332,7 @@ Scenario: GH71-AC15 The desktop app reports each backup
 - GH71-AC10 after the owner approves the write.
 - Server integration tests for GH71-AC11 to AC13, web app tests for
   GH71-AC14, and desktop tests for GH71-AC15.
+- Desktop tests for GH71-AC16 to AC22, with temporary folders and
+  synthetic links. Evidence: a scheduled backup of a test profile in a
+  temporary folder, and the check of GH71-AC3 on it. No write in a real
+  Google Drive or iCloud Drive folder.
