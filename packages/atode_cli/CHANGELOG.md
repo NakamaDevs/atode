@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
 - `atode backup` keeps the article text of each link in the backup, in
   `articles/` (#41 step 3). `atode restore` sends the article texts that
   the account does not have, and never replaces one. With a server before
@@ -32,12 +34,10 @@ under the new version. See `docs/releasing.md`.
   server with `article.read` (#73 step 3). The desktop reader uses it.
   The CLI and the MCP server do not call it, so nothing changes for the
   user.
-
 - The local sync pulls before it sends the queue of `atode` values, and
   it merges a pulled value into the queue by highlight (#82). So two
   devices keep the notes and the highlights of both. The CLI and the MCP
   server write no note yet, so nothing changes for the user.
-
 - The local sync sends a queue of `atode` namespace values with
   `link.putAttributes` before it pushes the link states (#73). The desktop
   reader writes the note of a link there. With a server before 0.13.0,
