@@ -1,0 +1,8 @@
+Xcode 27.2
+Build version 27B52
+27.2
+Flutter 3.50.2 • channel stable • git@github.com:flutter/flutter.git
+Building com.nakamadevs.atode for simulator (ios)...
+Running Xcode build...                                          
+Xcode build done.                                           17.7s
+✓ Built build/ios/iphonesimulator/Runner.app

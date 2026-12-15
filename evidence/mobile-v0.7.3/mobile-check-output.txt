@@ -1,0 +1,207 @@
+[mobile:check] $ scripts/mobile-check.sh
+Flutter 3.50.2 • channel stable • git@github.com:flutter/flutter.git
+Framework • revision 7ba05ddf9b (11 days ago) • 2026-12-04 15:16:04 -0800
+Engine • hash 30b324ad2b91dcbebcffcb12b29235730e06170e (revision 243fd89367) (12 days ago) • 2026-12-02 22:13:26.000Z
+Tools • Dart 3.14.2 • DevTools 2.61.0
+Resolving dependencies...
+Downloading packages...
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+  cupertino_http 3.2.0 (3.3.0 available)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+12 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Resolving dependencies...
+Downloading packages...
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  http 1.6.0 (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+10 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing atode_theme...                                        
+No issues found! (ran in 1.9s)
+Formatted 2 files (0 changed) in 0.01 seconds.
+Waiting for another flutter command to release the startup lock...
+00:00 +0: loading ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/packages/atode_theme/test/theme_test.dart
+00:00 +0: GH60-AC2 the light theme is the theme of the owner
+00:00 +1: GH60-AC3 the dark theme matches the light theme
+00:00 +2: GH60-AC4 each bundled Inter file is the file that google_fonts 9.0.0 names
+00:00 +3: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +4: GH60-AC5 no request starts, also for a weight that is not in the package
+00:00 +5: GH60-AC6 the license of Inter is an asset and a license entry
+00:00 +6: All tests passed!
+Resolving dependencies...
+Downloading packages...
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+  cupertino_http 3.2.0 (3.3.0 available)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+12 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing mobile...                                             
+No issues found! (ran in 2.6s)
+Share Extension: one Swift file, 110 lines, no Flutter.
+Android backup: the secure store is excluded.
+Formatted 36 files (0 changed) in 0.08 seconds.
+00:00 +0: loading ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/secure_storage_area_test.dart
+00:00 +0: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/secure_storage_area_test.dart: V2-AC15 keeps JSON values in the secure store
+00:00 +1: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/share_text_test.dart: V2-AC7 the URL comes from the text, the title from the subject
+00:00 +2: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/secure_storage_area_test.dart: an unreadable value reads as missing
+00:00 +3: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/share_text_test.dart: V2-AC7 with no subject, the title is the text around the URL
+00:00 +4: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/share_text_test.dart: V2-AC7 a URL alone has an empty title
+00:00 +5: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/share_text_test.dart: V2-AC7 trailing punctuation is not part of the URL
+00:00 +6: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/share_text_test.dart: V2-AC7 a closing bracket that belongs to the URL stays
+00:00 +7: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/share_text_test.dart: V2-AC7 a separate url field wins over the text
+00:00 +8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/share_text_test.dart: V2-AC7 a text with no http or https URL gives nothing
+00:00 +9: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/transport_test.dart: GH21-AC16: iOS and macOS use URLSession, the others use dart:io
+00:00 +10: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/transport_test.dart: GH21-AC16: the dart:io kind opens the dart:io client
+00:00 +11: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/transport_test.dart: GH21-AC16: no file of the app makes the generated client
+00:00 +12: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/share_inbox_test.dart: GH19-AC3 a valid file is received once, then deleted
+00:00 +13: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +14: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +15: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +16: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +17: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +18: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:00 +19: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +20: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +21: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +22: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +23: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +24: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +25: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +26: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +27: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +28: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +29: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +30: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +31: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +32: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +33: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +34: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +35: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +36: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:02 +36 ~1: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:02 +36 ~2: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:02 +36 ~3: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:02 +36 ~4: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:02 +36 ~5: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:02 +36 ~6: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:02 +36 ~7: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:02 +36 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:02 +37 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:02 +38 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:02 +39 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC2 refuses a token that is too short
+00:02 +40 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_screen_default_url_test.dart: GH87: a gallery can give a synthetic default server
+00:02 +41 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen signs in with the production server by default
+00:02 +42 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen signs in with the production server by default
+00:02 +43 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen signs in with the production server by default
+00:02 +44 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Connected.
+00:02 +45 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen has no passkey button on Android yet
+00:02 +46 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
+00:02 +47 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/mobile_controller_test.dart: V2-AC7 a shared URL is saved once, with the status "Saved"
+00:02 +48 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Could not reach the server.
+00:02 +49 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Could not reach the server.
+00:02 +50 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Could not reach the server.
+00:02 +51 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Could not reach the server.
+00:02 +52 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Could not reach the server.
+00:02 +53 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Could not reach the server.
+00:02 +54 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Could not reach the server.
+00:03 +55 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +56 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +57 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +58 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +59 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +60 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +61 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +62 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +63 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +64 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +65 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:03 +66 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:03 +67 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:03 +68 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:03 +69 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:03 +70 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:04 +71 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:04 +72 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +73 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +74 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +75 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +76 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +77 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +78 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +79 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +80 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +81 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +82 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +83 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +84 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +85 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:04 +86 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen has no GitHub button below iOS 17.4
+00:04 +87 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:04 +88 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:04 +89 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:04 +90 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:04 +91 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:05 +92 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:05 +93 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:05 +94 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:05 +95 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:05 +96 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 the system back action closes the sync screen
+00:05 +97 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the host line opens the URL
+00:05 +98 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 a row is one node with the title, a line break, and the host
+00:05 +99 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the empty part of the row opens the URL
+00:05 +100 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 a tap on the label of a field puts the cursor in that field
+00:05 +101 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 a tap on the label of a field puts the cursor in that field
+00:05 +102 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a long press does not open the URL
+00:05 +103 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 each field has its name as its label
+00:05 +104 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a scroll or a pull to sync does not open the URL
+00:05 +105 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 Save and Disconnect are off while a check runs
+00:05 +106 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 Save and Disconnect are off while a check runs
+00:05 +107 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a launcher error shows a message
+00:05 +108 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 on iOS, a swipe from the left edge goes back
+00:06 +109 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) the archive screen still opens and its rows do not open links
+00:06 +110 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 the fields keep their keyboard settings
+00:06 +111 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on android
+00:06 +112 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-68-mobile-0.7.3/apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on iOS
+00:06 +113 ~8: All tests passed!
+Pigeon output matches pigeons/share.dart.
