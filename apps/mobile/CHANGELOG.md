@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
 - The Serverpod client is 4.2.0, from 3.4.13 (#63). The behavior does not
   change.
 - The local copy keeps `customAttributes` of each link from the server
