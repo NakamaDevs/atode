@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-15
+
 - The iOS app is built with Xcode 27.2 and the iOS 27.2 SDK (#68). Before,
   the release used Xcode 26.6 and the iOS 26.5 SDK. From April 2027, App
   Store Connect accepts only builds made with the iOS 27 SDK. On iOS 27,
