@@ -215,14 +215,60 @@ jobs:
           if [ -n "${ASC_KEY_DIR:-}" ]; then
             rm -rf "$ASC_KEY_DIR"
           fi
+  # The public server image (GH86-AC12), so any Docker or Dokploy host can
+  # run a server or a mirror (docs/mirror.md). It pushes before publish tags
+  # the release, so the notes name the digest; a failed push stops the
+  # release. The job can write packages only.
+  image:
+    name: Push the server image
+    needs: [prepare, verify]
+    if: inputs.component == 'server'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: python http:dart
+      - run: mise run server:image
+      - name: Push the image to GHCR
+        id: push
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          tag=$(cat build/server/image-tag)
+          target="ghcr.io/nakamadevs/atode-server:$VERSION"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          docker tag "$tag" "$target"
+          docker push "$target"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$target")
+          docker logout ghcr.io
+          case $digest in
+            ghcr.io/nakamadevs/atode-server@sha256:*) ;;
+            *) echo "::error::The pushed image has no GHCR digest."; exit 1 ;;
+          esac
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
 
   publish:
     name: Tag and publish
-    needs: [prepare, verify, macos, testflight]
+    needs: [prepare, verify, macos, testflight, image]
     # A skipped job in `needs` skips this job too, so the rule is explicit:
     # verify passed, the macOS build passed or the component has none, and
     # the TestFlight upload passed or the component is not mobile.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') && (needs.testflight.result == 'success' || needs.testflight.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') && (needs.testflight.result == 'success' || needs.testflight.result == 'skipped') && (needs.image.result == 'success' || needs.image.result == 'skipped') }}
     runs-on: ubuntu-latest
     # The only job that writes: it pushes the changelog commit to main, pushes
     # the tag, and creates the release.
@@ -274,6 +320,13 @@ jobs:
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: python scripts/release.py push --component "$COMPONENT" --version "$VERSION" --verified "$GITHUB_SHA"
+      - name: Name the server image in the notes
+        if: needs.image.outputs.digest != ''
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          tick='`'
+          printf '\n## Image\n\n%s%s%s (linux/amd64)\n' "$tick" "$DIGEST" "$tick" >> build/release/notes.md
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

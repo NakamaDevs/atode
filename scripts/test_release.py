@@ -1014,7 +1014,8 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertIn(
             "if: ${{ !cancelled() && needs.verify.result == 'success' && "
             "(needs.macos.result == 'success' || needs.macos.result == 'skipped') && "
-            "(needs.testflight.result == 'success' || needs.testflight.result == 'skipped') }}",
+            "(needs.testflight.result == 'success' || needs.testflight.result == 'skipped') && "
+            "(needs.image.result == 'success' || needs.image.result == 'skipped') }}",
             publish,
         )
         self.assertIn("name: release-assets-macos", publish)
