@@ -3,7 +3,7 @@
 # and the workspace packages come by path.
 name: atode_mobile
 description: The Atode mobile app.
-version: 0.6.0
+version: 0.6.1
 publish_to: none
 
 environment:
