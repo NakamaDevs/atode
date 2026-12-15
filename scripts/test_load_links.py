@@ -5,8 +5,12 @@
 from __future__ import annotations
 
 import copy
+import gzip
+import json
+import threading
 import tomllib
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from scripts import load_links
@@ -17,7 +21,7 @@ CLIENT = "00000000-0000-4000-8000-000000007702"
 
 GOOD = {
     "queries": {name: {"ms": 1.0, "plan": ["Index Scan using x"]} for name in load_links.QUERIES},
-    "firstSync": {"pageP95Ms": 60, "memoryPeakMiB": 99},
+    "firstSync": {"pageP95Ms": 60, "memoryPeakMiB": 99, "megabytes": 244.5, "wireMegabytes": 60.0},
     "calls": {"link.save, 100 new links": 200},
     "mcp": {"search_links": {"ms": 90, "bytes": 1, "error": False}},
     "mcpMemoryPeakMiB": 71,
@@ -116,3 +120,55 @@ class LoadLinksTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GzipAnswer(BaseHTTPRequestHandler):
+    """Answers each POST with a JSON body, with gzip when the request asks
+    for it. It records the Accept-Encoding of each request."""
+
+    seen: list[str | None] = []
+    body = json.dumps({"states": ["x" * 40] * 100, "hasMore": False}).encode()
+
+    def do_POST(self) -> None:  # noqa: N802 (the name of http.server)
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        accept = self.headers.get("Accept-Encoding")
+        GzipAnswer.seen.append(accept)
+        data, packed = self.body, "gzip" in (accept or "")
+        if packed:
+            data = gzip.compress(data)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        if packed:
+            self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *_: object) -> None:
+        pass
+
+
+class WireBytesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        GzipAnswer.seen = []
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), GzipAnswer)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def test_GH79_AC6_the_tool_asks_for_gzip_and_counts_both_sizes(self) -> None:
+        api = load_links.Api(self.url, "a-token-of-the-test")
+        answer, size, _ = api.call("link", {"method": "changes"})
+        self.assertEqual(GzipAnswer.seen, ["gzip"])
+        self.assertEqual(answer["hasMore"], False)
+        self.assertEqual(size, len(GzipAnswer.body))
+        self.assertEqual(api.last_wire, len(gzip.compress(GzipAnswer.body)))
+        self.assertLess(api.last_wire, size)
+
+    def test_GH79_AC6_pages_that_are_not_compressed_fail_the_check(self) -> None:
+        results = copy.deepcopy(GOOD)
+        results["firstSync"]["wireMegabytes"] = 244.5
+        found = load_links.problems(results)
+        self.assertEqual(len(found), 1)
+        self.assertIn("the first sync sends 244.5 MB on the wire, over 50 % of its 244.5 MB of JSON", found[0])
