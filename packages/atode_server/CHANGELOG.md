@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-15
+
 - Answers go out with gzip when the client asks for it (#79). This covers
   the sync pages, the other API answers, the web app files, and the MCP
   answers of at least 1,024 bytes, of a text, JSON, JavaScript, XML, or
@@ -25,6 +27,10 @@ under the new version. See `docs/releasing.md`.
   `ClientUpdateRequired` ("Update Atode"), so an old client does not start
   a full pull of a large account. Both calls take the new optional
   parameter `build`. With no setting, nothing changes.
+- The index `link_account_saved_at_idx` on `link (accountId, savedAt)`,
+  in the migration `20261215022900183-link-saved-at-index` (#77). The
+  newest-first lists of the web app and of the MCP tools read it and no
+  longer sort every link of the account.
 
 ### Fixed
 
@@ -33,13 +39,6 @@ under the new version. See `docs/releasing.md`.
   150,000 links, a search took about 5 seconds and the server grew to
   722 MiB. It now takes at most 0.3 seconds, and the server stays at
   70 MiB.
-
-### Added
-
-- The index `link_account_saved_at_idx` on `link (accountId, savedAt)`,
-  in the migration `20261215022900183-link-saved-at-index` (#77). The
-  newest-first lists of the web app and of the MCP tools read it and no
-  longer sort every link of the account.
 
 ## [0.13.0] - 2026-12-15
 
