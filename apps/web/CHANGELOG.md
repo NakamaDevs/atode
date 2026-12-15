@@ -8,9 +8,10 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.
-
 - `atode_core` merges the `atode` namespace of a link by highlight
   (#82). This component does not write the namespace, so nothing changes
   for the user.
@@ -18,7 +19,6 @@ under the new version. See `docs/releasing.md`.
   first (#69). "Show more" reads the next 500. A large archive opens
   fast, and a delete between two reads skips no link. "Select all"
   selects the links that the view shows. This needs server 0.15.0.
-
 - The generated server client has the optional `build` parameter of
   `link.changes` and `link.list`, and the error `ClientUpdateRequired`
   (#77). The web app does not call the link feed, so nothing changes for
