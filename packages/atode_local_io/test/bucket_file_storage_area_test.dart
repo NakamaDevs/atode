@@ -200,9 +200,127 @@ void main() {
     expect((await area.getPrefixed('atode.link/')).length, 2500);
   });
 
+  group('GH77-AC25: two areas on one folder, as two processes', () {
+    BucketFileStorageArea open() =>
+        BucketFileStorageArea(folder.path, bucketPrefix: 'atode.link/');
+
+    test('an area reads a key that another area stored after its first '
+        'read of that file', () async {
+      final first = open();
+      final second = open();
+      // Every key is in one bucket file when the keys are equal but for a
+      // counter that the test finds.
+      final keys = <String>[];
+      for (var i = 0; keys.length < 3; i++) {
+        final key = 'atode.link/k$i';
+        if (BucketFileStorageArea.bucketOf(key) ==
+            BucketFileStorageArea.bucketOf('atode.link/k0')) {
+          keys.add(key);
+        }
+      }
+      await first.set(keys[0], 'a');
+      expect(await second.get(keys[0]), 'a');
+      await first.set(keys[1], 'b');
+      expect(await second.get(keys[1]), 'b');
+      expect(await second.getMany(keys), {keys[0]: 'a', keys[1]: 'b'});
+      await second.set(keys[2], 'c');
+      expect(await first.getMany(keys), {
+        keys[0]: 'a',
+        keys[1]: 'b',
+        keys[2]: 'c',
+      });
+    });
+
+    test('an area sees a remove of another area, and its next write keeps '
+        'the key removed', () async {
+      final first = open();
+      final second = open();
+      await first.setMany({'atode.link/a': 1, 'atode.link/b': 2});
+      expect((await second.getPrefixed('atode.link/')).length, 2);
+      await first.remove('atode.link/a');
+      expect(await second.get('atode.link/a'), isNull);
+      await second.set('atode.link/c', 3);
+      expect(await open().getPrefixed('atode.link/'), {
+        'atode.link/b': 2,
+        'atode.link/c': 3,
+      });
+    });
+
+    test('an area sees that another area removed the last key of a '
+        'file', () async {
+      final first = open();
+      final second = open();
+      await first.set('atode.link/a', 1);
+      expect(await second.get('atode.link/a'), 1);
+      await first.remove('atode.link/a');
+      expect(await second.get('atode.link/a'), isNull);
+      await second.set('atode.link/a', 2);
+      expect(await first.get('atode.link/a'), 2);
+    });
+  });
+
+  group('GH77-AC26: the hooks of a client with private files', () {
+    test('each new bucket file and the folder go through the hooks, and a '
+        'plain key goes to the given area', () async {
+      final made = <String>[];
+      var prepared = 0;
+      final plain = _MemoryArea();
+      final hooked = BucketFileStorageArea(
+        folder.path,
+        bucketPrefix: 'atode.link/',
+        plain: plain,
+        prepareFolder: () async => prepared++,
+        fileCreated: made.add,
+      );
+      await hooked.set('atode.link/a', 1);
+      await hooked.set('atode.link/a', 2);
+      await hooked.set('settings', {'x': 1});
+      expect(prepared, greaterThan(0));
+      expect(made, hasLength(1), reason: 'one new file, one hook call');
+      expect(made.single, endsWith('.jsonl'));
+      expect(plain.values, {
+        'settings': {'x': 1},
+      });
+      expect(await hooked.get('settings'), {'x': 1});
+      expect(files().where((name) => name.startsWith('settings')), isEmpty);
+      await hooked.remove('settings');
+      expect(plain.values, isEmpty);
+    });
+
+    test('the file that makes a bucket small again goes through the hook '
+        'before it gets its content', () async {
+      final sizes = <int>[];
+      final hooked = BucketFileStorageArea(
+        folder.path,
+        bucketPrefix: 'atode.link/',
+        fileCreated: (path) => sizes.add(File(path).lengthSync()),
+      );
+      for (var i = 0; i < 200; i++) {
+        await hooked.set('atode.link/same', i);
+      }
+      expect(sizes.length, greaterThan(1));
+      expect(sizes.every((size) => size == 0), isTrue);
+      expect(await hooked.get('atode.link/same'), 199);
+    });
+  });
+
   test('a key that is not a plain file name is refused outside the '
       'buckets', () {
     expect(() => area.set('../x', 1), throwsArgumentError);
     expect(() => area.get('.hidden'), throwsArgumentError);
   });
+}
+
+/// A plain area in memory.
+final class _MemoryArea implements StorageArea {
+  final values = <String, Object?>{};
+
+  @override
+  Future<Object?> get(String key) async => values[key];
+
+  @override
+  Future<void> remove(String key) async => values.remove(key);
+
+  @override
+  Future<void> set(String key, Object? value) async => values[key] = value;
 }

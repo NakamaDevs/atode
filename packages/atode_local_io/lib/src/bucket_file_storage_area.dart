@@ -25,10 +25,26 @@ import 'package:atode_local/atode_local.dart';
 /// that is not readable is left out, and the next write starts a new line.
 /// A write of many keys is not one step: after a crash, some keys can have
 /// the new value and some the old one. The sync loop saves its place after
-/// the write, so it pulls that page again. Calls run one after another in
-/// this object. Use one object for one folder in a process.
+/// the write, so it pulls that page again.
+///
+/// Calls run one after another in this object. Before each use of a
+/// bucket, the area compares the size and the time of its file with what
+/// it remembers, so it sees a write of another process (GH77-AC25). Two
+/// processes must not write at the same time: the caller holds a lock
+/// between processes, as the CLI does with its profile lock.
 final class BucketFileStorageArea implements KeyedStorageArea {
-  BucketFileStorageArea(this.folder, {required this.bucketPrefix}) {
+  /// With [plain], the keys outside the buckets go to that area, and
+  /// [getPrefixed] reads bucket keys only. [prepareFolder] runs before a
+  /// write, in place of the creation of the folder. [fileCreated] runs
+  /// for each new bucket file while it is empty, so a client can set its
+  /// permissions before the file has content (GH77-AC26).
+  BucketFileStorageArea(
+    this.folder, {
+    required this.bucketPrefix,
+    this.plain,
+    this.prepareFolder,
+    this.fileCreated,
+  }) {
     if (bucketPrefix.isEmpty) {
       throw ArgumentError.value(bucketPrefix, 'bucketPrefix', 'is empty');
     }
@@ -42,6 +58,25 @@ final class BucketFileStorageArea implements KeyedStorageArea {
 
   /// The start of the keys that live in bucket files.
   final String bucketPrefix;
+
+  /// The area of the keys outside the buckets, or null for plain files in
+  /// [folder].
+  final StorageArea? plain;
+
+  /// Runs before a write, in place of the creation of [folder].
+  final Future<void> Function()? prepareFolder;
+
+  /// Runs for each new bucket file while it is empty.
+  final void Function(String path)? fileCreated;
+
+  Future<void> _prepare() =>
+      prepareFolder?.call() ?? Directory(folder).create(recursive: true);
+
+  /// Makes [file] new and empty, and tells the client.
+  Future<void> _create(File file) async {
+    await file.writeAsString('');
+    fileCreated?.call(file.path);
+  }
 
   static final _plain = RegExp(r'^[A-Za-z0-9._-]+$');
 
@@ -69,6 +104,7 @@ final class BucketFileStorageArea implements KeyedStorageArea {
       File('$folder/bucket-${bucket.toRadixString(16).padLeft(2, '0')}.jsonl');
 
   File _plainFile(String key) {
+    if (plain != null) return File('$folder/unused');
     if (!_plain.hasMatch(key) ||
         key.startsWith('.') ||
         key.startsWith('bucket-')) {
@@ -105,18 +141,36 @@ final class BucketFileStorageArea implements KeyedStorageArea {
         }
       }
     }
-    _buckets[bucket] = _Bucket(values.keys.toSet(), lines, clean);
+    _buckets[bucket] = _Bucket(
+      values.keys.toSet(),
+      lines,
+      clean,
+      await _stamp(file),
+    );
     return values;
   }
 
-  /// What the area remembers of [bucket]; reads the file the first time.
+  /// The size and the time of [file], or null when it is missing.
+  static Future<(int, DateTime)?> _stamp(File file) async {
+    final stat = await file.stat();
+    if (stat.type == FileSystemEntityType.notFound) return null;
+    return (stat.size, stat.modified);
+  }
+
+  /// What the area remembers of [bucket]. It reads the file the first
+  /// time, and again when another process changed it.
   Future<_Bucket> _info(int bucket) async {
-    if (_buckets[bucket] == null) await _readBucket(bucket);
+    final known = _buckets[bucket];
+    if (known == null || known.stamp != await _stamp(_bucketFile(bucket))) {
+      await _readBucket(bucket);
+    }
     return _buckets[bucket]!;
   }
 
-  Future<void> _writePlain(File file, Object? value) async {
-    await Directory(folder).create(recursive: true);
+  Future<void> _setPlain(String key, Object? value) async {
+    if (plain case final area?) return area.set(key, value);
+    final file = _plainFile(key);
+    await _prepare();
     final temporary = File('${file.path}.tmp');
     await temporary.writeAsString(jsonEncode(value), flush: true);
     await temporary.rename(file.path);
@@ -138,7 +192,7 @@ final class BucketFileStorageArea implements KeyedStorageArea {
     final keysAfter = {...info.keys, ...put.keys}..removeAll(gone);
     if (keysAfter.isEmpty) {
       if (await file.exists()) await file.delete();
-      _buckets[bucket] = _Bucket({}, 0, true);
+      _buckets[bucket] = _Bucket({}, 0, true, null);
       return;
     }
     final newLines = put.length + gone.length;
@@ -147,8 +201,9 @@ final class BucketFileStorageArea implements KeyedStorageArea {
       final values = await _readBucket(bucket)
         ..addAll(put);
       gone.forEach(values.remove);
-      await Directory(folder).create(recursive: true);
-      final temporary = File('${file.path}.tmp');
+      await _prepare();
+      final temporary = File('${file.path}.$pid.tmp');
+      await _create(temporary);
       await temporary.writeAsString(
         [
           for (final entry in values.entries)
@@ -157,10 +212,16 @@ final class BucketFileStorageArea implements KeyedStorageArea {
         flush: true,
       );
       await temporary.rename(file.path);
-      _buckets[bucket] = _Bucket(values.keys.toSet(), values.length, true);
+      _buckets[bucket] = _Bucket(
+        values.keys.toSet(),
+        values.length,
+        true,
+        await _stamp(file),
+      );
       return;
     }
-    await Directory(folder).create(recursive: true);
+    await _prepare();
+    if (info.stamp == null) await _create(file);
     final text = StringBuffer(info.clean ? '' : '\n');
     for (final entry in put.entries) {
       text.writeln(jsonEncode([entry.key, entry.value]));
@@ -173,10 +234,16 @@ final class BucketFileStorageArea implements KeyedStorageArea {
       mode: FileMode.append,
       flush: true,
     );
-    _buckets[bucket] = _Bucket(keysAfter, info.lines + newLines, true);
+    _buckets[bucket] = _Bucket(
+      keysAfter,
+      info.lines + newLines,
+      true,
+      await _stamp(file),
+    );
   }
 
   Future<Object?> _readPlain(String key) async {
+    if (plain case final area?) return area.get(key);
     final file = _plainFile(key);
     if (!await file.exists()) return null;
     return jsonDecode(await file.readAsString());
@@ -203,8 +270,8 @@ final class BucketFileStorageArea implements KeyedStorageArea {
       for (final key in wanted) {
         if (_inBucket(key)) {
           byBucket.putIfAbsent(bucketOf(key), () => []).add(key);
-        } else if (await _plainFile(key).exists()) {
-          found[key] = await _readPlain(key);
+        } else if (await _readPlain(key) case final value?) {
+          found[key] = value;
         }
       }
       for (final entry in byBucket.entries) {
@@ -233,6 +300,11 @@ final class BucketFileStorageArea implements KeyedStorageArea {
         }
       }
       return found;
+    }
+    if (plain != null) {
+      throw UnsupportedError(
+        'This area reads only bucket keys by prefix, not "$prefix".',
+      );
     }
     final directory = Directory(folder);
     if (!await directory.exists()) return found;
@@ -265,12 +337,14 @@ final class BucketFileStorageArea implements KeyedStorageArea {
           puts.putIfAbsent(bucketOf(entry.key), () => {})[entry.key] =
               entry.value;
         } else {
-          await _writePlain(_plainFile(entry.key), entry.value);
+          await _setPlain(entry.key, entry.value);
         }
       }
       for (final key in remove) {
         if (_inBucket(key)) {
           removes.putIfAbsent(bucketOf(key), () => []).add(key);
+        } else if (plain case final area?) {
+          await area.remove(key);
         } else {
           final file = _plainFile(key);
           if (await file.exists()) await file.delete();
@@ -289,7 +363,7 @@ final class BucketFileStorageArea implements KeyedStorageArea {
 
 /// What the area remembers of one bucket file.
 final class _Bucket {
-  _Bucket(this.keys, this.lines, this.clean);
+  _Bucket(this.keys, this.lines, this.clean, this.stamp);
 
   /// The keys that have a value.
   final Set<String> keys;
@@ -299,4 +373,8 @@ final class _Bucket {
 
   /// Whether the file ends with a full line.
   final bool clean;
+
+  /// The size and the time of the file when the area last read or wrote
+  /// it, or null when there is no file.
+  final (int, DateTime)? stamp;
 }

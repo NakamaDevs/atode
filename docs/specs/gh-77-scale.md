@@ -269,6 +269,16 @@ and later the CLI and the desktop app.
 17. **Other keys stay plain files** (`<key>.json`), so the settings, the
     sync state, and the old single link value stay readable, and
     `KeyedLinkStore` moves the old value as in the extension.
+19. **Two processes can use one folder.** The CLI, the local MCP server,
+    and the desktop app share one profile folder. Before each use of a
+    bucket, the area compares the size and the time of its file with what
+    it remembers, and reads the file again after a change. It does not
+    lock: the caller holds the lock between processes, as the CLI does
+    with its profile lock. A first sync of 150,000 links takes 17.5 s with
+    this check, from 14.4 s.
+20. **Hooks for private files.** The CLI gives its files mode `0600`. The
+    area calls a hook for each new bucket file while it is empty, and it
+    can send the keys outside the buckets to the area of the client.
 18. **A list of every link still reads every bucket** (about 4 s for
     150,000 links with attributes on a Mac, 1.4 s with none). A list view
     that does not read the full library is later work.
@@ -344,6 +354,22 @@ Scenario: GH77-AC23 A write of new keys does not write a file again
 ```
 
 ```gherkin
+Scenario: GH77-AC25 An area sees a write of another process
+  Given two bucket file storage areas on one folder
+  When one area stores or removes a key after the other area read that file
+  Then the other area reads the new state
+  And its next write keeps the change of the first area
+```
+
+```gherkin
+Scenario: GH77-AC26 A client with private files gets its hooks
+  Given an area with a plain area, a folder hook, and a file hook
+  When it stores bucket keys and a plain key
+  Then each new bucket file goes through the file hook while it is empty
+  And the plain key goes to the plain area and to no file of the folder
+```
+
+```gherkin
 Scenario: GH77-AC24 The phone app keeps each link in a bucket file
   Given a phone app folder with the old single link file
   When the app loads its links
@@ -353,7 +379,8 @@ Scenario: GH77-AC24 The phone app keeps each link in a bucket file
 ```
 
 Proof: `packages/atode_local_io/test/bucket_file_storage_area_test.dart`
-(GH77-AC15 to AC23) and `apps/mobile/test/file_storage_area_test.dart`
+(GH77-AC15 to AC23, AC25, and AC26) and
+`apps/mobile/test/file_storage_area_test.dart`
 (GH77-AC24).
 The tests for GH77-AC21 to AC23 came with the second design, after its
 first code.
