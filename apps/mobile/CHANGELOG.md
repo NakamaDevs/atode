@@ -8,13 +8,13 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.
-
 - `atode_core` merges the `atode` namespace of a link by highlight
   (#82). This component does not write the namespace, so nothing changes
   for the user.
-
 - The app sends its build, `mobile/<version>`, with each sync pull and
   with the server check (#77). A server with a minimum client version
   refuses a pull with no build.
