@@ -20,16 +20,20 @@ bar, and no keyboard. The mobile app has the same screens on iOS and on
 Android, so it has one set of images. Its server in these tests is not
 real: `https://atode.example/` or `https://atode.example.com/`.
 
-<!-- made-from:start -->
-Made on 2026-12-14 from commit `2215d4b`:
+The images show the commit below, released or not. Each component line
+gives the version in its pubspec and its state: `released`, `with changes
+after the release`, or `not released yet` (#90).
 
-- Chrome extension 0.10.0
-- Web app 0.4.0
-- Admin app 0.2.0
-- Server 0.11.0
-- Desktop app 0.3.0
-- Mobile app 0.4.0
-- Chrome/158.0.8127.108
+<!-- made-from:start -->
+Made on 2026-12-15 from commit `2b6c01ee`:
+
+- Chrome extension 0.13.0, released
+- Web app 0.6.0, released
+- Admin app 0.2.0, released
+- Server 0.15.0, with changes after the release
+- Desktop app 0.11.0, released
+- Mobile app 0.7.3, released
+- Chrome/159.0.8154.59
 - Flutter 3.50.2
 <!-- made-from:end -->
 

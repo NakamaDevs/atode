@@ -8,166 +8,143 @@ Atode
 Sync is off. Set up sync
 
 No links saved yet.
+Search your links
 
 ## extension-popup-links.png
 
 Atode
-
-Synced at 08:42.
-
 Night trains across Europe: a route map
 travel.example.net
 Open
 Mark read
 Archive
-Delete
 How a sourdough starter works
 bakery.example.org
 Open
 Mark unread
 Archive
-Delete
 A field guide to tide pools
 www.example.com
 Open
 Mark read
 Archive
-Delete
 Twelve rules for readable code
 blog.example.com
 Open
 Mark read
 Archive
-Delete
 The history of the pencil
 www.example.org
 Open
 Mark read
 Archive
-Delete
+Search your links
 
 ## extension-popup-sync-waits.png
 
 Atode
 
-Sync waits: too many requests. Next try at 08:42.
+The server did not answer. These are the last links shown. 1 save waits for the server.
 
 Why the sky is dark at night
 science.example.net
 Open
-Mark read
-Archive
-Delete
+Waits for the server
 Night trains across Europe: a route map
 travel.example.net
 Open
 Mark read
 Archive
-Delete
 How a sourdough starter works
 bakery.example.org
 Open
 Mark unread
 Archive
-Delete
 A field guide to tide pools
 www.example.com
 Open
 Mark read
 Archive
-Delete
 Twelve rules for readable code
 blog.example.com
 Open
 Mark read
 Archive
-Delete
 The history of the pencil
 www.example.org
 Open
 Mark read
 Archive
-Delete
+Search your links
 
 ## extension-popup-account-full.png
 
 Atode
 
-Sync failed: the account is full. The server keeps at most 6 links. Delete links to make room.
+The account holds at most 6 links. It has 6, and this call adds 1. Nothing was stored.
+
+1 save waits for the server.
 
 A beginner's guide to bird songs
 www.example.com
 Open
-Mark read
-Archive
-Delete
+Waits for the server
 Why the sky is dark at night
 science.example.net
 Open
 Mark read
 Archive
-Delete
 Night trains across Europe: a route map
 travel.example.net
 Open
 Mark read
 Archive
-Delete
 How a sourdough starter works
 bakery.example.org
 Open
 Mark unread
 Archive
-Delete
 A field guide to tide pools
 www.example.com
 Open
 Mark read
 Archive
-Delete
 Twelve rules for readable code
 blog.example.com
 Open
 Mark read
 Archive
-Delete
+Search your links
 
 ## extension-popup-links-dark.png
 
 Atode
-
-Synced at 08:42.
-
 Night trains across Europe: a route map
 travel.example.net
 Open
 Mark read
 Archive
-Delete
 How a sourdough starter works
 bakery.example.org
 Open
 Mark unread
 Archive
-Delete
 A field guide to tide pools
 www.example.com
 Open
 Mark read
 Archive
-Delete
 Twelve rules for readable code
 blog.example.com
 Open
 Mark read
 Archive
-Delete
 The history of the pencil
 www.example.org
 Open
 Mark read
 Archive
-Delete
+Search your links
 
 ## extension-options-first-run.png
 
@@ -307,28 +284,33 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-14 · last used 2026-12-14
+Migrated clientAdded 2026-12-15 · last used 2026-12-15
 Rotate token
 Revoke
-Old phoneAdded 2026-12-14 · last used never · revoked
+Old phoneAdded 2026-12-15 · last used never · revoked
 New device
 Add device
+Backups
+
+No device reported a backup yet.
+
 Saved links
+Archived links
 Why the sky is dark at night
 science.example.net
-2026-12-14
+2026-12-15
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-14
+2026-12-15
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-14
+2026-12-15
 read
 A field guide to tide pools
 www.example.com
-2026-12-14
+2026-12-15
 unread
 Twelve rules for readable code
 blog.example.com
@@ -355,28 +337,33 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-14 · last used 2026-12-14
+Migrated clientAdded 2026-12-15 · last used 2026-12-15
 Rotate token
 Revoke
-Old phoneAdded 2026-12-14 · last used never · revoked
+Old phoneAdded 2026-12-15 · last used never · revoked
 New device
 Add device
+Backups
+
+No device reported a backup yet.
+
 Saved links
+Archived links
 Why the sky is dark at night
 science.example.net
-2026-12-14
+2026-12-15
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-14
+2026-12-15
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-14
+2026-12-15
 read
 A field guide to tide pools
 www.example.com
-2026-12-14
+2026-12-15
 unread
 Twelve rules for readable code
 blog.example.com
@@ -410,31 +397,36 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-14 · last used 2026-12-14
+Migrated clientAdded 2026-12-15 · last used 2026-12-15
 Rotate token
 Revoke
-Old phoneAdded 2026-12-14 · last used never · revoked
-Work laptopAdded 2026-12-14 · last used never
+Old phoneAdded 2026-12-15 · last used never · revoked
+Work laptopAdded 2026-12-15 · last used never
 Rotate token
 Revoke
 New device
 Add device
+Backups
+
+No device reported a backup yet.
+
 Saved links
+Archived links
 Why the sky is dark at night
 science.example.net
-2026-12-14
+2026-12-15
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-14
+2026-12-15
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-14
+2026-12-15
 read
 A field guide to tide pools
 www.example.com
-2026-12-14
+2026-12-15
 unread
 Twelve rules for readable code
 blog.example.com
@@ -468,31 +460,36 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-14 · last used 2026-12-14
+Migrated clientAdded 2026-12-15 · last used 2026-12-15
 Rotate token
 Revoke
-Old phoneAdded 2026-12-14 · last used never · revoked
-Work laptopAdded 2026-12-14 · last used never
+Old phoneAdded 2026-12-15 · last used never · revoked
+Work laptopAdded 2026-12-15 · last used never
 Rotate token
 Revoke
 New device
 Add device
+Backups
+
+No device reported a backup yet.
+
 Saved links
+Archived links
 Why the sky is dark at night
 science.example.net
-2026-12-14
+2026-12-15
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-14
+2026-12-15
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-14
+2026-12-15
 read
 A field guide to tide pools
 www.example.com
-2026-12-14
+2026-12-15
 unread
 Twelve rules for readable code
 blog.example.com
@@ -519,32 +516,37 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-14 · last used 2026-12-14
+Migrated clientAdded 2026-12-15 · last used 2026-12-15
 Rotate token
 Revoke
-Old phoneAdded 2026-12-14 · last used never · revoked
-Work laptopAdded 2026-12-14 · last used never
+Old phoneAdded 2026-12-15 · last used never · revoked
+Work laptopAdded 2026-12-15 · last used never
 This device stops syncing at once.
 Revoke now
 Cancel
 New device
 Add device
+Backups
+
+No device reported a backup yet.
+
 Saved links
+Archived links
 Why the sky is dark at night
 science.example.net
-2026-12-14
+2026-12-15
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-14
+2026-12-15
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-14
+2026-12-15
 read
 A field guide to tide pools
 www.example.com
-2026-12-14
+2026-12-15
 unread
 Twelve rules for readable code
 blog.example.com
@@ -574,31 +576,36 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-14 · last used 2026-12-14
+Migrated clientAdded 2026-12-15 · last used 2026-12-15
 Rotate token
 Revoke
-Old phoneAdded 2026-12-14 · last used never · revoked
-Work laptopAdded 2026-12-14 · last used never
+Old phoneAdded 2026-12-15 · last used never · revoked
+Work laptopAdded 2026-12-15 · last used never
 Rotate token
 Revoke
 New device
 Add device
+Backups
+
+No device reported a backup yet.
+
 Saved links
+Archived links
 Why the sky is dark at night
 science.example.net
-2026-12-14
+2026-12-15
 unread
 Night trains across Europe: a route map
 travel.example.net
-2026-12-14
+2026-12-15
 unread
 How a sourdough starter works
 bakery.example.org
-2026-12-14
+2026-12-15
 read
 A field guide to tide pools
 www.example.com
-2026-12-14
+2026-12-15
 unread
 Twelve rules for readable code
 blog.example.com
@@ -616,7 +623,7 @@ demo
 Sign out
 Accounts
 GitHub login	Created	Links	Devices	
-demo	2026-12-14	6	2	Devices
+demo	2026-12-15	6	2	Devices
 Invites
 
 An invite link lets one new person make an account with a passkey.
@@ -634,7 +641,7 @@ demo
 Sign out
 Accounts
 GitHub login	Created	Links	Devices	
-demo	2026-12-14	6	2	Devices
+demo	2026-12-15	6	2	Devices
 Invites
 
 An invite link lets one new person make an account with a passkey.
@@ -756,6 +763,7 @@ https://example.net/offline-first
 https://example.net/offline-first
 Saved 2026-12-12 03:00
 Synced
+Read
 Open
 Mark as read
 Archive
@@ -775,6 +783,7 @@ https://example.net/offline-first
 https://example.net/offline-first
 Saved 2026-12-12 03:00
 Synced
+Read
 Open
 Mark as read
 Archive
@@ -904,22 +913,25 @@ Synced at 03:00.
 ## mobile-sync-light.png
 
 Sync
+Sync is off.
 Server URL
+https://atode.example.com/
 Token
 Save
 
 ## mobile-sync-dark.png
 
 Sync
+Sync is off.
 Server URL
+https://atode.example.com/
 Token
 Save
 
 ## mobile-sync-connected-light.png
 
 Sync
-https://atode.example.com/
-A token is saved.
+Connected to atode.example.com with a saved token.
 Disconnect
 Server URL
 https://atode.example.com
@@ -930,8 +942,7 @@ Connected.
 ## mobile-sync-connected-dark.png
 
 Sync
-https://atode.example.com/
-A token is saved.
+Connected to atode.example.com with a saved token.
 Disconnect
 Server URL
 https://atode.example.com
