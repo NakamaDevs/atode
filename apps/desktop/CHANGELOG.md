@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-15
+
 - "Restore…" in the backup section brings the links of a backup back into
   the account (#72). It lists the backups in iCloud Drive, or opens any
   backup folder, and shows the plan before it writes. Then the app syncs.
