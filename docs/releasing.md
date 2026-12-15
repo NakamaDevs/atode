@@ -108,8 +108,11 @@ screenshot first.
    component's build task. It uploads the assets.
 3. **Build on macOS** (read only): only for a component with `macos_build`
    in `releases.toml` (`cli` and `mcp`). Dart cross-compiles only to Linux,
-   so this job compiles the macOS arm64 archive on `macos-latest` and
-   uploads it. It runs beside Verify. The owner's rule (#34): a macOS job
+   so this job compiles the macOS arm64 archive on the `xcode-27` image and
+   uploads it. The `testflight` job uses the same image. Both select Xcode
+   27.2 with `DEVELOPER_DIR`, and their first step,
+   `scripts/xcode_check.py`, stops the job on another Xcode, an SDK older
+   than 27, or an image less than 7 days old (#68). It runs beside Verify. The owner's rule (#34): a macOS job
    runs only in this workflow, which starts by hand on `main`, and never
    for a pull request. The binary is not signed with a Developer ID; that
    is an owner step.

@@ -265,7 +265,8 @@ mise run desktop:package          # on Linux x64: .deb, .tar.gz, SHA256SUMS
 ```
 
 The release workflow runs both package tasks: the Linux one on
-`ubuntu-latest`, the macOS one on `macos-latest`.
+`ubuntu-latest`, the macOS one on the `xcode-27` image with Xcode 27.2
+(#68).
 
 ## Sign the macOS app (owner step)
 

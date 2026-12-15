@@ -3,3 +3,6 @@ self-hosted-runner:
     - nakama-linux-arm64
     - nakama-linux-x64
     - nakama-dependabot-linux-x64
+    # Not self-hosted: the GitHub-hosted Xcode 27 image (#68). actionlint
+    # 1.7.12 does not know this label yet, and this list is its only place.
+    - xcode-27

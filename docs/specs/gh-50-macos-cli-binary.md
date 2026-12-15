@@ -60,7 +60,7 @@ Proof: `scripts/test_release.py`.
 Scenario: GH50-AC3 Build macOS assets only on request
   Given the workflow has a prepare job
   When prepare selects a component
-  Then the read-only macos job runs on macos-latest only for a component with a macOS build task
+  Then the read-only macos job runs on the hosted macOS runner only for a component with a macOS build task
   And it builds and uploads the archive after prepare
   And other jobs stay on ubuntu-latest and actions use full commit SHAs
   And publish needs verify and macos and runs after verify passes and macos succeeds or skips
@@ -144,4 +144,5 @@ has no quarantine flag, so only a download in a browser shows it.
   until the person removes the quarantine flag. macOS can also ask for the
   login password when a new build reads a Keychain entry of an older build.
 - `macos-latest` moves to a new macOS version over time. The job prints the
-  version of macOS and of the binary.
+  version of macOS and of the binary. Since #68 the job runs on the
+  `xcode-27` image with a pinned Xcode (see `gh-68-xcode-27.md`).

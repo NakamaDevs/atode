@@ -935,11 +935,12 @@ class WorkflowFileTest(unittest.TestCase):
         runs_on = re.findall(r"runs-on: (\S+)", self.release)
         self.assertTrue(runs_on)
         # GH50-AC3, GH21-AC1: only the macos and testflight jobs leave
-        # ubuntu-latest.
+        # ubuntu-latest. GH68-AC1: they use the Xcode 27 image.
         self.assertEqual(
             sorted(runs_on),
-            ["macos-latest", "macos-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest"],
+            ["ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "xcode-27", "xcode-27"],
         )
+        self.assertNotIn("macos-latest", self.release)
         writes = re.findall(r"contents: write", self.release)
         self.assertEqual(len(writes), 1)
         publish = self.release[self.release.index("  publish:"):]
@@ -992,7 +993,7 @@ class WorkflowFileTest(unittest.TestCase):
 
     def test_gh50_ac3_the_macos_job_builds_only_for_a_component_that_asks(self) -> None:
         macos = self.job("macos")
-        self.assertIn("runs-on: macos-latest", macos)
+        self.assertIn("runs-on: xcode-27", macos)
         self.assertIn("needs: prepare", macos)
         self.assertIn("if: needs.prepare.outputs.macos_build != ''", macos)
         self.assertNotIn("contents: write", macos)
@@ -1006,6 +1007,23 @@ class WorkflowFileTest(unittest.TestCase):
         prepare = self.job("prepare")
         self.assertIn("macos_build: ${{ steps.prepare.outputs.macos_build }}", prepare)
         self.assertIn("macos_assets: ${{ steps.prepare.outputs.macos_assets }}", prepare)
+
+    def test_gh68_ac2_both_macos_jobs_select_and_check_the_pinned_xcode(self) -> None:
+        for name in ("macos", "testflight"):
+            with self.subTest(name):
+                job = self.job(name)
+                self.assertIn("runs-on: xcode-27", job)
+                self.assertIn(
+                    "DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer", job
+                )
+                self.assertIn('ATODE_XCODE_VERSION: "27.2"', job)
+                self.assertIn("ATODE_XCODE_BUILD: 27B52", job)
+                steps = job[job.index("    steps:"):]
+                checkout = steps.index("actions/checkout@")
+                check = steps.index("run: /usr/bin/python3 scripts/xcode_check.py")
+                # The check is the first step after the checkout.
+                between = steps[checkout:check]
+                self.assertEqual(between.count("      - "), 1, between)
 
     def test_gh50_ac3_publish_waits_for_the_macos_job(self) -> None:
         publish = self.job("publish")
@@ -1027,7 +1045,7 @@ class WorkflowFileTest(unittest.TestCase):
 
     def test_gh21_ac1_the_testflight_job_uploads_after_verify_and_macos(self) -> None:
         job = self.job("testflight")
-        self.assertIn("runs-on: macos-latest", job)
+        self.assertIn("runs-on: xcode-27", job)
         self.assertIn("needs: [prepare, verify, macos]", job)
         self.assertNotIn("contents: write", job)
         self.assertIn("persist-credentials: false", job)
@@ -1075,7 +1093,9 @@ class WorkflowFileTest(unittest.TestCase):
         with_macos = []
         for path in workflows:
             text = path.read_text(encoding="utf-8")
-            if re.search(r"runs-on:.*macos", text) or "macos" in "".join(re.findall(r"runs-on:[^\n]*\n(?:\s+-[^\n]*\n)*", text)):
+            # A macOS runner: a macos label, or the Xcode image (GH-68).
+            labels = "".join(re.findall(r"runs-on:[^\n]*\n(?:\s+-[^\n]*\n)*", text))
+            if re.search(r"macos|xcode-", labels):
                 with_macos.append(path.name)
                 self.assertNotRegex(text, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_run):", path.name)
                 self.assertNotRegex(text, r"(?m)^on:\s*\[?[^\n]*(push|pull_request)", path.name)

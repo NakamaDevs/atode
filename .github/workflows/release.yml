@@ -131,12 +131,22 @@ jobs:
     name: Build on macOS
     needs: prepare
     if: needs.prepare.outputs.macos_build != ''
-    runs-on: macos-latest
+    # GH-68: the Xcode 27 image, and Xcode 27.2 selected explicitly. A
+    # hosted label has no image pin, so scripts/xcode_check.py stops the job
+    # on another Xcode, an SDK older than 27, or an image less than 7 days
+    # old. The standard label has no cost for a public repository.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      ATODE_XCODE_VERSION: "27.2"
+      ATODE_XCODE_BUILD: 27B52
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Check the Xcode
+        run: /usr/bin/python3 scripts/xcode_check.py
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: 2026.7.17
@@ -152,7 +162,7 @@ jobs:
         if: inputs.component == 'desktop'
         run: mise trust apps/desktop/mise.toml
       # The iOS simulator build (#19) uses the Flutter pin of the mobile app
-      # and the Xcode of the runner image.
+      # and the Xcode that DEVELOPER_DIR selects (#68).
       - name: Trust the mobile app's Flutter pin
         if: inputs.component == 'mobile'
         run: |
@@ -178,12 +188,22 @@ jobs:
     name: Upload to TestFlight
     needs: [prepare, verify, macos]
     if: ${{ !cancelled() && inputs.component == 'mobile' && needs.verify.result == 'success' && needs.macos.result == 'success' }}
-    runs-on: macos-latest
+    # GH-68: the Xcode 27 image, and Xcode 27.2 selected explicitly. A
+    # hosted label has no image pin, so scripts/xcode_check.py stops the job
+    # on another Xcode, an SDK older than 27, or an image less than 7 days
+    # old. The standard label has no cost for a public repository.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      ATODE_XCODE_VERSION: "27.2"
+      ATODE_XCODE_BUILD: 27B52
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Check the Xcode
+        run: /usr/bin/python3 scripts/xcode_check.py
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: 2026.7.17
