@@ -77,7 +77,7 @@ void main() {
     });
 
     test('M6-AC4, GH-17: has version 0.9.0 and an icon for every size', () {
-      expect(pubspecVersion(), '0.11.0');
+      expect(pubspecVersion(), '0.12.0');
       final icons = {
         for (final size in [16, 32, 48, 128]) '$size': 'icons/atode-$size.png',
       };
