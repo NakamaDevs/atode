@@ -1,6 +1,8 @@
 package com.nakamadevs.atode
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
@@ -15,7 +17,7 @@ import kotlinx.coroutines.launch
  * the share that started it through [takePendingShare] (V2-AC9), and each
  * later share through [ShareReceiver.onShare] (V2-AC10).
  */
-class MainActivity : FlutterActivity(), ShareHost, AppHost {
+class MainActivity : FlutterActivity(), ShareHost, AppHost, LinkHost {
     private val scope = MainScope()
     private var receiver: ShareReceiver? = null
     private var pending: SharedItem? = null
@@ -41,6 +43,7 @@ class MainActivity : FlutterActivity(), ShareHost, AppHost {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         ShareHost.setUp(messenger, this)
         AppHost.setUp(messenger, this)
+        LinkHost.setUp(messenger, this)
         receiver = ShareReceiver(messenger)
     }
 
@@ -75,6 +78,18 @@ class MainActivity : FlutterActivity(), ShareHost, AppHost {
 
     // Android has no App Group inbox: shares arrive as intents.
     override fun inboxFolder(): String? = null
+
+    /** Opens a saved link in the default browser (GH-85). */
+    override suspend fun openExternal(url: String): Boolean {
+        val uri = Uri.parse(url)
+        if (uri.scheme != "http" && uri.scheme != "https") return false
+        return try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            true
+        } catch (error: ActivityNotFoundException) {
+            false
+        }
+    }
 
     override fun onDestroy() {
         scope.cancel()

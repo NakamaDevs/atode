@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- A tap on a saved link opens it in the default browser: Safari on iPhone,
+  unless the person chose another browser in Settings (#85). Before, a tap
+  did nothing. When the link does not open, a message says so.
+
 ## [0.7.0] - 2026-12-15
 
 - The `atode_client` comment of `link.putAttributes` says that the server

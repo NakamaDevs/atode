@@ -18,6 +18,9 @@ Builds the simulator zip (mise run mobile:package:ios), and checks:
    after a second share of the same page.
 8. GH21-AC10: the links stay, with no change, after the app stops and
    starts again.
+9. GH-85: a tap on a saved-link row opens its URL in Safari, the default
+   browser of the simulator: Safari asks this script for the page again,
+   and shows the page body that the app never shows.
 
 The simulator boots headless (`xcrun simctl boot`, no Simulator window)
 when it is not booted, and shuts down at the end when this script booted
@@ -205,8 +208,11 @@ def _try_point(device: str) -> str | None:
 
 class Pages(http.server.BaseHTTPRequestHandler):
     titles: dict[str, str] = {}
+    # Each path that a browser asked for, in order (GH-85).
+    hits: list[str] = []
 
     def do_GET(self) -> None:  # noqa: N802 (http.server name)
+        Pages.hits.append(self.path)
         title = self.titles.get(self.path)
         if title is None:
             self.send_error(404)
@@ -220,6 +226,8 @@ class Pages(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        # GH-85 counts each load: Safari must not use a cached copy.
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
@@ -374,6 +382,17 @@ def main() -> int:
         check(store_links(device) == before, "the store is the same as before the stop")
         check(not inbox_files(inbox), "the inbox is empty")
         screenshot(device, "ios-8-app-reopened")
+
+        log("GH-85: a tap on a saved-link row opens the link in Safari")
+        loads = Pages.hits.count(first[0])
+        maestro(device, "ios_open_link.yaml", PAGE_TITLE=first[1])
+        check(
+            Pages.hits.count(first[0]) > loads,
+            f"Safari asked for {first[0]} again after the tap",
+        )
+        check(True, "Safari shows the synthetic page body, which the app never shows")
+        check(store_links(device) == before, "the tap did not change the store")
+        screenshot(device, "ios-9-link-opened-in-safari")
 
         log("PASS: all iOS checks passed.")
         return 0

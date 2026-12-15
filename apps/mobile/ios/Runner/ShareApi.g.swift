@@ -500,3 +500,43 @@ class PasskeyHostSetup {
     }
   }
 }
+/// Opens a saved link outside the app (GH-85).
+///
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol LinkHost {
+  /// Opens [url], an `http` or `https` URL that Dart checked, in the
+  /// default browser: on iOS through `UIApplication.open`, so the browser
+  /// setting of the person applies. Returns false when the system did not
+  /// open it.
+  func openExternal(url: String) async throws -> Bool
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class LinkHostSetup {
+  static var codec: FlutterStandardMessageCodec { ShareApiPigeonCodec.shared }
+  /// Sets up an instance of `LinkHost` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: LinkHost?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// Opens [url], an `http` or `https` URL that Dart checked, in the
+    /// default browser: on iOS through `UIApplication.open`, so the browser
+    /// setting of the person applies. Returns false when the system did not
+    /// open it.
+    let openExternalChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.LinkHost.openExternal\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      openExternalChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let urlArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.openExternal(url: urlArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      openExternalChannel.setMessageHandler(nil)
+    }
+  }
+}

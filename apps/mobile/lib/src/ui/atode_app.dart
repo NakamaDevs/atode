@@ -5,6 +5,7 @@ import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
+import '../link_opener.dart';
 import '../mobile_controller.dart';
 import '../pigeon/share_api.g.dart';
 import '../share_inbox.dart';
@@ -24,9 +25,14 @@ class AtodeMobileApp extends StatefulWidget {
     required this.controller,
     this.host,
     this.inbox,
+    this.openLink,
   });
 
   final MobileController controller;
+
+  /// Opens a saved link outside the app (GH-85). Null uses the real
+  /// channel.
+  final LinkLauncher? openLink;
 
   /// The platform side. Null uses the real channel.
   final ShareHost? host;
@@ -77,6 +83,9 @@ class _AtodeMobileAppState extends State<AtodeMobileApp>
     super.dispose();
   }
 
+  static Future<bool> _openExternal(Uri url) =>
+      LinkHost().openExternal(url.toString());
+
   void _readInbox() => _enqueue(() => widget.inbox!.drain(_controller.receive));
 
   @override
@@ -104,7 +113,10 @@ class _AtodeMobileAppState extends State<AtodeMobileApp>
     },
     home: ListenableBuilder(
       listenable: _controller,
-      builder: (context, _) => LinksScreen(controller: _controller),
+      builder: (context, _) => LinksScreen(
+        controller: _controller,
+        openLink: widget.openLink ?? _openExternal,
+      ),
     ),
   );
 }
@@ -112,9 +124,16 @@ class _AtodeMobileAppState extends State<AtodeMobileApp>
 /// The saved links that are not archived, newest first, with the status line and the sync line
 /// at the bottom. Pull down to sync (GH20-AC4).
 class LinksScreen extends StatelessWidget {
-  const LinksScreen({super.key, required this.controller});
+  const LinksScreen({
+    super.key,
+    required this.controller,
+    required this.openLink,
+  });
 
   final MobileController controller;
+
+  /// Opens a saved link outside the app (GH-85).
+  final LinkLauncher openLink;
 
   // The list bounces on Android too: PullToSync reads how far it is pulled.
   static const _physics = BouncingScrollPhysics(
@@ -174,7 +193,8 @@ class LinksScreen extends StatelessWidget {
                 itemCount: links.length,
                 separatorBuilder: (_, _) =>
                     const ShadSeparator.horizontal(margin: EdgeInsets.zero),
-                itemBuilder: (context, i) => _LinkRow(link: links[i]),
+                itemBuilder: (context, i) =>
+                    _LinkRow(link: links[i], openLink: openLink),
               ),
       ),
       bottom: lines.isEmpty
@@ -202,32 +222,66 @@ class LinksScreen extends StatelessWidget {
 }
 
 class _LinkRow extends StatelessWidget {
-  const _LinkRow({required this.link});
+  const _LinkRow({required this.link, required this.openLink});
 
   final Link link;
+  final LinkLauncher openLink;
+
+  /// Opens the link in the default browser (GH-85). When the link does not
+  /// open, a message says so: a tap never does nothing.
+  Future<void> _open(BuildContext context) async {
+    final result = await openSavedLink(link.url, openLink);
+    if (result == OpenLinkResult.opened || !context.mounted) return;
+    ShadToaster.maybeOf(context)?.show(
+      ShadToast.destructive(
+        key: const ValueKey('open-link-error'),
+        title: const Text('Could not open the link'),
+        description: Text(switch (result) {
+          OpenLinkResult.notSupported => 'Atode opens only web links.',
+          _ => 'Try again, or check your default browser in Settings.',
+        }),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final host = Uri.tryParse(link.url)?.host ?? '';
     // One node for the row: it reads the title, a line break, and the
-    // host, as the Material list tile did (GH60-AC15).
+    // host, as the Material list tile did (GH60-AC15). It is a link with a
+    // tap action, so a screen reader and the E2E can open it (GH-85).
     return MergeSemantics(
       key: const ValueKey('link-row'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              link.title.isEmpty ? link.url : link.title,
-              style: theme.textTheme.p.copyWith(fontWeight: FontWeight.w500),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+      child: Semantics(
+        link: true,
+        onTap: () => _open(context),
+        child: GestureDetector(
+          // The whole row takes the tap, the space between the lines too.
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: () => _open(context),
+          // A long press is not a tap: without this, the tap fires when
+          // the finger lifts after a long press.
+          onLongPress: () {},
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  link.title.isEmpty ? link.url : link.title,
+                  style: theme.textTheme.p.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(host, style: mutedStyle(theme)),
+              ],
             ),
-            const SizedBox(height: 2),
-            Text(host, style: mutedStyle(theme)),
-          ],
+          ),
         ),
       ),
     );

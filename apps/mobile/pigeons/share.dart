@@ -82,3 +82,14 @@ abstract class PasskeyHost {
   @async
   PasskeyAssertion signIn(String relyingPartyId, String challenge);
 }
+
+/// Opens a saved link outside the app (GH-85).
+@HostApi()
+abstract class LinkHost {
+  /// Opens [url], an `http` or `https` URL that Dart checked, in the
+  /// default browser: on iOS through `UIApplication.open`, so the browser
+  /// setting of the person applies. Returns false when the system did not
+  /// open it.
+  @async
+  bool openExternal(String url);
+}

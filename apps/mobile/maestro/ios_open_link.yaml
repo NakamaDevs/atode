@@ -1,0 +1,12 @@
+# GH-85: a tap on a saved-link row opens the link outside the app, in the
+# default browser (Safari on the simulator). The page body has text that
+# the app never shows, so the check passes only in the browser.
+appId: com.nakamadevs.atode
+---
+- extendedWaitUntil:
+    visible: '${PAGE_TITLE}[\s\S]*'
+    timeout: 30000
+- tapOn: '${PAGE_TITLE}[\s\S]*'
+- extendedWaitUntil:
+    visible: 'Synthetic page for the Atode iOS E2E.'
+    timeout: 30000

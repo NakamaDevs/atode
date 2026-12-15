@@ -453,3 +453,44 @@ class PasskeyHost {
     return pigeonVar_replyValue! as PasskeyAssertion;
   }
 }
+
+/// Opens a saved link outside the app (GH-85).
+class LinkHost {
+  /// Constructor for [LinkHost]. The [binaryMessenger] named argument is
+  /// available for dependency injection. If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  LinkHost({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Opens [url], an `http` or `https` URL that Dart checked, in the
+  /// default browser: on iOS through `UIApplication.open`, so the browser
+  /// setting of the person applies. Returns false when the system did not
+  /// open it.
+  Future<bool> openExternal(String url) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.atode_mobile.LinkHost.openExternal$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[url],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+}

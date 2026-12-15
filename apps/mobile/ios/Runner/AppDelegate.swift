@@ -20,6 +20,21 @@ import UIKit
     AppHostSetup.setUp(binaryMessenger: registrar.messenger(), api: host)
     ShareHostSetup.setUp(binaryMessenger: registrar.messenger(), api: host)
     PasskeyHostSetup.setUp(binaryMessenger: registrar.messenger(), api: PasskeySheet())
+    LinkHostSetup.setUp(binaryMessenger: registrar.messenger(), api: ExternalLinks())
+  }
+}
+
+/// Opens a saved link outside the app (GH-85). `UIApplication.open` gives
+/// an http or https URL to the default browser of the person, Safari
+/// unless they chose another in Settings. The URL never opens in the app.
+final class ExternalLinks: LinkHost {
+  func openExternal(url: String) async throws -> Bool {
+    guard let target = URL(string: url),
+      let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https"
+    else {
+      return false
+    }
+    return await UIApplication.shared.open(target, options: [:])
   }
 }
 
