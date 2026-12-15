@@ -206,16 +206,20 @@ class PostgresLinkStore implements LinkStore {
   );
 
   /// The rows of [rows] with their `customAttributes`, in the same order.
+  /// The database leaves out the namespaces of [omit], so the server does
+  /// not read them.
   Future<List<StoredLink>> _withAttributes(
     List<LinkRow> rows,
-    Transaction? transaction,
-  ) async {
+    Transaction? transaction, {
+    List<String> omit = const [],
+  }) async {
     if (rows.isEmpty) return const [];
     final result = await _session.db.unsafeQuery(
-      'SELECT id, "customAttributes"::text FROM link '
+      'SELECT id, ("customAttributes" - @omit::text[])::text FROM link '
       'WHERE id = ANY(@ids::bigint[])',
       parameters: QueryParameters.named({
         'ids': [for (final row in rows) row.id!],
+        'omit': omit,
       }),
       transaction: transaction,
     );
@@ -658,10 +662,13 @@ class PostgresLinkStore implements LinkStore {
 
   /// Returns up to [limit] rows of the account that changed after position
   /// [after], in change order. Tombstones come only with [includeDeleted].
+  /// The `customAttributes` of each row come without the namespaces of
+  /// [omit] (GH77-AC59).
   Future<List<StoredLink>> feed({
     required int after,
     required int limit,
     bool includeDeleted = false,
+    List<String> omit = const [],
   }) async => _withAttributes(
     await LinkRow.db.find(
       _session,
@@ -673,6 +680,7 @@ class PostgresLinkStore implements LinkStore {
       limit: limit,
     ),
     null,
+    omit: omit,
   );
 
   /// The highest position `link_id_seq` has given out, to any account, or

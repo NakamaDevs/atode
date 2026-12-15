@@ -10,6 +10,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- `link.changes` takes `omit`, a list of at most 8 namespace names (#77).
+  Each state of the page then has its `customAttributes` without those
+  namespaces. The database removes them, and the clocks stay the same.
+  A call with no `omit` is as before, so each released client works.
+
 - A mirror server can follow the main server and take over (#86). With
   `ATODE_MIRROR=true`, the server waits while its database is a
   PostgreSQL standby: it answers 503 with `Retry-After: 30` to every

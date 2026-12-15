@@ -12,6 +12,7 @@ class _FakeLink extends EndpointLink {
   final saves = <List<LinkData>>[];
   final lists = <(String?, int)>[];
   final builds = <String?>[];
+  final omits = <List<String>?>[];
   final pages = <LinkPage>[];
   final updates = <List<LinkStateData>>[];
   final changePages = <ChangePage>[];
@@ -26,9 +27,15 @@ class _FakeLink extends EndpointLink {
   }
 
   @override
-  Future<ChangePage> changes(String? cursor, int limit, {String? build}) async {
+  Future<ChangePage> changes(
+    String? cursor,
+    int limit, {
+    String? build,
+    List<String>? omit,
+  }) async {
     lists.add((cursor, limit));
     builds.add(build);
+    omits.add(omit);
     return changePages.removeAt(0);
   }
 
@@ -264,6 +271,69 @@ void main() {
     await backend.pull(null);
     await backend.pullChanges(null);
     expect(fake.builds, ['mobile/0.7.0', 'mobile/0.7.0']);
+  });
+
+  group('GH77-AC61: namespaces that the client leaves out', () {
+    final both = link(1).copyWith(
+      customAttributes: {
+        'atode': {'note': 'n'},
+        'goodlinks': {
+          'fields': {'id': 'g1'},
+        },
+      },
+    );
+    const atodeOnly = {
+      'atode': {'note': 'n'},
+    };
+
+    test('the backend sends the list and removes the namespaces', () async {
+      final fake = _FakeLink(client)
+        ..pages.add(
+          LinkPage(links: [both.toData()], cursor: 'a', hasMore: false),
+        )
+        ..changePages.add(
+          ChangePage(
+            states: [LinkState.created(both).toData()],
+            cursor: 'c',
+            hasMore: false,
+          ),
+        );
+      final backend = ServerpodSyncBackend(
+        fake,
+        omitNamespaces: const {'goodlinks'},
+      );
+      final changes = await backend.pullChanges(null);
+      expect(fake.omits, [
+        ['goodlinks'],
+      ]);
+      expect(changes.states.single.link.customAttributes, atodeOnly);
+      expect(
+        changes.states.single.attributesChangedAt,
+        LinkState.created(both).attributesChangedAt,
+      );
+      final listed = await backend.pull(null);
+      expect(listed.links.single.customAttributes, atodeOnly);
+      // The fake server answers a push with the state that it got.
+      final pushed = await backend.pushStates([LinkState.created(both)]);
+      expect(pushed.single.link.customAttributes, atodeOnly);
+    });
+
+    test('with no list, the backend sends none and removes nothing', () async {
+      final fake = _FakeLink(client)
+        ..changePages.add(
+          ChangePage(
+            states: [LinkState.created(both).toData()],
+            cursor: 'c',
+            hasMore: false,
+          ),
+        );
+      final changes = await ServerpodSyncBackend(fake).pullChanges(null);
+      expect(fake.omits, [null]);
+      expect(
+        changes.states.single.link.customAttributes,
+        both.customAttributes,
+      );
+    });
   });
 
   test('GH77-AC14: with no build, the pulls send none', () async {

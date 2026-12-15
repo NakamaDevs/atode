@@ -1089,6 +1089,7 @@ class _LinkEndpoint {
     String? cursor,
     int limit, {
     String? build,
+    List<String>? omit,
   }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
@@ -1105,6 +1106,7 @@ class _LinkEndpoint {
             'cursor': cursor,
             'limit': limit,
             'build': build,
+            'omit': omit,
           }),
           serializationManager: _serializationManager,
         );

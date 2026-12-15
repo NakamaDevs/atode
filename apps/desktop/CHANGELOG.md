@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The generated `atode_client` has the new `omit` option of
+  `link.changes` (#77). The desktop app does not use it, so nothing changes for the
+  user.
+
 ## [0.11.0] - 2026-12-15
 
 - The backup can go to a folder that you choose (#71): "Choose folder…" in

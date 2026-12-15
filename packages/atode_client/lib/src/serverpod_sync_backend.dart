@@ -46,12 +46,19 @@ final class ServerpodSyncBackend implements SyncBackend {
   /// `mobile/0.7.0` (GH77-AC14). A server with a minimum client version
   /// refuses a pull with no build.
   ///
+  /// With [omitNamespaces], the client keeps no data of those
+  /// `customAttributes` namespaces (GH77-AC61). The backend asks the
+  /// server to leave them out of each `changes` page, and it removes them
+  /// from each link and state that the server sends. The server keeps
+  /// them: a state with a smaller map and the same clock removes nothing.
+  ///
   /// Throws [ArgumentError] when [pageSize] is not from 1 to [maxPageSize].
   ServerpodSyncBackend(
     this._link, {
     this.pageSize = maxPageSize,
     this.pacer,
     this.build,
+    this.omitNamespaces = const {},
   }) {
     RangeError.checkValueInInterval(pageSize, 1, maxPageSize, 'pageSize');
   }
@@ -73,6 +80,25 @@ final class ServerpodSyncBackend implements SyncBackend {
 
   /// Spaces the calls, or null to send them at once.
   final CallPacer? pacer;
+
+  /// The `customAttributes` namespaces that this client does not keep.
+  final Set<String> omitNamespaces;
+
+  Link _without(Link link) =>
+      omitNamespaces.isEmpty ||
+          !link.customAttributes.keys.any(omitNamespaces.contains)
+      ? link
+      : link.copyWith(
+          customAttributes: {
+            for (final entry in link.customAttributes.entries)
+              if (!omitNamespaces.contains(entry.key)) entry.key: entry.value,
+          },
+        );
+
+  LinkState _stateWithout(LinkState state) {
+    final link = _without(state.link);
+    return identical(link, state.link) ? state : state.copyWith(link: link);
+  }
 
   /// The client build that each pull sends, as `<name>/<version>`.
   final String? build;
@@ -110,7 +136,7 @@ final class ServerpodSyncBackend implements SyncBackend {
   Future<SyncPage> pull(String? cursor) async {
     final page = await _call(() => _link.list(cursor, pageSize, build: build));
     return SyncPage(
-      links: [for (final data in page.links) data.toLink()],
+      links: [for (final data in page.links) _without(data.toLink())],
       cursor: page.cursor,
       hasMore: page.hasMore,
     );
@@ -131,7 +157,7 @@ final class ServerpodSyncBackend implements SyncBackend {
     Future<void> send() async {
       final sent = batch;
       for (final data in await _call(() => _link.update(sent))) {
-        merged.add(data.toState());
+        merged.add(_stateWithout(data.toState()));
       }
       batch = <LinkStateData>[];
       bytes = 0;
@@ -156,10 +182,15 @@ final class ServerpodSyncBackend implements SyncBackend {
   @override
   Future<StatePage> pullChanges(String? cursor) async {
     final page = await _call(
-      () => _link.changes(cursor, pageSize, build: build),
+      () => _link.changes(
+        cursor,
+        pageSize,
+        build: build,
+        omit: omitNamespaces.isEmpty ? null : omitNamespaces.toList(),
+      ),
     );
     return StatePage(
-      states: [for (final data in page.states) data.toState()],
+      states: [for (final data in page.states) _stateWithout(data.toState())],
       cursor: page.cursor,
       hasMore: page.hasMore,
     );

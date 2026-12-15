@@ -8,6 +8,10 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The generated `atode_client` has the new `omit` option of
+  `link.changes` (#77). The MCP server does not use it, so nothing changes for the
+  user.
+
 ## [0.5.0] - 2026-12-15
 
 - The profile of the MCP server keeps each link in one of 256 bucket

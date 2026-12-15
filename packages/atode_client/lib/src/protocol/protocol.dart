@@ -188,6 +188,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_iz5ioleu.AttributesResult>>,
           _isc.getType<List<_i00h7h1x.AttributesUpdate>>,
           _isc.getType<List<_i796pnt3.LinkStateData>>,
+          _isc.getType<List<String>?>,
         ],
         modules: const [],
         classNames: const [
@@ -556,6 +557,12 @@ class Protocol extends _isc.SerializationManager
       return (data as List)
               .map((e) => deserialize<_i796pnt3.LinkStateData>(e))
               .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<String>?>()) {
+      return (data != null
+              ? (data as List).map((e) => deserialize<String>(e)).toList()
+              : null)
           as T;
     }
     return super.deserialize<T>(data, t);

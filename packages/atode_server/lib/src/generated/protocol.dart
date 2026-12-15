@@ -253,6 +253,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_izo64med.AttributesResult>>,
           _is.getType<List<_ixnofejf.AttributesUpdate>>,
           _is.getType<List<_ind7eirx.LinkStateData>>,
+          _is.getType<List<String>?>,
         ],
         modules: const [_isp.Protocol.new],
         classNames: const [
@@ -2381,6 +2382,12 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data as List)
               .map((e) => deserialize<_ind7eirx.LinkStateData>(e))
               .toList()
+          as T;
+    }
+    if (t == _is.getType<List<String>?>()) {
+      return (data != null
+              ? (data as List).map((e) => deserialize<String>(e)).toList()
+              : null)
           as T;
     }
     final modules = deserializationMetadata.modulesForDeserialization(

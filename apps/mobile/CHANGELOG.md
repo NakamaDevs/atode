@@ -8,6 +8,14 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The app does not keep the GoodLinks data of a link (#77). It asks the
+  server to leave the `goodlinks` values out of each sync page, and it
+  removes them from each answer of the server. With a library of 150,000
+  imported links the store is then about 46 MB, not 205 MB. The server
+  keeps the data, and the app shows the same as before. A link that the
+  app already has keeps its GoodLinks data until the server sends the
+  link again.
+
 ## [0.7.3] - 2026-12-15
 
 - The iOS app is built with Xcode 27.2 and the iOS 27.2 SDK (#68). Before,

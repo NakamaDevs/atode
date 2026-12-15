@@ -61,6 +61,11 @@ Future<ServerCheck> checkServerpod(
   }
 }
 
+/// The `customAttributes` namespaces that the phone does not keep
+/// (GH77-AC62). No screen shows the GoodLinks data of a link, and with a
+/// large library it is most of the store.
+const phoneOmitNamespaces = {'goodlinks'};
+
 /// Opens a backend for one run of [LinkSyncer], with its own [CallPacer].
 ({ServerpodSyncBackend backend, void Function() close}) openServerpodBackend(
   SyncSettings settings,
@@ -72,6 +77,7 @@ Future<ServerCheck> checkServerpod(
       client.link,
       pacer: CallPacer(),
       build: clientBuild,
+      omitNamespaces: phoneOmitNamespaces,
     ),
     close: client.close,
   );

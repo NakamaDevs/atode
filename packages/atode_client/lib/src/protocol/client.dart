@@ -423,14 +423,24 @@ class EndpointLink extends _isc.EndpointRef {
   /// Returns the states that changed after [cursor], tombstones included,
   /// in change order, at most [limit] (M11-AC10). The cursor and limit
   /// and build rules are those of [list].
+  ///
+  /// With [omit], each state has its `customAttributes` without those
+  /// namespaces (GH77-AC59). The clocks do not change. A client that shows
+  /// no data of a namespace, such as the phone with `goodlinks`, asks for
+  /// this, and its page is much smaller.
+  ///
+  /// Throws [InvalidListRequest] when [omit] has more than [maxOmit] names
+  /// or a name that is not a namespace name (GH77-AC60).
   _ida.Future<_iq04zb5p.ChangePage> changes(
     String? cursor,
     int limit, {
     String? build,
+    List<String>? omit,
   }) => caller.callServerEndpoint<_iq04zb5p.ChangePage>('link', 'changes', {
     'cursor': cursor,
     'limit': limit,
     'build': build,
+    'omit': omit,
   });
 }
 

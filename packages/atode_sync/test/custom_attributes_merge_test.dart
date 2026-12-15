@@ -104,4 +104,25 @@ void main() {
     expect(clamped.attributesChangedAt, now);
     expect(clamped.link.customAttributes, full);
   });
+
+  test('GH77-AC63: a state with a namespace left out removes nothing', () {
+    const atode = {
+      'atode': {'note': 'n'},
+    };
+    final stored = state({...full, ...atode}, clock: day(3));
+    // The phone has the link with no goodlinks namespace, and marks it read.
+    final phone = state(atode, clock: day(3));
+    final incoming = phone.copyWith(
+      link: phone.link.markRead(day(5)),
+      readChangedAt: day(5),
+    );
+    for (final merged in [
+      mergeLinkStates(stored, incoming),
+      mergeLinkStates(incoming, stored),
+    ]) {
+      expect(merged.link.customAttributes, {...full, ...atode});
+      expect(merged.attributesChangedAt, day(3));
+      expect(merged.link.readAt, day(5));
+    }
+  });
 }

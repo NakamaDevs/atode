@@ -22,6 +22,9 @@ class LinkEndpoint extends Endpoint {
   /// The highest `limit` that [list] takes.
   static const maxListLimit = 500;
 
+  /// The most namespace names that [changes] takes in `omit`.
+  static const maxOmit = 8;
+
   /// Saves [links] and returns one outcome for each, in request order.
   ///
   /// Throws [InvalidSaveRequest], and stores nothing, when there are more
@@ -307,19 +310,40 @@ class LinkEndpoint extends Endpoint {
   /// Returns the states that changed after [cursor], tombstones included,
   /// in change order, at most [limit] (M11-AC10). The cursor and limit
   /// and build rules are those of [list].
+  ///
+  /// With [omit], each state has its `customAttributes` without those
+  /// namespaces (GH77-AC59). The clocks do not change. A client that shows
+  /// no data of a namespace, such as the phone with `goodlinks`, asks for
+  /// this, and its page is much smaller.
+  ///
+  /// Throws [InvalidListRequest] when [omit] has more than [maxOmit] names
+  /// or a name that is not a namespace name (GH77-AC60).
   Future<ChangePage> changes(
     Session session,
     String? cursor,
     int limit, {
     String? build,
+    List<String>? omit,
   }) async {
     _checkBuild(build);
+    final names = omit ?? const <String>[];
+    if (names.length > maxOmit) {
+      throw InvalidListRequest(
+        message: 'omit takes at most $maxOmit names, not ${names.length}.',
+      );
+    }
+    if (!names.every(customAttributesNamespace.hasMatch)) {
+      throw InvalidListRequest(
+        message: 'omit has a name that is not a namespace name.',
+      );
+    }
     final store = _store(session);
     final after = await _checkFeedRequest(store, cursor, limit);
     final rows = await store.feed(
       after: after,
       limit: limit + 1,
       includeDeleted: true,
+      omit: names,
     );
     final page = rows.take(limit).toList();
     return ChangePage(

@@ -231,7 +231,12 @@ final class CountingLink extends EndpointLink {
   }
 
   @override
-  Future<ChangePage> changes(String? cursor, int limit, {String? build}) async {
+  Future<ChangePage> changes(
+    String? cursor,
+    int limit, {
+    String? build,
+    List<String>? omit,
+  }) async {
     changeCalls++;
     final states = [...feed];
     feed.clear();

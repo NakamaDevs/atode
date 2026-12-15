@@ -820,6 +820,91 @@ are in `docs/research/2026-12-15-load-150k-links.md`. The other criteria
 have tests in `packages/atode_cli/test`, `packages/atode_local/test`, and
 `apps/desktop/test`.
 
+## Part 6: the phone leaves the GoodLinks data out
+
+The import of #41 puts the GoodLinks data of each link in the
+`goodlinks` namespace of `customAttributes`. With 150,000 links that is
+most of the first sync and most of the store: 205 MB with it, 46 MB
+without it. The phone app shows none of it.
+
+### Decisions
+
+46. **`link.changes` takes `omit`, a list of namespace names.** Each
+    state of the page then has its `customAttributes` without those
+    namespaces. Every other field and every clock stay the same. With
+    no `omit` the page is as before, so each released client still
+    works.
+47. **The server checks `omit`.** It takes at most 8 names, each in the
+    form of a namespace name. If not, it throws `InvalidListRequest`.
+48. **The database removes the namespaces**, so the server does not read
+    them for the page.
+49. **`ServerpodSyncBackend` takes `omitNamespaces`.** It sends them
+    with each `link.changes` call. It also removes them from each link
+    and each state that the server sends, in the answers of `link.list`
+    and `link.update` too. So the store of the client never gets them,
+    also from a server that does not know `omit`.
+50. **The phone app leaves out `goodlinks`.** It keeps the other
+    namespaces, such as `atode` with the notes and the highlights.
+51. **The server keeps the data.** The phone sends a state with the
+    smaller map and the same attributes clock. On equal clocks the merge
+    keeps the longer text (GH41-AC6), which is the map of the server.
+    The phone writes no `customAttributes`, so its clock is never later.
+52. **A link that the phone already has keeps its `goodlinks` data**
+    until the server sends a state of it again. The import comes after
+    this release, so the phone has none now.
+53. **Nothing loads on demand yet.** No screen of the phone shows
+    GoodLinks data. A screen that needs it later reads it for one link
+    from the server. That read is not a part of this change.
+
+### Acceptance criteria
+
+```gherkin
+Scenario: GH77-AC59 The server leaves namespaces out of a changes page
+  Given a link with the namespaces "goodlinks" and "atode"
+  When a client calls link.changes with omit ["goodlinks"]
+  Then the state of the link has the "atode" namespace only
+  And its attributes clock is the same as with no omit
+  And a call with no omit gives both namespaces
+```
+
+```gherkin
+Scenario: GH77-AC60 The server refuses an omit list that is not valid
+  Given a signed-in client
+  When the client calls link.changes with 9 names in omit, or with the name "Not A Name"
+  Then the server throws InvalidListRequest for each call
+```
+
+```gherkin
+Scenario: GH77-AC61 The backend sends the list and removes the namespaces
+  Given a ServerpodSyncBackend with omitNamespaces ["goodlinks"]
+  When it pulls changes
+  Then the call has omit ["goodlinks"]
+  And a state that the server sends with "goodlinks" comes back without it
+  And the answer of a push comes back without it
+  And a backend with no omitNamespaces sends no omit and removes nothing
+```
+
+```gherkin
+Scenario: GH77-AC62 The phone app leaves the GoodLinks data out
+  Given the phone app with a server connection
+  When the app opens its sync backend
+  Then the backend has omitNamespaces ["goodlinks"]
+```
+
+```gherkin
+Scenario: GH77-AC63 A state with a namespace left out removes nothing
+  Given a stored state with the namespaces "goodlinks" and "atode"
+  And an incoming state of the same link with "atode" only, at the same attributes clock, and a later read clock
+  When the two states merge
+  Then the result has both namespaces
+  And the result has the read change of the incoming state
+```
+
+The tests are in `packages/atode_server/test/integration/custom_attributes_test.dart`
+(GH77-AC59, AC60), `packages/atode_client/test/serverpod_sync_backend_test.dart`
+(GH77-AC61), `apps/mobile/test/server_connection_test.dart` (GH77-AC62), and
+`packages/atode_sync/test/custom_attributes_merge_test.dart` (GH77-AC63).
+
 ## Limits of the load test
 
 - The data is synthetic. Each link has about 1 KiB of `customAttributes`.

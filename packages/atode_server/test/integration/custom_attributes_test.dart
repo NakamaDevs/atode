@@ -370,5 +370,86 @@ void main() {
         );
       },
     );
+
+    test('GH77-AC59: changes leaves the namespaces of omit out', () async {
+      const atode = {
+        'atode': {'note': 'a note'},
+      };
+      await endpoints.link.save(client, [
+        link('a', attributes: {...goodlinks, ...atode}).toData(),
+        link('b').toData(),
+      ]);
+      final all = await endpoints.link.changes(client, null, 500);
+      final some = await endpoints.link.changes(
+        client,
+        null,
+        500,
+        omit: ['goodlinks'],
+      );
+      expect(decodeCustomAttributes(all.states.first.link.customAttributes!), {
+        ...goodlinks,
+        ...atode,
+      });
+      expect(
+        decodeCustomAttributes(some.states.first.link.customAttributes!),
+        atode,
+      );
+      expect(
+        some.states.first.attributesChangedAt,
+        all.states.first.attributesChangedAt,
+      );
+      expect(
+        decodeCustomAttributes(some.states.last.link.customAttributes!),
+        isEmpty,
+      );
+      expect(some.cursor, all.cursor);
+      // Every other field is the same.
+      expect(
+        [
+          for (final s in some.states)
+            s.copyWith(link: s.link.copyWith(customAttributes: null)).toJson(),
+        ],
+        [
+          for (final s in all.states)
+            s.copyWith(link: s.link.copyWith(customAttributes: null)).toJson(),
+        ],
+      );
+      // The database keeps the data.
+      expect(await attributesOf('a'), {...goodlinks, ...atode});
+      // An empty list is the same as no list.
+      final none = await endpoints.link.changes(client, null, 500, omit: []);
+      expect(
+        none.states.first.link.customAttributes,
+        all.states.first.link.customAttributes,
+      );
+
+      // The phone sends the smaller state back with a change of its own:
+      // the server keeps every namespace (decision 51).
+      final mine = some.states.first.toState();
+      final readAt = saved.add(const Duration(days: 1));
+      final merged = await endpoints.link.update(client, [
+        mine
+            .copyWith(link: mine.link.markRead(readAt), readChangedAt: readAt)
+            .toData(),
+      ]);
+      expect(merged.single.link.readAt, readAt);
+      expect(await attributesOf('a'), {...goodlinks, ...atode});
+    });
+
+    test('GH77-AC60: changes refuses an omit list that is not valid', () async {
+      await expectLater(
+        endpoints.link.changes(
+          client,
+          null,
+          500,
+          omit: [for (var i = 0; i < 9; i++) 'name$i'],
+        ),
+        throwsA(isA<InvalidListRequest>()),
+      );
+      await expectLater(
+        endpoints.link.changes(client, null, 500, omit: ['Not A Name']),
+        throwsA(isA<InvalidListRequest>()),
+      );
+    });
   });
 }

@@ -534,6 +534,11 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<String?>(),
               nullable: true,
             ),
+            'omit': _is.ParameterDescription(
+              name: 'omit',
+              type: _is.getType<List<String>?>(),
+              nullable: true,
+            ),
           },
           call: (_is.Session session, Map<String, dynamic> params) async =>
               (endpoints['link'] as _iu7d81qv.LinkEndpoint).changes(
@@ -541,6 +546,7 @@ class Endpoints extends _is.EndpointDispatch {
                 params['cursor'],
                 params['limit'],
                 build: params['build'],
+                omit: params['omit'],
               ),
         ),
       },
