@@ -51,7 +51,7 @@ packages:
       path: "../../packages/atode_mcp"
       relative: true
     source: path
-    version: "0.3.0"
+    version: "0.4.0"
   atode_sync:
     dependency: "direct main"
     description:
