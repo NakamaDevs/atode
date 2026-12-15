@@ -1,0 +1,37 @@
+00:00 +0: loading test/sync/attributes_sync_test.dart
+00:00 +0: test/sync/attributes_sync_test.dart: GH73-AC15: a note goes into the atode namespace only
+00:00 +1: test/sync/attributes_sync_test.dart: GH73-AC16: a write that breaks the 64 KiB limit changes nothing
+00:00 +2: test/sync/attributes_sync_test.dart: GH73-AC17: a write is local first and queued, last value only
+00:00 +3: test/sync/attributes_sync_test.dart: GH73-AC17: a missing link gives null and queues nothing
+00:00 +4: test/sync/attributes_sync_test.dart: GH73-AC17: the queue survives a write and a read of the state
+00:00 +5: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +6: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +7: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +8: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +9: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +10: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +11: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +12: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +13: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +14: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +15: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +16: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +17: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +18: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +19: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +20: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +21: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +22: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:00 +23: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:01 +24: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:01 +25: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:01 +26: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:01 +27: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:01 +28: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:01 +29: test/sync/attributes_sync_test.dart: GH73-AC18: 150 queued values go in calls of 100 and 50, before the push, and leave the queue
+00:01 +30: test/sync/attributes_sync_test.dart: GH73-AC18: a value that gets notFound leaves the queue
+00:01 +31: test/sync/attributes_sync_test.dart: GH73-AC18: a value changed during the call stays queued
+00:01 +32: test/sync/attributes_sync_test.dart: GH73-AC19: a pull keeps the queued atode value and takes the other namespaces
+00:01 +33: test/sync/attributes_sync_test.dart: GH73-AC20: a server with no putAttributes keeps the queue, and the read change syncs
+00:01 +34: test/sync/attributes_sync_test.dart: GH73-AC20: another error of putAttributes fails the run and keeps the queue
+00:01 +35: All tests passed!

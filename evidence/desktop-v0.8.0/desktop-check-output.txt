@@ -1,0 +1,212 @@
+[desktop:check] $ scripts/desktop-check.sh
+Desktop app ID: com.nakamadevs.atode.desktop.
+Resolving dependencies...
+Downloading packages...
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  http 1.6.0 (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+10 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing atode_theme...                                        
+No issues found! (ran in 1.4s)
+Formatted 2 files (0 changed) in 0.01 seconds.
+00:00 +0: loading ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/packages/atode_theme/test/theme_test.dart
+00:00 +0: GH60-AC2 the light theme is the theme of the owner
+00:00 +1: GH60-AC3 the dark theme matches the light theme
+00:00 +2: GH60-AC4 each bundled Inter file is the file that google_fonts 9.0.0 names
+00:00 +3: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +4: GH60-AC5 no request starts, also for a weight that is not in the package
+00:00 +5: GH60-AC6 the license of Inter is an asset and a license entry
+00:00 +6: All tests passed!
+Flutter 3.50.2 • channel stable • git@github.com:flutter/flutter.git
+Framework • revision 7ba05ddf9b (10 days ago) • 2026-12-04 15:16:04 -0800
+Engine • hash 30b324ad2b91dcbebcffcb12b29235730e06170e (revision 243fd89367) (12 days ago) • 2026-12-02 22:13:26.000Z
+Tools • Dart 3.14.2 • DevTools 2.61.0
+Resolving dependencies...
+Downloading packages...
+! atode_backup 0.0.0 from path ../../packages/atode_backup (overridden)
+! atode_cli 0.7.0 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_mcp 0.4.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+  vector_math 2.4.3 (2.4.4 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+12 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Resolving dependencies...
+Downloading packages...
+! atode_backup 0.0.0 from path ../../packages/atode_backup (overridden)
+! atode_cli 0.7.0 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_mcp 0.4.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+  vector_math 2.4.3 (2.4.4 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+12 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing desktop...                                            
+No issues found! (ran in 2.9s)
+Formatted 26 files (0 changed) in 0.12 seconds.
+00:00 +0: loading ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart
+00:00 +0: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_test.dart: GH73-AC1: the GoodLinks facts summary, author, word count, and reading time
+00:00 +1: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +2: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +3: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +4: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +5: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +6: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +7: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +8: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +9: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +10: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +11: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +12: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +13: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +14: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +15: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +16: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +17: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +18: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +20: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +21: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +22: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +23: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +24: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +25: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +26: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +27: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +28: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +29: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +30: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +31: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +32: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +33: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +34: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +35: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +36: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +37: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +38: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +39: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +40: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +41: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +42: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +43: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +44: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +45: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +46: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +47: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +48: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +49: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +50: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +51: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +52: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +53: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +54: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +55: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +56: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +57: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +58: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan GH72-AC1: a damaged backup shows the reason
+00:01 +59: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +60: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +61: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +62: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:01 +62: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/icloud_evidence_test.dart: GH71-AC10: a scheduled backup in iCloud Drive is complete
+  Skip: Set ATODE_GH71_EVIDENCE to run it.
+00:01 +62 ~1: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +63 ~1: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +64 ~1: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +65 ~1: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~1: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~2: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~3: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~4: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~5: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~6: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~7: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~8: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~9: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~10: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~11: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~12: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~13: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~14: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~15: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~16: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~17: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~18: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +66 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +67 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC10 Down, j, and k move the selection, and Return opens the reader
+00:02 +68 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 "Use a token instead" signs in with the pasted token
+00:02 +69 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC11 a key in the search field of the list does not move the selection
+00:03 +70 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC11 a key in the search field of the list does not move the selection
+00:03 +71 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC5 the token is in the vault, and in no stored value or screen
+00:03 +72 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC5 the token is in the vault, and in no stored value or screen
+00:03 +73 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:03 +74 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:03 +75 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC8 with no network, a saved URL shows at once as not synced, and syncs when the network returns
+00:03 +76 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC14 a search with no match says so
+00:03 +77 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC9 the save screen takes the URL from the clipboard
+00:04 +78 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC15 a note goes into the atode namespace only
+00:04 +79 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC15 a note goes into the atode namespace only
+00:04 +80 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC8 a URL that is not http or https shows an error
+00:04 +81 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC16 a note over 4,000 characters changes nothing
+00:04 +82 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC16 a note over 4,000 characters changes nothing
+00:04 +83 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC10 read, unread, and archive work from the list and the details, and each change syncs
+00:04 +84 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC10 read, unread, and archive work from the list and the details, and each change syncs
+00:04 +85 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC21 the reader changes the tags of the link
+00:04 +86 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH69-AC9 delete one archived link after the confirmation
+00:05 +87 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC18 GH73-AC20 notes wait for a newer server, and then sync
+00:05 +88 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH69-AC9 select all and delete the archived links
+00:05 +89 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH69-AC9 a search hides checked links from the delete
+00:05 +90 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC10 the details open the link in the browser
+00:05 +91 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC13 settings show the MCP switch, the set-up line, and the sign-in of the mcp profile
+00:05 +92 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC14 the switch writes mcp_enabled: false to the mcp profile
+00:05 +93 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH71-AC9 settings show the backup: switch, interval, place, and the last result
+00:05 +94 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH71-AC7 GH71-AC9 with iCloud Drive off, "Back up now" shows the reason
+00:06 +95 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH72-AC11 GH72-AC12 "Restore…" lists the backups, shows the plan, and restores
+00:06 +96 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH72-AC1 the restore view shows why a backup is damaged, and offers no restore
+00:06 +97 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH71-AC9 an app with no backup shows no backup section
+00:06 +98 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC4 sign out goes back to the sign-in screen and keeps the links
+00:07 +99 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC11 a vault error in a sync shows on the status line, and a later good sync replaces it
+00:07 +100 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH30-AC11 a timer sync that fails on the vault shows it
+00:07 +101 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH60-AC7 the app follows the system brightness
+00:07 +102 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH60-AC8 the root of the app is ShadApp with the Atode themes
+00:07 +103 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH60-AC8 no file of lib imports a Material or Cupertino library
+00:07 +104 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH60-AC9 each icon button keeps its tooltip text as its semantic label
+00:07 +105 ~19: ~/Developer/nakamadevs/atode/.worktrees/GH-73-desktop-reader/apps/desktop/test/screens_test.dart: GH60-AC4 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:07 +106 ~19: All tests passed!

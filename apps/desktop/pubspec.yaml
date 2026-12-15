@@ -3,7 +3,7 @@
 # its own pubspec.lock, and the workspace packages come by path.
 name: atode_desktop
 description: The Atode desktop app for macOS and Linux.
-version: 0.7.0
+version: 0.8.0
 publish_to: none
 
 environment:
