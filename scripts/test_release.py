@@ -938,7 +938,7 @@ class WorkflowFileTest(unittest.TestCase):
         # ubuntu-latest.
         self.assertEqual(
             sorted(runs_on),
-            ["macos-latest", "macos-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest"],
+            ["macos-latest", "macos-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest"],
         )
         writes = re.findall(r"contents: write", self.release)
         self.assertEqual(len(writes), 1)
@@ -958,6 +958,31 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertIn("release.py cut", publish)
         self.assertIn("release.py push", publish)
         self.assertIn("gh release create", publish)
+
+    def test_gh86_ac12_the_image_job_pushes_the_server_image(self) -> None:
+        job = self.job("image")
+        self.assertIn("needs: [prepare, verify]", job)
+        self.assertIn("if: inputs.component == 'server'", job)
+        self.assertIn("runs-on: ubuntu-latest", job)
+        self.assertIn("packages: write", job)
+        self.assertNotIn("contents: write", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertIn("run: mise run server:image", job)
+        self.assertIn('target="ghcr.io/nakamadevs/atode-server:$VERSION"', job)
+        self.assertIn("--password-stdin", job)
+        self.assertIn('docker push "$target"', job)
+        self.assertIn("ghcr.io/nakamadevs/atode-server@sha256:", job)
+        self.assertIn('echo "digest=$digest" >> "$GITHUB_OUTPUT"', job)
+        self.assertIn("digest: ${{ steps.push.outputs.digest }}", job)
+
+    def test_gh86_ac12_publish_waits_for_the_image_and_names_its_digest(self) -> None:
+        publish = self.job("publish")
+        self.assertIn("needs: [prepare, verify, macos, testflight, image]", publish)
+        self.assertIn("(needs.image.result == 'success' || needs.image.result == 'skipped')", publish)
+        notes = publish[publish.index("Name the server image in the notes"):publish.index("Create the GitHub release")]
+        self.assertIn("if: needs.image.outputs.digest != ''", notes)
+        self.assertIn("DIGEST: ${{ needs.image.outputs.digest }}", notes)
+        self.assertIn("build/release/notes.md", notes)
 
     def job(self, name: str) -> str:
         """The text of one job of the release workflow."""
@@ -984,7 +1009,7 @@ class WorkflowFileTest(unittest.TestCase):
 
     def test_gh50_ac3_publish_waits_for_the_macos_job(self) -> None:
         publish = self.job("publish")
-        self.assertIn("needs: [prepare, verify, macos, testflight]", publish)
+        self.assertIn("needs: [prepare, verify, macos, testflight, image]", publish)
         # A skipped job in `needs` skips the job, so publish states its rule.
         self.assertIn(
             "if: ${{ !cancelled() && needs.verify.result == 'success' && "
