@@ -109,6 +109,30 @@ String dateText(DateTime time) {
   return '${local.year}-${two(local.month)}-${two(local.day)}';
 }
 
+/// A local date and time to the minute, such as `2026-12-14 15:05`
+/// (GH71-AC14).
+String timeText(DateTime time) {
+  final local = time.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${dateText(time)} ${two(local.hour)}:${two(local.minute)}';
+}
+
+/// The last backup of one device as the app shows it (GH71-AC14).
+class BackupRow {
+  BackupRow(BackupReportInfo report)
+    : label = report.clientLabel,
+      at = timeText(report.at),
+      ok = report.ok,
+      result = report.ok
+          ? 'Good, ${report.linkCount == 1 ? '1 link' : '${groupedNumber(report.linkCount)} links'}'
+          : 'Failed: ${report.error ?? 'no reason'}';
+
+  final String label;
+  final String at;
+  final bool ok;
+  final String result;
+}
+
 /// The text for the `signin` query parameter that the server's sign-in
 /// callback adds (M10-AC8).
 String? signInNotice(String? signin) => switch (signin) {
@@ -230,6 +254,10 @@ class AppController {
     final count => 'Delete ${groupedNumber(count)} archived links?',
   };
   List<ClientRow> clients = const [];
+
+  /// The last backup of each device, or null when the server did not
+  /// give the reports (GH71-AC14).
+  List<BackupRow>? backups = const [];
 
   /// The token that was just created or rotated, shown once (M10-AC11).
   /// The app forgets it in [closeToken].
@@ -721,6 +749,7 @@ class AppController {
     ).wait;
     links = [for (final link in recent) LinkRow(link)];
     clients = [for (final client in all) ClientRow(client)];
+    await _loadBackups();
     final passkeyApi = _passkeys;
     if (passkeyApi != null) {
       hasGitHub = await passkeyApi.hasGitHub();
@@ -729,6 +758,19 @@ class AppController {
       ];
     }
     await _loadEmail();
+  }
+
+  /// A server without the reports still shows the rest of the page.
+  Future<void> _loadBackups() async {
+    try {
+      backups = [
+        for (final report in await _api.listBackupReports()) BackupRow(report),
+      ];
+    } on SessionEnded {
+      rethrow;
+    } catch (_) {
+      backups = null;
+    }
   }
 
   Future<void> _run(
@@ -774,6 +816,7 @@ class AppController {
     selected = {};
     _toDelete = null;
     clients = const [];
+    backups = const [];
     shownToken = null;
     shownTokenLabel = null;
     confirming = null;

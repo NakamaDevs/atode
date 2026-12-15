@@ -110,6 +110,19 @@ class FakeApi implements AccountApi {
         return gone;
       });
 
+  List<BackupReportInfo> backups = [];
+
+  /// What the next listBackupReports call throws (GH71-AC14).
+  Object? backupsError;
+
+  @override
+  Future<List<BackupReportInfo>> listBackupReports() async {
+    calls.add('listBackupReports');
+    final error = backupsError;
+    if (error != null) throw error;
+    return backups;
+  }
+
   @override
   Future<void> revokeClient(UuidValue clientId) =>
       _answer('revokeClient($clientId)', () {
@@ -278,6 +291,84 @@ void main() {
     });
   });
 
+  group('GH71-AC14: the backups', () {
+    BackupReportInfo report(
+      String label, {
+      bool ok = true,
+      String? error,
+      int linkCount = 25,
+    }) => BackupReportInfo(
+      clientId: _id1,
+      clientLabel: label,
+      device: 'desktop-macos',
+      at: DateTime.utc(2026, 12, 14, 21, 5),
+      ok: ok,
+      linkCount: linkCount,
+      error: error,
+      appVersion: '0.5.0',
+      name: ok ? 'atode-backup-20261214T210500Z-desktop-macos' : null,
+      receivedAt: DateTime.utc(2026, 12, 14, 21, 6),
+    );
+
+    test(
+      'each report shows the device, the time, the result, and the count',
+      () async {
+        api.backups = [
+          report('Desktop on macOS'),
+          report(
+            'iPhone',
+            ok: false,
+            error: 'iCloud Drive is off on this Mac.',
+            linkCount: 0,
+          ),
+          report('Old Mac', linkCount: 1),
+        ];
+        await controller.start();
+        expect(api.calls, contains('listBackupReports'));
+        final [desktop, phone, old] = controller.backups!;
+        expect(desktop.label, 'Desktop on macOS');
+        expect(desktop.at, timeText(DateTime.utc(2026, 12, 14, 21, 5)));
+        expect(desktop.ok, isTrue);
+        expect(desktop.result, 'Good, 25 links');
+        expect(phone.ok, isFalse);
+        expect(phone.result, 'Failed: iCloud Drive is off on this Mac.');
+        expect(old.result, 'Good, 1 link');
+      },
+    );
+
+    test('no report gives an empty list', () async {
+      await controller.start();
+      expect(controller.backups, isEmpty);
+    });
+
+    test('a failed read keeps the page and says so', () async {
+      api.links = [_link('unread')];
+      api.backupsError = Exception('no such method');
+      await controller.start();
+      expect(controller.phase, Phase.signedIn);
+      expect(controller.links, hasLength(1));
+      expect(controller.backups, isNull);
+      expect(controller.notice, isNull);
+    });
+
+    test('a 401 while it loads shows the sign-in view', () async {
+      api.backupsError = const SessionEnded();
+      await controller.start();
+      expect(controller.phase, Phase.signedOut);
+    });
+
+    test('the time has the hour and the minute', () {
+      final time = DateTime.utc(2026, 12, 14, 21, 5);
+      final local = time.toLocal();
+      expect(
+        timeText(time),
+        '${dateText(time)} '
+        '${local.hour.toString().padLeft(2, '0')}:'
+        '${local.minute.toString().padLeft(2, '0')}',
+      );
+    });
+  });
+
   group('M10-AC13: failures', () {
     test('a 401 during a call shows the sign-in view', () async {
       api.clients = [_client(_id1, 'Laptop')];
@@ -432,6 +523,10 @@ class _FailSecond implements AccountApi {
   @override
   Future<NewClientToken> createClient(String label) =>
       inner.createClient(label);
+
+  @override
+  Future<List<BackupReportInfo>> listBackupReports() =>
+      inner.listBackupReports();
 
   @override
   Future<NewClientToken> rotateToken(UuidValue clientId) =>

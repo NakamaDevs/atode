@@ -132,7 +132,8 @@ makes the one that is due. The format is in
 When the app is signed in, it tells the server the result of each backup.
 The report has the time, good or failed, the link count, the folder name,
 and the SHA-256 of `links.json`. It has no link, title, or URL. A reason
-shows the home folder as `~`. A report that fails does not change the
+shows the home folder as `~`. The Backups section of the web app shows the
+last report of each device. A report that fails does not change the
 backup.
 
 ## The local MCP server

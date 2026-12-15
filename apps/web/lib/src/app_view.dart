@@ -97,6 +97,7 @@ class _AppViewState extends State<AppView> {
         if (_c.passkeysOffered) _passkeys(),
         if (_c.emailOffered) _emailSection(),
         _clients(),
+        _backups(),
         if (_c.archived != null) _archive() else _links(),
       ],
     },
@@ -581,6 +582,38 @@ class _AppViewState extends State<AppView> {
       ),
     ],
   );
+
+  /// The last backup of each device (GH71-AC14). The devices write the
+  /// backups to iCloud Drive or Google Drive and report the result here.
+  Component _backups() {
+    final backups = _c.backups;
+    return section(
+      classes: 'clients',
+      attributes: {'data-test': 'backups'},
+      [
+        h2([Component.text('Backups')]),
+        if (backups == null)
+          p([Component.text('The server did not give the backup reports.')])
+        else if (backups.isEmpty)
+          p([Component.text('No device reported a backup yet.')])
+        else
+          ul([
+            for (final row in backups)
+              li(
+                classes: row.ok ? 'client' : 'client failed',
+                attributes: {'data-test': 'backup', 'data-label': row.label},
+                [
+                  div(classes: 'text', [
+                    span(classes: 'label', [Component.text(row.label)]),
+                    span(classes: 'dates', [Component.text(row.at)]),
+                  ]),
+                  span(classes: 'result', [Component.text(row.result)]),
+                ],
+              ),
+          ]),
+      ],
+    );
+  }
 
   Component _client(ClientRow row) {
     final confirming = _c.confirming;

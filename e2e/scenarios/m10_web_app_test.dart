@@ -153,6 +153,11 @@ void main() {
             await text(page, '[data-test="clients"]'),
             contains('Migrated client'),
           );
+          // GH71-AC14: no device reported a backup yet.
+          expect(
+            await text(page, '[data-test="backups"]'),
+            contains('No device reported a backup yet.'),
+          );
           await screenshot(page, 'm10-signed-in.png');
 
           // M10-AC11: add a client and read its token once.
@@ -193,6 +198,43 @@ void main() {
           await click(page, '[data-action="close-token"]');
           await page.waitForSelector('[data-test="token-panel"]', hidden: true);
           expect(await page.content, isNot(contains(first)));
+
+          // GH71-AC14: the device reports two backups with its token. The
+          // page shows the last one.
+          final at = DateTime.now().toUtc();
+          await tokenClient(first).backup.report(
+            BackupReportData(
+              device: 'desktop-macos',
+              at: at.subtract(const Duration(minutes: 1)),
+              ok: true,
+              linkCount: 1234,
+              appVersion: '0.5.0',
+              formatVersion: 1,
+              name: 'atode-backup-20261214T210000Z-desktop-macos',
+              linksSha256: 'ab' * 32,
+            ),
+          );
+          await tokenClient(first).backup.report(
+            BackupReportData(
+              device: 'desktop-macos',
+              at: at,
+              ok: false,
+              linkCount: 0,
+              error: 'iCloud Drive is off on this Mac.',
+              appVersion: '0.5.0',
+              formatVersion: 1,
+            ),
+          );
+          await page.reload();
+          await page.waitForSelector('[data-test="backup"]');
+          expect(
+            await text(page, '[data-test="backup"][data-label="E2E laptop"]'),
+            allOf(
+              contains('E2E laptop'),
+              contains('Failed: iCloud Drive is off on this Mac.'),
+            ),
+          );
+          await screenshot(page, 'gh71-web-backups.png');
 
           // M10-AC12: rotate. The old token stops working.
           const laptop = '[data-test="client"][data-label="E2E laptop"]';

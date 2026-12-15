@@ -32,6 +32,9 @@ class FakeAccount implements AccountApi {
   Future<List<ClientInfo>> listClients() async => clients;
 
   @override
+  Future<List<BackupReportInfo>> listBackupReports() async => const [];
+
+  @override
   Future<NewClientToken> createClient(String label) =>
       throw UnimplementedError();
 

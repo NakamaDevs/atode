@@ -26,6 +26,9 @@ abstract interface class AccountApi {
   Future<NewClientToken> createClient(String label);
   Future<NewClientToken> rotateToken(UuidValue clientId);
   Future<void> revokeClient(UuidValue clientId);
+
+  /// The last backup report of each device (GH71-AC14).
+  Future<List<BackupReportInfo>> listBackupReports();
 }
 
 /// [AccountApi] over the generated client. It turns a 401 into
@@ -69,6 +72,10 @@ class ServerAccountApi implements AccountApi {
   @override
   Future<void> revokeClient(UuidValue clientId) =>
       _call(() => _client.account.revokeClient(clientId));
+
+  @override
+  Future<List<BackupReportInfo>> listBackupReports() =>
+      _call(() => _client.account.listBackupReports());
 
   Future<T> _call<T>(Future<T> Function() body) => callServer(body);
 }
