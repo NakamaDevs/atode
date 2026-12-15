@@ -356,6 +356,22 @@ final class AtodeServerHarness {
     );
   }
 
+  /// Loses the whole database of a local run (GH72-AC13): stops the
+  /// server, drops the run database, makes it again empty, and starts the
+  /// server, which applies the migrations and makes the test account
+  /// again. A deployed server is refused.
+  Future<void> loseDatabase() async {
+    if (deployed != null) {
+      throw StateError('loseDatabase runs against a local server only.');
+    }
+    final database = _database;
+    if (database == null) throw StateError('setUp did not run.');
+    await stop();
+    await _docker(['dropdb', '--if-exists', '--force', database]);
+    await _docker(['createdb', database]);
+    await start();
+  }
+
   /// Stops the server and drops [database], and no other database. For a deployed server, starts
   /// it again if a test stopped it, and deletes the links saved under
   /// [savedUnder], the root URL of the run's page server.
