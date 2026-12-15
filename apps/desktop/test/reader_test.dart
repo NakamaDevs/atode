@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_desktop/src/reader.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -315,6 +317,128 @@ Text right after.
         atodeValueOf(link(attributes: {'atode': <String, Object?>{}})),
         isEmpty,
       );
+    });
+  });
+
+  group('GH-73 step 4b: highlights', () {
+    final at = DateTime.utc(2026, 12, 15, 9, 30);
+
+    test('GH73-AC22 withHighlight adds a trimmed highlight at the end', () {
+      final value = withHighlight(
+        {
+          'note': 'Kept',
+          'highlights': [
+            {'id': 'h0000000000000001', 'content': 'First'},
+          ],
+        },
+        '  A selected line.  ',
+        id: 'h00000000000000ff',
+        at: at,
+      );
+      expect(value['note'], 'Kept');
+      expect(value['highlights'], [
+        {'id': 'h0000000000000001', 'content': 'First'},
+        {
+          'id': 'h00000000000000ff',
+          'content': 'A selected line.',
+          'createdAt': '2026-12-15T09:30:00.000Z',
+        },
+      ]);
+    });
+
+    test('GH73-AC22 withHighlight refuses an empty or a long text', () {
+      expect(
+        () => withHighlight(const {}, '   ', id: 'h1', at: at),
+        throwsA(isA<HighlightNotValid>()),
+      );
+      expect(
+        () => withHighlight(
+          const {},
+          'x' * (maxHighlightLength + 1),
+          id: 'h1',
+          at: at,
+        ),
+        throwsA(isA<HighlightNotValid>()),
+      );
+      expect(
+        withHighlight(const {}, 'x' * maxHighlightLength, id: 'h1', at: at),
+        contains('highlights'),
+      );
+    });
+
+    test('GH73-AC22 a new id is h and 16 hexadecimal digits', () {
+      final ids = {for (var i = 0; i < 50; i++) newHighlightId(Random(i))};
+      expect(ids, hasLength(50));
+      for (final id in ids) {
+        expect(id, matches(RegExp(r'^h[0-9a-f]{16}$')));
+      }
+    });
+
+    test('GH73-AC23 a note on a highlight, and a delete', () {
+      const value = {
+        'highlights': [
+          {'id': 'ha', 'content': 'A'},
+          {'id': 'hb', 'content': 'B', 'note': 'Old'},
+        ],
+      };
+      expect(withHighlightNote(value, 'ha', ' New ')['highlights'], [
+        {'id': 'ha', 'content': 'A', 'note': 'New'},
+        {'id': 'hb', 'content': 'B', 'note': 'Old'},
+      ]);
+      expect(withHighlightNote(value, 'hb', '  ')['highlights'], [
+        {'id': 'ha', 'content': 'A'},
+        {'id': 'hb', 'content': 'B'},
+      ]);
+      expect(withoutHighlight(value, 'ha')['highlights'], [
+        {'id': 'hb', 'content': 'B', 'note': 'Old'},
+      ]);
+      expect(
+        () => withHighlightNote(value, 'ha', 'n' * (maxNoteLength + 1)),
+        throwsA(isA<NoteTooLong>()),
+      );
+    });
+
+    test('GH73-AC22 the reader merges both kinds of highlights by time, and '
+        'marks the GoodLinks ones', () {
+      final both = link(
+        attributes: {
+          'goodlinks': {
+            'highlights': [
+              // 2025-12-06T05:48:20Z in seconds.
+              {'id': 'g1', 'content': 'GoodLinks', 'createdAt': 1765000100},
+            ],
+          },
+          'atode': {
+            'highlights': [
+              {
+                'id': 'h0000000000000002',
+                'content': 'Later',
+                'createdAt': '2026-12-15T09:30:00.000Z',
+              },
+              {
+                'id': 'h0000000000000001',
+                'content': 'Earlier',
+                'note': 'Mine',
+                'createdAt': '2025-01-01T00:00:00.000Z',
+              },
+              {'id': 'bad', 'content': ''},
+              {'content': 'No id'},
+            ],
+          },
+        },
+      );
+      final highlights = ReaderContent.fromLink(both).highlights;
+      expect(
+        [for (final h in highlights) h.content],
+        ['Earlier', 'GoodLinks', 'Later'],
+      );
+      expect(
+        [for (final h in highlights) h.fromGoodLinks],
+        [false, true, false],
+      );
+      expect(highlights.first.id, 'h0000000000000001');
+      expect(highlights.first.note, 'Mine');
+      expect(highlights[1].id, isNull);
     });
   });
 }

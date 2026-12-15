@@ -1,4 +1,5 @@
 import 'package:atode_theme/atode_theme.dart';
+import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
@@ -31,6 +32,24 @@ class _ReaderViewState extends State<ReaderView> {
   /// The mark of the current match, to scroll to it.
   final _current = GlobalKey(debugLabel: 'current match');
   (String, int)? _shown;
+
+  /// The selectable article text, and what is selected in it (GH73-AC22).
+  final _region = GlobalKey<SelectableRegionState>(debugLabel: 'article');
+  var _selection = '';
+
+  bool get _canHighlight => _selection.trim().isNotEmpty;
+
+  Future<void> _highlight() async {
+    if (!_canHighlight) return;
+    await controller.addHighlight(_selection);
+    _region.currentState?.clearSelection();
+    if (mounted) setState(() => _selection = '');
+  }
+
+  void _selected(SelectedContent? content) {
+    final text = content?.plainText ?? '';
+    if (text != _selection) setState(() => _selection = text);
+  }
 
   DesktopController get controller => widget.controller;
 
@@ -83,6 +102,8 @@ class _ReaderViewState extends State<ReaderView> {
             controller.previousMatch,
         const SingleActivator(LogicalKeyboardKey.equal, meta: true): _larger,
         const SingleActivator(LogicalKeyboardKey.minus, meta: true): _smaller,
+        const SingleActivator(LogicalKeyboardKey.keyH, meta: true, shift: true):
+            _highlight,
       },
       child: Focus(
         focusNode: _focus,
@@ -107,6 +128,8 @@ class _ReaderViewState extends State<ReaderView> {
                     matches: controller.readerMatches,
                     current: controller.readerMatch,
                     currentKey: _current,
+                    regionKey: _region,
+                    onSelected: _selected,
                   ),
                 ),
               ),
@@ -147,6 +170,16 @@ class _ReaderViewState extends State<ReaderView> {
                 },
                 placeholder: const Text('Find in the text'),
                 leading: const Icon(LucideIcons.search, size: 16),
+              ),
+            ),
+            ShadTooltip(
+              builder: (_) => const Text('Highlight the selected text (⌘⇧H)'),
+              child: ShadIconButton.outline(
+                key: const Key('reader-highlight'),
+                semanticLabel: 'Highlight the selected text',
+                enabled: _canHighlight,
+                onPressed: _highlight,
+                icon: const Icon(LucideIcons.highlighter, size: 16),
               ),
             ),
             if (query.isNotEmpty)
@@ -224,6 +257,8 @@ class _Page extends StatelessWidget {
     required this.matches,
     required this.current,
     required this.currentKey,
+    required this.regionKey,
+    required this.onSelected,
   });
 
   final DesktopController controller;
@@ -233,6 +268,8 @@ class _Page extends StatelessWidget {
   final List<TextMatch> matches;
   final int current;
   final GlobalKey currentKey;
+  final GlobalKey<SelectableRegionState> regionKey;
+  final ValueChanged<SelectedContent?> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -299,65 +336,78 @@ class _Page extends StatelessWidget {
                 gap,
                 Text('Highlights', style: heading(1.15)),
                 for (final highlight in content.highlights)
-                  Container(
-                    margin: const EdgeInsets.only(top: 8),
-                    padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        left: BorderSide(
-                          color: theme.colorScheme.primary,
-                          width: 3,
-                        ),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        text(highlight.content, body),
-                        if (highlight.note case final note?) text(note, muted),
-                      ],
-                    ),
+                  _HighlightItem(
+                    controller: controller,
+                    highlight: highlight,
+                    // The searched texts, in the order of the segments.
+                    content: text(highlight.content, body),
+                    note: highlight.note == null
+                        ? null
+                        : text(highlight.note!, muted),
+                    muted: muted,
+                    border: theme.colorScheme.primary,
                   ),
               ],
               gap,
               if (content.hasArticle)
-                for (final block in content.blocks)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      bottom: block.kind == BlockKind.listItem
-                          ? space / 3
-                          : space,
-                    ),
-                    child: switch (block.kind) {
-                      BlockKind.heading1 => text(block.text, heading(1.45)),
-                      BlockKind.heading2 => text(block.text, heading(1.25)),
-                      BlockKind.heading3 => text(block.text, heading(1.1)),
-                      BlockKind.paragraph => text(block.text, body),
-                      BlockKind.listItem => text(
-                        block.text,
-                        body,
-                        prefix: '• ',
-                      ),
-                      BlockKind.quote => Container(
-                        padding: const EdgeInsets.only(left: 12),
-                        decoration: BoxDecoration(
-                          border: Border(
-                            left: BorderSide(
-                              color: theme.colorScheme.border,
-                              width: 3,
+                // Only the article text is selectable: a highlight comes
+                // from it (GH73-AC22).
+                SelectableRegion(
+                  key: regionKey,
+                  selectionControls: emptyTextSelectionControls,
+                  onSelectionChanged: onSelected,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final block in content.blocks)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            bottom: block.kind == BlockKind.listItem
+                                ? space / 3
+                                : space,
+                          ),
+                          child: switch (block.kind) {
+                            BlockKind.heading1 => text(
+                              block.text,
+                              heading(1.45),
                             ),
-                          ),
+                            BlockKind.heading2 => text(
+                              block.text,
+                              heading(1.25),
+                            ),
+                            BlockKind.heading3 => text(
+                              block.text,
+                              heading(1.1),
+                            ),
+                            BlockKind.paragraph => text(block.text, body),
+                            BlockKind.listItem => text(
+                              block.text,
+                              body,
+                              prefix: '• ',
+                            ),
+                            BlockKind.quote => Container(
+                              padding: const EdgeInsets.only(left: 12),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  left: BorderSide(
+                                    color: theme.colorScheme.border,
+                                    width: 3,
+                                  ),
+                                ),
+                              ),
+                              child: text(
+                                block.text,
+                                body.copyWith(
+                                  fontStyle: FontStyle.italic,
+                                  color: theme.colorScheme.mutedForeground,
+                                ),
+                              ),
+                            ),
+                          },
                         ),
-                        child: text(
-                          block.text,
-                          body.copyWith(
-                            fontStyle: FontStyle.italic,
-                            color: theme.colorScheme.mutedForeground,
-                          ),
-                        ),
-                      ),
-                    },
-                  )
+                    ],
+                  ),
+                )
               else
                 Text(
                   'The article text is not stored yet. Open the link to '
@@ -596,6 +646,129 @@ class _AnnotationsState extends State<_Annotations> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// One highlight. A highlight that the person made has "Note…" and
+/// "Delete". A GoodLinks highlight is read-only (GH73-AC23).
+class _HighlightItem extends StatefulWidget {
+  const _HighlightItem({
+    required this.controller,
+    required this.highlight,
+    required this.content,
+    required this.note,
+    required this.muted,
+    required this.border,
+  });
+
+  final DesktopController controller;
+  final ReaderHighlight highlight;
+  final Widget content;
+  final Widget? note;
+  final TextStyle muted;
+  final Color border;
+
+  @override
+  State<_HighlightItem> createState() => _HighlightItemState();
+}
+
+class _HighlightItemState extends State<_HighlightItem> {
+  final _note = TextEditingController();
+  var _editing = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _edit() {
+    _note.text = widget.highlight.note ?? '';
+    setState(() => _editing = true);
+  }
+
+  void _cancel() => setState(() => _editing = false);
+
+  Future<void> _save() async {
+    await widget.controller.saveHighlightNote(widget.highlight.id!, _note.text);
+    if (mounted && widget.controller.readerError == null) {
+      setState(() => _editing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final highlight = widget.highlight;
+    final id = highlight.id;
+    final small = widget.muted.copyWith(fontSize: 13);
+    return Container(
+      key: id == null ? null : Key('reader-highlight-$id'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
+      decoration: BoxDecoration(
+        border: Border(left: BorderSide(color: widget.border, width: 3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        children: [
+          widget.content,
+          if (_editing) ...[
+            CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): _cancel,
+                const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+                    _save,
+              },
+              child: ShadTextarea(
+                key: const Key('reader-highlight-note-input'),
+                controller: _note,
+                autofocus: true,
+                minHeight: 72,
+                maxHeight: 240,
+                placeholder: const Text('Write a note on this highlight'),
+              ),
+            ),
+            Row(
+              spacing: 8,
+              children: [
+                ShadButton(
+                  key: const Key('reader-highlight-note-save'),
+                  size: ShadButtonSize.sm,
+                  onPressed: _save,
+                  child: const Text('Save'),
+                ),
+                ShadButton.outline(
+                  size: ShadButtonSize.sm,
+                  onPressed: _cancel,
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          ] else
+            ?widget.note,
+          if (id == null)
+            Text('From GoodLinks', style: small)
+          else if (!_editing)
+            Row(
+              children: [
+                ShadButton.ghost(
+                  key: Key('reader-highlight-note-$id'),
+                  size: ShadButtonSize.sm,
+                  onPressed: _edit,
+                  child: const Text('Note…'),
+                ),
+                ShadButton.ghost(
+                  key: Key('reader-highlight-delete-$id'),
+                  size: ShadButtonSize.sm,
+                  onPressed: () => widget.controller.deleteHighlight(id),
+                  child: const Text('Delete'),
+                ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }

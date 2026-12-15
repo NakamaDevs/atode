@@ -3,6 +3,8 @@ import 'package:atode_desktop/src/reader.dart';
 import 'package:atode_desktop/src/ui/atode_app.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:atode_theme/atode_theme.dart';
+import 'package:flutter/gestures.dart';
+import 'package:shad/shad.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -491,6 +493,175 @@ void main() {
           app.server.states[url]!.link.customAttributes['atode']!
               as Map<String, Object?>;
       expect(atode['note'], 'A synthetic note.');
+    });
+  });
+
+  group('GH-73 step 4b: highlights', () {
+    const paragraph = 'The first synthetic paragraph of the article.';
+
+    /// Drags the mouse over the whole [text] in the article.
+    Future<void> select(WidgetTester tester, String text) async {
+      final target = find.text(text);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      final box = tester.getRect(target);
+      // The text can wrap: from the first line to the end of the last.
+      final start = box.topLeft + const Offset(1, 4);
+      final end = box.bottomRight - const Offset(1, 4);
+      final gesture = await tester.startGesture(
+        start,
+        kind: PointerDeviceKind.mouse,
+      );
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      // A real mouse moves in small steps.
+      for (var step = 1; step <= 20; step++) {
+        await gesture.moveTo(Offset.lerp(start, end, step / 20)!);
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    Future<List<Object?>> stored(TestApp app) async {
+      final link = await app.service.find(url);
+      final atode = link.customAttributes['atode'];
+      if (atode is! Map) return const [];
+      return (atode['highlights'] as List?) ?? const [];
+    }
+
+    LinkState withHighlights() {
+      final base = readerLink();
+      return LinkState.created(
+        base.link.copyWith(
+          customAttributes: {
+            ...base.link.customAttributes,
+            'atode': {
+              'highlights': [
+                {
+                  'id': 'h000000000000000a',
+                  'content': 'A first synthetic mark.',
+                  'createdAt': '2026-12-15T09:00:00.000Z',
+                },
+                {
+                  'id': 'h000000000000000b',
+                  'content': 'A second synthetic mark.',
+                  'createdAt': '2026-12-15T09:10:00.000Z',
+                },
+              ],
+            },
+          },
+        ),
+      );
+    }
+
+    testWidgets('GH73-AC22 a highlight from the selected article text', (
+      tester,
+    ) async {
+      final app = await openReader(tester);
+      final button = find.byKey(const Key('reader-highlight'));
+      expect(tester.widget<ShadIconButton>(button).enabled, isFalse);
+
+      // With no selection, the key does nothing.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(await stored(app), isEmpty);
+
+      await select(tester, paragraph);
+      expect(tester.widget<ShadIconButton>(button).enabled, isTrue);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+
+      final highlights = await stored(app);
+      expect(highlights, hasLength(1));
+      final made = highlights.single! as Map;
+      expect(made['content'], paragraph);
+      expect(made['id'], matches(RegExp(r'^h[0-9a-f]{16}$')));
+      expect(DateTime.tryParse(made['createdAt'] as String), isNotNull);
+      final shown = find.byKey(Key('reader-highlight-${made['id']}'));
+      expect(shown, findsOneWidget);
+      expect(
+        find.descendant(of: shown, matching: find.text('From GoodLinks')),
+        findsNothing,
+      );
+      // The GoodLinks highlight keeps its mark.
+      expect(find.text('From GoodLinks'), findsOneWidget);
+    });
+
+    testWidgets('GH73-AC22 the Highlight button makes a highlight too', (
+      tester,
+    ) async {
+      final app = await openReader(tester);
+      await select(tester, paragraph);
+      await tester.tap(find.byKey(const Key('reader-highlight')));
+      await tester.pumpAndSettle();
+      expect(
+        [for (final h in await stored(app)) (h! as Map)['content']],
+        [paragraph],
+      );
+    });
+
+    testWidgets('GH73-AC23 a note on one highlight, and a delete of another', (
+      tester,
+    ) async {
+      final app = await openReader(tester, link: withHighlights());
+      final note = find.byKey(
+        const Key('reader-highlight-note-h000000000000000a'),
+      );
+      await tester.ensureVisible(note);
+      await tester.pumpAndSettle();
+      await tester.tap(note);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('reader-highlight-note-input')),
+        ' Keep this one. ',
+      );
+      await tester.tap(find.byKey(const Key('reader-highlight-note-save')));
+      await tester.pumpAndSettle();
+
+      final delete = find.byKey(
+        const Key('reader-highlight-delete-h000000000000000b'),
+      );
+      await tester.ensureVisible(delete);
+      await tester.pumpAndSettle();
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+
+      expect(await stored(app), [
+        {
+          'id': 'h000000000000000a',
+          'content': 'A first synthetic mark.',
+          'createdAt': '2026-12-15T09:00:00.000Z',
+          'note': 'Keep this one.',
+        },
+      ]);
+      expect(find.text('Keep this one.'), findsOneWidget);
+      expect(find.text('A second synthetic mark.'), findsNothing);
+      // The GoodLinks highlight has no controls.
+      expect(find.text('From GoodLinks'), findsOneWidget);
+      expect(find.textContaining('Note…'), findsOneWidget);
+      expect(find.text('Delete'), findsOneWidget);
+    });
+
+    testWidgets('GH73-AC22 a highlight over 2,000 characters changes nothing', (
+      tester,
+    ) async {
+      final app = await openReader(tester);
+      await app.controller.addHighlight('x' * 2001);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('A highlight has 1 to 2,000 characters.'),
+        findsOneWidget,
+      );
+      expect(await stored(app), isEmpty);
     });
   });
 }

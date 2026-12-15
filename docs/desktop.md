@@ -163,6 +163,7 @@ reader, and the link stays selected. The spec is
 | Reader | Return, Command-G | The next match |
 | Reader | Shift-Return, Command-Shift-G | The previous match |
 | Reader | Command-= and Command-- | A larger or smaller text |
+| Reader | Command-Shift-H | Highlight the selected article text |
 
 The list keys act after a click on a link. A key in the search field of
 the list types in the field. The search of the reader reads the title,
@@ -188,6 +189,20 @@ changes still sync. The tags sync as before.
 
 When two devices change the note of one link before they sync, the later
 sync wins.
+
+### Highlights
+
+The article text in the reader is selectable. Select text with the
+mouse, then press Command-Shift-H or the highlighter button in the bar.
+The app adds a highlight with the selected text, 1 to 2,000 characters.
+Each highlight that you made has "Note…" and "Delete". A GoodLinks
+highlight says "From GoodLinks", and the app does not change it. The
+highlights come oldest first.
+
+Your highlights go into the `atode` namespace with the note, and they
+sync in the same way. The app has no source of article text yet (a later
+step of #41), so you can make a highlight only when a source gives the
+text.
 
 ## Restore from a backup (macOS)
 

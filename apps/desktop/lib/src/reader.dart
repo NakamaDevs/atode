@@ -39,13 +39,26 @@ List<TextMatch> findMatches(List<String> segments, String query) {
 
 /// One GoodLinks highlight, with its note.
 final class ReaderHighlight {
-  const ReaderHighlight(this.content, {this.note, this.createdAt});
+  const ReaderHighlight(
+    this.content, {
+    this.note,
+    this.createdAt,
+    this.id,
+    this.fromGoodLinks = true,
+  });
 
   final String content;
   final String? note;
 
-  /// The GoodLinks time, in seconds or as ISO text, for the order.
+  /// The time in seconds since the epoch, for the order.
   final num? createdAt;
+
+  /// The id of a highlight that the person made, or null for a GoodLinks
+  /// highlight, which the app never changes.
+  final String? id;
+
+  /// Whether the highlight comes from the GoodLinks import.
+  final bool fromGoodLinks;
 }
 
 /// The kind of one block of the article text.
@@ -146,6 +159,78 @@ Map<String, Object?> withNote(Map<String, Object?> value, String text) {
   };
 }
 
+/// The most characters of a highlight, after trim (GH-73 step 4).
+const maxHighlightLength = 2000;
+
+/// A highlight that is empty or has more than [maxHighlightLength]
+/// characters.
+final class HighlightNotValid implements Exception {
+  const HighlightNotValid();
+}
+
+/// A new highlight id: `h` and 16 random hexadecimal digits.
+String newHighlightId(Random random) {
+  final digits = StringBuffer('h');
+  for (var i = 0; i < 16; i++) {
+    digits.write(random.nextInt(16).toRadixString(16));
+  }
+  return digits.toString();
+}
+
+List<Map<String, Object?>> _highlightsOf(Map<String, Object?> value) => [
+  for (final item
+      in value['highlights'] is List
+          ? value['highlights']! as List
+          : const <Object?>[])
+    if (item is Map) {for (final e in item.entries) '${e.key}': e.value},
+];
+
+Map<String, Object?> _withHighlights(
+  Map<String, Object?> value,
+  List<Map<String, Object?>> highlights,
+) => {
+  for (final entry in value.entries)
+    if (entry.key != 'highlights') entry.key: entry.value,
+  if (highlights.isNotEmpty) 'highlights': highlights,
+};
+
+/// [value] with a new highlight of [text], trimmed, at the end
+/// (GH73-AC22). Throws [HighlightNotValid] for an empty text or more than
+/// [maxHighlightLength] characters.
+Map<String, Object?> withHighlight(
+  Map<String, Object?> value,
+  String text, {
+  required String id,
+  required DateTime at,
+}) {
+  final content = text.trim();
+  if (content.isEmpty || content.length > maxHighlightLength) {
+    throw const HighlightNotValid();
+  }
+  return _withHighlights(value, [
+    ..._highlightsOf(value),
+    {'id': id, 'content': content, 'createdAt': at.toUtc().toIso8601String()},
+  ]);
+}
+
+/// [value] with the note [text] on the highlight [id], with the rules of
+/// [withNote] (GH73-AC23).
+Map<String, Object?> withHighlightNote(
+  Map<String, Object?> value,
+  String id,
+  String text,
+) => _withHighlights(value, [
+  for (final highlight in _highlightsOf(value))
+    highlight['id'] == id ? withNote(highlight, text) : highlight,
+]);
+
+/// [value] with no highlight [id] (GH73-AC23).
+Map<String, Object?> withoutHighlight(Map<String, Object?> value, String id) =>
+    _withHighlights(value, [
+      for (final highlight in _highlightsOf(value))
+        if (highlight['id'] != id) highlight,
+    ]);
+
 final class ReaderContent {
   ReaderContent._({
     required this.link,
@@ -178,7 +263,7 @@ final class ReaderContent {
       summary: _text(fields['summary']),
       author: _text(fields['author']),
       wordCount: words == null || words == 0 ? null : words,
-      highlights: _highlights(rawHighlights),
+      highlights: _highlights(rawHighlights, atodeValueOf(link)['highlights']),
       blocks: blocks,
       hasArticle: article != null && blocks.isNotEmpty,
       note: _text(atodeValueOf(link)['note']),
@@ -218,10 +303,12 @@ final class ReaderContent {
   static String? _text(Object? value) =>
       value is String && value.trim().isNotEmpty ? value.trim() : null;
 
-  static List<ReaderHighlight> _highlights(Object? raw) {
-    if (raw is! List) return const [];
+  /// The GoodLinks highlights of [goodLinks] and the highlights of the
+  /// person in [atode], oldest first. On equal or missing times, the
+  /// GoodLinks ones come first, each list in its order.
+  static List<ReaderHighlight> _highlights(Object? goodLinks, Object? atode) {
     final found = <ReaderHighlight>[];
-    for (final item in raw) {
+    for (final item in goodLinks is List ? goodLinks : const <Object?>[]) {
       if (item is! Map) continue;
       final content = _text(item['content']);
       if (content == null) continue;
@@ -230,6 +317,21 @@ final class ReaderContent {
           content,
           note: _text(item['note']),
           createdAt: _time(item['createdAt']),
+        ),
+      );
+    }
+    for (final item in atode is List ? atode : const <Object?>[]) {
+      if (item is! Map) continue;
+      final content = _text(item['content']);
+      final id = item['id'];
+      if (content == null || id is! String || id.isEmpty) continue;
+      found.add(
+        ReaderHighlight(
+          content,
+          note: _text(item['note']),
+          createdAt: _time(item['createdAt']),
+          id: id,
+          fromGoodLinks: false,
         ),
       );
     }
@@ -243,13 +345,16 @@ final class ReaderContent {
     return List.unmodifiable([for (final i in order) found[i]]);
   }
 
-  static num? _time(Object? value) => switch (value) {
-    final num seconds => seconds,
-    final String text =>
-      DateTime.tryParse(text)?.millisecondsSinceEpoch.toDouble() ??
-          num.tryParse(text),
-    _ => null,
-  };
+  /// A time in seconds since the epoch: a number as GoodLinks gives it,
+  /// or ISO 8601 text as the app writes it.
+  static num? _time(Object? value) {
+    if (value is num) return value;
+    if (value is! String) return null;
+    final time = DateTime.tryParse(value);
+    return time == null
+        ? num.tryParse(value)
+        : time.millisecondsSinceEpoch / 1000;
+  }
 }
 
 /// Gives the Markdown article text of a link, or null (GH-73). The real

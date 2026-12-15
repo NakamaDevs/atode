@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:io' show Directory;
 
 import 'package:atode_backup/atode_backup_io.dart';
@@ -58,7 +59,9 @@ final class DesktopController extends ChangeNotifier {
     backup,
     Future<String?> Function()? pickFolder,
     this.articles = const NoArticleSource(),
-  }) : serverUrl = defaultServerUrl,
+    Random? random,
+  }) : _random = random ?? Random.secure(),
+       serverUrl = defaultServerUrl,
        _pickFolder = pickFolder ?? (() async => null) {
     _scheduler = (scheduler ?? (sync) => SyncScheduler(sync: sync))(syncNow);
     this.backup = backup?.call(_syncBeforeBackup, _reportBackup)
@@ -125,6 +128,9 @@ final class DesktopController extends ChangeNotifier {
   /// The article text of a link (GH-73).
   final ArticleSource articles;
 
+  /// Makes the ids of new highlights.
+  final Random _random;
+
   /// The reading settings (GH73-AC7).
   ReaderSettings readerSettings = const ReaderSettings();
 
@@ -167,6 +173,50 @@ final class DesktopController extends ChangeNotifier {
     },
     refused: 'A note has at most 4,000 characters.',
     tooLarge: 'The note is too long for this link.',
+  );
+
+  /// Adds a highlight of [text], the selected article text, to the open
+  /// link (GH73-AC22).
+  Future<void> addHighlight(String text) => _writeReader(
+    (link) {
+      final Map<String, Object?> value;
+      try {
+        value = withHighlight(
+          atodeValueOf(link),
+          text,
+          id: newHighlightId(_random),
+          at: DateTime.now().toUtc(),
+        );
+      } on HighlightNotValid {
+        return null;
+      }
+      return service.putAtodeAttributes(link.normalizedUrl, value);
+    },
+    refused: 'A highlight has 1 to 2,000 characters.',
+    tooLarge: 'The highlight is too long for this link.',
+  );
+
+  /// Saves [text] as the note of the highlight [id] (GH73-AC23).
+  Future<void> saveHighlightNote(String id, String text) => _writeReader(
+    (link) {
+      final Map<String, Object?> value;
+      try {
+        value = withHighlightNote(atodeValueOf(link), id, text);
+      } on NoteTooLong {
+        return null;
+      }
+      return service.putAtodeAttributes(link.normalizedUrl, value);
+    },
+    refused: 'A note has at most 4,000 characters.',
+    tooLarge: 'The note is too long for this link.',
+  );
+
+  /// Deletes the highlight [id] of the open link (GH73-AC23).
+  Future<void> deleteHighlight(String id) => _writeReader(
+    (link) => service.putAtodeAttributes(
+      link.normalizedUrl,
+      withoutHighlight(atodeValueOf(link), id),
+    ),
   );
 
   /// Adds [tag] to the open link (GH73-AC21).

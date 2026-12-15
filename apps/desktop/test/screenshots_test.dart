@@ -295,6 +295,29 @@ later, when the network is there.
   );
 
   screen(
+    'desktop-reader-highlights',
+    arrange: longRead,
+    act: (tester, app) async {
+      await openLongRead(tester, app);
+      await tester.pumpAndSettle();
+      await app.controller.addHighlight(
+        'The sync sends it later, when the network is there.',
+      );
+      final made = app.controller.reader!.highlights.firstWhere(
+        (highlight) => !highlight.fromGoodLinks,
+      );
+      await app.controller.saveHighlightNote(
+        made.id!,
+        'This is the part to explain in the review.',
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(Key('reader-highlight-${made.id}')),
+      );
+    },
+  );
+
+  screen(
     'desktop-settings',
     arrange: signedInWithLinks,
     act: (tester, app) async {
