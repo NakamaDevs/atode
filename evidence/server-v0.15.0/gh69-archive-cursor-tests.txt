@@ -1,0 +1,33 @@
+(setUpAll)
+(tearDownAll)
+All tests passed!
+GH69-AC3 to AC5: the archive of the web session a request with no session or with 101 keys is refused
+GH69-AC3 to AC5: the archive of the web session archivedLinks gives the archived links, newest first
+GH69-AC3 to AC5: the archive of the web session deleteArchivedLinks makes tombstones of archived links only
+GH69-AC3 to AC5: the archive of the web session GH69-AC18: archivedPage a bad cursor or limit, or no session, is refused
+GH69-AC3 to AC5: the archive of the web session GH69-AC18: archivedPage a delete between two pages skips no row
+GH69-AC3 to AC5: the archive of the web session GH69-AC18: archivedPage gives each archived link once, newest archive first
+loading test/integration/account_endpoint_test.dart
+M10-AC6: recentLinks a limit outside 1 to 500 is refused
+M10-AC6: recentLinks no session or a wrong Origin gets 401
+M10-AC6: recentLinks the newest links of the account, archived ones included
+M10-AC7: POST /auth/sign-out a wrong or missing Origin gets 403 and keeps the session
+M10-AC7: POST /auth/sign-out ends the session and clears the cookie
+M10-AC7: POST /auth/sign-out GET is refused
+M10-AC7: POST /auth/sign-out with no session it still clears the cookie
+M8-AC13: the account endpoint needs a valid session a bearer token is not a session
+M8-AC13: the account endpoint needs a valid session a valid session gets the GitHub login
+M8-AC13: the account endpoint needs a valid session a wrong or missing Origin
+M8-AC13: the account endpoint needs a valid session GH54-AC15: the cleanup removes ended sessions, not a sign-in
+M8-AC13: the account endpoint needs a valid session no cookie, an unknown cookie, or an expired session
+M8-AC14: createClient shows the token once; listClients never does
+M8-AC15: a client of another account is not found
+M8-AC15: rotate and revoke
+M8-AC16: signOut ends the session
+passkeys of the account (GH-53) GH53-AC15 a GitHub account has hasGitHub and no passkey
+passkeys of the account (GH-53) GH53-AC15 a passkey of another account is not found
+passkeys of the account (GH-53) GH53-AC15 me names a passkey account, and the list holds no key
+passkeys of the account (GH-53) GH53-AC15 rename and delete, but not the last passkey
+passkeys of the account (GH-53) GH53-AC15 the passkey calls need a session and the Origin
+passkeys of the account (GH-53) GH53-AC17 a new recovery code ends the old one
+00:05 +28: All tests passed!

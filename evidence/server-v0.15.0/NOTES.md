@@ -40,3 +40,23 @@ To go back to `0.14.0-1a04b67bfea1`: stop the server, restore
 `before-0.14.0-437bfaef4c3b.dump`, then run
 `mise run rollback -- 0.14.0-1a04b67bfea1`. The older server does not
 start on a database with a migration that it does not know.
+
+### The archive view in pages (#69 review fix)
+
+`account.archivedPage(cursor, limit)` gives the archived links of the web
+session one page at a time, newest archive first, with a keyset cursor on
+`("archivedAt", id)`. The migration
+`20261215074340835-link-archived-at-index` adds
+`link_account_archived_at_idx`. `account.archivedLinks` stays for older
+web builds. The web app 0.6.0 uses the new call. Commit `dad5b97c`,
+deployed with `437bfaef` above.
+
+| Check | Result | File |
+|---|---|---|
+| `test/integration/account_endpoint_test.dart` on `437bfaef`, a private local database: GH69-AC18 (each archived link once, newest archive first; a delete between two pages skips no row; a bad cursor or limit, or no session, is refused) | 28 passed | `gh69-archive-cursor-tests.txt` |
+| Production after the deploy: the migration and the index exist | passed | `gh77-ondemand-after.txt` |
+| The web E2E with "Show more" (500, 1,000, then 1,001 archived links) | 3 passed | `evidence/web-v0.6.0/` |
+
+Not checked on production: `archivedPage` itself. The deployed E2E cannot
+sign in to the web app through GitHub, and the production account has few
+archived links.
