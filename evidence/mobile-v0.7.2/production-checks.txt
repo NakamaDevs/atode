@@ -1,0 +1,18 @@
+Production checks of the iOS hand-off (GH22-AC8 to AC10), 2026-12-15T11:31:25Z
+1. Running release:
+/home/exedev/atode/releases/0.14.0-437bfaef4c3b
+2. Apple file:
+HTTP/2 200 
+content-type: application/json; charset=utf-8
+{"webcredentials":{"apps":["SZP43QR59Q.com.nakamadevs.atode"]},"applinks":{"details":[{"appIDs":["SZP43QR59Q.com.nakamadevs.atode"],"components":[{"/":"/app/oauth/ios"}]}]}}
+
+3. Redirect page:
+HTTP/2 200 
+cache-control: no-store
+content-type: text/html; charset=utf-8
+referrer-policy: no-referrer
+Go back to the Atode app
+occurrences of the code or state on the page: 0
+4. Authorize:
+https://atode.nakamadevs.com/app/oauth/ios -> 200  <h1>Connect to Atode
+https://evil.example/app/oauth/ios -> 400  <h1>This sign-in link is not valid.

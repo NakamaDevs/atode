@@ -1,0 +1,27 @@
+App tests (test/github_sign_in_test.dart), before the code: they did not compile.
+test/github_sign_in_test.dart:109:31: Error: The method 'signInWithGitHub' isn't defined for the type 'MobileController'.
+test/github_sign_in_test.dart:149:28: Error: The method 'signInWithGitHub' isn't defined for the type 'MobileController'.
+test/github_sign_in_test.dart:159:28: Error: The method 'signInWithGitHub' isn't defined for the type 'MobileController'.
+test/github_sign_in_test.dart:170:28: Error: The method 'signInWithGitHub' isn't defined for the type 'MobileController'.
+test/github_sign_in_test.dart:180:28: Error: The method 'signInWithGitHub' isn't defined for the type 'MobileController'.
+test/github_sign_in_test.dart:188:28: Error: The method 'signInWithGitHub' isn't defined for the type 'MobileController'.
+test/github_sign_in_test.dart:196:28: Error: The method 'signInWithGitHub' isn't defined for the type 'MobileController'.
+test/github_sign_in_test.dart:20:36: Error: Type 'HandoffBrowser' not found.
+test/github_sign_in_test.dart:204:28: Error: The method 'signInWithGitHub' isn't defined for the type 'MobileController'.
+test/github_sign_in_test.dart:211:28: Error: The method 'signInWithGitHub' isn't defined for the type 'MobileController'.
+test/github_sign_in_test.dart:222:31: Error: The method 'signInWithGitHub' isn't defined for the type 'MobileController'.
+test/github_sign_in_test.dart:5:8: Error: Error when reading 'lib/src/github_sign_in.dart': No such file or directory
+test/github_sign_in_test.dart:94:9: Error: No named parameter with the name 'browser'.
+
+Server unit tests, before the code:
+test/passkey_config_test.dart:286:41: Error: Member not found: 'app'.
+test/passkey_config_test.dart:340:10: Error: No named parameter with the name 'appHost'.
+test/passkey_config_test.dart:293:61: Error: No named parameter with the name 'appHost'.
+test/passkey_config_test.dart:313:37: Error: No named parameter with the name 'appHost'.
+test/passkey_config_test.dart:327:61: Error: No named parameter with the name 'appHost'.
+
+Server integration tests, before the code:
+00:01 +1 -1: files GH22-AC10 the Apple file keeps webcredentials and has the iOS redirect path only [E]
+00:01 +1 -2: files GH22-AC9 the iOS redirect page says to go back to the app and shows no code or state [E]
+00:01 +1 -3: files GH22-AC8 the authorize page takes the iOS redirect on the public host and refuses another [E]
+00:01 +1 -3: Some tests failed.

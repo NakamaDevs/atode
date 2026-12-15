@@ -1,0 +1,17 @@
+00:00 +0: loading apps/mobile/test/github_sign_in_test.dart
+00:00 +0: GH22-AC14 the app opens the hand-off with its client and https redirect, trades the code, and keeps the session secret
+00:00 +1: GH22-AC14 an answer that is not for this request stores nothing a wrong state
+00:00 +2: GH22-AC14 an answer that is not for this request stores nothing a wrong iss
+00:00 +3: GH22-AC14 an answer that is not for this request stores nothing another redirect address
+00:00 +4: GH22-AC14 an answer that is not for this request stores nothing an error from the server
+00:00 +5: GH22-AC14 an answer that is not for this request stores nothing a cancel
+00:00 +6: GH22-AC14 an answer that is not for this request stores nothing a browser that fails
+00:00 +7: GH22-AC14 an answer that is not for this request stores nothing a refused code
+00:00 +8: GH22-AC14 an answer that is not for this request stores nothing a URL that is not https
+00:00 +9: GH22-AC15 sign-out after a GitHub sign-in revokes the session, and no secret is in a message or the file-backed store
+00:00 +10: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:01 +11: GH22-AC11 the sync screen signs in with GitHub on the production server
+00:01 +12: GH22-AC11 the sync screen has no GitHub button below iOS 17.4
+00:01 +13: GH22-AC11 the sync screen has no GitHub button on Android yet
+00:01 +14: All tests passed!
+EXIT=0
