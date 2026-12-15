@@ -25,14 +25,14 @@ gives the version in its pubspec and its state: `released`, `with changes
 after the release`, or `not released yet` (#90).
 
 <!-- made-from:start -->
-Made on 2026-12-15 from commit `2b6c01ee`:
+Made on 2026-12-15 from commit `43e376e9`:
 
 - Chrome extension 0.13.0, released
 - Web app 0.6.0, released
 - Admin app 0.2.0, released
 - Server 0.15.0, with changes after the release
 - Desktop app 0.11.0, released
-- Mobile app 0.7.3, released
+- Mobile app 0.7.4, not released yet
 - Chrome/159.0.8154.59
 - Flutter 3.50.2
 <!-- made-from:end -->

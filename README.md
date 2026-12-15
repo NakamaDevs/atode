@@ -20,7 +20,7 @@ without Atode. See [data ownership](docs/data-ownership.md) and
 
 <!-- generated:screenshots:start -->
 These images show the Chrome extension 0.13.0, the web app 0.6.0, the
-admin app 0.2.0, the desktop app 0.11.0, and the mobile app 0.7.3,
+admin app 0.2.0, the desktop app 0.11.0, and the mobile app 0.7.4 (not released yet),
 with the server 0.15.0 (with changes after the release). A script makes them from synthetic data: the
 accounts, the links, and the tokens are not real. Headless Chrome makes
 the browser images. Widget tests draw the desktop and mobile images from
@@ -54,11 +54,11 @@ The desktop app in the dark color scheme, with saved links. Desktop app 0.11.0.
 
 ![The mobile app for iOS and Android, with saved links](docs/screenshots/mobile-links-light.png)
 
-The mobile app for iOS and Android, with saved links. Mobile app 0.7.3.
+The mobile app for iOS and Android, with saved links. Mobile app 0.7.4 (not released yet).
 
 ![The sync screen of the mobile app, in the dark color scheme](docs/screenshots/mobile-sync-connected-dark.png)
 
-The sync screen of the mobile app, in the dark color scheme. Mobile app 0.7.3.
+The sync screen of the mobile app, in the dark color scheme. Mobile app 0.7.4 (not released yet).
 <!-- generated:screenshots:end -->
 
 ## Architecture
