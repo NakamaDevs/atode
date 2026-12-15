@@ -104,6 +104,16 @@ def ignored_sigint() -> Iterator[None]:
         signal.signal(signal.SIGINT, previous)
 
 
+def default_sigint() -> None:
+    """Give the child the default SIGINT action (GH91-AC6).
+
+    A real deploy runs from a terminal. A test that starts as a job with &
+    inherits an ignored SIGINT, which the INT trap of the script cannot
+    catch, so the child resets it before the script starts.
+    """
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
 class Sandbox:
     def __init__(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
@@ -148,6 +158,7 @@ class Sandbox:
         return subprocess.run(
             ["sh", f"scripts/{script}", *args], cwd=self.repo, env=env,
             stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=60,
+            preexec_fn=default_sigint,
         )
 
     def calls(self) -> list[str]:
