@@ -6,4 +6,4 @@ appId: com.nakamadevs.atode
 - extendedWaitUntil:
     visible: "Sync is off."
     timeout: 10000
-- assertNotVisible: "A token is saved."
+- assertNotVisible: 'Connected to .* with a saved token\.'

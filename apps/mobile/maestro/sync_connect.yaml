@@ -4,14 +4,23 @@
 appId: com.nakamadevs.atode
 ---
 - tapOn: "Sync settings"
+# A tap in the middle of the field puts the cursor inside a long URL, such
+# as the default https://atode.nakamadevs.com/, and eraseText deletes only
+# the text before the cursor. The second tap lands after the short rest.
+- tapOn: "Server URL"
+- eraseText: 120
 - tapOn: "Server URL"
 - eraseText: 120
 - inputText: ${SERVER_URL}
 - tapOn: "Token"
 - eraseText: 120
 - inputText: ${MAESTRO_ATODE_TOKEN}
+# The keyboard covers the result line under Save (GH22-AC19 made the screen
+# longer), so close it first with the Done key. hideKeyboard fails on iOS
+# with this input, and a tap outside the field keeps the focus.
+- pressKey: Enter
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: ${EXPECT}
     timeout: 30000
-- assertVisible: "A token is saved."
+- assertVisible: 'Connected to .* with a saved token\.'

@@ -8,7 +8,7 @@ random token (e2e/bin/mobile_sync_server.dart). Then it checks:
 
 1. GH20-AC3: a wrong token shows "The server refused the token.".
 2. GH20-AC1, GH20-AC3: the run token shows "Connected.", and the screen
-   shows "A token is saved." and no token.
+   shows "Connected to <host> with a saved token." and no token.
 3. GH20-AC4, GH20-AC7: a link shared to the app reaches the server.
 4. GH20-AC4, GH20-AC7: a link that another client saves shows in the app
    after a pull to refresh, with "Synced at".
@@ -346,7 +346,7 @@ def main() -> int:
 
         log("GH20-AC1 GH20-AC3: the run token")
         maestro("sync_connect.yaml", token=server.token, SERVER_URL=server.url, EXPECT="Connected\\.")
-        check(True, 'the app shows "Connected." and "A token is saved."')
+        check(True, 'the app shows "Connected." and "Connected to <host> with a saved token."')
         hierarchy = run("mise", "exec", "--", "maestro", "--device", device.maestro_id, "hierarchy",
                         cwd=APP, env=mise_env(), timeout=120)
         check(server.token not in hierarchy, "no text on the screen holds the token")
