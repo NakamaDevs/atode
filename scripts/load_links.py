@@ -571,6 +571,10 @@ SELECT 'index ' || indexrelname || ' ' || pg_size_pretty(pg_relation_size(indexr
 SELECT 'total ' || pg_size_pretty(pg_total_relation_size('link'));
 SELECT 'total bytes ' || pg_total_relation_size('link');
 SELECT 'mean customAttributes bytes ' || round(avg(octet_length("customAttributes"::text))) FROM link;
+SELECT 'article rows ' || count(*) || ', mean bytes ' || round(avg(bytes)) FROM article;
+SELECT 'article table with TOAST ' || pg_size_pretty(pg_table_size('article'));
+SELECT 'article index ' || indexrelname || ' ' || pg_size_pretty(pg_relation_size(indexrelid))
+  FROM pg_stat_user_indexes WHERE relname = 'article' ORDER BY indexrelname;
 """)
         say(sizes, out)
         results["totalBytes"] = int(re.search(r"total bytes (\d+)", sizes).group(1))
