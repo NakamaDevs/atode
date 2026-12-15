@@ -23,6 +23,9 @@ lines under the new version. See `docs/releasing.md`.
   iOS gives the same code for a cancel and for "no passkey", so the
   message says both: if iOS showed no passkey, the phone has none for
   that host. Make one in the Atode web app, or use a token.
+- A sync applies the links from the server in batches of 500, with one
+  write of the local file for each batch (#76). Before, it wrote the file
+  once for each link, so a first sync of a large library was slow.
 
 ## [0.6.0] - 2026-12-15
 

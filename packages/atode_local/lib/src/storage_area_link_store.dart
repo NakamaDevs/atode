@@ -1,6 +1,7 @@
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
+import 'batch_link_store.dart';
 import 'storage_area.dart';
 
 /// A [LinkStore] that keeps every link under one key of a [StorageArea].
@@ -10,7 +11,7 @@ import 'storage_area.dart';
 /// An entry that `Link.fromJson` rejects is left out of reads and kept as it
 /// is on writes. A stored value that is not a JSON object makes every call
 /// throw [FormatException] without a write.
-final class StorageAreaLinkStore implements LinkStore {
+final class StorageAreaLinkStore implements BatchLinkStore {
   StorageAreaLinkStore(this.area);
 
   /// The key that holds the map from normalized url to `Link.toJson`.
@@ -97,6 +98,33 @@ final class StorageAreaLinkStore implements LinkStore {
     snapshot.raw.remove(normalizedUrl);
     await _write(snapshot);
     return true;
+  });
+
+  /// One read for all [normalizedUrls] (GH76-AC4).
+  @override
+  Future<Map<String, Link>> findAll(Iterable<String> normalizedUrls) =>
+      _serial(() async {
+        final snapshot = await _read();
+        return {for (final key in normalizedUrls) key: ?snapshot.link(key)};
+      });
+
+  /// One read and at most one write (GH76-AC4).
+  @override
+  Future<void> writeAll({
+    Iterable<Link> put = const [],
+    Iterable<String> remove = const [],
+  }) => _serial(() async {
+    final puts = put.toList();
+    final removes = remove.toList();
+    if (puts.isEmpty && removes.isEmpty) return;
+    final snapshot = await _read();
+    for (final key in removes) {
+      snapshot.raw.remove(key);
+    }
+    for (final link in puts) {
+      snapshot.raw[link.normalizedUrl] = link.toJson();
+    }
+    await _write(snapshot);
   });
 
   /// Removes the links stored for [normalizedUrls] with one read and at

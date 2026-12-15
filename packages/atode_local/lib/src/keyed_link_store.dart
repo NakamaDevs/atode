@@ -1,0 +1,176 @@
+import 'package:atode_core/atode_core.dart';
+import 'package:atode_sync/atode_sync.dart';
+
+import 'batch_link_store.dart';
+import 'storage_area.dart';
+import 'storage_area_link_store.dart';
+
+/// A [LinkStore] that keeps each link under its own key of a
+/// [KeyedStorageArea] (GH-76).
+///
+/// The key is [keyPrefix] and the normalized url, and the value is
+/// `Link.toJson`. A change of one link writes only that key, so the store
+/// stays fast with 150,000 links. The first call moves the links of the
+/// old single value, [StorageAreaLinkStore.storageKey], to their own keys;
+/// every other call waits for it. Calls run one after another, so
+/// overlapping saves cannot lose a write. An entry that `Link.fromJson`
+/// rejects is left out of reads and kept as it is.
+final class KeyedLinkStore implements BatchLinkStore {
+  KeyedLinkStore(this.area);
+
+  /// The start of the key of each link.
+  static const keyPrefix = 'atode.link/';
+
+  /// The most keys of one write while the old value moves.
+  static const moveBatch = 500;
+
+  final KeyedStorageArea area;
+  Future<void> _tail = Future.value();
+  bool _moved = false;
+
+  static String _key(String normalizedUrl) => '$keyPrefix$normalizedUrl';
+
+  /// Runs [operation] after every call that started before it, and after
+  /// the move of the old value.
+  Future<T> _serial<T>(Future<T> Function() operation) {
+    final result = _tail.then((_) async {
+      if (!_moved) {
+        await _moveOldValue();
+        _moved = true;
+      }
+      return operation();
+    });
+    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  /// Moves the entries of the old single value to their own keys, in
+  /// writes of [moveBatch], then removes the old value (GH76-AC3). If it
+  /// stops before the end, the next start moves them again.
+  Future<void> _moveOldValue() async {
+    final old = await area.get(StorageAreaLinkStore.storageKey);
+    if (old == null) return;
+    if (old is! Map) {
+      throw FormatException(
+        'The stored value of "${StorageAreaLinkStore.storageKey}" is not a '
+        'JSON object.',
+      );
+    }
+    final entries = old.entries.toList();
+    for (var start = 0; start < entries.length; start += moveBatch) {
+      final end = start + moveBatch < entries.length
+          ? start + moveBatch
+          : entries.length;
+      await area.setMany({
+        for (final entry in entries.sublist(start, end))
+          _key('${entry.key}'): entry.value,
+      });
+    }
+    await area.remove(StorageAreaLinkStore.storageKey);
+  }
+
+  /// The link of a stored [value], or null when it is missing or
+  /// unreadable.
+  static Link? _decode(Object? value) {
+    if (value is! Map) return null;
+    try {
+      return Link.fromJson({
+        for (final entry in value.entries) '${entry.key}': entry.value,
+      });
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  Future<SaveResult> save(Link link) => _serial(() async {
+    final key = _key(link.normalizedUrl);
+    final value = await area.get(key);
+    final existing = _decode(value);
+    if (existing != null) return SaveResult(link: existing, created: false);
+    if (value != null) {
+      // Keep an unreadable entry (M3-AC3). The caller reports the save as
+      // failed.
+      throw FormatException(
+        'The stored entry for ${link.normalizedUrl} is unreadable.',
+      );
+    }
+    await area.set(key, link.toJson());
+    return SaveResult(link: link, created: true);
+  });
+
+  @override
+  Future<List<Link>> list({bool includeArchived = false, int? limit}) {
+    if (limit != null && limit < 0) {
+      return Future.error(
+        ArgumentError.value(limit, 'limit', 'must not be negative'),
+      );
+    }
+    return _serial(() async {
+      final links = [
+        for (final value in (await area.getPrefixed(keyPrefix)).values)
+          if (_decode(value) case final link?)
+            if (includeArchived || !link.isArchived) link,
+      ]..sort(compareForList);
+      return List.unmodifiable(
+        limit == null || limit >= links.length ? links : links.take(limit),
+      );
+    });
+  }
+
+  @override
+  Future<Link?> find(String normalizedUrl) =>
+      _serial(() async => _decode(await area.get(_key(normalizedUrl))));
+
+  @override
+  Future<void> update(Link link) => _serial(() async {
+    final key = _key(link.normalizedUrl);
+    if (_decode(await area.get(key)) == null) {
+      throw LinkNotFoundException(link.normalizedUrl);
+    }
+    await area.set(key, link.toJson());
+  });
+
+  @override
+  Future<bool> delete(String normalizedUrl) => _serial(() async {
+    final key = _key(normalizedUrl);
+    if (_decode(await area.get(key)) == null) return false;
+    await area.remove(key);
+    return true;
+  });
+
+  /// Removes the links stored for [normalizedUrls] with one read and at
+  /// most one write (GH69-AC1). Returns the keys that had a link.
+  Future<Set<String>> deleteAll(Iterable<String> normalizedUrls) =>
+      _serial(() async {
+        final found = await _findAll(normalizedUrls);
+        if (found.isNotEmpty) {
+          await area.removeMany([for (final key in found.keys) _key(key)]);
+        }
+        return found.keys.toSet();
+      });
+
+  @override
+  Future<Map<String, Link>> findAll(Iterable<String> normalizedUrls) =>
+      _serial(() => _findAll(normalizedUrls));
+
+  Future<Map<String, Link>> _findAll(Iterable<String> normalizedUrls) async {
+    final keys = normalizedUrls.toList();
+    if (keys.isEmpty) return {};
+    final values = await area.getMany([for (final key in keys) _key(key)]);
+    return {for (final key in keys) key: ?_decode(values[_key(key)])};
+  }
+
+  @override
+  Future<void> writeAll({
+    Iterable<Link> put = const [],
+    Iterable<String> remove = const [],
+  }) => _serial(() async {
+    final puts = {
+      for (final link in put) _key(link.normalizedUrl): link.toJson(),
+    };
+    final removes = [for (final key in remove) _key(key)];
+    if (puts.isNotEmpty) await area.setMany(puts);
+    if (removes.isNotEmpty) await area.removeMany(removes);
+  });
+}

@@ -11,8 +11,8 @@ import 'package:atode_client/atode_client.dart'
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
+import 'batch_link_store.dart';
 import 'serial_lock.dart';
-import 'storage_area_link_store.dart';
 import 'storage_area.dart';
 import 'sync_settings.dart';
 
@@ -512,8 +512,8 @@ final class LinkSyncer {
         );
       });
       final local = store;
-      if (local is StorageAreaLinkStore) {
-        await local.deleteAll(keys);
+      if (local is BatchLinkStore) {
+        await local.writeAll(remove: keys);
       } else {
         for (final key in keys) {
           await local.delete(key);
@@ -662,9 +662,9 @@ final class LinkSyncer {
       // room (GH40-AC17).
       final deletes = <LinkState>[];
       final live = <LinkState>[];
+      final locals = await _findAll(keys);
       for (final key in keys) {
-        final local = await store.find(key);
-        final mine = _localState(snapshot.changes[key], local);
+        final mine = _localState(snapshot.changes[key], locals[key]);
         if (mine != null) (mine.isDeleted ? deletes : live).add(mine);
       }
       final outgoing = [...deletes, ...live];
@@ -697,14 +697,10 @@ final class LinkSyncer {
           ],
         );
       });
-      for (final result in merged) {
-        if (await _apply(result)) created.add(result.key);
-      }
+      created.addAll(await _applyAll(merged));
       if (!ours(await state.read())) return;
       final pulled = await _pull(opened.backend, snapshot.cursor);
-      for (final result in pulled.states) {
-        if (await _apply(result)) created.add(result.key);
-      }
+      created.addAll(await _applyAll(pulled.states));
       await _mutate(
         (s) async => ours(s)
             ? s.copyWith(
@@ -807,6 +803,101 @@ final class LinkSyncer {
     } else {
       _retryTimer = _timer(wait, requestSync);
     }
+  }
+
+  /// The most states of one batch of [_applyAll] (GH-76).
+  static const applyBatch = 500;
+
+  /// The local links of [keys]: in batches of [applyBatch] with a
+  /// [BatchLinkStore] (GH-76), else one find for each key.
+  Future<Map<String, Link>> _findAll(Iterable<String> keys) async {
+    final all = keys.toList();
+    final local = store;
+    if (local is! BatchLinkStore) {
+      return {for (final key in all) key: ?await local.find(key)};
+    }
+    final found = <String, Link>{};
+    for (var start = 0; start < all.length; start += applyBatch) {
+      found.addAll(
+        await local.findAll(
+          all.sublist(start, min(start + applyBatch, all.length)),
+        ),
+      );
+    }
+    return found;
+  }
+
+  /// Applies merged or pulled [states] to the local store, and returns the
+  /// keys of the links it created. A [BatchLinkStore] gets batches of
+  /// [applyBatch] (GH76-AC5): each with one read of the sync state, one
+  /// store read, at most one store write, and at most one sync state
+  /// write. Each state is applied as [_apply] does (GH76-AC6).
+  Future<List<String>> _applyAll(List<LinkState> states) async {
+    final local = store;
+    final created = <String>[];
+    if (local is! BatchLinkStore) {
+      for (final result in states) {
+        if (await _apply(result)) created.add(result.key);
+      }
+      return created;
+    }
+    for (var start = 0; start < states.length; start += applyBatch) {
+      final batch = states.sublist(
+        start,
+        min(start + applyBatch, states.length),
+      );
+      created.addAll(await _applyBatch(local, batch));
+    }
+    return created;
+  }
+
+  Future<List<String>> _applyBatch(
+    BatchLinkStore local,
+    List<LinkState> batch,
+  ) => _storeLock.run(() async {
+    final current = await state.read();
+    final links = await local.findAll([for (final s in batch) s.key]);
+    final put = <String, Link>{};
+    final remove = <String>{};
+    final created = <String>[];
+    final inSync = <String>{};
+    for (final incoming in batch) {
+      final key = incoming.key;
+      final result = _resultOf(incoming, current, links[key]);
+      if (current.unsynced.contains(key)) inSync.add(key);
+      if (result.isDeleted) {
+        if (links.remove(key) != null) remove.add(key);
+        put.remove(key);
+        continue;
+      }
+      if (links[key] == null) created.add(key);
+      if (links[key] != result.link) put[key] = result.link;
+      links[key] = result.link;
+      remove.remove(key);
+    }
+    if (inSync.isNotEmpty) {
+      await _mutate(
+        (s) async => s.copyWith(
+          unsynced: [
+            for (final key in s.unsynced)
+              if (!inSync.contains(key)) key,
+          ],
+        ),
+      );
+    }
+    await local.writeAll(put: put.values, remove: remove);
+    return created;
+  });
+
+  /// The state that [incoming] leaves on a key whose local link is
+  /// [local], as [_apply] decides it.
+  LinkState _resultOf(LinkState incoming, SyncState current, Link? local) {
+    final key = incoming.key;
+    final change = current.changes[key];
+    final mine = _localState(change, local);
+    if (mine == null) return incoming;
+    if (change == null && !current.pending.contains(key)) return incoming;
+    return mergeLinkStates(mine, incoming);
   }
 
   /// Applies a merged or pulled [incoming] state to the local store
