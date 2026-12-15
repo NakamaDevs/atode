@@ -138,14 +138,34 @@ def group_folder(device: str) -> Path:
     return Path(simctl("get_app_container", device, BUNDLE, GROUP).strip())
 
 
+LINK_PREFIX = "atode.link/"
+
+
 def store_links(device: str) -> dict[str, dict]:
     """The links in the app's store, by URL. The store is in the app's
-    data container, outside the App Group (GH-19 spec, decision 7)."""
+    data container, outside the App Group (GH-19 spec, decision 7).
+
+    Since the bucket store (GH-77), each link is a line of a
+    `bucket-<hex>.jsonl` file: `["atode.link/<url>", value]` stores a value
+    and `["atode.link/<url>"]` removes it, and the last line of a key wins.
+    A line that is not readable is left out, as the app does."""
     data = Path(simctl("get_app_container", device, BUNDLE, "data").strip())
-    store = data / "Library" / "Application Support" / "atode" / "atode.links.v1.json"
-    if not store.is_file():
-        return {}
-    return json.loads(store.read_text())
+    folder = data / "Library" / "Application Support" / "atode"
+    links: dict[str, dict] = {}
+    for bucket in sorted(folder.glob("bucket-*.jsonl")):
+        for line in bucket.read_text().splitlines():
+            try:
+                change = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(change, list) or not change or not str(change[0]).startswith(LINK_PREFIX):
+                continue
+            url = change[0][len(LINK_PREFIX) :]
+            if len(change) == 1:
+                links.pop(url, None)
+            else:
+                links[url] = change[1]
+    return links
 
 
 def inbox_files(inbox: Path) -> list[Path]:
