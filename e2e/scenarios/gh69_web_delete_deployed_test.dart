@@ -85,7 +85,7 @@ void main() {
           .encode([for (var i = 0; i < 32; i++) Random.secure().nextInt(256)])
           .replaceAll('=', '');
       final tokenHash = sha256.convert(utf8.encode(server.token)).toString();
-      final account = await server.sql(accountOfTokenHash(tokenHash));
+      final account = (await server.sql(accountOfTokenHash(tokenHash))).trim();
       final sessionHash = sha256.convert(utf8.encode(session)).toString();
       await server.sql(
         'INSERT INTO web_session ("sessionHash", "accountId", "createdAt") '
@@ -213,14 +213,12 @@ void main() {
       }
     });
     await page.goto(server.url, wait: Until.networkIdle);
-    final secure = server.url.startsWith('https:');
     await page.setCookies([
       CookieParam(
         name: 'atode_session',
         value: session,
-        url: server.url,
-        path: '/',
-        secure: secure,
+        // puppeteer 3.29.0 drops a given url, and uses the page URL
+        // (server.url) when none is given.
         httpOnly: true,
       ),
     ]);

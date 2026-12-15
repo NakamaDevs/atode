@@ -93,6 +93,10 @@ class E2EScriptTest(unittest.TestCase):
         script = (ROOT / "scripts" / "e2e.sh").read_text(encoding="utf-8")
         self.assertIn("ATODE_REDACT=${ATODE_E2E_TOKEN:-} sh scripts/redact.sh", script)
 
+    def test_GH69_AC16_e2e_sh_redacts_the_web_session_too(self) -> None:
+        script = (ROOT / "scripts" / "e2e.sh").read_text(encoding="utf-8")
+        self.assertIn("ATODE_REDACT=${ATODE_E2E_WEB_SESSION:-} sh scripts/redact.sh", script)
+
 
 class E2EDeployedTest(unittest.TestCase):
     def setUp(self) -> None:

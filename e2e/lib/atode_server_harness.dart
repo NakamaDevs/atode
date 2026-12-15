@@ -23,7 +23,7 @@ import 'package:path/path.dart' as p;
 
 /// A deployed Atode server that the M5 E2E runs against (M7-AC11).
 final class DeployedServer {
-  DeployedServer._(this.url, this.token, this.sshHost);
+  DeployedServer._(this.url, this.token, this.sshHost, this.webSession);
 
   /// The server URL with a trailing slash, as the options page stores it.
   final String url;
@@ -33,6 +33,10 @@ final class DeployedServer {
 
   /// The ssh host of the VM, for stopping and starting the server.
   final String sshHost;
+
+  /// The `atode_session` value of a web session of the test account, from
+  /// `ATODE_E2E_WEB_SESSION`, or null (GH69-AC16). Never print it.
+  final String? webSession;
 
   /// Reads `ATODE_E2E_SERVER_URL`, `ATODE_E2E_TOKEN`, and the optional
   /// `ATODE_E2E_SSH_HOST` (default: the URL's host). Returns null when no
@@ -55,9 +59,21 @@ final class DeployedServer {
         '(at least 32 characters, got ${token.length}).',
       );
     }
+    final session = environment['ATODE_E2E_WEB_SESSION'] ?? '';
+    if (session.isNotEmpty && session.length < 32) {
+      throw ArgumentError(
+        'ATODE_E2E_WEB_SESSION must hold a web session of at least 32 '
+        'characters (got ${session.length}).',
+      );
+    }
     final url = raw.endsWith('/') ? raw : '$raw/';
     final sshHost = environment['ATODE_E2E_SSH_HOST'] ?? uri.host;
-    return DeployedServer._(url, token, sshHost);
+    return DeployedServer._(
+      url,
+      token,
+      sshHost,
+      session.isEmpty ? null : session,
+    );
   }
 }
 

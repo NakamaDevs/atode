@@ -17,9 +17,13 @@
 #    harness refuses a token of another account, stops and starts the server
 #    service over ssh for the offline check, and deletes the links the run
 #    saved;
-# 3. fails when any evidence file holds the token (M7-AC10);
-# 4. deletes the links of the test account, the account, its client, and its
-#    token, also after a failure or a signal.
+#    The same step makes a random web session value and inserts its hash in
+#    web_session, so the web app can sign in to the test account
+#    (GH69-AC16). The value goes to the run in ATODE_E2E_WEB_SESSION;
+# 3. fails when any evidence file holds the token or the web session value
+#    (M7-AC10, GH69-AC16);
+# 4. deletes the links of the test account, the account, its client, its
+#    token, and its web session, also after a failure or a signal.
 #
 # The token lives in a mode-600 file in a temporary directory, and only its
 # hash goes to the VM. It is never printed. The output goes to
@@ -64,7 +68,8 @@ DELETE FROM account WHERE id = '$account';
 \\pset tuples_only on
 \\pset format unaligned
 SELECT (SELECT count(*) FROM account WHERE id = '$account')
-  + (SELECT count(*) FROM link WHERE "accountId" = '$account');
+  + (SELECT count(*) FROM link WHERE "accountId" = '$account')
+  + (SELECT count(*) FROM web_session WHERE "accountId" = '$account');
 SQL
   ) || return 1
   [ "$(printf '%s' "$left" | tr -d '[:space:]')" = 0 ]
@@ -77,7 +82,7 @@ cleanup() {
   trap '' HUP INT TERM
   if [ "$seeded" = yes ]; then
     if remove_account; then
-      say "INFO the test account, its client, its token, and its links are deleted"
+      say "INFO the test account, its client, its token, its web session, and its links are deleted"
     else
       say "WARN could not delete the test account; delete account $account and its links by hand"
       status=1
@@ -95,9 +100,18 @@ case $token in
   *) echo "e2e-deployed.sh: could not make a token." >&2; exit 1 ;;
 esac
 hash=$(printf '%s' "$token" | shasum -a 256 | cut -d' ' -f1)
+# The web session value has the form of the server's own values: 32 random
+# bytes in base64url, without padding (GH69-AC16).
+session=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' | cut -c1-43)
+case $session in
+  ???????????????????????????????????????????) ;;
+  *) echo "e2e-deployed.sh: could not make a web session." >&2; exit 1 ;;
+esac
+session_hash=$(printf '%s' "$session" | shasum -a 256 | cut -d' ' -f1)
 # For the leak check: grep reads the token from this file, so the token is
 # never an argument of a process.
 printf '%s\n' "$token" >"$work/token"
+printf '%s\n' "$session" >"$work/session"
 
 seeded=yes
 if psql_on_vm >/dev/null <<SQL
@@ -110,6 +124,8 @@ INSERT INTO client (id, "accountId", label, "createdAt", "seedHash")
   VALUES ('$client', '$account', 'GH-61 deployed E2E', now(), '$hash');
 INSERT INTO api_token ("tokenHash", "clientId", "createdAt")
   VALUES ('$hash', '$client', now());
+INSERT INTO web_session ("sessionHash", "accountId", "createdAt")
+  VALUES ('$session_hash', '$account', now());
 COMMIT;
 SQL
 then
@@ -121,17 +137,26 @@ else
 fi
 
 set +e
-ATODE_E2E_TOKEN=$token ATODE_E2E_SERVER_URL="$ATODE_PUBLIC_URL/" \
+ATODE_E2E_TOKEN=$token ATODE_E2E_WEB_SESSION=$session \
+  ATODE_E2E_SERVER_URL="$ATODE_PUBLIC_URL/" \
   ATODE_E2E_SSH_HOST=$host ATODE_E2E_OUTPUT=$out "$e2e"
 status=$?
 set -e
-unset token
+unset token session
 
 leaks=$(grep -rlF -f "$work/token" -- "$evidence" 2>/dev/null || true)
 if [ -z "$leaks" ]; then
   say "PASS no evidence file holds the token"
 else
   say "FAIL an evidence file holds the token: $(printf '%s\n' "$leaks" | sed 's|.*/||' | tr '\n' ' ' | sed 's/ $//')"
+  status=1
+fi
+
+leaks=$(grep -rlF -f "$work/session" -- "$evidence" 2>/dev/null || true)
+if [ -z "$leaks" ]; then
+  say "PASS no evidence file holds the web session"
+else
+  say "FAIL an evidence file holds the web session: $(printf '%s\n' "$leaks" | sed 's|.*/||' | tr '\n' ' ' | sed 's/ $//')"
   status=1
 fi
 exit "$status"

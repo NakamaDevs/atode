@@ -8,6 +8,11 @@
 ///
 /// - `save <url> <title>`: saves a link as another client, answers `ok`.
 /// - `has <url>`: answers `yes` when the server has the link, else `no`.
+/// - `archived <base> <count> <title>`: saves `<count>` archived links
+///   `<base>/1` to `<base>/<count>`, titled `<title> 1` and up, as another
+///   client, answers `ok` (GH69-AC17).
+/// - `tombstones <base>`: answers the number of deleted links under
+///   `<base>/` (GH69-AC17).
 ///
 /// At the end of stdin, or on SIGINT or SIGTERM, it stops the server and
 /// drops the database.
@@ -71,6 +76,15 @@ Future<void> main(List<String> arguments) async {
         ),
         'has' when parts.length == 2 =>
           (await server.serverUrls()).contains(parts[1]) ? 'yes' : 'no',
+        'archived' when parts.length >= 4 && int.tryParse(parts[2]) != null =>
+          await _saveArchived(
+            server,
+            parts[1],
+            int.parse(parts[2]),
+            parts.skip(3).join(' '),
+          ),
+        'tombstones' when parts.length == 2 =>
+          '${await _tombstones(server, parts[1])}',
         _ => 'error: unknown command',
       });
     }
@@ -100,6 +114,56 @@ Future<String> _save(
       ),
     ]);
     return 'ok';
+  } finally {
+    client.close();
+  }
+}
+
+Future<String> _saveArchived(
+  AtodeServerHarness server,
+  String base,
+  int count,
+  String title,
+) async {
+  final client = server.client();
+  try {
+    final savedAt = DateTime.now().toUtc();
+    await client.link.save([
+      for (var i = 1; i <= count; i++)
+        LinkData(
+          url: '$base/$i',
+          normalizedUrl: normalizeUrl('$base/$i'),
+          title: '$title $i',
+          savedAt: savedAt.subtract(Duration(minutes: i)),
+          tags: [],
+          favorite: false,
+          archivedAt: savedAt,
+          source: LinkSource.manual.name,
+        ),
+    ]);
+    return 'ok';
+  } finally {
+    client.close();
+  }
+}
+
+Future<int> _tombstones(AtodeServerHarness server, String base) async {
+  final client = server.client();
+  try {
+    final deleted = <String>{};
+    String? cursor;
+    var more = true;
+    while (more) {
+      final changes = await client.link.changes(cursor, 500);
+      for (final state in changes.states) {
+        if (state.deletedAt != null && state.link.url.startsWith('$base/')) {
+          deleted.add(state.link.url);
+        }
+      }
+      cursor = changes.cursor;
+      more = changes.hasMore;
+    }
+    return deleted.length;
   } finally {
     client.close();
   }

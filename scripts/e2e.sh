@@ -24,8 +24,9 @@ mise run server:db:up
   echo "server: ${ATODE_E2E_SERVER_URL:-local (packages/atode_server)}"
   echo
 } >"$out"
-# A deployed run knows the real token (ATODE_E2E_TOKEN). A failed check could
-# print it, so the output passes through scripts/redact.sh before it is
+# A deployed run knows the real token (ATODE_E2E_TOKEN) and a web session
+# value (ATODE_E2E_WEB_SESSION, GH69-AC16). A failed check could print
+# them, so the output passes through scripts/redact.sh before it is
 # written or shown. A pipe loses the exit status in POSIX sh, so the status
 # goes through a file.
 status_file=$(mktemp)
@@ -34,7 +35,8 @@ set +e
 {
   (cd e2e && dart test scenarios --reporter expanded --concurrency=1) 2>&1
   echo $? >"$status_file"
-} | ATODE_REDACT=${ATODE_E2E_TOKEN:-} sh scripts/redact.sh >>"$out"
+} | ATODE_REDACT=${ATODE_E2E_TOKEN:-} sh scripts/redact.sh \
+  | ATODE_REDACT=${ATODE_E2E_WEB_SESSION:-} sh scripts/redact.sh >>"$out"
 status=$(cat "$status_file")
 set -e
 cat "$out"
