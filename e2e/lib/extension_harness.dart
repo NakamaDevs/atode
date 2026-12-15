@@ -12,7 +12,17 @@ final class ExtensionHarness {
   /// [buildDir] defaults to the release build. The GH-36 check passes the
   /// development build, `build/extension-dev`.
   ExtensionHarness(this.root, {String? buildDir})
-    : buildDir = buildDir ?? p.join(root, 'apps', 'chrome_extension', 'build');
+    : buildDir = buildDir ?? p.join(root, 'apps', 'chrome_extension', 'build'),
+      _first = null;
+
+  /// A second extension, [buildDir], in the browser and the profile of
+  /// [first]. It has its own ID, worker, and storage. Its [setUp] installs
+  /// it, and its [tearDown] leaves the browser to [first] (GH84-AC12).
+  ExtensionHarness.sameBrowser(ExtensionHarness first, this.buildDir)
+    : root = first.root,
+      _first = first;
+
+  final ExtensionHarness? _first;
 
   /// The repository root.
   final String root;
@@ -42,6 +52,14 @@ final class ExtensionHarness {
   Future<void> setUp() async {
     if (!File(p.join(buildDir, 'manifest.json')).existsSync()) {
       throw StateError('Run mise run extension:build first ($buildDir).');
+    }
+    final first = _first;
+    if (first != null) {
+      browser = first.browser;
+      pages = first.pages;
+      extensionId = await browser.installExtension(buildDir);
+      await _waitForWorker();
+      return;
     }
     pages = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     pages.listen((request) {
@@ -76,6 +94,13 @@ final class ExtensionHarness {
   );
 
   Future<void> tearDown() async {
+    if (_first != null) {
+      for (final session in _sessions.values) {
+        await (session.detach() as Future<void>);
+      }
+      _sessions.clear();
+      return;
+    }
     await browser.close();
     await pages.close(force: true);
   }

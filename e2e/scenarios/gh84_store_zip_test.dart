@@ -40,9 +40,18 @@ String pubspecVersion() {
 }
 
 /// The Store ZIP of this version, after its line in SHA256SUMS matches.
-File checkedStoreZip(String version) {
-  final name = 'atode-chrome-extension-$version-store.zip';
-  final zip = File(p.join(storeDir, name));
+File checkedStoreZip(String version) => checkedZip(
+  File(p.join(storeDir, 'atode-chrome-extension-$version-store.zip')),
+);
+
+/// The GitHub ZIP of this version, after its line in SHA256SUMS matches.
+File checkedGitHubZip(String version) => checkedZip(
+  File(p.join(root, 'build', 'atode-chrome-extension-$version.zip')),
+);
+
+/// [zip], after its line in build/store/SHA256SUMS matches.
+File checkedZip(File zip) {
+  final name = p.basename(zip.path);
   final sums = File(p.join(storeDir, 'SHA256SUMS'));
   if (!zip.existsSync() || !sums.existsSync()) {
     throw StateError(
@@ -81,6 +90,11 @@ void main() {
     'GH84-AC11',
     skip: deployedRun ? 'needs the local stub GitHub' : false,
     ac11,
+  );
+  group(
+    'GH84-AC12',
+    skip: deployedRun ? 'needs the local stub GitHub' : false,
+    ac12,
   );
 }
 
@@ -138,111 +152,68 @@ void ac10() {
     );
   });
 
-  test(
-    'GH84-AC10: a click with no server keeps the save in the outbox',
-    () async {
-      final page = await chrome.openPage('store-a');
-      expect(await chrome.saveThroughWorker(page), '…');
-      final links = await chrome.waitingLinks();
-      expect(links, hasLength(1));
-      expect(jsonEncode(links), contains('Atode E2E store-a'));
-      await page.close();
-    },
-  );
+  test('a click with no server keeps the save in the outbox', () async {
+    final page = await chrome.openPage('store-a');
+    expect(await chrome.saveThroughWorker(page), '…');
+    final links = await chrome.waitingLinks();
+    expect(links, hasLength(1));
+    expect(jsonEncode(links), contains('Atode E2E store-a'));
+    await page.close();
+  });
 
-  test(
-    'GH84-AC10: a second save of the page shows = and keeps one link',
-    () async {
-      final page = await chrome.openPage('store-a');
-      expect(await chrome.saveThroughWorker(page), '=');
-      expect(await chrome.waitingLinks(), hasLength(1));
-      await page.close();
-    },
-  );
+  test('a second save of the page shows = and keeps one link', () async {
+    final page = await chrome.openPage('store-a');
+    expect(await chrome.saveThroughWorker(page), '=');
+    expect(await chrome.waitingLinks(), hasLength(1));
+    await page.close();
+  });
 
-  test(
-    'GH84-AC10: the waiting saves stay after the service worker restarts',
-    () async {
-      await chrome.stopWorker();
-      // The outbox is in chrome.storage.local, which outlives the worker.
-      final popup = await chrome.openPopup();
-      expect(
-        await popup.$OrNull(
-          '[data-test="link-row"][data-waiting="true"]'
-          '[data-url="${chrome.pageUrl('store-a')}"]',
-        ),
-        isNotNull,
-      );
-      // A message from the popup is an event, so Chrome starts a new worker.
-      await popup.evaluate<Object?>(
-        '() => chrome.runtime.sendMessage({type: "ping"})',
-      );
-      await popup.close();
-      final page = await chrome.openPage('store-b');
-      expect(await chrome.saveThroughWorker(page), '…');
-      final links = await chrome.waitingLinks();
-      expect(links, hasLength(2));
-      expect(
-        jsonEncode(links),
-        allOf(contains('Atode E2E store-a'), contains('Atode E2E store-b')),
-      );
-      await page.close();
-    },
-  );
+  test('the waiting saves stay after the service worker restarts', () async {
+    await chrome.stopWorker();
+    // The outbox is in chrome.storage.local, which outlives the worker.
+    final popup = await chrome.openPopup();
+    expect(
+      await popup.$OrNull(
+        '[data-test="link-row"][data-waiting="true"]'
+        '[data-url="${chrome.pageUrl('store-a')}"]',
+      ),
+      isNotNull,
+    );
+    // A message from the popup is an event, so Chrome starts a new worker.
+    await popup.evaluate<Object?>(
+      '() => chrome.runtime.sendMessage({type: "ping"})',
+    );
+    await popup.close();
+    final page = await chrome.openPage('store-b');
+    expect(await chrome.saveThroughWorker(page), '…');
+    final links = await chrome.waitingLinks();
+    expect(links, hasLength(2));
+    expect(
+      jsonEncode(links),
+      allOf(contains('Atode E2E store-a'), contains('Atode E2E store-b')),
+    );
+    await page.close();
+  });
 }
 
-/// GH84-AC11: the optional account flows of the Store load, against a
-/// local server with a new database and the stub GitHub.
-void ac11() {
-  late ExtensionHarness chrome;
-  late AtodeServerHarness server;
-  late StubGitHub github;
-  late Page options;
-  Directory? unpacked;
-  var chromeStarted = false;
-  var serverStarted = false;
-  var githubStarted = false;
+/// The options page of one loaded extension, and its sign-in steps.
+final class OptionsPage {
+  OptionsPage(this.chrome, this.page, this.serverUrl);
 
-  setUpAll(() async {
-    final web = p.join(root, 'build', 'web');
-    if (!File(p.join(web, 'main.dart.js')).existsSync()) {
-      fail('Run `mise run web:build` first: $web is not built.');
-    }
-    final folder = unpacked = await unpack(checkedStoreZip(pubspecVersion()));
-    // Chrome first: the server must allow the ID of this load, and only
-    // for this run (ATODE_EXTENSION_IDS of the test server).
-    chrome = ExtensionHarness(root, buildDir: folder.path);
-    await chrome.setUp();
-    chromeStarted = true;
-    github = await StubGitHub.start();
-    githubStarted = true;
-    github
-      ..userId = gitHubId
-      ..login = gitHubLogin;
-    server = AtodeServerHarness(
-      root,
-      serverEnvironment: {
-        ...github.serverEnvironment,
-        'ATODE_ALLOWED_GITHUB_IDS': '$gitHubId',
-        'ATODE_WEB_DIR': web,
-        'ATODE_EXTENSION_IDS': chrome.extensionId,
-      },
-    );
-    await server.setUp();
-    await server.start();
-    serverStarted = true;
-    options = await chrome.browser.newPage();
-    await options.goto(chrome.extensionUrl('options.html'));
-  });
+  final ExtensionHarness chrome;
+  final Page page;
+  final String serverUrl;
 
-  tearDownAll(() async {
-    if (chromeStarted) await chrome.tearDown();
-    if (serverStarted) await server.tearDown();
-    if (githubStarted) await github.close();
-    unpacked?.deleteSync(recursive: true);
-  });
+  static Future<OptionsPage> open(
+    ExtensionHarness chrome,
+    String serverUrl,
+  ) async {
+    final page = await chrome.browser.newPage();
+    await page.goto(chrome.extensionUrl('options.html'));
+    return OptionsPage(chrome, page, serverUrl);
+  }
 
-  Future<void> waitForText(Page page, String selector, String part) =>
+  Future<void> waitForText(String selector, String part) =>
       ExtensionHarness.eventually(() async {
         final found = await page.evaluate<String?>(
           '(s) => document.querySelector(s)?.textContent ?? null',
@@ -251,18 +222,25 @@ void ac11() {
         return found?.contains(part) ?? false;
       }, reason: 'Expected "$part" in $selector.');
 
+  Future<bool> get signedIn async =>
+      (await page.$$('[data-test="signed-in-as"]')).isNotEmpty;
+
   /// Types the server URL, selects "Sign in", and returns the window.
   Future<Page> startSignIn() async {
-    await options.bringToFront();
-    await options.waitForSelector('[data-test="server-url"]');
-    await options.click('[data-test="server-url"]', clickCount: 3);
-    await options.keyboard.press(Key.backspace);
-    await options.type('[data-test="server-url"]', server.url);
+    await page.bringToFront();
+    await page.waitForSelector('[data-test="server-url"]');
+    await page.click('[data-test="server-url"]', clickCount: 3);
+    await page.keyboard.press(Key.backspace);
+    await page.type('[data-test="server-url"]', serverUrl);
     final opened = chrome.browser.onTargetCreated
-        .where((target) => target.url.contains('/oauth/authorize'))
+        .where(
+          (target) =>
+              target.url.contains('/oauth/authorize') &&
+              target.url.contains(chrome.extensionId),
+        )
         .first
         .timeout(const Duration(seconds: 30));
-    await options.click('[data-action="sign-in"]');
+    await page.click('[data-action="sign-in"]');
     return (await opened).page;
   }
 
@@ -280,53 +258,119 @@ void ac11() {
     return window;
   }
 
-  Future<void> save(String name, String badge) async {
-    final page = await chrome.openPage(name);
-    expect(await chrome.saveThroughWorker(page), badge, reason: name);
-    await page.close();
+  /// A full sign-in as [login].
+  Future<void> signIn(String login) async {
+    final window = await consentPage();
+    await window.click('#allow');
+    await waitForText('[data-test="signed-in-as"]', login);
   }
+}
 
-  /// Every value in chrome.storage.local and chrome.storage.session.
-  Future<String> allStorage() async =>
-      (await chrome.inWorker<String>(
-        '() => Promise.all([chrome.storage.local.get(null), '
-        'chrome.storage.session.get(null)]).then(JSON.stringify)',
-      )) ??
-      '';
+/// Saves the page [name] through [chrome] and checks the badge.
+Future<void> save(ExtensionHarness chrome, String name, String badge) async {
+  final page = await chrome.openPage(name);
+  expect(await chrome.saveThroughWorker(page), badge, reason: name);
+  await page.close();
+}
+
+/// Every value in chrome.storage.local and chrome.storage.session of
+/// [chrome].
+Future<String> allStorage(ExtensionHarness chrome) async =>
+    (await chrome.inWorker<String>(
+      '() => Promise.all([chrome.storage.local.get(null), '
+      'chrome.storage.session.get(null)]).then(JSON.stringify)',
+    )) ??
+    '';
+
+/// Starts the stub GitHub and a local server that allows [extensionIds],
+/// for this run only.
+Future<(StubGitHub, AtodeServerHarness)> startServer(
+  List<String> extensionIds,
+) async {
+  final web = p.join(root, 'build', 'web');
+  if (!File(p.join(web, 'main.dart.js')).existsSync()) {
+    fail('Run `mise run web:build` first: $web is not built.');
+  }
+  final github = await StubGitHub.start();
+  github
+    ..userId = gitHubId
+    ..login = gitHubLogin;
+  final server = AtodeServerHarness(
+    root,
+    serverEnvironment: {
+      ...github.serverEnvironment,
+      'ATODE_ALLOWED_GITHUB_IDS': '$gitHubId',
+      'ATODE_WEB_DIR': web,
+      'ATODE_EXTENSION_IDS': extensionIds.join(','),
+    },
+  );
+  await server.setUp();
+  await server.start();
+  return (github, server);
+}
+
+/// GH84-AC11: the optional account flows of the Store load, against a
+/// local server with a new database and the stub GitHub.
+void ac11() {
+  late ExtensionHarness chrome;
+  late AtodeServerHarness server;
+  late StubGitHub github;
+  late OptionsPage options;
+  Directory? unpacked;
+  var chromeStarted = false;
+  var serverStarted = false;
+
+  setUpAll(() async {
+    final folder = unpacked = await unpack(checkedStoreZip(pubspecVersion()));
+    // Chrome first: the server must allow the ID of this load.
+    chrome = ExtensionHarness(root, buildDir: folder.path);
+    await chrome.setUp();
+    chromeStarted = true;
+    (github, server) = await startServer([chrome.extensionId]);
+    serverStarted = true;
+    options = await OptionsPage.open(chrome, server.url);
+  });
+
+  tearDownAll(() async {
+    if (chromeStarted) await chrome.tearDown();
+    if (serverStarted) {
+      await server.tearDown();
+      await github.close();
+    }
+    unpacked?.deleteSync(recursive: true);
+  });
 
   test('a save with no sign-in waits in the outbox', () async {
-    await save('ac11-a', '…');
+    await save(chrome, 'ac11-a', '…');
     expect((await chrome.waitingLinks()).keys, [chrome.pageUrl('ac11-a')]);
   });
 
   test('a refused sign-in shows an error and keeps the waiting save', () async {
-    final window = await consentPage();
+    final window = await options.consentPage();
     await window.click('#deny');
-    await waitForText(options, '[data-test="notice"]', 'Not invited');
-    expect(await options.$$('[data-test="signed-in-as"]'), isEmpty);
+    await options.waitForText('[data-test="notice"]', 'Not invited');
+    expect(await options.signedIn, isFalse);
     expect((await chrome.waitingLinks()).keys, [chrome.pageUrl('ac11-a')]);
   });
 
   test(
     'a closed sign-in window shows an error and keeps the waiting save',
     () async {
-      final window = await startSignIn();
+      final window = await options.startSignIn();
       await window.close();
-      await waitForText(options, '[data-test="notice"]', 'canceled');
-      expect(await options.$$('[data-test="signed-in-as"]'), isEmpty);
+      await options.waitForText('[data-test="notice"]', 'canceled');
+      expect(await options.signedIn, isFalse);
       expect((await chrome.waitingLinks()).keys, [chrome.pageUrl('ac11-a')]);
     },
   );
 
   test('a sign-in sends the waiting save, and a new save reaches the server', () async {
-    final window = await consentPage();
-    await window.click('#allow');
-    await waitForText(options, '[data-test="signed-in-as"]', gitHubLogin);
+    await options.signIn(gitHubLogin);
     await ExtensionHarness.eventually(
       () async => (await chrome.waitingLinks()).isEmpty,
       reason: 'The waiting save did not go to the server.',
     );
-    await save('ac11-b', '✓');
+    await save(chrome, 'ac11-b', '✓');
     expect(await chrome.waitingLinks(), isEmpty);
     // The popup reads the links from the server (GH-77).
     final popup = await chrome.openPopup();
@@ -340,27 +384,109 @@ void ac11() {
 
   test('a sign-out removes the tokens and keeps the waiting saves', () async {
     expect(
-      await allStorage(),
+      await allStorage(chrome),
       anyOf(contains('atode_rt_'), contains('atode_at_')),
       reason: 'the signed-in extension keeps its device tokens',
     );
     // With the server down, a new save waits.
     await server.stop();
     try {
-      await save('ac11-c', '…');
-      await options.bringToFront();
-      await options.click('[data-action="sign-out"]');
+      await save(chrome, 'ac11-c', '…');
+      await options.page.bringToFront();
+      await options.page.click('[data-action="sign-out"]');
       await ExtensionHarness.eventually(
-        () async => (await options.$$('[data-test="signed-in-as"]')).isEmpty,
+        () async => !await options.signedIn,
         reason: 'The options page still shows the account.',
         timeout: const Duration(seconds: 30),
       );
-      final storage = await allStorage();
+      final storage = await allStorage(chrome);
       expect(storage, isNot(contains('atode_rt_')));
       expect(storage, isNot(contains('atode_at_')));
       expect((await chrome.waitingLinks()).keys, [chrome.pageUrl('ac11-c')]);
     } finally {
       await server.start();
     }
+  });
+}
+
+/// GH84-AC12: move from the unpacked GitHub build to the Store build
+/// through the server, with both in one profile.
+void ac12() {
+  late ExtensionHarness github;
+  late ExtensionHarness store;
+  late AtodeServerHarness server;
+  late StubGitHub stub;
+  late OptionsPage githubOptions;
+  late OptionsPage storeOptions;
+  final unpacked = <Directory>[];
+  var githubStarted = false;
+  var storeStarted = false;
+  var serverStarted = false;
+  final names = ['ac12-a', 'ac12-b', 'ac12-c'];
+
+  setUpAll(() async {
+    final version = pubspecVersion();
+    final githubFolder = await unpack(checkedGitHubZip(version));
+    unpacked.add(githubFolder);
+    final storeFolder = await unpack(checkedStoreZip(version));
+    unpacked.add(storeFolder);
+    github = ExtensionHarness(root, buildDir: githubFolder.path);
+    await github.setUp();
+    githubStarted = true;
+    store = ExtensionHarness.sameBrowser(github, storeFolder.path);
+    await store.setUp();
+    storeStarted = true;
+    (stub, server) = await startServer([github.extensionId, store.extensionId]);
+    serverStarted = true;
+    githubOptions = await OptionsPage.open(github, server.url);
+    storeOptions = await OptionsPage.open(store, server.url);
+  });
+
+  tearDownAll(() async {
+    if (storeStarted) await store.tearDown();
+    if (githubStarted) await github.tearDown();
+    if (serverStarted) {
+      await server.tearDown();
+      await stub.close();
+    }
+    for (final folder in unpacked) {
+      folder.deleteSync(recursive: true);
+    }
+  });
+
+  test('both builds run side by side in one profile', () {
+    expect(github.extensionId, unpackedId);
+    expect(store.extensionId, isNot(unpackedId));
+    expect(github.manifest.containsKey('key'), isTrue);
+    expect(store.manifest.containsKey('key'), isFalse);
+  });
+
+  test('the GitHub build sends its waiting saves after a sign-in', () async {
+    for (final name in names) {
+      await save(github, name, '…');
+    }
+    expect(await github.waitingLinks(), hasLength(names.length));
+    await githubOptions.signIn(gitHubLogin);
+    await ExtensionHarness.eventually(
+      () async => (await github.waitingLinks()).isEmpty,
+      reason: 'The GitHub build did not send its waiting saves.',
+    );
+  });
+
+  test('the Store build lists every save of the GitHub build and changes nothing in it', () async {
+    final before = await allStorage(github);
+    expect(await store.waitingLinks(), isEmpty);
+    await storeOptions.signIn(gitHubLogin);
+    final popup = await store.openPopup();
+    for (final name in names) {
+      await popup.waitForSelector(
+        '[data-test="link-row"]:not([data-waiting])[data-url="${github.pageUrl(name)}"]',
+      );
+    }
+    await popup.close();
+    expect(await allStorage(github), before);
+    // The GitHub build still runs and still saves.
+    await save(github, 'ac12-after', '✓');
+    expect(await githubOptions.signedIn, isTrue);
   });
 }
