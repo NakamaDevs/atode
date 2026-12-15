@@ -169,7 +169,7 @@ void main() {
     Future<int> statusOf(String token) async {
       final client = Client(server.url)..authKeyProvider = ApiTokenAuth(token);
       try {
-        await client.link.list(null, 1);
+        await client.link.list(null, 1, build: 'e2e/1.0.0');
         return 200;
       } on ServerpodClientHttpException catch (error) {
         return error.statusCode;

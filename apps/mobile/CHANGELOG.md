@@ -8,10 +8,9 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
-- The generated server client has the optional `build` parameter of
-  `link.changes` and `link.list`, and the error `ClientUpdateRequired`
-  (#77). This component does not send a build yet, so nothing changes for
-  the user.
+- The app sends its build, `mobile/<version>`, with each sync pull and
+  with the server check (#77). A server with a minimum client version
+  refuses a pull with no build.
 - The app keeps a library of 150,000 links (#77). Each link lives in one
   of 256 small files, so a save writes one small file and not the full
   library. Before, each save and each link of a sync wrote the full

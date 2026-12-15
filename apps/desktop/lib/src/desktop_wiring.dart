@@ -7,6 +7,7 @@ import 'package:atode_client/atode_client.dart' show HandoffClients;
 import 'backup.dart';
 import 'desktop_controller.dart';
 import 'mcp_control.dart';
+import 'version.dart';
 
 /// The profile of the app, and of the MCP server. The E2E check names
 /// others, so it never touches the profiles of the person.
@@ -65,6 +66,7 @@ Future<DesktopController> openDesktop({
     name,
     environment: variables,
     vault: vault,
+    build: 'desktop/$desktopVersion',
   );
   final mcpProfile = Profile.resolve(
     name: variables[mcpProfileVariable] ?? 'mcp',

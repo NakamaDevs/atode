@@ -154,7 +154,11 @@ Future<int> _tombstones(AtodeServerHarness server, String base) async {
     String? cursor;
     var more = true;
     while (more) {
-      final changes = await client.link.changes(cursor, 500);
+      final changes = await client.link.changes(
+        cursor,
+        500,
+        build: 'e2e/1.0.0',
+      );
       for (final state in changes.states) {
         if (state.deletedAt != null && state.link.url.startsWith('$base/')) {
           deleted.add(state.link.url);

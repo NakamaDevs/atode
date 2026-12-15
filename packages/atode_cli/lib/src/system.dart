@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'atode_api.dart';
 import 'atode_service.dart';
 import 'cli/cli_io.dart';
 import 'import/goodlinks/goodlinks_cli.dart' show GoodLinksOutput;
@@ -17,11 +18,13 @@ import 'vault/token_vault.dart';
 ///
 /// Throws [FormatException] for a name that is not a profile name, and
 /// [VaultException] on a system with no vault when `ATODE_TOKEN` is not
-/// set.
+/// set. With [build], each pull sends it in place of the build of the CLI
+/// (GH77-AC27); the desktop app gives its own.
 AtodeService openProfileService(
   String name, {
   Map<String, String>? environment,
   TokenVault? vault,
+  String? build,
 }) {
   final variables = environment ?? Platform.environment;
   final profile = Profile.resolve(
@@ -38,6 +41,10 @@ AtodeService openProfileService(
       vault ?? _vaultOrNone(Platform.operatingSystem),
     ),
     lock: ProfileLock(profile.folder),
+    open: build == null
+        ? openServerpodApi
+        : (serverUrl, credentials) =>
+              openServerpodApi(serverUrl, credentials, build: build),
   );
 }
 

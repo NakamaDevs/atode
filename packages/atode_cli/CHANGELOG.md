@@ -13,10 +13,9 @@ under the new version. See `docs/releasing.md`.
   reader writes the note of a link there. With a server before 0.13.0,
   the queue waits and the rest of the sync runs. The CLI and the MCP
   server write no note yet, so nothing changes for the user.
-- The generated server client has the optional `build` parameter of
-  `link.changes` and `link.list`, and the error `ClientUpdateRequired`
-  (#77). This component does not send a build yet, so nothing changes for
-  the user.
+- The CLI sends its build, `cli/<version>`, with each sync pull and with
+  the server check (#77). A server with a minimum client version refuses
+  a pull with no build.
 
 ## [0.7.0] - 2026-12-15
 

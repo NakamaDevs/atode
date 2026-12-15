@@ -661,6 +661,7 @@ stop such a client before it starts, write
 `ATODE_MIN_CLIENT_VERSIONS=<name>=<version>,<name>=<version>` to
 `shared/guard.env` and run `docker compose up -d server` in
 `atode/current`. An example is `chrome-extension=0.12.0,mobile=0.7.0`.
+The names are `chrome-extension`, `mobile`, `cli`, and `desktop`.
 
 With the setting, `link.changes` and `link.list` answer
 `ClientUpdateRequired` (status 400) to a call with no build and to a build

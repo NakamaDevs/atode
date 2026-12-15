@@ -335,7 +335,7 @@ final class AtodeServerHarness {
     while (true) {
       final client = this.client();
       try {
-        await client.link.list(null, 1);
+        await client.link.list(null, 1, build: 'e2e/1.0.0');
         return;
       } on Object {
         if (DateTime.now().isAfter(deadline)) {
@@ -480,7 +480,7 @@ final class AtodeServerHarness {
       final urls = <String>[];
       String? cursor;
       while (true) {
-        final page = await client.link.list(cursor, 500);
+        final page = await client.link.list(cursor, 500, build: 'e2e/1.0.0');
         urls.addAll([for (final link in page.links) link.url]);
         if (!page.hasMore) return urls;
         cursor = page.cursor;

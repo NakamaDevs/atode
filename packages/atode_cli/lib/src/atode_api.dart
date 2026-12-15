@@ -4,6 +4,8 @@ import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
+import 'version.dart';
+
 /// One connection to an Atode server, with the credentials of one profile.
 abstract interface class AtodeApi {
   /// The sync calls of the server.
@@ -57,11 +59,18 @@ typedef OpenApi = AtodeApi Function(
 /// The [AtodeApi] on the Serverpod client. [DeviceAuth] sends the access
 /// token of the device session, and trades and refreshes it (GH-54). A
 /// long sync is paced by [CallPacer] (GH38-AC9).
-AtodeApi openServerpodApi(String serverUrl, CredentialStore credentials) =>
-    _ServerpodApi(serverUrl, credentials);
+///
+/// Each pull sends [build], which is the build of the CLI when a program
+/// gives none (GH77-AC27). A server with a minimum client version refuses
+/// a pull with no build.
+AtodeApi openServerpodApi(
+  String serverUrl,
+  CredentialStore credentials, {
+  String build = 'cli/$atodeVersion',
+}) => _ServerpodApi(serverUrl, credentials, build);
 
 final class _ServerpodApi implements AtodeApi {
-  _ServerpodApi(String serverUrl, CredentialStore credentials)
+  _ServerpodApi(String serverUrl, CredentialStore credentials, this._build)
     : _client =
           Client(serverUrl, connectionTimeout: const Duration(seconds: 30))
             ..authKeyProvider = DeviceAuth(
@@ -70,15 +79,17 @@ final class _ServerpodApi implements AtodeApi {
             );
 
   final Client _client;
+  final String _build;
 
   @override
   late final SyncBackend backend = ServerpodSyncBackend(
     _client.link,
     pacer: CallPacer(),
+    build: _build,
   );
 
   @override
-  Future<void> check() => _client.link.list(null, 1);
+  Future<void> check() => _client.link.list(null, 1, build: _build);
 
   @override
   Future<List<bool>> saveLinks(List<Link> links) async => [

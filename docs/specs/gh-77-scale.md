@@ -226,11 +226,33 @@ Scenario: GH77-AC14 The sync backend sends the build of the client
   And a backend with no build sends none
 ```
 
-Each client gives its build to the backend in the release that has the
-per-link store.
+```gherkin
+Scenario: GH77-AC27 Each client sends its build
+  Given the Chrome extension, the phone app, the CLI, and the desktop app
+  When one of them opens its sync backend or checks the server
+  Then the call carries chrome-extension, mobile, cli, or desktop with the version of that client
+  And the version in the code is the version in pubspec.yaml
+```
+
+```gherkin
+Scenario: GH77-AC28 The smoke check sends a build
+  Given the smoke check of a deployed server
+  When it calls link.list
+  Then each call carries the build smoke/1.0.0
+```
+
+The names for `ATODE_MIN_CLIENT_VERSIONS` are `chrome-extension`,
+`mobile`, `cli`, and `desktop`. The local MCP server and the Alfred
+workflow run the CLI, so they send the build of the CLI. The sign-in of
+the desktop app uses the CLI code and sends the build of the CLI library
+for its one check call. The end-to-end scenarios send `e2e/1.0.0`, and
+the smoke check `smoke/1.0.0`; a name with no minimum passes.
 
 Proof: `packages/atode_client/test/serverpod_sync_backend_test.dart`
-(GH77-AC14), `test/client_versions_test.dart` (GH77-AC8 to AC12) and
+(GH77-AC14), `apps/chrome_extension/test/server_check_test.dart`,
+`apps/mobile/test/version_test.dart`, and
+`packages/atode_cli/test/version_test.dart` (GH77-AC27),
+`scripts/test_smoke.py` (GH77-AC28), `test/client_versions_test.dart` (GH77-AC8 to AC12) and
 `test/integration/client_versions_http_test.dart` (GH77-AC10 to AC13).
 The feed tests from before this change send no build to a server with no
 minimum (GH77-AC9).

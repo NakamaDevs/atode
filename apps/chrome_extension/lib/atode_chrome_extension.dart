@@ -7,4 +7,5 @@ export 'src/server_check.dart';
 export 'src/settings_commands.dart';
 export 'src/sign_in_commands.dart';
 export 'src/tab_saver.dart';
+export 'src/version.dart';
 export 'src/worker_commands.dart';

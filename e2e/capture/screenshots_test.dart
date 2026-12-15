@@ -195,7 +195,7 @@ void main() {
     Future<Map<String, LinkData>> onServer() async {
       final client = server.client();
       try {
-        final page = await client.link.list(null, 50);
+        final page = await client.link.list(null, 50, build: 'e2e/1.0.0');
         return {for (final link in page.links) link.url: link};
       } finally {
         client.close();

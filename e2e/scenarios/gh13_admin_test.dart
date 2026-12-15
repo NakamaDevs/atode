@@ -79,7 +79,7 @@ void main() {
         final client = Client(server.url)
           ..authKeyProvider = ApiTokenAuth(token);
         try {
-          await client.link.list(null, 1);
+          await client.link.list(null, 1, build: 'e2e/1.0.0');
           return HttpStatus.ok;
         } on ServerpodClientHttpException catch (e) {
           return e.statusCode;

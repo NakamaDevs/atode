@@ -1,6 +1,8 @@
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_local/atode_local.dart';
 
+import 'version.dart';
+
 /// What one check of the Atode server found (M5-AC2).
 enum ServerCheck {
   /// `list` answered with the token.
@@ -40,7 +42,7 @@ Future<ServerCheck> checkServerpod(
 ) async {
   final client = openClient(settings, credentials);
   try {
-    await client.link.list(null, 1);
+    await client.link.list(null, 1, build: clientBuild);
     return ServerCheck.connected;
   } on Object catch (error) {
     return classifyServerError(error);
@@ -57,7 +59,11 @@ Future<ServerCheck> checkServerpod(
 ) {
   final client = openClient(settings, credentials);
   return (
-    backend: ServerpodSyncBackend(client.link, pacer: CallPacer()),
+    backend: ServerpodSyncBackend(
+      client.link,
+      pacer: CallPacer(),
+      build: clientBuild,
+    ),
     close: client.close,
   );
 }

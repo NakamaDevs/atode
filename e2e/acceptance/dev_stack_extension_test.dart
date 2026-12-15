@@ -36,7 +36,7 @@ String need(String name) {
 Future<List<String>> serverUrls(String url, String token) async {
   final client = Client(url)..authKeyProvider = ApiTokenAuth(token);
   try {
-    final page = await client.link.list(null, 500);
+    final page = await client.link.list(null, 500, build: 'e2e/1.0.0');
     return [for (final link in page.links) link.url];
   } finally {
     client.close();

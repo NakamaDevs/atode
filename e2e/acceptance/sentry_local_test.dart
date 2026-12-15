@@ -138,7 +138,7 @@ void main() {
     final client = server.client();
     try {
       await expectLater(
-        client.link.list(null, 0),
+        client.link.list(null, 0, build: 'e2e/1.0.0'),
         throwsA(isA<InvalidListRequest>()),
       );
     } finally {

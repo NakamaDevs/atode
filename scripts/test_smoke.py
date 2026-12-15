@@ -166,6 +166,10 @@ case $data in
     printf '[%s]' "${states%,}" >"$out" ;;
   *'"method":"list"'*)
     echo "curl list $(printf '%s' "$data" | sed 's/.*"cursor":\([^,]*\),.*/cursor=\1/')" >>"$FAKE_LOG"
+    case $data in
+      *'"build":"smoke/'[0-9]*) ;;
+      *) echo "curl list with no build" >>"$FAKE_LOG" ;;
+    esac
     if [ "${FAKE_LIST_PAGES:-0}" = 1 ]; then
       case $data in
         *'"cursor":null'*)
@@ -639,6 +643,13 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS list with the token holds the saved link", result.stdout)
         self.assertIn('curl list cursor="1"', self.log.read_text())
+
+    def test_GH77_AC28_each_list_call_sends_a_build(self) -> None:
+        result = self.smoke(FAKE_LIST_PAGES="1")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        log = self.log.read_text()
+        self.assertIn("curl list", log)
+        self.assertNotIn("curl list with no build", log)
 
     def test_M7_AC10_never_prints_or_logs_the_token(self) -> None:
         result = self.smoke()

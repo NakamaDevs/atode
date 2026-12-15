@@ -73,7 +73,7 @@ void main() {
 
       Future<int> statusOf(String token) async {
         try {
-          await tokenClient(token).link.list(null, 1);
+          await tokenClient(token).link.list(null, 1, build: 'e2e/1.0.0');
           return HttpStatus.ok;
         } on ServerpodClientHttpException catch (e) {
           return e.statusCode;

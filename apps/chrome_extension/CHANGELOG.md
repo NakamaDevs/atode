@@ -8,10 +8,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
-- The generated server client has the optional `build` parameter of
-  `link.changes` and `link.list`, and the error `ClientUpdateRequired`
-  (#77). This component does not send a build yet, so nothing changes for
-  the user.
+- The extension sends its build, `chrome-extension/<version>`, with each
+  sync pull and with the server check (#77). A server with a minimum
+  client version refuses a pull with no build.
 - The extension keeps a library of 150,000 links (#76). It asks for
   `unlimitedStorage`, which shows no new warning on install, and it keeps
   each link under its own key. The first start after the update moves

@@ -31,6 +31,9 @@ umask 077
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
 url=$ATODE_PUBLIC_URL
+# The build that each feed call sends. A server with a minimum client
+# version refuses a feed call with no build (GH77-AC28).
+build=smoke/1.0.0
 host=$ATODE_DEPLOY_HOST
 evidence=${ATODE_EVIDENCE_DIR:-build/evidence}
 mkdir -p "$evidence"
@@ -80,7 +83,7 @@ smoke_links() { # prints the url of each smoke link that list holds
   pages=0
   while [ "$pages" -lt 50 ]; do
     pages=$((pages + 1))
-    code=$(call good '{"cursor":'"$cursor"',"limit":500,"method":"list"}')
+    code=$(call good '{"build":"'"$build"'","cursor":'"$cursor"',"limit":500,"method":"list"}')
     [ "$code" = 200 ] || return 1
     grep -o '"url":"https://atode-smoke\.example/[0-9TZ]*"' "$work/body" |
       sed 's/^"url":"//; s/"$//' || true
@@ -127,7 +130,7 @@ trap finish EXIT
 trap 'exit 1' HUP INT TERM
 
 say "Atode smoke check of $url, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-list='{"cursor":null,"limit":500,"method":"list"}'
+list='{"build":"'"$build"'","cursor":null,"limit":500,"method":"list"}'
 
 code=$(call none "$list")
 refused "$code" && ok=yes || ok=no
