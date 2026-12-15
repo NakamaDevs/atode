@@ -36,6 +36,9 @@ lines under the new version. See `docs/releasing.md`.
   text yet, so this works when a source gives the text.
 - "Open link" opens only an absolute `http` or `https` URL (#30). Other
   URLs, such as a file path or a text that starts with `-`, open nothing.
+- The reader sorts highlights by time in one form, and puts highlights
+  with no time last (#73). Before, one highlight with no time could
+  leave the others out of order.
 
 ## [0.8.0] - 2026-12-15
 

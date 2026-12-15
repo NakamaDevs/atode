@@ -201,8 +201,9 @@ final class ReaderContent {
       value is String && value.trim().isNotEmpty ? value.trim() : null;
 
   /// The GoodLinks highlights of [goodLinks] and the highlights of the
-  /// person in [atode], oldest first. On equal or missing times, the
-  /// GoodLinks ones come first, each list in its order.
+  /// person in [atode], oldest first (GH73-AC3). Highlights with no time
+  /// come last. On equal or missing times, the GoodLinks ones come first,
+  /// each list in its order.
   static List<ReaderHighlight> _highlights(Object? goodLinks, Object? atode) {
     final found = <ReaderHighlight>[];
     for (final item in goodLinks is List ? goodLinks : const <Object?>[]) {
@@ -234,10 +235,15 @@ final class ReaderContent {
     }
     final order = [for (var i = 0; i < found.length; i++) i]
       ..sort((a, b) {
+        // A total order: a pair with one missing time must not fall back
+        // to the stored order, or the sort leaves timed ones out of order.
         final at = found[a].createdAt;
         final bt = found[b].createdAt;
-        if (at == null || bt == null || at == bt) return a.compareTo(b);
-        return at.compareTo(bt);
+        if (at == null && bt == null) return a.compareTo(b);
+        if (at == null) return 1;
+        if (bt == null) return -1;
+        final byTime = at.compareTo(bt);
+        return byTime != 0 ? byTime : a.compareTo(b);
       });
     return List.unmodifiable([for (final i in order) found[i]]);
   }
