@@ -116,6 +116,27 @@ void main() {
       },
     );
 
+    test(
+      'GH71-AC21: "Restore…" lists the backups of the chosen folder',
+      () async {
+        final app = TestApp(backup: true, backupPlace: place);
+        await app.signInBefore();
+        await app.controller.load();
+        final chosen = Directory('${place.path}/chosen')..createSync();
+        app.pickedFolder = chosen.path;
+        await app.controller.chooseBackupPlace();
+        final inChosen = Directory('${chosen.path}/Atode Backups')
+          ..createSync();
+        await writeBackup(inChosen, [link('a')], at: saved, device: 'chosen');
+        await writeBackup(place, [link('b')], at: saved, device: 'icloud');
+        app.controller.openRestore();
+        expect(
+          [for (final b in app.controller.restore!.backups) b.device],
+          ['chosen'],
+        );
+      },
+    );
+
     test('Cancel in the picker changes nothing', () async {
       final app = TestApp(backup: true, backupPlace: place);
       await app.signInBefore();

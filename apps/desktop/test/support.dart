@@ -340,8 +340,9 @@ final class TestApp {
             )
           : null,
       defaultServerUrl: serverUrl,
-      pickFolder: () async {
+      pickFolder: (prompt) async {
         pickFolderCalls++;
+        pickFolderPrompts.add(prompt);
         return pickedFolder;
       },
     );
@@ -350,6 +351,9 @@ final class TestApp {
   /// The folder that "Open a backup folder…" gives, or null for Cancel.
   String? pickedFolder;
   var pickFolderCalls = 0;
+
+  /// The prompt of each folder picker.
+  final pickFolderPrompts = <String>[];
 
   final area = MemoryArea();
   final TestVault vault;

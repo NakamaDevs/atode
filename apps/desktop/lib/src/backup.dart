@@ -31,6 +31,18 @@ Directory? icloudBackupPlace({
   return Directory('${drive.path}/$backupFolderName');
 }
 
+/// The backup place in a folder that the person chose (GH71-AC16):
+/// `Atode Backups` in [folder], or [folder] itself when it has that name
+/// (GH71-AC17).
+Directory chosenBackupPlace(String folder) {
+  final trimmed = folder.length > 1 && folder.endsWith('/')
+      ? folder.substring(0, folder.length - 1)
+      : folder;
+  return trimmed.split('/').last == backupFolderName
+      ? Directory(trimmed)
+      : Directory('$trimmed/$backupFolderName');
+}
+
 /// How often a scheduled backup runs.
 enum BackupInterval {
   day(Duration(days: 1), 'Every day'),
@@ -60,6 +72,10 @@ final class BackupStatus {
   /// Why the last backup failed, or null after a good one.
   String? lastError;
 
+  /// The folder that the person chose for the backups (GH-71 step 1b), or
+  /// null for iCloud Drive.
+  String? folder;
+
   Map<String, Object?> toJson() => {
     'enabled': enabled,
     'interval': interval.name,
@@ -67,6 +83,7 @@ final class BackupStatus {
     'lastGoodAt': lastGoodAt?.toIso8601String(),
     'lastName': lastName,
     'lastError': lastError,
+    'folder': folder,
   };
 
   static BackupStatus fromJson(Object? json) {
@@ -86,6 +103,10 @@ final class BackupStatus {
           : null
       ..lastError = json['lastError'] is String
           ? json['lastError'] as String
+          : null
+      ..folder =
+          json['folder'] is String && (json['folder'] as String).isNotEmpty
+          ? json['folder'] as String
           : null;
     return status;
   }
@@ -122,10 +143,15 @@ final class DesktopBackup {
   /// The backup folder, or null when iCloud Drive is off.
   final Directory? Function() _findPlace;
 
-  /// The backup folder, or null when iCloud Drive is off. [findPlace]
-  /// looks for it before each backup, so iCloud Drive that comes on while
-  /// the app runs is found. A fixed `place` is for a test.
-  Directory? get place => _findPlace();
+  /// The backup folder: the one in the folder that the person chose, else
+  /// the one in iCloud Drive, or null when iCloud Drive is off.
+  /// [findPlace] looks for iCloud Drive before each backup, so iCloud
+  /// Drive that comes on while the app runs is found. A fixed `place` is
+  /// for a test.
+  Directory? get place => switch (status.folder) {
+    final folder? => chosenBackupPlace(folder),
+    null => _findPlace(),
+  };
   final String device;
   final Future<void> Function() sync;
 
@@ -168,6 +194,12 @@ final class DesktopBackup {
 
   Future<void> setInterval(BackupInterval interval) =>
       _store(() => status.interval = interval);
+
+  /// Sets the folder that the person chose, or null for iCloud Drive
+  /// (GH71-AC16, GH71-AC19). The backups in the old place stay.
+  Future<void> setFolder(String? folder) => _store(
+    () => status.folder = folder == null || folder.isEmpty ? null : folder,
+  );
 
   /// Whether a scheduled backup is due at [now].
   bool due(DateTime now) {
@@ -266,7 +298,7 @@ final class DesktopBackup {
     try {
       await send(data);
     } on Object {
-      // The backup is in iCloud Drive. The next backup reports again.
+      // The backup is in its place. The next backup reports again.
     }
   }
 
@@ -290,6 +322,13 @@ final class DesktopBackup {
 
   Future<BackupResult> _backup() async {
     final place = this.place;
+    // Atode never makes the chosen folder: it can be a disk that is not
+    // connected, or a drive that is not mounted (GH71-AC18).
+    if (status.folder case final folder? when !Directory(folder).existsSync()) {
+      return BackupFailed(
+        'The backup folder ${_withoutHome(folder)} is not there.',
+      );
+    }
     // iCloud Drive can go off while the app runs.
     if (place == null || !place.parent.existsSync()) {
       return const BackupFailed('iCloud Drive is off on this Mac.');

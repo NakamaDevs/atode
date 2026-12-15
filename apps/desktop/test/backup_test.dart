@@ -161,6 +161,133 @@ void main() {
     });
   });
 
+  group('GH-71 step 1b: a folder that the person chooses', () {
+    late Directory chosen;
+
+    setUp(() {
+      chosen = Directory('${home.path}/Google Drive/My Drive')
+        ..createSync(recursive: true);
+    });
+
+    test('GH71-AC16: the backup goes in Atode Backups in the chosen folder, '
+        'not in iCloud Drive, and the choice stays', () async {
+      final control = backup();
+      await control.load();
+      await control.setFolder(chosen.path);
+      expect(control.place?.path, '${chosen.path}/Atode Backups');
+      final result = await control.now();
+      expect(result, isA<BackupWritten>(), reason: control.status.lastError);
+      expect(
+        (result as BackupWritten).path,
+        startsWith('${chosen.path}/Atode Backups/atode-backup-'),
+      );
+      expect(written(), isEmpty);
+
+      final again = backup();
+      await again.load();
+      expect(again.status.folder, chosen.path);
+      expect(again.place?.path, '${chosen.path}/Atode Backups');
+    });
+
+    test('GH71-AC16 evidence: the schedule writes the due backup in the '
+        'chosen folder, and the check of GH71-AC3 passes', () async {
+      final control = backup();
+      await control.load();
+      await control.setEnabled(true);
+      await control.setFolder(chosen.path);
+      control.start();
+      await control.idle;
+      control.stop();
+      final name = control.status.lastName;
+      expect(name, isNotNull, reason: control.status.lastError);
+      final folder = Directory('${chosen.path}/Atode Backups/$name');
+      expect(await checkBackupFolder(folder), isEmpty);
+      final links = jsonDecode(
+        File('${folder.path}/links.json').readAsStringSync(),
+      ) as List;
+      expect(links, hasLength(storedLinks.length));
+      expect(written(), isEmpty);
+      // ignore: avoid_print
+      print(
+        'GH71-AC16 evidence: ${folder.path.replaceFirst(home.path, '~')} '
+        'with ${links.length} links, check passed',
+      );
+    });
+
+    test('GH71-AC17: a chosen folder with the name Atode Backups is the '
+        'place', () async {
+      final named = Directory('${chosen.path}/Atode Backups')..createSync();
+      final control = backup();
+      await control.load();
+      await control.setFolder(named.path);
+      expect(control.place?.path, named.path);
+      final result = await control.now() as BackupWritten;
+      expect(Directory(result.path).parent.path, named.path);
+    });
+
+    test('GH71-AC18: a chosen folder that is not there stops the backup and '
+        'keeps the older ones', () async {
+      final control = backup();
+      await control.load();
+      await control.setFolder(chosen.path);
+      final first = await control.now() as BackupWritten;
+      final gone = '${home.path}/Volumes/Backup disk';
+      await control.setFolder(gone);
+      now = now.add(const Duration(days: 1));
+      final result = await control.now();
+      expect(result, isA<BackupFailed>());
+      expect(
+        control.status.lastError,
+        'The backup folder ~/Volumes/Backup disk is not there.',
+      );
+      expect(Directory(gone).existsSync(), isFalse);
+      expect(written(), isEmpty);
+      expect(Directory(first.path).existsSync(), isTrue);
+    });
+
+    test('GH71-AC19: "Use iCloud Drive" sets the place back, and the backups '
+        'in the chosen folder stay', () async {
+      final control = backup();
+      await control.load();
+      await control.setFolder(chosen.path);
+      final first = await control.now() as BackupWritten;
+      await control.setFolder(null);
+      expect(control.status.folder, isNull);
+      expect(control.place?.path, '${icloud.path}/Atode Backups');
+      now = now.add(const Duration(days: 1));
+      expect(await control.now(), isA<BackupWritten>());
+      expect(written(), hasLength(1));
+      expect(Directory(first.path).existsSync(), isTrue);
+    });
+
+    test(
+      'GH71-AC22: a backup in the chosen folder has the article texts',
+      () async {
+        final control = backup(
+          articles: () async => [
+            BackupArticle.text(
+              normalizedUrl: 'https://example.com/a',
+              source: 'goodlinks',
+              text: '# Synthetic article\n',
+            ),
+          ],
+        );
+        await control.load();
+        await control.setFolder(chosen.path);
+        final path = (await control.now() as BackupWritten).path;
+        expect(
+          File('$path/articles/${articleName('https://example.com/a')}.md')
+              .readAsStringSync(),
+          '# Synthetic article\n',
+        );
+        final manifest =
+            jsonDecode(File('$path/manifest.json').readAsStringSync()) as Map;
+        expect(manifest['articleCount'], 1);
+        expect(await checkBackupFolder(Directory(path)), isEmpty);
+      },
+    );
+  });
+
   group('a backup', () {
     test('GH71-AC1: carries each stored record exactly', () async {
       final control = backup();

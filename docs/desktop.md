@@ -103,7 +103,7 @@ The app syncs at start, when its window gets focus, 2 seconds after a
 change, and every 5 minutes. A link that the server does not have yet shows
 "Not synced". The status line at the bottom shows the last sync result.
 
-## Backup to iCloud Drive (macOS)
+## Backup to iCloud Drive or a folder (macOS)
 
 Settings has a backup section (#71). Turn on the switch, and pick
 "Every day" or "Every week". While the app runs, it checks at start and
@@ -114,6 +114,17 @@ The place is `iCloud Drive/Atode Backups`, which is
 `~/Library/Mobile Documents/com~apple~CloudDocs/Atode Backups`. The system
 uploads the files to iCloud. When iCloud Drive is off on the Mac, the app
 says so and writes nothing.
+
+"Choose folder…" puts the backups in another folder: `Atode Backups` in
+the folder that you choose, or that folder when it already has the name
+`Atode Backups`. Choose a folder that Google Drive for desktop or iCloud
+Drive syncs, and that app uploads the backups, with no Google account in
+Atode. "Use iCloud Drive" goes back to the default. The backups in the
+old place stay. When the chosen folder is not there, for example a disk
+that is not connected, the backup fails with "The backup folder … is not
+there." Atode never makes the chosen folder, and it does not write to
+iCloud Drive in its place. Atode does not see when Google Drive or iCloud
+finishes the upload.
 
 Each backup is a folder `atode-backup-<UTC time>-desktop-macos` with two
 files:
@@ -221,7 +232,7 @@ article text on the server.
 ## Restore from a backup (macOS)
 
 "Restore…" in the backup section opens the restore view (#72). It lists
-the backups in `iCloud Drive/Atode Backups`, newest first, with the time,
+the backups in the backup place, newest first, with the time,
 the device, and the link count. "Open a backup folder…" takes any other
 backup folder, such as one of `atode backup`. A restore needs a sign-in,
 because it writes to the account on the server.

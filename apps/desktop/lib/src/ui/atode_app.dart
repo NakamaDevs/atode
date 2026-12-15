@@ -1094,7 +1094,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   );
 }
 
-/// The scheduled backup to iCloud Drive (GH71-AC9).
+/// The scheduled backup to iCloud Drive or a chosen folder (GH71-AC9,
+/// GH-71 step 1b).
 class _BackupSection extends StatelessWidget {
   const _BackupSection({required this.controller, required this.backup});
 
@@ -1126,7 +1127,7 @@ class _BackupSection extends StatelessWidget {
           key: const Key('backup-switch'),
           value: status.enabled,
           onChanged: controller.setBackupEnabled,
-          label: const Text('Back up all links to iCloud Drive on a schedule'),
+          label: const Text('Back up all links on a schedule'),
           sublabel: const Text(
             'Each backup is a folder with links.json and manifest.json. '
             'The newest 7 stay.',
@@ -1152,6 +1153,25 @@ class _BackupSection extends StatelessWidget {
           _Selectable(place.path, style: _muted(theme))
         else
           Text('iCloud Drive is off on this Mac.', style: _muted(theme)),
+        const SizedBox(height: 8),
+        // GH-71 step 1b: any folder, such as one that Google Drive for
+        // desktop or iCloud Drive syncs.
+        Wrap(
+          spacing: 8,
+          children: [
+            ShadButton.outline(
+              key: const Key('backup-choose-folder'),
+              onPressed: controller.chooseBackupPlace,
+              child: const Text('Choose folder…'),
+            ),
+            if (status.folder != null)
+              ShadButton.outline(
+                key: const Key('backup-use-icloud'),
+                onPressed: controller.useIcloudDriveForBackup,
+                child: const Text('Use iCloud Drive'),
+              ),
+          ],
+        ),
         const SizedBox(height: 12),
         Text(
           last,

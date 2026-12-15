@@ -500,6 +500,53 @@ void main() {
     );
   });
 
+  testWidgets('GH71-AC16 GH71-AC19 GH71-AC20 "Choose folder…" sets the place, '
+      'Cancel changes nothing, and "Use iCloud Drive" sets it back', (
+    tester,
+  ) async {
+    final app = TestApp(
+      backup: true,
+      backupPlace: Directory('/Users/test/iCloud/Atode Backups'),
+    );
+    await app.signInBefore();
+    await show(tester, app);
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Back up all links on a schedule'), findsOneWidget);
+    expect(find.byKey(const Key('backup-use-icloud')), findsNothing);
+
+    // GH71-AC20: Cancel.
+    await tester.ensureVisible(find.byKey(const Key('backup-choose-folder')));
+    await tester.tap(find.byKey(const Key('backup-choose-folder')));
+    await tester.pumpAndSettle();
+    expect(app.pickFolderPrompts, ['Choose the folder for Atode backups']);
+    expect(find.text('/Users/test/iCloud/Atode Backups'), findsOneWidget);
+    expect(
+      (app.area.values[DesktopBackup.storageKey] as Map?)?['folder'],
+      isNull,
+    );
+
+    // GH71-AC16: a folder.
+    app.pickedFolder = '/Users/test/Google Drive/My Drive';
+    await tester.tap(find.byKey(const Key('backup-choose-folder')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('/Users/test/Google Drive/My Drive/Atode Backups'),
+      findsOneWidget,
+    );
+    expect(
+      (app.area.values[DesktopBackup.storageKey]! as Map)['folder'],
+      '/Users/test/Google Drive/My Drive',
+    );
+
+    // GH71-AC19: back to iCloud Drive.
+    await tester.ensureVisible(find.byKey(const Key('backup-use-icloud')));
+    await tester.tap(find.byKey(const Key('backup-use-icloud')));
+    await tester.pumpAndSettle();
+    expect(find.text('/Users/test/iCloud/Atode Backups'), findsOneWidget);
+    expect(find.byKey(const Key('backup-use-icloud')), findsNothing);
+  });
+
   testWidgets('GH71-AC7 GH71-AC9 with iCloud Drive off, "Back up now" shows '
       'the reason', (tester) async {
     final app = TestApp(backup: true);

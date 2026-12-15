@@ -54,14 +54,20 @@ Future<void> openInBrowser(
   await run(Platform.isMacOS ? 'open' : 'xdg-open', [url]);
 }
 
-/// Shows the folder picker of macOS, and gives the POSIX path of the
-/// chosen folder, or null when the person cancels (GH-72). It runs only
-/// when the person selects "Open a backup folder…".
-Future<String?> pickFolderOnMac() async {
+/// Shows the folder picker of macOS with [prompt], and gives the POSIX
+/// path of the chosen folder, or null when the person cancels. It runs
+/// only when the person selects "Open a backup folder…" (GH-72) or
+/// "Choose folder…" (GH-71 step 1b). [prompt] is a fixed text of the app
+/// with no quote, and goes to AppleScript as an argument, not as code.
+Future<String?> pickFolderOnMac(String prompt) async {
   final result = await Process.run('osascript', [
     '-e',
-    'POSIX path of (choose folder with prompt "Choose an Atode backup '
-        'folder (atode-backup-…)")',
+    'on run argv',
+    '-e',
+    'POSIX path of (choose folder with prompt (item 1 of argv))',
+    '-e',
+    'end run',
+    prompt,
   ]);
   if (result.exitCode != 0) return null;
   final path = '${result.stdout}'.trim();

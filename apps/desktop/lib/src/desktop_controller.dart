@@ -57,13 +57,13 @@ final class DesktopController extends ChangeNotifier {
       Future<void> Function(BackupReportData report) report,
     )?
     backup,
-    Future<String?> Function()? pickFolder,
+    Future<String?> Function(String prompt)? pickFolder,
     ArticleSource? articles,
     Random? random,
   }) : articles = articles ?? ServiceArticleSource(service),
        _random = random ?? Random.secure(),
        serverUrl = defaultServerUrl,
-       _pickFolder = pickFolder ?? (() async => null) {
+       _pickFolder = pickFolder ?? ((_) async => null) {
     _scheduler = (scheduler ?? (sync) => SyncScheduler(sync: sync))(syncNow);
     this.backup = backup?.call(_syncBeforeBackup, _reportBackup)
       ?..onChange = notifyListeners;
@@ -429,8 +429,23 @@ final class DesktopController extends ChangeNotifier {
     await backup?.now();
   }
 
-  /// Shows a folder picker, and gives the chosen path or null.
-  final Future<String?> Function() _pickFolder;
+  /// Shows a folder picker with a prompt, and gives the chosen path or
+  /// null.
+  final Future<String?> Function(String prompt) _pickFolder;
+
+  /// "Choose folder…": the backups go in the folder that the person picks
+  /// (GH71-AC16). Cancel changes nothing (GH71-AC20).
+  Future<void> chooseBackupPlace() async {
+    final backup = this.backup;
+    if (backup == null) return;
+    final path = await _pickFolder('Choose the folder for Atode backups');
+    if (path == null || path.isEmpty) return;
+    await backup.setFolder(path);
+  }
+
+  /// "Use iCloud Drive": the backups go in iCloud Drive again
+  /// (GH71-AC19).
+  Future<void> useIcloudDriveForBackup() async => backup?.setFolder(null);
 
   /// The restore view, or null when it is closed (GH-72).
   RestoreView? restore;
@@ -449,7 +464,9 @@ final class DesktopController extends ChangeNotifier {
 
   /// "Open a backup folder…": plans the folder that the person picks.
   Future<void> pickBackupFolder() async {
-    final path = await _pickFolder();
+    final path = await _pickFolder(
+      'Choose an Atode backup folder (atode-backup-…)',
+    );
     if (path == null || path.isEmpty) return;
     await chooseBackup(path);
   }

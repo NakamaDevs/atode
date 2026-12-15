@@ -8,6 +8,12 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The backup can go to a folder that you choose (#71): "Choose folder…" in
+  the Backup section. Choose a folder that Google Drive for desktop or
+  iCloud Drive syncs, and that app uploads the backups. "Use iCloud
+  Drive" goes back to the default. A chosen folder that is not there
+  stops the backup and keeps the older ones. "Restore…" lists the backups
+  of the chosen folder.
 - The backup keeps the article text of each link, in `articles/` (#41
   step 3). If the app cannot read the article texts, the backup still
   writes the links.
