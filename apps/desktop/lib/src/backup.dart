@@ -206,9 +206,11 @@ final class DesktopBackup {
     if (running) return const BackupFailed('A backup runs already.');
     running = true;
     onChange?.call();
+    final BackupResult result;
+    final DateTime at;
     try {
-      final result = await _backup();
-      final at = _clock().toUtc();
+      result = await _backup();
+      at = _clock().toUtc();
       status.lastAt = at;
       switch (result) {
         case BackupWritten(:final name):
@@ -220,12 +222,14 @@ final class DesktopBackup {
           status.lastError = reason;
       }
       await area.set(storageKey, status.toJson());
-      await _report(result, at);
-      return result;
     } finally {
       running = false;
       onChange?.call();
     }
+    // After the backup ends, so a slow server does not keep "Backing up"
+    // on the screen.
+    await _report(result, at);
+    return result;
   }
 
   Future<void> _report(BackupResult result, DateTime at) async {
@@ -234,7 +238,7 @@ final class DesktopBackup {
     final data = switch (result) {
       BackupWritten(:final name, :final linkCount, :final linksSha256) =>
         BackupReportData(
-          device: device,
+          device: _reportDevice,
           at: at,
           ok: true,
           linkCount: linkCount,
@@ -244,7 +248,7 @@ final class DesktopBackup {
           linksSha256: linksSha256,
         ),
       BackupFailed(:final reason) => BackupReportData(
-        device: device,
+        device: _reportDevice,
         at: at,
         ok: false,
         linkCount: 0,
@@ -258,6 +262,15 @@ final class DesktopBackup {
     } on Object {
       // The backup is in iCloud Drive. The next backup reports again.
     }
+  }
+
+  /// The device part of the folder name. The server takes at most 64
+  /// lowercase letters, digits, and hyphens.
+  String get _reportDevice {
+    final slug = deviceSlug(device);
+    return slug.length <= 64
+        ? slug
+        : slug.substring(0, 64).replaceAll(RegExp(r'-+$'), '');
   }
 
   String _withoutHome(String text) {

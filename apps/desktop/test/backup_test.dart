@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -238,6 +239,39 @@ void main() {
         expect(report.error, contains('~/Library/Mobile Documents'));
       },
     );
+
+    test('the report has the device name of the folder', () async {
+      final reports = <BackupReportData>[];
+      final result = await DesktopBackup(
+        area: area,
+        place: Directory('${icloud.path}/Atode Backups'),
+        device: 'desktop-macos-Work_2',
+        sync: () async {},
+        report: (r) async => reports.add(r),
+        clock: () => now,
+        startTimer: timers.start,
+      ).now();
+      expect((result as BackupWritten).name, endsWith('-desktop-macos-work-2'));
+      expect(reports.single.device, 'desktop-macos-work-2');
+    });
+
+    test('the backup ends before the report ends', () async {
+      final sending = Completer<void>();
+      final b = backup(report: (r) => sending.future);
+      final result = b.now();
+      await pumpEventQueue();
+      await Future.doWhile(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        return b.running;
+      }).timeout(const Duration(seconds: 5));
+      expect(
+        b.running,
+        isFalse,
+        reason: 'the screen no longer says Backing up',
+      );
+      sending.complete();
+      expect(await result, isA<BackupWritten>());
+    });
 
     test('a report that fails does not change the backup', () async {
       final b = backup(report: (r) async => throw const SocketException('x'));
