@@ -33,6 +33,7 @@ GOOD = [
     "column client.oauthClientId text",
     "column link.customAttributes jsonb",
     'index CREATE INDEX link_custom_attributes_idx ON public.link USING gin ("customAttributes" jsonb_path_ops)',
+    'index CREATE INDEX link_account_saved_at_idx ON public.link USING btree ("accountId", "savedAt")',
 ]
 
 
@@ -76,6 +77,7 @@ class SchemaDeployedTest(unittest.TestCase):
             "PASS the column client.oauthClientId exists",
             "PASS the column link.customAttributes is jsonb",
             "PASS the index link_custom_attributes_idx is a GIN index with jsonb_path_ops",
+            "PASS the index link_account_saved_at_idx is on accountId and savedAt",
             "Schema check passed.",
         ):
             self.assertIn(line, result.stdout)
@@ -101,6 +103,7 @@ class SchemaDeployedTest(unittest.TestCase):
             "the column client.oauthClientId does not exist",
             "the column link.customAttributes is not jsonb",
             "the index link_custom_attributes_idx is not a GIN index with jsonb_path_ops",
+            "the index link_account_saved_at_idx is not on accountId and savedAt",
         )
         for index, name in enumerate(names):
             with self.subTest(name):
@@ -116,7 +119,7 @@ class SchemaDeployedTest(unittest.TestCase):
         self.assertIn("FAIL the database is not at the migration", result.stdout)
 
     def test_GH51_AC26_a_btree_index_fails(self) -> None:
-        rows = GOOD[:5] + ['index CREATE INDEX link_custom_attributes_idx ON public.link USING btree ("customAttributes")']
+        rows = GOOD[:5] + ['index CREATE INDEX link_custom_attributes_idx ON public.link USING btree ("customAttributes")'] + GOOD[6:]
         result = self.run_check(rows)
         self.assertEqual(result.returncode, 1)
         self.assertIn("FAIL the index link_custom_attributes_idx is not a GIN index", result.stdout)

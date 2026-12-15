@@ -9,7 +9,8 @@
 # - the column `client.oauthClientId` (#51);
 # - the column `link.customAttributes` as jsonb, and its GIN index
 #   `link_custom_attributes_idx` with jsonb_path_ops (#41). That column is
-#   not in a Serverpod model, so a later migration could drop it.
+#   not in a Serverpod model, so a later migration could drop it;
+# - the index `link_account_saved_at_idx` on `link` (#77).
 #
 # The SQL runs in a read-only transaction with psql over ssh. It reads the
 # schema catalogs and the version row of Serverpod. It reads no row of a
@@ -56,7 +57,9 @@ SELECT 'column ' || table_name || '.' || column_name || ' ' || data_type
       OR (table_name = 'link' AND column_name = 'customAttributes'))
   ORDER BY table_name;
 SELECT 'index ' || indexdef FROM pg_indexes
-  WHERE schemaname = 'public' AND indexname = 'link_custom_attributes_idx';
+  WHERE schemaname = 'public'
+    AND indexname IN ('link_custom_attributes_idx', 'link_account_saved_at_idx')
+  ORDER BY indexname DESC;
 COMMIT;
 SQL
 ); then
@@ -80,6 +83,9 @@ SQL
   else
     check no "" "the index link_custom_attributes_idx is not a GIN index with jsonb_path_ops"
   fi
+  check "$(has 'index CREATE INDEX link_account_saved_at_idx ON public.link USING btree ("accountId", "savedAt")')" \
+    "the index link_account_saved_at_idx is on accountId and savedAt" \
+    "the index link_account_saved_at_idx is not on accountId and savedAt"
 else
   check no "" "the schema query did not run"
 fi

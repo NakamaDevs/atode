@@ -206,8 +206,9 @@ mise run schema:deployed  # build/evidence/schema-deployed-output.txt
 - `mise run schema:deployed` reads the schema of the production database
   in a read-only transaction (#51). It fails when the database is not at
   the newest migration of the checkout, when the table `backup_report` or
-  `oauth_client` or the column `client.oauthClientId` is missing, or when
-  the column `link.customAttributes` or its GIN index is gone. Run it
+  `oauth_client` or the column `client.oauthClientId` is missing, when
+  the column `link.customAttributes` or its GIN index is gone, or when the
+  index `link_account_saved_at_idx` (#77) is missing. Run it
   after a deploy that applies a migration. It reads no row of a person.
 - `mise run e2e:deployed` runs the M5 E2E against the deployed server. For the
   offline check, it stops and starts the `server` service, so the API is down
@@ -601,6 +602,14 @@ does not start on that database. To go back, stop the server, restore the
 `before-<release>.dump` of that install, and then run `mise run rollback`.
 Links saved after that dump are then no longer on the server, each MCP
 client must sign in again, and the older release has no `/mcp`.
+
+The same applies below the release with the GH-77 migration
+(`20261215022900183-link-saved-at-index`). The migration only creates the
+index `link_account_saved_at_idx`, but the older server does not start on
+a database with a migration that it does not know. To go back, stop the
+server, restore the `before-<release>.dump` of that install, and then run
+`mise run rollback`. Links saved after that dump are then no longer on the
+server.
 
 ## Rate limits and bot blocks
 
