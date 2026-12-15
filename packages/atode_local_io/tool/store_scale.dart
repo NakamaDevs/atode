@@ -16,7 +16,7 @@ import 'dart:io';
 
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
-import 'package:atode_local/io.dart';
+import 'package:atode_local_io/atode_local_io.dart';
 
 /// Keeps each key as one JSON file, like `FileStorageArea` of the apps.
 final class _FileArea implements StorageArea {

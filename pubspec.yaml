@@ -14,6 +14,7 @@ workspace:
   - packages/atode_server
   - packages/atode_client
   - packages/atode_local
+  - packages/atode_local_io
   - packages/atode_cli
   - packages/atode_mcp
   - packages/atode_backup

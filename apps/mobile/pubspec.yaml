@@ -14,6 +14,7 @@ dependencies:
   atode_client: any
   atode_core: any
   atode_local: any
+  atode_local_io: any
   atode_sync: any
   # The Atode shad themes and the Inter files (#60).
   atode_theme: any
@@ -79,6 +80,8 @@ dependency_overrides:
     path: ../../packages/atode_core
   atode_local:
     path: ../../packages/atode_local
+  atode_local_io:
+    path: ../../packages/atode_local_io
   atode_sync:
     path: ../../packages/atode_sync
   atode_theme:

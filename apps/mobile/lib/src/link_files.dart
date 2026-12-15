@@ -1,5 +1,5 @@
 import 'package:atode_local/atode_local.dart';
-import 'package:atode_local/io.dart';
+import 'package:atode_local_io/atode_local_io.dart';
 
 /// Opens the file store of the app in [folder] (V2-AC6, GH77-AC24).
 ///

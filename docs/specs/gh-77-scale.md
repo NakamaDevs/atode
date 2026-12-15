@@ -248,11 +248,13 @@ and later the CLI and the desktop app.
 
 ### Decisions
 
-13. **Bucket files, no database.** `BucketFileStorageArea` keeps the link
+13. **Bucket files, no database.** `BucketFileStorageArea`, in the new
+    package `atode_local_io`, keeps the link
     keys in 256 files. A hash of the key (FNV-1a) selects the file. A new
     dependency for a database needs native code on five platforms; plain
-    files need none. `dart run tool/store_scale.dart --keyed` gives the
-    numbers.
+    files need none. `atode_local` stays pure Dart (GH17-AC1), so the code
+    with `dart:io` has its own package. `dart run
+    tool/store_scale.dart --keyed` in that package gives the numbers.
 14. **Each bucket file is a list of changes.** A line `["key",value]`
     stores a value, and a line `["key"]` removes it. A write adds lines.
     The first design wrote the full file again for each write. A pulled
@@ -350,7 +352,7 @@ Scenario: GH77-AC24 The phone app keeps each link in a bucket file
   And the app shows the same links after a restart
 ```
 
-Proof: `packages/atode_local/test/bucket_file_storage_area_test.dart`
+Proof: `packages/atode_local_io/test/bucket_file_storage_area_test.dart`
 (GH77-AC15 to AC23) and `apps/mobile/test/file_storage_area_test.dart`
 (GH77-AC24).
 The tests for GH77-AC21 to AC23 came with the second design, after its

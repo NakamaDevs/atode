@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
-import 'package:atode_local/io.dart';
+import 'package:atode_local_io/atode_local_io.dart';
 import 'package:test/test.dart';
 
 void main() {

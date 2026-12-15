@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'storage_area.dart';
+import 'package:atode_local/atode_local.dart';
 
 /// A [KeyedStorageArea] in a folder of files, for a library of 150,000
 /// links (GH-77).
