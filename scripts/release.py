@@ -32,8 +32,10 @@ import os
 import re
 import subprocess
 import sys
+import time
 import tomllib
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -106,8 +108,12 @@ def runtime_workspace_packages(root: Path, pubspec: Path) -> list[str]:
 
 
 def read_version(path: Path) -> str | None:
-    text = path.read_text(encoding="utf-8")
-    if path.suffix == ".json":
+    return version_in(path.name, path.read_text(encoding="utf-8"))
+
+
+def version_in(name: str, text: str) -> str | None:
+    """The version in the text of a pubspec.yaml or a manifest.json."""
+    if name.endswith(".json"):
         value = json.loads(text).get("version")
         return value if isinstance(value, str) else None
     match = re.search(r"^version:\s*(\S+)\s*$", text, re.MULTILINE)
@@ -614,10 +620,117 @@ def _output(values: dict[str, str]) -> None:
                 handle.write(f"{key}={value}\n")
 
 
+# --- dispatch (#78) -------------------------------------------------------
+
+Gh = Callable[[list[str]], subprocess.CompletedProcess]
+RUN_FIELDS = "databaseId,status,headSha,url"
+
+
+def gh_cli(args: list[str]) -> subprocess.CompletedProcess[str]:
+    """Runs gh. `run watch` writes to the terminal; other calls are captured."""
+    capture = args[:2] != ["run", "watch"]
+    return subprocess.run(["gh", *args], capture_output=capture, text=True, check=False)
+
+
+def release_runs(gh: Gh) -> tuple[list[dict], str | None]:
+    listed = gh(["run", "list", "--workflow", "release.yml", "--limit", "20", "--json", RUN_FIELDS])
+    if listed.returncode != 0:
+        return [], f"gh run list failed: {listed.stderr.strip()}"
+    return json.loads(listed.stdout or "[]"), None
+
+
+def dispatch_errors(
+    root: Path, name: str, version: str, gh: Gh, env: dict[str, str] | None = None
+) -> tuple[list[str], list[dict]]:
+    """REL-AC19 to REL-AC21: every reason that the release run would fail
+    on its inputs, and the Release runs that exist now."""
+    fetch = git(root, "fetch", "--quiet", "--tags", "origin", env=env, check=False)
+    if fetch.returncode != 0:
+        return [f"git fetch failed: {fetch.stderr.strip()}"], []
+    errors: list[str] = []
+    dirty = git(root, "status", "--porcelain", "--untracked-files=all", env=env).stdout.splitlines()
+    for line in dirty:
+        errors.append(f"{line[3:]} is not committed. Commit it, or remove it.")
+    head = git(root, "rev-parse", "HEAD", env=env).stdout.strip()
+    main = git(root, "rev-parse", "origin/main", env=env).stdout.strip()
+    if head != main:
+        ahead = int(git(root, "rev-list", "--count", "origin/main..HEAD", env=env).stdout)
+        behind = int(git(root, "rev-list", "--count", "HEAD..origin/main", env=env).stdout)
+        if ahead:
+            noun = "commit that is" if ahead == 1 else "commits that are"
+            errors.append(f"HEAD has {ahead} {noun} not on origin/main. Push first.")
+        if behind:
+            errors.append(f"HEAD is {behind} commits behind origin/main. Rebase on origin/main first.")
+    components = load_components(root)
+    if name not in components:
+        errors.append(f"unknown component {name!r}. releases.toml has: {', '.join(sorted(components))}.")
+    else:
+        for file in components[name].version_files:
+            shown = git(root, "show", f"origin/main:{file}", env=env, check=False)
+            found = version_in(file, shown.stdout) if shown.returncode == 0 else None
+            if found != version:
+                errors.append(f"origin/main has {file} at version {found!r}, not {version!r}. Push the bump first.")
+        if head == main and not dirty:
+            errors += prepare(root, name, version, "refs/heads/main", env)
+            errors += [f"release:check: {e}" for e in check(root, env)]
+    runs, failed = release_runs(gh)
+    if failed:
+        errors.append(failed)
+    for run in runs:
+        if run.get("status") != "completed":
+            errors.append(f"Release run {run.get('url')} is {run.get('status')}. Wait until it ends.")
+    return list(dict.fromkeys(errors)), runs
+
+
+def dispatch(
+    root: Path,
+    name: str,
+    version: str,
+    gh: Gh = gh_cli,
+    env: dict[str, str] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
+    """REL-AC22: checks, starts release.yml on main, prints the run, and
+    returns the result of the run."""
+    errors, runs = dispatch_errors(root, name, version, gh, env)
+    if errors:
+        for error in errors:
+            print(f"release:dispatch: {error}", file=sys.stderr)
+        print(f"release:dispatch: started no run. Fix the {len(errors)} problem(s) above.", file=sys.stderr)
+        return 1
+    known = {run.get("databaseId") for run in runs}
+    sha = git(root, "rev-parse", "origin/main", env=env).stdout.strip()
+    started = gh(["workflow", "run", "release.yml", "--ref", "main", "-f", f"component={name}", "-f", f"version={version}"])
+    if started.returncode != 0:
+        print(f"release:dispatch: gh workflow run failed: {started.stderr.strip()}", file=sys.stderr)
+        return 1
+    run: dict | None = None
+    for _ in range(30):
+        found, _failed = release_runs(gh)
+        run = next((r for r in found if r.get("databaseId") not in known and r.get("headSha") == sha), None)
+        if run:
+            break
+        sleep(2)
+    if run is None:
+        print("release:dispatch: the run started, but it is not in gh run list yet. Find it there.", file=sys.stderr)
+        return 1
+    tag = load_components(root)[name].tag(version)
+    print(f"release:dispatch: {tag} started: {run['url']}", flush=True)
+    watched = gh(["run", "watch", str(run["databaseId"]), "--exit-status", "--interval", "60"])
+    if watched.returncode != 0:
+        print(f"release:dispatch: {tag} failed: {run['url']}", file=sys.stderr)
+        return 1
+    print(f"release:dispatch: {tag} passed: {run['url']}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="release.py")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check")
+    dispatch_parser = sub.add_parser("dispatch")
+    dispatch_parser.add_argument("component")
+    dispatch_parser.add_argument("version")
     sums = sub.add_parser("sums")
     sums.add_argument("--assets", type=Path, required=True)
     for command in ("prepare", "cut", "push"):
@@ -635,6 +748,8 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").stdout.strip())
     try:
+        if args.command == "dispatch":
+            return dispatch(root, args.component, args.version)
         if args.command == "check":
             errors = check(root)
             for error in errors:

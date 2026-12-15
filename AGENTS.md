@@ -33,10 +33,11 @@ requests, no PR review threads, and no CODEOWNERS approval step.
   runs only by hand. Don't watch CI after a push.
 - Releases (#15): every component in `releases.toml` keeps a `CHANGELOG.md`.
   Each change adds a `- ` line under `## [Unreleased]` for each component it
-  touches, and `release:check` in `verify` fails without one. Cut a release
-  only with the release workflow, never with `gh release create`:
-  `gh workflow run release.yml --ref main -f component=<c> -f version=<v>`,
-  then `gh run watch`. Steps: [docs/releasing.md](docs/releasing.md).
+  touches, and `release:check` in `verify` fails without one. Start every
+  release with `mise run release:dispatch <component> <version>` (#78). It
+  checks the release locally, then starts and watches the release workflow.
+  Never run `gh workflow run release.yml` or `gh release create` yourself.
+  Steps: [docs/releasing.md](docs/releasing.md).
 - Code review is local at the end of each milestone. Fix the findings in
   commits. Never post review findings to GitHub.
 - Every mise task is thin. A task that needs more than one shell command

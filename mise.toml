@@ -76,6 +76,10 @@ run = "scripts/test-scripts.sh"
 description = "Check the changelogs, the Unreleased entries, and the release evidence (#15)"
 run = "python scripts/release.py check"
 
+[tasks."release:dispatch"]
+description = "Check a release locally, then start and watch release.yml: mise run release:dispatch <component> <version> (#78)"
+run = "python scripts/release.py dispatch"
+
 [tasks."icons:build"]
 description = "Render the extension icon PNGs from apps/chrome_extension/icon/atode.svg with resvg"
 run = "scripts/icons.sh"

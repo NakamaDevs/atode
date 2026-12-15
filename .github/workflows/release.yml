@@ -1,8 +1,9 @@
 name: Release
 
-# Issue #15, docs/specs/release-workflow.md. Cut a release from main:
+# Issue #15, docs/specs/release-workflow.md. Cut a release from main with
+# the local checks of #78, which start this workflow:
 #
-#   gh workflow run release.yml --ref main -f component=server -f version=0.2.0
+#   mise run release:dispatch server 0.2.0
 #
 # Before that, bump the version files, keep the changelog's Unreleased
 # entries, and commit the evidence to evidence/<tag>/ on main.

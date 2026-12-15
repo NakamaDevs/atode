@@ -62,12 +62,30 @@ binary file except images. It cannot read images, so look at every
 screenshot first.
 4. Commit the evidence, then integrate:
    `git fetch && git rebase origin/main && mise run verify && git push origin HEAD:main`.
-5. Start the workflow on `main` and watch it:
+5. Start the release with one command, from a clean worktree on
+   `origin/main` (#78):
 
    ```sh
-   gh workflow run release.yml --ref main -f component=server -f version=0.2.0
-   gh run watch "$(gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   mise run release:dispatch server 0.2.0
    ```
+
+   This is the only way to start a release. Do not run
+   `gh workflow run release.yml` yourself. The command runs
+   `git fetch --tags origin`, then checks:
+
+   - the worktree has no change and no untracked file;
+   - HEAD is `origin/main`, with no commit to push and none to pull;
+   - every version file on `origin/main` has the requested version;
+   - `release.py prepare` passes: the version form, a new tag, an
+     `Unreleased` entry, and the evidence folder;
+   - `release:check` passes;
+   - no other Release run is queued or in progress.
+
+   It prints every failure and starts no run when one check fails. A
+   failed run sends the owner an email, so fix each problem and run the
+   command again. When every check passes, it starts `release.yml` on
+   `main`, prints the run URL, and watches the run. Its exit code is the
+   result of the run.
 
 6. Run `git fetch` (or `git fetch --tags`) and rebase. The workflow pushed a
    `chore(release): <component> <version>` commit that moved the

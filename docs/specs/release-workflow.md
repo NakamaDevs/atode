@@ -411,6 +411,10 @@ Proof: script tests, and the next releases.
 
 ## Not covered
 
+- Two agents that run `release:dispatch` in the same seconds can both pass
+  the open-run check. The `release` concurrency group then queues the second
+  run, and a command can watch the run of the other agent. The workflow has
+  no `run-name` that would tell the runs apart.
 - Images in the evidence are not scanned. The agent looks at each screenshot
   before it commits it.
 - The changelog check does not prove that each commit adds a line (see
