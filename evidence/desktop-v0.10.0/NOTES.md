@@ -1,6 +1,6 @@
 ## Evidence
 
-This release has two changes.
+This release has these changes.
 
 1. **The article text from the server (#73, step 3).** The reader opens at
    once and shows "Loading the article text…". Then it asks the server for
@@ -18,15 +18,18 @@ This release has two changes.
    `docs/specs/gh-82-atode-attributes-merge.md` and
    `docs/specs/gh-83-server-atode-merge.md`.
 
-The "Open link" fix of the #69 review (http and https only) is **not** in
-this release. It is in 0.10.1.
+3. **Two fixes of the #69 review.** "Open link" opens only an `http` or
+   `https` link in the browser (fe8f6f31). The reader sorts the
+   highlights in one fixed order, and a highlight with no time comes last
+   (ed693d32). Their tests are `apps/desktop/test/open_link_test.dart`
+   and `apps/desktop/test/reader_test.dart`, in the desktop check.
 
 The macOS build is still **not signed with a Developer ID and not
 notarized**. `docs/desktop.md` tells you how to open it.
 
 | Check | Result | File |
 |---|---|---|
-| `mise run desktop:check`: analysis, format, the theme tests and 117 desktop tests. They include the loading line, the text from the server, no text, no sign-in, HTTP 404, a failed call and Try again, a late answer, and the memory cache (GH73-AC25 to AC30), and the times and tombstones of the reader writes (GH82-AC9) | passed | `desktop-check-output.txt` |
+| `mise run desktop:check`: analysis, format, the theme tests and the desktop tests. They include the loading line, the text from the server, no text, no sign-in, HTTP 404, a failed call and Try again, a late answer, and the memory cache (GH73-AC25 to AC30), the times and tombstones of the reader writes (GH82-AC9), and the http and https rule of Open link and the highlight order of the #69 review | passed, 120 desktop tests | `desktop-check-output.txt` |
 | `atode_core` merge tests: the writes with times, the note, highlights by id, the merge in both orders, and the end of old tombstones (GH82-AC1 to AC5) | passed, 18 tests | `atode-core-merge-test-output.txt` |
 | `atode_cli` tests of the sync order, the merge of a pulled value into the queue, two devices on one fake server (GH82-AC6 to AC8), and `readArticle` (GH73-AC25 to AC28) | passed, 17 tests | `atode-cli-test-output.txt` |
 | The reader with the article text from a fake server, in the light and the dark theme, drawn by the screenshot test with synthetic data on `atode.example` | looked at | `desktop-reader-light.png`, `desktop-reader-dark.png` |

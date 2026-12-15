@@ -15,7 +15,11 @@ lines under the new version. See `docs/releasing.md`.
   there is no text it says why: no text on the server, no sign-in, a
   server with no article text, or a failed call with "Try again". The app
   keeps the last 20 texts in memory only.
-
+- "Open link" opens only an absolute `http` or `https` URL (#30). Other
+  URLs, such as a file path or a text that starts with `-`, open nothing.
+- The reader sorts highlights by time in one form, and puts highlights
+  with no time last (#73). Before, one highlight with no time could
+  leave the others out of order.
 - Two Macs that change the note or the highlights of one link before they
   sync keep the work of both (#82). The later change of each highlight
   wins, and the later note wins. A deleted highlight leaves a small mark,
@@ -24,7 +28,7 @@ lines under the new version. See `docs/releasing.md`.
   with the server check (#77). A server with a minimum client version
   refuses a pull with no build.
 - The app builds with the `atode_client` that has the `article` endpoint
-  (#41 step 3). The app does not call it yet, so it does not change.
+  (#41 step 3). The reader calls it (#73 step 3).
 
 ## [0.9.0] - 2026-12-15
 
@@ -34,11 +38,6 @@ lines under the new version. See `docs/releasing.md`.
   GoodLinks" and stay as they are. Your highlights go into the `atode`
   namespace and sync with the note. The app has no source of article
   text yet, so this works when a source gives the text.
-- "Open link" opens only an absolute `http` or `https` URL (#30). Other
-  URLs, such as a file path or a text that starts with `-`, open nothing.
-- The reader sorts highlights by time in one form, and puts highlights
-  with no time last (#73). Before, one highlight with no time could
-  leave the others out of order.
 
 ## [0.8.0] - 2026-12-15
 
