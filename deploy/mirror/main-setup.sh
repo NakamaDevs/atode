@@ -63,7 +63,7 @@ if ! grep -qxF "$line" "$hba"; then
   printf '%s\n' "$line" >>"$hba"
 fi
 
-psql -v ON_ERROR_STOP=1 --no-psqlrc --quiet --username "$user" --dbname "$database" <<SQL
+psql -v ON_ERROR_STOP=1 --no-psqlrc --quiet --output /dev/null --username "$user" --dbname "$database" <<SQL
 \\getenv replica_password ATODE_REPLICA_PASSWORD
 SELECT format('CREATE ROLE atode_replica WITH LOGIN REPLICATION NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD %L', :'replica_password')
   WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'atode_replica') \\gexec

@@ -1,0 +1,43 @@
+# The main server of the GH-86 mirror E2E (scripts/mirror_e2e.py): the
+# Postgres and the server image of deploy/compose.yaml, with synthetic
+# passwords from the environment, on the network that stands for the
+# tailnet. Local only.
+name: atode-gh86-main
+
+services:
+  postgres:
+    image: cgr.dev/chainguard/postgres@sha256:fb82fd849d4685de9f5398a5b55bebb6a98357f73c50a25e5402ec41f1189c5f
+    environment:
+      POSTGRES_USER: atode
+      POSTGRES_DB: atode
+      POSTGRES_PASSWORD: ${ATODE_DB_PASSWORD:?}
+      PGDATA: /var/lib/postgresql/data
+    networks:
+      tailnet:
+        ipv4_address: 172.29.86.10
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "atode", "--dbname", "atode"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  server:
+    image: ${ATODE_IMAGE:?}
+    environment:
+      SERVERPOD_DATABASE_PASSWORD: ${ATODE_DB_PASSWORD:?}
+      SERVERPOD_PASSWORD_atodeApiToken: ${ATODE_API_TOKEN:?}
+      ATODE_OWNER_GITHUB_ID: "1"
+      ATODE_OWNER_GITHUB_LOGIN: gh86-e2e-owner
+      ATODE_ALLOWED_GITHUB_IDS: "1"
+    ports:
+      - "127.0.0.1:${ATODE_MAIN_PORT:?}:8080"
+    networks:
+      - tailnet
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  tailnet:
+    name: atode-gh86-tailnet
+    external: true

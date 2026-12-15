@@ -1,0 +1,15 @@
+# Puts the mirror of deploy/mirror/compose.yaml on the network that stands
+# for the tailnet in the GH-86 E2E, with a fixed address for pg_hba.conf.
+services:
+  postgres:
+    networks:
+      default:
+      tailnet:
+        ipv4_address: 172.29.86.20
+    healthcheck:
+      start_period: 5m
+
+networks:
+  tailnet:
+    name: atode-gh86-tailnet
+    external: true

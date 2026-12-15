@@ -1,0 +1,26 @@
+Atode GH-86 mirror E2E
+date:   2026-12-15T11:28:18Z
+commit: 4f63178825efc49b84185eb2547c00fe01e66c3e
+image:  atode-server:0.14.0-4f63178825ef
+
+PASS the main server answers with the synthetic token
+PASS main-setup.sh: The main Postgres takes replication from 172.29.86.20/32 with the slot atode_mirror.
+PASS a second main-setup.sh run adds nothing: 1 pg_hba line, 1 slot
+PASS standby-entrypoint.sh copied the main database; the WAL receiver streams
+PASS GH86-AC2 /mirror/status: role=mirror receiver=streaming
+PASS the mirror has the 200 links of 2 saves of 100
+delay from the save answer to the row on the mirror, 20 saves: median 0.183 s, max 0.203 s (each check is one docker exec psql, so the delay is an upper bound)
+PASS GH86-AC13 each delay is under 5 seconds
+PASS GH86-AC1 a save to the mirror gets 503
+PASS GH86-AC10 promote.sh refuses while the main Postgres answers (exit 3)
+main server and main Postgres stopped
+  promote.sh: The main Postgres does not answer after 3 checks.
+  promote.sh: Promoted. The last replayed commit of the main server is from 2026-12-15 11:28:39.028369+00.
+  promote.sh: The mirror server starts as the main server in about 10 seconds.
+  promote.sh: Check it: curl https://<public host>/mirror/status shows "role":"main".
+  promote.sh: Next, the owner step: point the DNS name of the server at this host.
+PASS GH86-AC11 promote.sh promoted the mirror database
+PASS GH86-AC3 the mirror server answers as the main server 3.7 s after the promotion
+PASS GH86-AC15 the same token lists all 220 links from the promoted mirror
+PASS the promoted mirror takes saves; takeover took 16.0 s from promote.sh
+PASS no output line holds a token or a password (redacted before it is written)

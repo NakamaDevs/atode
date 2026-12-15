@@ -261,7 +261,7 @@ Scenario: GH86-AC12 A server release publishes the image
 Scenario: GH86-AC13 A local mirror takes over with no data loss beyond the measured delay
   Given a main server and a mirror on one private Docker network, on the owner's Mac
   And a synthetic account with a token
-  When a client saves 200 links to the main server
+  When a client saves 200 links to the main server in 2 saves of 100
   And saves 20 more, one at a time, and the run measures each delay until the mirror has the link
   Then each delay is under 5 seconds, and the run writes the median and the maximum
   And a save to the mirror gets 503

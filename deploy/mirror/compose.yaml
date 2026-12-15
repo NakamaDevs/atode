@@ -57,7 +57,9 @@ services:
       # Another public name than atode.nakamadevs.com (GH-86 decision 7).
       SERVERPOD_API_SERVER_PUBLIC_HOST: ${ATODE_PUBLIC_HOST:-atode.nakamadevs.com}
     ports:
-      - "${ATODE_MIRROR_BIND:-127.0.0.1}:8080:8080"
+      # Only loopback by default: a proxy or tunnel on the host serves the
+      # public name. ATODE_MIRROR_PORT changes the host port.
+      - "${ATODE_MIRROR_BIND:-127.0.0.1}:${ATODE_MIRROR_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy

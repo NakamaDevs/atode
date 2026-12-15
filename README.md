@@ -8,6 +8,14 @@ You capture a link, and you read it later on any device.
 > look: one theme for the extension, the web app, the admin site, the
 > desktop app, and the mobile app.
 
+## Your data stays yours
+
+Users keep their data, by default and by design. You can run your own
+Atode server, or a mirror of one, from the public image and the compose
+files. Backups, restore, and the mirror use open formats that you can read
+without Atode. See [data ownership](docs/data-ownership.md) and
+[the mirror guide](docs/mirror.md).
+
 ## Screenshots
 
 <!-- generated:screenshots:start -->
