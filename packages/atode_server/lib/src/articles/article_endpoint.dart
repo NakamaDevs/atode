@@ -226,10 +226,7 @@ class ArticleEndpoint extends Endpoint {
           updatedAt: article.updatedAt,
         ),
     };
-    return [
-      for (final key in normalizedUrls)
-        ?byKey[key],
-    ];
+    return [for (final key in normalizedUrls) ?byKey[key]];
   }
 
   static UuidValue _accountId(Session session) =>
