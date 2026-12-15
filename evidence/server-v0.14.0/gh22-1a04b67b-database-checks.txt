@@ -1,0 +1,24 @@
+Before the deploy (0.13.0-ab35d22f9f88):
+/home/exedev/atode/releases/0.13.0-ab35d22f9f88
+now 2026-12-15 07:48:50.646897+00
+migration atode 20261215022900183-link-saved-at-index
+migration serverpod 20261016112037532
+live 20
+tombstones 14
+accounts 1
+passkeys 1
+web_sessions 5
+article_tables none
+Backup written: /home/exedev/atode/shared/backups/before-0.0.0-gh22-stepc-20261215t074858.dump
+105094 ../../shared/backups/before-0.0.0-gh22-stepc-20261215t074858.dump
+
+After the deploy (0.14.0-1a04b67bfea1):
+now 2026-12-15 08:32:55.264404+00
+migration atode 20261215053420144-article-text
+migration serverpod 20261016112037532
+live 22
+tombstones 14
+accounts 1
+passkeys 1
+web_sessions 6
+article_tables article

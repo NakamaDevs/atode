@@ -31,6 +31,13 @@ send an app-specific origin. So `ATODE_IOS_PASSKEY_ORIGINS` gets
    WARNING Passkey sign-in refused: origin is not allowed
    ```
 
+## The sign-in after the setting
+
+The deploy of `0.14.0-1a04b67bfea1` set the origin. At 09:02:43 UTC the
+owner signed in with the passkey in Atode 0.6.1. The server made the
+device "iPhone app" (kind `atode-ios`, method `passkey`), and logged no
+refusal.
+
 ## What failed first
 
 The first try on 0.6.0 (6301) showed the iOS sheet "You don't have any

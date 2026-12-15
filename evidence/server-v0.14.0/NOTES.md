@@ -90,3 +90,39 @@ was deleted.
 - A sync page of a real account in production with gzip. A page of the
   synthetic test account is under 1,024 bytes, and the owner's token was
   not used. The local load test measures the sync pages.
+
+## #22: passkey sign-in of the iOS app
+
+Issue: [#22](https://github.com/NakamaDevs/atode/issues/22). Spec:
+[GH-22](../../docs/specs/gh-22-mobile-sign-in.md). Measurement note:
+[phone passkey origin](../../docs/research/2026-12-15-phone-passkey-spike.md).
+
+The deploy of `1a04b67b` set `ATODE_IOS_PASSKEY_ORIGINS` to
+`https://atode.nakamadevs.com`, the origin that the owner's iPhone signed
+(GH22-AC1). The deploy also applied the #41 migration
+`20261215053420144-article-text`. The image tag is `0.14.0-1a04b67bfea1`.
+
+| Check | Result | File |
+|---|---|---|
+| No other deploy ran. Baseline at 07:48:50 UTC on `0.13.0-ab35d22f9f88`, and a fresh dump `before-0.0.0-gh22-stepc-20261215t074858.dump` | recorded | `gh22-1a04b67b-database-checks.txt` |
+| `mise run deploy`: GitHub deployment 8561553391, dump `before-0.14.0-1a04b67bfea1.dump` | deployed | `gh22-1a04b67b-deploy-output.txt` |
+| `mise run schema:deployed` | passed | `gh22-1a04b67b-schema-deployed-output.txt` |
+| Database after: migration `20261215053420144-article-text`, table `article`, accounts 1, passkeys 1, tombstones 14 | as expected | `gh22-1a04b67b-database-checks.txt` |
+| `mise run smoke`, with the iOS challenge and a made-up iOS answer refused with 403 | passed | `gh22-1a04b67b-smoke-output.txt` |
+| `mise run e2e:deployed` | 21 passed, 24 skipped | `gh22-1a04b67b-e2e-deployed-output.txt` |
+| The owner signs in with a passkey in Atode 0.6.1 (7201) on the iPhone (GH22-AC5, AC12, part of AC18) | the server made the device "iPhone app", kind `atode-ios`, method `passkey`, at 09:02:43 UTC. The passkey's last use is 09:02:43 UTC. No refusal in the log | not kept: read from the production database and log |
+
+Live links went from 20 to 22 between the baseline and the deploy. A web
+sign-in saved two links at 08:19:59 and 08:21:12 UTC, before the install,
+so `before-0.14.0-1a04b67bfea1.dump` holds them. To roll back: stop the
+server, restore that dump, then run
+`mise run rollback -- 0.13.0-ab35d22f9f88`.
+
+### Not checked
+
+- A sync from the iPhone after the passkey sign-in. The device session has
+  no use after its start in the database.
+- Sign-out from the iPhone, which revokes the device on the server
+  (GH22-AC15 on a real phone).
+- Android, the GitHub hand-off, and the app links (GH22-AC2, AC4, AC8 to
+  AC10, AC14, AC16, and the rest of AC18).
