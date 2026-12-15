@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-15
+
 - A tap on a saved link opens it in the default browser: Safari on iPhone,
   unless the person chose another browser in Settings (#85). Before, a tap
   did nothing. When the link does not open, a message says so.
