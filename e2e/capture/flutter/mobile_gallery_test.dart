@@ -88,7 +88,12 @@ void main() {
         await tester.pumpWidget(
           RepaintBoundary(
             key: frame,
-            child: AtodeMobileApp(controller: controller),
+            // A synthetic default server: the gallery shows no real host
+            // (GH46-AC9, GH-87).
+            child: AtodeMobileApp(
+              controller: controller,
+              defaultServerUrl: '$_url/',
+            ),
           ),
         );
         await tester.pumpAndSettle();

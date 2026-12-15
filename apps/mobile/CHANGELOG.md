@@ -8,6 +8,11 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The app widget takes the default server URL of the sync screen as a
+  parameter (#87). The app still shows `https://atode.nakamadevs.com/`.
+  The screenshot gallery gives a synthetic host, so no image shows the
+  production host. Nothing changes for the user.
+
 - On iOS 17.4 or later, the Sync screen has "Sign in with GitHub" (#22),
   between the passkey and the token. It opens the Atode sign-in page in
   the system browser sheet, which shares the Safari session. The server

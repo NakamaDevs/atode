@@ -14,9 +14,20 @@ import 'parts.dart';
 /// The token field is a password field, and it is empty after Save. The
 /// screen never shows the saved token.
 class SyncScreen extends StatefulWidget {
-  const SyncScreen({super.key, required this.controller});
+  const SyncScreen({
+    super.key,
+    required this.controller,
+    this.defaultServerUrl = productionServerUrl,
+  });
 
   final MobileController controller;
+
+  /// The server URL that the screen shows when no server is saved. A
+  /// gallery gives a synthetic host (GH-87).
+  final String defaultServerUrl;
+
+  /// The Atode server, for a person who does not run their own.
+  static const productionServerUrl = 'https://atode.nakamadevs.com/';
 
   @override
   State<SyncScreen> createState() => _SyncScreenState();
@@ -37,16 +48,13 @@ class _SyncScreenState extends State<SyncScreen> {
   @override
   void initState() {
     super.initState();
-    _url.text = widget.controller.serverUrl ?? defaultServerUrl;
+    _url.text = widget.controller.serverUrl ?? widget.defaultServerUrl;
     unawaited(
       widget.controller.gitHubSignInAvailable().then((available) {
         if (mounted && available) setState(() => _github = true);
       }),
     );
   }
-
-  /// The Atode server, for a person who does not run their own.
-  static const defaultServerUrl = 'https://atode.nakamadevs.com/';
 
   /// The passkey sheet is on iOS only for now. Android follows after #67.
   bool get _passkeys => defaultTargetPlatform == TargetPlatform.iOS;

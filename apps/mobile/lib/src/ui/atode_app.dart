@@ -26,9 +26,13 @@ class AtodeMobileApp extends StatefulWidget {
     this.host,
     this.inbox,
     this.openLink,
+    this.defaultServerUrl = SyncScreen.productionServerUrl,
   });
 
   final MobileController controller;
+
+  /// The server URL of the sync screen when no server is saved (GH-87).
+  final String defaultServerUrl;
 
   /// Opens a saved link outside the app (GH-85). Null uses the real
   /// channel.
@@ -116,6 +120,7 @@ class _AtodeMobileAppState extends State<AtodeMobileApp>
       builder: (context, _) => LinksScreen(
         controller: _controller,
         openLink: widget.openLink ?? _openExternal,
+        defaultServerUrl: widget.defaultServerUrl,
       ),
     ),
   );
@@ -128,9 +133,13 @@ class LinksScreen extends StatelessWidget {
     super.key,
     required this.controller,
     required this.openLink,
+    this.defaultServerUrl = SyncScreen.productionServerUrl,
   });
 
   final MobileController controller;
+
+  /// The server URL of the sync screen when no server is saved (GH-87).
+  final String defaultServerUrl;
 
   /// Opens a saved link outside the app (GH-85).
   final LinkLauncher openLink;
@@ -164,7 +173,10 @@ class LinksScreen extends StatelessWidget {
           icon: const Icon(LucideIcons.refreshCw),
           onPressed: () => Navigator.of(context).push(
             ShadPageRoute<void>(
-              builder: (_) => SyncScreen(controller: controller),
+              builder: (_) => SyncScreen(
+                controller: controller,
+                defaultServerUrl: defaultServerUrl,
+              ),
             ),
           ),
         ),

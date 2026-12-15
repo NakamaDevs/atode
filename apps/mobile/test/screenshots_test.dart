@@ -107,7 +107,12 @@ void main() {
         await tester.pumpWidget(
           RepaintBoundary(
             key: _frame,
-            child: AtodeMobileApp(controller: controller),
+            // A synthetic default server, so no image shows a real host
+            // (GH-87).
+            child: AtodeMobileApp(
+              controller: controller,
+              defaultServerUrl: 'https://atode.example.com/',
+            ),
           ),
         );
         await tester.pumpAndSettle();
