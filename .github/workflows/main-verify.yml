@@ -23,6 +23,8 @@ permissions:
 env:
   MISE_LOCKED: "1"
   MISE_TASK_RUN_AUTO_INSTALL: "false"
+  # GH92-AC13: CI tests every Dart member, never only the changed ones.
+  ATODE_DART_TEST_ALL: "1"
 
 # Each push gets a run, or a newer push replaces its waiting run. The newer
 # tree contains the older commits. A run in progress is never cancelled.

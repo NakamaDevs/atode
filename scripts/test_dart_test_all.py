@@ -498,6 +498,8 @@ def selection_root() -> Path:
         lines += [f"  {d}: any" for d in deps] or ["  path: ^1.9.0"]
         lines += ["dev_dependencies:", "  test: ^1.25.0"]
         (root / member / "pubspec.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if member.startswith("packages/"):
+            (root / member / "dart_test.yaml").write_text("platforms: [vm, chrome]\n", encoding="utf-8")
     return root
 
 

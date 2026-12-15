@@ -69,3 +69,10 @@ requests, no PR review threads, and no CODEOWNERS approval step.
   `chrome` in its `dart_test.yaml` (#6). It gives each run of the server
   tests its own database (`atode_test_<pid>_<hex>`), so `mise run verify`
   can run in several worktrees at the same time (#23).
+  Locally, `mise run dart:test` runs only the members that the change since
+  `origin/main` can affect: each changed member and each member that
+  depends on it (#92). A change to a shared file such as `pubspec.lock` or
+  `mise.toml` runs every member. CI, the release workflow, and
+  `main-verify.yml` run every member, and `ATODE_DART_TEST_ALL=1` does so
+  locally. When a Dart test reads a file outside its member, add the path
+  to `OUTSIDE_INPUTS` in `scripts/dart_test_all.py`.

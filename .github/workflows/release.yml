@@ -25,6 +25,8 @@ permissions:
 env:
   MISE_LOCKED: "1"
   MISE_TASK_RUN_AUTO_INSTALL: "false"
+  # GH92-AC13: CI tests every Dart member, never only the changed ones.
+  ATODE_DART_TEST_ALL: "1"
   # mise checks GitHub artifact attestations when it installs a tool. With
   # the job token those calls are authenticated, so they do not hit the
   # anonymous rate limit of the runner's IP address (#18, release run

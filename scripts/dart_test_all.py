@@ -56,6 +56,17 @@ DEFAULT_STALL_SECONDS = 120
 RECORD_DIR = ROOT / "build" / "evidence"
 POSTGRES_CONTAINER = "atode-postgres"
 DATABASE_VARIABLE = "SERVERPOD_DATABASE_NAME"
+# GH-92: the local verify runs only the members that a change can affect.
+ALL_VARIABLE = "ATODE_DART_TEST_ALL"
+BASE_REF = "origin/main"
+# A change to one of these paths runs every member.
+SHARED_PATHS = ("pubspec.yaml", "pubspec.lock", "mise.toml", "mise.lock", "scripts/dart_test_all.py")
+SHARED_NAMES = ("dart_test.yaml", "analysis_options.yaml")
+# Files that the tests of a member read outside the member's directory. A
+# path that ends in "/" is a directory.
+OUTSIDE_INPUTS: dict[str, tuple[str, ...]] = {
+    "e2e": ("docs/screenshots/", "README.md"),
+}
 RUN_DATABASE = re.compile(r"atode_test_([0-9]+)_[0-9a-f]{8}(?:_migration)?")
 
 
@@ -140,6 +151,96 @@ def platform_problems(root: Path, members: list[str]) -> list[str]:
         if missing:
             problems.append(f"{member}: dart_test.yaml platforms must include {', '.join(missing)}.")
     return problems
+
+
+def member_dependencies(root: Path, members: list[str]) -> dict[str, set[str]]:
+    """Map each member to the members whose package its pubspec.yaml names."""
+    names: dict[str, str] = {}
+    texts: dict[str, str] = {}
+    for member in members:
+        pubspec = root / member / "pubspec.yaml"
+        text = pubspec.read_text(encoding="utf-8") if pubspec.is_file() else ""
+        texts[member] = text
+        match = re.search(r"(?m)^name:\s*([A-Za-z0-9_]+)", text)
+        if match:
+            names[match.group(1)] = member
+    dependencies: dict[str, set[str]] = {}
+    for member in members:
+        named = set(re.findall(r"(?m)^\s+([A-Za-z0-9_]+):", texts[member]))
+        dependencies[member] = {names[n] for n in named if n in names and names[n] != member}
+    return dependencies
+
+
+def _inside(path: str, prefix: str) -> bool:
+    if prefix.endswith("/"):
+        return path.startswith(prefix)
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def select_members(
+    members: list[str], dependencies: Mapping[str, set[str]], changed: list[str]
+) -> tuple[list[str], str]:
+    """Return the members to test for these changed paths, and why (GH92-AC11, AC12, AC15)."""
+    for path in changed:
+        if path in SHARED_PATHS or Path(path).name in SHARED_NAMES:
+            return list(members), f"{path} changed, so every member runs"
+    affected = {
+        member
+        for member in members
+        if any(_inside(path, member) for path in changed)
+        or any(_inside(path, extra) for path in changed for extra in OUTSIDE_INPUTS.get(member, ()))
+    }
+    grew = True
+    while grew:
+        grew = False
+        for member in members:
+            if member not in affected and dependencies.get(member, set()) & affected:
+                affected.add(member)
+                grew = True
+    selected = [member for member in members if member in affected]
+    return selected, f"{len(changed)} changed path(s) since {BASE_REF}"
+
+
+def git_output(root: Path, args: list[str]) -> str:
+    """Run git in `root` with no GIT_* variable from a hook, and return its output."""
+    environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    result = subprocess.run(
+        ["git", "-C", str(root), *args], env=environment, capture_output=True, text=True, check=True
+    )
+    return result.stdout
+
+
+def changed_paths(root: Path, git: Callable[[list[str]], str] | None = None) -> list[str] | None:
+    """The paths of the branch, the work tree, and the untracked files; None when git fails."""
+    run = git if git is not None else (lambda args: git_output(root, args))
+    paths: set[str] = set()
+    try:
+        for args in (
+            ["diff", "--no-renames", "--name-only", f"{BASE_REF}...HEAD"],
+            ["diff", "--no-renames", "--name-only", "HEAD"],
+            ["ls-files", "--others", "--exclude-standard"],
+        ):
+            paths.update(line.strip() for line in run(args).splitlines() if line.strip())
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return sorted(paths)
+
+
+def selection(
+    root: Path,
+    members: list[str],
+    environment: Mapping[str, str],
+    changed: Callable[[Path], list[str] | None] | None = None,
+) -> tuple[list[str], str]:
+    """Return the members to test and why (GH92-AC13, AC14)."""
+    if environment.get(ALL_VARIABLE) == "1":
+        return list(members), f"{ALL_VARIABLE}=1, so every member runs"
+    if environment.get("CI") == "true":
+        return list(members), "CI=true, so every member runs"
+    paths = (changed or changed_paths)(root)
+    if paths is None:
+        return list(members), f"the change since {BASE_REF} is not known, so every member runs"
+    return select_members(members, member_dependencies(root, members), paths)
 
 
 def time_limit(environment: Mapping[str, str]) -> int:
@@ -456,6 +557,14 @@ def main() -> int:
     failed: list[str] = []
     printing = threading.Lock()
 
+    selected, reason = selection(ROOT, members, os.environ)
+    skipped = [m for m in members if m not in selected]
+    print(
+        f"Dart test selection (GH-92): {reason}; "
+        f"running {', '.join(selected) or 'no member'}; skipped {', '.join(skipped) or 'no member'}.",
+        flush=True,
+    )
+
     def run_one(member: str) -> None:
         """Run one member, then print its output whole (GH91-AC8)."""
         directory = ROOT / member
@@ -496,11 +605,13 @@ def main() -> int:
     # GH91-AC8: the server tests (the longest member) run in their own lane,
     # beside the other members, which run one after another in order.
     lane = None
-    if SERVER_PACKAGE in members:
+    if SERVER_PACKAGE in selected:
         lane = threading.Thread(target=run_one, args=(SERVER_PACKAGE,), daemon=True)
         lane.start()
     try:
         for member in members:
+            if member not in selected:
+                continue
             if member != SERVER_PACKAGE:
                 run_one(member)
         if lane is not None:
