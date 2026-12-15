@@ -55,7 +55,7 @@ void main() {
     icloud = Directory(
       '${home.path}/Library/Mobile Documents/com~apple~CloudDocs',
     )..createSync(recursive: true);
-    area = MemoryArea()..values[StorageAreaLinkStore.storageKey] = storedLinks;
+    area = MemoryArea()..values[oldLinksKey] = storedLinks;
     timers = FakeTimers();
     now = DateTime.utc(2026, 12, 14, 21);
     syncs = 0;
@@ -180,6 +180,28 @@ void main() {
       expect(syncs, 1);
     });
 
+    test('GH77-AC54: carries each record of the keyed store exactly, and '
+        'the records of the old value after they move', () async {
+      // One link has its own key, and one is still in the old value.
+      area.values
+        ..[oldLinksKey] = {
+          'https://example.org/b': storedLinks['https://example.org/b'],
+        }
+        ..['${KeyedLinkStore.keyPrefix}https://example.com/a'] =
+            storedLinks['https://example.com/a'];
+      final control = backup();
+      await control.load();
+      final result = await control.now();
+      expect(result, isA<BackupWritten>(), reason: control.status.lastError);
+      final path = (result as BackupWritten).path;
+      final links = jsonDecode(File('$path/links.json').readAsStringSync());
+      expect(links, [
+        storedLinks['https://example.com/a'],
+        storedLinks['https://example.org/b'],
+      ]);
+      expect(area.values, isNot(contains(oldLinksKey)));
+    });
+
     test('a failed sync does not stop the backup', () async {
       final control = backup(
         sync: () async => throw const SocketException('offline'),
@@ -201,7 +223,7 @@ void main() {
         expect(control.status.lastError, isNull);
 
         now = now.add(const Duration(hours: 1));
-        area.values[StorageAreaLinkStore.storageKey] = 'not a map';
+        area.values[oldLinksKey] = 'not a map';
         expect(await control.now(), isA<BackupFailed>());
         expect(control.status.lastGoodAt, good);
         expect(control.status.lastAt, now);
@@ -218,7 +240,7 @@ void main() {
     );
 
     test('an empty store is a backup of 0 links', () async {
-      area.values.remove(StorageAreaLinkStore.storageKey);
+      area.values.remove(oldLinksKey);
       final control = backup();
       await control.load();
       final result = await control.now();

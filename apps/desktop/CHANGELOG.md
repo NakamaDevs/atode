@@ -11,6 +11,17 @@ lines under the new version. See `docs/releasing.md`.
 - The backup keeps the article text of each link, in `articles/` (#41
   step 3). If the app cannot read the article texts, the backup still
   writes the links.
+- The app keeps each link in one of 256 bucket files, not all links in
+  one file (#77). With 150,000 links a save writes in 62 ms; it was
+  3.1 s. The app reads the library one time at its start, about 4 s
+  with 150,000 links. After that the list and the search read only the
+  bucket files that changed. The first start after the update moves the
+  links of the old file, about 16 s for 150,000 links. The sign-in and
+  the unsent changes stay. Update the CLI and the MCP server too: an
+  older version shows no links in a moved profile.
+- A sync applies each page of the server when it comes and saves its
+  place, so a stopped first sync continues.
+- A backup has the same records as before.
 
 ## [0.10.0] - 2026-12-15
 

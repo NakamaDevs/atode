@@ -10,7 +10,6 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'storage_area.dart';
-import 'storage_area_link_store.dart';
 import 'sync_state.dart';
 
 /// The `putAttributes` call of a server (GH-41), which replaces one
@@ -122,7 +121,7 @@ final class LinkSync {
        _random = random ?? Random(),
        _delay = delay ?? Future<void>.delayed;
 
-  final StorageAreaLinkStore store;
+  final KeyedLinkStore store;
   final SyncStateStore state;
 
   /// Guards each read-then-write step of the store and the queue.
@@ -257,9 +256,10 @@ final class LinkSync {
     Iterable<String> normalizedUrls,
     DateTime at,
   ) => lock.run(() async {
-    final stored = await store.readAll();
+    final wanted = normalizedUrls.toSet();
+    final stored = await store.findAll(wanted);
     final links = [
-      for (final key in normalizedUrls.toSet())
+      for (final key in wanted)
         if (stored[key] case final link? when link.isArchived) link,
     ];
     if (links.isEmpty) return links;
@@ -277,7 +277,7 @@ final class LinkSync {
         },
       ),
     );
-    await store.apply(remove: keys);
+    await store.writeAll(remove: keys);
     return links;
   });
 
@@ -362,7 +362,11 @@ final class LinkSync {
     final sentLinks = <String, Link?>{};
     final outgoing = await lock.run(() async {
       snapshot = ours(await state.read());
-      final links = await store.readAll();
+      // Only the links of the queue, never the library (GH77-AC51).
+      final links = await store.findAll({
+        ...snapshot.pending,
+        ...snapshot.changes.keys,
+      });
       // Tombstones go first. A delete that makes room in a full account
       // then reaches the server before, or with, the links that need the
       // room (GH40-AC17).
@@ -400,7 +404,9 @@ final class LinkSync {
       // Another process can change a link, and sync it, while this run
       // waits for the server. The answer is then older than the local
       // link, so it is not applied; the pull below brings the new state.
-      final now = await store.readAll();
+      final now = await store.findAll([
+        for (final answer in merged) answer.key,
+      ]);
       final applied = await _apply([
         for (final answer in merged)
           if (now[answer.key] == sentLinks[answer.key]) answer,
@@ -408,21 +414,17 @@ final class LinkSync {
       if (!identical(applied, next)) await state.write(applied);
     });
 
-    final pulled = await _pull(backend, snapshot.cursor);
+    final received = await _pull(backend, snapshot.cursor, ours);
 
-    await lock.run(() async {
-      final current = ours(await state.read());
-      final applied = await _apply(pulled.states, current);
-      await state.write(
-        applied.copyWith(
-          cursor: pulled.cursor,
-          clearCursor: pulled.cursor == null,
+    await lock.run(
+      () => _mutate(
+        (s) => ours(s).copyWith(
           syncedAt: _clock().toUtc(),
           clearError: true,
           clearRetry: true,
         ),
-      );
-    });
+      ),
+    );
 
     // The queue goes after the pull, so each value is the merge of the
     // server value and the local one (GH82-AC6).
@@ -432,10 +434,7 @@ final class LinkSync {
         () => _mutate((s) => ours(s).copyWith(attributesWait: wait)),
       );
     }
-    return SyncOutcome.synced(
-      sent: outgoing.length,
-      received: pulled.states.length,
-    );
+    return SyncOutcome.synced(sent: outgoing.length, received: received);
   }
 
   /// Sends the queued [atodeNamespace] values with
@@ -516,7 +515,9 @@ final class LinkSync {
   Future<SyncState> _apply(List<LinkState> incoming, SyncState current) async {
     if (incoming.isEmpty) return current;
     final queue = {...current.attributes};
-    final links = await store.readAll();
+    final links = await store.findAll({
+      for (final state in incoming) state.key,
+    });
     final pending = current.pending.toSet();
     // The last result of each key: a link to store, or null to remove.
     final results = <String, Link?>{};
@@ -563,7 +564,7 @@ final class LinkSync {
         results[key] = result.link;
       }
     }
-    await store.apply(
+    await store.writeAll(
       put: results.values.whereType<Link>(),
       remove: [
         for (final entry in results.entries)
@@ -592,15 +593,48 @@ final class LinkSync {
     return (change ?? const PendingChange()).stateOf(local);
   }
 
-  /// Pulls changes from [cursor]. When the server refuses the cursor, as
-  /// after a database reset (M4-AC11), it pulls everything again. Applying
-  /// a state twice changes nothing, so this is safe.
-  Future<StatePullResult> _pull(SyncBackend backend, String? cursor) async {
-    if (cursor == null) return pullAllChanges(backend);
-    try {
-      return await pullAllChanges(backend, since: cursor);
-    } on InvalidListRequest {
-      return pullAllChanges(backend);
+  /// Pulls the change pages from [cursor], applies each page when it
+  /// comes, and saves its cursor with it (GH77-AC52). So a first sync of a
+  /// large library does not hold every link, and a stopped sync continues
+  /// at its last page. Returns how many different links came.
+  ///
+  /// When the server refuses the cursor, as after a database reset
+  /// (M4-AC11), it pulls everything again one time. Applying a state twice
+  /// changes nothing, so this is safe. Throws [StateError] when a page
+  /// says that more follow but gives a cursor that this pull already saw.
+  Future<int> _pull(
+    SyncBackend backend,
+    String? cursor,
+    SyncState Function(SyncState) ours,
+  ) async {
+    final keys = <String>{};
+    var seen = <String?>{cursor};
+    var again = cursor != null;
+    var at = cursor;
+    while (true) {
+      final StatePage page;
+      try {
+        page = await backend.pullChanges(at);
+      } on InvalidListRequest {
+        if (!again) rethrow;
+        again = false;
+        at = null;
+        seen = {null};
+        continue;
+      }
+      if (page.hasMore && !seen.add(page.cursor)) {
+        throw StateError(
+          'The server says more pages follow, but it returned cursor '
+          '${page.cursor} again.',
+        );
+      }
+      await lock.run(() async {
+        final applied = await _apply(page.states, ours(await state.read()));
+        await state.write(applied.copyWith(cursor: page.cursor));
+      });
+      keys.addAll([for (final state in page.states) state.key]);
+      at = page.cursor;
+      if (!page.hasMore) return keys.length;
     }
   }
 

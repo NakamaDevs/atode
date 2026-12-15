@@ -433,11 +433,17 @@ own token that you can revoke by itself.
 
 | File | Holds |
 |---|---|
-| `atode.links.v1.json` | The local copy of your links |
+| `bucket-00.jsonl` to `bucket-ff.jsonl` | The local copy of your links. Each link is in one of these 256 files, so a save writes one small file |
+| `atode.links.v1.json` | Only in a profile of version 0.7.0 or older: every link in one file. The first command of a newer version moves the links to the bucket files and removes this file |
 | `atode.sync.v1.json` | The queue of unsent changes and the sync position |
 | `atode.config.v1.json` | The server URL |
 | `lock` | Empty. Two `atode` processes use it to take turns. |
 | `import/` | The checkpoint, the lock, and the dry run counts of an import. No link data. |
+
+Update the CLI, the MCP server, and the desktop app together. A version
+that still reads `atode.links.v1.json` shows no links in a profile that a
+newer version moved. It loses no data: the newer version takes each link
+that the older one saves there.
 
 These files hold your reading list in plain text. The modes keep other
 users of the computer out, but not other programs that you run.
@@ -545,5 +551,7 @@ keep their format.
 - No tags, no title edits, and no delete command.
 - No search in the text of a page.
 - No background sync: the CLI syncs when a command runs.
-- The whole local copy is one JSON file. Search of 10,000 links is fast; a
-  library of more than 100,000 links makes every command slower.
+- `atode list`, `atode search`, and a command with a ref read every link
+  of the local copy: about 4 s with 150,000 links that have GoodLinks
+  data. A command with a URL in place of a ref reads one bucket file.
+  `atode save` takes about 60 ms with that library.

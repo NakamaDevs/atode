@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:atode_cli/src/sync/link_sync.dart';
-import 'package:atode_cli/src/sync/storage_area_link_store.dart';
+import 'package:atode_cli/src/sync/storage_area.dart';
 import 'package:atode_cli/src/sync/sync_state.dart';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
@@ -36,7 +36,7 @@ ServerpodClientException methodNotFound() =>
 
 void main() {
   late FakeStorageArea area;
-  late StorageAreaLinkStore store;
+  late KeyedLinkStore store;
   late SyncStateStore state;
   late FakeServer server;
   late DateTime now;
@@ -85,7 +85,7 @@ void main() {
 
   setUp(() {
     area = FakeStorageArea();
-    store = StorageAreaLinkStore(area);
+    store = KeyedLinkStore(area);
     state = SyncStateStore(area);
     server = FakeServer();
     now = DateTime.utc(2026, 12, 15, 9);
@@ -287,7 +287,7 @@ void main() {
   test('GH82-AC7: two devices keep the work of both', () async {
     // Device B shares the server and the putAttributes call.
     final areaB = FakeStorageArea();
-    final storeB = StorageAreaLinkStore(areaB);
+    final storeB = KeyedLinkStore(areaB);
     final syncB = LinkSync(
       store: storeB,
       state: SyncStateStore(areaB),

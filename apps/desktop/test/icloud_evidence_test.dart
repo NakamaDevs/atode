@@ -61,8 +61,7 @@ void main() {
     );
     expect(place, isNotNull, reason: 'iCloud Drive is off on this Mac.');
     final records = syntheticLinks();
-    final area = MemoryArea()
-      ..values[StorageAreaLinkStore.storageKey] = records;
+    final area = MemoryArea()..values[oldLinksKey] = records;
     final backup = DesktopBackup(
       area: area,
       findPlace: () => place,

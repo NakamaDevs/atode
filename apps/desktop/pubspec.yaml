@@ -69,6 +69,10 @@ dependency_overrides:
     path: ../../packages/atode_client
   atode_core:
     path: ../../packages/atode_core
+  atode_local:
+    path: ../../packages/atode_local
+  atode_local_io:
+    path: ../../packages/atode_local_io
   atode_mcp:
     path: ../../packages/atode_mcp
   atode_sync:

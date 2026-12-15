@@ -9,7 +9,8 @@
 ///   and [EnvironmentVault]. An app can give its own.
 /// - [SignIn] is the seam for sign-in. [BrowserSignIn] opens the sign-in
 ///   page of the server (#53), and [PastedTokenSignIn] takes a token.
-/// - [FileStorageArea], [Profile], and [ProfileLock] keep the local copy.
+/// - [openProfileArea], [Profile], and [ProfileLock] keep the local copy:
+///   each link in a bucket file, and each other key in a plain file.
 /// - [LocalLinkPort] and [serveMcp] are the local MCP server (#29).
 /// - [runAtode] runs one command line, as the `atode` binary does.
 library;
@@ -32,9 +33,9 @@ export 'src/sign_in/browser_sign_in.dart';
 export 'src/sign_in/sign_in.dart';
 export 'src/store/file_storage_area.dart';
 export 'src/store/profile.dart';
+export 'src/store/profile_area.dart';
 export 'src/sync/link_sync.dart';
 export 'src/sync/storage_area.dart';
-export 'src/sync/storage_area_link_store.dart';
 export 'src/sync/sync_state.dart';
 export 'src/system.dart';
 export 'src/vault/mac_keychain_vault.dart';

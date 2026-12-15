@@ -8,6 +8,12 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The list reads only the link files that changed since the last list
+  (#77). With a large library the app reads every link one time at its
+  start, not after each action.
+- When the app moves the links of an old version, it never replaces a
+  link that already has its own entry.
+
 - The app widget takes the default server URL of the sync screen as a
   parameter (#87). The app still shows `https://atode.nakamadevs.com/`.
   The screenshot gallery gives a synthetic host, so no image shows the

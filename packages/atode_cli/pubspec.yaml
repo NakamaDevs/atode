@@ -15,6 +15,8 @@ dependencies:
   atode_client: any
   atode_backup: any
   atode_core: any
+  atode_local: any
+  atode_local_io: any
   atode_mcp: any
   atode_sync: any
   crypto: 3.0.8

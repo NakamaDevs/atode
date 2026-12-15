@@ -1,21 +1,8 @@
-/// A key-value store of JSON values, such as `chrome.storage.local` or a
-/// folder of JSON files.
-///
-/// Values are JSON-like: null, bool, num, String, List, or Map with String
-/// keys. Every call is asynchronous.
-///
-/// This is the interface of the Chrome extension, so the shared package of
-/// #17 can replace this folder with no change to the stored data.
-abstract interface class StorageArea {
-  /// Returns the value stored for [key], or null when there is none.
-  Future<Object?> get(String key);
-
-  /// Stores [value] for [key], replacing any earlier value.
-  Future<void> set(String key, Object? value);
-
-  /// Removes [key] and its value. Removing a missing key does nothing.
-  Future<void> remove(String key);
-}
+// The storage interfaces and the link store are those of the shared
+// package (#17, GH-77 Part 5), so a profile has the format of the other
+// clients.
+export 'package:atode_local/atode_local.dart'
+    show KeyedLinkStore, KeyedStorageArea, StorageArea;
 
 /// Runs steps one at a time, in the order they arrive.
 ///

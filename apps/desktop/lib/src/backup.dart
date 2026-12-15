@@ -117,7 +117,7 @@ final class DesktopBackup {
   /// The key of the status in the profile.
   static const storageKey = 'atode.desktop.backup.v1';
 
-  final StorageArea area;
+  final KeyedStorageArea area;
 
   /// The backup folder, or null when iCloud Drive is off.
   final Directory? Function() _findPlace;
@@ -299,16 +299,15 @@ final class DesktopBackup {
     } on Object {
       // The backup has the copy of this Mac, synced or not.
     }
-    final Object? stored;
+    final Map<String, Object?> stored;
     try {
-      stored = await area.get(StorageAreaLinkStore.storageKey);
-    } on Object catch (error) {
-      return BackupFailed('The links could not be read: $error');
-    }
-    if (stored != null && stored is! Map) {
+      stored = await storedLinkRecords(area);
+    } on FormatException {
       return const BackupFailed(
         'The stored links are not a JSON object. Nothing was written.',
       );
+    } on Object catch (error) {
+      return BackupFailed('The links could not be read: $error');
     }
     try {
       await place.create();
@@ -322,10 +321,7 @@ final class DesktopBackup {
       // The links are the backup; the articles are an addition.
     }
     final content = buildBackup(
-      records: {
-        for (final entry in (stored as Map? ?? const {}).entries)
-          '${entry.key}': entry.value,
-      },
+      records: stored,
       createdAt: _clock(),
       device: device,
       appVersion: desktopVersion,

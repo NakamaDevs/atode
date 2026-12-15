@@ -12,9 +12,9 @@ import 'package:crypto/crypto.dart';
 import 'atode_api.dart';
 import 'sign_in/sign_in.dart';
 import 'store/profile.dart';
+import 'store/profile_area.dart';
 import 'sync/link_sync.dart';
 import 'sync/storage_area.dart';
-import 'sync/storage_area_link_store.dart';
 import 'sync/sync_state.dart';
 import 'vault/token_vault.dart';
 import 'vault/vault_credential_store.dart';
@@ -125,7 +125,7 @@ final class ArticleRead {
 final class AtodeService {
   AtodeService({
     required this.profile,
-    required StorageArea area,
+    required KeyedStorageArea area,
     required this.vault,
     this.folder,
     this.open = openServerpodApi,
@@ -134,7 +134,8 @@ final class AtodeService {
     Random? random,
     Future<void> Function(Duration wait)? delay,
   }) : settings = ProfileSettings(area),
-       store = StorageAreaLinkStore(area),
+       store = KeyedLinkStore(area),
+       area = area,
        _clock = _toMilliseconds(clock ?? DateTime.now) {
     links = LinkSync(
       store: store,
@@ -160,7 +161,10 @@ final class AtodeService {
   final OpenApi open;
 
   final ProfileSettings settings;
-  final StorageAreaLinkStore store;
+  final KeyedLinkStore store;
+
+  /// The storage of the profile: the links, the settings, and the queue.
+  final KeyedStorageArea area;
 
   /// The queue and the sync run.
   late final LinkSync links;
@@ -485,8 +489,10 @@ final class AtodeService {
     int keep = 7,
   }) async {
     await sync();
-    final stored = await settings.area.get(StorageAreaLinkStore.storageKey);
-    if (stored != null && stored is! Map) {
+    final Map<String, Object?> records;
+    try {
+      records = await links.lock.run(() => storedLinkRecords(area));
+    } on FormatException {
       return const BackupFailed(
         'The stored links are not a JSON object. Nothing was written.',
       );
@@ -494,10 +500,7 @@ final class AtodeService {
     final articles = await backupArticles();
     await folder.create(recursive: true);
     final content = buildBackup(
-      records: {
-        for (final entry in (stored as Map? ?? const {}).entries)
-          '${entry.key}': entry.value,
-      },
+      records: records,
       createdAt: _clock(),
       device: device,
       appVersion: appVersion,

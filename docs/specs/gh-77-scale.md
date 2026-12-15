@@ -682,6 +682,19 @@ part.
 43. **A list, a search, and a ref still read every bucket** (decision
     18). `atode read <ref>` finds the link by a part of a hash, so it
     reads the library too. A URL in place of a ref reads one bucket.
+45. **A program that stays open reads the library one time.** The
+    desktop app reads the list after each action, and the local MCP
+    server for each tool call. With 150,000 links one list was 4.0 s and
+    about 0.9 GiB, so a save of 62 ms was followed by a list of 4 s.
+    `KeyedLinkStore` now keeps the links of each bucket file in memory
+    with the size and the time of the file. A list reads again only the
+    files that changed, also when another program changed them. The
+    storage area offers this through `PartitionedStorageArea`; an area
+    without it, such as `chrome.storage`, lists as before. The first
+    list of a program still reads every file. A command that runs one
+    time, such as `atode list` or `atode search`, is such a first list.
+    The memory for the links stays in use while the program runs; the
+    split of decision (b) for the phone makes it smaller.
 44. **A backup reads the keyed links.** `atode backup` and the backup of
     the desktop app write the same records as before, from the buckets.
 
@@ -770,6 +783,21 @@ Scenario: GH77-AC55 A profile with 150,000 links stays fast
   When one link is saved, and one link is marked read by its URL
   Then each step takes less than 0.5 s
   And the process uses less memory than the old store did
+```
+
+```gherkin
+Scenario: GH77-AC56 A second list reads only the bucket files that changed
+  Given a store on bucket files with 2,000 links, and one list was made
+  When one link is saved and the list is made again
+  Then the store reads one bucket file
+  And the list has the new link, in the order of the first list
+```
+
+```gherkin
+Scenario: GH77-AC57 A list sees the change of another program
+  Given two stores on one folder, and each made one list
+  When the first store saves a link, changes a link, and deletes a link
+  Then the next list of the second store has the three changes
 ```
 
 GH77-AC55 is a measurement, not a part of `mise run verify`:

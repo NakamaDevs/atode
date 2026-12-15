@@ -135,6 +135,19 @@ final class KeyedLinkStore implements BatchLinkStore {
       );
     }
     return _serial(() async {
+      final area = this.area;
+      if (area is PartitionedStorageArea && moveOldValue) {
+        final all = await _cachedList(area);
+        final links = includeArchived
+            ? all
+            : [
+                for (final link in all)
+                  if (!link.isArchived) link,
+              ];
+        return List.unmodifiable(
+          limit == null || limit >= links.length ? links : links.take(limit),
+        );
+      }
       final byKey = await _oldLinks();
       for (final entry in (await area.getPrefixed(keyPrefix)).entries) {
         if (_decode(entry.value) case final link?) {
@@ -149,6 +162,44 @@ final class KeyedLinkStore implements BatchLinkStore {
         limit == null || limit >= links.length ? links : links.take(limit),
       );
     });
+  }
+
+  /// The readable links of each partition, with the stamp that the
+  /// partition had when the store read it (GH77-AC56).
+  final _partitions = <int, ({String? stamp, List<Link> links})>{};
+
+  /// Every readable link in list order, from [_partitions].
+  List<Link>? _sorted;
+
+  /// Every readable link in list order. It reads only the partitions that
+  /// changed since the last list, also when another process changed them
+  /// (GH77-AC57). The first call reads each partition.
+  Future<List<Link>> _cachedList(PartitionedStorageArea area) async {
+    var changed = _sorted == null;
+    for (var partition = 0; partition < area.partitionCount; partition++) {
+      final stamp = await area.partitionStamp(partition);
+      final known = _partitions[partition];
+      if (known != null && known.stamp == stamp) continue;
+      if (stamp == null) {
+        _partitions[partition] = (stamp: null, links: const []);
+        changed = changed || (known != null && known.links.isNotEmpty);
+        continue;
+      }
+      final read = await area.readPartition(partition);
+      _partitions[partition] = (
+        stamp: read.stamp,
+        links: [
+          for (final entry in read.values.entries)
+            if (entry.key.startsWith(keyPrefix)) ?_decode(entry.value),
+        ],
+      );
+      changed = true;
+    }
+    if (changed) {
+      _sorted = [for (final partition in _partitions.values) ...partition.links]
+        ..sort(compareForList);
+    }
+    return _sorted!;
   }
 
   @override

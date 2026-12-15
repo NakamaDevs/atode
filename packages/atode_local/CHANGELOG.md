@@ -7,6 +7,9 @@ change also needs a line in the changelog of each client.
 
 ## [Unreleased]
 
+- `KeyedLinkStore` keeps a list cache on a `PartitionedStorageArea`
+  (#77): a list reads again only the partitions that changed.
+- The move of the old single value skips a link that has its own key.
 ### Added
 
 - The local copy keeps `customAttributes` and its clock of each link (#41).

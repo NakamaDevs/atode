@@ -11,7 +11,7 @@ void main() {
         .toList();
     expect(files, isNotEmpty);
     final allowed = RegExp(
-      r'''^(dart:(async|convert|math)|package:atode_(client|core|sync)/[a-z_]+\.dart|[a-z_]+\.dart)$''',
+      r'''^(dart:(async|convert|math)|package:atode_(client|core|local|sync)/[a-z_]+\.dart|[a-z_]+\.dart)$''',
     );
     for (final file in files) {
       final imports = RegExp(

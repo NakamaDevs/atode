@@ -8,6 +8,14 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The profile of the MCP server keeps each link in one of 256 bucket
+  files (#77). `atode mcp serve` reads the library one time. After that
+  a list or a search reads only the bucket files that changed: 17 ms to
+  73 ms with 150,000 links, from about 4 s for each call. The first
+  start after the update moves the links of the old file.
+- The server sends its build, `cli/<version>`, with each sync pull
+  (#77). A server with a minimum client version refuses a pull with no
+  build.
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.
 - `AtodeService.readArticle` reads the article text of one link from the

@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:atode_cli/src/sync/link_sync.dart';
-import 'package:atode_cli/src/sync/storage_area_link_store.dart';
+import 'package:atode_cli/src/sync/storage_area.dart';
 import 'package:atode_cli/src/sync/sync_state.dart';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
@@ -42,7 +42,7 @@ class CountingLink extends EndpointLink {
 
 void main() {
   late FakeStorageArea area;
-  late StorageAreaLinkStore store;
+  late KeyedLinkStore store;
   late SyncStateStore state;
   late FakeServer server;
   late DateTime now;
@@ -51,7 +51,7 @@ void main() {
 
   setUp(() {
     area = FakeStorageArea();
-    store = StorageAreaLinkStore(area);
+    store = KeyedLinkStore(area);
     state = SyncStateStore(area);
     server = FakeServer();
     now = DateTime.utc(2026, 12, 9, 12);
@@ -154,7 +154,10 @@ void main() {
     final outcome = await run();
 
     expect(outcome.received, 3);
-    final all = await store.readAll();
+    final all = {
+      for (final link in await store.list(includeArchived: true))
+        link.normalizedUrl: link,
+    };
     expect(all.keys, {link(1).normalizedUrl, link(3).normalizedUrl});
     expect(all[link(1).normalizedUrl]!.readAt, readAt);
     expect((await state.read()).pending, isEmpty);
@@ -363,11 +366,60 @@ void main() {
     expect(server.pulls, [null, '1', null]);
   });
 
+  test('GH77-AC51: a sync reads only the links that it changes', () async {
+    await store.writeAll(put: [for (var i = 100; i < 2100; i++) link(i)]);
+    await state.write(SyncState(serverUrl: serverUrl, cursor: '0'));
+    await sync.changeLocal(
+      link(100).normalizedUrl,
+      (current) => current.markRead(now),
+      now,
+    );
+    server.put(LinkState.created(link(3)));
+    area
+      ..prefixReads = 0
+      ..manyReads.clear();
+
+    final outcome = await run();
+
+    expect(outcome.status, SyncStatus.synced);
+    expect(outcome.sent, 1);
+    expect(area.prefixReads, 0, reason: 'The run read every link.');
+    final read = {for (final keys in area.manyReads) ...keys};
+    expect(read, {
+      '${KeyedLinkStore.keyPrefix}${link(100).normalizedUrl}',
+      '${KeyedLinkStore.keyPrefix}${link(3).normalizedUrl}',
+    });
+    expect(await store.find(link(3).normalizedUrl), link(3));
+  });
+
+  test('GH77-AC52: a sync applies each page and saves its place', () async {
+    for (var i = 1; i <= 7; i++) {
+      server.put(LinkState.created(link(i)));
+    }
+    server.pageSize = 2;
+    await state.write(SyncState(serverUrl: serverUrl));
+    // The calls: pages 1 to 3 answer, and the fourth call fails.
+    var calls = 0;
+    final failing = _FailingAfter(server, () => ++calls > 3);
+
+    final outcome = await sync.run(serverUrl: serverUrl, backend: failing);
+
+    expect(outcome.status, SyncStatus.failed);
+    expect(await store.list(includeArchived: true), hasLength(6));
+    expect((await state.read()).cursor, '6');
+
+    final next = await run();
+
+    expect(next.status, SyncStatus.synced);
+    expect(server.pulls.last, '6');
+    expect(await store.list(includeArchived: true), hasLength(7));
+  });
+
   test('an answer that is older than a change of another process is not '
       'applied', () async {
     await sync.saveLocal(link(1));
     final other = LinkSync(
-      store: StorageAreaLinkStore(area),
+      store: KeyedLinkStore(area),
       state: SyncStateStore(area),
       clock: () => now,
       random: Random(35),
@@ -471,4 +523,28 @@ void main() {
     expect(local!.customAttributes, attributes);
     expect(local.readAt, now);
   });
+}
+
+/// A backend whose `pullChanges` throws when [fails] says so.
+final class _FailingAfter implements SyncBackend {
+  _FailingAfter(this.inner, this.fails);
+
+  final SyncBackend inner;
+  final bool Function() fails;
+
+  @override
+  Future<List<LinkState>> pushStates(Iterable<LinkState> states) =>
+      inner.pushStates(states);
+
+  @override
+  Future<StatePage> pullChanges(String? cursor) async {
+    if (fails()) throw const FormatException('The connection ended.');
+    return inner.pullChanges(cursor);
+  }
+
+  @override
+  Future<void> push(Iterable<Link> links) => inner.push(links);
+
+  @override
+  Future<SyncPage> pull(String? cursor) => inner.pull(cursor);
 }

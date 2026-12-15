@@ -36,7 +36,7 @@ void main() {
     final service = controller.service;
     expect(service.profile, 'desktop');
     expect(service.folder!.path, p.join(home.path, 'atode', 'desktop'));
-    expect(service.store, isA<StorageAreaLinkStore>());
+    expect(service.store, isA<KeyedLinkStore>());
     expect(service.tokenFromEnvironment, isFalse);
     expect(
       await service.vault.read('desktop'),

@@ -32,7 +32,7 @@ import 'package:atode_local/atode_local.dart';
 /// it remembers, so it sees a write of another process (GH77-AC25). Two
 /// processes must not write at the same time: the caller holds a lock
 /// between processes, as the CLI does with its profile lock.
-final class BucketFileStorageArea implements KeyedStorageArea {
+final class BucketFileStorageArea implements PartitionedStorageArea {
   /// With [plain], the keys outside the buckets go to that area, and
   /// [getPrefixed] reads bucket keys only. [prepareFolder] runs before a
   /// write, in place of the creation of the folder. [fileCreated] runs
@@ -166,6 +166,33 @@ final class BucketFileStorageArea implements KeyedStorageArea {
     }
     return _buckets[bucket]!;
   }
+
+  @override
+  int get partitionCount => bucketCount;
+
+  static String? _stampText((int, DateTime)? stamp) =>
+      stamp == null ? null : '${stamp.$1} ${stamp.$2.microsecondsSinceEpoch}';
+
+  var _unstableReads = 0;
+
+  @override
+  Future<String?> partitionStamp(int partition) async =>
+      _stampText(await _stamp(_bucketFile(partition)));
+
+  @override
+  Future<PartitionRead> readPartition(int partition) => _serial(() async {
+    final before = await _stamp(_bucketFile(partition));
+    final values = await _readBucket(partition);
+    final after = _buckets[partition]!.stamp;
+    return (
+      // Another process wrote the file during the read: the values can be
+      // of either state, so the caller must read again.
+      stamp: before == after
+          ? _stampText(after)
+          : 'changed during read ${_unstableReads++}',
+      values: values,
+    );
+  });
 
   Future<void> _setPlain(String key, Object? value) async {
     if (plain case final area?) return area.set(key, value);

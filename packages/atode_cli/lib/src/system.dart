@@ -8,8 +8,8 @@ import 'atode_service.dart';
 import 'cli/cli_io.dart';
 import 'import/goodlinks/goodlinks_cli.dart' show GoodLinksOutput;
 import 'sign_in/browser_sign_in.dart';
-import 'store/file_storage_area.dart';
 import 'store/profile.dart';
+import 'store/profile_area.dart';
 import 'vault/token_vault.dart';
 
 /// The [AtodeService] of the profile [name] on this computer: its folder,
@@ -34,7 +34,7 @@ AtodeService openProfileService(
   );
   return AtodeService(
     profile: profile.name,
-    area: FileStorageArea(profile.folder),
+    area: openProfileArea(profile.folder),
     folder: profile.folder,
     vault: EnvironmentVault(
       variables,

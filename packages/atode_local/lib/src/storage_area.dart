@@ -28,3 +28,28 @@ abstract interface class KeyedStorageArea implements StorageArea {
   /// Removes every key of [keys], in one call.
   Future<void> removeMany(Iterable<String> keys);
 }
+
+/// One read of a partition: its [stamp] at the time of the read, and each
+/// key in it with its value.
+typedef PartitionRead = ({String? stamp, Map<String, Object?> values});
+
+/// A [KeyedStorageArea] that keeps a set of its keys in a fixed number of
+/// partitions, such as bucket files, and can say whether a partition
+/// changed (GH-77 decision 45).
+///
+/// `KeyedLinkStore` uses it to list a large library again without a read
+/// of every link.
+abstract interface class PartitionedStorageArea implements KeyedStorageArea {
+  /// The number of partitions. It never changes.
+  int get partitionCount;
+
+  /// A text that changes when the content of [partition] changes, also by
+  /// another process, or null when the partition has no content.
+  Future<String?> partitionStamp(int partition);
+
+  /// Each key of [partition] with its value, and the stamp that the
+  /// partition had then. When the partition changed during the read, the
+  /// stamp is one that [partitionStamp] never gives, so the next
+  /// comparison reads again.
+  Future<PartitionRead> readPartition(int partition);
+}

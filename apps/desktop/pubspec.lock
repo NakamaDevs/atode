@@ -45,6 +45,20 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  atode_local:
+    dependency: "direct overridden"
+    description:
+      path: "../../packages/atode_local"
+      relative: true
+    source: path
+    version: "0.0.0"
+  atode_local_io:
+    dependency: "direct overridden"
+    description:
+      path: "../../packages/atode_local_io"
+      relative: true
+    source: path
+    version: "0.0.0"
   atode_mcp:
     dependency: "direct overridden"
     description:

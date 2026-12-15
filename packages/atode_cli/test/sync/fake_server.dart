@@ -25,6 +25,9 @@ final class FakeServer implements SyncBackend {
   String? refusedCursor;
   Object? refusal;
 
+  /// The most states of one `pullChanges` answer, or null for all.
+  int? pageSize;
+
   int get calls => pushes.length + pulls.length;
 
   /// Stores [state] as another client would.
@@ -58,11 +61,16 @@ final class FakeServer implements SyncBackend {
     if (failures.isNotEmpty) throw failures.removeAt(0);
     if (cursor != null && cursor == refusedCursor) throw refusal!;
     final from = cursor == null ? 0 : int.parse(cursor);
-    final keys = <String>{...log.skip(from)};
+    final size = pageSize;
+    final entries = size == null
+        ? log.skip(from).toList()
+        : log.skip(from).take(size).toList();
+    final keys = <String>{...entries};
+    final next = from + entries.length;
     return StatePage(
       states: [for (final key in keys) states[key]!],
-      cursor: '${log.length}',
-      hasMore: false,
+      cursor: '$next',
+      hasMore: next < log.length,
     );
   }
 

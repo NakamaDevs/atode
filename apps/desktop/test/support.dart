@@ -24,7 +24,7 @@ const serverUrl = 'https://atode.example/';
 
 /// A [StorageArea] in memory that keeps values as JSON text, as the file
 /// area does, so a test can read every byte the app stored.
-final class MemoryArea implements StorageArea {
+final class MemoryArea implements KeyedStorageArea {
   final values = <String, Object?>{};
 
   @override
@@ -35,6 +35,26 @@ final class MemoryArea implements StorageArea {
 
   @override
   Future<void> remove(String key) async => values.remove(key);
+
+  @override
+  Future<Map<String, Object?>> getMany(Iterable<String> keys) async => {
+    for (final key in keys)
+      if (values[key] != null) key: values[key],
+  };
+
+  @override
+  Future<Map<String, Object?>> getPrefixed(String prefix) async => {
+    for (final entry in values.entries)
+      if (entry.key.startsWith(prefix)) entry.key: entry.value,
+  };
+
+  @override
+  Future<void> setMany(Map<String, Object?> items) async =>
+      values.addAll(items);
+
+  @override
+  Future<void> removeMany(Iterable<String> keys) async =>
+      keys.forEach(values.remove);
 }
 
 /// A vault in memory. With [missing], it acts as a Linux system with no

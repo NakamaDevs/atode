@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:atode_cli/src/store/file_storage_area.dart';
 import 'package:atode_cli/src/store/profile.dart';
-import 'package:atode_cli/src/sync/storage_area_link_store.dart';
+import 'package:atode_cli/src/store/profile_area.dart';
+import 'package:atode_cli/src/sync/storage_area.dart';
 import 'package:atode_sync_testing/link_store_contract.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -20,8 +21,8 @@ void main() {
   group('GH34-AC9: the link store on files meets the LinkStore contract', () {
     var count = 0;
     linkStoreContract(
-      () async => StorageAreaLinkStore(
-        FileStorageArea(Directory(p.join(temp.path, 'store-${count++}'))),
+      () async => KeyedLinkStore(
+        openProfileArea(Directory(p.join(temp.path, 'store-${count++}'))),
       ),
     );
   });

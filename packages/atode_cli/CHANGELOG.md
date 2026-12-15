@@ -12,7 +12,20 @@ under the new version. See `docs/releasing.md`.
   `articles/` (#41 step 3). `atode restore` sends the article texts that
   the account does not have, and never replaces one. With a server before
   0.15.0, the backup and the restore skip the articles.
-
+- A profile keeps each link in one of 256 bucket files, not all links in
+  one file (#77). With 150,000 links, `atode save` writes in 62 ms; it
+  was 3.1 s. The first command after the update moves the links of
+  `atode.links.v1.json` to the bucket files, about 16 s for 150,000
+  links, and then removes that file. The settings, the sign-in, and the
+  unsent changes stay. Update the CLI, the MCP server, and the desktop
+  app together: an older version shows no links in a moved profile.
+- A sync reads only the links that it changes, applies each page of the
+  server when it comes, and saves its place. A first sync of a large
+  library does not hold every link in memory, and a stopped sync
+  continues.
+- `atode list`, `atode search`, and a command with a ref still read
+  every link: about 4 s with 150,000 links. A command with a URL reads
+  one bucket file.
 - The `atode_client` comment of `link.putAttributes` says that the server
   merges the `atode` namespace (#83). The client code does not change.
 - `AtodeService.readArticle` reads the article text of one link from the

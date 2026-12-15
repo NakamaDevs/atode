@@ -116,7 +116,7 @@ Future<DesktopController> openDesktop({
     // profile, so a test profile never deletes a backup of the app.
     backup: operatingSystem == 'macos'
         ? (sync, report) => DesktopBackup(
-            area: service.settings.area,
+            area: service.area,
             findPlace: () => icloudBackupPlace(
               home: variables['HOME'] ?? '',
               environment: variables,
