@@ -67,7 +67,8 @@ final class KeyedLinkStore implements BatchLinkStore {
 
   /// Moves the entries of the old single value to their own keys, in
   /// writes of [moveBatch], then removes the old value (GH76-AC3). If it
-  /// stops before the end, the next start moves them again.
+  /// stops before the end, the next start moves the rest. An entry whose
+  /// link already has its own key does not move.
   Future<void> _moveOldValue() async {
     final old = await area.get(StorageAreaLinkStore.storageKey);
     if (old == null) return;
@@ -82,10 +83,16 @@ final class KeyedLinkStore implements BatchLinkStore {
       final end = start + moveBatch < entries.length
           ? start + moveBatch
           : entries.length;
-      await area.setMany({
+      final batch = {
         for (final entry in entries.sublist(start, end))
           _key('${entry.key}'): entry.value,
-      });
+      };
+      // A link that has its own key is the newer one (GH77-AC49): an
+      // earlier move stored it, or an older program wrote the old value
+      // again after the move.
+      final stored = await area.getMany(batch.keys);
+      batch.removeWhere((key, _) => stored[key] != null);
+      if (batch.isNotEmpty) await area.setMany(batch);
     }
     await area.remove(StorageAreaLinkStore.storageKey);
   }

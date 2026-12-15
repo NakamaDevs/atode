@@ -96,6 +96,37 @@ void main() {
     });
   });
 
+  group('GH77-AC49: the move never replaces a link with its own key', () {
+    test('keeps the keyed link and moves the other entries', () async {
+      final kept = link('a').markRead(noon.add(const Duration(hours: 1)));
+      await store.save(kept);
+      final other = link('b');
+      // An older program wrote the old value again after the move.
+      await StorageAreaLinkStore(area).writeAll(put: [link('a'), other]);
+
+      final next = KeyedLinkStore(area);
+
+      expect(await next.find(kept.normalizedUrl), kept);
+      expect(await next.find(other.normalizedUrl), other);
+      expect(area.values, isNot(contains(StorageAreaLinkStore.storageKey)));
+    });
+
+    test('GH77-AC48: a move that stopped starts again and stores each link '
+        'one time', () async {
+      final links = [for (var i = 0; i < 700; i++) link('old/$i')];
+      await StorageAreaLinkStore(area).writeAll(put: links);
+      // The first 500 entries moved before the stop.
+      await area.setMany({
+        for (final link in links.take(500)) keyOf(link): link.toJson(),
+      });
+
+      final listed = await store.list(includeArchived: true);
+
+      expect(listed, hasLength(700));
+      expect(area.values, isNot(contains(StorageAreaLinkStore.storageKey)));
+    });
+  });
+
   group('GH76-AC8: a store that does not move the old value', () {
     test('reads the old value too, and never writes', () async {
       final a = link('a');
