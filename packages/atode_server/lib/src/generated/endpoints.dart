@@ -10,6 +10,8 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:atode_server/src/generated/articles/article_update.dart'
+    as _ijsvi1da;
 import 'package:atode_server/src/generated/backups/backup_report_data.dart'
     as _ilpsiu64;
 import 'package:atode_server/src/generated/links/attributes_update.dart'
@@ -21,6 +23,7 @@ import 'package:serverpod/serverpod.dart' as _is;
 
 import '../accounts/account_endpoint.dart' as _izzfgwyn;
 import '../accounts/device_endpoint.dart' as _ir51a7e0;
+import '../articles/article_endpoint.dart' as _i1lizuos;
 import '../backups/backup_endpoint.dart' as _i96fuewi;
 import '../links/link_endpoint.dart' as _iu7d81qv;
 
@@ -36,6 +39,8 @@ class Endpoints extends _is.EndpointDispatch {
       'account': _izzfgwyn.AccountEndpoint()
         ..initialize(server, 'account', null),
       'device': _ir51a7e0.DeviceEndpoint()..initialize(server, 'device', null),
+      'article': _i1lizuos.ArticleEndpoint()
+        ..initialize(server, 'article', null),
       'backup': _i96fuewi.BackupEndpoint()..initialize(server, 'backup', null),
       'link': _iu7d81qv.LinkEndpoint()..initialize(server, 'link', null),
     };
@@ -251,6 +256,84 @@ class Endpoints extends _is.EndpointDispatch {
               (endpoints['device'] as _ir51a7e0.DeviceEndpoint).refresh(
                 session,
                 params['token'],
+              ),
+        ),
+      },
+    );
+    connectors['article'] = _is.EndpointConnector(
+      name: 'article',
+      endpoint: endpoints['article']!,
+      methodConnectors: {
+        'read': _is.MethodConnector(
+          name: 'read',
+          params: {
+            'normalizedUrl': _is.ParameterDescription(
+              name: 'normalizedUrl',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['article'] as _i1lizuos.ArticleEndpoint).read(
+                session,
+                params['normalizedUrl'],
+              ),
+        ),
+        'readMany': _is.MethodConnector(
+          name: 'readMany',
+          params: {
+            'normalizedUrls': _is.ParameterDescription(
+              name: 'normalizedUrls',
+              type: _is.getType<List<String>>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['article'] as _i1lizuos.ArticleEndpoint).readMany(
+                session,
+                params['normalizedUrls'],
+              ),
+        ),
+        'digests': _is.MethodConnector(
+          name: 'digests',
+          params: {
+            'after': _is.ParameterDescription(
+              name: 'after',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'limit': _is.ParameterDescription(
+              name: 'limit',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['article'] as _i1lizuos.ArticleEndpoint).digests(
+                session,
+                params['after'],
+                params['limit'],
+              ),
+        ),
+        'put': _is.MethodConnector(
+          name: 'put',
+          params: {
+            'updates': _is.ParameterDescription(
+              name: 'updates',
+              type: _is.getType<List<_ijsvi1da.ArticleUpdate>>(),
+              nullable: false,
+            ),
+            'onlyIfMissing': _is.ParameterDescription(
+              name: 'onlyIfMissing',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['article'] as _i1lizuos.ArticleEndpoint).put(
+                session,
+                params['updates'],
+                params['onlyIfMissing'],
               ),
         ),
       },

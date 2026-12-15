@@ -1,0 +1,7 @@
+### One write of article.put (GH-41 step 3).
+class: ArticleUpdate
+fields:
+  normalizedUrl: String
+  markdown: String
+  ### A namespace name: [a-z0-9_-], as in customAttributes.
+  source: String

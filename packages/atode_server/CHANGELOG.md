@@ -22,6 +22,14 @@ under the new version. See `docs/releasing.md`.
 
 ### Added
 
+- Article text of a link has its own table, `article`, with one row for
+  each link (#41 step 3). The new `article` endpoint reads one article
+  (`read`), up to 50 (`readMany`), a page of digests for a backup
+  (`digests`), and stores up to 50 articles of 1 MiB in all (`put`). An
+  article write is not in the sync feed, so no client changes. A link
+  that becomes a tombstone loses its article. The server takes requests
+  up to 3 MiB, from 512 KiB, so a batch of 1 MiB of Markdown fits.
+  Migration `20261215053420144-article-text` adds the table.
 - The setting `ATODE_MIN_CLIENT_VERSIONS` (#77). With it, `link.changes`
   and `link.list` refuse a client build below a minimum version with
   `ClientUpdateRequired` ("Update Atode"), so an old client does not start

@@ -1,0 +1,9 @@
+### The article text of one link on the wire (GH-41 step 3).
+class: ArticleData
+fields:
+  normalizedUrl: String
+  markdown: String
+  source: String
+  sha256: String
+  bytes: int
+  updatedAt: DateTime

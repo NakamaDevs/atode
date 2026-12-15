@@ -1,0 +1,6 @@
+### The digest of the article of one link (GH-41 step 3).
+class: ArticleDigest
+fields:
+  normalizedUrl: String
+  sha256: String
+  bytes: int

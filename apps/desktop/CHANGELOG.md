@@ -20,6 +20,8 @@ lines under the new version. See `docs/releasing.md`.
   GoodLinks" and stay as they are. Your highlights go into the `atode`
   namespace and sync with the note. The app has no source of article
   text yet, so this works when a source gives the text.
+- The app builds with the `atode_client` that has the `article` endpoint
+  (#41 step 3). The app does not call it yet, so it does not change.
 
 ## [0.8.0] - 2026-12-15
 

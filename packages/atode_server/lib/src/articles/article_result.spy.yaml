@@ -1,0 +1,12 @@
+### What article.put did with one write (GH-41 step 3).
+enum: ArticleResult
+serialized: byName
+values:
+  ### The text is stored.
+  - stored
+  ### The same text was stored. Nothing changed.
+  - unchanged
+  ### The account has no live link with this key. Nothing changed.
+  - notFound
+  ### onlyIfMissing, and the link has an article. Nothing changed.
+  - kept

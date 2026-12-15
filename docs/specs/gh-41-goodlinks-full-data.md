@@ -522,8 +522,8 @@ Markdown, and about 3 to 4 hours of `link content` calls in one import.
     The text must be valid UTF-8 and have no NUL. A `put` that breaks a
     limit throws `InvalidArticleRequest` and stores nothing. The import
     skips a larger article and counts it. The server `maxRequestSize`
-    goes from 512 KiB to 2 MiB, so a batch of 1 MiB fits with its JSON
-    escapes.
+    goes from 512 KiB to 3 MiB. JSON writes a quote or a line end as two
+    bytes, so 1 MiB of Markdown is at most 2 MiB on the wire.
 13. **A deleted link loses its article.** When a link becomes a
     tombstone, by `delete`, by a sync merge, or by the archive cleanup,
     the same transaction deletes its article row. A link that comes back
@@ -651,8 +651,8 @@ Scenario: GH41-AC35 onlyIfMissing keeps the stored text
 ```gherkin
 Scenario: GH41-AC36 A 1 MiB batch fits the request size
   Given the server config of production
-  When the client puts one article of 1,048,576 bytes of Markdown with many quotes and line ends
-  Then the result is stored
+  When a put has one article of 1,048,576 bytes of quotes and line ends
+  Then its JSON body is smaller than maxRequestSize of 3 MiB
 ```
 
 ### The import

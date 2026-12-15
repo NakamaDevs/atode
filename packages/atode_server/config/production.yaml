@@ -34,7 +34,7 @@ redis:
   host: localhost
   port: 6379
 
-maxRequestSize: 524288
+maxRequestSize: 3145728
 
 sessionLogs:
   persistentEnabled: false

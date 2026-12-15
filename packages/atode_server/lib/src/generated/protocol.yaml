@@ -16,6 +16,11 @@ account:
 device:
   - start:
   - refresh:
+article:
+  - read:
+  - readMany:
+  - digests:
+  - put:
 backup:
   - report:
 link:

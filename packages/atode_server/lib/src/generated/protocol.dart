@@ -13,6 +13,12 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:atode_server/src/generated/accounts/client_info.dart'
     as _iqyrbb21;
+import 'package:atode_server/src/generated/articles/article_data.dart'
+    as _iqym6io2;
+import 'package:atode_server/src/generated/articles/article_result.dart'
+    as _i66s6l4i;
+import 'package:atode_server/src/generated/articles/article_update.dart'
+    as _ijsvi1da;
 import 'package:atode_server/src/generated/backups/backup_report_info.dart'
     as _iavchdxh;
 import 'package:atode_server/src/generated/links/attributes_result.dart'
@@ -40,6 +46,13 @@ import 'accounts/invalid_client_request.dart' as _irqiwgde;
 import 'accounts/new_client_token.dart' as _icp4qt0l;
 import 'accounts/token_not_traded.dart' as _irb1jzea;
 import 'accounts/web_session_row.dart' as _io66u663;
+import 'articles/article_data.dart' as _iwg297a6;
+import 'articles/article_digest.dart' as _ide7kfr8;
+import 'articles/article_digest_page.dart' as _i26ml8mp;
+import 'articles/article_result.dart' as _i6yybza3;
+import 'articles/article_row.dart' as _i79n5yzl;
+import 'articles/article_update.dart' as _iobj7h1t;
+import 'articles/invalid_article_request.dart' as _iotdj5li;
 import 'backups/backup_report_data.dart' as _i59znhl5;
 import 'backups/backup_report_info.dart' as _isi9ttla;
 import 'backups/backup_report_row.dart' as _i1zkdmt8;
@@ -79,6 +92,13 @@ export 'accounts/invalid_client_request.dart';
 export 'accounts/new_client_token.dart';
 export 'accounts/token_not_traded.dart';
 export 'accounts/web_session_row.dart';
+export 'articles/article_data.dart';
+export 'articles/article_digest.dart';
+export 'articles/article_digest_page.dart';
+export 'articles/article_result.dart';
+export 'articles/article_row.dart';
+export 'articles/article_update.dart';
+export 'articles/invalid_article_request.dart';
 export 'backups/backup_report_data.dart';
 export 'backups/backup_report_info.dart';
 export 'backups/backup_report_row.dart';
@@ -132,6 +152,13 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_icp4qt0l.NewClientToken>,
           _is.getType<_irb1jzea.TokenNotTraded>,
           _is.getType<_io66u663.WebSessionRow>,
+          _is.getType<_iwg297a6.ArticleData>,
+          _is.getType<_ide7kfr8.ArticleDigest>,
+          _is.getType<_i26ml8mp.ArticleDigestPage>,
+          _is.getType<_i6yybza3.ArticleResult>,
+          _is.getType<_i79n5yzl.ArticleRow>,
+          _is.getType<_iobj7h1t.ArticleUpdate>,
+          _is.getType<_iotdj5li.InvalidArticleRequest>,
           _is.getType<_i59znhl5.BackupReportData>,
           _is.getType<_isi9ttla.BackupReportInfo>,
           _is.getType<_i1zkdmt8.BackupReportRow>,
@@ -171,6 +198,13 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_icp4qt0l.NewClientToken?>,
           _is.getType<_irb1jzea.TokenNotTraded?>,
           _is.getType<_io66u663.WebSessionRow?>,
+          _is.getType<_iwg297a6.ArticleData?>,
+          _is.getType<_ide7kfr8.ArticleDigest?>,
+          _is.getType<_i26ml8mp.ArticleDigestPage?>,
+          _is.getType<_i6yybza3.ArticleResult?>,
+          _is.getType<_i79n5yzl.ArticleRow?>,
+          _is.getType<_iobj7h1t.ArticleUpdate?>,
+          _is.getType<_iotdj5li.InvalidArticleRequest?>,
           _is.getType<_i59znhl5.BackupReportData?>,
           _is.getType<_isi9ttla.BackupReportInfo?>,
           _is.getType<_i1zkdmt8.BackupReportRow?>,
@@ -199,6 +233,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_icmrygps.PasskeyInfo?>,
           _is.getType<_iif1h9oj.PasskeyRow?>,
           _is.getType<_ilaw0co6.RecoveryCodeRow?>,
+          _is.getType<List<_ide7kfr8.ArticleDigest>>,
           _is.getType<List<String>>,
           _is.getType<List<_iqbaac7h.LinkStateData>>,
           _is.getType<List<_irdcztoh.LinkData>>,
@@ -207,6 +242,9 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<String>>,
           _is.getType<List<_iqyrbb21.ClientInfo>>,
           _is.getType<List<_iavchdxh.BackupReportInfo>>,
+          _is.getType<List<_iqym6io2.ArticleData>>,
+          _is.getType<List<_i66s6l4i.ArticleResult>>,
+          _is.getType<List<_ijsvi1da.ArticleUpdate>>,
           _is.getType<List<_ilgttil8.SaveOutcome>>,
           _is.getType<List<_izo64med.AttributesResult>>,
           _is.getType<List<_ixnofejf.AttributesUpdate>>,
@@ -225,6 +263,13 @@ class Protocol extends _is.DatabaseSerializationManager
           'NewClientToken',
           'TokenNotTraded',
           'WebSessionRow',
+          'ArticleData',
+          'ArticleDigest',
+          'ArticleDigestPage',
+          'ArticleResult',
+          'ArticleRow',
+          'ArticleUpdate',
+          'InvalidArticleRequest',
           'BackupReportData',
           'BackupReportInfo',
           'BackupReportRow',
@@ -449,6 +494,85 @@ class Protocol extends _is.DatabaseSerializationManager
           ],
           type: 'btree',
           isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'article',
+      dartName: 'ArticleRow',
+      schema: 'public',
+      module: 'atode',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'linkId',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'markdown',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'source',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sha256',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'bytes',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'updatedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'article_fk_0',
+          columns: ['linkId'],
+          referenceTable: 'link',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'article_link_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'linkId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
           isPrimary: false,
         ),
       ],
@@ -1846,6 +1970,27 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _io66u663.WebSessionRow) {
       return _io66u663.WebSessionRow.fromJson(data) as T;
     }
+    if (t == _iwg297a6.ArticleData) {
+      return _iwg297a6.ArticleData.fromJson(data) as T;
+    }
+    if (t == _ide7kfr8.ArticleDigest) {
+      return _ide7kfr8.ArticleDigest.fromJson(data) as T;
+    }
+    if (t == _i26ml8mp.ArticleDigestPage) {
+      return _i26ml8mp.ArticleDigestPage.fromJson(data) as T;
+    }
+    if (t == _i6yybza3.ArticleResult) {
+      return _i6yybza3.ArticleResult.fromJson(data) as T;
+    }
+    if (t == _i79n5yzl.ArticleRow) {
+      return _i79n5yzl.ArticleRow.fromJson(data) as T;
+    }
+    if (t == _iobj7h1t.ArticleUpdate) {
+      return _iobj7h1t.ArticleUpdate.fromJson(data) as T;
+    }
+    if (t == _iotdj5li.InvalidArticleRequest) {
+      return _iotdj5li.InvalidArticleRequest.fromJson(data) as T;
+    }
     if (t == _i59znhl5.BackupReportData) {
       return _i59znhl5.BackupReportData.fromJson(data) as T;
     }
@@ -1970,6 +2115,34 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null ? _io66u663.WebSessionRow.fromJson(data) : null)
           as T;
     }
+    if (t == _is.getType<_iwg297a6.ArticleData?>()) {
+      return (data != null ? _iwg297a6.ArticleData.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ide7kfr8.ArticleDigest?>()) {
+      return (data != null ? _ide7kfr8.ArticleDigest.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i26ml8mp.ArticleDigestPage?>()) {
+      return (data != null ? _i26ml8mp.ArticleDigestPage.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i6yybza3.ArticleResult?>()) {
+      return (data != null ? _i6yybza3.ArticleResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i79n5yzl.ArticleRow?>()) {
+      return (data != null ? _i79n5yzl.ArticleRow.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iobj7h1t.ArticleUpdate?>()) {
+      return (data != null ? _iobj7h1t.ArticleUpdate.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iotdj5li.InvalidArticleRequest?>()) {
+      return (data != null
+              ? _iotdj5li.InvalidArticleRequest.fromJson(data)
+              : null)
+          as T;
+    }
     if (t == _is.getType<_i59znhl5.BackupReportData?>()) {
       return (data != null ? _i59znhl5.BackupReportData.fromJson(data) : null)
           as T;
@@ -2087,6 +2260,12 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null ? _ilaw0co6.RecoveryCodeRow.fromJson(data) : null)
           as T;
     }
+    if (t == List<_ide7kfr8.ArticleDigest>) {
+      return (data as List)
+              .map((e) => deserialize<_ide7kfr8.ArticleDigest>(e))
+              .toList()
+          as T;
+    }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
     }
@@ -2126,6 +2305,24 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == List<_iavchdxh.BackupReportInfo>) {
       return (data as List)
               .map((e) => deserialize<_iavchdxh.BackupReportInfo>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iqym6io2.ArticleData>) {
+      return (data as List)
+              .map((e) => deserialize<_iqym6io2.ArticleData>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i66s6l4i.ArticleResult>) {
+      return (data as List)
+              .map((e) => deserialize<_i66s6l4i.ArticleResult>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ijsvi1da.ArticleUpdate>) {
+      return (data as List)
+              .map((e) => deserialize<_ijsvi1da.ArticleUpdate>(e))
               .toList()
           as T;
     }
@@ -2179,6 +2376,13 @@ class Protocol extends _is.DatabaseSerializationManager
       _icp4qt0l.NewClientToken => 'NewClientToken',
       _irb1jzea.TokenNotTraded => 'TokenNotTraded',
       _io66u663.WebSessionRow => 'WebSessionRow',
+      _iwg297a6.ArticleData => 'ArticleData',
+      _ide7kfr8.ArticleDigest => 'ArticleDigest',
+      _i26ml8mp.ArticleDigestPage => 'ArticleDigestPage',
+      _i6yybza3.ArticleResult => 'ArticleResult',
+      _i79n5yzl.ArticleRow => 'ArticleRow',
+      _iobj7h1t.ArticleUpdate => 'ArticleUpdate',
+      _iotdj5li.InvalidArticleRequest => 'InvalidArticleRequest',
       _i59znhl5.BackupReportData => 'BackupReportData',
       _isi9ttla.BackupReportInfo => 'BackupReportInfo',
       _i1zkdmt8.BackupReportRow => 'BackupReportRow',
@@ -2243,6 +2447,20 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'TokenNotTraded';
       case _io66u663.WebSessionRow():
         return 'WebSessionRow';
+      case _iwg297a6.ArticleData():
+        return 'ArticleData';
+      case _ide7kfr8.ArticleDigest():
+        return 'ArticleDigest';
+      case _i26ml8mp.ArticleDigestPage():
+        return 'ArticleDigestPage';
+      case _i6yybza3.ArticleResult():
+        return 'ArticleResult';
+      case _i79n5yzl.ArticleRow():
+        return 'ArticleRow';
+      case _iobj7h1t.ArticleUpdate():
+        return 'ArticleUpdate';
+      case _iotdj5li.InvalidArticleRequest():
+        return 'InvalidArticleRequest';
       case _i59znhl5.BackupReportData():
         return 'BackupReportData';
       case _isi9ttla.BackupReportInfo():
@@ -2345,6 +2563,27 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'WebSessionRow') {
       return deserialize<_io66u663.WebSessionRow>(data['data']);
+    }
+    if (dataClassName == 'ArticleData') {
+      return deserialize<_iwg297a6.ArticleData>(data['data']);
+    }
+    if (dataClassName == 'ArticleDigest') {
+      return deserialize<_ide7kfr8.ArticleDigest>(data['data']);
+    }
+    if (dataClassName == 'ArticleDigestPage') {
+      return deserialize<_i26ml8mp.ArticleDigestPage>(data['data']);
+    }
+    if (dataClassName == 'ArticleResult') {
+      return deserialize<_i6yybza3.ArticleResult>(data['data']);
+    }
+    if (dataClassName == 'ArticleRow') {
+      return deserialize<_i79n5yzl.ArticleRow>(data['data']);
+    }
+    if (dataClassName == 'ArticleUpdate') {
+      return deserialize<_iobj7h1t.ArticleUpdate>(data['data']);
+    }
+    if (dataClassName == 'InvalidArticleRequest') {
+      return deserialize<_iotdj5li.InvalidArticleRequest>(data['data']);
     }
     if (dataClassName == 'BackupReportData') {
       return deserialize<_i59znhl5.BackupReportData>(data['data']);
@@ -2458,6 +2697,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return _itqlx4a0.DeviceSessionRow.t;
       case _io66u663.WebSessionRow:
         return _io66u663.WebSessionRow.t;
+      case _i79n5yzl.ArticleRow:
+        return _i79n5yzl.ArticleRow.t;
       case _i1zkdmt8.BackupReportRow:
         return _i1zkdmt8.BackupReportRow.t;
       case _i89xfdnn.EmailSendRow:

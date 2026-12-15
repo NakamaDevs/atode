@@ -1,0 +1,23 @@
+### The article text of one link (GH-41 step 3, Decision 9). It is not in
+### the sync feed: a write here changes no link row (Decision 10).
+class: ArticleRow
+serverOnly: true
+table: article
+fields:
+  ### The link of the text. A link that becomes a tombstone loses its
+  ### article in the same transaction (Decision 13).
+  linkId: int, relation(parent=link, onDelete=Cascade)
+  ### The text as Markdown, at most 1 MiB of UTF-8.
+  markdown: String
+  ### The namespace name of the source, for example goodlinks.
+  source: String
+  ### The SHA-256 of the UTF-8 Markdown, 64 lowercase hex digits.
+  sha256: String
+  ### The size of the UTF-8 Markdown.
+  bytes: int
+  ### When the text last changed.
+  updatedAt: DateTime
+indexes:
+  article_link_idx:
+    fields: linkId
+    unique: true

@@ -1,0 +1,4 @@
+### An article call the server refuses. It changed nothing.
+exception: InvalidArticleRequest
+fields:
+  message: String

@@ -22,6 +22,14 @@ import 'package:atode_server/src/generated/accounts/device_tokens.dart'
     as _ikgdyrrp;
 import 'package:atode_server/src/generated/accounts/new_client_token.dart'
     as _ilsekdeo;
+import 'package:atode_server/src/generated/articles/article_data.dart'
+    as _iqym6io2;
+import 'package:atode_server/src/generated/articles/article_digest_page.dart'
+    as _ietfvo6k;
+import 'package:atode_server/src/generated/articles/article_result.dart'
+    as _i66s6l4i;
+import 'package:atode_server/src/generated/articles/article_update.dart'
+    as _ijsvi1da;
 import 'package:atode_server/src/generated/backups/backup_report_data.dart'
     as _ilpsiu64;
 import 'package:atode_server/src/generated/backups/backup_report_info.dart'
@@ -178,6 +186,8 @@ class TestEndpoints {
 
   late final _DeviceEndpoint device;
 
+  late final _ArticleEndpoint article;
+
   late final _BackupEndpoint backup;
 
   late final _LinkEndpoint link;
@@ -192,6 +202,7 @@ class _InternalTestEndpoints extends TestEndpoints
   ) {
     account = _AccountEndpoint(endpoints, serializationManager);
     device = _DeviceEndpoint(endpoints, serializationManager);
+    article = _ArticleEndpoint(endpoints, serializationManager);
     backup = _BackupEndpoint(endpoints, serializationManager);
     link = _LinkEndpoint(endpoints, serializationManager);
   }
@@ -666,6 +677,135 @@ class _DeviceEndpoint {
           _localUniqueSession,
           _localCallContext.arguments,
         ) as _ida.Future<_ikgdyrrp.DeviceTokens>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
+class _ArticleEndpoint {
+  _ArticleEndpoint(this._endpointDispatch, this._serializationManager);
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_iqym6io2.ArticleData?> read(
+    _ist.TestSessionBuilder sessionBuilder,
+    String normalizedUrl,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'article',
+            method: 'read',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'article',
+          methodName: 'read',
+          parameters: _ist.testObjectToJson({'normalizedUrl': normalizedUrl}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_iqym6io2.ArticleData?>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_iqym6io2.ArticleData>> readMany(
+    _ist.TestSessionBuilder sessionBuilder,
+    List<String> normalizedUrls,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'article',
+            method: 'readMany',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'article',
+          methodName: 'readMany',
+          parameters: _ist.testObjectToJson({'normalizedUrls': normalizedUrls}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<List<_iqym6io2.ArticleData>>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ietfvo6k.ArticleDigestPage> digests(
+    _ist.TestSessionBuilder sessionBuilder,
+    String after,
+    int limit,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'article',
+            method: 'digests',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'article',
+          methodName: 'digests',
+          parameters: _ist.testObjectToJson({'after': after, 'limit': limit}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_ietfvo6k.ArticleDigestPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_i66s6l4i.ArticleResult>> put(
+    _ist.TestSessionBuilder sessionBuilder,
+    List<_ijsvi1da.ArticleUpdate> updates,
+    bool onlyIfMissing,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'article',
+            method: 'put',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'article',
+          methodName: 'put',
+          parameters: _ist.testObjectToJson({
+            'updates': updates,
+            'onlyIfMissing': onlyIfMissing,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<List<_i66s6l4i.ArticleResult>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

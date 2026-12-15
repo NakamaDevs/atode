@@ -43,6 +43,15 @@ class PostgresLinkStore implements LinkStore {
       _writeIn(_session, body);
 
   /// Runs [body] in a transaction that holds the write lock of the `link`
+  /// table. The article endpoint writes under the same lock, so a link
+  /// cannot become a tombstone between its check and its write
+  /// (GH-41 Decision 13).
+  static Future<T> writeLocked<T>(
+    Session session,
+    Future<T> Function(Transaction transaction) body,
+  ) => _writeIn(session, body);
+
+  /// Runs [body] in a transaction that holds the write lock of the `link`
   /// table.
   static Future<T> _writeIn<T>(
     Session session,
@@ -124,6 +133,7 @@ class PostgresLinkStore implements LinkStore {
           )..id = row.id,
           transaction: transaction,
         );
+        await _dropArticle(session, row.id!, transaction);
         deleted.add(row.normalizedUrl);
       }
       return deleted;
@@ -163,7 +173,22 @@ class PostgresLinkStore implements LinkStore {
       transaction: transaction,
     );
     await _writeAttributes(stored.id!, state.link, transaction);
+    if (state.deletedAt != null) {
+      await _dropArticle(_session, stored.id!, transaction);
+    }
   }
+
+  /// Deletes the article of the link row [id] (GH-41 Decision 13): a
+  /// link that becomes a tombstone loses its text in the same transaction.
+  static Future<void> _dropArticle(
+    Session session,
+    int id,
+    Transaction transaction,
+  ) => ArticleRow.db.deleteWhere(
+    session,
+    where: (t) => t.linkId.equals(id),
+    transaction: transaction,
+  );
 
   /// Writes the `jsonb` column that the generated model does not have
   /// (GH-41 spec, Decision 5), in the transaction of the row write.

@@ -1,0 +1,6 @@
+### One page of article digests, sorted by normalizedUrl (GH-41 step 3).
+class: ArticleDigestPage
+fields:
+  digests: List<ArticleDigest>
+  ### Whether more digests follow after the last one.
+  hasMore: bool

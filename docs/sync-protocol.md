@@ -22,9 +22,13 @@ client's API token as `Authorization: Bearer <token>` (M8).
 | `changes(cursor, limit)` | Returns the states that changed after `cursor`, tombstones too, in change order (M11). | `limit` 1 to 500 |
 | `list(cursor, limit)` | Returns the live links that changed after `cursor` (M4). Older clients use it. | `limit` 1 to 500 |
 
-The server refuses a request over 512 KiB. A client cuts its batches at 100
-items and 256 KiB of encoded items, so it never builds one
+The server refuses a request over 3 MiB (512 KiB before GH-41 step 3). A
+client cuts its batches at 100 items and 256 KiB of encoded items
 (`ServerpodSyncBackend.maxSaveBatch`, `maxSaveBytes`).
+
+Article text is not in the sync feed. The `article` endpoint reads it on
+demand: `read`, `readMany`, `digests`, and `put`. An article write
+changes no link state. See GH-41 step 3.
 
 ## Batches
 

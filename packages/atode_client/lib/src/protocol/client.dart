@@ -20,6 +20,14 @@ import 'package:atode_client/src/protocol/accounts/device_tokens.dart'
     as _iydaifav;
 import 'package:atode_client/src/protocol/accounts/new_client_token.dart'
     as _iuibmyd4;
+import 'package:atode_client/src/protocol/articles/article_data.dart'
+    as _i4y3fvo3;
+import 'package:atode_client/src/protocol/articles/article_digest_page.dart'
+    as _ijrr7su3;
+import 'package:atode_client/src/protocol/articles/article_result.dart'
+    as _i2juz95m;
+import 'package:atode_client/src/protocol/articles/article_update.dart'
+    as _iqz630g0;
 import 'package:atode_client/src/protocol/backups/backup_report_data.dart'
     as _ic8kn6qa;
 import 'package:atode_client/src/protocol/backups/backup_report_info.dart'
@@ -209,6 +217,58 @@ class EndpointDevice extends _isc.EndpointRef {
       });
 }
 
+/// Reads and writes the article text of the links of the token's account
+/// (GH-41 step 3, Decision 11). Every call needs an API token. An article
+/// write changes no link row, so it is not in the sync feed (Decision 10).
+/// {@category Endpoint}
+class EndpointArticle extends _isc.EndpointRef {
+  EndpointArticle(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'article';
+
+  /// The article of the live link [normalizedUrl], or null.
+  _ida.Future<_i4y3fvo3.ArticleData?> read(String normalizedUrl) =>
+      caller.callServerEndpoint<_i4y3fvo3.ArticleData?>('article', 'read', {
+        'normalizedUrl': normalizedUrl,
+      });
+
+  /// The articles of the live links [normalizedUrls] that have one, in
+  /// request order. Throws [InvalidArticleRequest] for more than
+  /// [maxBatch] keys.
+  _ida.Future<List<_i4y3fvo3.ArticleData>> readMany(
+    List<String> normalizedUrls,
+  ) => caller.callServerEndpoint<List<_i4y3fvo3.ArticleData>>(
+    'article',
+    'readMany',
+    {'normalizedUrls': normalizedUrls},
+  );
+
+  /// The digests of the articles of live links after the key [after]
+  /// (empty for the start), sorted by the key, at most [limit].
+  _ida.Future<_ijrr7su3.ArticleDigestPage> digests(String after, int limit) =>
+      caller.callServerEndpoint<_ijrr7su3.ArticleDigestPage>(
+        'article',
+        'digests',
+        {'after': after, 'limit': limit},
+      );
+
+  /// Stores each article of [updates], and returns one result for each,
+  /// in request order (GH41-AC27). With [onlyIfMissing], a link that has
+  /// an article keeps it (GH41-AC35).
+  ///
+  /// Throws [InvalidArticleRequest], and stores nothing, when a limit of
+  /// Decision 12 is broken (GH41-AC32).
+  _ida.Future<List<_i2juz95m.ArticleResult>> put(
+    List<_iqz630g0.ArticleUpdate> updates,
+    bool onlyIfMissing,
+  ) => caller.callServerEndpoint<List<_i2juz95m.ArticleResult>>(
+    'article',
+    'put',
+    {'updates': updates, 'onlyIfMissing': onlyIfMissing},
+  );
+}
+
 /// Takes the backup reports of devices (GH71-AC11, AC12). Every call needs
 /// a device token, like the link endpoint. A report never holds link data.
 /// {@category Endpoint}
@@ -343,6 +403,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointDevice device = EndpointDevice(this);
 
+  late final EndpointArticle article = EndpointArticle(this);
+
   late final EndpointBackup backup = EndpointBackup(this);
 
   late final EndpointLink link = EndpointLink(this);
@@ -351,6 +413,7 @@ class Client extends _isc.ServerpodClientShared {
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
     'account': account,
     'device': device,
+    'article': article,
     'backup': backup,
     'link': link,
   };
