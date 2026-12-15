@@ -10,7 +10,8 @@ import sys
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -357,6 +358,124 @@ class StallTest(unittest.TestCase):
             passed, _, err, _ = self.run_quiet("while true; do echo tick; sleep 0.2; done", 1, 60, record)
             self.assertFalse(passed)
             self.assertTrue((record / "dart-test-stop-packages-quiet.txt").is_file())
+
+
+def lane_root(members: list[str]) -> Path:
+    """A workspace with these members, each with a test/ directory."""
+    root = Path(tempfile.mkdtemp())
+    listed = "".join(f"  - {m}\n" for m in members)
+    (root / "pubspec.yaml").write_text(f"workspace:\n{listed}", encoding="utf-8")
+    for member in members:
+        (root / member / "test").mkdir(parents=True)
+        if member.startswith("packages/"):
+            (root / member / "dart_test.yaml").write_text("platforms: [vm, chrome]\n", encoding="utf-8")
+    return root
+
+
+@contextmanager
+def no_database(docker: object) -> Iterator[str]:
+    yield "atode_test_fake"
+
+
+class LanesTest(unittest.TestCase):
+    """GH91-AC8: the server tests run beside the other members."""
+
+    MEMBERS = ["packages/atode_core", "packages/atode_server", "apps/a"]
+
+    def run_main(self, fake_run: Callable[..., bool]) -> tuple[int, bytes]:
+        root = lane_root(self.MEMBERS)
+        raw = io.BytesIO()
+        text = io.TextIOWrapper(raw, encoding="utf-8", write_through=True)
+        with mock.patch.object(runner, "ROOT", root), mock.patch.object(
+            runner, "install_signal_handlers"
+        ), mock.patch.object(runner, "run_member", side_effect=fake_run), mock.patch.object(
+            runner, "run_database", no_database
+        ), mock.patch.object(runner.sys, "stdout", text), redirect_stderr(io.StringIO()):
+            code = runner.main()
+        return code, raw.getvalue()
+
+    def test_gh91_ac8_the_server_runs_at_the_same_time_as_the_others(self) -> None:
+        spans: dict[str, tuple[float, float]] = {}
+
+        def fake_run(member: str, command: list[str], directory: Path, limit: int, **kwargs: object) -> bool:
+            start = time.monotonic()
+            time.sleep(0.6)
+            spans[member] = (start, time.monotonic())
+            return True
+
+        start = time.monotonic()
+        code, _ = self.run_main(fake_run)
+        self.assertEqual(code, 0)
+        self.assertLess(time.monotonic() - start, 1.6)
+        server = spans["packages/atode_server"]
+        core = spans["packages/atode_core"]
+        a = spans["apps/a"]
+        self.assertLess(server[0], core[1])
+        self.assertLessEqual(core[1], a[0])
+
+    def test_gh91_ac8_the_output_of_each_member_prints_whole(self) -> None:
+        def fake_run(member: str, command: list[str], directory: Path, limit: int, **kwargs: object) -> bool:
+            out = kwargs["output"]
+            for n in range(3):
+                out.write(f"{member} {n}\n".encode())
+                time.sleep(0.1)
+            return member != "apps/a"
+
+        code, raw = self.run_main(fake_run)
+        self.assertEqual(code, 1)
+        text = raw.decode()
+        for member in self.MEMBERS:
+            self.assertIn(f"{member} 0\n{member} 1\n{member} 2\n", text)
+        self.assertIn("packages/atode_server: dart test", text)
+
+    def test_gh91_ac8_each_member_keeps_its_time_and_stall_limits(self) -> None:
+        seen: list[tuple[int, object]] = []
+
+        def fake_run(member: str, command: list[str], directory: Path, limit: int, **kwargs: object) -> bool:
+            seen.append((limit, kwargs.get("stall")))
+            return True
+
+        with mock.patch.dict(os.environ, {"ATODE_DART_TEST_STALL_SECONDS": "9", "ATODE_DART_TEST_TIMEOUT_SECONDS": "33"}):
+            self.run_main(fake_run)
+        self.assertEqual(seen, [(33, 9)] * 3)
+
+    def test_gh91_ac8_a_stop_of_the_runner_stops_both_lanes(self) -> None:
+        root = lane_root(["packages/atode_server", "apps/a"])
+        marker = root / "pids"
+        code = (
+            "import sys; from pathlib import Path; from contextlib import contextmanager;"
+            "sys.path.insert(0, sys.argv[1]); import dart_test_all as r;"
+            "r.ROOT = Path(sys.argv[2]);"
+            "r.run_database = contextmanager(lambda docker: (yield 'atode_test_fake'));"
+            f"r.test_command = lambda m: ['sh', '-c', 'echo $$ >> {marker}; exec sleep 300'];"
+            "sys.exit(r.main())"
+        )
+        process = subprocess.Popen(
+            [sys.executable, "-c", code, str(Path(__file__).parent), str(root)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        for _ in range(400):
+            if marker.exists() and len(marker.read_text().split()) == 2:
+                break
+            time.sleep(0.05)
+        pids = [int(p) for p in marker.read_text().split()] if marker.exists() else []
+        if len(pids) != 2:
+            process.kill()
+            for pid in pids:
+                os.kill(pid, signal.SIGKILL)
+            self.fail(f"both lanes did not start in 20 seconds: {pids}")
+        process.send_signal(signal.SIGTERM)
+        self.assertNotEqual(process.wait(timeout=30), 0)
+        for pid in pids:
+            for _ in range(100):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+            else:
+                os.kill(pid, signal.SIGKILL)
+                self.fail(f"test process {pid} still runs after SIGTERM")
 
 
 class FakePostgres:

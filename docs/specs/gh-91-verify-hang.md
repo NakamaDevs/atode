@@ -133,3 +133,47 @@ Scenario: GH91-AC6 Test an interrupt the same way in every start
 ```
 
 Proof: script test.
+
+## A faster verify, with the same checks
+
+Measured on 2026-12-15, one verify took 544 seconds. The Python script
+tests took 249 seconds and the Dart tests 251 seconds, one after the other.
+The server tests take 135 seconds of the Dart time.
+
+The change runs the same tests in parallel. It removes no check.
+
+```gherkin
+Scenario: GH91-AC7 Run the Python script test modules in parallel
+  Given scripts/ has test modules test_*.py
+  When mise run scripts:test runs
+  Then each module runs in its own process, at most ATODE_SCRIPTS_TEST_JOBS at a time, 4 by default
+  And the output of each module prints whole when the module ends, with its time
+  And the run fails when a module fails, and names each failed module
+```
+
+Proof: script test.
+
+```gherkin
+Scenario: GH91-AC8 Run the server tests beside the other Dart members
+  Given the workspace lists packages/atode_server and other members
+  When mise run dart:test runs
+  Then the server tests run at the same time as the other members
+  And the other members run one after another, in the workspace order
+  And the output of each member prints whole when the member ends
+  And the time limit and the stall limit apply to each member as before
+  And a stop of the runner stops the test processes of both lanes
+```
+
+Proof: script test.
+
+```gherkin
+Scenario: GH91-AC9 Run the script tests and the Dart gates at the same time
+  Given mise run verify runs
+  When it reaches the tests
+  Then it runs scripts:test and the Dart gates at the same time
+  And verify fails when either of them fails
+  And verify runs every check that it ran before this change
+```
+
+Proof: script test of mise.toml, and 5 full verify runs with no failure,
+with their times in the evidence of #91.
