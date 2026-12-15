@@ -35,6 +35,7 @@ void main() {
         read: 10,
         starred: 10,
         tagged: 20,
+        articles: 40,
         marker: 'marker39',
       ),
     );
@@ -57,17 +58,28 @@ void main() {
 
   group('where goodlinks is', () {
     test('GH39-AC2: uses the CLI in the GoodLinks app, and GH39-AC1, '
-        'GH41-AC23: only for "link search" and "highlight search"', () async {
+        'GH41-AC23: only for "link search", "highlight search", and '
+        '"link content" with --auto-download false', () async {
       expect(await import(), 0, reason: '${h.err}');
       expect(executables.toSet(), {goodLinksAppCli});
       expect(library.requests, isNotEmpty);
       for (final request in library.requests) {
+        if (request.take(2).join(' ') == 'link content') {
+          expect(request.sublist(3), [
+            '--format',
+            'markdown',
+            '--auto-download',
+            'false',
+          ]);
+          continue;
+        }
         expect(
           request.take(2).toList(),
           anyOf(equals(['link', 'search']), equals(['highlight', 'search'])),
         );
       }
       expect(library.requests.where((r) => r.first == 'highlight'), isNotEmpty);
+      expect(library.contentRequests, isNotEmpty);
     });
 
     test('GH39-AC2: with no goodlinks, or on a system that is not macOS, '
@@ -206,6 +218,47 @@ void main() {
   });
 
   group('output', () {
+    test('GH41-AC40: --no-articles reads no article, and the JSON summary '
+        'has no articles counts', () async {
+      expect(await import(['--yes', '--quiet', '--json', '--no-articles']), 0);
+      expect(library.contentRequests, isEmpty);
+      final json = jsonDecode('${h.out}') as Map<String, Object?>;
+      expect(json.containsKey('articles'), isFalse);
+      expect(h.articles, isEmpty);
+    });
+
+    test('GH41-AC37: the JSON summary has the article counts', () async {
+      expect(await import(['--yes', '--quiet', '--json']), 0);
+      final json = jsonDecode('${h.out}') as Map<String, Object?>;
+      final articles = json['articles']! as Map<String, Object?>;
+      expect(articles['found'], 40);
+      expect(articles['stored'], 40);
+      // 5 of the 1,000 links are not http and are skipped.
+      expect(articles['none'], 955);
+      expect(articles['tooLarge'], 0);
+      expect(h.articles, hasLength(40));
+    });
+
+    test('GH41-AC42: no article text is in any output or in a file of the '
+        'profile', () async {
+      final outputs = StringBuffer();
+      for (final options in [
+        ['--dry-run'],
+        ['--dry-run', '--json'],
+        ['--yes'],
+        ['--yes', '--json', '--restart'],
+        ['--yes', '--quiet', '--restart'],
+      ]) {
+        await import(options);
+        outputs
+          ..writeln(h.out)
+          ..writeln(h.err);
+      }
+      expect(h.articles, isNotEmpty);
+      expect('$outputs', isNot(contains('Synthetic-article-text')));
+      expect(allFiles(), isNot(contains('Synthetic-article-text')));
+    });
+
     test('GH39-AC37: the summary of a real import, as text', () async {
       expect(await import(['--yes', '--quiet']), 0);
       expect('${h.err}', isEmpty);
@@ -220,7 +273,9 @@ void main() {
             '  highlights:     0\n'
             '  GoodLinks size: 394.1 KiB\n'
             '  GoodLinks data: 995 updated, 0 unchanged, 0 not found '
-            '(deleted in Atode), 0 skipped\n',
+            '(deleted in Atode), 0 skipped\n'
+            '  articles:       40 stored, 0 unchanged, 0 not found, 955 with '
+            'no cached text, 0 too large (3.9 KiB)\n',
       );
       // A second run adds no link, and changes no GoodLinks data.
       expect(await import(['--yes', '--quiet', '--restart']), 0);
@@ -276,6 +331,8 @@ void main() {
             '  suspect dates:  0\n'
             '  highlights:     0\n'
             '  GoodLinks size: 394.9 KiB\n'
+            '  articles:       0 to send (0.0 KiB), 995 with no cached text, '
+            '0 too large\n'
             '  URLs that another link of the library already has: 4\n',
       );
       expect('${h.out}', isNot(contains('new:')));
@@ -484,13 +541,22 @@ void main() {
     test('GH39-AC33: after Ctrl-C it starts no new request, keeps the '
         'checkpoint, prints the summary, and exits with 130', () async {
       var requests = 0;
+      var all = 0;
+      var atStop = -1;
       h.program = (executable, arguments, timeout) async {
-        // Request 1 reads the highlights (GH41-AC21).
-        if (++requests == 4) h.interrupts.add(null);
+        all++;
+        // Request 1 reads the highlights (GH41-AC21). The article reads
+        // (GH-41 step 3) come between the searches and are not counted.
+        if (arguments[1] != 'content' && ++requests == 4) {
+          h.interrupts.add(null);
+          atStop = all;
+        }
         return library.answer(arguments);
       };
       expect(await import(), 130);
       expect(requests, 4);
+      // No request of any kind starts after the signal.
+      expect(all, atStop);
       expect(
         '${h.out}',
         startsWith('GoodLinks import stopped before the end.'),

@@ -539,8 +539,9 @@ Markdown, and about 3 to 4 hours of `link content` calls in one import.
     checkpoint moves only after the articles of the page are sent, so a
     stop repeats that page and `put` gives `unchanged`. `--no-articles`
     turns the step off. A dry run reads the texts too and counts them.
-    The counts are `articles {stored, unchanged, none, tooLarge,
-    notFound, bytes}`.
+    The counts are `articles {found, stored, unchanged, none, tooLarge,
+    notFound, bytes}`. `found` is the texts to send; a dry run has no
+    `stored`, `unchanged`, or `notFound`.
 15. **The backup.** A backup gets the articles from the server, so a
     device that is not signed in writes no articles. A device keeps a
     mirror of the articles, `articles/` in its profile folder, one file
@@ -846,6 +847,10 @@ finish, or the second run changed a value or stored a new link.
   folder. This is a decision for the owner, because the iCloud plan
   costs money. Until the owner decides, step 3c follows the GH-71
   format: `articles/` in each backup.
+- **Article endpoint missing (step 3).** The CLI with article text
+  against a server without the `article` endpoint fails at the first
+  page with articles. So the server release goes first (Decision 17),
+  and `--no-articles` imports with an older server.
 - **Import time (step 3).** `link content` adds about 3 to 4 hours to an
   import of 142,025 links, and a repeat run reads every text again.
   `--no-articles` gives the old time.

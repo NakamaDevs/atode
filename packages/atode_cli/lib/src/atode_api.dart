@@ -37,6 +37,15 @@ abstract interface class AtodeApi {
     List<AttributesWrite> writes,
   );
 
+  /// Stores the article text of at most 50 links, at most 1 MiB in all,
+  /// with the source [source] (GH-41 step 3), and returns one result for
+  /// each write, in order. No pacing and no retry, like [saveLinks].
+  /// Throws `InvalidArticleRequest` or `ServerpodClientException`.
+  Future<List<ArticleResult>> putArticles(
+    String source,
+    List<ArticleWrite> writes,
+  );
+
   /// Sends the report of one backup of this device (GH71-AC15). Throws
   /// `InvalidBackupReport` or `ServerpodClientException`.
   Future<void> reportBackup(BackupReportData report);
@@ -48,6 +57,10 @@ abstract interface class AtodeApi {
 /// One write of [AtodeApi.putAttributes]: the key of a link and the new
 /// value of the namespace.
 typedef AttributesWrite = ({String normalizedUrl, Map<String, Object?> value});
+
+/// One write of [AtodeApi.putArticles]: the key of a link and its article
+/// text as Markdown (GH-41 step 3).
+typedef ArticleWrite = ({String normalizedUrl, String markdown});
 
 /// Opens an [AtodeApi] for a server URL and the credentials of a profile.
 /// Tests pass a fake.
@@ -111,6 +124,19 @@ final class _ServerpodApi implements AtodeApi {
         value: jsonEncode(write.value),
       ),
   ]);
+
+  @override
+  Future<List<ArticleResult>> putArticles(
+    String source,
+    List<ArticleWrite> writes,
+  ) => _client.article.put([
+    for (final write in writes)
+      ArticleUpdate(
+        normalizedUrl: write.normalizedUrl,
+        markdown: write.markdown,
+        source: source,
+      ),
+  ], false);
 
   @override
   Future<void> reportBackup(BackupReportData report) =>

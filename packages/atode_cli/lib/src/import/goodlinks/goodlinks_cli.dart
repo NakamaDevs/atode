@@ -323,10 +323,25 @@ final class GoodLinksCli {
   Future<GoodLinksHighlightPage> highlights(GoodLinksHighlightQuery query) =>
       _request(query.arguments, parseGoodLinksHighlights);
 
+  /// Reads the cached article text of the link [id] as Markdown, or null
+  /// when GoodLinks has none (GH-41 Decision 14). `--auto-download false`
+  /// makes GoodLinks read only its cache: it never downloads. Other
+  /// failures are tried again like [search].
+  Future<String?> content(String id) => _request(
+    ['link', 'content', id, '--format', 'markdown', '--auto-download', 'false'],
+    (output) => output,
+    missingIsNull: true,
+  );
+
+  /// The error line of GoodLinks 4.1 for a link with no cached text, and
+  /// for an unknown ID.
+  static const notFoundLine = 'Error: Not Found';
+
   Future<T> _request<T>(
     List<String> arguments,
-    T Function(String output) parse,
-  ) async {
+    T Function(String output) parse, {
+    bool missingIsNull = false,
+  }) async {
     var reason = '';
     for (var attempt = 1; ; attempt++) {
       if (_stopped()) throw const ImportInterrupted();
@@ -338,6 +353,10 @@ final class GoodLinksCli {
           return page;
         }
         reason = _lastLine(output.stderr, output.exitCode);
+        if (missingIsNull && output.exitCode == 1 && reason == notFoundLine) {
+          _answered++;
+          return null as T;
+        }
       } on TimeoutException {
         reason = 'goodlinks gave no answer in ${timeout.inSeconds} seconds';
       } on FormatException catch (error) {

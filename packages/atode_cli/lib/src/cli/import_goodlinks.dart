@@ -25,6 +25,13 @@ void _importOptions(ArgParser parser) => parser
     help: 'Print the GoodLinks ID of each skipped link.',
   )
   ..addFlag('quiet', negatable: false, help: 'Print no progress.')
+  ..addFlag(
+    'articles',
+    defaultsTo: true,
+    help:
+        'Read the cached article text of each link and send it. GoodLinks '
+        'never downloads: the import uses --auto-download false.',
+  )
   ..addOption(
     'batch-size',
     valueHelp: '1-100',
@@ -152,6 +159,7 @@ extension _ImportGoodLinks on _Run {
                 stopped: () => stop,
               ),
         highlights: () => readGoodLinksHighlights(cli),
+        articles: args.flag('articles'),
         clock: io.clock,
         stopped: () => stop,
         onProgress: quiet
@@ -344,6 +352,16 @@ extension _ImportGoodLinks on _Run {
           'notFound': counts.attributesNotFound,
           'skipped': counts.attributesSkipped,
         },
+      if (summary.articles)
+        'articles': {
+          'found': counts.articlesFound,
+          if (!summary.dryRun) 'stored': counts.articlesStored,
+          if (!summary.dryRun) 'unchanged': counts.articlesUnchanged,
+          'none': counts.articlesNone,
+          'tooLarge': counts.articlesTooLarge,
+          if (!summary.dryRun) 'notFound': counts.articlesNotFound,
+          'bytes': counts.articleBytes,
+        },
       'retries': {
         'goodlinks': summary.goodLinksRetries,
         'server': summary.serverRetries,
@@ -397,6 +415,23 @@ extension _ImportGoodLinks on _Run {
               '${counts.attributesUnchanged} unchanged, '
               '${counts.attributesNotFound} not found (deleted in Atode), '
               '${counts.attributesSkipped} skipped',
+        ),
+      if (summary.articles && summary.dryRun)
+        row(
+          'articles:',
+          '${counts.articlesFound} to send (${_size(counts.articleBytes)}), '
+              '${counts.articlesNone} with no cached text, '
+              '${counts.articlesTooLarge} too large',
+        ),
+      if (summary.articles && !summary.dryRun)
+        row(
+          'articles:',
+          '${counts.articlesStored} stored, '
+              '${counts.articlesUnchanged} unchanged, '
+              '${counts.articlesNotFound} not found, '
+              '${counts.articlesNone} with no cached text, '
+              '${counts.articlesTooLarge} too large '
+              '(${_size(counts.articleBytes)})',
         ),
       if (summary.dryRun)
         '  URLs that another link of the library already has: '

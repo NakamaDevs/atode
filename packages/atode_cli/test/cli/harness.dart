@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart'
     show
+        ArticleResult,
         AttributesResult,
         BackupReportData,
         CredentialStore,
@@ -100,6 +101,26 @@ final class _FakeApi implements AtodeApi {
   Future<void> reportBackup(BackupReportData report) async {
     await _harness.gateStore(_store);
     _harness.backupReports.add(report);
+  }
+
+  @override
+  Future<List<ArticleResult>> putArticles(
+    String source,
+    List<ArticleWrite> writes,
+  ) async {
+    await _harness.gateStore(_store);
+    final states = _harness.server.states;
+    return [
+      for (final write in writes)
+        () {
+          final state = states[write.normalizedUrl];
+          if (state == null || state.isDeleted) return ArticleResult.notFound;
+          final old = _harness.articles[write.normalizedUrl];
+          if (old == write.markdown) return ArticleResult.unchanged;
+          _harness.articles[write.normalizedUrl] = write.markdown;
+          return ArticleResult.stored;
+        }(),
+    ];
   }
 
   @override
@@ -292,6 +313,9 @@ final class Harness {
 
   /// The size of each putAttributes call (GH-41).
   final attributeCalls = <int>[];
+
+  /// The article text that the fake server keeps, by key (GH-41 step 3).
+  final articles = <String, String>{};
 
   /// What the next `save` calls throw.
   final saveFailures = <Object>[];

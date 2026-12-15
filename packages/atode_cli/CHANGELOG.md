@@ -21,6 +21,14 @@ under the new version. See `docs/releasing.md`.
 - The CLI sends its build, `cli/<version>`, with each sync pull and with
   the server check (#77). A server with a minimum client version refuses
   a pull with no build.
+- `atode import goodlinks` also sends the article text that GoodLinks has
+  in its cache, as Markdown, to the server's article store (#41 step 3).
+  It reads each link with `goodlinks link content <id> --format markdown
+  --auto-download false`, so GoodLinks never downloads a page. A text of
+  more than 1 MiB is skipped and counted. The summary has a new
+  `articles` row, and the JSON summary an `articles` object. The reads add
+  about 0.1 seconds for each link. `--no-articles` turns them off, and is
+  needed with a server before the `article` endpoint.
 
 ## [0.7.0] - 2026-12-15
 

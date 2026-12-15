@@ -11,7 +11,18 @@ final class SyntheticLibrary {
     this.links, {
     this.highlights = const [],
     this.fractional = false,
-  });
+    Map<String, String>? articles,
+  }) : articles = articles ?? {};
+
+  /// The cached article text of each link, by ID, as
+  /// `link content <id> --format markdown --auto-download false` gives it
+  /// (GH-41 step 3).
+  /// A link with no entry has no cached text.
+  final Map<String, String> articles;
+
+  /// How many of the next `link content` requests fail with "Unable to
+  /// reach the GoodLinks API".
+  int articleFailNext = 0;
 
   /// Whether each link has a hidden fraction of a second, as in GoodLinks
   /// 4.1: `addedAt` shows whole seconds, but `--added-after` and
@@ -40,6 +51,8 @@ final class SyntheticLibrary {
     int tagged = 0,
     int duplicates = 0,
     int highlights = 0,
+    int articles = 0,
+    int largeArticles = 0,
     String marker = 'synthetic',
     bool fractional = false,
   }) {
@@ -105,7 +118,23 @@ final class SyntheticLibrary {
         ),
       });
     }
-    return SyntheticLibrary(links, highlights: made, fractional: fractional);
+    // Articles go to a spread of links; the first [largeArticles] of them
+    // have 1 MiB and 1 byte of text.
+    final texts = <String, String>{};
+    for (final (k, i) in spread(articles, 17).indexed) {
+      final link = links[i];
+      texts[link.id] = k < largeArticles
+          ? 'x' * (1024 * 1024 + 1)
+          : '# Synthetic article $i $marker\n\n'
+                'Synthetic-article-text with "quotes", é, and a list:\n\n'
+                '- one\n- two\n';
+    }
+    return SyntheticLibrary(
+      links,
+      highlights: made,
+      fractional: fractional,
+      articles: texts,
+    );
   }
 
   /// The highlights, oldest first, as `highlight search` gives them.
@@ -156,7 +185,13 @@ final class SyntheticLibrary {
   /// The `link search` requests, in order: a run also reads highlights.
   List<List<String>> get linkRequests => [
     for (final request in requests)
-      if (request.first == 'link') request,
+      if (request.first == 'link' && request[1] == 'search') request,
+  ];
+
+  /// The `link content` requests, in order (GH-41 step 3).
+  List<List<String>> get contentRequests => [
+    for (final request in requests)
+      if (request.first == 'link' && request[1] == 'content') request,
   ];
 
   GoodLinksOutput answer(List<String> arguments) {
@@ -165,6 +200,11 @@ final class SyntheticLibrary {
         arguments[0] == 'highlight' &&
         arguments[1] == 'search') {
       return _highlightSearch(arguments);
+    }
+    if (arguments.length >= 2 &&
+        arguments[0] == 'link' &&
+        arguments[1] == 'content') {
+      return _content(arguments);
     }
     if (arguments.length < 2 ||
         arguments[0] != 'link' ||
@@ -296,6 +336,36 @@ final class SyntheticLibrary {
       start = end;
     }
     return result;
+  }
+
+  /// Answers `link content <id> --format markdown --auto-download false`
+  /// as GoodLinks 4.1 does. Any other option is an error: the import must
+  /// never let GoodLinks download (GH-41 Decision 14).
+  GoodLinksOutput _content(List<String> arguments) {
+    if (arguments.length != 7 ||
+        arguments[3] != '--format' ||
+        arguments[4] != 'markdown' ||
+        arguments[5] != '--auto-download' ||
+        arguments[6] != 'false') {
+      return const GoodLinksOutput(
+        64,
+        '',
+        'Error: the fake allows only "link content <id> --format markdown '
+            '--auto-download false".',
+      );
+    }
+    if (articleFailNext > 0) {
+      articleFailNext--;
+      return const GoodLinksOutput(
+        1,
+        '',
+        'Error: Unable to reach the GoodLinks API. Make sure GoodLinks for '
+            'macOS is running and API access is turned on in Settings → API.',
+      );
+    }
+    final text = articles[arguments[2]];
+    if (text == null) return const GoodLinksOutput(1, '', 'Error: Not Found\n');
+    return GoodLinksOutput(0, text, '');
   }
 
   /// A process runner on this library.

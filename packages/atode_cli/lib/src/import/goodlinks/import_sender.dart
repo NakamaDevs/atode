@@ -2,19 +2,21 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:atode_client/atode_client.dart'
-    show AttributesResult, LinkToData, ServerpodSyncBackend;
+    show ArticleResult, AttributesResult, LinkToData, ServerpodSyncBackend;
 import 'package:atode_core/atode_core.dart';
 
 import 'goodlinks_cli.dart' show ImportInterrupted;
 import 'import_sink.dart';
 
-/// One link to import, and the value of the namespace of the import for
-/// it, or null for none (GH-41).
+/// One link to import, the value of the namespace of the import for it,
+/// or null for none (GH-41), and its article text, or null for none
+/// (GH-41 step 3).
 final class ImportItem {
-  const ImportItem(this.link, [this.attributes]);
+  const ImportItem(this.link, [this.attributes, this.article]);
 
   final Link link;
   final Map<String, Object?>? attributes;
+  final String? article;
 }
 
 /// What the server did with the links of one page.
@@ -27,7 +29,23 @@ final class SendResult {
     this.attributesUnchanged = 0,
     this.attributesNotFound = 0,
     this.attributesRefused = const [],
+    this.articlesStored = 0,
+    this.articlesUnchanged = 0,
+    this.articlesNotFound = 0,
+    this.articlesRefused = const [],
   });
+
+  /// Articles that the server stored (GH-41 step 3).
+  final int articlesStored;
+
+  /// Articles that the server already had with the same text.
+  final int articlesUnchanged;
+
+  /// Articles of links that the account does not hold live.
+  final int articlesNotFound;
+
+  /// The positions of the items whose article the server refused.
+  final List<int> articlesRefused;
 
   static const none = SendResult(created: 0, alreadyStored: 0, refused: []);
 
@@ -173,6 +191,10 @@ final class ImportSender {
     var unchanged = 0;
     var notFound = 0;
     final attributesRefused = <int>[];
+    var stored = 0;
+    var same = 0;
+    var gone = 0;
+    final articlesRefused = <int>[];
     for (final (start, end) in _batches(links, (link) => link.toData())) {
       final before = refused.length;
       final flags = await _sendOrSplit<bool>(
@@ -219,6 +241,38 @@ final class ImportSender {
         }
         attributesRefused.addAll([for (final k in refusedHere) positions[k]]);
       }
+      final withText = [
+        for (var i = start; i < end; i++)
+          if (!skip.contains(i) && items[i].article != null) i,
+      ];
+      final articles = [
+        for (final i in withText)
+          (
+            normalizedUrl: items[i].link.normalizedUrl,
+            markdown: items[i].article!,
+          ),
+      ];
+      for (final (from, to) in articleBatches(articles)) {
+        final refusedHere = <int>[];
+        final results = await _sendOrSplit<ArticleResult>(
+          from,
+          to,
+          refusedHere,
+          (a, b) => _sink.putArticles(ns, articles.sublist(a, b)),
+        );
+        for (final result in results) {
+          switch (result) {
+            case ArticleResult.stored:
+              stored++;
+            case ArticleResult.unchanged:
+            case ArticleResult.kept:
+              same++;
+            case ArticleResult.notFound:
+              gone++;
+          }
+        }
+        articlesRefused.addAll([for (final k in refusedHere) withText[k]]);
+      }
     }
     return SendResult(
       created: created,
@@ -228,7 +282,36 @@ final class ImportSender {
       attributesUnchanged: unchanged,
       attributesNotFound: notFound,
       attributesRefused: attributesRefused,
+      articlesStored: stored,
+      articlesUnchanged: same,
+      articlesNotFound: gone,
+      articlesRefused: articlesRefused,
     );
+  }
+
+  /// The most articles of one `article.put` call (GH-41 Decision 11).
+  static const maxArticleBatch = 50;
+
+  /// The most bytes of UTF-8 Markdown of one `article.put` call.
+  static const maxArticleBytes = 1024 * 1024;
+
+  /// The ranges of [articles] that fit in one `article.put` call each.
+  static Iterable<(int, int)> articleBatches(
+    List<ArticleWrite> articles,
+  ) sync* {
+    var start = 0;
+    var bytes = 0;
+    for (var i = 0; i < articles.length; i++) {
+      final size = utf8.encode(articles[i].markdown).length;
+      if (i > start &&
+          (i - start == maxArticleBatch || bytes + size > maxArticleBytes)) {
+        yield (start, i);
+        start = i;
+        bytes = 0;
+      }
+      bytes += size;
+    }
+    if (articles.length > start) yield (start, articles.length);
   }
 
   /// The ranges of [values] that fit in one call each, by count and by

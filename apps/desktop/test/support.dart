@@ -180,6 +180,12 @@ final class FakeApi implements AtodeApi {
   }
 
   @override
+  Future<List<ArticleResult>> putArticles(
+    String source,
+    List<ArticleWrite> writes,
+  ) => throw UnsupportedError('The desktop app does not import articles.');
+
+  @override
   Future<void> reportBackup(BackupReportData report) async {
     if (server.offline) throw const SocketException('offline');
     server.backupReports.add(report);

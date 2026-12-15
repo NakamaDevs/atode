@@ -44,12 +44,16 @@ final class ImportSummary {
     required this.serverRetries,
     required this.serverCalls,
     required this.createdInRun,
+    this.articles = false,
     this.reachedAt,
     this.failure,
   });
 
   final ImportEnd end;
   final bool dryRun;
+
+  /// Whether the run read the article text (GH-41 step 3).
+  final bool articles;
 
   /// The counts since the start of this import, also over a resume.
   final ImportCounts counts;
@@ -103,6 +107,7 @@ final class GoodLinksImport {
     required this.credential,
     this.sender,
     this.highlights,
+    this.articles = false,
     DateTime Function()? clock,
     this.onProgress,
     bool Function()? stopped,
@@ -119,6 +124,13 @@ final class GoodLinksImport {
   /// Reads every highlight of the library, by link ID, at the start of a
   /// run (GH41-AC21). Null reads none.
   final Future<Map<String, List<GoodLinksHighlight>>> Function()? highlights;
+
+  /// Whether the run reads the cached article text of each link with
+  /// `link content` and sends it (GH-41 step 3, Decision 14).
+  final bool articles;
+
+  /// The most bytes of UTF-8 Markdown of one article (GH-41 Decision 12).
+  static const maxArticleBytes = 1024 * 1024;
   final String server;
   final String credential;
   final DateTime Function() _clock;
@@ -223,6 +235,10 @@ final class GoodLinksImport {
           final skipped = <SkipReason, int>{};
           var suspect = 0;
           var duplicates = 0;
+          var found = 0;
+          var none = 0;
+          var tooLarge = 0;
+          var textBytes = 0;
           void skip(GoodLinksLink source, SkipReason reason) {
             skipped[reason] = (skipped[reason] ?? 0) + 1;
             skippedIds.add((id: source.id, reason: reason));
@@ -247,7 +263,27 @@ final class GoodLinksImport {
                     reason: SkipReason.attributesTooLarge,
                   ));
                 }
-                mapped.add(ImportItem(link, fits ? value : null));
+                String? text;
+                if (articles) {
+                  text = await cli.content(source.id);
+                  if (text == null) {
+                    none++;
+                  } else {
+                    final size = utf8.encode(text).length;
+                    if (size > maxArticleBytes) {
+                      text = null;
+                      tooLarge++;
+                      skippedIds.add((
+                        id: source.id,
+                        reason: SkipReason.articleTooLarge,
+                      ));
+                    } else {
+                      found++;
+                      textBytes += size;
+                    }
+                  }
+                }
+                mapped.add(ImportItem(link, fits ? value : null, text));
                 sources.add(source);
                 if (suspectDate) suspect++;
                 if (dryRun && !urlHashes.add(_hash(link.normalizedUrl))) {
@@ -260,6 +296,12 @@ final class GoodLinksImport {
               : await sender!.sendItems(mapped);
           for (final index in sent.refused) {
             skip(sources[index], SkipReason.refused);
+          }
+          for (final index in sent.articlesRefused) {
+            skippedIds.add((
+              id: sources[index].id,
+              reason: SkipReason.articleRefused,
+            ));
           }
           for (final index in sent.attributesRefused) {
             skippedIds.add((
@@ -282,6 +324,13 @@ final class GoodLinksImport {
                 attributesSkipped + sent.attributesRefused.length,
             highlights: highlightCount,
             attributesBytes: bytes,
+            articlesFound: found,
+            articlesStored: sent.articlesStored,
+            articlesUnchanged: sent.articlesUnchanged,
+            articlesNone: none,
+            articlesTooLarge: tooLarge,
+            articlesNotFound: sent.articlesNotFound,
+            articleBytes: textBytes,
           );
         });
         if (step.warning != null) warnings.add(step.warning!);
@@ -330,6 +379,7 @@ final class GoodLinksImport {
       serverRetries: sender?.retries ?? 0,
       serverCalls: sender?.calls ?? 0,
       createdInRun: sender?.created ?? 0,
+      articles: articles,
       reachedAt: checkpoint.cursor.at,
       failure: failure,
     );

@@ -27,6 +27,13 @@ final class ImportCounts {
     this.attributesSkipped = 0,
     this.highlights = 0,
     this.attributesBytes = 0,
+    this.articlesFound = 0,
+    this.articlesStored = 0,
+    this.articlesUnchanged = 0,
+    this.articlesNone = 0,
+    this.articlesTooLarge = 0,
+    this.articlesNotFound = 0,
+    this.articleBytes = 0,
   });
 
   factory ImportCounts.fromJson(Map<String, Object?> json) {
@@ -58,6 +65,13 @@ final class ImportCounts {
       attributesSkipped: optional('attributesSkipped'),
       highlights: optional('highlights'),
       attributesBytes: optional('attributesBytes'),
+      articlesFound: optional('articlesFound'),
+      articlesStored: optional('articlesStored'),
+      articlesUnchanged: optional('articlesUnchanged'),
+      articlesNone: optional('articlesNone'),
+      articlesTooLarge: optional('articlesTooLarge'),
+      articlesNotFound: optional('articlesNotFound'),
+      articleBytes: optional('articleBytes'),
     );
   }
 
@@ -105,6 +119,27 @@ final class ImportCounts {
   /// about what the local copy of each client grows by.
   final int attributesBytes;
 
+  /// Links with cached article text that fits, to send (GH-41 step 3).
+  final int articlesFound;
+
+  /// Articles that the server stored.
+  final int articlesStored;
+
+  /// Articles that the server already had with the same text.
+  final int articlesUnchanged;
+
+  /// Links that GoodLinks has no cached text for.
+  final int articlesNone;
+
+  /// Articles over 1 MiB of UTF-8. The import skips them.
+  final int articlesTooLarge;
+
+  /// Articles of links that the account does not hold live.
+  final int articlesNotFound;
+
+  /// The UTF-8 bytes of the articles that fit.
+  final int articleBytes;
+
   int get skipped => notHttp + invalid + refused;
 
   ImportCounts add({
@@ -122,6 +157,13 @@ final class ImportCounts {
     int attributesSkipped = 0,
     int highlights = 0,
     int attributesBytes = 0,
+    int articlesFound = 0,
+    int articlesStored = 0,
+    int articlesUnchanged = 0,
+    int articlesNone = 0,
+    int articlesTooLarge = 0,
+    int articlesNotFound = 0,
+    int articleBytes = 0,
   }) => ImportCounts(
     pages: this.pages + pages,
     read: this.read + read,
@@ -139,6 +181,13 @@ final class ImportCounts {
     attributesSkipped: this.attributesSkipped + attributesSkipped,
     highlights: this.highlights + highlights,
     attributesBytes: this.attributesBytes + attributesBytes,
+    articlesFound: this.articlesFound + articlesFound,
+    articlesStored: this.articlesStored + articlesStored,
+    articlesUnchanged: this.articlesUnchanged + articlesUnchanged,
+    articlesNone: this.articlesNone + articlesNone,
+    articlesTooLarge: this.articlesTooLarge + articlesTooLarge,
+    articlesNotFound: this.articlesNotFound + articlesNotFound,
+    articleBytes: this.articleBytes + articleBytes,
   );
 
   Map<String, Object?> toJson() => {
@@ -158,6 +207,13 @@ final class ImportCounts {
     'attributesSkipped': attributesSkipped,
     'highlights': highlights,
     'attributesBytes': attributesBytes,
+    'articlesFound': articlesFound,
+    'articlesStored': articlesStored,
+    'articlesUnchanged': articlesUnchanged,
+    'articlesNone': articlesNone,
+    'articlesTooLarge': articlesTooLarge,
+    'articlesNotFound': articlesNotFound,
+    'articleBytes': articleBytes,
   };
 }
 

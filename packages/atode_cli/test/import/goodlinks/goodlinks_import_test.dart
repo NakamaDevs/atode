@@ -9,7 +9,8 @@ import 'package:atode_cli/src/import/goodlinks/goodlinks_pager.dart';
 import 'package:atode_cli/src/import/goodlinks/import_checkpoint.dart';
 import 'package:atode_cli/src/import/goodlinks/import_sender.dart';
 import 'package:atode_cli/src/import/goodlinks/import_sink.dart';
-import 'package:atode_client/atode_client.dart' show AttributesResult;
+import 'package:atode_client/atode_client.dart'
+    show ArticleResult, AttributesResult;
 import 'package:atode_core/atode_core.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -68,6 +69,58 @@ final class MemorySink implements ImportSink {
         }(),
     ];
   }
+
+  /// The article text of each stored link, as the server keeps it.
+  final articles = <String, ({String source, String markdown})>{};
+
+  /// How many times each article was stored.
+  final articleStores = <String, int>{};
+  var articleCalls = 0;
+
+  /// A batch with one of these keys fails once. The token is refused, so
+  /// the run stops and does not retry.
+  Set<String> failArticlesFor = {};
+
+  @override
+  Future<List<ArticleResult>> putArticles(
+    String source,
+    List<ArticleWrite> writes,
+  ) async {
+    articleCalls++;
+    expect(writes.length, lessThanOrEqualTo(50));
+    expect(
+      writes.fold<int>(0, (n, w) => n + utf8.encode(w.markdown).length),
+      lessThanOrEqualTo(1024 * 1024),
+    );
+    if (writes.any((w) => failArticlesFor.contains(w.normalizedUrl))) {
+      failArticlesFor = {};
+      throw const SinkUnauthorized();
+    }
+    return [
+      for (final write in writes)
+        () {
+          if (!stored.containsKey(write.normalizedUrl)) {
+            return ArticleResult.notFound;
+          }
+          final old = articles[write.normalizedUrl];
+          if (old != null &&
+              old.markdown == write.markdown &&
+              old.source == source) {
+            return ArticleResult.unchanged;
+          }
+          articles[write.normalizedUrl] = (
+            source: source,
+            markdown: write.markdown,
+          );
+          articleStores.update(
+            write.normalizedUrl,
+            (n) => n + 1,
+            ifAbsent: () => 1,
+          );
+          return ArticleResult.stored;
+        }(),
+    ];
+  }
 }
 
 const server = 'https://atode.example/';
@@ -90,6 +143,7 @@ void main() {
     String serverUrl = server,
     String mark = credential,
     RunGoodLinks? run,
+    bool articles = false,
   }) {
     final cli = GoodLinksCli(run ?? library.run, tries: 2, delay: (_) async {});
     return GoodLinksImport(
@@ -107,6 +161,7 @@ void main() {
               delay: (_) async {},
             ),
       highlights: () => readGoodLinksHighlights(cli),
+      articles: articles,
       clock: () => DateTime.utc(2026, 12, 10, 12),
     );
   }
@@ -740,6 +795,135 @@ Future<void> main(List<String> a) async {
       expect(checkpointFile()['schema'], ImportCheckpoint.schema);
     });
   });
+
+  group('GH-41 step 3: article text', () {
+    const mib = 1024 * 1024;
+    List<String> page(SyntheticLibrary library, int from, int to) => [
+      for (final link in library.links.sublist(from, to)) link.id,
+    ];
+
+    test('GH41-AC37: the import stores the cached article text, counts '
+        'none and too large, and retries a failed read', () async {
+      final library = SyntheticLibrary.generate(
+        count: 995,
+        articles: 600,
+        largeArticles: 1,
+      )..articleFailNext = 1;
+      final summary = await importer(library, articles: true).run();
+      expect(summary.end, ImportEnd.finished);
+      expect(summary.counts.articlesFound, 599);
+      expect(summary.counts.articlesStored, 599);
+      expect(summary.counts.articlesUnchanged, 0);
+      expect(summary.counts.articlesNone, 395);
+      expect(summary.counts.articlesTooLarge, 1);
+      expect(summary.counts.articlesNotFound, 0);
+      expect(summary.goodLinksRetries, 1);
+      expect(sink.articles, hasLength(599));
+      final small = library.articles.values.where((t) => t.length <= mib);
+      expect(
+        summary.counts.articleBytes,
+        small.fold<int>(0, (n, t) => n + utf8.encode(t).length),
+      );
+      for (final link in library.links) {
+        final text = library.articles[link.id];
+        final key = normalizeUrl(link.url);
+        if (text == null || text.length > mib) {
+          expect(sink.articles[key], isNull);
+        } else {
+          expect(sink.articles[key], (source: 'goodlinks', markdown: text));
+        }
+      }
+      // One read for each link, and one more for the failed try.
+      expect(library.contentRequests, hasLength(996));
+      for (final request in library.contentRequests) {
+        expect(request, [
+          'link',
+          'content',
+          request[2],
+          '--format',
+          'markdown',
+          '--auto-download',
+          'false',
+        ]);
+      }
+      expect(
+        summary.skippedIds.where((s) => s.reason == SkipReason.articleTooLarge),
+        hasLength(1),
+      );
+    });
+
+    test('GH41-AC38: a second import changes no article', () async {
+      final library = SyntheticLibrary.generate(count: 300, articles: 120);
+      await importer(library, articles: true).run();
+      final stores = {...sink.articleStores};
+      final summary = await importer(
+        library,
+        articles: true,
+      ).run(restart: true);
+      expect(summary.counts.articlesStored, 0);
+      expect(summary.counts.articlesUnchanged, 120);
+      expect(sink.articleStores, stores);
+    });
+
+    test('GH41-AC39: a stop before the articles of page 2 reads them again, '
+        'and each article is stored once', () async {
+      final library = SyntheticLibrary.generate(count: 700, articles: 400);
+      final second = page(library, 250, 500).toSet();
+      sink.failArticlesFor = {
+        for (final link in library.links)
+          if (second.contains(link.id)) normalizeUrl(link.url),
+      };
+      final stopped = await importer(library, articles: true).run();
+      expect(stopped.end, isNot(ImportEnd.finished));
+      final firstReads = library.contentRequests.length;
+
+      final summary = await importer(library, articles: true).run();
+      expect(summary.end, ImportEnd.finished);
+      final again = library.contentRequests
+          .skip(firstReads)
+          .map((r) => r[2])
+          .toSet();
+      expect(again.containsAll(second), isTrue);
+      expect(sink.articles, hasLength(400));
+      expect(sink.articleStores.values.every((n) => n == 1), isTrue);
+    });
+
+    test(
+      'GH41-AC40: with articles off, no request uses link content',
+      () async {
+        final library = SyntheticLibrary.generate(count: 300, articles: 120);
+        final summary = await importer(library).run();
+        expect(summary.end, ImportEnd.finished);
+        expect(library.contentRequests, isEmpty);
+        expect(sink.articleCalls, 0);
+        expect(summary.articles, isFalse);
+      },
+    );
+
+    test(
+      'GH41-AC41: the dry run counts the articles and sends nothing',
+      () async {
+        final library = SyntheticLibrary.generate(
+          count: 300,
+          articles: 120,
+          largeArticles: 2,
+        );
+        final summary = await importer(
+          library,
+          dryRun: true,
+          articles: true,
+        ).run();
+        expect(summary.end, ImportEnd.finished);
+        expect(summary.articles, isTrue);
+        expect(summary.counts.articlesFound, 118);
+        expect(summary.counts.articlesTooLarge, 2);
+        expect(summary.counts.articlesNone, 180);
+        expect(summary.counts.articleBytes, greaterThan(0));
+        expect(sink.calls, 0);
+        expect(sink.articleCalls, 0);
+      },
+    );
+  });
 }
 
 final class _CountingOnlySink implements ImportSink {
@@ -758,4 +942,10 @@ final class _CountingOnlySink implements ImportSink {
     String namespace,
     List<AttributesWrite> writes,
   ) async => List.filled(writes.length, AttributesResult.updated);
+
+  @override
+  Future<List<ArticleResult>> putArticles(
+    String source,
+    List<ArticleWrite> writes,
+  ) async => List.filled(writes.length, ArticleResult.stored);
 }

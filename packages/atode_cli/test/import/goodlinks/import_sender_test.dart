@@ -4,7 +4,8 @@ import 'package:atode_cli/src/import/goodlinks/goodlinks_cli.dart'
     show ImportInterrupted;
 import 'package:atode_cli/src/import/goodlinks/import_sender.dart';
 import 'package:atode_cli/src/import/goodlinks/import_sink.dart';
-import 'package:atode_client/atode_client.dart' show AttributesResult;
+import 'package:atode_client/atode_client.dart'
+    show ArticleResult, AttributesResult;
 import 'package:atode_core/atode_core.dart';
 import 'package:test/test.dart';
 
@@ -45,6 +46,18 @@ final class CountingSink implements ImportSink {
 
   /// A value with this key in it is refused.
   final badValueKey = 'refuse-me';
+
+  /// Each putArticles call, as its source and keys (GH-41 step 3).
+  final articleCalls = <(String, List<String>)>[];
+
+  @override
+  Future<List<ArticleResult>> putArticles(
+    String source,
+    List<ArticleWrite> writes,
+  ) async {
+    articleCalls.add((source, [for (final w in writes) w.normalizedUrl]));
+    return List.filled(writes.length, ArticleResult.stored);
+  }
 
   @override
   Future<List<AttributesResult>> putAttributes(

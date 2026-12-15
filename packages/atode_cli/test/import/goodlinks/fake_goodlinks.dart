@@ -11,9 +11,13 @@
 /// - `FAKE_GOODLINKS_LOG`: a file that gets one line for each request.
 ///
 /// - `FAKE_GOODLINKS_HIGHLIGHTS`: the number of highlights.
+/// - `FAKE_GOODLINKS_ARTICLES`: the number of links with cached article
+///   text, and `FAKE_GOODLINKS_LARGE_ARTICLES`: how many of those have
+///   1 MiB and 1 byte (GH-41 step 3).
 ///
-/// It exits with an error on any subcommand other than `link search` and
-/// `highlight search`.
+/// It exits with an error on any subcommand other than `link search`,
+/// `highlight search`, and
+/// `link content <id> --format markdown --auto-download false`.
 library;
 
 import 'dart:io';
@@ -44,6 +48,8 @@ Future<void> main(List<String> arguments) async {
     tagged: number('TAGGED'),
     duplicates: number('DUPLICATES'),
     highlights: number('HIGHLIGHTS'),
+    articles: number('ARTICLES'),
+    largeArticles: number('LARGE_ARTICLES'),
     marker: env['FAKE_GOODLINKS_MARKER'] ?? 'synthetic',
   );
   final slow = number('SLOW_MS');

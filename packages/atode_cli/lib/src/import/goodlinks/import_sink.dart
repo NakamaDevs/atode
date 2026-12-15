@@ -1,6 +1,8 @@
 import 'package:atode_client/atode_client.dart'
     show
+        ArticleResult,
         AttributesResult,
+        InvalidArticleRequest,
         InvalidAttributesRequest,
         InvalidSaveRequest,
         LinkQuotaExceeded,
@@ -10,7 +12,7 @@ import 'package:atode_core/atode_core.dart';
 
 import '../../atode_api.dart';
 
-export '../../atode_api.dart' show AttributesWrite;
+export '../../atode_api.dart' show ArticleWrite, AttributesWrite;
 
 /// Where the import sends links. Today it is the `save` call of the
 /// server; if the server gets a call made for imports (#38), only the
@@ -32,6 +34,16 @@ abstract interface class ImportSink {
   Future<List<AttributesResult>> putAttributes(
     String namespace,
     List<AttributesWrite> writes,
+  );
+
+  /// Stores the article text of at most 50 links, at most 1 MiB of
+  /// Markdown in all, with the source [source] (GH-41 step 3).
+  ///
+  /// Throws a [SinkException]; [SinkRefusedBatch] when the server refuses
+  /// an article.
+  Future<List<ArticleResult>> putArticles(
+    String source,
+    List<ArticleWrite> writes,
   );
 }
 
@@ -97,6 +109,12 @@ final class ServerImportSink implements ImportSink {
     List<AttributesWrite> writes,
   ) => _call(() => _api.putAttributes(namespace, writes));
 
+  @override
+  Future<List<ArticleResult>> putArticles(
+    String source,
+    List<ArticleWrite> writes,
+  ) => _call(() => _api.putArticles(source, writes));
+
   Future<T> _call<T>(Future<T> Function() call) async {
     try {
       return await call();
@@ -106,6 +124,8 @@ final class ServerImportSink implements ImportSink {
     } on InvalidSaveRequest {
       throw const SinkRefusedBatch();
     } on InvalidAttributesRequest {
+      throw const SinkRefusedBatch();
+    } on InvalidArticleRequest {
       throw const SinkRefusedBatch();
     } on ServerpodClientException catch (error) {
       // An error with no HTTP answer has no status: the network failed.

@@ -21,7 +21,14 @@ enum SkipReason {
   attributesTooLarge('attributes-too-large'),
 
   /// The link was sent, but the server refused its namespace value.
-  attributesRefused('attributes-refused');
+  attributesRefused('attributes-refused'),
+
+  /// The cached article text is over 1 MiB of UTF-8 (GH-41 Decision 12).
+  /// The link and its namespace are stored.
+  articleTooLarge('article-too-large'),
+
+  /// The server refused the article text of the link.
+  articleRefused('article-refused');
 
   const SkipReason(this.label);
 

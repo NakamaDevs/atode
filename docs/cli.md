@@ -274,8 +274,15 @@ Atode account: the URL, the title, the saved time, the read time, the
 star (as favorite), and the tags. It also keeps all other GoodLinks data
 of each link in the `goodlinks` namespace of `customAttributes`: every
 field of the link (for example the summary, the author, and the word
-count) and every highlight. It never changes GoodLinks: it starts the
-`goodlinks` CLI only with `link search` and `highlight search`.
+count) and every highlight. It also sends the article text that GoodLinks
+has in its cache, as Markdown, to the server's article store. It never
+changes GoodLinks: it starts the `goodlinks` CLI only with `link search`,
+`highlight search`, and `link content <id> --format markdown
+--auto-download false`. With `--auto-download false`, GoodLinks reads
+only its cache and never downloads a page.
+
+The article text needs a server with the `article` endpoint (server
+0.15.0 or later). With an older server, use `--no-articles`.
 
 Conditions:
 
@@ -316,8 +323,14 @@ GoodLinks import, dry run, finished. Nothing was sent.
   skipped:        5 (not-http 5, invalid 0)
   suspect dates:  0
   highlights:     12
+  GoodLinks size: 394.9 KiB
+  articles:       599 to send (1.2 MiB), 395 with no cached text, 1 too large
   URLs that another link of the library already has: 0
 ```
+
+The article reads take time: about 0.1 seconds for each link. A library
+of 140,000 links takes about 4 hours. Use `--no-articles` for a fast run
+of the links only.
 
 ### If it stops
 
@@ -347,6 +360,7 @@ then 130.
 | `--restart` | Forget the checkpoint and read from the first link. |
 | `--show-skipped` | Print the GoodLinks ID and the reason of each skipped link. |
 | `--quiet` | Print no progress. |
+| `--no-articles` | Read and send no article text. The default reads the cached text of each link. |
 | `--batch-size <1-100>` | The most links in one call to the server. Default: 100. |
 | `--page-size <1-1000>` | The links in one GoodLinks request. Default: 1000. A smaller page can miss links: GoodLinks does not keep a stable order for links with the same saved time. |
 | `--goodlinks-bin <path>` | The `goodlinks` CLI. Default: the one in `/Applications/GoodLinks.app`, then `PATH`. |
@@ -367,11 +381,13 @@ then 130.
 | `highlights` | Highlights put into the `goodlinks` namespace of a link. |
 | `GoodLinks size` | The size of the `goodlinks` namespace values, in canonical JSON. Each client's local copy grows by about this much. A dry run shows it before any write. |
 | `GoodLinks data` | The `goodlinks` namespace of each link: `updated` (new or changed), `unchanged` (the same as before), `not found` (the link was deleted in Atode, so it stays deleted), and `skipped` (larger than 64 KiB, or refused; the link itself is stored). |
+| `articles` | The cached article text: `stored` (new or changed), `unchanged`, `not found` (the link was deleted in Atode), `with no cached text`, and `too large` (more than 1 MiB; the link is stored with no text), and the size of the text. In a dry run: the texts `to send`. |
 
 ### What the import does not keep
 
-- The text of an article. A later change adds it
-  ([#41](https://github.com/NakamaDevs/atode/issues/41)).
+- The text of an article that GoodLinks has not cached. The import never
+  makes GoodLinks download it.
+- An article text of more than 1 MiB. The link is stored with no text.
 - The read time, the star, and the tags of a link that the account
   already holds. The import adds or replaces only the `goodlinks`
   namespace of that link.
@@ -458,7 +474,7 @@ A link:
 | `open` | `link` |
 | `sync` | `sync` |
 | `login`, `whoami` | `serverUrl`, `profile`, `vault` |
-| `import` | `source`, `dryRun`, `end`, `resumed`, `pages`, `read`, `new`, `alreadyStored` (or `toSend` and `duplicateUrls` in a dry run), `skipped`, `suspectDates`, `retries`, `serverCalls`, `warnings`, and `skippedIds` with `--show-skipped` |
+| `import` | `source`, `dryRun`, `end`, `resumed`, `pages`, `read`, `new`, `alreadyStored` (or `toSend` and `duplicateUrls` in a dry run), `skipped`, `suspectDates`, `articles` (`found`, `stored`, `unchanged`, `none`, `tooLarge`, `notFound`, `bytes`; not with `--no-articles`), `retries`, `serverCalls`, `warnings`, and `skippedIds` with `--show-skipped` |
 | `logout` | `profile`, `deleted`, `revoked` |
 | `--version` | `version` (no `command`) |
 
