@@ -58,8 +58,6 @@ Future<void> otherClientUpdates(List<LinkState> states) async {
 }
 
 /// The links the extension stores, by normalized url.
-Future<Map<String, Object?>> localLinks() => chrome.storedLinks();
-
 String row(String url) => '[data-test="link-row"][data-url="$url"]';
 
 Future<String?> textOf(Page page, String selector) => page.evaluate<String?>(
@@ -160,9 +158,7 @@ void main() {
   });
 
   // The links that the tests below delete, for the reset check.
-  final deletedHere = <String>[];
   final deletedThere = <String>[];
-  final deletedLinks = <String, Object?>{};
 
   test(
     'M11-AC20 (1): read and archive in the popup reach the server',
@@ -185,8 +181,8 @@ void main() {
     },
   );
 
-  test('M11-AC20 (2): read, tags, and favorite from another client reach the '
-      'popup and the local store', () async {
+  test('M11-AC20 (2), GH77-AC34: a change from another client shows in the '
+      'popup, and a change in the popup keeps the other fields', () async {
     final url = await saveAndSync('m11-remote-change');
     final stored = (await serverStates())[normalizeUrl(url)]!;
     final now = DateTime.now().toUtc();
@@ -194,109 +190,85 @@ void main() {
       stored.copyWith(
         link: stored.link
             .markRead(now)
-            .copyWith(tags: ['e2e', 'm11'], favorite: true),
+            .copyWith(
+              tags: ['e2e', 'm11'],
+              favorite: true,
+              customAttributes: {
+                'goodlinks': {'summary': 'Kept on the server.'},
+              },
+            ),
         readChangedAt: now,
         tagsChangedAt: now,
         favoriteChangedAt: now,
+        attributesChangedAt: now,
       ),
     ]);
     final popup = await chrome.openPopup();
     await popup.bringToFront();
     await popup.waitForSelector('${row(url)}.read');
     await popup.close();
-    final local = (await localLinks())[normalizeUrl(url)]! as Map;
-    expect(local['tags'], ['e2e', 'm11']);
-    expect(local['favorite'], isTrue);
-    expect(local['readAt'], isNotNull);
+
+    // The popup has the link with no customAttributes. Its change must
+    // not remove them on the server, or the tags and the favorite mark.
+    await clickInPopup(url, 'unread');
+    final state = await serverStateOf(
+      url,
+      (s) => !s.link.isRead,
+      'The server never got the unread state.',
+    );
+    expect(state.link.tags, ['e2e', 'm11']);
+    expect(state.link.favorite, isTrue);
+    expect(state.link.customAttributes, {
+      'goodlinks': {'summary': 'Kept on the server.'},
+    });
   });
 
-  test(
-    'M11-AC20 (3): a delete in the extension is a tombstone on the server',
-    () async {
-      final url = await saveAndSync('m11-delete-here');
-      // GH69-AC14: the worker refuses a live link, then deletes it when
-      // it is archived.
-      expect(
-        await sendToWorker({
-          'type': 'delete',
-          'normalizedUrl': normalizeUrl(url),
-        }),
-        {'error': 'Archive the link first.'},
-      );
-      await clickInPopup(url, 'archive');
-      await serverStateOf(
-        url,
-        (s) => s.link.isArchived,
-        'The server never got the archive.',
-      );
-      deletedLinks[normalizeUrl(url)] = (await localLinks())[normalizeUrl(url)];
-      expect(
-        await sendToWorker({
-          'type': 'delete',
-          'normalizedUrl': normalizeUrl(url),
-        }),
-        {'ok': true},
-      );
-      await serverStateOf(
-        url,
-        (s) => s.isDeleted,
-        'The server never got the delete.',
-      );
-      expect((await localLinks()).containsKey(normalizeUrl(url)), isFalse);
-      expect(await server.serverUrls(), isNot(contains(url)));
-      deletedHere.add(url);
-    },
-  );
+  test('M11-AC20 (3), GH-77 decision 31: the worker has no delete', () async {
+    final url = await saveAndSync('m11-delete-here');
+    expect(
+      await sendToWorker({
+        'type': 'delete',
+        'normalizedUrl': normalizeUrl(url),
+      }),
+      {'error': 'Unknown message type delete.'},
+    );
+    expect(await server.serverUrls(), contains(url));
+  });
 
   test('M11-AC20 (4): a delete from another client leaves the popup', () async {
     final url = await saveAndSync('m11-delete-there');
-    deletedLinks[normalizeUrl(url)] = (await localLinks())[normalizeUrl(url)];
+    final shown = await chrome.openPopup();
+    await shown.waitForSelector(row(url));
+    await shown.close();
     final stored = (await serverStates())[normalizeUrl(url)]!;
     await otherClientUpdates([
       stored.copyWith(deletedAt: DateTime.now().toUtc()),
     ]);
     final popup = await chrome.openPopup();
     await popup.bringToFront();
-    await ExtensionHarness.eventually(
-      () async => await popup.$OrNull(row(url)) == null,
-      reason: 'The row of the deleted link stayed in the popup.',
-    );
+    expect(await popup.$OrNull(row(url)), isNull);
     await popup.close();
-    expect((await localLinks()).containsKey(normalizeUrl(url)), isFalse);
     deletedThere.add(url);
   });
 
-  test('M11-AC20 (5): after a reset the deleted links stay deleted, also when '
-      'the extension still had them', () async {
-    expect(deletedLinks, hasLength(2));
-    // A client that missed both deletes: the links are back in the store.
-    await chrome.inWorker<void>(
-      '''async (prefix, links) => {
-          const items = {};
-          for (const [url, link] of Object.entries(links)) {
-            items[prefix + url] = link;
-          }
-          await chrome.storage.local.set(items);
-        }''',
-      [ExtensionHarness.linkKeyPrefix, deletedLinks],
-    );
-    expect((await localLinks()).keys, containsAll(deletedLinks.keys));
-
-    // Turning sync off and on starts the sync over: every local link is
-    // pushed again, and the pull starts from no cursor.
+  test('M11-AC20 (5): after sign-out and sign-in the deleted link stays '
+      'deleted, and the extension keeps no link', () async {
     await turnOff();
+    // Sign-out removes the cache of the last list.
+    expect(await chrome.stored('atode.recent.v1'), isNull);
     await connect();
 
-    await ExtensionHarness.eventually(() async {
-      final local = await localLinks();
-      return deletedLinks.keys.every((key) => !local.containsKey(key));
-    }, reason: 'A deleted link came back in the extension after the reset.');
+    final popup = await chrome.openPopup();
+    expect(await popup.$OrNull(row(deletedThere.single)), isNull);
+    await popup.close();
     final states = await serverStates();
-    for (final url in [...deletedHere, ...deletedThere]) {
-      expect(states[normalizeUrl(url)]!.isDeleted, isTrue, reason: url);
-    }
-    final listed = await server.serverUrls();
-    expect(listed, isNot(contains(deletedHere.single)));
-    expect(listed, isNot(contains(deletedThere.single)));
+    expect(states[normalizeUrl(deletedThere.single)]!.isDeleted, isTrue);
+    expect(await server.serverUrls(), isNot(contains(deletedThere.single)));
+    // No library: only the settings, the cache, and small flags.
+    final keys = await chrome.inWorker<List<dynamic>>(
+      'async () => Object.keys(await chrome.storage.local.get(null))',
+    );
+    expect(keys!.where((key) => '$key'.startsWith('atode.link')), isEmpty);
+    expect(await chrome.waitingLinks(), isEmpty);
   });
 }

@@ -58,11 +58,6 @@ Future<void> waitForText(Page page, String selector, String text) async {
 }
 
 /// The extension's stored sync state.
-Future<Map<String, dynamic>> syncState() async =>
-    (await chrome.stored('atode.sync.v1') as Map?)?.cast<String, dynamic>() ??
-    const {};
-
-/// Connects the options page to the server through the proxy.
 Future<void> connect() async {
   final options = await chrome.browser.newPage();
   await options.goto(chrome.extensionUrl('options.html'));
@@ -102,60 +97,44 @@ void main() {
   });
 
   test(
-    'GH38-AC11: a saved link waits through the proxy 429 with "Sync waits", '
-    'and reaches the server after the backoff',
+    'GH38-AC11, GH77-AC39: a saved link waits in the outbox through the '
+    'proxy 429, and the outbox alarm sends it later',
     skip: deployedRun ? 'needs the local test proxy' : false,
     () async {
       proxy.refusing = true;
       final page = await chrome.openPage('gh38-backoff');
-      expect(await chrome.saveThroughWorker(page), '✓');
+      expect(await chrome.saveThroughWorker(page), '…');
       await page.close();
       final url = chrome.pageUrl('gh38-backoff');
-
-      // The save waits 2 s, then its sync gets a 429 and plans a retry.
-      // Only the proxy is polled here: a DevTools call into the worker every
-      // 200 ms kept its 2 s timer from firing.
-      await ExtensionHarness.eventually(
-        () async => proxy.refused > 0,
-        timeout: const Duration(seconds: 20),
-        reason:
-            'The sync never got a 429, or planned no retry: '
-            '${proxy.refused} answers of 429, state ${await syncState()}, '
-            'requests ${proxy.seen}.',
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      final waiting = await syncState();
-      expect(waiting['retryAt'], isNotNull);
-      expect(waiting['pending'], contains(normalizeUrl(url)));
-      expect(waiting['error'], isNull);
+      expect(proxy.refused, greaterThan(0));
+      expect((await chrome.waitingLinks()).keys, [normalizeUrl(url)]);
 
       final popup = await chrome.openPopup();
       await waitForText(
         popup,
         '[data-test="sync-status"]',
-        'Sync waits: too many requests. Next try at',
+        '1 save waits for the server.',
       );
-      expect(await popup.$OrNull('[data-url="$url"]'), isNotNull);
+      expect(
+        await popup.$OrNull('[data-waiting="true"][data-url="$url"]'),
+        isNotNull,
+      );
       await popup.close();
       expect(await liveOnServer(), isNot(contains(url)));
 
-      // The proxy lets calls through again. The planned retry sends the link
-      // with no other save or click.
+      // No popup and no save from here: only the alarm sends the outbox.
       proxy.refusing = false;
       await ExtensionHarness.eventually(
         () async => (await liveOnServer()).contains(url),
-        timeout: const Duration(seconds: 90),
+        timeout: const Duration(seconds: 100),
         reason:
             'The link never reached the server after ${proxy.refused} '
             'answers of 429.',
       );
       await ExtensionHarness.eventually(
-        () async => (await syncState())['retryAt'] == null,
-        reason: 'The retry time stayed after a good sync.',
+        () async => (await chrome.waitingLinks()).isEmpty,
+        reason: 'The save stayed in the outbox after the server took it.',
       );
-      final after = await syncState();
-      expect(after['pending'], isEmpty);
-      expect(after['retries'], 0);
     },
   );
 }

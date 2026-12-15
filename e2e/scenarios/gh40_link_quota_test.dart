@@ -33,11 +33,9 @@ final server = AtodeServerHarness(
 );
 final chrome = ExtensionHarness(root);
 
-const fullStatus =
-    'Sync failed: the account is full. The server keeps at most $limit '
-    'links. Delete links to make room.';
+/// The start of the message of the server for a full account.
+const fullMessage = 'The account holds at most $limit links.';
 
-/// Every state the server has for the token's account, by normalized url.
 Future<Map<String, LinkState>> serverStates() async {
   final client = server.client();
   try {
@@ -90,9 +88,9 @@ Future<void> connect() async {
 }
 
 /// Saves the page [name] in the extension and returns its url.
-Future<String> save(String name) async {
+Future<String> save(String name, {String badge = '✓'}) async {
   final page = await chrome.openPage(name);
-  expect(await chrome.saveThroughWorker(page), '✓');
+  expect(await chrome.saveThroughWorker(page), badge);
   await page.close();
   return chrome.pageUrl(name);
 }
@@ -117,68 +115,68 @@ void main() {
   });
 
   test(
-    'GH40-AC19: the fourth link stays in the extension with the "account '
-    'is full" status, and reaches the server after a delete makes room',
+    'GH40-AC19: the fourth link waits in the extension with the message of '
+    'the full account, and reaches the server after a delete makes room',
     skip: deployedRun ? 'needs a local server with a limit of $limit' : false,
     () async {
       final urls = <String>[];
       for (var i = 1; i <= limit; i++) {
-        final url = await save('gh40-link-$i');
-        urls.add(url);
-        // One at a time, so each save is its own call to the server.
-        await ExtensionHarness.eventually(
-          () async => (await liveOnServer()).contains(url),
-          reason: 'The server never got $url.',
-        );
+        urls.add(await save('gh40-link-$i'));
       }
+      // A save goes to the server at once (GH77-AC37).
       expect(await liveOnServer(), unorderedEquals(urls));
 
-      final fourth = await save('gh40-link-4');
+      final fourth = await save('gh40-link-4', badge: '…');
+      expect((await chrome.waitingLinks()).keys, [normalizeUrl(fourth)]);
       var popup = await chrome.openPopup();
-      await waitForText(popup, '[data-test="sync-status"]', fullStatus);
-      for (final url in [...urls, fourth]) {
+      await waitForText(popup, '[data-test="notice"]', fullMessage);
+      await waitForText(
+        popup,
+        '[data-test="sync-status"]',
+        '1 save waits for the server.',
+      );
+      for (final url in urls) {
         expect(await popup.$OrNull(row(url)), isNotNull, reason: url);
       }
+      expect(
+        await popup.$OrNull('${row(fourth)}[data-waiting="true"]'),
+        isNotNull,
+      );
       expect(await liveOnServer(), unorderedEquals(urls));
       expect(
         (await serverStates()).keys,
         isNot(contains(normalizeUrl(fourth))),
       );
 
-      // The user makes room: an archive, then a delete of a synced link.
-      // The popup only archives (GH-69), so the delete is a worker message,
-      // as an extension page sends it.
+      // The user makes room: an archive in the popup, which adds no link
+      // and so passes on a full account, then a delete in another client.
+      // The popup only archives (GH-69).
       await popup.click('${row(urls.first)} [data-action="archive"]');
-      // The account is full, so the archive waits in the queue with the
-      // fourth link. The delete then goes first in the same push.
       await popup.waitForSelector(row(urls.first), hidden: true);
-      expect(
-        await popup.evaluate<Map<dynamic, dynamic>>(
-          '(m) => chrome.runtime.sendMessage(m)',
-          args: [
-            {'type': 'delete', 'normalizedUrl': normalizeUrl(urls.first)},
-          ],
-        ),
-        {'ok': true},
-      );
+      await popup.close();
+      final archived = (await serverStates())[normalizeUrl(urls.first)]!;
+      expect(archived.link.isArchived, isTrue);
+      final client = server.client();
+      try {
+        await ServerpodSyncBackend(client.link)
+            .pushStates([archived.copyWith(deletedAt: DateTime.now().toUtc())]);
+      } finally {
+        client.close();
+      }
+
+      // The next popup sends the save that waited.
+      popup = await chrome.openPopup();
       await ExtensionHarness.eventually(
         () async => (await liveOnServer()).contains(fourth),
         reason: 'The fourth link never reached the server.',
       );
+      await popup.waitForSelector('${row(fourth)}:not([data-waiting])');
+      expect(await textOf(popup, '[data-test="sync-status"]'), isNull);
+      expect(await textOf(popup, '[data-test="notice"]'), isNull);
       await popup.close();
 
       expect(await liveOnServer(), unorderedEquals([urls[1], urls[2], fourth]));
-      expect(
-        (await serverStates())[normalizeUrl(urls.first)]!.isDeleted,
-        isTrue,
-      );
-      popup = await chrome.openPopup();
-      await waitForText(popup, '[data-test="sync-status"]', 'Synced at');
-      expect(
-        await textOf(popup, '[data-test="sync-status"]'),
-        isNot(contains('full')),
-      );
-      await popup.close();
+      expect(await chrome.waitingLinks(), isEmpty);
     },
   );
 }

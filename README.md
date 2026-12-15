@@ -91,7 +91,7 @@ flowchart LR
     web_app -->|"GitHub sign-in redirect"| exe_proxy
 ```
 
-- **Chrome extension** (`apps/chrome_extension`): Saves a link, keeps it in `chrome.storage`, and syncs it with the server.
+- **Chrome extension** (`apps/chrome_extension`): Saves a link on the server, and lists and searches the links of the server. It keeps no link library.
 - **Web app** (`apps/web`): Shows the newest links of an account, deletes archived links, and manages its devices and tokens.
 - **exe.dev proxy** (`docs/deployment.md`): The HTTPS proxy of the exe.dev VM. It forwards each request to port 8080 of the server.
 - **Atode server** (`packages/atode_server`): A Serverpod server. It serves the API and the web app files on one port.
@@ -137,19 +137,20 @@ flowchart LR
     ext_settings -->|"sync settings"| ext_storage
 ```
 
-- **Popup** (`apps/chrome_extension/lib/src/popup_view.dart`): The view of the toolbar popup. With `popup_controller.dart`, it saves the tab, lists the links, and shows the sync status.
+- **Popup** (`apps/chrome_extension/lib/src/popup_view.dart`): The view of the toolbar popup. With `popup_controller.dart`, it saves the tab, lists and searches the links of the server, and shows the saves that wait.
 - **Options page** (`apps/chrome_extension/lib/src/options_view.dart`): The options page: the server URL, "Sign in", and the API token.
 - **Worker commands** (`apps/chrome_extension/lib/src/worker_commands.dart`): Handles the messages that the popup and the options page send to the service worker.
-- **Link saver** (`packages/atode_local/lib/src/link_saver.dart`): Turns a URL and a title into a saved link. In the extension, `tab_saver.dart` calls it for a tab or a context-menu click and shows the badge.
-- **Link syncer** (`packages/atode_local/lib/src/link_syncer.dart`): Sends the local changes to the server and pulls the changes of other clients.
+- **Link saver** (`apps/chrome_extension/lib/src/link_service.dart`): Saves a link on the server at once, or keeps it in the outbox when the server gives no answer. `tab_saver.dart` calls it for a tab or a context-menu click and shows the badge.
+- **Link syncer** (`apps/chrome_extension/lib/src/link_service.dart`): Since #77 the extension has no full sync. The link service reads each list and each search from the server, sends each change at once, and sends the outbox when the server answers again.
 - **Settings commands** (`apps/chrome_extension/lib/src/settings_commands.dart`): Stores the sync settings and checks the server, for the options page.
 - **URL normalizer** (`packages/atode_core/lib/src/normalize_url.dart`): Gives one form to each URL, so the same page is one link.
-- **chrome.storage** (`packages/atode_local/lib/src/storage_area_link_store.dart`): `chrome.storage.local`. The extension gives it to the shared link store in this file. `link_syncer.dart` holds the sync state, and `sync_settings.dart` holds the settings.
-- **Serverpod sync backend** (`packages/atode_client/lib/src/serverpod_sync_backend.dart`): The sync calls on the `link` endpoint of the server, through the generated client.
+- **chrome.storage** (`apps/chrome_extension/lib/src/link_service.dart`): `chrome.storage.local`. It holds the settings, the saves that wait (the outbox), and the last 50 links that the popup showed. It holds no link library. `old_library.dart` removes the library of version 0.12.0 and older.
+- **Serverpod sync backend** (`apps/chrome_extension/lib/src/server_check.dart`): The calls of the extension on the `link` endpoint of the server, through the generated client: `recent`, `search`, `save`, and `update`.
 
 The code has more than the map shows:
 
-- The link syncer waits after a `429` and spaces its calls ([#38](https://github.com/NakamaDevs/atode/issues/38)). The map does not show this.
+- The extension keeps no link library ([#77](https://github.com/NakamaDevs/atode/issues/77)). The map still draws a link saver and a link syncer; in the code both are the link service in `link_service.dart`.
+- After a `429` or with no network, a save waits in the outbox, and an alarm sends it again each minute ([#38](https://github.com/NakamaDevs/atode/issues/38)). The map does not show this.
 
 ### Web app
 

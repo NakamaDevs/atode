@@ -554,6 +554,11 @@ class PostgresLinkStore implements LinkStore {
     ListPlace? last;
     var at = after;
     var more = false;
+    // Postgres drops most rows that cannot match, so few rows come here.
+    // The check in Dart below stays the rule.
+    final patterns = [
+      for (final word in words ?? const <String>[]) ?_asciiPattern(word),
+    ];
     scan:
     while (found.length < limit || lookAhead) {
       final want = words == null ? limit + 1 - found.length : pageSize;
@@ -569,6 +574,7 @@ class PostgresLinkStore implements LinkStore {
         '${at == null ? '' : 'AND "savedAt" <= @saved::timestamp '
                   'AND ("savedAt" < @saved::timestamp '
                   'OR "normalizedUrl" COLLATE "C" > @key) '}'
+        '${[for (var i = 0; i < patterns.length; i++) "AND (title || chr(10) || url) ~ @word$i "].join()}'
         'ORDER BY link."savedAt" DESC, "normalizedUrl" COLLATE "C" ASC '
         'LIMIT @page',
         parameters: QueryParameters.named({
@@ -576,6 +582,7 @@ class PostgresLinkStore implements LinkStore {
           'page': want,
           'saved': ?at?.saved,
           'key': ?at?.key,
+          for (final (i, pattern) in patterns.indexed) 'word$i': pattern,
         }),
       );
       for (final row in rows) {
@@ -802,6 +809,39 @@ class PostgresLinkStore implements LinkStore {
 
 DateTime _atLeast(DateTime time, DateTime floor) =>
     time.isBefore(floor) ? floor : time;
+
+/// A Postgres regular expression that matches each text whose lower case
+/// form in Dart holds [word], or null when [word] has a character that is
+/// not printable ASCII. It can match more texts, never fewer: the search
+/// checks each row again in Dart.
+///
+/// Each letter matches in both cases. `k` and `i` also match the Kelvin
+/// sign and the capital I with a dot, which Dart makes `k` and `i` plus a
+/// combining dot. Each other character matches only itself.
+String? _asciiPattern(String word) {
+  final pattern = StringBuffer();
+  for (final unit in word.codeUnits) {
+    if (unit < 0x21 || unit > 0x7e) return null;
+    final char = String.fromCharCode(unit);
+    if (unit >= 0x61 && unit <= 0x7a) {
+      final extra = switch (char) {
+        'k' => '\u212A',
+        'i' => '\u0130',
+        _ => '',
+      };
+      pattern.write('[$char${char.toUpperCase()}$extra]');
+    } else if (unit >= 0x41 && unit <= 0x5a) {
+      // A word is in lower case, so a capital letter never matches.
+      return null;
+    } else if (unit >= 0x30 && unit <= 0x39) {
+      pattern.write(char);
+    } else {
+      // A backslash makes each ASCII punctuation character a literal.
+      pattern.write('\\$char');
+    }
+  }
+  return '$pattern';
+}
 
 /// A place in the list of an account: the `savedAt` of a link as Postgres
 /// writes it, and its normalized URL (GH77-AC29).

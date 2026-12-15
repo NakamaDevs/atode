@@ -107,19 +107,17 @@ Future<Map<String, Object?>> saveThroughWorker(Page page, {String? url}) async {
   return result!.cast<String, Object?>();
 }
 
-Future<Map<String, Object?>> storedLinks() async {
-  final stored = await inWorker<Map<dynamic, dynamic>>(
-    '''async (prefix) => {
-        const all = await chrome.storage.local.get(null);
-        const links = {};
-        for (const [key, value] of Object.entries(all)) {
-          if (key.startsWith(prefix)) links[key.slice(prefix.length)] = value;
-        }
-        return links;
-      }''',
-    [linkKeyPrefix],
+/// The links of the saves that wait for a server, by normalized url. The
+/// extension keeps no other link (GH-77, Part 4).
+Future<Map<String, Object?>> waitingLinks() async {
+  final states = await inWorker<List<dynamic>>(
+    "async () => (await chrome.storage.local.get('atode.outbox.v1'))"
+    "['atode.outbox.v1'] ?? []",
   );
-  return stored!.cast<String, Object?>();
+  return {
+    for (final state in states!)
+      ((state as Map)['link'] as Map)['normalizedUrl'] as String: state['link'],
+  };
 }
 
 Future<Page> openPopup() async {
@@ -176,8 +174,6 @@ void main() {
       );
       expect((manifest['permissions']! as List).toSet(), {
         'storage',
-        // A library of 150,000 links is more than 10 MiB (GH-76).
-        'unlimitedStorage',
         'alarms',
         'contextMenus',
         'activeTab',
@@ -210,27 +206,25 @@ void main() {
     await popup.close();
   });
 
-  test(
-    'M3-AC4 and M3-AC8: a save through the worker stores the page',
-    () async {
-      final page = await browser.newPage();
-      await page.goto(pageUrl('a'));
-      final result = await saveThroughWorker(page);
-      expect(result['badge'], '✓');
-      final stored = await storedLinks();
-      expect(stored.keys, [pageUrl('a')]);
-      final link = stored[pageUrl('a')]! as Map;
-      expect(link['title'], 'Atode E2E a');
-      expect(link['source'], 'chromeExtension');
-    },
-  );
+  test('M3-AC4, M3-AC8, GH77-AC38: a save through the worker with no server '
+      'waits in the outbox', () async {
+    final page = await browser.newPage();
+    await page.goto(pageUrl('a'));
+    final result = await saveThroughWorker(page);
+    expect(result['badge'], '…');
+    final stored = await waitingLinks();
+    expect(stored.keys, [pageUrl('a')]);
+    final link = stored[pageUrl('a')]! as Map;
+    expect(link['title'], 'Atode E2E a');
+    expect(link['source'], 'chromeExtension');
+  });
 
   test('M3-AC13: two saves of one page leave one popup entry', () async {
     final page = await browser.newPage();
     await page.goto('${pageUrl('a')}#again');
     final result = await saveThroughWorker(page);
     expect(result['badge'], '=');
-    expect(await storedLinks(), hasLength(1));
+    expect(await waitingLinks(), hasLength(1));
     final popup = await openPopup();
     final found = await rows(popup);
     expect(found, hasLength(1));
@@ -244,7 +238,7 @@ void main() {
     await page.goto(pageUrl('refused'));
     final result = await saveThroughWorker(page, url: 'chrome://extensions');
     expect(result['badge'], '!');
-    expect(await storedLinks(), hasLength(1));
+    expect(await waitingLinks(), hasLength(1));
   });
 
   test('M3-AC7: a message wakes a stopped worker with its listeners', () async {
@@ -280,21 +274,22 @@ void main() {
     );
     expect(listening, isTrue);
     await page.goto(pageUrl('b'));
-    expect((await saveThroughWorker(page))['badge'], '✓');
-    expect(await storedLinks(), hasLength(2));
+    expect((await saveThroughWorker(page))['badge'], '…');
+    expect(await waitingLinks(), hasLength(2));
   });
 
-  test('M3-AC10: open, mark read, archive, and delete from the popup', () async {
+  test('M3-AC10, GH77-AC38: a save that waits shows in the popup with "Open" '
+      'only', () async {
     final popup = await openPopup();
     expect(await rows(popup), hasLength(2));
-
-    await clickAction(popup, pageUrl('a'), 'read');
-    await popup.waitForSelector(
-      '[data-test="link-row"][data-url="${pageUrl('a')}"] [data-action="unread"]',
-    );
     expect(
-      (await storedLinks())[pageUrl('a')]! as Map,
-      containsPair('readAt', isNotNull),
+      await popup.$$('[data-test="link-row"][data-waiting="true"]'),
+      hasLength(2),
+    );
+    final status = await popup.$('[data-test="sync-status"]');
+    expect(
+      await status.evaluate<String>('e => e.textContent'),
+      contains('Sync is off. 2 saves wait for the server.'),
     );
 
     // chrome.tabs.create sets no opener, so wait for a tab that is new.
@@ -304,24 +299,14 @@ void main() {
     );
     await clickAction(popup, pageUrl('a'), 'open');
     await (await opened).page.then((tab) => tab.close());
-    // The new tab took focus. Background pages throttle animation frames,
-    // which puppeteer's waits poll on.
     await popup.bringToFront();
 
-    await clickAction(popup, pageUrl('b'), 'archive');
-    await popup.waitForFunction(
-      '() => document.querySelectorAll(\'[data-test="link-row"]\').length === 1',
-    );
-    expect(
-      (await storedLinks())[pageUrl('b')]! as Map,
-      containsPair('archivedAt', isNotNull),
-    );
-
-    // GH69-AC13: the popup only archives. It has no Delete.
-    expect(await popup.$OrNull('[data-action="delete"]'), isNull);
-    await clickAction(popup, pageUrl('a'), 'archive');
-    await popup.waitForSelector('[data-test="empty"]');
-    expect((await storedLinks()).keys.toSet(), {pageUrl('a'), pageUrl('b')});
+    // A change needs the server (GH77-AC41); M11-AC20 (1) checks it there.
+    // The popup has no Delete (GH69-AC13).
+    for (final action in ['read', 'unread', 'archive', 'delete']) {
+      expect(await popup.$OrNull('[data-action="$action"]'), isNull);
+    }
+    expect((await waitingLinks()).keys.toSet(), {pageUrl('a'), pageUrl('b')});
     await popup.close();
   });
 }

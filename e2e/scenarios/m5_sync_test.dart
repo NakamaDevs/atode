@@ -92,8 +92,6 @@ void main() {
     });
     expect((manifest['permissions']! as List).toSet(), {
       'storage',
-      // A library of 150,000 links is more than 10 MiB (GH-76).
-      'unlimitedStorage',
       'alarms',
       'contextMenus',
       'activeTab',
@@ -104,11 +102,15 @@ void main() {
     expect(manifest.containsKey('optional_host_permissions'), isFalse);
   });
 
-  test('M5-AC2 and M5-AC6: the options page checks the token, stores the settings, and starts a sync', () async {
-    // A link saved before sync is set up reaches the server through the
-    // sync that saving the settings starts, with no later save.
+  test('M5-AC2, M5-AC6, GH77-AC39: the options page checks the token, stores '
+      'the settings, and sends the saves that waited', () async {
+    // A link saved before sync is set up waits in the outbox. It reaches
+    // the server when the settings are saved, with no later save.
     final early = await chrome.openPage('before-setup');
-    expect(await chrome.saveThroughWorker(early), '✓');
+    expect(await chrome.saveThroughWorker(early), '…');
+    expect((await chrome.waitingLinks()).keys, [
+      normalizeUrl(chrome.pageUrl('before-setup')),
+    ]);
     await early.close();
 
     final options = await chrome.browser.newPage();
@@ -141,21 +143,24 @@ void main() {
     final settings = (await chrome.stored(settingsKey))! as Map;
     expect(settings['serverUrl'], server.url);
     await serverHas(chrome.pageUrl('before-setup'));
+    await ExtensionHarness.eventually(
+      () async => (await chrome.waitingLinks()).isEmpty,
+      reason: 'The save stayed in the outbox.',
+    );
     await options.close();
   });
 
-  test(
-    'M5-AC9 (1) and M5-AC6: a link saved in the extension reaches the server',
-    () async {
-      final page = await chrome.openPage('pushed');
-      expect(await chrome.saveThroughWorker(page), '✓');
-      await serverHas(chrome.pageUrl('pushed'));
-      await page.close();
-    },
-  );
+  test('M5-AC9 (1), GH77-AC37: a link saved in the extension is on the server '
+      'at once', () async {
+    final page = await chrome.openPage('pushed');
+    expect(await chrome.saveThroughWorker(page), '✓');
+    expect(await server.serverUrls(), contains(chrome.pageUrl('pushed')));
+    expect(await chrome.waitingLinks(), isEmpty);
+    await page.close();
+  });
 
   test(
-    'M5-AC9 (2) and M5-AC7: a link saved by another client shows in the popup',
+    'M5-AC9 (2), GH77-AC35: a link saved by another client shows in the popup',
     () async {
       final remote = chrome.pageUrl('remote');
       final client = server.client();
@@ -178,32 +183,48 @@ void main() {
       final popup = await chrome.openPopup();
       await popup.bringToFront();
       await popup.waitForSelector('[data-test="link-row"][data-url="$remote"]');
-      await waitForText(popup, '[data-test="sync-status"]', 'Synced at');
+      // The list came from the server, so the popup has no status line.
+      expect(await textOf(popup, '[data-test="sync-status"]'), isNull);
       await popup.close();
     },
   );
 
-  test(
-    'M5-AC9 (3) and M5-AC5: with the server down a save works and syncs later',
-    () async {
-      await server.stop();
-      final page = await chrome.openPage('offline');
-      expect(await chrome.saveThroughWorker(page), '✓');
-      final links = await chrome.storedLinks();
-      expect(links.keys, contains(normalizeUrl(chrome.pageUrl('offline'))));
+  test('M5-AC9 (3), GH77-AC38 to AC40: with the server down a save waits, the '
+      'popup shows the last links, and the save goes later', () async {
+    await server.stop();
+    final page = await chrome.openPage('offline');
+    expect(await chrome.saveThroughWorker(page), '…');
+    final offline = chrome.pageUrl('offline');
+    expect((await chrome.waitingLinks()).keys, [normalizeUrl(offline)]);
 
-      final failed = await chrome.openPopup();
-      await waitForText(failed, '[data-test="sync-status"]', 'Sync failed:');
-      await failed.close();
+    final failed = await chrome.openPopup();
+    await waitForText(
+      failed,
+      '[data-test="sync-status"]',
+      'The server did not answer. These are the last links shown. '
+          '1 save waits for the server.',
+    );
+    // The save that waits, and the links of the last list from the server.
+    await failed.waitForSelector(
+      '[data-test="link-row"][data-waiting="true"][data-url="$offline"]',
+    );
+    await failed.waitForSelector(
+      '[data-test="link-row"][data-url="${chrome.pageUrl('remote')}"]',
+    );
+    await failed.close();
 
-      await server.start();
-      final popup = await chrome.openPopup();
-      await serverHas(chrome.pageUrl('offline'));
-      await waitForText(popup, '[data-test="sync-status"]', 'Synced at');
-      await popup.close();
-      await page.close();
-    },
-  );
+    await server.start();
+    // The popup sends the outbox before it reads the list.
+    final popup = await chrome.openPopup();
+    await serverHas(offline);
+    await popup.waitForSelector(
+      '[data-test="link-row"][data-url="$offline"]:not([data-waiting])',
+    );
+    expect(await textOf(popup, '[data-test="sync-status"]'), isNull);
+    expect(await chrome.waitingLinks(), isEmpty);
+    await popup.close();
+    await page.close();
+  });
 
   test('M5-AC2: turning sync off removes the settings', () async {
     final options = await chrome.browser.newPage();

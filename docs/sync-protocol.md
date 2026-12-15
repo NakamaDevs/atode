@@ -21,6 +21,19 @@ client's API token as `Authorization: Bearer <token>` (M8).
 | `update(states)` | Merges link states: an edit, a delete (a tombstone), or a new link. Returns the merged state of each, in order (M11). | 100 states |
 | `changes(cursor, limit)` | Returns the states that changed after `cursor`, tombstones too, in change order (M11). | `limit` 1 to 500 |
 | `list(cursor, limit)` | Returns the live links that changed after `cursor` (M4). Older clients use it. | `limit` 1 to 500 |
+| `recent(limit, cursor)` | Returns one page of the links that are not archived, newest `savedAt` first, as states with no `customAttributes` (#77). | `limit` 1 to 100 |
+| `search(query, limit, cursor)` | Returns one page of `recent` with only the links whose title or URL holds each word of `query`, in any letter case (#77). | `limit` 1 to 100, `query` 200 characters |
+
+`recent` and `search` are for a client that keeps no copy of the links.
+The Chrome extension uses them (#77). The cursor of an answer is null when
+no link follows. A state from a page has the clocks of the link, so the
+client can change one field and send the state with `update`. The merge
+keeps the `customAttributes` of the server: the state has an empty map
+with the same clock, and on equal clocks the longer text wins.
+
+`changes`, `list`, `recent`, and `search` take an optional `build`,
+`<name>/<version>`. With `ATODE_MIN_CLIENT_VERSIONS` set, the server
+refuses a build below the minimum of its name with `ClientUpdateRequired`.
 
 The server refuses a request over 3 MiB (512 KiB before GH-41 step 3). A
 client cuts its batches at 100 items and 256 KiB of encoded items

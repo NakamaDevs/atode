@@ -474,6 +474,18 @@ per-key store, is the last one with a library in `chrome.storage`.
     with no server, "N saves wait for the server." with a full outbox,
     and nothing more when the list came from the server.
 
+35. **The search compares letters as Dart's `toLowerCase` does**, the
+    rule of GH77-AC1, so the popup and the MCP search find the same
+    links. Postgres first drops the rows that cannot match: for a word
+    of printable ASCII, a regular expression takes each letter in both
+    cases and each other character as itself. It can pass a row that
+    does not match, never drop one that does; the check in Dart stays
+    the rule. Without this, the server read 150,000 titles into Dart for
+    a search with few matches: 2.7 to 2.9 s on the test server. With it:
+    0.4 s.
+36. **A sign-out removes the cache of the last list.** The saves that
+    wait stay, and go to the next server that the person signs in to.
+
 ### Acceptance criteria
 
 ```gherkin

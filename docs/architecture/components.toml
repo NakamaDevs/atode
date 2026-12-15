@@ -14,7 +14,7 @@ revision = 15
 
 [components.chrome-extension]
 file = "apps/chrome_extension"
-what = "Saves a link, keeps it in `chrome.storage`, and syncs it with the server"
+what = "Saves a link on the server, and lists and searches the links of the server. It keeps no link library"
 
 [components.web-app]
 file = "apps/web"
@@ -74,7 +74,7 @@ what = "Accounts, clients, and API tokens. `web_sessions.dart` next to it holds 
 
 [components.ext-popup]
 file = "apps/chrome_extension/lib/src/popup_view.dart"
-what = "The view of the toolbar popup. With `popup_controller.dart`, it saves the tab, lists the links, and shows the sync status"
+what = "The view of the toolbar popup. With `popup_controller.dart`, it saves the tab, lists and searches the links of the server, and shows the saves that wait"
 
 [components.ext-options]
 file = "apps/chrome_extension/lib/src/options_view.dart"
@@ -85,12 +85,12 @@ file = "apps/chrome_extension/lib/src/worker_commands.dart"
 what = "Handles the messages that the popup and the options page send to the service worker"
 
 [components.ext-saver]
-file = "packages/atode_local/lib/src/link_saver.dart"
-what = "Turns a URL and a title into a saved link. In the extension, `tab_saver.dart` calls it for a tab or a context-menu click and shows the badge"
+file = "apps/chrome_extension/lib/src/link_service.dart"
+what = "Saves a link on the server at once, or keeps it in the outbox when the server gives no answer. `tab_saver.dart` calls it for a tab or a context-menu click and shows the badge"
 
 [components.ext-syncer]
-file = "packages/atode_local/lib/src/link_syncer.dart"
-what = "Sends the local changes to the server and pulls the changes of other clients"
+file = "apps/chrome_extension/lib/src/link_service.dart"
+what = "Since #77 the extension has no full sync. The link service reads each list and each search from the server, sends each change at once, and sends the outbox when the server answers again"
 
 [components.ext-settings]
 file = "apps/chrome_extension/lib/src/settings_commands.dart"
@@ -101,12 +101,12 @@ file = "packages/atode_core/lib/src/normalize_url.dart"
 what = "Gives one form to each URL, so the same page is one link"
 
 [components.ext-storage]
-file = "packages/atode_local/lib/src/storage_area_link_store.dart"
-what = "`chrome.storage.local`. The extension gives it to the shared link store in this file. `link_syncer.dart` holds the sync state, and `sync_settings.dart` holds the settings"
+file = "apps/chrome_extension/lib/src/link_service.dart"
+what = "`chrome.storage.local`. It holds the settings, the saves that wait (the outbox), and the last 50 links that the popup showed. It holds no link library. `old_library.dart` removes the library of version 0.12.0 and older"
 
 [components.ext-backend]
-file = "packages/atode_client/lib/src/serverpod_sync_backend.dart"
-what = "The sync calls on the `link` endpoint of the server, through the generated client"
+file = "apps/chrome_extension/lib/src/server_check.dart"
+what = "The calls of the extension on the `link` endpoint of the server, through the generated client: `recent`, `search`, `save`, and `update`"
 
 [components.web-view]
 file = "apps/web/lib/src/app_view.dart"
@@ -135,7 +135,8 @@ overview = [
   "Not drawn: the tests, CI, the release scripts, the command-line client in `packages/atode_cli` ([#34](https://github.com/NakamaDevs/atode/issues/34)), the local MCP server in `packages/atode_mcp` ([#29](https://github.com/NakamaDevs/atode/issues/29)), and the planned clients (the remote MCP server [#51](https://github.com/NakamaDevs/atode/issues/51), Alfred workflow [#28](https://github.com/NakamaDevs/atode/issues/28), desktop app [#30](https://github.com/NakamaDevs/atode/issues/30), and mobile app).",
 ]
 chrome-extension = [
-  "The link syncer waits after a `429` and spaces its calls ([#38](https://github.com/NakamaDevs/atode/issues/38)). The map does not show this.",
+  "The extension keeps no link library ([#77](https://github.com/NakamaDevs/atode/issues/77)). The map still draws a link saver and a link syncer; in the code both are the link service in `link_service.dart`.",
+  "After a `429` or with no network, a save waits in the outbox, and an alarm sends it again each minute ([#38](https://github.com/NakamaDevs/atode/issues/38)). The map does not show this.",
 ]
 atode-server = [
   "The link endpoint and the link store refuse a new link when the account is at its link limit ([#40](https://github.com/NakamaDevs/atode/issues/40)). The map does not show this.",

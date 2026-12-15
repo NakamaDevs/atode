@@ -242,6 +242,43 @@ void main() {
     expect(none.cursor, isNull);
   });
 
+  test('GH77-AC32 the search takes the words as text, with the letter case '
+      'rule of Dart', () async {
+    Link titled(int index, String title) => Link.capture(
+      url: 'https://example.com/special-$index',
+      title: title,
+      savedAt: start.add(Duration(days: 10, minutes: index)),
+      source: LinkSource.manual,
+    );
+    await client.link.update([
+      data(LinkState.created(titled(1, 'C++ notes (2nd ed.) [draft]'))),
+      data(LinkState.created(titled(2, 'Cxx notes'))),
+      // The Kelvin sign and the capital I with a dot have a lower case
+      // form with an ASCII letter in Dart.
+      data(LinkState.created(titled(3, '300 \u212A water'))),
+      data(LinkState.created(titled(4, '\u0130stanbul guide'))),
+      data(LinkState.created(titled(5, 'ÉCOLE Zürich'))),
+    ]);
+    Future<List<String>> found(String query) async => [
+      for (final state in (await client.link.search(
+        query,
+        10,
+        build: build,
+      )).states)
+        state.link.url.replaceFirst('https://example.com/special-', ''),
+    ];
+    expect(await found('c++'), ['1']);
+    expect(await found('(2nd ed.)'), ['1']);
+    expect(await found('[draft]'), ['1']);
+    expect(await found('c.. notes'), isEmpty);
+    expect(await found(r'c\S+'), isEmpty);
+    expect(await found('300 k'), ['3']);
+    expect(await found('i'), contains('4'));
+    expect(await found('école zürich'), ['5']);
+    expect(await found('%'), isEmpty);
+    expect(await found('special_1'), isEmpty);
+  });
+
   test('GH77-AC33 the new methods have the build check', () async {
     for (final old in [null, 'chrome-extension/0.12.0']) {
       await expectLater(

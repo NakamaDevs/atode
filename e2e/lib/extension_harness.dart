@@ -166,27 +166,22 @@ final class ExtensionHarness {
     }
   }
 
-  /// The JSON value under [key] in `chrome.storage.local`, or null.
-  /// The start of the storage key of each link (GH-76).
-  static const linkKeyPrefix = 'atode.link/';
+  /// The key of the saves that wait for the server (GH77-AC38).
+  static const outboxKey = 'atode.outbox.v1';
 
-  /// The links that the extension stores, by normalized url. Each link has
-  /// its own key in `chrome.storage.local`.
-  Future<Map<String, Object?>> storedLinks() async {
-    final links = await inWorker<Map<dynamic, dynamic>>(
-      '''async (prefix) => {
-        const all = await chrome.storage.local.get(null);
-        const links = {};
-        for (const [key, value] of Object.entries(all)) {
-          if (key.startsWith(prefix)) links[key.slice(prefix.length)] = value;
-        }
-        return links;
-      }''',
-      [linkKeyPrefix],
-    );
-    return links!.cast<String, Object?>();
+  /// The links of the saves that wait for the server, by normalized url.
+  /// The extension keeps no other link (GH-77, Part 4).
+  Future<Map<String, Object?>> waitingLinks() async {
+    final states = await stored(outboxKey);
+    return {
+      if (states is List)
+        for (final state in states)
+          ((state as Map)['link'] as Map)['normalizedUrl'] as String:
+              state['link'],
+    };
   }
 
+  /// The JSON value under [key] in `chrome.storage.local`, or null.
   Future<Object?> stored(String key) => inWorker<Object?>(
     'async (key) => (await chrome.storage.local.get(key))[key] ?? null',
     [key],

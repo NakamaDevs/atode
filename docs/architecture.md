@@ -1,7 +1,7 @@
 # Architecture
 
-Atode has two clients and one server. The Chrome extension saves links and
-syncs them. The web app shows the newest links, deletes archived links, and
+Atode has two clients and one server. The Chrome extension saves links on
+the server and reads them from it. The web app shows the newest links, deletes archived links, and
 manages the clients of an account. The server stores the links in Postgres
 and signs people in with a passkey, or with GitHub as a second way.
 
@@ -18,7 +18,7 @@ Replace `docs/images/architecture-map.png` after a change to the top level.
 
 | Part | Code | What it does |
 | --- | --- | --- |
-| Chrome extension | `apps/chrome_extension` | Saves a link, keeps it in `chrome.storage`, and syncs it |
+| Chrome extension | `apps/chrome_extension` | Saves a link on the server, and lists and searches the links of the server. It keeps no link library |
 | Web app | `apps/web` | Lists the newest links, deletes archived links, and manages clients and tokens |
 | CLI | `packages/atode_cli` | Saves, lists, and searches links from a terminal, with a local copy that it syncs ([cli.md](cli.md)) |
 | Atode server | `packages/atode_server` | Serves the API and the web app files on one port |
@@ -29,52 +29,101 @@ Replace `docs/images/architecture-map.png` after a change to the top level.
 
 ## Save a link
 
-A save is local. It does not wait for the server.
+A save in the extension goes to the server at once. When the server gives
+no answer, the link waits in the browser (#77).
 
 ```mermaid
 sequenceDiagram
     actor User
     participant Popup as Popup or context menu
     participant Commands as WorkerCommands
-    participant Saver as TabSaver and LinkSaver
+    participant Saver as TabSaver
+    participant Links as LinkService
     participant Core as Link.capture (atode_core)
-    participant Store as StorageAreaLinkStore
-    participant Syncer as LinkSyncer
+    participant Server as link endpoint
+    participant Outbox as Outbox (chrome.storage)
 
     User->>Popup: Save this page
     Popup->>Commands: save message with the tab
     Commands->>Saver: saveTab
-    Saver->>Core: url and title
-    Core-->>Saver: link with a normalized URL
-    Saver->>Store: save
-    Store-->>Saver: created or duplicate
+    Saver->>Links: save
+    Links->>Core: url and title
+    Core-->>Links: link with a normalized URL
+    Links->>Server: link.save
+    alt the server answers
+        Server-->>Links: created or duplicate
+    else no answer, or no server
+        Links->>Outbox: add the link state
+    end
+    Links-->>Saver: created, duplicate, or queued
     Saver-->>Popup: outcome on the toolbar badge
-    Saver-)Syncer: linkCreated, only for a new link
 ```
 
 - A context-menu click calls `TabSaver.saveFromMenu` directly, without
   `WorkerCommands`.
-- `TabSaver` is in the extension and shows the badge. `LinkSaver` and
-  `StorageAreaLinkStore` are in the shared package `atode_local` (#17).
 - A URL that `Link.capture` refuses gives the outcome `refused`. Nothing is
   stored.
-- An error in the sync step does not change the outcome of the save.
+- A link that a full account refuses waits in the outbox too, with the
+  message of the server. A link that the server refuses as not valid does
+  not wait.
+- The outbox is one value in `chrome.storage.local`. The worker sends it
+  with `link.update` when it starts, when the popup opens, after a save
+  that got an answer, and each minute by an alarm while it has links.
 
 Code: `apps/chrome_extension/web/background.dart`,
 `apps/chrome_extension/lib/src/tab_saver.dart`,
-`packages/atode_local/lib/src/link_saver.dart`,
+`apps/chrome_extension/lib/src/link_service.dart`,
 `packages/atode_core/lib/src/link.dart`.
+
+## Read links in the extension
+
+The extension keeps no link library. The popup asks the worker, and the
+worker asks the server (#77). It needs a server URL and a sign-in in the
+extension options: "Sign in" through the browser, or a pasted token.
+
+```mermaid
+sequenceDiagram
+    participant Popup
+    participant Links as LinkService (worker)
+    participant Guard as Request guard
+    participant Endpoint as LinkEndpoint
+    participant PStore as PostgresLinkStore
+
+    Popup->>Links: list, or search with a query
+    Links->>Guard: link.recent or link.search, 50 links, with the build
+    Guard->>Endpoint: pass, after the token lookup
+    Endpoint->>PStore: statePage
+    PStore-->>Endpoint: link states, newest first, and the next place
+    Endpoint-->>Links: states with no customAttributes, and a cursor
+    Links-->>Popup: rows, and "More" when a cursor came
+    Popup->>Links: mark read, mark unread, or archive, with the state
+    Links->>Guard: link.update with the changed state
+```
+
+- All requests go through the exe.dev proxy. The diagram leaves it out.
+- A page has the clocks of each link and no `customAttributes`. The merge
+  on the server keeps the attributes when a client sends a state with an
+  empty map and the same clock.
+- The worker keeps the last first page, at most 50 links. The popup shows
+  it when the server gives no answer.
+- "Mark read", "Mark unread", and "Archive" need an answer from the
+  server. They have no queue.
+- The server refuses a client build below the minimum of
+  `ATODE_MIN_CLIENT_VERSIONS`. The popup shows the message.
+
+Code: `apps/chrome_extension/lib/src/link_service.dart`,
+`apps/chrome_extension/lib/src/server_check.dart`,
+`packages/atode_server/lib/src/links/link_endpoint.dart`.
 
 ## Sync links
 
-The extension pushes its changes first, then pulls the changes from other
-clients. A sync needs a server URL and a sign-in in the extension options:
-"Sign in" through the browser, or a pasted token.
+The CLI, the desktop app, and the phone app keep a copy of the links. Each
+pushes its changes first, then pulls the changes from other clients.
 
 ```mermaid
 sequenceDiagram
     participant Syncer as LinkSyncer
-    participant Store as chrome.storage
+    participant Store as Local store
     participant Backend as ServerpodSyncBackend
     participant Guard as Request guard
     participant Links as LinkEndpoint
@@ -103,9 +152,11 @@ sequenceDiagram
 
 - All requests go through the exe.dev proxy. The diagram leaves it out.
 - The request guard answers `429` for a rate limit and `403` for a bot block.
-  After a `429`, the extension keeps its queue and tries again later.
+  After a `429`, the client keeps its queue and tries again later.
 - The server refuses a write that puts an account over its link limit.
 - `mergeLinkStates` in `atode_sync` decides the merged state of a link.
+- The diagram shows the phone app. The CLI and the desktop app have their
+  own copy of this flow in `packages/atode_cli/lib/src/sync/`.
 
 Code: `packages/atode_local/lib/src/link_syncer.dart`,
 `packages/atode_client/lib/src/serverpod_sync_backend.dart`,
