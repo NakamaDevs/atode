@@ -21,6 +21,10 @@ directory.
 | `web` | `web-v<version>` | `apps/web/pubspec.yaml` | none: the server image holds the built app, so `mise run deploy` ships it |
 | `admin` | `admin-v<version>` | `apps/admin/pubspec.yaml` | none: the server image holds the built app on the admin port, so `mise run deploy` ships it |
 
+The Store ZIP of `chrome-extension` goes to the Chrome Web Store by hand.
+Only the owner uploads, submits, and publishes it. The steps are in the
+[Chrome Web Store runbook](runbooks/chrome-web-store.md) (#84).
+
 ## Each change: an Unreleased line
 
 When a change touches a component, add a `- ` line under `## [Unreleased]` in
