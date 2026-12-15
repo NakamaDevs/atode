@@ -53,6 +53,8 @@ final library = SyntheticLibrary.generate(
   starred: 10,
   tagged: 20,
   highlights: 30,
+  articles: 600,
+  largeArticles: 1,
   marker: marker,
 );
 const fakeEnvironment = {
@@ -63,6 +65,8 @@ const fakeEnvironment = {
   'FAKE_GOODLINKS_STARRED': '10',
   'FAKE_GOODLINKS_TAGGED': '20',
   'FAKE_GOODLINKS_HIGHLIGHTS': '30',
+  'FAKE_GOODLINKS_ARTICLES': '600',
+  'FAKE_GOODLINKS_LARGE_ARTICLES': '1',
   'FAKE_GOODLINKS_MARKER': marker,
 };
 
@@ -132,6 +136,36 @@ Future<Map<String, LinkState>> serverStates() async {
       for (final state in states.states)
         if (!state.isDeleted) state.key: state,
     };
+  } finally {
+    client.close();
+  }
+}
+
+/// The links of the library that the import sends with article text: the
+/// mapped links with a text of at most 1 MiB.
+final expectedArticles = [
+  for (final source in library.links)
+    if (mapGoodLinksLink(source) is Mapped &&
+        library.articles[source.id] != null &&
+        utf8.encode(library.articles[source.id]!).length <= 1024 * 1024)
+      source,
+].length;
+
+/// The article text that the server holds for [keys], by key (GH-41
+/// step 3).
+Future<Map<String, ArticleData>> serverArticles(Iterable<String> keys) async {
+  final client = server.client();
+  try {
+    final found = <String, ArticleData>{};
+    final all = keys.toList();
+    for (var i = 0; i < all.length; i += 50) {
+      for (final article in await client.article.readMany(
+        all.sublist(i, min(i + 50, all.length)),
+      )) {
+        found[article.normalizedUrl] = article;
+      }
+    }
+    return found;
   } finally {
     client.close();
   }
@@ -322,19 +356,55 @@ void main() {
     print('server: $highlights highlights in the goodlinks namespace');
     expect(highlights, greaterThan(0));
 
-    // GoodLinks got only the read-only "link search" and "highlight search"
-    // requests (GH39-AC1, GH41-AC23).
+    // GH41-AC37: the real server holds the cached article text of each
+    // link, byte for byte, with source "goodlinks". The one text of 1 MiB
+    // and 1 byte is not stored.
+    final articles = await serverArticles(expected.keys);
+    var none = 0;
+    var tooLarge = 0;
+    for (final source in library.links) {
+      if (mapGoodLinksLink(source) case Mapped(:final link)) {
+        final text = library.articles[source.id];
+        final stored = articles[link.normalizedUrl];
+        if (text == null) {
+          none++;
+          expect(stored, isNull, reason: link.normalizedUrl);
+        } else if (utf8.encode(text).length > 1024 * 1024) {
+          tooLarge++;
+          expect(stored, isNull, reason: link.normalizedUrl);
+        } else {
+          expect(stored!.markdown, text, reason: link.normalizedUrl);
+          expect(stored.source, 'goodlinks');
+          expect(stored.bytes, utf8.encode(text).length);
+        }
+      }
+    }
+    print(
+      'server: ${articles.length} articles, $none links with no text, '
+      '$tooLarge too large',
+    );
+    expect(articles, hasLength(expectedArticles));
+    expect(tooLarge, 1);
+
+    // GoodLinks got only the read-only "link search", "highlight search",
+    // and "link content --auto-download false" requests (GH39-AC1,
+    // GH41-AC23).
     final lines = File(requestLog).readAsLinesSync();
+    final content = RegExp(
+      r'^link content [0-9a-f]{32} --format markdown --auto-download false$',
+    );
     for (final line in lines) {
       expect(
         line,
         anyOf(
           startsWith('link search --sort oldest-saved '),
           startsWith('highlight search --sort oldest '),
+          matches(content),
         ),
       );
     }
     expect(lines.where((l) => l.startsWith('highlight search')), isNotEmpty);
+    expect(lines.where(content.hasMatch), isNotEmpty);
   });
 
   test('GH39-AC42: a second run stores no new link', () async {
@@ -352,13 +422,32 @@ void main() {
     expect(all['new'], 0);
     expect(all['alreadyStored'], 995);
     expect(await serverStates(), hasLength(995));
+    // GH41-AC38: the second run changes no article.
+    final articles = all['articles']! as Map<String, Object?>;
+    expect(articles['stored'], 0);
+    expect(articles['unchanged'], expectedArticles);
+    expect(articles['tooLarge'], 1);
   });
 
   test('GH39-AC33: Ctrl-C stops the import after the request that runs, '
       'with exit code 130, and the same command goes on', () async {
     final process = await Process.start(
       binary,
-      ['import', 'goodlinks', '--goodlinks-bin', fake, '--yes', '--restart'],
+      // The fake waits 400 ms for each request. With article reads, page 1
+      // takes 1,000 more requests, so this test of the signal reads none.
+      [
+        'import',
+        'goodlinks',
+        '--goodlinks-bin',
+        fake,
+        '--yes',
+        '--restart',
+        '--no-articles',
+        // The default page of 1,000 reads the library in one page; the
+        // signal must come before the end.
+        '--page-size',
+        '250',
+      ],
       environment: environment({'FAKE_GOODLINKS_SLOW_MS': '400'}),
       includeParentEnvironment: false,
     );
@@ -394,7 +483,7 @@ void main() {
     expect(saved['finishedAt'], isNull);
     expect((saved['counts'] as Map)['pages'], pages);
 
-    final resumed = await import(['--yes', '--json']);
+    final resumed = await import(['--yes', '--json', '--no-articles']);
     expect(resumed.code, 0, reason: resumed.err);
     final json = jsonDecode(resumed.out) as Map<String, Object?>;
     expect(json['resumed'], isTrue);
@@ -406,9 +495,16 @@ void main() {
   test('GH39-AC39: no URL, title, tag, or token is in the output of any '
       'run, or in a file that stays', () async {
     final skipped = await import(['--dry-run', '--show-skipped']);
+    final lines = skipped.out.split('\n');
     expect(
-      skipped.out.split('\n').where((line) => line.startsWith('skipped ')),
-      hasLength(5),
+      lines.where((line) => line.startsWith('skipped ')),
+      hasLength(6),
+      reason: skipped.out,
+    );
+    expect(lines.where((line) => line.endsWith(' not-http')), hasLength(5));
+    expect(
+      lines.where((line) => line.endsWith(' article-too-large')),
+      hasLength(1),
     );
     final broken = await import(
       [
