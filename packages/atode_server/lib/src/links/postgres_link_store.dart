@@ -614,12 +614,18 @@ class PostgresLinkStore implements LinkStore {
       }
       final state = stored.toState();
       final current = state.link.customAttributes;
-      final wanted = {...write.value, 'source': write.namespace}
-        ..remove('importedAt');
       final old = current[write.namespace];
       final oldWithout = old is Map<String, Object?>
           ? ({...old}..remove('importedAt'))
           : null;
+      // The atode namespace merges with the stored value under the write
+      // lock, so no write of another device is lost (GH-83). Other
+      // namespaces are replaced.
+      final written = write.namespace == atodeNamespace
+          ? mergeAtodeAttributes(oldWithout ?? const {}, write.value)
+          : write.value;
+      final wanted = {...written, 'source': write.namespace}
+        ..remove('importedAt');
       if (oldWithout != null && sameCustomAttributes(oldWithout, wanted)) {
         results.add(AttributesResult.unchanged);
         continue;

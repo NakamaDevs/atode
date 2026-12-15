@@ -86,8 +86,8 @@ work of the other device is lost (GH-73 risks).
    one device, the call of another device can still be lost. The window
    is one sync run, not the time offline. To close it, the server must
    merge in the same transaction. That is a server change and a deploy,
-   so it is not part of this issue. The merge function is in
-   `atode_core`, so the server can use it later.
+   so it is not part of this issue. GH-83
+   ([spec](gh-83-server-atode-merge.md)) merges on the server.
 
 7. **Old clients.** Desktop 0.8.0 and 0.9.0 write no times and delete a
    highlight by removing it. Their writes still merge: an item with no
@@ -191,7 +191,8 @@ Scenario: GH82-AC9 The reader writes with times and shows no tombstone
 
 ## Risks
 
-- The window of one sync run stays (Design 6) until the server merges.
+- The window of one sync run stays (Design 6) until a server with GH-83
+  is deployed.
 - A device offline for more than 90 days can bring a deleted highlight
   back (Design 4).
 - The device clocks decide the order. A device with a clock far ahead

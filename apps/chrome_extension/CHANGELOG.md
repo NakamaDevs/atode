@@ -8,6 +8,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- The `atode_client` comment of `link.putAttributes` says that the server
+  merges the `atode` namespace (#83). The client code does not change.
+
 - `atode_core` merges the `atode` namespace of a link by highlight
   (#82). This component does not write the namespace, so nothing changes
   for the user.

@@ -10,6 +10,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- `link.putAttributes` merges a write to the `atode` namespace with the
+  stored value by highlight, in the transaction that holds the link write
+  lock (#83). So two devices that write the note and the highlights of
+  one link at the same time keep the work of both. Other namespaces are
+  still replaced. Desktop 0.8.0 and 0.9.0 delete a highlight by leaving
+  it out, so such a delete no longer removes it from the server.
+
 ### Added
 
 - Article text of a link has its own table, `article`, with one row for

@@ -8,6 +8,9 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The `atode_client` comment of `link.putAttributes` says that the server
+  merges the `atode` namespace (#83). The client code does not change.
+
 - The local sync pulls before it sends the queue of `atode` values, and
   it merges a pulled value into the queue by highlight (#82). So two
   devices keep the notes and the highlights of both. The CLI and the MCP

@@ -8,6 +8,9 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The `atode_client` comment of `link.putAttributes` says that the server
+  merges the `atode` namespace (#83). The client code does not change.
+
 - Two Macs that change the note or the highlights of one link before they
   sync keep the work of both (#82). The later change of each highlight
   wins, and the later note wins. A deleted highlight leaves a small mark,

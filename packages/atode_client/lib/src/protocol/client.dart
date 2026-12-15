@@ -311,6 +311,11 @@ class EndpointLink extends _isc.EndpointRef {
   /// Replaces one namespace of the `customAttributes` of each link, and
   /// returns one result for each write, in request order (GH41-AC12).
   ///
+  /// The namespace `atode` is not replaced: the server merges the written
+  /// value with the stored value by highlight, with `mergeAtodeAttributes`
+  /// (GH-83). A write that merges to the stored value is
+  /// [AttributesResult.unchanged].
+  ///
   /// Only the named namespace changes. The server sets its `source` to the
   /// namespace and its `importedAt` to the server's time. A link that is
   /// missing or deleted gives [AttributesResult.notFound]; the call never
