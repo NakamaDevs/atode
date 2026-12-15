@@ -1,0 +1,5 @@
+
+# The dump that the install made before the migration
+/home/exedev/atode/shared/backups/before-0.13.0-08584bea0626.dump 102246 bytes
+pg_restore --list reads the dump: TABLE DATA entries 30
+entries that name link_account_saved_at_idx 0

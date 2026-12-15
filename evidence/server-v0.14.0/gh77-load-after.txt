@@ -1,0 +1,64 @@
+Atode load test with 150000 links, 2026-12-15T02:30:07Z
+Commit 98841757. Server: a `dart build cli` bundle (AOT, as the image has it), development mode, on 127.0.0.1.
+Seeded 150000 links with SQL in 6.1 s.
+
+## Database size
+rows 150000
+table with TOAST 205 MB
+index link_account_change_seq_idx 5968 kB
+index link_account_normalized_url_idx 17 MB
+index link_account_saved_at_idx 5968 kB
+index link_custom_attributes_idx 17 MB
+index link_pkey 3312 kB
+total 253 MB
+total bytes 265682944
+mean customAttributes bytes 1020
+
+## Query plans
+      0.5 ms  feed, first page (link.changes): Index Scan using link_account_change_seq_idx
+      0.2 ms  feed, last page (link.changes): Index Scan using link_account_change_seq_idx
+      0.2 ms  feed, live links only (link.list): Index Scan using link_account_change_seq_idx
+      0.1 ms  newest 50 links (account.recentLinks): Sort Method: quicksort  
+      0.2 ms  archived links, first page (account.archivedLinks): Sort Method: quicksort  
+     52.8 ms  archived links, offset 50000 (account.archivedLinks): Seq Scan on link; Sort Method: external merge  
+     12.8 ms  one page of 5000 titles (search_links of /mcp): Sort Method: quicksort  
+      0.1 ms  20 unread links (list_links of /mcp): Sort Method: quicksort  
+     65.7 ms  a link by its ref (get_link of /mcp): Seq Scan on link
+     21.0 ms  live link count (the link limit of a save): Seq Scan on link
+      0.2 ms  one link by its key (save, update, putAttributes): Index Scan using link_account_normalized_url_idx
+
+## First full sync of a new client (link.changes, 500 states a page)
+pages: 300
+states: 150000
+megabytes: 244.5
+largestPageKB: 816
+seconds: 53.3
+secondsWaitedFor429: 39.0
+answers429: 1
+pageMedianMs: 47
+pageP95Ms: 56
+memoryPeakMiB: 98
+
+## Single calls
+     46 ms  link.list, one page of 500
+     46 ms  link.save, 1 new link
+      6 ms  link.changes after that one change
+    184 ms  link.save, 100 new links
+     75 ms  link.save, the same 100 links again
+    194 ms  link.putAttributes, 100 links
+
+## The remote MCP tools (/mcp)
+     18 ms     13864 bytes  search_links, a word of 1 in 7 titles
+    318 ms      1652 bytes  search_links, a word of one title
+     18 ms     14302 bytes  search_links, archived links too
+      7 ms     11330 bytes  list_links, unread
+    312 ms       280 bytes  search_links, a word of no link
+      5 ms       954 bytes  get_link by URL
+     75 ms       954 bytes  get_link by ref
+     41 ms       826 bytes  save_link, a new link
+Server memory peak in the MCP calls: 70 MiB.
+
+Server memory: 41 MiB idle, 98 MiB peak in the first sync, 70 MiB at the end.
+
+## Check
+Load check passed.

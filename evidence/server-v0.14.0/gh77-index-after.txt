@@ -1,0 +1,15 @@
+# Right after the #77 deploy, before smoke
+/home/exedev/atode/releases/0.13.0-08584bea0626
+migration atode 20261215022900183-link-saved-at-index
+migration serverpod 20261016112037532
+live 20
+tombstones 11
+accounts 1
+clients 4
+device sessions 3
+links with customAttributes 0
+customAttributes jsonb
+gin CREATE INDEX link_custom_attributes_idx ON public.link USING gin ("customAttributes" jsonb_path_ops)
+saved-at index CREATE INDEX link_account_saved_at_idx ON public.link USING btree ("accountId", "savedAt")
+backup_report backup_report
+oauth_client oauth_client
