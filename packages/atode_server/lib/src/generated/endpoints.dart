@@ -441,6 +441,66 @@ class Endpoints extends _is.EndpointDispatch {
                 build: params['build'],
               ),
         ),
+        'recent': _is.MethodConnector(
+          name: 'recent',
+          params: {
+            'limit': _is.ParameterDescription(
+              name: 'limit',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'cursor': _is.ParameterDescription(
+              name: 'cursor',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'build': _is.ParameterDescription(
+              name: 'build',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['link'] as _iu7d81qv.LinkEndpoint).recent(
+                session,
+                params['limit'],
+                cursor: params['cursor'],
+                build: params['build'],
+              ),
+        ),
+        'search': _is.MethodConnector(
+          name: 'search',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'limit': _is.ParameterDescription(
+              name: 'limit',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'cursor': _is.ParameterDescription(
+              name: 'cursor',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'build': _is.ParameterDescription(
+              name: 'build',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['link'] as _iu7d81qv.LinkEndpoint).search(
+                session,
+                params['query'],
+                params['limit'],
+                cursor: params['cursor'],
+                build: params['build'],
+              ),
+        ),
         'update': _is.MethodConnector(
           name: 'update',
           params: {

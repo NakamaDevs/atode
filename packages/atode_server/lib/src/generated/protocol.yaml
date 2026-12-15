@@ -28,5 +28,7 @@ link:
   - save:
   - putAttributes:
   - list:
+  - recent:
+  - search:
   - update:
   - changes:

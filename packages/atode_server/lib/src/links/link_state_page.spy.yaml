@@ -1,0 +1,9 @@
+### One page of link states in the order of the list: newest `savedAt`
+### first (GH77-AC29).
+class: LinkStatePage
+fields:
+  ### The states. Each link has no customAttributes.
+  states: List<LinkStateData>
+  ### Pass it to the next call for the page after this one. Null when no
+  ### link follows. It is opaque to clients.
+  cursor: String?

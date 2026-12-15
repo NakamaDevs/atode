@@ -486,12 +486,79 @@ class PostgresLinkStore implements LinkStore {
       throw ArgumentError.value(pageSize, 'pageSize', 'must be 1 or more');
     }
     if (words.isEmpty || limit < 1) return List.unmodifiable(const <Link>[]);
+    final page = await _pageIds(
+      words: words,
+      includeArchived: includeArchived,
+      limit: limit,
+      pageSize: pageSize,
+      lookAhead: false,
+    );
+    return _linksOf(_session, page.ids, onRead: onRowsRead);
+  }
+
+  /// One page of the list, or of a search when [words] is not null, as
+  /// states with no `customAttributes` (GH77-AC29, AC30, AC32). The page
+  /// starts after [after] and has at most [limit] links that are not
+  /// archived. `next` is the place of its last link when a link follows,
+  /// or null.
+  ///
+  /// [words] are in lower case, with the rule of [search]. No word gives
+  /// no link.
+  Future<({List<LinkState> states, ListPlace? next})> statePage({
+    required int limit,
+    List<String>? words,
+    ListPlace? after,
+  }) async {
+    if (limit < 1) {
+      throw ArgumentError.value(limit, 'limit', 'must be 1 or more');
+    }
+    if (words != null && words.isEmpty) {
+      return (states: List<LinkState>.unmodifiable(const []), next: null);
+    }
+    final page = await _pageIds(
+      words: words,
+      includeArchived: false,
+      limit: limit,
+      after: after,
+    );
+    final rows = await LinkRow.db.find(
+      _session,
+      where: (t) => t.id.inSet(page.ids.toSet()),
+    );
+    final byId = {for (final row in rows) row.id!: row};
+    return (
+      states: List<LinkState>.unmodifiable([
+        for (final id in page.ids) StoredLink(byId[id]!, '{}').toState(),
+      ]),
+      next: page.next,
+    );
+  }
+
+  /// The ids of at most [limit] live links after [after], in the order of
+  /// [list], whose title or URL holds each of [words]. Null [words] takes
+  /// each link.
+  ///
+  /// It reads the titles and URLs in pages of [pageSize] rows, so its
+  /// memory does not grow with the number of links of the account. With
+  /// [lookAhead] it reads on to the next match, and `next` is the place of
+  /// the last id when there is one.
+  Future<({List<int> ids, ListPlace? next})> _pageIds({
+    required List<String>? words,
+    required bool includeArchived,
+    required int limit,
+    ListPlace? after,
+    int pageSize = searchPageSize,
+    bool lookAhead = true,
+  }) async {
     final found = <int>[];
-    String? lastSaved;
-    String? lastKey;
-    while (found.length < limit) {
-      // The page after (lastSaved, lastKey) in the order of the list. The
-      // first condition lets Postgres start at that time in an index.
+    ListPlace? last;
+    var at = after;
+    var more = false;
+    scan:
+    while (found.length < limit || lookAhead) {
+      final want = words == null ? limit + 1 - found.length : pageSize;
+      // The page after [at] in the order of the list. The first condition
+      // lets Postgres start at that time in an index.
       final rows = await _session.db.unsafeQuery(
         // The text of the time has another name than the column, so
         // ORDER BY sorts the column and can use its index.
@@ -499,30 +566,34 @@ class PostgresLinkStore implements LinkStore {
         'FROM link '
         'WHERE "accountId" = @account AND "deletedAt" IS NULL '
         '${includeArchived ? '' : 'AND "archivedAt" IS NULL '}'
-        '${lastSaved == null ? '' : 'AND "savedAt" <= @saved::timestamp '
+        '${at == null ? '' : 'AND "savedAt" <= @saved::timestamp '
                   'AND ("savedAt" < @saved::timestamp '
                   'OR "normalizedUrl" COLLATE "C" > @key) '}'
         'ORDER BY link."savedAt" DESC, "normalizedUrl" COLLATE "C" ASC '
         'LIMIT @page',
         parameters: QueryParameters.named({
           'account': accountId.uuid,
-          'page': pageSize,
-          'saved': ?lastSaved,
-          'key': ?lastKey,
+          'page': want,
+          'saved': ?at?.saved,
+          'key': ?at?.key,
         }),
       );
       for (final row in rows) {
-        final text = '${row[1]}\n${row[2]}'.toLowerCase();
-        if (words.every(text.contains)) {
-          found.add(row[0]! as int);
-          if (found.length == limit) break;
+        if (words != null) {
+          final text = '${row[1]}\n${row[2]}'.toLowerCase();
+          if (!words.every(text.contains)) continue;
         }
+        if (found.length == limit) {
+          more = true;
+          break scan;
+        }
+        found.add(row[0]! as int);
+        last = (saved: row[3]! as String, key: row[4]! as String);
       }
-      if (rows.length < pageSize) break;
-      lastSaved = rows.last[3]! as String;
-      lastKey = rows.last[4]! as String;
+      if (rows.length < want) break;
+      at = (saved: rows.last[3]! as String, key: rows.last[4]! as String);
     }
-    return _linksOf(_session, found, onRead: onRowsRead);
+    return (ids: found, next: more ? last : null);
   }
 
   /// The first [limit] live links, in the order of [list], that are
@@ -731,3 +802,7 @@ class PostgresLinkStore implements LinkStore {
 
 DateTime _atLeast(DateTime time, DateTime floor) =>
     time.isBefore(floor) ? floor : time;
+
+/// A place in the list of an account: the `savedAt` of a link as Postgres
+/// writes it, and its normalized URL (GH77-AC29).
+typedef ListPlace = ({String saved, String key});

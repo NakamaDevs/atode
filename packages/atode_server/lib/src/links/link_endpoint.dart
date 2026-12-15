@@ -167,6 +167,105 @@ class LinkEndpoint extends Endpoint {
     );
   }
 
+  /// The most links of one [recent] or [search] page.
+  static const maxPageLimit = 100;
+
+  /// The most characters of a [search] query.
+  static const maxQueryLength = 200;
+
+  /// Returns one page of the links that are not archived, newest `savedAt`
+  /// first, at most [limit], as states with no `customAttributes`
+  /// (GH77-AC29, AC30). A null [cursor] starts at the newest link. The
+  /// cursor of the answer is null when no link follows.
+  ///
+  /// Throws [InvalidListRequest] when [limit] is not between 1 and
+  /// [maxPageLimit], or when [cursor] is not one that [recent] or [search]
+  /// returned. Throws [ClientUpdateRequired] when the server does not
+  /// serve [build] (GH77-AC33).
+  Future<LinkStatePage> recent(
+    Session session,
+    int limit, {
+    String? cursor,
+    String? build,
+  }) async {
+    _checkBuild(build);
+    final after = _checkPageRequest(cursor, limit);
+    return _statePage(
+      await _store(session).statePage(limit: limit, after: after),
+    );
+  }
+
+  /// Returns one page of [recent] with only the links whose title or URL
+  /// holds each word of [query], in any letter case (GH77-AC32). A query
+  /// with no word gives no link.
+  ///
+  /// Throws as [recent] does, and [InvalidListRequest] when [query] has
+  /// more than [maxQueryLength] characters.
+  Future<LinkStatePage> search(
+    Session session,
+    String query,
+    int limit, {
+    String? cursor,
+    String? build,
+  }) async {
+    _checkBuild(build);
+    final after = _checkPageRequest(cursor, limit);
+    if (query.length > maxQueryLength) {
+      throw InvalidListRequest(
+        message: 'The query must have at most $maxQueryLength characters.',
+      );
+    }
+    final words = [
+      for (final word in query.toLowerCase().split(RegExp(r'\s+')))
+        if (word.isNotEmpty) word,
+    ];
+    return _statePage(
+      await _store(session).statePage(limit: limit, words: words, after: after),
+    );
+  }
+
+  static LinkStatePage _statePage(
+    ({List<LinkState> states, ListPlace? next}) page,
+  ) => LinkStatePage(
+    states: [
+      // The popup needs no customAttributes, and a page stays small.
+      for (final state in page.states)
+        state.toData()..link.customAttributes = null,
+    ],
+    cursor: page.next == null ? null : _encodePlace(page.next!),
+  );
+
+  /// Returns the place of [cursor] after the checks of GH77-AC31.
+  static ListPlace? _checkPageRequest(String? cursor, int limit) {
+    if (limit < 1 || limit > maxPageLimit) {
+      throw InvalidListRequest(
+        message: 'The limit must be between 1 and $maxPageLimit, not $limit.',
+      );
+    }
+    if (cursor == null) return null;
+    try {
+      final parts = jsonDecode(utf8.decode(base64Url.decode(cursor)));
+      if (parts is List &&
+          parts.length == 2 &&
+          parts[0] is String &&
+          parts[1] is String &&
+          _placeTime.hasMatch(parts[0] as String)) {
+        return (saved: parts[0] as String, key: parts[1] as String);
+      }
+    } on FormatException {
+      // Refused below.
+    }
+    throw InvalidListRequest(message: 'The cursor "$cursor" is not valid.');
+  }
+
+  /// A `savedAt` as Postgres writes it, which is safe in a query value.
+  static final _placeTime = RegExp(
+    r'^\d{4,6}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?$',
+  );
+
+  static String _encodePlace(ListPlace place) =>
+      base64Url.encode(utf8.encode(jsonEncode([place.saved, place.key])));
+
   /// Merges [states] into the stored links and returns the merged state of
   /// each, in request order (M11-AC5 to M11-AC9).
   ///

@@ -60,6 +60,7 @@ import 'links/link_data.dart' as _irdcztoh;
 import 'links/link_page.dart' as _ibkwe0ve;
 import 'links/link_quota_exceeded.dart' as _ir23no55;
 import 'links/link_state_data.dart' as _iqbaac7h;
+import 'links/link_state_page.dart' as _i97uagpf;
 import 'links/save_outcome.dart' as _i5hj171e;
 import 'passkeys/invalid_passkey_request.dart' as _imcv8as1;
 import 'passkeys/passkey_info.dart' as _icmrygps;
@@ -90,6 +91,7 @@ export 'links/link_data.dart';
 export 'links/link_page.dart';
 export 'links/link_quota_exceeded.dart';
 export 'links/link_state_data.dart';
+export 'links/link_state_page.dart';
 export 'links/save_outcome.dart';
 export 'passkeys/invalid_passkey_request.dart';
 export 'passkeys/passkey_info.dart';
@@ -135,6 +137,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ibkwe0ve.LinkPage>,
           _isc.getType<_ir23no55.LinkQuotaExceeded>,
           _isc.getType<_iqbaac7h.LinkStateData>,
+          _isc.getType<_i97uagpf.LinkStatePage>,
           _isc.getType<_i5hj171e.SaveOutcome>,
           _isc.getType<_imcv8as1.InvalidPasskeyRequest>,
           _isc.getType<_icmrygps.PasskeyInfo>,
@@ -165,6 +168,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ibkwe0ve.LinkPage?>,
           _isc.getType<_ir23no55.LinkQuotaExceeded?>,
           _isc.getType<_iqbaac7h.LinkStateData?>,
+          _isc.getType<_i97uagpf.LinkStatePage?>,
           _isc.getType<_i5hj171e.SaveOutcome?>,
           _isc.getType<_imcv8as1.InvalidPasskeyRequest?>,
           _isc.getType<_icmrygps.PasskeyInfo?>,
@@ -214,6 +218,7 @@ class Protocol extends _isc.SerializationManager
           'LinkPage',
           'LinkQuotaExceeded',
           'LinkStateData',
+          'LinkStatePage',
           'SaveOutcome',
           'InvalidPasskeyRequest',
           'PasskeyInfo',
@@ -321,6 +326,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _iqbaac7h.LinkStateData) {
       return _iqbaac7h.LinkStateData.fromJson(data) as T;
+    }
+    if (t == _i97uagpf.LinkStatePage) {
+      return _i97uagpf.LinkStatePage.fromJson(data) as T;
     }
     if (t == _i5hj171e.SaveOutcome) {
       return _i5hj171e.SaveOutcome.fromJson(data) as T;
@@ -442,6 +450,10 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _isc.getType<_iqbaac7h.LinkStateData?>()) {
       return (data != null ? _iqbaac7h.LinkStateData.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i97uagpf.LinkStatePage?>()) {
+      return (data != null ? _i97uagpf.LinkStatePage.fromJson(data) : null)
           as T;
     }
     if (t == _isc.getType<_i5hj171e.SaveOutcome?>()) {
@@ -578,6 +590,7 @@ class Protocol extends _isc.SerializationManager
       _ibkwe0ve.LinkPage => 'LinkPage',
       _ir23no55.LinkQuotaExceeded => 'LinkQuotaExceeded',
       _iqbaac7h.LinkStateData => 'LinkStateData',
+      _i97uagpf.LinkStatePage => 'LinkStatePage',
       _i5hj171e.SaveOutcome => 'SaveOutcome',
       _imcv8as1.InvalidPasskeyRequest => 'InvalidPasskeyRequest',
       _icmrygps.PasskeyInfo => 'PasskeyInfo',
@@ -649,6 +662,8 @@ class Protocol extends _isc.SerializationManager
         return 'LinkQuotaExceeded';
       case _iqbaac7h.LinkStateData():
         return 'LinkStateData';
+      case _i97uagpf.LinkStatePage():
+        return 'LinkStatePage';
       case _i5hj171e.SaveOutcome():
         return 'SaveOutcome';
       case _imcv8as1.InvalidPasskeyRequest():
@@ -745,6 +760,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'LinkStateData') {
       return deserialize<_iqbaac7h.LinkStateData>(data['data']);
+    }
+    if (dataClassName == 'LinkStatePage') {
+      return deserialize<_i97uagpf.LinkStatePage>(data['data']);
     }
     if (dataClassName == 'SaveOutcome') {
       return deserialize<_i5hj171e.SaveOutcome>(data['data']);

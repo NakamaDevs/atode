@@ -41,6 +41,8 @@ import 'package:atode_client/src/protocol/links/link_data.dart' as _ihr6x9py;
 import 'package:atode_client/src/protocol/links/link_page.dart' as _imxvqyh1;
 import 'package:atode_client/src/protocol/links/link_state_data.dart'
     as _i796pnt3;
+import 'package:atode_client/src/protocol/links/link_state_page.dart'
+    as _iplzzf2v;
 import 'package:atode_client/src/protocol/links/save_outcome.dart' as _ij47cii7;
 import 'package:atode_client/src/protocol/passkeys/passkey_info.dart'
     as _ii38wkd0;
@@ -362,6 +364,43 @@ class EndpointLink extends _isc.EndpointRef {
   }) => caller.callServerEndpoint<_imxvqyh1.LinkPage>('link', 'list', {
     'cursor': cursor,
     'limit': limit,
+    'build': build,
+  });
+
+  /// Returns one page of the links that are not archived, newest `savedAt`
+  /// first, at most [limit], as states with no `customAttributes`
+  /// (GH77-AC29, AC30). A null [cursor] starts at the newest link. The
+  /// cursor of the answer is null when no link follows.
+  ///
+  /// Throws [InvalidListRequest] when [limit] is not between 1 and
+  /// [maxPageLimit], or when [cursor] is not one that [recent] or [search]
+  /// returned. Throws [ClientUpdateRequired] when the server does not
+  /// serve [build] (GH77-AC33).
+  _ida.Future<_iplzzf2v.LinkStatePage> recent(
+    int limit, {
+    String? cursor,
+    String? build,
+  }) => caller.callServerEndpoint<_iplzzf2v.LinkStatePage>('link', 'recent', {
+    'limit': limit,
+    'cursor': cursor,
+    'build': build,
+  });
+
+  /// Returns one page of [recent] with only the links whose title or URL
+  /// holds each word of [query], in any letter case (GH77-AC32). A query
+  /// with no word gives no link.
+  ///
+  /// Throws as [recent] does, and [InvalidListRequest] when [query] has
+  /// more than [maxQueryLength] characters.
+  _ida.Future<_iplzzf2v.LinkStatePage> search(
+    String query,
+    int limit, {
+    String? cursor,
+    String? build,
+  }) => caller.callServerEndpoint<_iplzzf2v.LinkStatePage>('link', 'search', {
+    'query': query,
+    'limit': limit,
+    'cursor': cursor,
     'build': build,
   });
 

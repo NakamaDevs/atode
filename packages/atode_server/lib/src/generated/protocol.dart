@@ -74,6 +74,7 @@ import 'links/link_page.dart' as _ibkwe0ve;
 import 'links/link_quota_exceeded.dart' as _ir23no55;
 import 'links/link_row.dart' as _ighihfvz;
 import 'links/link_state_data.dart' as _iqbaac7h;
+import 'links/link_state_page.dart' as _i97uagpf;
 import 'links/save_outcome.dart' as _i5hj171e;
 import 'passkeys/auth_challenge_row.dart' as _ix48g5bk;
 import 'passkeys/invalid_passkey_request.dart' as _imcv8as1;
@@ -120,6 +121,7 @@ export 'links/link_page.dart';
 export 'links/link_quota_exceeded.dart';
 export 'links/link_row.dart';
 export 'links/link_state_data.dart';
+export 'links/link_state_page.dart';
 export 'links/save_outcome.dart';
 export 'passkeys/auth_challenge_row.dart';
 export 'passkeys/invalid_passkey_request.dart';
@@ -180,6 +182,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_ir23no55.LinkQuotaExceeded>,
           _is.getType<_ighihfvz.LinkRow>,
           _is.getType<_iqbaac7h.LinkStateData>,
+          _is.getType<_i97uagpf.LinkStatePage>,
           _is.getType<_i5hj171e.SaveOutcome>,
           _is.getType<_ix48g5bk.AuthChallengeRow>,
           _is.getType<_imcv8as1.InvalidPasskeyRequest>,
@@ -226,6 +229,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_ir23no55.LinkQuotaExceeded?>,
           _is.getType<_ighihfvz.LinkRow?>,
           _is.getType<_iqbaac7h.LinkStateData?>,
+          _is.getType<_i97uagpf.LinkStatePage?>,
           _is.getType<_i5hj171e.SaveOutcome?>,
           _is.getType<_ix48g5bk.AuthChallengeRow?>,
           _is.getType<_imcv8as1.InvalidPasskeyRequest?>,
@@ -291,6 +295,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'LinkQuotaExceeded',
           'LinkRow',
           'LinkStateData',
+          'LinkStatePage',
           'SaveOutcome',
           'AuthChallengeRow',
           'InvalidPasskeyRequest',
@@ -2075,6 +2080,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _iqbaac7h.LinkStateData) {
       return _iqbaac7h.LinkStateData.fromJson(data) as T;
     }
+    if (t == _i97uagpf.LinkStatePage) {
+      return _i97uagpf.LinkStatePage.fromJson(data) as T;
+    }
     if (t == _i5hj171e.SaveOutcome) {
       return _i5hj171e.SaveOutcome.fromJson(data) as T;
     }
@@ -2255,6 +2263,10 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null ? _iqbaac7h.LinkStateData.fromJson(data) : null)
           as T;
     }
+    if (t == _is.getType<_i97uagpf.LinkStatePage?>()) {
+      return (data != null ? _i97uagpf.LinkStatePage.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_i5hj171e.SaveOutcome?>()) {
       return (data != null ? _i5hj171e.SaveOutcome.fromJson(data) : null) as T;
     }
@@ -2425,6 +2437,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _ir23no55.LinkQuotaExceeded => 'LinkQuotaExceeded',
       _ighihfvz.LinkRow => 'LinkRow',
       _iqbaac7h.LinkStateData => 'LinkStateData',
+      _i97uagpf.LinkStatePage => 'LinkStatePage',
       _i5hj171e.SaveOutcome => 'SaveOutcome',
       _ix48g5bk.AuthChallengeRow => 'AuthChallengeRow',
       _imcv8as1.InvalidPasskeyRequest => 'InvalidPasskeyRequest',
@@ -2524,6 +2537,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'LinkRow';
       case _iqbaac7h.LinkStateData():
         return 'LinkStateData';
+      case _i97uagpf.LinkStatePage():
+        return 'LinkStatePage';
       case _i5hj171e.SaveOutcome():
         return 'SaveOutcome';
       case _ix48g5bk.AuthChallengeRow():
@@ -2668,6 +2683,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'LinkStateData') {
       return deserialize<_iqbaac7h.LinkStateData>(data['data']);
+    }
+    if (dataClassName == 'LinkStatePage') {
+      return deserialize<_i97uagpf.LinkStatePage>(data['data']);
     }
     if (dataClassName == 'SaveOutcome') {
       return deserialize<_i5hj171e.SaveOutcome>(data['data']);

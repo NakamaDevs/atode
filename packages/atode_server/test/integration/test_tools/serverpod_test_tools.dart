@@ -43,6 +43,8 @@ import 'package:atode_server/src/generated/links/link_data.dart' as _ikshofeo;
 import 'package:atode_server/src/generated/links/link_page.dart' as _i2qhy14w;
 import 'package:atode_server/src/generated/links/link_state_data.dart'
     as _ind7eirx;
+import 'package:atode_server/src/generated/links/link_state_page.dart'
+    as _iwr46cdv;
 import 'package:atode_server/src/generated/links/save_outcome.dart'
     as _ilgttil8;
 import 'package:atode_server/src/generated/passkeys/passkey_info.dart'
@@ -974,6 +976,78 @@ class _LinkEndpoint {
           _localUniqueSession,
           _localCallContext.arguments,
         ) as _ida.Future<_i2qhy14w.LinkPage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iwr46cdv.LinkStatePage> recent(
+    _ist.TestSessionBuilder sessionBuilder,
+    int limit, {
+    String? cursor,
+    String? build,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'link',
+            method: 'recent',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'link',
+          methodName: 'recent',
+          parameters: _ist.testObjectToJson({
+            'limit': limit,
+            'cursor': cursor,
+            'build': build,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_iwr46cdv.LinkStatePage>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iwr46cdv.LinkStatePage> search(
+    _ist.TestSessionBuilder sessionBuilder,
+    String query,
+    int limit, {
+    String? cursor,
+    String? build,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'link',
+            method: 'search',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'link',
+          methodName: 'search',
+          parameters: _ist.testObjectToJson({
+            'query': query,
+            'limit': limit,
+            'cursor': cursor,
+            'build': build,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue = await (_localCallContext.method.call(
+          _localUniqueSession,
+          _localCallContext.arguments,
+        ) as _ida.Future<_iwr46cdv.LinkStatePage>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
