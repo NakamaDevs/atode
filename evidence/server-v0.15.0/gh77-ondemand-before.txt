@@ -1,0 +1,12 @@
+# Before the deploy of 437bfaef
+/home/exedev/atode/releases/0.14.0-1a04b67bfea1
+0
+migration atode 20261215053420144-article-text
+migration serverpod 20261016112037532
+live 22
+tombstones 15
+accounts 1
+clients 6
+archived-at index 0
+saved-at index 1
+disk free 17G

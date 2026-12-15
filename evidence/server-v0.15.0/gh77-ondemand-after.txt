@@ -1,0 +1,12 @@
+# After the deploy of 437bfaef
+/home/exedev/atode/releases/0.14.0-437bfaef4c3b
+migration atode 20261215074340835-link-archived-at-index
+migration serverpod 20261016112037532
+live 22
+tombstones 16
+accounts 1
+clients 6
+CREATE INDEX link_account_archived_at_idx ON public.link USING btree ("accountId", "archivedAt", id)
+dump 110778 bytes
+dump TABLE DATA entries 31
+server log error lines 2
