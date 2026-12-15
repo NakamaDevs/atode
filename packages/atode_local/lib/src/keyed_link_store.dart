@@ -16,7 +16,13 @@ import 'storage_area_link_store.dart';
 /// overlapping saves cannot lose a write. An entry that `Link.fromJson`
 /// rejects is left out of reads and kept as it is.
 final class KeyedLinkStore implements BatchLinkStore {
-  KeyedLinkStore(this.area);
+  /// With [moveOldValue] false, the store never moves the old value: it
+  /// reads it too, in [list] and [find]. The popup uses that, so only the
+  /// worker writes, and the popup still shows every link before the move.
+  KeyedLinkStore(this.area, {this.moveOldValue = true});
+
+  /// Whether this store moves the old single value to its own keys.
+  final bool moveOldValue;
 
   /// The start of the key of each link.
   static const keyPrefix = 'atode.link/';
@@ -34,7 +40,7 @@ final class KeyedLinkStore implements BatchLinkStore {
   /// the move of the old value.
   Future<T> _serial<T>(Future<T> Function() operation) {
     final result = _tail.then((_) async {
-      if (!_moved) {
+      if (moveOldValue && !_moved) {
         await _moveOldValue();
         _moved = true;
       }
@@ -42,6 +48,21 @@ final class KeyedLinkStore implements BatchLinkStore {
     });
     _tail = result.then<void>((_) {}, onError: (Object _) {});
     return result;
+  }
+
+  /// Moves the old single value, if there is one, and returns. The worker
+  /// calls it when it starts (GH76-AC8).
+  Future<void> ready() => _serial(() async {});
+
+  /// The readable links of the old single value, for a store that does not
+  /// move it. Empty when it moved.
+  Future<Map<String, Link>> _oldLinks() async {
+    if (moveOldValue) return {};
+    final old = await area.get(StorageAreaLinkStore.storageKey);
+    if (old is! Map) return {};
+    return {
+      for (final entry in old.entries) '${entry.key}': ?_decode(entry.value),
+    };
   }
 
   /// Moves the entries of the old single value to their own keys, in
@@ -107,10 +128,15 @@ final class KeyedLinkStore implements BatchLinkStore {
       );
     }
     return _serial(() async {
+      final byKey = await _oldLinks();
+      for (final entry in (await area.getPrefixed(keyPrefix)).entries) {
+        if (_decode(entry.value) case final link?) {
+          byKey[entry.key.substring(keyPrefix.length)] = link;
+        }
+      }
       final links = [
-        for (final value in (await area.getPrefixed(keyPrefix)).values)
-          if (_decode(value) case final link?)
-            if (includeArchived || !link.isArchived) link,
+        for (final link in byKey.values)
+          if (includeArchived || !link.isArchived) link,
       ]..sort(compareForList);
       return List.unmodifiable(
         limit == null || limit >= links.length ? links : links.take(limit),
@@ -119,8 +145,11 @@ final class KeyedLinkStore implements BatchLinkStore {
   }
 
   @override
-  Future<Link?> find(String normalizedUrl) =>
-      _serial(() async => _decode(await area.get(_key(normalizedUrl))));
+  Future<Link?> find(String normalizedUrl) => _serial(
+    () async =>
+        _decode(await area.get(_key(normalizedUrl))) ??
+        (await _oldLinks())[normalizedUrl],
+  );
 
   @override
   Future<void> update(Link link) => _serial(() async {

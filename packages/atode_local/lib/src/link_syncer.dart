@@ -699,13 +699,17 @@ final class LinkSyncer {
       });
       created.addAll(await _applyAll(merged));
       if (!ours(await state.read())) return;
-      final pulled = await _pull(opened.backend, snapshot.cursor);
-      created.addAll(await _applyAll(pulled.states));
+      final pulledCursor = await _pullPages(
+        opened.backend,
+        snapshot.cursor,
+        created,
+        ours,
+      );
       await _mutate(
         (s) async => ours(s)
             ? s.copyWith(
-                cursor: pulled.cursor,
-                clearCursor: pulled.cursor == null,
+                cursor: pulledCursor,
+                clearCursor: pulledCursor == null,
                 syncedAt: _clock().toUtc(),
                 clearError: true,
                 clearRetry: true,
@@ -960,12 +964,58 @@ final class LinkSyncer {
   /// Pulls changes from [cursor]. When the server refuses the cursor, as
   /// after a database reset (M4-AC11), it pulls everything again. Applying
   /// a state twice changes nothing, so this is safe.
-  Future<StatePullResult> _pull(SyncBackend backend, String? cursor) async {
-    if (cursor == null) return pullAllChanges(backend);
-    try {
-      return await pullAllChanges(backend, since: cursor);
-    } on InvalidListRequest {
-      return pullAllChanges(backend);
+  /// Pulls change pages from [since] and applies each page when it comes
+  /// (GH76-AC9). After each page that more pages follow, it saves the
+  /// cursor of that page, so a worker that stops continues there. Adds the
+  /// keys of the links it creates to [created], and returns the last
+  /// cursor. A cursor that the server refuses starts over from the start,
+  /// as before (M4-AC11). It stops early when the state is no longer
+  /// [ours].
+  ///
+  /// Throws [StateError] when a page says more follow but returns a cursor
+  /// the loop already saw, as `pullAllChanges` does.
+  Future<String?> _pullPages(
+    SyncBackend backend,
+    String? since,
+    List<String> created,
+    bool Function(SyncState) ours,
+  ) async {
+    var cursor = since;
+    final seen = <String?>{since};
+    var first = true;
+    while (true) {
+      final StatePage page;
+      try {
+        page = await backend.pullChanges(cursor);
+      } on InvalidListRequest {
+        if (!first || cursor == null) rethrow;
+        cursor = null;
+        seen
+          ..clear()
+          ..add(null);
+        continue;
+      } finally {
+        first = false;
+      }
+      created.addAll(await _applyAll(page.states));
+      if (page.hasMore && !seen.add(page.cursor)) {
+        throw StateError(
+          'The backend says more pages follow, but it returned cursor '
+          '${page.cursor} again.',
+        );
+      }
+      cursor = page.cursor;
+      if (!page.hasMore) return cursor;
+      var stillOurs = true;
+      final next = cursor;
+      await _mutate((s) async {
+        if (!ours(s)) {
+          stillOurs = false;
+          return s;
+        }
+        return s.copyWith(cursor: next);
+      });
+      if (!stillOurs) return cursor;
     }
   }
 
