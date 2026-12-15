@@ -86,6 +86,29 @@ void main() {
     });
   });
 
+  test('GH73-AC3: one time form, and highlights with no time last', () {
+    // 1765000000 is 2025-12-06T05:46:40Z: a number is Unix seconds.
+    final content = ReaderContent.fromLink(
+      link(
+        attributes: goodLinks(
+          highlights: [
+            {'content': 'Third', 'createdAt': 1765000100},
+            {'content': 'No time'},
+            {'content': 'Second', 'createdAt': '2025-12-06T05:48:00Z'},
+            {'content': 'Bad time', 'createdAt': 'not a time'},
+            {'content': 'First', 'createdAt': 1765000000},
+          ],
+        ),
+      ),
+    );
+    expect(
+      [for (final h in content.highlights) h.content],
+      ['First', 'Second', 'Third', 'No time', 'Bad time'],
+    );
+    expect(content.highlights.first.createdAt, 1765000000);
+    expect(content.highlights[1].createdAt, 1765000080);
+  });
+
   test('GH73-AC3: the highlights come oldest first with their notes', () {
     final content = ReaderContent.fromLink(
       link(

@@ -248,6 +248,12 @@ Scenario: GH73-AC3 The highlights come oldest first with their notes
   When the reader content is read from the link
   Then it has the two highlights with content, oldest first
   And the note stays with its highlight
+
+Scenario: GH73-AC3 One time form, and highlights with no time last
+  Given highlights whose createdAt is a number of Unix seconds, ISO 8601 text, missing, or not a time
+  When the reader content is read from the link
+  Then the highlights with a time come oldest first, by one time form
+  And the highlights with no time come after them, in their stored order
 ```
 
 ```gherkin
