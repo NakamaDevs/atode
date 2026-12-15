@@ -42,8 +42,8 @@ Got dependencies!
 10 packages have newer versions incompatible with dependency constraints.
 Try `flutter pub outdated` for more information.
 Analyzing atode_theme...                                        
-No issues found! (ran in 1.6s)
-Formatted 2 files (0 changed) in 0.03 seconds.
+No issues found! (ran in 1.8s)
+Formatted 2 files (0 changed) in 0.01 seconds.
 00:00 +0: loading packages/atode_theme/test/theme_test.dart
 00:00 +0: GH60-AC2 the light theme is the theme of the owner
 00:00 +1: GH60-AC3 the dark theme matches the light theme
@@ -53,7 +53,7 @@ Formatted 2 files (0 changed) in 0.03 seconds.
 00:00 +5: GH60-AC6 the license of Inter is an asset and a license entry
 00:00 +6: All tests passed!
 Analyzing mobile...                                             
-No issues found! (ran in 2.0s)
+No issues found! (ran in 4.1s)
 Share Extension: one Swift file, 110 lines, no Flutter.
 Android backup: the secure store is excluded.
 Formatted 35 files (0 changed) in 0.08 seconds.
@@ -78,8 +78,8 @@ Formatted 35 files (0 changed) in 0.08 seconds.
 00:06 +17: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
 00:06 +18: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
 00:06 +19: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
-00:06 +20: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
-00:06 +21: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +20: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +21: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
 00:07 +22: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
 00:07 +23: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
 00:07 +24: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
@@ -94,89 +94,89 @@ Formatted 35 files (0 changed) in 0.08 seconds.
 00:07 +33: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
 00:07 +34: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
 00:07 +35: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
-00:07 +36: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:07 +36 ~1: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:07 +36 ~2: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:07 +36 ~3: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:07 +36 ~4: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:07 +36 ~5: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:07 +36 ~6: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:07 +36 ~7: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:07 +36 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:08 +37 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:08 +38 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:08 +39 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:08 +40 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:08 +41 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:08 +42 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +35 ~1: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~2: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~3: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~4: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~5: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~6: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35 ~7: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:08 +35 ~8: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:08 +36 ~8: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:08 +37 ~8: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:08 +38 ~8: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:08 +39 ~8: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:08 +40 ~8: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:08 +41 ~8: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:08 +42 ~8: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
 00:08 +43 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:08 +44 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
-00:08 +45 ~8: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a token that is too short
+00:08 +44 ~8: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a URL that is not http or https
+00:08 +45 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen signs in with the production server by default
 00:08 +46 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen signs in with the production server by default
 00:08 +47 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen signs in with the production server by default
-00:08 +48 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen signs in with the production server by default
-00:08 +49 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Connected.
-00:08 +50 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: Connected.
-00:08 +51 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC14 the app opens the hand-off with its client and https redirect, trades the code, and keeps the session secret
-00:08 +52 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
-00:08 +53 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
-00:08 +54 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
-00:08 +55 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
-00:08 +56 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
-00:08 +57 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
-00:08 +58 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
-00:08 +59 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
-00:08 +60 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
-00:08 +61 ~8: apps/mobile/test/sync_test.dart: GH20-AC3 Save checks the server once: The server refused the token.
-00:08 +62 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
-00:08 +63 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:08 +48 ~8: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a token that is too short
+00:08 +49 ~8: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a token that is too short
+00:08 +50 ~8: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a token that is too short
+00:08 +51 ~8: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a token that is too short
+00:08 +52 ~8: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a token that is too short
+00:08 +53 ~8: apps/mobile/test/sync_test.dart: GH20-AC2 refuses a token that is too short
+00:08 +54 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen has no passkey button on Android yet
+00:08 +55 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen has no passkey button on Android yet
+00:08 +56 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen has no passkey button on Android yet
+00:08 +57 ~8: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen has no passkey button on Android yet
+00:08 +58 ~8: apps/mobile/test/sync_test.dart: GH20-AC2 refuses plain http to a host that is not this phone
+00:08 +59 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:08 +60 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:08 +61 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:09 +62 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:09 +63 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
 00:09 +64 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
 00:09 +65 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
-00:09 +66 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
-00:09 +67 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
-00:09 +68 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
-00:09 +69 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
-00:09 +70 ~8: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
-00:09 +71 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
-00:09 +72 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
-00:09 +73 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:09 +66 ~8: apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:09 +67 ~8: apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:09 +68 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:09 +69 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:10 +70 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:10 +71 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:10 +72 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:10 +73 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
 00:10 +74 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
 00:10 +75 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
 00:10 +76 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
-00:10 +77 ~8: apps/mobile/test/shad_test.dart: GH60-AC12 the app follows the system brightness
+00:10 +77 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
 00:10 +78 ~8: apps/mobile/test/shad_test.dart: GH60-AC12 the app follows the system brightness
 00:10 +79 ~8: apps/mobile/test/shad_test.dart: GH60-AC12 the app follows the system brightness
-00:10 +80 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC12 delete one archived link after the confirmation
+00:10 +80 ~8: apps/mobile/test/shad_test.dart: GH60-AC12 the app follows the system brightness
 00:10 +81 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC12 delete one archived link after the confirmation
 00:10 +82 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC12 delete one archived link after the confirmation
 00:10 +83 ~8: apps/mobile/test/archive_screen_test.dart: GH69-AC12 delete one archived link after the confirmation
 00:10 +84 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
-00:10 +85 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
-00:10 +86 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
-00:10 +87 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
-00:10 +88 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
-00:10 +89 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
-00:10 +90 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
-00:10 +91 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
-00:10 +92 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:11 +85 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +86 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +87 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +88 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +89 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +90 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +91 ~8: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +92 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
 00:11 +93 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
 00:11 +94 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
 00:11 +95 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
-00:11 +96 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 a tap on the label of a field puts the cursor in that field
-00:11 +97 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the host line opens the URL
-00:11 +98 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 each field has its name as its label
-00:11 +99 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the empty part of the row opens the URL
-00:11 +100 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 Save and Disconnect are off while a check runs
-00:11 +101 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 Save and Disconnect are off while a check runs
-00:11 +102 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a long press does not open the URL
-00:11 +103 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 on iOS, a swipe from the left edge goes back
-00:11 +104 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 on iOS, a swipe from the left edge goes back
-00:11 +105 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a launch failure shows a message
-00:11 +106 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 the fields keep their keyboard settings
-00:11 +107 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a launcher error shows a message
-00:11 +108 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on android
-00:12 +109 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) the archive screen still opens and its rows do not open links
-00:12 +110 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on iOS
+00:11 +96 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:11 +97 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:11 +98 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 Save and Disconnect are off while a check runs
+00:11 +99 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the host line opens the URL
+00:11 +100 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 on iOS, a swipe from the left edge goes back
+00:11 +101 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the empty part of the row opens the URL
+00:11 +102 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 the fields keep their keyboard settings
+00:11 +103 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 the fields keep their keyboard settings
+00:11 +104 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a long press does not open the URL
+00:11 +105 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on android
+00:12 +106 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a scroll or a pull to sync does not open the URL
+00:12 +107 ~8: apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on iOS
+00:12 +108 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a launch failure shows a message
+00:12 +109 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a launcher error shows a message
+00:12 +110 ~8: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) the archive screen still opens and its rows do not open links
 00:12 +111 ~8: All tests passed!
 Pigeon output matches pigeons/share.dart.
 EXIT=0
