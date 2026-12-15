@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The app sends its build, `desktop/<version>`, with each sync pull and
+  with the server check (#77). A server with a minimum client version
+  refuses a pull with no build.
+
 ## [0.9.0] - 2026-12-15
 
 - The reader makes highlights (#73). Select text in the article, then
@@ -16,9 +20,6 @@ lines under the new version. See `docs/releasing.md`.
   GoodLinks" and stay as they are. Your highlights go into the `atode`
   namespace and sync with the note. The app has no source of article
   text yet, so this works when a source gives the text.
-- The app sends its build, `desktop/<version>`, with each sync pull and
-  with the server check (#77). A server with a minimum client version
-  refuses a pull with no build.
 
 ## [0.8.0] - 2026-12-15
 
