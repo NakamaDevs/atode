@@ -1,0 +1,9 @@
+Atode GH72-AC13 evidence, 2026-12-15T00:55:03.988321Z
+server: local, run database atode_e2e_38399_cc19d29c
+1. The account has 40 synthetic links.
+2. atode backup wrote atode-backup-20261215T005504Z-cli-gh72 with 40 links. Manifest check: passed.
+3. The server lost its database. The account has 0 links.
+4. The plan of atode restore --dry-run: {"add":40,"merge":0,"same":0,"deleted":0,"notValid":0,"tooLarge":0}
+5. atode restore --yes wrote 40 links.
+6. The account has 40 links. 40 of 40 equal the link before the loss in every field, customAttributes included.
+7. A second restore: plan {"add":0,"merge":0,"same":40,"deleted":0,"notValid":0,"tooLarge":0}, written 0.

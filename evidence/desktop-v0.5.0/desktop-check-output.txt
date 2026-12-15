@@ -1,0 +1,188 @@
+[desktop:check] $ scripts/desktop-check.sh
+Desktop app ID: com.nakamadevs.atode.desktop.
+Resolving dependencies...
+Downloading packages...
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  http 1.6.0 (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.13.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+10 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Resolving dependencies...
+Downloading packages...
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  http 1.6.0 (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.13.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+10 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing atode_theme...                                        
+No issues found! (ran in 1.5s)
+Formatted 2 files (0 changed) in 0.01 seconds.
+00:00 +0: loading ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/packages/atode_theme/test/theme_test.dart
+00:00 +0: GH60-AC2 the light theme is the theme of the owner
+00:00 +1: GH60-AC3 the dark theme matches the light theme
+00:00 +2: GH60-AC4 each bundled Inter file is the file that google_fonts 9.0.0 names
+00:00 +3: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +4: GH60-AC5 no request starts, also for a weight that is not in the package
+00:00 +5: GH60-AC6 the license of Inter is an asset and a license entry
+00:00 +6: All tests passed!
+Flutter 3.50.2 • channel stable • git@github.com:flutter/flutter.git
+Framework • revision 7ba05ddf9b (10 days ago) • 2026-12-04 15:16:04 -0800
+Engine • hash 30b324ad2b91dcbebcffcb12b29235730e06170e (revision 243fd89367) (12 days ago) • 2026-12-02 22:13:26.000Z
+Tools • Dart 3.14.2 • DevTools 2.61.0
+Resolving dependencies...
+Downloading packages...
+! atode_backup 0.0.0 from path ../../packages/atode_backup (overridden)
+! atode_cli 0.6.0 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_mcp 0.3.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.13.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+  vector_math 2.4.3 (2.4.4 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+12 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Resolving dependencies...
+Downloading packages...
+! atode_backup 0.0.0 from path ../../packages/atode_backup (overridden)
+! atode_cli 0.6.0 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_mcp 0.3.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.13.0 available)
+! path_provider_android 2.2.23 (overridden) (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.8 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+  vector_math 2.4.3 (2.4.4 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+12 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing desktop...                                            
+No issues found! (ran in 2.3s)
+Formatted 22 files (0 changed) in 0.07 seconds.
+00:00 +0: loading ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart
+00:00 +0: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +1: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +2: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +3: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +4: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +5: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +6: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +7: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart: GH30-AC12 the bundled binary is in the app bundle
+00:00 +8: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart: GH30-AC13 the set-up line names the bundled binary and the mcp profile
+00:00 +9: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/profile_store_test.dart: GH30-AC14 the switch of the app is the mcp_enabled field that atode mcp serve reads
+00:00 +10: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC7: the place is Atode Backups in iCloud Drive
+00:00 +11: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC7: the place is Atode Backups in iCloud Drive
+00:00 +12: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC7: the place is null when iCloud Drive is off
+00:00 +13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC7: the place can come from ATODE_DESKTOP_ICLOUD_DRIVE, for a test profile
+00:00 +14: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC7: the place with no iCloud Drive, a backup fails and says why
+00:00 +15: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: a backup GH71-AC1: carries each stored record exactly
+00:00 +16: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan it lists the backups of the place, newest first
+00:00 +17: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan it lists the backups of the place, newest first
+00:00 +18: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan it lists the backups of the place, newest first
+00:00 +19: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan it lists the backups of the place, newest first
+00:00 +20: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan it lists the backups of the place, newest first
+00:00 +21: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan it lists the backups of the place, newest first
+00:00 +22: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan it lists the backups of the place, newest first
+00:00 +23: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan it lists the backups of the place, newest first
+00:00 +24: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC15: the app reports each backup the backup ends before the report ends
+00:00 +25: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan a choice shows the plan, and writes nothing
+00:00 +26: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC11: the restore view lists the backups and shows the plan a choice shows the plan, and writes nothing
+00:00 +27: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC15: the app reports each backup the controller reports only when signed in
+00:00 +28: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC15: the app reports each backup the controller reports only when signed in
+00:00 +29: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC15: the app reports each backup the controller reports only when signed in
+00:00 +30: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC15: the app reports each backup the controller reports only when signed in
+00:00 +31: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC12: the desktop app restores and syncs "Restore" writes the plan, shows the result, and syncs
+00:00 +32: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC8: the schedule a backup 25 hours old is due at start
+00:00 +33: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/restore_test.dart: GH72-AC12: the desktop app restores and syncs signed out, the view says to sign in first and writes nothing
+00:00 +34: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC8: the schedule a backup 23 hours old is not due; the hourly check makes it later
+00:00 +35: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC8: the schedule off makes no backup
+00:00 +36: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC8: the schedule no backup yet is due
+00:00 +37: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC8: the schedule a last good backup in the future, after a clock change, is due
+00:00 +38: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC8: the schedule iCloud Drive that comes on while the app runs is found
+00:00 +39: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC8: the schedule a week interval waits a week
+00:00 +40: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: GH71-AC8: the schedule a failed backup is tried again at the next hourly check
+00:00 +41: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/backup_test.dart: desktopVersion is the version in pubspec.yaml
+00:05 +42: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/icloud_evidence_test.dart: GH71-AC10: a scheduled backup in iCloud Drive is complete
+  Skip: Set ATODE_GH71_EVIDENCE to run it.
+00:05 +42 ~1: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:05 +43 ~1: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:05 +44 ~1: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~2: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~3: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~4: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~5: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~6: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~7: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~8: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~9: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~10: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~11: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~12: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +44 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:06 +45 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 "Use a token instead" signs in with the pasted token
+00:06 +46 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 a failed sign-in shows its message and stays on the sign-in screen
+00:06 +47 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC5 the token is in the vault, and in no stored value or screen
+00:07 +48 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC6 with no Secret Service, sign-in names it and keeps no token
+00:07 +49 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC8 with no network, a saved URL shows at once as not synced, and syncs when the network returns
+00:07 +50 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC9 the save screen takes the URL from the clipboard
+00:07 +51 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC9 clipboard text with no URL leaves the field empty
+00:07 +52 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC8 a URL that is not http or https shows an error
+00:08 +53 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC10 search shows the matches of every word
+00:08 +54 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC10 read, unread, and archive work from the list and the details, and each change syncs
+00:08 +55 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH69-AC9 delete one archived link after the confirmation
+00:08 +56 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH69-AC9 select all and delete the archived links
+00:08 +57 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH69-AC9 a search hides checked links from the delete
+00:09 +58 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC10 the details open the link in the browser
+00:09 +59 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC13 settings show the MCP switch, the set-up line, and the sign-in of the mcp profile
+00:09 +60 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC14 the switch writes mcp_enabled: false to the mcp profile
+00:09 +61 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH71-AC9 settings show the backup: switch, interval, place, and the last result
+00:09 +62 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH71-AC7 GH71-AC9 with iCloud Drive off, "Back up now" shows the reason
+00:09 +63 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH72-AC11 GH72-AC12 "Restore…" lists the backups, shows the plan, and restores
+00:09 +64 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH72-AC1 the restore view shows why a backup is damaged, and offers no restore
+00:10 +65 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH71-AC9 an app with no backup shows no backup section
+00:10 +66 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC4 sign out goes back to the sign-in screen and keeps the links
+00:10 +67 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC11 a vault error in a sync shows on the status line, and a later good sync replaces it
+00:10 +68 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH30-AC11 a timer sync that fails on the vault shows it
+00:10 +69 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH60-AC7 the app follows the system brightness
+00:10 +70 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH60-AC8 the root of the app is ShadApp with the Atode themes
+00:10 +71 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH60-AC8 no file of lib imports a Material or Cupertino library
+00:10 +72 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH60-AC9 each icon button keeps its tooltip text as its semantic label
+00:10 +73 ~13: ~/Developer/nakamadevs/atode/.worktrees/desktop-0.5.0/apps/desktop/test/screens_test.dart: GH60-AC4 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +74 ~13: All tests passed!

@@ -1,0 +1,51 @@
+00:00 +0: [VM, Kernel] loading test/format_test.dart
+00:00 +0: [VM, Kernel] test/format_test.dart: the format GH71-AC1: links.json has each stored record, key by key
+00:00 +1: [VM, Kernel] test/restore_test.dart: GH72-AC1: a damaged backup is refused and nothing is read
+00:00 +2: [VM, Kernel] test/restore_test.dart: GH72-AC1: a damaged backup is refused and nothing is read
+00:00 +3: [VM, Kernel] test/restore_test.dart: GH72-AC1: a damaged backup is refused and nothing is read
+00:00 +4: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +5: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +6: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +7: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +8: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +9: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +10: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +11: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +12: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +13: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +14: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +15: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +16: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +17: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup gets its final name only when it is complete
+00:00 +18: [VM, Kernel] test/restore_test.dart: GH72-AC5 to AC8: the write AC7: a second restore changes nothing
+00:00 +19: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a file that reads back wrong stops the rename
+00:00 +20: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a file that reads back wrong stops the rename
+00:00 +21: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a file that reads back wrong stops the rename
+00:00 +22: [VM, Kernel] test/folder_test.dart: the folder GH71-AC5: a failed backup keeps the older backups
+00:00 +23: [VM, Kernel] test/folder_test.dart: the folder GH71-AC5: no folder is a failure with a reason
+00:00 +24: [VM, Kernel] test/folder_test.dart: the folder GH71-AC6: keep the newest 7 backups of this device
+00:00 +25: [VM, Kernel] test/folder_test.dart: the folder GH71-AC6: a failed backup deletes no older backup
+00:00 +26: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a temporary folder that a stopped run left goes
+00:00 +27: [VM, Kernel] test/folder_test.dart: the folder GH71-AC4: a backup with the same name is a failure
+00:00 +28: [VM, Kernel] test/folder_test.dart: the folder GH72-AC11: all lists the backups of every device, newest first, from their manifests
+00:02 +29: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC1: a damaged backup is refused and nothing is read
+00:02 +30: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC1: links.json has each stored record, key by key
+00:02 +31: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC1: a damaged backup a good backup gives its records
+00:02 +32: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC1: links.json is sorted by the normalized URL
+00:02 +33: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC2: each backup link goes into one group add, merge, same, deleted, and not valid
+00:02 +34: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC2: the manifest describes the backup
+00:02 +35: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC3: no link is doubled two records with one normalized URL become one link
+00:02 +36: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC2: a device name becomes a safe part of the folder name
+00:02 +37: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC3: no link is doubled a record that matches an account link is not added
+00:02 +38: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC3: the check passes on a complete backup
+00:02 +39: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC4: the namespace rule keeps the account, adds the backup, newer importedAt wins
+00:02 +40: [Chrome, Dart2Js] test/format_test.dart: the format GH71-AC3: the check names a changed or missing file
+00:02 +41: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC4: the namespace rule a newer namespace of the backup wins
+00:02 +42: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC4: the namespace rule equal times or no importedAt keep the account
+00:02 +43: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC4: the namespace rule a merge over the limits keeps the account link
+00:02 +44: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC5 to AC8: the write AC6: an empty account gets every field of the backup
+00:02 +45: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC5 to AC8: the write AC5: a tombstone stays a tombstone
+00:02 +46: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC5 to AC8: the write AC7: a second restore changes nothing
+00:02 +47: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC5 to AC8: the write AC8: a plan writes nothing until it is applied
+00:02 +48: [Chrome, Dart2Js] test/restore_test.dart: GH72-AC5 to AC8: the write the plan as JSON has the counts and no link data
+00:02 +49: All tests passed!
