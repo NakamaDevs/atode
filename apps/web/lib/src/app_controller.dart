@@ -5,9 +5,13 @@ import 'package:atode_client/atode_client.dart';
 import 'account_api.dart';
 import 'email_api.dart';
 import 'passkey_api.dart';
+import 'search.dart';
 
 /// How many links the app shows: the newest ones (M10-AC6).
 const shownLinks = 500;
+
+/// How many links one page of a search shows (GH-99).
+const searchPageSize = 50;
 
 /// The most keys in one delete call: the server limit (GH69-AC7).
 const deleteBatch = 100;
@@ -237,6 +241,21 @@ class AppController {
   String login = '';
   List<LinkRow> links = const [];
 
+  /// The search and the filters of the form (GH-99). The page address
+  /// holds them.
+  WebSearch search = const WebSearch();
+
+  /// The links of the search, or null when no search runs: then the list
+  /// is [links] (GH99-AC8).
+  List<LinkRow>? results;
+
+  /// Whether the server has another page of [results] (GH99-AC7).
+  bool moreResults = false;
+
+  /// The query and the cursor of the next page of [results].
+  LinkQuery? _query;
+  String? _findCursor;
+
   /// The archived links that the view shows, newest archive first, or
   /// null while the archive view is closed (GH69-AC6).
   List<LinkRow>? archived;
@@ -285,11 +304,15 @@ class AppController {
   /// Loads the page. [signin] and [github] are the query parameters of
   /// those names, [path] is the path of the page, and [fragment] its
   /// fragment with the `#`.
+  ///
+  /// [search] is the query part of the address. A search in it runs after
+  /// the sign-in check (GH99-AC10).
   Future<void> start({
     String? signin,
     String? github,
     String path = '/',
     String fragment = '',
+    String search = '',
   }) async {
     notice = signInNotice(signin) ?? gitHubNotice(github);
     final kept = notice;
@@ -350,12 +373,91 @@ class AppController {
       _changed();
       return;
     }
+    final shared = WebSearch.parse(search);
     await _run(clearNotice: false, () async {
       await _load();
       // The result of the GitHub link stays. A sign-in notice does not:
       // the person is signed in.
       notice = github == null ? null : kept;
+      this.search = shared.search;
+      if (!shared.search.isEmpty) {
+        try {
+          await _findFirstPage(shared.search);
+        } on FormatException catch (e) {
+          // An attribute path with an empty key (GH99-AC13).
+          notice = e.message;
+          return;
+        }
+      }
+      if (shared.ignored.isNotEmpty) {
+        notice =
+            'The address has a value that is not valid, so the search '
+            'ignores it: ${shared.ignored.join(', ')}.';
+      }
     });
+  }
+
+  /// Runs [next] and shows the first page of its links (GH99-AC5). An
+  /// empty search shows the newest links, as before (GH99-AC8). The page
+  /// address gets the search (GH99-AC9).
+  Future<void> find(WebSearch next) async {
+    if (next.isEmpty) return clearSearch();
+    try {
+      next.toLinkQuery();
+    } on FormatException catch (e) {
+      // GH99-AC13: no call runs.
+      notice = e.message;
+      _changed();
+      return;
+    }
+    await _run(() async {
+      await _findFirstPage(next);
+      search = next;
+      go?.call(next.address('/'));
+    });
+  }
+
+  /// Adds the next page of the search to [results] (GH99-AC7).
+  Future<void> showMoreResults() async {
+    final query = _query;
+    if (query == null || !moreResults) return;
+    await _run(() async {
+      final page = await _api.findLinks(
+        query,
+        searchPageSize,
+        cursor: _findCursor,
+      );
+      results = [...?results, for (final s in page.states) LinkRow(s.link)];
+      _findCursor = page.cursor;
+      moreResults = page.cursor != null;
+    });
+  }
+
+  /// Removes the search and each filter, and shows the newest links
+  /// (GH99-AC8).
+  Future<void> clearSearch() async {
+    search = const WebSearch();
+    results = null;
+    moreResults = false;
+    _query = null;
+    _findCursor = null;
+    go?.call('/');
+    await _run(() async {
+      links = [
+        for (final link in await _api.recentLinks(shownLinks)) LinkRow(link),
+      ];
+    });
+  }
+
+  /// Reads the first page of [next]. A refusal leaves [results] as they
+  /// were (GH99-AC12).
+  Future<void> _findFirstPage(WebSearch next) async {
+    final query = next.toLinkQuery();
+    final page = await _api.findLinks(query, searchPageSize);
+    results = [for (final s in page.states) LinkRow(s.link)];
+    _query = query;
+    _findCursor = page.cursor;
+    moreResults = page.cursor != null;
   }
 
   Future<void> _load() async {
@@ -839,6 +941,11 @@ class AppController {
     phase = Phase.signedOut;
     login = '';
     links = const [];
+    search = const WebSearch();
+    results = null;
+    moreResults = false;
+    _query = null;
+    _findCursor = null;
     archived = null;
     _archiveCursor = null;
     moreArchived = false;

@@ -38,3 +38,14 @@ li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padd
 .sign-in .button, .sign-in button { margin: 0.35rem; }
 .sign-in form { justify-content: center; }
 .sign-in-actions { margin-top: 1rem; }
+
+/* The search and the filters (GH-99). */
+.search { margin: 1rem 0; }
+.search-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.search-row input[type=search] { flex: 1 1 16rem; }
+.search details { margin-top: 0.75rem; }
+.search summary { cursor: pointer; color: var(--muted-foreground); }
+.filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.75rem 1rem; margin-top: 0.75rem; }
+.filters .field { display: flex; flex-direction: column; gap: 0.25rem; }
+.result-count { color: var(--muted-foreground); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

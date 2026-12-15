@@ -25,6 +25,10 @@ abstract interface class AccountApi {
   /// A null [cursor] reads the first page.
   Future<LinkPage> archivedPage(String? cursor, int limit);
   Future<List<String>> deleteArchivedLinks(List<String> normalizedUrls);
+
+  /// One page of the links that match [query], with the search of
+  /// `link.find` (GH99-AC1). A null [cursor] reads the first page.
+  Future<LinkStatePage> findLinks(LinkQuery query, int limit, {String? cursor});
   Future<List<ClientInfo>> listClients();
   Future<NewClientToken> createClient(String label);
   Future<NewClientToken> rotateToken(UuidValue clientId);
@@ -59,6 +63,13 @@ class ServerAccountApi implements AccountApi {
   @override
   Future<List<String>> deleteArchivedLinks(List<String> normalizedUrls) =>
       _call(() => _client.account.deleteArchivedLinks(normalizedUrls));
+
+  @override
+  Future<LinkStatePage> findLinks(
+    LinkQuery query,
+    int limit, {
+    String? cursor,
+  }) => _call(() => _client.account.findLinks(query, limit, cursor: cursor));
 
   @override
   Future<List<ClientInfo>> listClients() =>

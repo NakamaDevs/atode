@@ -8,6 +8,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- Search and filter all links on the server (#99). The search reads the
+  title, the URL, the tags, the summary, the note, the highlights, and the
+  article text. The filters are the state, tags, highlights, article text,
+  source, a saved date range, and one `customAttributes` path and value.
+  "Show more" reads the next page of 50 links. The page address holds the
+  search, so a person can share or bookmark it. This version needs a
+  server with `account.findLinks`.
 - The generated `atode_client` has the new `omit` option of
   `link.changes` (#77). The web app does not use it, so nothing changes for the
   user.

@@ -141,7 +141,7 @@ void main() {
         'q=x&state=old&highlights=maybe&from=2026-13-40&to=2026-2-1'
         '&article=yes&source=fax',
       );
-      expect(parsed.ignored, ['state', 'highlights', 'from', 'to', 'source']);
+      expect(parsed.ignored, ['state', 'highlights', 'source', 'from', 'to']);
       expect(parsed.search.text, 'x');
       expect(parsed.search.state, SearchState.all);
       expect(parsed.search.hasHighlights, isNull);

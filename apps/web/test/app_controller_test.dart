@@ -33,6 +33,13 @@ LinkData _link(String title, {DateTime? readAt, DateTime? archivedAt}) =>
     );
 
 class FakeApi implements AccountApi {
+  @override
+  Future<LinkStatePage> findLinks(
+    LinkQuery query,
+    int limit, {
+    String? cursor,
+  }) async => LinkStatePage(states: const []);
+
   Object? meError;
   Object? nextError;
   List<LinkData> links = [];
@@ -526,6 +533,13 @@ void main() {
 
 /// An [AccountApi] whose second delete call fails.
 class _FailSecond implements AccountApi {
+  @override
+  Future<LinkStatePage> findLinks(
+    LinkQuery query,
+    int limit, {
+    String? cursor,
+  }) async => LinkStatePage(states: const []);
+
   _FailSecond(this.inner);
 
   final FakeApi inner;

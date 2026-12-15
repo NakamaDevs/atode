@@ -81,6 +81,9 @@ void _start() {
       github: github,
       path: path,
       fragment: fragment,
+      // The search of a shared address (GH99-AC10). The sign-in
+      // parameters are not part of a search.
+      search: _search,
     ),
     attachTo: '#app',
   );

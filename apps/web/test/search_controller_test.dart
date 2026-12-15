@@ -207,6 +207,16 @@ void main() {
     expect(controller.notice, contains('empty key'));
   });
 
+  test(
+    'GH99-AC13: a shared address with an empty key runs no search',
+    () async {
+      await controller.start(search: '?attr=a..b&value=x');
+      expect(controller.phase, Phase.signedIn);
+      expect(api.queries, isEmpty);
+      expect(controller.notice, contains('empty key'));
+    },
+  );
+
   test('a 401 during a search signs the person out (M10-AC13)', () async {
     await controller.start();
     api.findError = const SessionEnded();

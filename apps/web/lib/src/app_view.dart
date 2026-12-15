@@ -1,7 +1,10 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import 'package:atode_core/atode_core.dart' show LinkSource;
+
 import 'app_controller.dart';
+import 'search.dart';
 
 /// The web app, rendered from [AppController]. It holds no logic of its
 /// own: every action goes to the controller.
@@ -12,6 +15,7 @@ class AppView extends StatefulComponent {
     this.github,
     this.path = '/',
     this.fragment = '',
+    this.search = '',
     super.key,
   });
 
@@ -27,6 +31,9 @@ class AppView extends StatefulComponent {
   /// The `signin` query parameter of the page address.
   final String? signin;
 
+  /// The query part of the page address, with its search (GH99-AC10).
+  final String search;
+
   @override
   State<AppView> createState() => _AppViewState();
 }
@@ -39,6 +46,13 @@ class _AppViewState extends State<AppView> {
   String _email = '';
   String _recoveryEmail = '';
 
+  /// The search form as the person edits it, or null before an edit: then
+  /// the form shows the search of the controller (GH-99).
+  WebSearch? _draft;
+  WebSearch get _form => _draft ?? _c.search;
+  void _edit(WebSearch Function(WebSearch form) change) =>
+      _draft = change(_form);
+
   AppController get _c => component.controller;
 
   @override
@@ -50,6 +64,7 @@ class _AppViewState extends State<AppView> {
       github: component.github,
       path: component.path,
       fragment: component.fragment,
+      search: component.search,
     );
   }
 
@@ -673,44 +688,293 @@ class _AppViewState extends State<AppView> {
     );
   }
 
-  Component _links() => section(
-    classes: 'links',
-    attributes: {'data-test': 'links'},
-    [
-      h2([Component.text('Saved links')]),
-      div(classes: 'actions', [
-        _button('open-archive', 'Archived links', () {
-          _c.openArchive();
-        }),
-      ]),
-      if (_c.links.isEmpty)
-        p(
-          attributes: {'data-test': 'no-links'},
-          [Component.text('No links saved yet.')],
-        )
-      else
-        ul([
-          for (final row in _c.links)
-            li(
-              classes: 'link ${row.state}',
-              attributes: {'data-test': 'link', 'data-url': row.url},
-              [
-                a(
-                  href: row.url,
-                  target: Target.blank,
-                  attributes: {'rel': 'noopener noreferrer'},
-                  [Component.text(row.title)],
-                ),
-                span(classes: 'site', [Component.text(row.site)]),
-                span(classes: 'saved', [Component.text(row.saved)]),
-                span(classes: 'state', [Component.text(row.state)]),
-              ],
-            ),
+  Component _links() {
+    final results = _c.results;
+    final rows = results ?? _c.links;
+    return section(
+      classes: 'links',
+      attributes: {'data-test': 'links'},
+      [
+        h2([Component.text('Saved links')]),
+        div(classes: 'actions', [
+          _button('open-archive', 'Archived links', () {
+            _c.openArchive();
+          }),
         ]),
-      if (_c.links.length == shownLinks)
-        p([Component.text('Showing the newest $shownLinks links.')]),
+        _searchForm(),
+        if (results != null)
+          p(
+            classes: 'result-count',
+            attributes: {'data-test': 'result-count'},
+            [
+              Component.text(switch (results.length) {
+                0 => 'No link matches the search.',
+                1 => '1 link matches${_c.moreResults ? ' so far' : ''}.',
+                final n =>
+                  '${groupedNumber(n)} links match'
+                      '${_c.moreResults ? ' so far' : ''}.',
+              }),
+            ],
+          )
+        else if (rows.isEmpty)
+          p(
+            attributes: {'data-test': 'no-links'},
+            [Component.text('No links saved yet.')],
+          ),
+        if (rows.isNotEmpty) ul([for (final row in rows) _linkItem(row)]),
+        if (results != null && _c.moreResults)
+          _button('more-results', 'Show more', () {
+            _c.showMoreResults();
+          }),
+        if (results == null && _c.links.length == shownLinks)
+          p([Component.text('Showing the newest $shownLinks links.')]),
+      ],
+    );
+  }
+
+  Component _linkItem(LinkRow row) => li(
+    classes: 'link ${row.state}',
+    attributes: {'data-test': 'link', 'data-url': row.url},
+    [
+      a(
+        href: row.url,
+        target: Target.blank,
+        attributes: {'rel': 'noopener noreferrer'},
+        [Component.text(row.title)],
+      ),
+      span(classes: 'site', [Component.text(row.site)]),
+      span(classes: 'saved', [Component.text(row.saved)]),
+      span(classes: 'state', [Component.text(row.state)]),
     ],
   );
+
+  /// The search field and the filters (GH-99). Search sends the form to
+  /// the controller, which runs `account.findLinks`.
+  Component _searchForm() {
+    final draft = _form;
+    Component field(String id, String text, Component control) =>
+        div(classes: 'field', [
+          label(htmlFor: id, [Component.text(text)]),
+          control,
+        ]);
+    Component textInput(
+      String id,
+      String value,
+      void Function(String value) onInput, {
+      String placeholder = '',
+      InputType type = InputType.text,
+    }) => input<String>(
+      id: id,
+      type: type,
+      value: value,
+      attributes: {
+        'autocomplete': 'off',
+        'data-test': id,
+        if (placeholder.isNotEmpty) 'placeholder': placeholder,
+      },
+      onInput: onInput,
+    );
+    Component choice(
+      String id,
+      String current,
+      List<(String, String)> options,
+      void Function(String value) onChange,
+    ) => select(
+      id: id,
+      attributes: {'data-test': id},
+      onChange: (values) => onChange(values.isEmpty ? '' : values.first),
+      [
+        for (final (value, text) in options)
+          option(value: value, selected: value == current, [
+            Component.text(text),
+          ]),
+      ],
+    );
+    String flag(bool? value) => switch (value) {
+      null => '',
+      true => 'yes',
+      false => 'no',
+    };
+    bool? readFlag(String value) => switch (value) {
+      'yes' => true,
+      'no' => false,
+      _ => null,
+    };
+    const flags = [('', 'Any'), ('yes', 'Yes'), ('no', 'No')];
+    return form(
+      classes: 'search',
+      attributes: {'data-test': 'search', 'role': 'search'},
+      events: {
+        'submit': (event) {
+          event.preventDefault();
+          final next = _form;
+          _draft = null;
+          _c.find(next);
+        },
+      },
+      [
+        div(classes: 'search-row', [
+          label(htmlFor: 'search-text', classes: 'hidden', [
+            Component.text('Search'),
+          ]),
+          textInput(
+            'search-text',
+            draft.text,
+            (v) => _edit((f) => f.copyWith(text: v)),
+            placeholder: 'Search titles, notes, highlights, and articles',
+            type: InputType.search,
+          ),
+          choice(
+            'search-state',
+            draft.state.name,
+            [
+              for (final state in SearchState.values)
+                (
+                  state.name,
+                  switch (state) {
+                    SearchState.all => 'All',
+                    SearchState.unread => 'Unread',
+                    SearchState.read => 'Read',
+                    SearchState.archived => 'Archived',
+                  },
+                ),
+            ],
+            (v) => _edit(
+              (f) => f.copyWith(
+                state: SearchState.values.asNameMap()[v] ?? SearchState.all,
+              ),
+            ),
+          ),
+          button(
+            type: ButtonType.submit,
+            disabled: _c.busy,
+            attributes: {'data-action': 'search'},
+            [Component.text('Search')],
+          ),
+          _button('clear-search', 'Clear', () {
+            _draft = null;
+            _c.clearSearch();
+          }),
+        ]),
+        details(
+          attributes: {
+            'data-test': 'filters',
+            if (_hasFilters(draft)) 'open': '',
+          },
+          [
+            summary([Component.text('Filters')]),
+            div(classes: 'filters', [
+              field(
+                'search-tags',
+                'Tags',
+                textInput(
+                  'search-tags',
+                  draft.tags.join(', '),
+                  (v) => _edit(
+                    (f) => f.copyWith(
+                      tags: [
+                        for (final tag in v.split(','))
+                          if (tag.trim().isNotEmpty) tag.trim(),
+                      ],
+                    ),
+                  ),
+                  placeholder: 'travel, food',
+                ),
+              ),
+              field(
+                'search-highlights',
+                'Has highlights',
+                choice(
+                  'search-highlights',
+                  flag(draft.hasHighlights),
+                  flags,
+                  (v) => _edit(
+                    (f) => f.copyWith(hasHighlights: () => readFlag(v)),
+                  ),
+                ),
+              ),
+              field(
+                'search-article',
+                'Has article text',
+                choice(
+                  'search-article',
+                  flag(draft.hasArticle),
+                  flags,
+                  (v) =>
+                      _edit((f) => f.copyWith(hasArticle: () => readFlag(v))),
+                ),
+              ),
+              field(
+                'search-source',
+                'Source',
+                choice(
+                  'search-source',
+                  draft.source ?? '',
+                  [
+                    ('', 'Any'),
+                    for (final source in LinkSource.values)
+                      (source.name, source.name),
+                  ],
+                  (v) => _edit(
+                    (f) => f.copyWith(source: () => v.isEmpty ? null : v),
+                  ),
+                ),
+              ),
+              field(
+                'search-from',
+                'Saved from',
+                textInput(
+                  'search-from',
+                  draft.from == null ? '' : dayText(draft.from!),
+                  (v) => _edit((f) => f.copyWith(from: () => readDay(v))),
+                  type: InputType.date,
+                ),
+              ),
+              field(
+                'search-to',
+                'Saved to',
+                textInput(
+                  'search-to',
+                  draft.to == null ? '' : dayText(draft.to!),
+                  (v) => _edit((f) => f.copyWith(to: () => readDay(v))),
+                  type: InputType.date,
+                ),
+              ),
+              field(
+                'search-attr',
+                'Attribute path',
+                textInput(
+                  'search-attr',
+                  draft.attributePath,
+                  (v) => _edit((f) => f.copyWith(attributePath: v)),
+                  placeholder: 'goodlinks.fields.author',
+                ),
+              ),
+              field(
+                'search-value',
+                'Attribute value',
+                textInput(
+                  'search-value',
+                  draft.attributeValue,
+                  (v) => _edit((f) => f.copyWith(attributeValue: v)),
+                  placeholder: 'Ada',
+                ),
+              ),
+            ]),
+          ],
+        ),
+      ],
+    );
+  }
+
+  static bool _hasFilters(WebSearch form) =>
+      form.tags.isNotEmpty ||
+      form.hasHighlights != null ||
+      form.hasArticle != null ||
+      form.source != null ||
+      form.from != null ||
+      form.to != null ||
+      form.attributePath.trim().isNotEmpty;
 
   /// The archive view: each archived link with Delete and a check box,
   /// "Select all", and "Delete selected" (GH69-AC6, GH69-AC7).
