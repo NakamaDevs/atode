@@ -29,3 +29,19 @@ the wait in the concurrency group: a run starts when the run before it ends.
 
 The default token cannot add a project item, so #93 was not in the project
 (GH92-AC8).
+
+## Phase 3: the Dart selection (GH92-AC11 to AC16)
+
+The selection reached main in `38b1a079`. `phase3-times.txt` has the raw
+lines.
+
+| Run | Time |
+|---|---|
+| Verify before phase 3, in the lock (#91 parallel runs, every member) | 200 to 217 s |
+| Verify with an empty change, 3 runs (no Dart member) | 108, 109, 108 s |
+
+All 42 Python test modules passed in each run. The net run on `38b1a079`
+passed and ran every member (`ATODE_DART_TEST_ALL=1`).
+
+With no Dart member to test, the Python script tests are the longest step
+of verify.
