@@ -17,7 +17,10 @@
 # run first deletes the smoke links that a killed run left. The script never
 # deletes a row with SQL.
 #
-# It checks that `ssh exe.dev share show` marks only port 8080 public.
+# It checks that `share show` of exe.dev marks only port 8080 public. It
+# asks the exe.dev HTTPS API with a key from Keychain that may run only
+# `share show`, so the check does not need the SSH key in 1Password. With no
+# key, or when exe.dev refuses it, it uses `ssh exe.dev` (#104).
 # Last, it checks that no file in the evidence directory holds the token.
 # The output goes to stdout and to <evidence>/smoke-output.txt.
 #
@@ -387,14 +390,32 @@ fi
 # GH13-AC1, GH13-AC2: exe.dev may mark one port public, and it must be
 # 8080. Every other port, the admin port 8090 too, stays behind the exe.dev
 # login. A port is public when its "Mode:" line, or its own "Port:" line,
-# says PUBLIC. The output goes to <evidence>/share-show-output.txt.
+# says PUBLIC. The API answers in JSON: "port" and "status":"public". The
+# output goes to <evidence>/share-show-output.txt.
 vm=${host%%.*}
+share=$evidence/share-show-output.txt
+
+share_from_api() { # writes the JSON answer to $share; the key stays in $work
+  security find-generic-password -a atode -s atode-exe-dev-share-show -w \
+    >"$work/exe-key" 2>/dev/null || return 1
+  sed 's/^/Authorization: Bearer /' "$work/exe-key" >"$work/exe-auth"
+  code=$(curl --silent --show-error --max-time 20 --output "$share" \
+    --write-out '%{http_code}' --header "@$work/exe-auth" \
+    --data "share show $vm" https://exe.dev/exec || true)
+  [ "$code" = 200 ] && return 0
+  say "INFO the exe.dev API answered $code; the check uses ssh exe.dev"
+  return 1
+}
+
 # shellcheck disable=SC2029 # the VM name is expanded here on purpose.
-if ssh exe.dev share show "$vm" >"$evidence/share-show-output.txt"; then
+if share_from_api || ssh exe.dev share show "$vm" >"$share"; then
   public=$(awk '
     /^[[:space:]]*Port:/ { port = $2; if ($0 ~ /PUBLIC/) print port; next }
     /^[[:space:]]*Mode:/ && /PUBLIC/ && port != "" { print port }
-  ' "$evidence/share-show-output.txt" | sort -u)
+  ' "$share" | sort -u)
+  if grep -q '"status":"public"' "$share"; then
+    public=$(grep -o '"port":[0-9]*' "$share" | cut -d: -f2 | sort -u)
+  fi
   only=yes
   for port in $public; do
     if [ "$port" != 8080 ]; then

@@ -198,7 +198,8 @@ mise run schema:deployed  # build/evidence/schema-deployed-output.txt
   the smoke links that a killed run left. The check never deletes a row with
   SQL ([#64](https://github.com/NakamaDevs/atode/issues/64)). Each run leaves
   one tombstone row in the owner's account.
-  It runs `ssh exe.dev share show atode-hdd`, writes the output to
+  It runs `share show atode-hdd` on exe.dev ([the key](#the-exedev-key-of-the-smoke-check)),
+  writes the output to
   `build/evidence/share-show-output.txt`, and fails when a port other than
   8080 is public, or when 8080 is not public (GH13-AC1, GH13-AC2). It
   checks that `https://atode-hdd.exe.xyz:8090/` with no exe.dev login gets
@@ -268,6 +269,31 @@ Check that the nightly backup ran. Nothing reports a failed backup by itself:
 ```sh
 ssh atode-hdd.exe.xyz 'systemctl status atode-backup.service --no-pager; ls -lt atode/shared/backups | head -3'
 ```
+
+### The exe.dev key of the smoke check
+
+`ssh exe.dev` uses the SSH key in 1Password. So that a locked 1Password does
+not fail the check, smoke reads the ports from the exe.dev
+[HTTPS API](https://exe.dev/docs/https-api) (#104). Its key is in Keychain,
+service `atode-exe-dev-share-show`, account `atode`. The key may run only
+`share show`: it reads the sharing of every VM of the exe.dev account, and it
+cannot change anything. With no key, or when exe.dev refuses it, smoke says
+so and uses `ssh exe.dev`.
+
+The first key was made on 2026-12-16 and ends after 1 year. To make a new
+one, with 1Password open, and to store it without showing it:
+
+```sh
+key=$(ssh exe.dev ssh-key generate-api-key --label=atode-smoke-share-show \
+  "'--cmds=share show'" --exp=1y --json |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')
+printf 'add-generic-password -U -a atode -s atode-exe-dev-share-show -w "%s"\n' \
+  "$key" | security -i
+unset key
+```
+
+Then remove the old key: find it with `ssh exe.dev ssh-key list`, and run
+`ssh exe.dev ssh-key remove`.
 
 ## Accounts and sign-in
 

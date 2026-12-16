@@ -17,8 +17,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKEN = "c" * 64
+EXE_KEY = "exe1." + "K" * 26
 
 FAKE_CURL = r"""#!/bin/sh
+case $* in *exe1.*) echo "curl argument holds the exe.dev key" >>"$FAKE_LOG" ;; esac
 out=/dev/null data= auth=none url= accept=
 while [ $# -gt 0 ]; do
   case $1 in
@@ -33,6 +35,7 @@ while [ $# -gt 0 ]; do
         *) h=$2 ;;
       esac
       case $h in
+        *"Bearer exe1."*) auth=exe ;;
         *"Bearer $FAKE_TOKEN"*) auth=good ;;
         *Bearer*) [ "$auth" = good ] || auth=wrong ;;
         Accept:*) accept=${h#Accept: } ;;
@@ -42,6 +45,10 @@ while [ $# -gt 0 ]; do
   shift
 done
 case $url in
+  https://exe.dev/exec)
+    echo "curl exe.dev auth=$auth data=$data" >>"$FAKE_LOG"
+    printf '%s' "${FAKE_EXE_BODY-}" >"$out"
+    printf '%s' "${FAKE_EXE_CODE:-200}"; exit 0 ;;
   https://atode-hdd.exe.xyz/auth/github/start)
     echo "curl old sign-in" >>"$FAKE_LOG"
     printf '' >"$out"
@@ -202,6 +209,20 @@ esac
 exit 0
 """
 
+# The Keychain command of macOS. Without FAKE_EXE_KEY it finds no item (44).
+FAKE_SECURITY = r"""#!/bin/sh
+echo "security $*" >>"$FAKE_LOG"
+[ -n "${FAKE_EXE_KEY:-}" ] || exit 44
+printf '%s\n' "$FAKE_EXE_KEY"
+"""
+
+# The answer of https://exe.dev/exec to `share show atode-hdd`, 2026-12-16.
+SHARE_JSON = (
+    '{"vm_name":"atode-hdd","status":"public","port":8080,'
+    '"url":"https://atode-hdd.exe.xyz","users":[],"links":[],"teams":[],'
+    '"team_access":false,"team_ssh":false,"team_shelley":false}'
+)
+
 # The format that `ssh exe.dev share show atode-hdd` printed for server-v0.5.0.
 SHARE_ONE_PORT = """
 Sharing for VM 'atode-hdd'
@@ -220,7 +241,7 @@ class SmokeTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
-        for name, body in (("curl", FAKE_CURL), ("ssh", FAKE_SSH)):
+        for name, body in (("curl", FAKE_CURL), ("ssh", FAKE_SSH), ("security", FAKE_SECURITY)):
             (self.bin / name).write_text(body, encoding="utf-8")
             (self.bin / name).chmod(0o755)
         self.evidence = self.tmp / "evidence"
@@ -284,6 +305,53 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         output = (self.evidence / "smoke-output.txt").read_text()
         self.assertIn("FAIL ssh exe.dev share show atode-hdd failed", output)
+
+    def test_GH104_AC1_reads_the_ports_through_the_api(self) -> None:
+        result = self.smoke(FAKE_EXE_KEY=EXE_KEY, FAKE_EXE_BODY=SHARE_JSON)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS share show marks only port 8080 public", result.stdout)
+        log = self.log.read_text()
+        self.assertIn("curl exe.dev auth=exe data=share show atode-hdd", log)
+        self.assertNotIn("ssh exe.dev", log)
+        self.assertEqual(
+            (self.evidence / "share-show-output.txt").read_text().strip(), SHARE_JSON)
+
+    def test_GH104_AC1_fails_when_the_api_names_another_port(self) -> None:
+        result = self.smoke(
+            FAKE_EXE_KEY=EXE_KEY, FAKE_EXE_BODY=SHARE_JSON.replace("8080", "8090"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL share show marks port 8090 public", result.stdout)
+        self.assertIn("FAIL share show does not mark port 8080 public", result.stdout)
+
+    def test_GH104_AC1_fails_when_the_api_says_private(self) -> None:
+        result = self.smoke(
+            FAKE_EXE_KEY=EXE_KEY,
+            FAKE_EXE_BODY=SHARE_JSON.replace('"public"', '"private"'))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAIL share show does not mark port 8080 public", result.stdout)
+
+    def test_GH104_AC2_uses_ssh_without_a_key(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        log = self.log.read_text()
+        self.assertIn("security find-generic-password", log)
+        self.assertNotIn("curl exe.dev", log)
+        self.assertIn("ssh exe.dev share show atode-hdd", log)
+
+    def test_GH104_AC2_uses_ssh_when_the_key_is_refused(self) -> None:
+        result = self.smoke(FAKE_EXE_KEY=EXE_KEY, FAKE_EXE_CODE="403")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("INFO the exe.dev API answered 403", result.stdout)
+        self.assertIn("ssh exe.dev share show atode-hdd", self.log.read_text())
+        self.assertIn("PASS share show marks only port 8080 public", result.stdout)
+
+    def test_GH104_AC3_no_output_or_argument_holds_the_key(self) -> None:
+        result = self.smoke(FAKE_EXE_KEY=EXE_KEY, FAKE_EXE_BODY=SHARE_JSON)
+        self.assertIn("curl exe.dev auth=exe", self.log.read_text())
+        self.assertNotIn("argument holds the exe.dev key", self.log.read_text())
+        self.assertNotIn(EXE_KEY, result.stdout + result.stderr)
+        for path in self.evidence.iterdir():
+            self.assertNotIn(EXE_KEY, path.read_text(), path.name)
 
     def test_GH13_AC3_the_admin_port_asks_for_the_exe_dev_login(self) -> None:
         result = self.smoke()

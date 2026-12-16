@@ -153,6 +153,30 @@ Scenario: GH13-AC2 Report unexpected public ports
 Proof: unit test of `scripts/smoke.sh` with a fake `ssh`.
 
 ```gherkin
+Scenario: GH104-AC1 Read the public ports through the exe.dev API
+  Given Keychain holds an exe.dev API key that may run only share show
+  When I run mise run smoke
+  Then the check reads the ports from the API and does not call ssh exe.dev
+```
+
+```gherkin
+Scenario: GH104-AC2 Use ssh when the API gives no answer
+  Given Keychain holds no exe.dev API key, or exe.dev refuses the key
+  When I run mise run smoke
+  Then the check reads the ports with ssh exe.dev share show
+```
+
+```gherkin
+Scenario: GH104-AC3 Keep the exe.dev API key secret
+  Given Keychain holds an exe.dev API key
+  When I run mise run smoke
+  Then no output, evidence file, or process argument holds the key
+```
+
+Proof: unit tests of `scripts/smoke.sh` with a fake `security`, `curl`, and
+`ssh`, and the deployed smoke check.
+
+```gherkin
 Scenario: GH13-AC3 Challenge an unauthenticated HTTP client
   Given curl has no exe.dev login
   When it requests https://atode-hdd.exe.xyz:8090/ with Accept: */*
