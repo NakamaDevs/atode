@@ -60,3 +60,37 @@ deployed with `437bfaef` above.
 Not checked on production: `archivedPage` itself. The deployed E2E cannot
 sign in to the web app through GitHub, and the production account has few
 archived links.
+
+### The deploy before the GoodLinks import (#77, #97)
+
+`main` at `30e84098` went to production before the import of #41. It is
+later than the tag `server-v0.15.0`, so its release name is
+`0.15.0-30e840985c11`. It carries `omit` on `link.changes` (#77),
+`link.find` (#97), `account.findLinks` (#99), and the mirror mode (#86).
+The one new migration is `20261215183000000-link-search`.
+
+| Check | Result | File |
+|---|---|---|
+| Production before: `0.14.0-437bfaef4c3b`, migration `20261215074340835-link-archived-at-index`, 30 live links, 16 tombstones | recorded | `gh77-preimport-before.txt` |
+| `mise run deploy`: GitHub deployment 8593938866. The install made `before-0.15.0-30e840985c11.dump` first | deployed | `gh77-preimport-deploy-output.txt` |
+| Production after: the new migration, the function `atode_link_search`, and the valid indexes `link_search_idx` and `article_search_idx`; the same link counts. The dump has 120,628 bytes and `pg_restore --list` reads it. It was not restored | passed | `gh77-preimport-after.txt` |
+| `mise run schema:deployed` | passed | `gh77-preimport-schema-deployed-output.txt` |
+| `mise run smoke` | passed | `gh77-preimport-smoke-output.txt` |
+| `mise run e2e:deployed`, with the `link.find` check | 26 passed, 34 skipped | `gh77-preimport-e2e-deployed-output.txt` |
+| `link.changes` with and without `omit: ["goodlinks"]`, pages of 500 links in a synthetic account that the check deleted | 296,590 and 811,548 bytes of JSON; 321 and 401 ms (median of 10) | `gh77-preimport-phone-page.txt` |
+
+`schema:deployed` does not check the two new indexes yet (#98). They were
+checked with SQL. The tombstones went from 16 to 17: the smoke check saves
+one link and deletes it.
+
+The server log had 8 errors: 4 "Not authorized" and 4 `TokenNotTraded`.
+They agree with the negative checks of the smoke check and the E2E. This
+was not proved line by line.
+
+Not checked on production: the mirror mode, and `account.findLinks`
+with a large account.
+
+To go back to `0.14.0-437bfaef4c3b`: stop the server, restore
+`before-0.15.0-30e840985c11.dump`, then run
+`mise run rollback -- 0.14.0-437bfaef4c3b`. The restore removes every link
+that was saved after the deploy.

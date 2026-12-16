@@ -1,0 +1,196 @@
+[e2e:deployed] $ scripts/e2e-deployed.sh
+[extension:build] $ python scripts/extension_build.py build
+Compiled 15,228,952 input bytes (9,724,826 characters source) to 405,151 characters JavaScript in 2.33 seconds
+Compiled 15,899,939 input bytes (10,395,813 characters source) to 174,909 characters JavaScript in 1.66 seconds
+Compiled 15,896,213 input bytes (10,392,087 characters source) to 198,757 characters JavaScript in 1.73 seconds
+apps/chrome_extension/build: version 0.13.0, checks passed.
+[extension:zip] $ python scripts/extension_build.py zip
+build/atode-chrome-extension-0.13.0.zip
+[extension:release] $ python scripts/extension_store.py zip --github-zip
+build/store/atode-chrome-extension-0.13.0-store.zip: version 0.13.0, Store checks passed.
+d42a7576fdb1b060c131d276d01d9aab0e116e8ae4cc79e51255b77a766a5485  atode-chrome-extension-0.13.0-store.zip
+b6a18bcd00ebf66ff5c93f22a198eef3c90009b1538d728f22cf57e9d840de94  atode-chrome-extension-0.13.0.zip
+Finished in 6.86s
+[web:build] $ scripts/web-build.sh
+Compiled 15,884,193 input bytes (10,380,067 characters source) to 421,983 characters JavaScript in 2.27 seconds
+Built the web app in build/web
+[admin:build] $ scripts/admin-build.sh
+Compiled 14,356,824 input bytes (8,852,698 characters source) to 173,568 characters JavaScript in 1.27 seconds
+Built the admin app in build/admin
+[server:db:up] $ scripts/server-db-up.sh
+Postgres is ready on 127.0.0.1:54390 (databases atode and atode_test).
+Atode E2E run
+date:   2026-12-16T08:30:29Z
+commit: 30e840985c117758b2dec630a13ff8c1e83a4b55
+dart:   Dart SDK version: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64"
+chrome: Google Chrome 159.0.8154.107 
+server: https://atode.nakamadevs.com/
+
+00:00 +0: loading scenarios/gh39_goodlinks_import_test.dart
+00:00 +0: scenarios/gh39_goodlinks_import_test.dart: GH39-AC42: the GoodLinks import E2E
+  Skip: It runs against a local server only, never a deployed one.
+00:00 +0 ~1: loading scenarios/m5_sync_test.dart
+00:00 +0 ~1: scenarios/m5_sync_test.dart: (setUpAll)
+00:03 +0 ~1: scenarios/m5_sync_test.dart: M5-AC8: the manifest has the options page and no host permissions
+00:03 +1 ~1: scenarios/m5_sync_test.dart: M5-AC2, M5-AC6, GH77-AC39: the options page checks the token, stores the settings, and sends the saves that waited
+00:05 +2 ~1: scenarios/m5_sync_test.dart: M5-AC9 (1), GH77-AC37: a link saved in the extension is on the server at once
+00:05 +3 ~1: scenarios/m5_sync_test.dart: M5-AC9 (2), GH77-AC35: a link saved by another client shows in the popup
+00:05 +4 ~1: scenarios/m5_sync_test.dart: M5-AC9 (3), GH77-AC38 to AC40: with the server down a save waits, the popup shows the last links, and the save goes later
+00:10 +5 ~1: scenarios/m5_sync_test.dart: M5-AC2: turning sync off removes the settings
+00:10 +6 ~1: scenarios/m5_sync_test.dart: (tearDownAll)
+00:13 +6 ~1: loading scenarios/gh34_cli_test.dart
+00:13 +6 ~1: scenarios/gh34_cli_test.dart: GH34-AC23: the CLI E2E
+  Skip: It runs against a local server only, never a deployed one.
+00:13 +6 ~2: loading scenarios/gh28_alfred_workflow_test.dart
+00:13 +6 ~2: scenarios/gh28_alfred_workflow_test.dart: GH28-AC10: the Alfred workflow E2E
+  Skip: It runs against a local server only, never a deployed one.
+00:13 +6 ~3: loading scenarios/gh38_backoff_test.dart
+00:13 +6 ~3: scenarios/gh38_backoff_test.dart: (setUpAll)
+00:13 +6 ~3: scenarios/gh38_backoff_test.dart: GH38-AC11, GH77-AC39: a saved link waits in the outbox through the proxy 429, and the outbox alarm sends it later
+  Skip: needs the local test proxy
+00:13 +6 ~4: scenarios/gh38_backoff_test.dart: (tearDownAll)
+00:13 +6 ~4: loading scenarios/gh69_archive_delete_test.dart
+00:13 +6 ~4: scenarios/gh69_archive_delete_test.dart: GH-69 archive and delete GH69-AC15: the web app and the CLI delete archived links, and the other client drops them
+  Skip: needs the local stub GitHub
+00:13 +6 ~5: loading scenarios/m6_icon_test.dart
+00:13 +6 ~5: scenarios/m6_icon_test.dart: (setUpAll)
+00:14 +6 ~5: scenarios/m6_icon_test.dart: M6-AC6: each icon loads in Chrome with its size
+00:14 +7 ~5: scenarios/m6_icon_test.dart: (tearDownAll)
+00:14 +7 ~5: loading scenarios/gh77_extension_on_demand_test.dart
+00:14 +7 ~5: scenarios/gh77_extension_on_demand_test.dart: (setUpAll)
+00:14 +7 ~5: scenarios/gh77_extension_on_demand_test.dart: GH77-AC42: the first start after the update removes the old library and keeps the change that the old sync did not send
+  Skip: runs on the local build only
+00:14 +7 ~6: scenarios/gh77_extension_on_demand_test.dart: GH77-AC45: the popup lists, searches, saves, and changes a link with 150000 links on the server, and the extension keeps no library
+  Skip: seeds a local database
+00:14 +7 ~7: scenarios/gh77_extension_on_demand_test.dart: (tearDownAll)
+00:14 +7 ~7: loading scenarios/gh55_email_recovery_test.dart
+00:14 +7 ~7: scenarios/gh55_email_recovery_test.dart: GH55 recovery by email GH55-AC21: set the address, lose the passkeys, and get back in with the link, one time
+  Skip: needs the local stub mailbox
+00:14 +7 ~8: loading scenarios/gh99_web_search_test.dart
+00:14 +7 ~8: scenarios/gh99_web_search_test.dart: GH-99 web search GH99-AC15 and AC16: search and filter in Chrome with 150000 links on the server
+  Skip: seeds a local database
+00:14 +7 ~9: loading scenarios/gh77_desktop_scale_test.dart
+00:14 +7 ~9: scenarios/gh77_desktop_scale_test.dart: GH-77 desktop scale
+  Skip: Runs from mise run desktop:scale only, never against a deployed server.
+00:14 +7 ~10: loading scenarios/m3_extension_test.dart
+00:15 +7 ~10: scenarios/m3_extension_test.dart: (setUpAll)
+00:15 +7 ~10: scenarios/m3_extension_test.dart: M3-AC11: Chrome installs the build and its manifest is minimal
+00:15 +8 ~10: scenarios/m3_extension_test.dart: M3-AC9: the popup shows the empty state
+00:15 +9 ~10: scenarios/m3_extension_test.dart: M3-AC4, M3-AC8, GH77-AC38: a save through the worker with no server waits in the outbox
+00:15 +10 ~10: scenarios/m3_extension_test.dart: M3-AC13: two saves of one page leave one popup entry
+00:15 +11 ~10: scenarios/m3_extension_test.dart: M3-AC6: a chrome:// tab is refused
+00:15 +12 ~10: scenarios/m3_extension_test.dart: M3-AC7: a message wakes a stopped worker with its listeners
+00:16 +13 ~10: scenarios/m3_extension_test.dart: M3-AC10, GH77-AC38: a save that waits shows in the popup with "Open" only
+00:16 +14 ~10: scenarios/m3_extension_test.dart: (tearDownAll)
+00:16 +14 ~10: loading scenarios/gh29_mcp_test.dart
+00:16 +14 ~10: scenarios/gh29_mcp_test.dart: GH29-AC10: the MCP E2E
+  Skip: It runs against a local server only, never a deployed one.
+00:16 +14 ~11: loading scenarios/gh77_web_scale_test.dart
+00:16 +14 ~11: scenarios/gh77_web_scale_test.dart: GH-77 web app GH77-AC58: the web app shows the newest links and the archive with 150000 links on the server
+  Skip: seeds a local database
+00:16 +14 ~12: loading scenarios/m10_web_app_test.dart
+00:16 +14 ~12: scenarios/m10_web_app_test.dart: M10 web app M10-AC18: sign in, see links, add, rotate, revoke, sign out
+  Skip: needs the local stub GitHub
+00:16 +14 ~13: scenarios/m10_web_app_test.dart: M10 web app GH43-AC3 and AC4: a stale callback leaves no signin query
+  Skip: needs the local stub GitHub
+00:16 +14 ~14: loading scenarios/gh54_device_session_test.dart
+00:16 +14 ~14: scenarios/gh54_device_session_test.dart: GH54-AC43: device sessions
+  Skip: It changes row times in its own database: local server only.
+00:16 +14 ~15: loading scenarios/gh13_admin_test.dart
+00:16 +14 ~15: scenarios/gh13_admin_test.dart: GH13 admin app GH13-AC14 to AC16: a non-admin is refused; an admin sees the accounts and revokes a device
+  Skip: needs the local stub GitHub
+00:16 +14 ~16: scenarios/gh13_admin_test.dart: GH13 admin port, deployed GH13-AC4: with no exe.dev login, a browser gets the exe.dev login, not the admin app
+GH13-AC4 landed on https://exe.dev/auth?
+00:19 +15 ~16: loading scenarios/gh53_sign_in_test.dart
+00:19 +15 ~16: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC33: a new person opens an invite, makes a passkey, and signs in with it
+  Skip: needs the local stub GitHub
+00:19 +15 ~17: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: the extension signs in with a passkey, saves, syncs, and signs out
+  Skip: needs the local stub GitHub
+00:19 +15 ~18: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: the extension signs in with GitHub
+  Skip: needs the local stub GitHub
+00:19 +15 ~19: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH34-AC3 and GH34-AC18: atode login signs in through the browser, and logout ends the device
+  Skip: needs the local stub GitHub
+00:19 +15 ~20: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: no URL of the run holds a token
+  Skip: needs the local stub GitHub
+00:19 +15 ~21: loading scenarios/gh84_store_zip_test.dart
+00:19 +15 ~21: scenarios/gh84_store_zip_test.dart: GH84-AC10 (setUpAll)
+00:20 +15 ~21: scenarios/gh84_store_zip_test.dart: GH84-AC10 the loaded files are the Store ZIP, with no key
+00:20 +16 ~21: scenarios/gh84_store_zip_test.dart: GH84-AC10 the load has a random ID, not the unpacked or a Store ID
+00:20 +17 ~21: scenarios/gh84_store_zip_test.dart: GH84-AC10 a click with no server keeps the save in the outbox
+00:20 +18 ~21: scenarios/gh84_store_zip_test.dart: GH84-AC10 a second save of the page shows = and keeps one link
+00:20 +19 ~21: scenarios/gh84_store_zip_test.dart: GH84-AC10 the waiting saves stay after the service worker restarts
+00:20 +20 ~21: scenarios/gh84_store_zip_test.dart: GH84-AC10 (tearDownAll)
+00:20 +20 ~21: scenarios/gh84_store_zip_test.dart: GH84-AC11 a save with no sign-in waits in the outbox
+  Skip: needs the local stub GitHub
+00:20 +20 ~22: scenarios/gh84_store_zip_test.dart: GH84-AC11 a refused sign-in shows an error and keeps the waiting save
+  Skip: needs the local stub GitHub
+00:20 +20 ~23: scenarios/gh84_store_zip_test.dart: GH84-AC11 a closed sign-in window shows an error and keeps the waiting save
+  Skip: needs the local stub GitHub
+00:20 +20 ~24: scenarios/gh84_store_zip_test.dart: GH84-AC11 a sign-in sends the waiting save, and a new save reaches the server
+  Skip: needs the local stub GitHub
+00:20 +20 ~25: scenarios/gh84_store_zip_test.dart: GH84-AC11 a sign-out removes the tokens and keeps the waiting saves
+  Skip: needs the local stub GitHub
+00:20 +20 ~26: scenarios/gh84_store_zip_test.dart: GH84-AC12 both builds run side by side in one profile
+  Skip: needs the local stub GitHub
+00:20 +20 ~27: scenarios/gh84_store_zip_test.dart: GH84-AC12 the GitHub build sends its waiting saves after a sign-in
+  Skip: needs the local stub GitHub
+00:20 +20 ~28: scenarios/gh84_store_zip_test.dart: GH84-AC12 the Store build lists every save of the GitHub build and changes nothing in it
+  Skip: needs the local stub GitHub
+00:20 +20 ~29: loading scenarios/gh30_desktop_test.dart
+00:21 +20 ~29: scenarios/gh30_desktop_test.dart: GH30-AC15
+  Skip: Runs from mise run desktop:e2e only, never against a deployed server.
+00:21 +20 ~30: loading scenarios/m8_sign_in_test.dart
+00:21 +20 ~30: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: a user who is not invited gets "not invited"
+  Skip: needs the local stub GitHub
+00:21 +20 ~31: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: the owner signs in and gets the session cookie
+  Skip: needs the local stub GitHub
+00:21 +20 ~32: loading scenarios/gh40_link_quota_test.dart
+00:21 +20 ~32: scenarios/gh40_link_quota_test.dart: (setUpAll)
+00:21 +20 ~32: scenarios/gh40_link_quota_test.dart: GH40-AC19: the fourth link waits in the extension with the message of the full account, and reaches the server after a delete makes room
+  Skip: needs a local server with a limit of 3
+00:21 +20 ~33: scenarios/gh40_link_quota_test.dart: (tearDownAll)
+00:21 +20 ~33: loading scenarios/m11_sync_changes_test.dart
+00:21 +20 ~33: scenarios/m11_sync_changes_test.dart: (setUpAll)
+00:24 +20 ~33: scenarios/m11_sync_changes_test.dart: M11-AC20 (1): read and archive in the popup reach the server
+00:26 +21 ~33: scenarios/m11_sync_changes_test.dart: M11-AC20 (2), GH77-AC34: a change from another client shows in the popup, and a change in the popup keeps the other fields
+00:27 +22 ~33: scenarios/m11_sync_changes_test.dart: M11-AC20 (3), GH-77 decision 31: the worker has no delete
+00:28 +23 ~33: scenarios/m11_sync_changes_test.dart: M11-AC20 (4): a delete from another client leaves the popup
+00:29 +24 ~33: scenarios/m11_sync_changes_test.dart: M11-AC20 (5): after sign-out and sign-in the deleted link stays deleted, and the extension keeps no link
+00:31 +25 ~33: scenarios/m11_sync_changes_test.dart: (tearDownAll)
+00:33 +25 ~33: loading scenarios/gh72_restore_test.dart
+00:33 +25 ~33: scenarios/gh72_restore_test.dart: GH72-AC13
+  Skip: It drops the database, so it runs against a local server only.
+00:33 +25 ~34: loading scenarios/gh69_web_delete_deployed_test.dart
+00:33 +25 ~34: scenarios/gh69_web_delete_deployed_test.dart: (setUpAll)
+00:38 +25 ~34: scenarios/gh69_web_delete_deployed_test.dart: GH69-AC16: the web app deletes archived links on https://atode.nakamadevs.com/, and the CLI drops them
+client B before: 122 links of the run
+web: 3 deleteArchivedLinks calls
+client B after: 1 link of the run
+server: 121 tombstones of the run
+00:46 +26 ~34: scenarios/gh69_web_delete_deployed_test.dart: (tearDownAll)
+00:46 +26 ~34: All tests passed!
+PASS text, each seeded link: 4 links in 331 ms
+PASS text, a word of a note: 1 links in 221 ms
+PASS text, a word of a highlight: 1 links in 210 ms
+PASS text, a word of an article: 1 links in 796 ms
+PASS text, a word of a deleted link: 0 links in 249 ms
+PASS text, two words: 1 links in 224 ms
+PASS unread, not archived: 2 links in 253 ms
+PASS read, not archived: 1 links in 225 ms
+PASS archived: 1 links in 245 ms
+PASS tag: 1 links in 304 ms
+PASS with highlights: 1 links in 303 ms
+PASS without highlights: 3 links in 271 ms
+PASS with article text: 1 links in 255 ms
+PASS without article text: 3 links in 260 ms
+PASS source manual: 1 links in 247 ms
+PASS source chromeExtension: 1 links in 237 ms
+PASS source goodLinks: 2 links in 298 ms
+PASS saved in 2020: 1 links in 276 ms
+PASS attribute: 2 links in 261 ms
+PASS attribute and a highlight word: 1 links in 244 ms
+PASS pages of one link: 4 links in 4 pages
+PASS link.find check
+PASS no evidence file holds the token
+PASS no evidence file holds the web session
+INFO the test account, its client, its token, its web session, and its links are deleted

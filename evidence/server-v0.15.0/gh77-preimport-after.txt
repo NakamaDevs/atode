@@ -1,0 +1,22 @@
+# After the deploy
+2026-12-16T08:30:03Z
+0.15.0-30e840985c11
+atode|20261215183000000-link-search
+serverpod|20261016112037532
+links live, deleted:
+30|16
+new indexes (name, valid):
+article_search_idx|t
+link_search_idx|t
+function:
+atode_link_search|i
+dump bytes, tables:
+120628
+31
+errors in the server log:
+0
+server-1  |  - Missing Index "article_search_idx".
+server-1  |  - Missing Index "link_custom_attributes_idx".
+server-1  |  - Missing Index "link_search_idx".
+postgres Up 8 days (healthy)
+server Up 38 seconds

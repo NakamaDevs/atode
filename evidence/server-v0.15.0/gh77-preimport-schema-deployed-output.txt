@@ -1,0 +1,10 @@
+[schema:deployed] $ scripts/schema-deployed.sh
+Atode schema check of atode-hdd.exe.xyz, 2026-12-16T08:30:04Z
+PASS the database is at the migration 20261215183000000-link-search
+PASS the table backup_report exists
+PASS the table oauth_client exists
+PASS the column client.oauthClientId exists
+PASS the column link.customAttributes is jsonb
+PASS the index link_custom_attributes_idx is a GIN index with jsonb_path_ops
+PASS the index link_account_saved_at_idx is on accountId and savedAt
+Schema check passed.

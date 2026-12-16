@@ -1,0 +1,6 @@
+link.changes on https://atode.nakamadevs.com, 2026-12-16T08:32:07Z
+synthetic account, 1000 links, pages of 500, 10 calls each, alternated, after 1 unmeasured call each
+omit nothing: median 401 ms, min 354, max 460; wire 43846 bytes, JSON 811548 bytes; 500 states, 500 with goodlinks data, 16 with an atode note
+omit goodlinks: median 321 ms, min 304, max 663; wire 29280 bytes, JSON 296590 bytes; 500 states, 0 with goodlinks data, 16 with an atode note
+keys of a state: ['__className__', 'archivedChangedAt', 'attributesChangedAt', 'favoriteChangedAt', 'link', 'readChangedAt', 'tagsChangedAt']
+rows of the test account left: 0
