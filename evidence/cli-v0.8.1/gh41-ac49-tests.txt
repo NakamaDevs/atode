@@ -1,0 +1,4 @@
+00:00 +0: loading test/import/goodlinks/goodlinks_import_test.dart
+00:00 +0: GH-41 step 3: article text GH41-AC49: a link whose article read always fails keeps its link and its data, has no article, and the import goes on
+00:00 +1: GH-41 step 3: article text GH41-AC49: three links in a row with no article answer stop the import, as GoodLinks is down
+00:00 +2: All tests passed!
