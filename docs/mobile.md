@@ -16,9 +16,9 @@ server through a token that you paste (#20).
 
 The APK is **signed with a debug key**, not an upload key. The upload key
 signs only the Play App Bundle of `mise run mobile:bundle`, which needs
-`ATODE_ANDROID_KEYSTORE` and `ATODE_ANDROID_KEYSTORE_PASSWORD` (#67). Play
-upload waits for the owner: see
-[specs/gh-67-play-internal-testing.md](specs/gh-67-play-internal-testing.md). Each release can have a different debug key. To install
+`ATODE_ANDROID_KEYSTORE` and `ATODE_ANDROID_KEYSTORE_PASSWORD` (#67). Fastlane
+uploads it to the Play internal track: see
+[Upload to Play internal testing](#upload-to-play-internal-testing). Each release can have a different debug key. To install
 a later release, uninstall the earlier one first. That removes the links
 saved on the phone, because 0.1.0 does not sync.
 
@@ -146,3 +146,25 @@ On iOS the share goes through the inbox file that the extension writes: the
 share sheet is proven in `mobile:e2e:ios`. It writes
 `build/evidence/mobile-sync-<platform>-output.txt` and the screenshots in
 `build/evidence/mobile-sync/`.
+
+## Upload to Play internal testing
+
+The owner runs this on a Mac. It needs the Play app record of
+`com.nakamadevs.atode`, a service account with release access to it, and the
+upload keystore. The full design is in
+[specs/gh-67-play-internal-testing.md](specs/gh-67-play-internal-testing.md).
+
+1. Install the pinned Fastlane once:
+   `cd apps/mobile/android && bundle config set --local path vendor/bundle && bundle install`.
+2. Set `ATODE_PLAY_JSON_KEY_FILE`, `ATODE_ANDROID_KEYSTORE`, and
+   `ATODE_ANDROID_KEYSTORE_PASSWORD`. Keep the files in a private
+   temporary folder, outside the repository.
+3. Run `mise run mobile:play:validate`. Play checks the bundle and changes
+   nothing.
+4. Run `mise run mobile:play:internal`. The release is a draft by default,
+   because Play takes only drafts before the first publication. Roll it
+   out in Play Console, or set `ATODE_PLAY_RELEASE_STATUS=completed` once
+   the app has a published release.
+5. Set `ATODE_ANDROID_BUILD_NUMBER` to a higher number for each later
+   upload. Play refuses a version code that it already has.
+6. Unset the variables and delete the temporary folder.

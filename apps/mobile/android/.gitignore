@@ -12,3 +12,10 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Fastlane (#67): gems install here, and lane output stays local.
+/vendor/bundle/
+/.bundle/
+/fastlane/report.xml
+/fastlane/README.md
+/fastlane/test_output/

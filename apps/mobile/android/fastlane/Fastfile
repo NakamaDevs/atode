@@ -1,0 +1,50 @@
+# Play internal testing for the Atode Android app (#67,
+# docs/specs/gh-67-play-internal-testing.md). Run it from apps/mobile/android
+# with `bundle exec fastlane android <lane>`, or through the mise tasks
+# mobile:play:validate and mobile:play:internal.
+#
+# Credentials come only from the environment, and the owner manages them:
+#   ATODE_PLAY_JSON_KEY_FILE         the service account JSON file
+#   ATODE_ANDROID_KEYSTORE           the upload keystore file
+#   ATODE_ANDROID_KEYSTORE_PASSWORD  its password
+# Optional: ATODE_ANDROID_BUILD_NUMBER (the version code) and
+# ATODE_PLAY_RELEASE_STATUS (draft, the default, or completed).
+require_relative "lib/atode_play"
+
+opt_out_usage
+ENV["FASTLANE_SKIP_UPDATE_CHECK"] = "1"
+
+REPO_ROOT = File.expand_path("../../../..", __dir__)
+
+def play_config
+  AtodePlay.config(ENV, REPO_ROOT)
+rescue AtodePlay::ConfigError => e
+  UI.user_error!("The Play lanes need these settings:\n#{e.message}")
+end
+
+def build_bundle
+  sh(File.join(REPO_ROOT, "scripts/mobile-bundle.sh"), log: true)
+end
+
+default_platform(:android)
+
+platform :android do
+  desc "Build the App Bundle, signed with the upload key"
+  lane :bundle do
+    build_bundle
+  end
+
+  desc "Build, then ask Play to check the upload to the internal track. Play changes nothing"
+  lane :validate do
+    config = play_config
+    build_bundle
+    upload_to_play_store(**AtodePlay.upload_options(config, validate_only: true))
+  end
+
+  desc "Build, then upload the App Bundle to the internal track"
+  lane :internal do
+    config = play_config
+    build_bundle
+    upload_to_play_store(**AtodePlay.upload_options(config))
+  end
+end

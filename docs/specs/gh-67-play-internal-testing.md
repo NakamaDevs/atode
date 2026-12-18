@@ -11,6 +11,7 @@ Android half). The iOS half is [gh-21-testflight.md](gh-21-testflight.md).
 | Application ID | `com.nakamadevs.atode`, final (owner, 2026-12-14) | `apps/mobile/android/app/build.gradle.kts` |
 | Launcher name | `Atode` | `AndroidManifest.xml`, `android:label` |
 | App Store name, for reference | `Atode – Read Later` | [gh-21-testflight.md](gh-21-testflight.md) |
+| Play upload tool | Fastlane `supply` (owner's choice, 2026-12-18) | This spec |
 | Upload key | PKCS12, alias `upload`, RSA 4096, `CN=Atode, O=NakamaDevs`, SHA-256 `46:36:AB:C9:01:A8:76:AE:91:5D:93:28:A8:C2:1F:8A:88:79:72:5C:7A:B2:53:F5:64:A7:7B:2E:01:83:B8:4A` | [gh-22-mobile-sign-in.md](gh-22-mobile-sign-in.md#configuration). The keystore is only in the 1Password vault `prj_nakamadevs_homelab` |
 | Release signing today | The debug key of the build machine | `build.gradle.kts`, `scripts/mobile-build.sh` |
 | Release asset today | An APK on the GitHub release. No App Bundle | `releases.toml`, `release.yml` |
@@ -43,9 +44,29 @@ The repository does not record these. The owner decides them:
    the TestFlight job does. Play refuses a version code that it already
    has. With no value, the version code comes from the version, as in
    `mobile-build.sh`.
-5. **No upload yet.** The Play upload needs the app record, a service
-   account, and repository secrets. These are the owner's. A later change
-   adds a `play` job to `release.yml` after they exist.
+5. **Fastlane uploads (owner's choice, 2026-12-18).** The project lives in
+   `apps/mobile/android`: a `Gemfile` that pins `fastlane` 2.243.0, a
+   `Gemfile.lock`, and `fastlane/Appfile` and `fastlane/Fastfile`. The
+   gems install into `apps/mobile/android/vendor/bundle`, which Git
+   ignores. Dependencies with a release less than 7 days old are pinned
+   to an older release in the `Gemfile`.
+6. **Three lanes.** `android bundle` runs `scripts/mobile-bundle.sh`, so
+   the upload key check stays in one place. `android validate` builds and
+   asks Play to check the upload, with no change in Play. `android internal`
+   builds and uploads to the `internal` track. Both Play lanes skip the
+   APK, metadata, changelogs, images, and screenshots: the store listing is
+   the owner's.
+7. **Credentials are placeholders.** `ATODE_PLAY_JSON_KEY_FILE` names the
+   service account JSON file. The lanes check only that the file exists,
+   and do not read it. The keystore variables of decision 1 sign the
+   bundle. The lanes check every variable before the build, and print
+   only the names of missing variables, never a value.
+8. **The release state.** `ATODE_PLAY_RELEASE_STATUS` is `draft` (the
+   default) or `completed`. Play accepts only a draft release while the
+   app has never been published. A draft does not reach the testers. The
+   owner rolls it out in Play Console, or a later upload uses `completed`.
+9. **No Fastlane telemetry.** The `Fastfile` turns off the usage report
+   and the update check.
 
 ## Criteria
 
@@ -74,25 +95,47 @@ Scenario: GH67-AC2 Build a signed App Bundle for Play
 Proof: script tests with a fake `mise` and a fake `keytool`.
 
 ```gherkin
-Scenario: GH67-AC3 Upload each mobile release to the Play internal testing track
-  Given the Play app record, a service account, and the repository secrets exist
+Scenario: GH67-AC3 Check the Play credentials before the build
+  Given a Fastlane Play lane runs
+  When ATODE_PLAY_JSON_KEY_FILE, ATODE_ANDROID_KEYSTORE, or ATODE_ANDROID_KEYSTORE_PASSWORD is not set, or a file is missing
+  Then the lane stops before the build and before any call to Play
+  And it names each missing variable and prints no value
+  And a release status other than draft or completed stops it in the same way
+```
+
+Proof: Ruby tests of `fastlane/lib/atode_play.rb`, and a run of
+`android internal` with no credentials.
+
+```gherkin
+Scenario: GH67-AC4 Upload the App Bundle to the internal track with Fastlane
+  Given the Play app record, the service account, and the upload keystore exist
+  When the owner runs mise run mobile:play:internal
+  Then Fastlane uploads build/mobile/atode-mobile-<version>.aab for com.nakamadevs.atode to the internal track
+  And it uploads no APK, metadata, changelog, image, or screenshot
+  And mise run mobile:play:validate makes the same request with validate_only
+```
+
+Proof: Ruby tests of the upload options. The upload waits for the owner
+items below.
+
+```gherkin
+Scenario: GH67-AC5 Upload each mobile release to the Play internal testing track
+  Given the owner items below exist as repository secrets
   When the release workflow runs for the mobile component
-  Then a play job uploads the App Bundle to the internal track
-  And the publish job waits for it
+  Then a play job runs the internal lane, and the publish job waits for it
   And no secret is in the repository, the log, or the release notes
 ```
 
-Proof: one release run and a Play Console screenshot. Not started: it
-waits for the owner items below.
+Proof: one release run and a Play Console screenshot. Not started.
 
 ## What needs the owner
 
 | Item | Needed by | Why an agent cannot do it |
 |---|---|---|
-| Choose the Play developer account, and make the app record `com.nakamadevs.atode`: name, default language, free or paid, and the declarations | AC3 | Account choice, agreements, and permanent store settings are the owner's |
-| Internal testing track and its testers | AC3 | Account settings |
-| A service account with release access to the app, and its key as a repository secret | AC3 | Credentials and GitHub settings are the owner's |
-| The upload keystore and its password as repository secrets | AC2 in CI, AC3 | 1Password and GitHub settings are the owner's |
+| Choose the Play developer account, and make the app record `com.nakamadevs.atode`: name, default language, free or paid, and the declarations | AC4 | Account choice, agreements, and permanent store settings are the owner's |
+| Internal testing track and its testers | AC4 | Account settings |
+| A service account with release access to the app. Its JSON key file on the owner's Mac for AC4, and as a repository secret for AC5 | AC4, AC5 | Credentials and GitHub settings are the owner's |
+| The upload keystore and its password as repository secrets | AC5 | 1Password and GitHub settings are the owner's |
 | The Play app signing certificate SHA-256, after the first upload | GH22-AC1, AC4 | Play shows it only after an upload. The server list needs it for passkeys and App Links |
 
 ## Risks

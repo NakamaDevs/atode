@@ -36,7 +36,10 @@ lines under the new version. See `docs/releasing.md`.
   `ATODE_ANDROID_KEYSTORE` and `ATODE_ANDROID_KEYSTORE_PASSWORD` are set
   (#67). With no keystore it keeps the debug key, so the APK of the GitHub
   release does not change. `mise run mobile:bundle` builds a Play App
-  Bundle and checks that the upload key signed it. No upload to Play yet.
+  Bundle and checks that the upload key signed it. The Fastlane lanes
+  `mise run mobile:play:validate` and `mise run mobile:play:internal` check
+  and upload that bundle to the Play internal track. They need the owner's
+  Play service account file. No upload has run yet.
 - The list cache compares the size and the time of a link file before
   and after it reads the file (#77). Before, a second program that wrote
   the file again with the same size during the read was not seen.

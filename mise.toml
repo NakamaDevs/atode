@@ -176,6 +176,16 @@ run = "scripts/mobile-check.sh pigeon"
 description = "Build the Play App Bundle into build/mobile/ (atode-mobile-<version>.aab, SHA256SUMS.aab), signed with the upload key from ATODE_ANDROID_KEYSTORE and ATODE_ANDROID_KEYSTORE_PASSWORD; checks the key fingerprint (#67)"
 run = "scripts/mobile-bundle.sh"
 
+[tasks."mobile:play:validate"]
+description = "Build the App Bundle and ask Play to check an upload to the internal track, with no change in Play; needs ATODE_PLAY_JSON_KEY_FILE, ATODE_ANDROID_KEYSTORE and ATODE_ANDROID_KEYSTORE_PASSWORD (#67)"
+dir = "apps/mobile/android"
+run = "bundle exec fastlane android validate"
+
+[tasks."mobile:play:internal"]
+description = "Build the App Bundle and upload it to the Play internal track with Fastlane; needs ATODE_PLAY_JSON_KEY_FILE, ATODE_ANDROID_KEYSTORE and ATODE_ANDROID_KEYSTORE_PASSWORD (#67)"
+dir = "apps/mobile/android"
+run = "bundle exec fastlane android internal"
+
 [tasks."mobile:package"]
 description = "Build the release APK of the mobile app into build/mobile/ (atode-mobile-<version>.apk, SHA256SUMS), signed with the debug key; the release workflow runs it (#18)"
 run = "scripts/mobile-build.sh"
