@@ -1,0 +1,105 @@
+# GH-67 spec: the Play internal testing track
+
+Issue: [#67](https://github.com/NakamaDevs/atode/issues/67).
+Parent spec: [v2-mobile-app.md](v2-mobile-app.md), criterion V2-AC18 (the
+Android half). The iOS half is [gh-21-testflight.md](gh-21-testflight.md).
+
+## Facts (checked 2026-12-18)
+
+| Item | Value | Source |
+|---|---|---|
+| Application ID | `com.nakamadevs.atode`, final (owner, 2026-12-14) | `apps/mobile/android/app/build.gradle.kts` |
+| Launcher name | `Atode` | `AndroidManifest.xml`, `android:label` |
+| App Store name, for reference | `Atode – Read Later` | [gh-21-testflight.md](gh-21-testflight.md) |
+| Upload key | PKCS12, alias `upload`, RSA 4096, `CN=Atode, O=NakamaDevs`, SHA-256 `46:36:AB:C9:01:A8:76:AE:91:5D:93:28:A8:C2:1F:8A:88:79:72:5C:7A:B2:53:F5:64:A7:7B:2E:01:83:B8:4A` | [gh-22-mobile-sign-in.md](gh-22-mobile-sign-in.md#configuration). The keystore is only in the 1Password vault `prj_nakamadevs_homelab` |
+| Release signing today | The debug key of the build machine | `build.gradle.kts`, `scripts/mobile-build.sh` |
+| Release asset today | An APK on the GitHub release. No App Bundle | `releases.toml`, `release.yml` |
+| Play upload today | None. `release.yml` has no Play job | `release.yml` |
+| Play internal testing release | None. No evidence folder, release note, or issue comment records one | `evidence/`, #21, #67 |
+
+The repository does not record these. The owner decides them:
+
+- The Play developer account that owns Atode. A personal account and an
+  organization account have different verification and testing rules.
+- The default language of the store listing.
+- Free or paid. Play does not let a free app become paid later.
+
+## Decisions
+
+1. **The upload key comes from the environment.** The release build type
+   uses the upload key when `ATODE_ANDROID_KEYSTORE` names a keystore file.
+   `ATODE_ANDROID_KEYSTORE_PASSWORD` gives its password. The key alias is
+   `upload`, and the key password is the store password (PKCS12). With no
+   keystore, the build keeps the debug key, so the APK of the GitHub
+   release does not change.
+2. **A keystore with no password stops the build.** A half-set signing
+   setup must not give a debug-signed build without a message.
+3. **`mise run mobile:bundle`** builds `build/mobile/atode-mobile-<version>.aab`.
+   It refuses to run with no keystore, because Play refuses a debug-signed
+   bundle. It checks that the certificate of the bundle has the recorded
+   upload key fingerprint, and it stops if not.
+4. **The version code.** `ATODE_ANDROID_BUILD_NUMBER` sets it, so the
+   release job can give `GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT`, as
+   the TestFlight job does. Play refuses a version code that it already
+   has. With no value, the version code comes from the version, as in
+   `mobile-build.sh`.
+5. **No upload yet.** The Play upload needs the app record, a service
+   account, and repository secrets. These are the owner's. A later change
+   adds a `play` job to `release.yml` after they exist.
+
+## Criteria
+
+```gherkin
+Scenario: GH67-AC1 Sign the release build with the upload key from the environment
+  Given ATODE_ANDROID_KEYSTORE names a keystore and ATODE_ANDROID_KEYSTORE_PASSWORD gives its password
+  When Gradle builds the release build type
+  Then it signs with the key alias upload of that keystore
+  And with no ATODE_ANDROID_KEYSTORE it signs with the debug key, as before
+  And with a keystore but no password it stops and names the missing variable
+```
+
+Proof: a release APK build with no keystore, and a build with a keystore
+but no password. A build with the real upload key waits for the owner.
+
+```gherkin
+Scenario: GH67-AC2 Build a signed App Bundle for Play
+  Given ATODE_ANDROID_KEYSTORE and ATODE_ANDROID_KEYSTORE_PASSWORD are set
+  When the agent runs mise run mobile:bundle
+  Then build/mobile/atode-mobile-<version>.aab exists
+  And its version code is ATODE_ANDROID_BUILD_NUMBER, or the one from the version
+  And the command stops when the certificate SHA-256 is not the upload key fingerprint
+  And the command stops before the build when ATODE_ANDROID_KEYSTORE is not set
+```
+
+Proof: script tests with a fake `mise` and a fake `keytool`.
+
+```gherkin
+Scenario: GH67-AC3 Upload each mobile release to the Play internal testing track
+  Given the Play app record, a service account, and the repository secrets exist
+  When the release workflow runs for the mobile component
+  Then a play job uploads the App Bundle to the internal track
+  And the publish job waits for it
+  And no secret is in the repository, the log, or the release notes
+```
+
+Proof: one release run and a Play Console screenshot. Not started: it
+waits for the owner items below.
+
+## What needs the owner
+
+| Item | Needed by | Why an agent cannot do it |
+|---|---|---|
+| Choose the Play developer account, and make the app record `com.nakamadevs.atode`: name, default language, free or paid, and the declarations | AC3 | Account choice, agreements, and permanent store settings are the owner's |
+| Internal testing track and its testers | AC3 | Account settings |
+| A service account with release access to the app, and its key as a repository secret | AC3 | Credentials and GitHub settings are the owner's |
+| The upload keystore and its password as repository secrets | AC2 in CI, AC3 | 1Password and GitHub settings are the owner's |
+| The Play app signing certificate SHA-256, after the first upload | GH22-AC1, AC4 | Play shows it only after an upload. The server list needs it for passkeys and App Links |
+
+## Risks
+
+- **Play app signing changes the key on the phone.** Play signs the
+  installed app with its own key. The server lists `ATODE_ANDROID_APPS`
+  and `ATODE_PASSKEY_ORIGINS` must get that fingerprint before testers
+  use passkeys or App Links from a Play build.
+- **A new personal developer account** must run a closed test before it
+  can publish to production. Internal testing does not have that limit.

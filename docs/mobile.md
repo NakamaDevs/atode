@@ -14,8 +14,11 @@ server through a token that you paste (#20).
 3. Open the APK on the phone, and let the phone install apps from that
    source. Or install it from a computer: `adb install atode-mobile-<version>.apk`.
 
-The APK is **signed with a debug key**, not an upload key: the owner has
-not given one yet. Each release can have a different debug key. To install
+The APK is **signed with a debug key**, not an upload key. The upload key
+signs only the Play App Bundle of `mise run mobile:bundle`, which needs
+`ATODE_ANDROID_KEYSTORE` and `ATODE_ANDROID_KEYSTORE_PASSWORD` (#67). Play
+upload waits for the owner: see
+[specs/gh-67-play-internal-testing.md](specs/gh-67-play-internal-testing.md). Each release can have a different debug key. To install
 a later release, uninstall the earlier one first. That removes the links
 saved on the phone, because 0.1.0 does not sync.
 

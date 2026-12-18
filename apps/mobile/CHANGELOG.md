@@ -32,6 +32,11 @@ lines under the new version. See `docs/releasing.md`.
 - The link list and the archive answer at once after a far scroll in a
   large library (#108). Each row now has the same height, with room for a
   title of two lines, so the app builds only the rows that it shows.
+- The Android release build signs with the upload key when
+  `ATODE_ANDROID_KEYSTORE` and `ATODE_ANDROID_KEYSTORE_PASSWORD` are set
+  (#67). With no keystore it keeps the debug key, so the APK of the GitHub
+  release does not change. `mise run mobile:bundle` builds a Play App
+  Bundle and checks that the upload key signed it. No upload to Play yet.
 - The list cache compares the size and the time of a link file before
   and after it reads the file (#77). Before, a second program that wrote
   the file again with the same size during the read was not seen.

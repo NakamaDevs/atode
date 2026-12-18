@@ -30,12 +30,28 @@ android {
         versionName = flutter.versionName
     }
 
+    // GH67-AC1: the upload key comes from the environment, never from the
+    // repository. With no keystore, the release keeps the debug key, so the
+    // APK of the GitHub release does not change. A keystore with no
+    // password stops the build.
+    val uploadKeystore = System.getenv("ATODE_ANDROID_KEYSTORE")?.takeIf { it.isNotEmpty() }
+    signingConfigs {
+        if (uploadKeystore != null) {
+            val password = System.getenv("ATODE_ANDROID_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
+                ?: throw GradleException("Set ATODE_ANDROID_KEYSTORE_PASSWORD for ATODE_ANDROID_KEYSTORE.")
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storeType = "PKCS12"
+                storePassword = password
+                keyAlias = "upload"
+                keyPassword = password
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // The owner has no upload key for us yet (V2 spec, Q5), so the
-            // release APK is signed with the debug key of the build machine,
-            // and the release notes say so. #21 adds the upload key.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
     }
 }
