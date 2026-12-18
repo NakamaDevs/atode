@@ -32,6 +32,7 @@ final class ImportCounts {
     this.articlesUnchanged = 0,
     this.articlesNone = 0,
     this.articlesTooLarge = 0,
+    this.articlesUnavailable = 0,
     this.articlesNotFound = 0,
     this.articleBytes = 0,
   });
@@ -70,6 +71,7 @@ final class ImportCounts {
       articlesUnchanged: optional('articlesUnchanged'),
       articlesNone: optional('articlesNone'),
       articlesTooLarge: optional('articlesTooLarge'),
+      articlesUnavailable: optional('articlesUnavailable'),
       articlesNotFound: optional('articlesNotFound'),
       articleBytes: optional('articleBytes'),
     );
@@ -134,6 +136,10 @@ final class ImportCounts {
   /// Articles over 1 MiB of UTF-8. The import skips them.
   final int articlesTooLarge;
 
+  /// Links that GoodLinks gave no article answer for, on every try
+  /// (GH41-AC49). The import stores the link with no article.
+  final int articlesUnavailable;
+
   /// Articles of links that the account does not hold live.
   final int articlesNotFound;
 
@@ -162,6 +168,7 @@ final class ImportCounts {
     int articlesUnchanged = 0,
     int articlesNone = 0,
     int articlesTooLarge = 0,
+    int articlesUnavailable = 0,
     int articlesNotFound = 0,
     int articleBytes = 0,
   }) => ImportCounts(
@@ -186,6 +193,7 @@ final class ImportCounts {
     articlesUnchanged: this.articlesUnchanged + articlesUnchanged,
     articlesNone: this.articlesNone + articlesNone,
     articlesTooLarge: this.articlesTooLarge + articlesTooLarge,
+    articlesUnavailable: this.articlesUnavailable + articlesUnavailable,
     articlesNotFound: this.articlesNotFound + articlesNotFound,
     articleBytes: this.articleBytes + articleBytes,
   );
@@ -212,6 +220,7 @@ final class ImportCounts {
     'articlesUnchanged': articlesUnchanged,
     'articlesNone': articlesNone,
     'articlesTooLarge': articlesTooLarge,
+    'articlesUnavailable': articlesUnavailable,
     'articlesNotFound': articlesNotFound,
     'articleBytes': articleBytes,
   };

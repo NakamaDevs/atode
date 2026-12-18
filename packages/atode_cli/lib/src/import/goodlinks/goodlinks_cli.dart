@@ -283,6 +283,7 @@ final class GoodLinksCli {
     this.tries = 10,
     this.pause = const Duration(seconds: 15),
     this.timeout = const Duration(seconds: 120),
+    this.contentTries = 3,
     Future<void> Function(Duration wait)? delay,
     bool Function()? stopped,
   }) : _delay = delay ?? Future<void>.delayed,
@@ -294,6 +295,10 @@ final class GoodLinksCli {
 
   /// How many times one request is sent before the import stops.
   final int tries;
+
+  /// How many times one `link content` request is sent before the link
+  /// counts as unavailable (GH41-AC49). At most [tries].
+  final int contentTries;
 
   /// The wait between two tries of one request.
   final Duration pause;
@@ -326,11 +331,13 @@ final class GoodLinksCli {
   /// Reads the cached article text of the link [id] as Markdown, or null
   /// when GoodLinks has none (GH-41 Decision 14). `--auto-download false`
   /// makes GoodLinks read only its cache: it never downloads. Other
-  /// failures are tried again like [search].
+  /// failures are tried again, at most [contentTries] times. Then it
+  /// throws [GoodLinksException].
   Future<String?> content(String id) => _request(
     ['link', 'content', id, '--format', 'markdown', '--auto-download', 'false'],
     (output) => output,
     missingIsNull: true,
+    tries: contentTries < tries ? contentTries : tries,
   );
 
   /// The error line of GoodLinks 4.1 for a link with no cached text, and
@@ -341,7 +348,9 @@ final class GoodLinksCli {
     List<String> arguments,
     T Function(String output) parse, {
     bool missingIsNull = false,
+    int? tries,
   }) async {
+    final limit = tries ?? this.tries;
     var reason = '';
     for (var attempt = 1; ; attempt++) {
       if (_stopped()) throw const ImportInterrupted();
@@ -367,7 +376,7 @@ final class GoodLinksCli {
       // Ctrl-C at a terminal also ends the goodlinks process. That is a
       // stop, not a failure of GoodLinks.
       if (_stopped()) throw const ImportInterrupted();
-      if (attempt >= tries) {
+      if (attempt >= limit) {
         throw GoodLinksException(
           reason,
           tries: attempt,

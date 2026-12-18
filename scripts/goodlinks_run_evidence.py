@@ -107,6 +107,7 @@ def main(argv):
         ("Run: article texts unchanged", number(get(run, "articles", "unchanged"))),
         ("Run: links with no cached text", number(get(run, "articles", "none"))),
         ("Run: article texts too large", number(get(run, "articles", "tooLarge"))),
+        ("Run: articles with no answer from GoodLinks", number(get(run, "articles", "unavailable"))),
         ("Run: article link not found", number(get(run, "articles", "notFound"))),
         ("Run: article text bytes", number(get(run, "articles", "bytes"))),
         ("Run: GoodLinks retries", number(get(run, "retries", "goodlinks"))),

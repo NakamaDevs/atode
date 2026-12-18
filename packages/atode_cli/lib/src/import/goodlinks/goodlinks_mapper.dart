@@ -27,6 +27,10 @@ enum SkipReason {
   /// The link and its namespace are stored.
   articleTooLarge('article-too-large'),
 
+  /// GoodLinks gave no answer for the cached article text of the link on
+  /// every try (GH41-AC49). The link and its namespace are stored.
+  articleUnavailable('article-unavailable'),
+
   /// The server refused the article text of the link.
   articleRefused('article-refused');
 

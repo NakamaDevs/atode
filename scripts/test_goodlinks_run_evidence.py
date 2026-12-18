@@ -22,7 +22,7 @@ RUN = dict(DRY, dryRun=False, new=141950, alreadyStored=20,
            skipped={"notHttp": 55, "invalid": 0, "refused": 0, "articleTooLarge": 2},
            attributes={"namespace": "goodlinks", "updated": 141970, "unchanged": 0, "notFound": 0, "skipped": 0},
            articles={"found": 80002, "stored": 80000, "unchanged": 0, "none": 61968,
-                     "tooLarge": 2, "notFound": 0, "bytes": 987654321})
+                     "tooLarge": 2, "unavailable": 1, "notFound": 0, "bytes": 987654321})
 RUN.pop("toSend")
 REPEAT = dict(RUN, new=0, alreadyStored=141970,
               attributes={"namespace": "goodlinks", "updated": 0, "unchanged": 141970, "notFound": 0, "skipped": 0},
@@ -63,6 +63,7 @@ class EvidenceTest(unittest.TestCase):
         self.assertIn("| Run: article text bytes | 987654321 |", out)
         self.assertIn("| Second run: article texts unchanged | 80000 |", out)
         self.assertIn("| Production: article texts | 80000 |", out)
+        self.assertIn("| Run: articles with no answer from GoodLinks | 1 |", out)
         for secret in ("SECRET-ID", "2012-03-04", "http"):
             self.assertNotIn(secret, out)
 

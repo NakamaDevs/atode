@@ -24,6 +24,10 @@ final class SyntheticLibrary {
   /// reach the GoodLinks API".
   int articleFailNext = 0;
 
+  /// The links whose `link content` request always fails after a wait, as
+  /// one link of the owner's library did (GH41-AC49).
+  final stuckArticles = <String>{};
+
   /// Whether each link has a hidden fraction of a second, as in GoodLinks
   /// 4.1: `addedAt` shows whole seconds, but `--added-after` and
   /// `--added-before` compare the full time (found on the owner's library,
@@ -354,8 +358,8 @@ final class SyntheticLibrary {
             '--auto-download false".',
       );
     }
-    if (articleFailNext > 0) {
-      articleFailNext--;
+    if (stuckArticles.contains(arguments[2]) || articleFailNext > 0) {
+      if (!stuckArticles.contains(arguments[2])) articleFailNext--;
       return const GoodLinksOutput(
         1,
         '',

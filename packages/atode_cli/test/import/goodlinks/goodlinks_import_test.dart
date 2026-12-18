@@ -852,6 +852,41 @@ Future<void> main(List<String> a) async {
       );
     });
 
+    test('GH41-AC49: a link whose article read always fails keeps its link '
+        'and its data, has no article, and the import goes on', () async {
+      final library = SyntheticLibrary.generate(count: 995, articles: 600);
+      final stuck = library.articles.keys.elementAt(10);
+      library.stuckArticles.add(stuck);
+      final summary = await importer(library, articles: true).run();
+      expect(summary.end, ImportEnd.finished);
+      expect(summary.counts.articlesUnavailable, 1);
+      expect(summary.counts.articlesFound, 599);
+      expect(summary.counts.articlesStored, 599);
+      final link = library.links.firstWhere((l) => l.id == stuck);
+      final key = normalizeUrl(link.url);
+      expect(sink.stored, contains(key));
+      expect(sink.attributes[key], contains(goodLinksNamespace));
+      expect(sink.articles[key], isNull);
+      expect(
+        summary.skippedIds.where(
+          (s) => s.reason == SkipReason.articleUnavailable,
+        ),
+        [(id: stuck, reason: SkipReason.articleUnavailable)],
+      );
+      // The tries of the import (2 in this test) for the stuck link only.
+      expect(library.contentRequests.where((r) => r[2] == stuck), hasLength(2));
+    });
+
+    test('GH41-AC49: three links in a row with no article answer stop the '
+        'import, as GoodLinks is down', () async {
+      final library = SyntheticLibrary.generate(count: 300);
+      library.stuckArticles.addAll(library.links.take(3).map((l) => l.id));
+      final summary = await importer(library, articles: true).run();
+      expect(summary.end, ImportEnd.failed);
+      expect(summary.failure, isA<GoodLinksException>());
+      expect(sink.stored, isEmpty);
+    });
+
     test('GH41-AC38: a second import changes no article', () async {
       final library = SyntheticLibrary.generate(count: 300, articles: 120);
       await importer(library, articles: true).run();

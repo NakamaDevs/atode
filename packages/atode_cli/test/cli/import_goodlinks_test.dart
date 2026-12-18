@@ -288,7 +288,7 @@ void main() {
             '  GoodLinks data: 995 updated, 0 unchanged, 0 not found '
             '(deleted in Atode), 0 skipped\n'
             '  articles:       40 stored, 0 unchanged, 0 not found, 955 with '
-            'no cached text, 0 too large (3.9 KiB)\n',
+            'no cached text, 0 too large, 0 with no answer from GoodLinks (3.9 KiB)\n',
       );
       // A second run adds no link, and changes no GoodLinks data.
       expect(await import(['--yes', '--quiet', '--restart']), 0);
@@ -345,7 +345,7 @@ void main() {
             '  highlights:     0\n'
             '  GoodLinks size: 394.9 KiB\n'
             '  articles:       0 to send (0.0 KiB), 995 with no cached text, '
-            '0 too large\n'
+            '0 too large, 0 with no answer from GoodLinks\n'
             '  URLs that another link of the library already has: 4\n',
       );
       expect('${h.out}', isNot(contains('new:')));

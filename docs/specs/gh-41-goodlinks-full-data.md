@@ -534,13 +534,20 @@ Markdown, and about 3 to 4 hours of `link content` calls in one import.
     --auto-download false`. `--auto-download false` is required: then
     GoodLinks only reads its cache, and it never downloads. Exit code 1
     with `Error: Not Found` means "no cached text". Every other failure
-    is retried like a search (GH39-AC9). The texts go to `article.put` in
+    is retried, at most 3 times. When every try fails, the article of
+    that link is "unavailable": the link and its namespace are still
+    sent, with no article, and the import goes on. On the owner's
+    library, one link made GoodLinks give "Unable to reach the GoodLinks
+    API" after about 61 s on every try, in the Markdown and the HTML
+    format, while other requests got an answer (2026-12-18). Three
+    unavailable links in a row stop the import, because then GoodLinks
+    is down. The texts go to `article.put` in
     batches of Decision 11, with `source` `goodlinks`. The page
     checkpoint moves only after the articles of the page are sent, so a
     stop repeats that page and `put` gives `unchanged`. `--no-articles`
     turns the step off. A dry run reads the texts too and counts them.
     The counts are `articles {found, stored, unchanged, none, tooLarge,
-    notFound, bytes}`. `found` is the texts to send; a dry run has no
+    unavailable, notFound, bytes}`. `found` is the texts to send; a dry run has no
     `stored`, `unchanged`, or `notFound`.
 15. **The backup.** A backup gets the articles from the server, so a
     device that is not signed in writes no articles. A device keeps a
@@ -697,6 +704,15 @@ Scenario: GH41-AC41 The dry run counts the articles and sends nothing
   When the import runs with --dry-run
   Then the summary has the article counts and bytes
   And the server got no call
+```
+
+```gherkin
+Scenario: GH41-AC49 A link with no article answer keeps its link and its data
+  Given a synthetic library where the article read of one link fails on every try
+  When the import runs
+  Then the import finishes, and that link and its GoodLinks data are stored with no article
+  And articles.unavailable is 1, and skippedIds has that link with the reason article-unavailable
+  And three such links in a row stop the import with goodlinks_failed
 ```
 
 ```gherkin
@@ -866,7 +882,8 @@ deleted after the evidence is written.
 ### Evidence
 
 `evidence/cli-v<version>/goodlinks-run.md` holds: the two fingerprints,
-the dry-run counts, the run counts with the article counts, the
+the dry-run counts, the run counts with the article counts (with
+the links whose article GoodLinks did not answer), the
 second-run counts, and the production counts. It holds no ID, title,
 URL, tag, or text. The scratch files are deleted after the run.
 

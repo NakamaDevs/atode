@@ -359,6 +359,7 @@ extension _ImportGoodLinks on _Run {
           if (!summary.dryRun) 'unchanged': counts.articlesUnchanged,
           'none': counts.articlesNone,
           'tooLarge': counts.articlesTooLarge,
+          'unavailable': counts.articlesUnavailable,
           if (!summary.dryRun) 'notFound': counts.articlesNotFound,
           'bytes': counts.articleBytes,
         },
@@ -421,7 +422,8 @@ extension _ImportGoodLinks on _Run {
           'articles:',
           '${counts.articlesFound} to send (${_size(counts.articleBytes)}), '
               '${counts.articlesNone} with no cached text, '
-              '${counts.articlesTooLarge} too large',
+              '${counts.articlesTooLarge} too large, '
+              '${counts.articlesUnavailable} with no answer from GoodLinks',
         ),
       if (summary.articles && !summary.dryRun)
         row(
@@ -430,7 +432,8 @@ extension _ImportGoodLinks on _Run {
               '${counts.articlesUnchanged} unchanged, '
               '${counts.articlesNotFound} not found, '
               '${counts.articlesNone} with no cached text, '
-              '${counts.articlesTooLarge} too large '
+              '${counts.articlesTooLarge} too large, '
+              '${counts.articlesUnavailable} with no answer from GoodLinks '
               '(${_size(counts.articleBytes)})',
         ),
       if (summary.dryRun)

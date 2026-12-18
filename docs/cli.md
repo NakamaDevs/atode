@@ -492,7 +492,7 @@ A link:
 | `open` | `link` |
 | `sync` | `sync` |
 | `login`, `whoami` | `serverUrl`, `profile`, `vault` |
-| `import` | `source`, `dryRun`, `end`, `resumed`, `pages`, `read`, `new`, `alreadyStored` (or `toSend` and `duplicateUrls` in a dry run), `skipped`, `suspectDates`, `articles` (`found`, `stored`, `unchanged`, `none`, `tooLarge`, `notFound`, `bytes`; not with `--no-articles`), `retries`, `serverCalls`, `warnings`, and `skippedIds` with `--show-skipped` |
+| `import` | `source`, `dryRun`, `end`, `resumed`, `pages`, `read`, `new`, `alreadyStored` (or `toSend` and `duplicateUrls` in a dry run), `skipped`, `suspectDates`, `articles` (`found`, `stored`, `unchanged`, `none`, `tooLarge`, `unavailable`, `notFound`, `bytes`; not with `--no-articles`), `retries`, `serverCalls`, `warnings`, and `skippedIds` with `--show-skipped` |
 | `logout` | `profile`, `deleted`, `revoked` |
 | `--version` | `version` (no `command`) |
 

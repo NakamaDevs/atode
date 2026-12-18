@@ -8,6 +8,12 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The GoodLinks import goes on when GoodLinks gives no answer for the
+  article text of one link (#41). It tries 3 times, then it stores the
+  link and its GoodLinks data with no article, and counts it in
+  `articles.unavailable`. Three such links in a row stop the import, as
+  before.
+
 - The list cache compares the size and the time of a link file before
   and after it reads the file (#77). Before, a second program that wrote
   the file again with the same size during the read was not seen.

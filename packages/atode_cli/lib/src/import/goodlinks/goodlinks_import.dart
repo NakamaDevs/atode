@@ -98,6 +98,10 @@ typedef ImportProgress = void Function(
 ///
 /// It keeps in memory one page, the IDs of one second, and, in a dry run,
 /// one 64-bit hash for each normalized URL (GH39-AC40).
+/// Links in a row with no article answer that stop the import, because
+/// GoodLinks is down (GH41-AC49).
+const maxUnavailableInRow = 3;
+
 final class GoodLinksImport {
   GoodLinksImport({
     required this.pager,
@@ -223,6 +227,7 @@ final class GoodLinksImport {
 
     try {
       final byLink = await highlights?.call() ?? const {};
+      var unavailableInRow = 0;
       while (true) {
         if (_stopped()) throw const ImportInterrupted();
         var counts = checkpoint.counts;
@@ -238,6 +243,7 @@ final class GoodLinksImport {
           var found = 0;
           var none = 0;
           var tooLarge = 0;
+          var unavailable = 0;
           var textBytes = 0;
           void skip(GoodLinksLink source, SkipReason reason) {
             skipped[reason] = (skipped[reason] ?? 0) + 1;
@@ -265,8 +271,25 @@ final class GoodLinksImport {
                 }
                 String? text;
                 if (articles) {
-                  text = await cli.content(source.id);
-                  if (text == null) {
+                  var answered = true;
+                  try {
+                    text = await cli.content(source.id);
+                    unavailableInRow = 0;
+                  } on GoodLinksException {
+                    // One link can make GoodLinks time out on each try
+                    // (GH41-AC49). Three in a row mean that GoodLinks is
+                    // down, so the import stops.
+                    if (++unavailableInRow >= maxUnavailableInRow) rethrow;
+                    answered = false;
+                    unavailable++;
+                    skippedIds.add((
+                      id: source.id,
+                      reason: SkipReason.articleUnavailable,
+                    ));
+                  }
+                  if (!answered) {
+                    // The link and its namespace go on with no article.
+                  } else if (text == null) {
                     none++;
                   } else {
                     final size = utf8.encode(text).length;
@@ -329,6 +352,7 @@ final class GoodLinksImport {
             articlesUnchanged: sent.articlesUnchanged,
             articlesNone: none,
             articlesTooLarge: tooLarge,
+            articlesUnavailable: unavailable,
             articlesNotFound: sent.articlesNotFound,
             articleBytes: textBytes,
           );
