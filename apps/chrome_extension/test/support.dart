@@ -217,9 +217,19 @@ final class FakeTabs implements BrowserTabs {
   Future<void> show(int id, String url) async => events.add('show $id $url');
 
   @override
-  Future<void> openTab(String url, {int? windowId}) async {
+  Future<int> openTab(String url, {int? windowId}) async {
     if (openError != null) throw openError!;
     events.add('open $url');
+    return 99;
+  }
+
+  /// Whether the web app loads in a tab that opens.
+  var appLoads = true;
+
+  @override
+  Future<bool> loadsApp(int id, String url) async {
+    events.add('wait $id');
+    return appLoads;
   }
 
   Object? openError;

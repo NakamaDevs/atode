@@ -26,7 +26,7 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 - After the save, the session opens in the Atode web app and the saved
   tabs close. A tab that was not saved, or that shows another page since,
   stays open, and so do pinned tabs. Options keep all tabs open, or close
-  the pinned tabs too.
+  the pinned tabs too. When the web app does not open, all tabs stay open.
 - "Sessions" lists the sessions of the account and opens one in a new
   window. "Open Atode" and "Open session" show the web app, in the Atode
   tab that is open or in a new one.

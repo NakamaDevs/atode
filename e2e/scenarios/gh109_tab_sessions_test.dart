@@ -1,6 +1,6 @@
 /// GH-109 end to end: all tabs of a window as a session, in a headless
 /// Chrome with the built extension and a real Atode server (GH109-AC1 to
-/// AC4, AC6, AC7, AC9, AC10, and AC12 to AC18).
+/// AC4, AC6, AC7, AC9, AC10, AC12 to AC18, and AC25).
 ///
 /// Chrome gives a test no way to press the toolbar button, its menu, or a
 /// shortcut. The last check sends the event to the listeners of the built
@@ -31,9 +31,15 @@ final skip = deployedRun ? 'needs a local server with a link limit' : false;
 
 const limit = 130;
 
+/// The built web app. The saved tabs close only when it opens.
+final web = p.join(root, 'build', 'web');
+
 final server = AtodeServerHarness(
   root,
-  serverEnvironment: const {'ATODE_MAX_LINKS_PER_ACCOUNT': '$limit'},
+  serverEnvironment: {
+    'ATODE_MAX_LINKS_PER_ACCOUNT': '$limit',
+    'ATODE_WEB_DIR': web,
+  },
 );
 final chrome = ExtensionHarness(root);
 
@@ -47,13 +53,14 @@ Future<Map<String, LinkState>> serverStates() async {
   }
 }
 
-Future<void> connect() async {
+/// Connects the extension to the server, or to [url] in front of it.
+Future<void> connect([String? url]) async {
   final options = await chrome.browser.newPage();
   await options.goto(chrome.extensionUrl('options.html'));
   await options.waitForSelector('[data-test="server-url"]');
   await ExtensionHarness.openTokenSection(options);
   for (final (selector, value) in [
-    ('[data-test="server-url"]', server.url),
+    ('[data-test="server-url"]', url ?? server.url),
     ('[data-test="token"]', server.token),
   ]) {
     await options.click(selector, clickCount: 3);
@@ -125,6 +132,39 @@ Future<List<int>> windowIds() async => [
   ))!.map((id) => (id as num).toInt()),
 ];
 
+/// A server with the API of [server] and no web app: `GET /` gets 404.
+Future<HttpServer> serverWithoutWebApp() async {
+  final front = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  final client = HttpClient();
+  final target = Uri.parse(server.url);
+  front.listen((request) async {
+    final response = request.response;
+    if (request.method == 'GET' && request.uri.path == '/') {
+      response.statusCode = HttpStatus.notFound;
+      return response.close();
+    }
+    final sent = await client.openUrl(
+      request.method,
+      target.resolveUri(request.uri),
+    );
+    request.headers.forEach((name, values) {
+      if (name != 'host') sent.headers.set(name, values);
+    });
+    await sent.addStream(request);
+    final answer = await sent.close();
+    response.statusCode = answer.statusCode;
+    answer.headers.forEach((name, values) {
+      if (name != 'transfer-encoding' && name != 'content-encoding') {
+        response.headers.set(name, values);
+      }
+    });
+    response.contentLength = -1;
+    await response.addStream(answer);
+    return response.close();
+  });
+  return front;
+}
+
 /// The address of the web app with the session [name].
 String sessionUrl(String name) =>
     '${server.url.replaceFirst(RegExp(r'/*$'), '')}/'
@@ -172,6 +212,9 @@ Future<void> closeWindow(int id) => chrome.inWorker<void>(
 void main() {
   setUpAll(() async {
     if (deployedRun) return;
+    if (!File(p.join(web, 'main.dart.js')).existsSync()) {
+      fail('Run `mise run web:build` first: $web has no main.dart.js.');
+    }
     await server.setUp();
     await server.start();
     await chrome.setUp();
@@ -456,6 +499,31 @@ void main() {
       await closeWindow(window);
       await toggleOptions(['click-saves-all']);
       expect(await popupOfClick(), endsWith('/index.html'));
+    },
+  );
+
+  test(
+    'GH109-AC25: the tabs stay open when the server has no web app',
+    skip: skip,
+    () async {
+      final front = await serverWithoutWebApp();
+      addTearDown(() => front.close(force: true));
+      await connect('http://localhost:${front.port}/');
+      final page = chrome.pageUrl('gh109-no-web-app');
+      final opened = await openWindow([one, page]);
+      await opened.popup.type('[data-test="session-name"]', 'No app');
+      await opened.popup.click('[data-action="save-tabs"]');
+      await waitForText(
+        opened.popup,
+        '[data-test="session-notice"]',
+        'so the tabs stay open',
+      );
+      expect(await tabUrls(opened.window), containsAll([one, page]));
+      expect((await serverStates())[normalizeUrl(page)]!.link.tags, [
+        'session:No app',
+      ]);
+      await closeWindow(opened.window);
+      await connect();
     },
   );
 

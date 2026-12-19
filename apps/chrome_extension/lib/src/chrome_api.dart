@@ -213,8 +213,35 @@ final class ChromeTabs implements BrowserTabs {
   }
 
   @override
-  Future<void> openTab(String url, {int? windowId}) =>
-      _call('tabs', 'create', {'url': url, 'windowId': ?windowId});
+  Future<int> openTab(String url, {int? windowId}) async {
+    final tab = await _call('tabs', 'create', {
+      'url': url,
+      'windowId': ?windowId,
+    });
+    return ((jsToDart(tab)! as Map)['id'] as num).toInt();
+  }
+
+  @override
+  Future<bool> loadsApp(int id, String url) async {
+    final limit = DateTime.now().add(const Duration(seconds: 15));
+    var other = 0;
+    while (DateTime.now().isBefore(limit)) {
+      final tab = await _api('tabs')
+          .callMethod<JSPromise<JSAny?>>('get'.toJS, id.toJS)
+          .toDart;
+      final json = (jsToDart(tab)! as Map).cast<String, Object?>();
+      switch (webAppLoaded(json, url)) {
+        case true:
+          return true;
+        // The old page can show for a moment before the new one starts.
+        case false when ++other == 20:
+          return false;
+        case false || null:
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    return false;
+  }
 
   @override
   Future<void> warn(String? message) async {

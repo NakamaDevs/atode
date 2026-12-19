@@ -85,7 +85,11 @@ Not in scope:
 8. **Save, then close, as OneTab does** (owner, 2026-12-19). "Save all
    tabs" closes the saved tabs after the server confirmed each one. First it
    opens the session in the web app, in the same window, so the window
-   always has a tab. When that page cannot open, no tab closes. The worker
+   always has a tab. The worker waits at most 15 seconds until that tab
+   shows the web app. When it does not, as with a server that has no web
+   app, no tab closes, and the popup says so. Chrome gives no HTTP status
+   to an extension without a host permission, so the sign is the title of
+   the page, `Atode`, which each version of the web app has. The worker
    reads the window again before it closes a tab. A tab that failed, was
    skipped, or shows another address since the save stays open. Pinned tabs
    are saved and stay open. Two options change this: "Keep the tabs open",
@@ -126,11 +130,11 @@ Not in scope:
     `/privacy`, is not the app. Chrome does not load a page again when only
     the part after `#` changes, or nothing. The extension then reloads the
     tab. Else a second save with the same name would show the old list.
-14. **The address works on the production web app.** That app filters its
-    list by `tag` at start (GH99 decision 6) and ignores `#sessions`. So
-    "Open session" shows the links of the session today, and "Open Atode"
-    shows the list. The web app with part 2 shows the Sessions page for the
-    same addresses. The extension does not wait for part 2.
+14. **The address works on an older web app.** Version 0.15.0 ignores `tag`
+    and `#sessions`: both addresses show its list, newest link first, so
+    the links of a new session are at the top. A web app with GH-99 filters
+    its list by `tag`. The web app with part 2 shows the Sessions page for
+    the same addresses.
 15. **What the toolbar button supports.** Chrome reference pages, read on
     2026-12-19:
 
@@ -413,12 +417,23 @@ Proof of part 2: `packages/atode_server/test/integration/account_sessions_test.d
 `apps/web/test/sessions_controller_test.dart`, and
 `e2e/scenarios/gh109_web_sessions_test.dart`.
 
-Proof: unit tests in `apps/chrome_extension/test/` for AC1 to AC18. AC1 to
-AC4, AC6, AC7, AC9, AC10, and AC12 to AC18 also run in a headless Chrome against a local
-server in `e2e/scenarios/gh109_tab_sessions_test.dart`.
+```gherkin
+Scenario: GH109-AC25 Keep the tabs when the web app does not open
+  Given a server that has no web app
+  When I choose "Save all tabs"
+  Then the links are saved with the session tag
+  And no tab closes, and the popup says that the web app did not open
+```
+
+Proof: unit tests in `apps/chrome_extension/test/` for AC1 to AC18 and AC25.
+AC1 to AC4, AC6, AC7, AC9, AC10, AC12 to AC18, and AC25 also run in a
+headless Chrome against a local server in
+`e2e/scenarios/gh109_tab_sessions_test.dart`.
 
 ## Risks
 
+- A self-hosted page at the address of the web app that has another title
+  keeps the tabs open. That is the safe side.
 - Another device can add a tag between `link.save` and `link.update`. The
   tags have one clock for the full list, so the later write wins and that
   other tag is lost. The time between the calls is usually less than a

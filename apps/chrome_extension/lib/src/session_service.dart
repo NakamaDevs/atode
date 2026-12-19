@@ -40,6 +40,25 @@ BrowserTab? browserTabFromJson(Map<String, Object?> json) {
   );
 }
 
+/// The title of each page of the web app, in `apps/web/web/index.html`.
+const webAppTitle = 'Atode';
+
+/// Whether the `chrome.tabs.Tab` [json] shows the web app at [url]: null
+/// while the page loads, and false for another page, such as an error page.
+///
+/// Chrome tells an extension without a host permission no HTTP status, so
+/// the title is the sign. An error page has another title.
+bool? webAppLoaded(Map<String, Object?> json, String url) {
+  final pending = json['pendingUrl'];
+  if (json['status'] != 'complete' || pending is String && pending.isNotEmpty) {
+    return null;
+  }
+  final shown = json['url'];
+  return shown is String &&
+      shown.split('#').first == url.split('#').first &&
+      json['title'] == webAppTitle;
+}
+
 /// The calls on browser tabs that a session needs. The extension
 /// implements it with `chrome.*`; tests use a fake.
 abstract interface class BrowserTabs {
@@ -59,8 +78,12 @@ abstract interface class BrowserTabs {
   Future<void> show(int id, String url);
 
   /// Opens [url] in a new tab of the window [windowId], or of the last
-  /// window that had the focus.
-  Future<void> openTab(String url, {int? windowId});
+  /// window that had the focus. Returns the ID of the tab.
+  Future<int> openTab(String url, {int? windowId});
+
+  /// Waits until the tab [id] shows the web app at [url]. False when it
+  /// shows another page, or when it takes too long.
+  Future<bool> loadsApp(int id, String url);
 
   /// Shows [message] on the toolbar button, or removes it with null.
   Future<void> warn(String? message);
@@ -215,15 +238,24 @@ final class SessionService {
     var closed = 0;
     if (!chosen.keepTabs && savedTabs.isNotEmpty) {
       try {
-        // The page opens first, so the window always has a tab.
+        // The page opens first, so the window always has a tab. A server
+        // can have no web app, or not answer now. Then the tabs stay.
         final url = _webUrl(root, tag);
-        app == null
-            ? await tabs.openTab(url, windowId: windowId)
-            : await tabs.show(app.id, url);
-        closed = await _close(windowId, [
-          for (final tab in savedTabs)
-            if (!tab.pinned || chosen.closePinned) tab,
-        ]);
+        final int shown;
+        if (app == null) {
+          shown = await tabs.openTab(url, windowId: windowId);
+        } else {
+          shown = app.id;
+          await tabs.show(shown, url);
+        }
+        if (await tabs.loadsApp(shown, url)) {
+          closed = await _close(windowId, [
+            for (final tab in savedTabs)
+              if (!tab.pinned || chosen.closePinned) tab,
+          ]);
+        } else {
+          error ??= 'The Atode web app did not open, so the tabs stay open.';
+        }
       } on Object {
         error ??= 'Could not close the tabs.';
       }
@@ -431,7 +463,7 @@ final class SessionService {
   /// Atode tab that is open or in a new one (GH109-AC13, AC14).
   ///
   /// A web app with no sessions page ignores `#sessions`. It shows its
-  /// list, with only the links that have [tag].
+  /// list, newest link first. Up to 0.15.0 it ignores [tag] too.
   Future<void> openWeb({String? tag}) async {
     final root = await _root();
     final url = _webUrl(root, tag);

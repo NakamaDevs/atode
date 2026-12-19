@@ -157,7 +157,7 @@ void main() {
       final result = await saveAll();
       expect(result.skipped, 5);
       expect(result.saved, 1);
-      expect(tabs.events, [opened(result.tag), 'close 6']);
+      expect(tabs.events, [opened(result.tag), 'wait 99', 'close 6']);
     });
 
     test('two tabs of one page give one link, and both are saved', () async {
@@ -169,7 +169,7 @@ void main() {
       final result = await saveAll();
       expect(result.saved, 3);
       expect(remote.states, hasLength(2));
-      expect(tabs.events, [opened(result.tag), 'close 1,2,3']);
+      expect(tabs.events, [opened(result.tag), 'wait 99', 'close 1,2,3']);
     });
 
     test('GH109-AC5: 250 tabs take 3 calls', () async {
@@ -268,7 +268,7 @@ void main() {
       tabs.tabs = pages(2);
       final result = await saveAll(name: 'A');
       expect(result.closed, 2);
-      expect(tabs.events, [opened('session:A'), 'close 1,2']);
+      expect(tabs.events, [opened('session:A'), 'wait 99', 'close 1,2']);
 
       tabs
         ..events.clear()
@@ -290,8 +290,30 @@ void main() {
       expect(remote.states, hasLength(2));
       expect(tabs.events, [
         'show 7 https://atode.example/?tag=session%3AA#sessions',
+        'wait 7',
         'close 1,2',
       ]);
+    });
+
+    test('GH109-AC25: no tab closes when the server shows no web app, and '
+        'the links stay saved', () async {
+      for (final open in [
+        pages(2),
+        [tab(7, 'https://atode.example/'), ...pages(2)],
+      ]) {
+        tabs
+          ..events.clear()
+          ..tabs = open
+          ..appLoads = false;
+        final result = await saveAll(name: 'A');
+        expect(result.saved, 2);
+        expect(result.failed, 0);
+        expect(result.closed, 0);
+        expect(result.error, contains('so the tabs stay open'));
+        expect(tabs.events, isNot(contains(startsWith('close'))));
+        expect(tabs.tabs, open);
+        expect(tabs.warnings.last, result.error);
+      }
     });
 
     test('GH109-AC16: pinned tabs are saved and stay open, unless the option '
@@ -550,6 +572,28 @@ void main() {
       ),
     );
     expect(browserTabFromJson({'url': 'https://a.example/'}), isNull);
+  });
+
+  test('GH109-AC25: only the loaded page of the web app counts', () {
+    const url = 'https://atode.example/?tag=session%3AA#sessions';
+    bool? loaded(Map<String, Object?> change) => webAppLoaded({
+      'status': 'complete',
+      'url': url,
+      'title': 'Atode',
+      ...change,
+    }, url);
+
+    expect(loaded({}), isTrue);
+    // A change after the # is still the same page.
+    expect(loaded({'url': url.split('#').first}), isTrue);
+    // Still on its way.
+    expect(loaded({'status': 'loading'}), isNull);
+    expect(loaded({'pendingUrl': url}), isNull);
+    // An error page of Chrome or of the server, and another page.
+    expect(loaded({'title': 'atode.example'}), isFalse);
+    expect(loaded({'title': ''}), isFalse);
+    expect(loaded({'url': 'https://atode.example/login'}), isFalse);
+    expect(loaded({'url': 'https://atode.example/'}), isFalse);
   });
 
   test('the worker answers the session messages', () async {
