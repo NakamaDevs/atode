@@ -1,0 +1,57 @@
+Dry run of the prune of deploy/backup.sh on the VM. It deletes nothing.
+2026-12-19T12:43:40Z
+
+Now, with the find commands of the script:
+ nightly-*.dump -mtime +6:
+  none
+ before-*.dump -mtime +27:
+  none
+ *.dump.partial -mtime +0:
+  none
+
+At the latest start of the first run, 2026-12-20 03:40 UTC:
+ beyond the 7 newest nightly dumps with the new one (the old script has this rule too):
+  nightly-2026-12-13.dump                            6d 09h
+ nightly, 7 days or more:
+  nightly-2026-12-13.dump                            6d 09h
+ before, 28 days or more:
+  none
+ partial, 1 day or more:
+  none
+
+Each dump: age now, and for before-* the nightly run (03:30 UTC) that deletes it:
+  before-0.1.0-0520102315a3.dump                    11d 20h  2027-01-05
+  before-0.1.0-6847c117f475.dump                    11d 19h  2027-01-05
+  before-0.1.0-a97a4c99c8d3.dump                    11d 07h  2027-01-06
+  before-0.3.0-1c97beeeb674.dump                    11d 03h  2027-01-06
+  before-0.3.0-1c495560494a.dump                    11d 03h  2027-01-06
+  before-0.4.0-98415edb5f63.dump                    11d 02h  2027-01-06
+  before-0.5.0-e7de5db46703.dump                     9d 20h  2027-01-07
+  before-0.5.0-558f2b2384f3.dump                     9d 19h  2027-01-07
+  before-0.6.0-de7f2875fe79.dump                     9d 18h  2027-01-07
+  before-0.7.0-10603fb81334.dump                     9d 10h  2027-01-07
+  before-0.8.0-ec733983d6b2.dump                     9d 04h  2027-01-08
+  before-0.9.0-119296af22d0.dump                     8d 14h  2027-01-08
+  before-0.10.0-72edf5953c7f.dump                    7d 06h  2027-01-10
+  before-0.10.0-8b74d8137236.dump                    7d 05h  2027-01-10
+  nightly-2026-12-13.dump                            6d 09h  
+  nightly-2026-12-14.dump                            5d 09h  
+  before-0.10.0-dc0c6a76f61a.dump                    5d 04h  2027-01-12
+  before-0.10.1-032a474ed283.dump                    5d 03h  2027-01-12
+  before-0.11.0-743fe3afb0e7.dump                    4d 22h  2027-01-12
+  before-0.12.0-ca27c2df9d5e.dump                    4d 15h  2027-01-12
+  before-0.13.0-ddb3d5ce1f2f.dump                    4d 12h  2027-01-12
+  before-0.13.0-0f9d94145520.dump                    4d 11h  2027-01-12
+  before-0.13.0-08584bea0626.dump                    4d 09h  2027-01-12
+  nightly-2026-12-15.dump                            4d 09h  
+  before-0.13.0-0780a1ce8d9f.dump                    4d 08h  2027-01-13
+  before-0.13.0-ab35d22f9f88.dump                    4d 07h  2027-01-13
+  before-0.0.0-gh22-stepc-20261215t074858.dump       4d 04h  2027-01-13
+  before-0.14.0-1a04b67bfea1.dump                    4d 04h  2027-01-13
+  before-0.14.0-437bfaef4c3b.dump                    4d 01h  2027-01-13
+  nightly-2026-12-16.dump                            3d 09h  
+  before-0.15.0-30e840985c11.dump                    3d 04h  2027-01-14
+  nightly-2026-12-17.dump                            2d 09h  
+  nightly-2026-12-18.dump                            1d 09h  
+  before-goodlinks-import-20261218T165547Z.dump      0d 19h  2027-01-16
+  nightly-2026-12-19.dump                            0d 09h  

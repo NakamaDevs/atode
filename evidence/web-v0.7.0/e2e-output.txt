@@ -1,0 +1,95 @@
+Atode web E2E, local server and headless Chrome, synthetic data
+date:   2026-12-19T13:00:33Z
+commit: b9dfeb62eb21a5c72224aadea456a80655675c18 (server 0.16.0, web 0.7.0)
+
+Group 1: #105, #106, #109, and the web app
+00:00 +0: loading scenarios/gh105_account_deletion_test.dart
+00:00 +0: scenarios/gh105_account_deletion_test.dart: GH105 account deletion (setUpAll)
+00:13 +0: scenarios/gh105_account_deletion_test.dart: GH105 account deletion a person with GitHub signs in, comes back, downloads a backup, and deletes the account
+00:20 +1: scenarios/gh105_account_deletion_test.dart: GH105 account deletion GH105-AC4: another return address goes to the account page
+00:22 +2: scenarios/gh105_account_deletion_test.dart: GH105 account deletion a person with a passkey signs in on the page and deletes the account
+00:26 +3: scenarios/gh105_account_deletion_test.dart: GH105 account deletion (tearDownAll)
+00:27 +3: loading scenarios/gh109_web_sessions_test.dart
+00:27 +3: scenarios/gh109_web_sessions_test.dart: GH-109 web sessions (setUpAll)
+00:40 +3: scenarios/gh109_web_sessions_test.dart: GH-109 web sessions GH109-AC22 to AC24: list, open, rename, and remove a session
+00:44 +4: scenarios/gh109_web_sessions_test.dart: GH-109 web sessions (tearDownAll)
+00:48 +4: loading scenarios/m10_web_app_test.dart
+00:48 +4: scenarios/m10_web_app_test.dart: M10 web app (setUpAll)
+01:01 +4: scenarios/m10_web_app_test.dart: M10 web app M10-AC18: sign in, see links, add, rotate, revoke, sign out
+01:04 +5: scenarios/m10_web_app_test.dart: M10 web app GH43-AC3 and AC4: a stale callback leaves no signin query
+01:08 +6: scenarios/m10_web_app_test.dart: M10 web app (tearDownAll)
+01:09 +6: All tests passed!
+
+Group 2: #99, #108, #110
+00:00 +0: loading scenarios/gh99_web_search_test.dart
+00:00 +0: scenarios/gh99_web_search_test.dart: GH-99 web search (setUpAll)
+00:13 +0: scenarios/gh99_web_search_test.dart: GH-99 web search GH99-AC15 and AC16: search and filter in Chrome with 150000 links on the server
+text search "zephyr": 0:00:00.105688
+text, tag, and attribute: 0:00:00.121252
+text search "synthetic" (each link): 0:00:01.585495
+the plan of a word of each link, after the step:
+Limit (actual rows=51 loops=1)
+  ->  Sort (actual rows=51 loops=1)
+        Sort Key: link."savedAt" DESC, ((link."normalizedUrl")::text) COLLATE "C"
+        Sort Method: top-N heapsort  Memory: 30kB
+        ->  Nested Loop (actual rows=149970 loops=1)
+              ->  HashAggregate (actual rows=149970 loops=1)
+                    Group Key: found.id
+                    Batches: 5  Memory Usage: 10305kB  Disk Usage: 1672kB
+                    ->  Append (actual rows=149970 loops=1)
+                          ->  Bitmap Heap Scan on link found (actual rows=149970 loops=1)
+                                Recheck Cond: (atode_link_search(title, url, tags, "customAttributes") @@ '''synthetic'':*'::tsquery)
+                                Heap Blocks: exact=21429
+                                ->  Bitmap Index Scan on link_search_idx (actual rows=150000 loops=1)
+                                      Index Cond: (atode_link_search(title, url, tags, "customAttributes") @@ '''synthetic'':*'::tsquery)
+                          ->  Bitmap Heap Scan on article (actual rows=0 loops=1)
+                                Recheck Cond: (to_tsvector('simple'::regconfig, "left"(markdown, 100000)) @@ '''synthetic'':*'::tsquery)
+                                ->  Bitmap Index Scan on article_search_idx (actual rows=0 loops=1)
+                                      Index Cond: (to_tsvector('simple'::regconfig, "left"(markdown, 100000)) @@ '''synthetic'':*'::tsquery)
+              ->  Index Scan using link_pkey on link (actual rows=1 loops=149970)
+                    Index Cond: (id = found.id)
+                    Filter: ("deletedAt" IS NULL)
+Planning Time: 5.077 ms
+Execution Time: 1048.946 ms
+"Show more": 0:00:01.087112
+open the address of a search: 0:00:02.742938
+filter state: read: 0:00:00.166527
+  state: read: No link matches the search.
+filter has highlights: 0:00:00.567606
+  has highlights: 50 links match so far.
+filter has article text: 0:00:00.066333
+  has article text: No link matches the search.
+filter source: 0:00:00.519196
+  source: 50 links match so far.
+filter saved from 2020-02-01 on: 0:00:00.398126
+  saved from 2020-02-01 on: 50 links match so far.
+filter attribute author Ada: 0:00:00.066974
+
+GH-99 step times with 150000 links:
+  text search "zephyr": 105 ms
+  text, tag, and attribute: 121 ms
+  text search "synthetic" (each link): 1585 ms
+  "Show more": 1087 ms
+  open the address of a search: 2742 ms
+  filter state: read: 166 ms
+  filter has highlights: 567 ms
+  filter has article text: 66 ms
+  filter source: 519 ms
+  filter saved from 2020-02-01 on: 398 ms
+  filter attribute author Ada: 66 ms
+00:44 +1: scenarios/gh99_web_search_test.dart: GH-99 web search (tearDownAll)
+00:49 +1: loading scenarios/gh108_web_list_test.dart
+00:49 +1: scenarios/gh108_web_list_test.dart: GH-108 web list (setUpAll)
+01:01 +1: scenarios/gh108_web_list_test.dart: GH-108 web list GH108-AC12, AC13: the list loads pages, keeps a window of rows, and restores its place
+a fast scroll to 800 links: {rows: 60, empty: 0, frames: 671, waits: 0, seconds: 11.182799999999999, count: 800, median: 16.699999999999818, p95: 16.799999999999272, max: 16.80000000000109, elements: 402, callMedian: 505, callMax: 626}
+a scroll at the speed of the pages to 3,200 links: {rows: 60, empty: 0, frames: 723, waits: 498, seconds: 12.049499999999998, count: 3200, median: 16.69999999999891, p95: 16.799999999999272, max: 16.80000000000291, elements: 402, callMedian: 482, callMax: 637}
+reload at link 3,000: 0:00:01.880279
+01:43 +2: scenarios/gh108_web_list_test.dart: GH-108 web list (tearDownAll)
+01:43 +2: loading scenarios/gh110_sign_up_test.dart
+01:43 +2: scenarios/gh110_sign_up_test.dart: GH110 sign-up (setUpAll)
+01:54 +2: scenarios/gh110_sign_up_test.dart: GH110 sign-up GH110-AC8: the token is in a closed section, which stays open after a refused token
+01:55 +3: scenarios/gh110_sign_up_test.dart: GH110 sign-up GH110-AC9 and AC10: a new person signs up with an invite, and the passkey signs in again
+01:59 +4: scenarios/gh110_sign_up_test.dart: GH110 sign-up GH110-AC6: GitHub makes an account for a listed ID only
+02:00 +5: scenarios/gh110_sign_up_test.dart: GH110 sign-up no URL that the run opened holds an invite or a token
+02:00 +6: scenarios/gh110_sign_up_test.dart: GH110 sign-up (tearDownAll)
+02:02 +6: All tests passed!

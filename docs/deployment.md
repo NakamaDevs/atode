@@ -179,6 +179,7 @@ commit again. The current release cannot be installed a second time.
 mise run smoke          # build/evidence/smoke-output.txt
 mise run e2e:deployed   # build/evidence/e2e-deployed-output.txt
 mise run e2e:find:deployed  # the link.find check only, same output file
+mise run e2e:account:deployed  # build/evidence/account-deployed-output.txt
 mise run e2e:rate-limit:deployed  # build/evidence/rate-limit-deployed-output.txt
 mise run e2e:link-quota:deployed  # build/evidence/link-quota-deployed-output.txt
 mise run schema:deployed  # build/evidence/schema-deployed-output.txt
@@ -231,6 +232,12 @@ mise run schema:deployed  # build/evidence/schema-deployed-output.txt
   account, with the same setup and cleanup. It does not stop the server,
   build the extension, or open a browser. Use it after a deploy that changes
   `link.find`, or when the full run must not stop the API.
+- `mise run e2e:account:deployed` checks the sessions (#109), the full export
+  (#106), the deletion (#105), and the invite section of the sign-in window
+  (#110) over HTTP. `e2e:deployed` skips them, because they need a stub
+  GitHub. It uses the same test account as `e2e:deployed`, so do not run the
+  two at the same time. It makes no invite and no second account. It does not
+  stop the server.
 - `mise run e2e:rate-limit:deployed` checks the M9 limits from the VM
   through the public URL, so the owner's address is never limited. A burst
   of GET `/livez` must get 429, wrong tokens must slow down to 429, and the

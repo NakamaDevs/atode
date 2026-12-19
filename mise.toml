@@ -329,6 +329,10 @@ run = "scripts/e2e-deployed.sh"
 description = "Check link.find on https://atode.nakamadevs.com in the test account only, with no M5 E2E, no server stop, and no browser (GH-97)"
 run = "ATODE_E2E_SCRIPT=/usr/bin/true scripts/e2e-deployed.sh"
 
+[tasks."e2e:account:deployed"]
+description = "Check the sessions, the export, the account deletion, and the sign-up section on https://atode.nakamadevs.com in the test account only; writes build/evidence/account-deployed-output.txt (#105, #106, #109, #110)"
+run = "sh -c '. scripts/atode-hosts.sh && exec python scripts/account_deployed.py'"
+
 [tasks."load:links"]
 description = "Measure the server of this checkout with 150,000 synthetic links on a new local database, and fail when a number is over its limit; writes build/evidence/load-links-output.txt (#77)"
 depends = ["server:db:up"]

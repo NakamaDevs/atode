@@ -1,0 +1,32 @@
+Trial of atode-server:0.16.0-b9dfeb62eb21, 2 cores, 1.5 GB server, 2.4 GB Postgres
+140664 links, 79382 articles, article table 817 MB; synthetic data only
+
+start 200
+export ready links=140664 bytes=360098057 84.4s
+download 200 360098057 bytes 2.7s
+delete 200 4.7s
+rows left 0|0|0
+latency idle read n=10 median=65ms max=142ms
+latency idle write n=10 median=26ms max=99ms
+latency export read n=149 median=11ms max=1418ms
+latency export write n=149 median=28ms max=135ms
+latency download read n=5 median=35ms max=64ms
+latency download write n=5 median=75ms max=122ms
+latency delete read n=1 median=8ms max=8ms
+latency delete write n=1 median=4450ms max=4450ms
+latency after read n=7 median=22ms max=54ms
+latency after write n=7 median=31ms max=40ms
+memory max idle postgres 280 MiB
+memory max idle server 44 MiB
+memory max export postgres 284 MiB
+memory max export server 431 MiB
+memory max download postgres 282 MiB
+memory max download server 417 MiB
+memory max delete postgres 280 MiB
+memory max delete server 417 MiB
+memory max after postgres 279 MiB
+memory max after server 371 MiB
+errors {}
+
+pg_dump 7.4 s
+pg_restore into a new database 162 s, 140664 links and 79382 articles
