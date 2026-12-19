@@ -32,6 +32,13 @@ void _importOptions(ArgParser parser) => parser
         'Read the cached article text of each link and send it. GoodLinks '
         'never downloads: the import uses --auto-download false.',
   )
+  ..addFlag(
+    'skip-stored-articles',
+    negatable: false,
+    help:
+        'Do not read the article of a link that already has one on the '
+        'server. The server keeps that text.',
+  )
   ..addOption(
     'batch-size',
     valueHelp: '1-100',
@@ -80,6 +87,13 @@ extension _ImportGoodLinks on _Run {
       );
     }
     final dryRun = args.flag('dry-run');
+    final skipStored = args.flag('skip-stored-articles');
+    if (skipStored && (dryRun || !args.flag('articles'))) {
+      throw _usage(
+        'atode import goodlinks: --skip-stored-articles needs a real import '
+        'with articles. Remove --dry-run or --no-articles.',
+      );
+    }
     final quiet = args.flag('quiet') || this.json;
     final batchSize = _number('batch-size', 100, 1, 100);
     final pageSize = _number('page-size', 1000, 1, 1000);
@@ -160,6 +174,9 @@ extension _ImportGoodLinks on _Run {
               ),
         highlights: () => readGoodLinksHighlights(cli),
         articles: args.flag('articles'),
+        storedArticles: skipStored
+            ? () => _storedArticles(target.api.articles)
+            : null,
         clock: io.clock,
         stopped: () => stop,
         onProgress: quiet
@@ -360,6 +377,8 @@ extension _ImportGoodLinks on _Run {
           'none': counts.articlesNone,
           'tooLarge': counts.articlesTooLarge,
           'unavailable': counts.articlesUnavailable,
+          if (summary.skipStoredArticles)
+            'skippedStored': counts.articlesSkippedStored,
           if (!summary.dryRun) 'notFound': counts.articlesNotFound,
           'bytes': counts.articleBytes,
         },
@@ -375,6 +394,21 @@ extension _ImportGoodLinks on _Run {
             {'id': _clean(skipped.id), 'reason': skipped.reason.label},
         ],
     };
+  }
+
+  /// The normalized URLs of the links that have an article on the
+  /// server, read page by page with digests only: no text (GH41-AC51).
+  static Future<Set<String>> _storedArticles(ArticleStore store) async {
+    final urls = <String>{};
+    var after = '';
+    while (true) {
+      final page = await store.articleHashes(after, 1000);
+      for (final hash in page.hashes) {
+        urls.add(hash.normalizedUrl);
+      }
+      if (!page.hasMore || page.hashes.isEmpty) return urls;
+      after = page.hashes.last.normalizedUrl;
+    }
   }
 
   static String _size(int bytes) => bytes < 1 << 20
@@ -433,7 +467,8 @@ extension _ImportGoodLinks on _Run {
               '${counts.articlesNotFound} not found, '
               '${counts.articlesNone} with no cached text, '
               '${counts.articlesTooLarge} too large, '
-              '${counts.articlesUnavailable} with no answer from GoodLinks '
+              '${counts.articlesUnavailable} with no answer from GoodLinks'
+              '${summary.skipStoredArticles ? ', ${counts.articlesSkippedStored} skipped (stored)' : ''} '
               '(${_size(counts.articleBytes)})',
         ),
       if (summary.dryRun)

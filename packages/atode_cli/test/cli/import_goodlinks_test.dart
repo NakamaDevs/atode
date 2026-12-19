@@ -252,6 +252,58 @@ void main() {
       expect(h.articles, hasLength(40));
     });
 
+    test('GH41-AC51: --skip-stored-articles reads no article that the '
+        'server has, keeps it, and counts it', () async {
+      expect(await import(['--yes', '--quiet']), 0);
+      final stored = {...h.articles};
+      expect(stored, hasLength(40));
+      final before = library.contentRequests.length;
+      expect(
+        await import([
+          '--yes',
+          '--quiet',
+          '--json',
+          '--restart',
+          '--skip-stored-articles',
+        ]),
+        0,
+      );
+      // 995 links are http; 40 of them have a stored article.
+      expect(library.contentRequests.length - before, 955);
+      final json = jsonDecode('${h.out}') as Map<String, Object?>;
+      expect(json['new'], 0);
+      final articles = json['articles']! as Map<String, Object?>;
+      expect(articles['skippedStored'], 40);
+      expect(articles['found'], 0);
+      expect(articles['stored'], 0);
+      expect(articles['none'], 955);
+      expect(h.articles, stored);
+    });
+
+    test('GH41-AC51: the skip is off by default, and the summary then has '
+        'no skippedStored count', () async {
+      expect(await import(['--yes', '--quiet']), 0);
+      final before = library.contentRequests.length;
+      expect(await import(['--yes', '--quiet', '--json', '--restart']), 0);
+      expect(library.contentRequests.length - before, 995);
+      final json = jsonDecode('${h.out}') as Map<String, Object?>;
+      final articles = json['articles']! as Map<String, Object?>;
+      expect(articles.containsKey('skippedStored'), isFalse);
+      expect(articles['unchanged'], 40);
+    });
+
+    test('GH41-AC51: --skip-stored-articles needs a real import with '
+        'articles', () async {
+      for (final options in [
+        ['--dry-run', '--skip-stored-articles'],
+        ['--yes', '--no-articles', '--skip-stored-articles'],
+      ]) {
+        expect(await import(options), 1, reason: '$options');
+        expect('${h.err}', contains('--skip-stored-articles'));
+      }
+      expect(library.requests, isEmpty);
+    });
+
     test('GH41-AC42: no article text is in any output or in a file of the '
         'profile', () async {
       final outputs = StringBuffer();

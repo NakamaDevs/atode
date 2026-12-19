@@ -45,6 +45,7 @@ final class ImportSummary {
     required this.serverCalls,
     required this.createdInRun,
     this.articles = false,
+    this.skipStoredArticles = false,
     this.reachedAt,
     this.failure,
   });
@@ -54,6 +55,9 @@ final class ImportSummary {
 
   /// Whether the run read the article text (GH-41 step 3).
   final bool articles;
+
+  /// Whether the run skipped the articles that the server has (GH41-AC51).
+  final bool skipStoredArticles;
 
   /// The counts since the start of this import, also over a resume.
   final ImportCounts counts;
@@ -112,6 +116,7 @@ final class GoodLinksImport {
     this.sender,
     this.highlights,
     this.articles = false,
+    this.storedArticles,
     DateTime Function()? clock,
     this.onProgress,
     bool Function()? stopped,
@@ -132,6 +137,12 @@ final class GoodLinksImport {
   /// Whether the run reads the cached article text of each link with
   /// `link content` and sends it (GH-41 step 3, Decision 14).
   final bool articles;
+
+  /// Reads the normalized URLs of the links that have an article on the
+  /// server, at the start of a run. The run then does not read the article
+  /// of those links, and the server keeps the stored text
+  /// (`--skip-stored-articles`, GH41-AC51). Null reads every article.
+  final Future<Set<String>> Function()? storedArticles;
 
   /// The most bytes of UTF-8 Markdown of one article (GH-41 Decision 12).
   static const maxArticleBytes = 1024 * 1024;
@@ -227,6 +238,9 @@ final class GoodLinksImport {
 
     try {
       final byLink = await highlights?.call() ?? const {};
+      final skipArticles = articles
+          ? await storedArticles?.call() ?? const <String>{}
+          : const <String>{};
       var unavailableInRow = 0;
       while (true) {
         if (_stopped()) throw const ImportInterrupted();
@@ -244,6 +258,7 @@ final class GoodLinksImport {
           var none = 0;
           var tooLarge = 0;
           var unavailable = 0;
+          var skippedStored = 0;
           var textBytes = 0;
           void skip(GoodLinksLink source, SkipReason reason) {
             skipped[reason] = (skipped[reason] ?? 0) + 1;
@@ -270,7 +285,11 @@ final class GoodLinksImport {
                   ));
                 }
                 String? text;
-                if (articles) {
+                if (articles && skipArticles.contains(link.normalizedUrl)) {
+                  // The server keeps its text: an item with no article
+                  // changes no article.
+                  skippedStored++;
+                } else if (articles) {
                   var answered = true;
                   try {
                     text = await cli.content(source.id);
@@ -353,6 +372,7 @@ final class GoodLinksImport {
             articlesNone: none,
             articlesTooLarge: tooLarge,
             articlesUnavailable: unavailable,
+            articlesSkippedStored: skippedStored,
             articlesNotFound: sent.articlesNotFound,
             articleBytes: textBytes,
           );
@@ -404,6 +424,7 @@ final class GoodLinksImport {
       serverCalls: sender?.calls ?? 0,
       createdInRun: sender?.created ?? 0,
       articles: articles,
+      skipStoredArticles: articles && storedArticles != null,
       reachedAt: checkpoint.cursor.at,
       failure: failure,
     );

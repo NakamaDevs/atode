@@ -35,6 +35,7 @@ final class ImportCounts {
     this.articlesUnavailable = 0,
     this.articlesNotFound = 0,
     this.articleBytes = 0,
+    this.articlesSkippedStored = 0,
   });
 
   factory ImportCounts.fromJson(Map<String, Object?> json) {
@@ -74,6 +75,7 @@ final class ImportCounts {
       articlesUnavailable: optional('articlesUnavailable'),
       articlesNotFound: optional('articlesNotFound'),
       articleBytes: optional('articleBytes'),
+      articlesSkippedStored: optional('articlesSkippedStored'),
     );
   }
 
@@ -143,6 +145,10 @@ final class ImportCounts {
   /// Articles of links that the account does not hold live.
   final int articlesNotFound;
 
+  /// Links that the run did not read the article of, because the server
+  /// already has one (`--skip-stored-articles`, GH41-AC51).
+  final int articlesSkippedStored;
+
   /// The UTF-8 bytes of the articles that fit.
   final int articleBytes;
 
@@ -171,6 +177,7 @@ final class ImportCounts {
     int articlesUnavailable = 0,
     int articlesNotFound = 0,
     int articleBytes = 0,
+    int articlesSkippedStored = 0,
   }) => ImportCounts(
     pages: this.pages + pages,
     read: this.read + read,
@@ -196,6 +203,7 @@ final class ImportCounts {
     articlesUnavailable: this.articlesUnavailable + articlesUnavailable,
     articlesNotFound: this.articlesNotFound + articlesNotFound,
     articleBytes: this.articleBytes + articleBytes,
+    articlesSkippedStored: this.articlesSkippedStored + articlesSkippedStored,
   );
 
   Map<String, Object?> toJson() => {
@@ -223,6 +231,7 @@ final class ImportCounts {
     'articlesUnavailable': articlesUnavailable,
     'articlesNotFound': articlesNotFound,
     'articleBytes': articleBytes,
+    'articlesSkippedStored': articlesSkippedStored,
   };
 }
 

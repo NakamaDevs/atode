@@ -735,6 +735,25 @@ Scenario: GH41-AC49 A link with no article answer keeps its link and its data
 ```
 
 ```gherkin
+Scenario: GH41-AC51 A run with --skip-stored-articles reads no stored article
+  Given a synthetic library imported once, with 40 articles on the server
+  When the import runs again with --restart and --skip-stored-articles
+  Then it reads no article of those 40 links, and the server keeps their text
+  And articles.skippedStored is 40, and new is 0
+  And without the option every article is read, and the summary has no skippedStored count
+  And the option with --dry-run or --no-articles is a usage error
+```
+
+`--skip-stored-articles` is off by default. At the start of a run, it reads
+the normalized URLs of the stored articles from `article.digests`, which
+gives no text. A run with the option does not compare a skipped text with
+GoodLinks: if GoodLinks changed the cached text after the first import,
+the server keeps the older text. The two `--restart` runs of the real run
+use the option (2026-12-19). A GoodLinks article read takes a median of
+0.14 s, so the option saves about 80,000 reads and about 700 MB of upload
+on the owner's library.
+
+```gherkin
 Scenario: GH41-AC42 The import output has no article text
   Given synthetic articles that contain the word "synthetic-article-text"
   When the import runs with --json, with and without --quiet

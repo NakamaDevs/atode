@@ -8,12 +8,18 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- `atode import goodlinks --skip-stored-articles` does not read the article
+  of a link that already has one on the server (#41). The server keeps
+  that text. The summary counts these links in `articles.skippedStored`.
+  The option is off by default.
+
 - `atode delete-account` opens the deletion page of the server of the
   profile, also a self-hosted server. `--no-browser` prints the address.
   The page asks for the sign-in and the typed account name.
 - The link store reads a link from its own line, not from its full file
   (#108). A sync page of 500 links that the store already has takes about
   20 ms for this step, not 1.2 s, with 150,000 links.
+
 - The GoodLinks import reads each link of the library (#41). GoodLinks
   can leave out whole seconds of links when a search has a start time and
   no end time. On one library of 148,481 links, the import read only
