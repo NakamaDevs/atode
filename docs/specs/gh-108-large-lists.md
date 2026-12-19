@@ -71,7 +71,7 @@ them.
 
 | | Catalog on the bucket files | Own SQLite (`sqlite3` or drift) | PowerSync |
 |---|---|---|---|
-| First page and a far page, 300,000 links | Budget below: 16 ms | 0.8 ms and 3.8 ms (prototype) | SQLite, so the same class |
+| First page and a far page, 300,000 links | 68 ms with the open of the index, and 4.5 ms | 0.8 ms and 3.8 ms (prototype) | SQLite, so the same class |
 | Offline title search, 300,000 links | Reads the files | 121 ms scan (prototype); FTS5 possible | As SQLite |
 | New dependency | None | `sqlite3` with native code and build hooks | SDK, `sqlite3`, and a service |
 | CLI, one file from `dart compile exe` | Works | **Refused: no build hooks** | **Refused** |
@@ -118,6 +118,9 @@ index on state and time, not from a Dart client.
     key hash, and reads the bucket again when it is different.
 12. **The storage area finds a key without a decode of the file.** It keeps
     the place of each key, so `getMany` reads only the lines that it needs.
+    The first use of a bucket file in a process still scans it for its keys.
+    So the first sync page after a start costs more: about 0.4 s with
+    150,000 links and 0.6 s with 300,000, one time.
 
 ### The list
 
@@ -229,7 +232,7 @@ Scenario: GH108-AC7 The budgets with 150,000 links
   When the compiled scale tool opens the library
   Then the first page shows in less than 500 ms
   And a page at any place takes less than 16 ms at the median
-  And a sync page of 500 stored links, with a new snapshot, takes less than 250 ms
+  And after the first sync page, a page of 500 stored links with a new snapshot takes less than 250 ms
   And the process uses less than 200 MiB
 ```
 

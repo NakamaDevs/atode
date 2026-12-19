@@ -2,6 +2,7 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'batch_link_store.dart';
+import 'paged_link_store.dart';
 import 'storage_area.dart';
 import 'storage_area_link_store.dart';
 
@@ -15,7 +16,7 @@ import 'storage_area_link_store.dart';
 /// every other call waits for it. Calls run one after another, so
 /// overlapping saves cannot lose a write. An entry that `Link.fromJson`
 /// rejects is left out of reads and kept as it is.
-final class KeyedLinkStore implements BatchLinkStore {
+final class KeyedLinkStore implements BatchLinkStore, PagedLinkStore {
   /// With [moveOldValue] false, the store never moves the old value: it
   /// reads it too, in [list] and [find]. The popup uses that, so only the
   /// worker writes, and the popup still shows every link before the move.
@@ -162,6 +163,20 @@ final class KeyedLinkStore implements BatchLinkStore {
         limit == null || limit >= links.length ? links : links.take(limit),
       );
     });
+  }
+
+  /// A view of the links, from the index of the area when it has one
+  /// (GH-108). Another area, such as one in memory, reads every link.
+  @override
+  Future<LinkSnapshot> snapshot(LinkView view) async {
+    final area = this.area;
+    if (area is LinkCatalogArea && moveOldValue) {
+      return _serial(() => area.linkSnapshot(view));
+    }
+    return MemoryLinkSnapshot([
+      for (final link in await list(includeArchived: true))
+        if (view.has(isRead: link.isRead, isArchived: link.isArchived)) link,
+    ]);
   }
 
   /// The readable links of each partition, with the stamp that the

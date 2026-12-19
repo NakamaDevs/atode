@@ -3,11 +3,14 @@
 //     dart compile exe tool/list_scale.dart -o list_scale
 //     list_scale fill <folder> <links> [--no-attributes]
 //     list_scale full <folder>
+//     list_scale paged <folder>
 //
 // `fill` writes synthetic links into bucket files. `full` does, in a new
 // process, what the desktop and mobile controllers did before GH-108: it
 // lists every link, filters a tab, and lists again after one change and
-// after one sync page of links that the store already has.
+// after one sync page of links that the store already has. `paged` does the
+// same steps with the pages of `KeyedLinkStore.snapshot`. Run it two times:
+// the first run makes the file links.index.
 //
 // The folder must be new or from this tool.
 import 'dart:io';
@@ -99,6 +102,47 @@ Future<void> main(List<String> arguments) async {
         'list after the sync page',
         () => store.list(includeArchived: true),
       );
+      stdout.writeln('peak rss ${ProcessInfo.maxRss >> 20} MiB');
+    case 'paged':
+      final live = await _time('first snapshot and page', () async {
+        final live = await store.snapshot(LinkView.live);
+        await live.read(0, 100);
+        return live;
+      });
+      stdout.writeln('links ${live.length}');
+      final times = <int>[];
+      for (var i = 0; i < 200; i++) {
+        final watch = Stopwatch()..start();
+        await live.read((i * 7919 * 100) % live.length, 100);
+        times.add(watch.elapsedMicroseconds);
+      }
+      times.sort();
+      stdout.writeln(
+        'page of 100 at any place: median ${times[100] / 1000} ms, '
+        'p95 ${times[190] / 1000} ms, max ${times.last / 1000} ms',
+      );
+      final first = (await live.read(0, 1)).single!;
+      await _time('mark one link read, and first page', () async {
+        await store.update(first.markRead(DateTime.utc(2026)));
+        await (await store.snapshot(LinkView.unread)).read(0, 100);
+      });
+      for (final round in ['first', 'second']) {
+        final page = [
+          for (var i = 0; i < 500; i++)
+            (await live.read(i * (live.length ~/ 500), 1)).single!,
+        ];
+        await _time('$round sync page: find 500 stored links', () async {
+          await store.findAll([for (final link in page) link.normalizedUrl]);
+        });
+        await _time('$round sync page: write 500 links', () async {
+          await store.writeAll(
+            put: [for (final link in page) link.copyWith(title: round)],
+          );
+        });
+        await _time('$round sync page: snapshot and first page', () async {
+          await (await store.snapshot(LinkView.live)).read(0, 100);
+        });
+      }
       stdout.writeln('peak rss ${ProcessInfo.maxRss >> 20} MiB');
     default:
       throw ArgumentError(command);

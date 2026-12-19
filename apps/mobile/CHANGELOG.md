@@ -8,6 +8,9 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The link store reads a link from its own line, not from its full file
+  (#108). A sync page of 500 links that the store already has takes about
+  20 ms for this step, not 1.2 s, with 150,000 links.
 - The link list and the archive answer at once after a far scroll in a
   large library (#108). Each row now has the same height, with room for a
   title of two lines, so the app builds only the rows that it shows.

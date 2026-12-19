@@ -1,7 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:atode_local/atode_local.dart';
+
+import 'link_catalog.dart';
 
 /// A [KeyedStorageArea] in a folder of files, for a library of 150,000
 /// links (GH-77).
@@ -32,7 +36,8 @@ import 'package:atode_local/atode_local.dart';
 /// it remembers, so it sees a write of another process (GH77-AC25). Two
 /// processes must not write at the same time: the caller holds a lock
 /// between processes, as the CLI does with its profile lock.
-final class BucketFileStorageArea implements PartitionedStorageArea {
+final class BucketFileStorageArea
+    implements PartitionedStorageArea, LinkCatalogArea {
   /// With [plain], the keys outside the buckets go to that area, and
   /// [getPrefixed] reads bucket keys only. [prepareFolder] runs before a
   /// write, in place of the creation of the folder. [fileCreated] runs
@@ -100,8 +105,23 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
     return (hash ^ (hash >> 16)) & (bucketCount - 1);
   }
 
-  File _bucketFile(int bucket) =>
-      File('$folder/bucket-${bucket.toRadixString(16).padLeft(2, '0')}.jsonl');
+  File _bucketFile(int bucket) => File(bucketPath(folder, bucket));
+
+  late final _catalog = LinkCatalog(
+    folder: folder,
+    bucketCount: bucketCount,
+    keyPrefix: bucketPrefix,
+    prepare: _prepare,
+    fileCreated: fileCreated,
+  );
+
+  @override
+  Future<LinkSnapshot> linkSnapshot(LinkView view) =>
+      _serial(() => _catalog.snapshot(view));
+
+  /// The bytes of bucket files that the last [linkSnapshot] read for its
+  /// index.
+  int get lastScannedBytes => _catalog.lastScannedBytes;
 
   File _plainFile(String key) {
     if (plain != null) return File('$folder/unused');
@@ -122,21 +142,26 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
     // One read, with no check first, and with the call that does not go
     // through the event loop: a list of a large library reads 256 small
     // files, and the other call costs about ten times more for each.
-    List<int>? bytes;
+    Uint8List? bytes;
     try {
       bytes = file.readAsBytesSync();
     } on PathNotFoundException {
       bytes = null;
     }
     _lastReadLength = bytes?.length;
+    final places = <String, int>{};
     if (bytes != null) {
-      final text = utf8.decode(bytes, allowMalformed: true);
-      clean = text.isEmpty || text.endsWith('\n');
-      for (final line in const LineSplitter().convert(text)) {
+      clean = bytes.isEmpty || bytes.last == _lineEnd;
+      for (final (start, stop) in _linesOf(bytes)) {
         lines++;
         Object? change;
         try {
-          change = jsonDecode(line);
+          change = jsonDecode(
+            utf8.decode(
+              Uint8List.sublistView(bytes, start, stop),
+              allowMalformed: true,
+            ),
+          );
         } on FormatException {
           continue;
         }
@@ -146,17 +171,141 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
         final key = change[0] as String;
         if (change.length == 1) {
           values.remove(key);
+          places.remove(key);
         } else {
           values[key] = change[1];
+          places[key] = _Bucket.place(start, stop - start);
         }
       }
     }
-    _buckets[bucket] = _Bucket(
-      values.keys.toSet(),
+    _buckets[bucket] = _Bucket(places, lines, clean, await _stamp(file));
+    return values;
+  }
+
+  static const _lineEnd = 0x0a;
+
+  /// The start and the end of each line of [bytes], with no line end.
+  static Iterable<(int, int)> _linesOf(Uint8List bytes) sync* {
+    var start = 0;
+    while (start < bytes.length) {
+      var stop = bytes.indexOf(_lineEnd, start);
+      if (stop < 0) stop = bytes.length;
+      yield (start, stop);
+      start = stop + 1;
+    }
+  }
+
+  var _shared = Uint8List(0);
+
+  /// The bytes of [file] in one buffer that each call uses again, so a scan
+  /// of each bucket file does not leave the size of the library as garbage.
+  /// They are valid until the next call.
+  Uint8List _readShared(File file) {
+    final open = file.openSync();
+    try {
+      final size = open.lengthSync();
+      if (_shared.length < size) _shared = Uint8List(size + size ~/ 4);
+      var count = 0;
+      while (count < size) {
+        final read = open.readIntoSync(_shared, count, size);
+        if (read == 0) break;
+        count += read;
+      }
+      return Uint8List.sublistView(_shared, 0, count);
+    } finally {
+      open.closeSync();
+    }
+  }
+
+  /// Finds the keys of [bucket] and their lines, with no decode of a value
+  /// (GH-108 Decision 12). A line that a crash cut can look complete here.
+  /// [_readLines] then fails on it, and the caller reads the full file.
+  Future<_Bucket> _scanKeys(int bucket) async {
+    final file = _bucketFile(bucket);
+    // Before the read: a change during it gives another stamp later.
+    final stamp = await _stamp(file);
+    final Uint8List bytes;
+    try {
+      bytes = _readShared(file);
+    } on PathNotFoundException {
+      return _buckets[bucket] = _Bucket({}, 0, true, null);
+    }
+    final places = <String, int>{};
+    var lines = 0;
+    for (final (start, stop) in _linesOf(bytes)) {
+      lines++;
+      // A line is `["key",value]` or `["key"]`.
+      if (stop - start < 4 ||
+          bytes[start] != 0x5b ||
+          bytes[start + 1] != 0x22 ||
+          bytes[stop - 1] != 0x5d) {
+        continue;
+      }
+      var end = start + 2;
+      while (end < stop && bytes[end] != 0x22) {
+        end += bytes[end] == 0x5c ? 2 : 1;
+      }
+      if (end + 1 >= stop) continue;
+      final String key;
+      try {
+        key = jsonDecode(
+          utf8.decode(
+            Uint8List.sublistView(bytes, start + 1, end + 1),
+            allowMalformed: true,
+          ),
+        ) as String;
+      } on FormatException {
+        continue;
+      }
+      if (bytes[end + 1] == 0x2c) {
+        places[key] = _Bucket.place(start, stop - start);
+      } else {
+        places.remove(key);
+      }
+    }
+    return _buckets[bucket] = _Bucket(
+      places,
       lines,
-      clean,
-      await _stamp(file),
+      bytes.isEmpty || bytes.last == _lineEnd,
+      stamp,
     );
+  }
+
+  /// The values of the stored [keys] of [bucket], each from its own line
+  /// (GH-108 Decision 12). Null when a line is not what [info] says: the
+  /// caller then reads the full file.
+  Map<String, Object?>? _readLines(
+    int bucket,
+    _Bucket info,
+    List<String> keys,
+  ) {
+    final values = <String, Object?>{};
+    try {
+      final file = _bucketFile(bucket).openSync();
+      try {
+        for (final key in keys) {
+          final place = info.places[key];
+          if (place == null) continue;
+          file.setPositionSync(_Bucket.offsetOf(place));
+          final change = jsonDecode(
+            utf8.decode(
+              file.readSync(_Bucket.lengthOf(place)),
+              allowMalformed: true,
+            ),
+          );
+          if (change is! List || change.length < 2 || change[0] != key) {
+            return null;
+          }
+          values[key] = change[1];
+        }
+      } finally {
+        file.closeSync();
+      }
+    } on FormatException {
+      return null;
+    } on FileSystemException {
+      return null;
+    }
     return values;
   }
 
@@ -176,9 +325,9 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
   Future<_Bucket> _info(int bucket) async {
     final known = _buckets[bucket];
     if (known == null || known.stamp != await _stamp(_bucketFile(bucket))) {
-      await _readBucket(bucket);
+      return _scanKeys(bucket);
     }
-    return _buckets[bucket]!;
+    return known;
   }
 
   @override
@@ -228,18 +377,19 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
     final info = await _info(bucket);
     final gone = [
       for (final key in remove)
-        if (info.keys.contains(key)) key,
+        if (info.places.containsKey(key)) key,
     ];
     if (put.isEmpty && gone.isEmpty) return;
     final file = _bucketFile(bucket);
-    final keysAfter = {...info.keys, ...put.keys}..removeAll(gone);
-    if (keysAfter.isEmpty) {
+    final places = {...info.places, for (final key in put.keys) key: 0};
+    gone.forEach(places.remove);
+    if (places.isEmpty) {
       if (await file.exists()) await file.delete();
       _buckets[bucket] = _Bucket({}, 0, true, null);
       return;
     }
     final newLines = put.length + gone.length;
-    if (info.lines + newLines > 2 * keysAfter.length + 64) {
+    if (info.lines + newLines > 2 * places.length + 64) {
       // Too many old lines: write the file again with one line a key.
       final values = await _readBucket(bucket)
         ..addAll(put);
@@ -247,16 +397,19 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
       await _prepare();
       final temporary = File('${file.path}.$pid.tmp');
       await _create(temporary);
-      await temporary.writeAsString(
-        [
-          for (final entry in values.entries)
-            '${jsonEncode([entry.key, entry.value])}\n',
-        ].join(),
-        flush: true,
-      );
+      final out = BytesBuilder(copy: false);
+      final places = <String, int>{};
+      for (final entry in values.entries) {
+        final line = utf8.encode(jsonEncode([entry.key, entry.value]));
+        places[entry.key] = _Bucket.place(out.length, line.length);
+        out
+          ..add(line)
+          ..addByte(_lineEnd);
+      }
+      await temporary.writeAsBytes(out.takeBytes(), flush: true);
       await temporary.rename(file.path);
       _buckets[bucket] = _Bucket(
-        values.keys.toSet(),
+        places,
         values.length,
         true,
         await _stamp(file),
@@ -265,24 +418,35 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
     }
     await _prepare();
     if (info.stamp == null) await _create(file);
-    final text = StringBuffer(info.clean ? '' : '\n');
+    final start = info.stamp?.$1 ?? 0;
+    final out = BytesBuilder(copy: false);
+    if (!info.clean) out.addByte(_lineEnd);
     for (final entry in put.entries) {
-      text.writeln(jsonEncode([entry.key, entry.value]));
+      final line = utf8.encode(jsonEncode([entry.key, entry.value]));
+      places[entry.key] = _Bucket.place(start + out.length, line.length);
+      out
+        ..add(line)
+        ..addByte(_lineEnd);
     }
     for (final key in gone) {
-      text.writeln(jsonEncode([key]));
+      out
+        ..add(utf8.encode(jsonEncode([key])))
+        ..addByte(_lineEnd);
     }
-    await file.writeAsString(
-      text.toString(),
+    final size = start + out.length;
+    await file.writeAsBytes(
+      out.takeBytes(),
       mode: FileMode.append,
       flush: true,
     );
-    _buckets[bucket] = _Bucket(
-      keysAfter,
-      info.lines + newLines,
-      true,
-      await _stamp(file),
-    );
+    final stamp = await _stamp(file);
+    if (stamp?.$1 == size) {
+      _buckets[bucket] = _Bucket(places, info.lines + newLines, true, stamp);
+    } else {
+      // Another process wrote the file at the same time, so the places are
+      // not known. The next use reads the file again.
+      _buckets.remove(bucket);
+    }
   }
 
   Future<Object?> _readPlain(String key) async {
@@ -320,8 +484,9 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
       for (final entry in byBucket.entries) {
         // A bucket that has none of the keys needs no read of its file.
         final info = await _info(entry.key);
-        if (!entry.value.any(info.keys.contains)) continue;
-        final values = await _readBucket(entry.key);
+        if (!entry.value.any(info.places.containsKey)) continue;
+        final direct = _readLines(entry.key, info, entry.value);
+        final values = direct ?? await _readBucket(entry.key);
         for (final key in entry.value) {
           if (values.containsKey(key)) found[key] = values[key];
         }
@@ -406,10 +571,22 @@ final class BucketFileStorageArea implements PartitionedStorageArea {
 
 /// What the area remembers of one bucket file.
 final class _Bucket {
-  _Bucket(this.keys, this.lines, this.clean, this.stamp);
+  _Bucket(this.places, this.lines, this.clean, this.stamp);
 
-  /// The keys that have a value.
-  final Set<String> keys;
+  static const _lengthBits = 26;
+
+  /// The place of a line as one integer, which needs no object of its own.
+  /// A line of 64 MiB or more gets a short place, so its read fails and
+  /// the caller reads the full file.
+  static int place(int offset, int length) =>
+      offset << _lengthBits | min(length, (1 << _lengthBits) - 1);
+
+  static int offsetOf(int place) => place >> _lengthBits;
+
+  static int lengthOf(int place) => place & ((1 << _lengthBits) - 1);
+
+  /// The keys that have a value, each with the [place] of its line.
+  final Map<String, int> places;
 
   /// The lines of the file.
   final int lines;

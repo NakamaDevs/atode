@@ -1,3 +1,5 @@
+import 'paged_link_store.dart';
+
 /// A key-value store of JSON values, such as `chrome.storage.local`.
 ///
 /// Values are JSON-like: null, bool, num, String, List, or Map with String
@@ -27,6 +29,14 @@ abstract interface class KeyedStorageArea implements StorageArea {
 
   /// Removes every key of [keys], in one call.
   Future<void> removeMany(Iterable<String> keys);
+}
+
+/// A [KeyedStorageArea] that can page the links under its keys from disk,
+/// with no read of the full library (GH-108).
+abstract interface class LinkCatalogArea implements KeyedStorageArea {
+  /// The view of the links stored now. Each key is a fixed prefix and the
+  /// normalized url.
+  Future<LinkSnapshot> linkSnapshot(LinkView view);
 }
 
 /// One read of a partition: its [stamp] at the time of the read, and each

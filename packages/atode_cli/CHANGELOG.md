@@ -8,6 +8,9 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The link store reads a link from its own line, not from its full file
+  (#108). A sync page of 500 links that the store already has takes about
+  20 ms for this step, not 1.2 s, with 150,000 links.
 - The GoodLinks import reads each link of the library (#41). GoodLinks
   can leave out whole seconds of links when a search has a start time and
   no end time. On one library of 148,481 links, the import read only
