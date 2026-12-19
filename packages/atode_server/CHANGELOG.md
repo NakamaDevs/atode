@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-19
+
 ### Changed
 
 - The build refuses a worktree with no `.dart_tool/package_config.json`. Dart
@@ -44,12 +46,10 @@ under the new version. See `docs/releasing.md`.
   to the pending request of that browser, makes no web session, and does not
   use up the invite when the request ended. GitHub still makes an account
   only for an ID in `ATODE_ALLOWED_GITHUB_IDS`.
-
 - `account.findLinks` gives the web app the search and the filters of
   `link.find`, through the session cookie (#99). It runs the same checks
   and the same query, so the pages, the cursors, and the refusals are the
   same. The web app has no API token, so it cannot call `link.find`.
-
 - `link.find` searches and filters all links of the account, one page
   at a time (#97). It takes a `LinkQuery`: text words, read and
   archived, tags, highlights, article text, source, a saved date range,
@@ -60,12 +60,10 @@ under the new version. See `docs/releasing.md`.
   the function `atode_link_search` and the GIN indexes `link_search_idx`
   and `article_search_idx`. Serverpod logs a "Missing Index" warning for
   each at start, as for `link_custom_attributes_idx`.
-
 - `link.changes` takes `omit`, a list of at most 8 namespace names (#77).
   Each state of the page then has its `customAttributes` without those
   namespaces. The database removes them, and the clocks stay the same.
   A call with no `omit` is as before, so each released client works.
-
 - A mirror server can follow the main server and take over (#86). With
   `ATODE_MIRROR=true`, the server waits while its database is a
   PostgreSQL standby: it answers 503 with `Retry-After: 30` to every
