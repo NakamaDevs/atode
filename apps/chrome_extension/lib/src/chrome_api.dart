@@ -179,6 +179,7 @@ final class ChromeTabs implements BrowserTabs {
 
   @override
   Future<void> show(int id, String url) async {
+    final before = await _address(id);
     final tab = await _api('tabs')
         .callMethod<JSPromise<JSObject>>(
           'update'.toJS,
@@ -193,6 +194,22 @@ final class ChromeTabs implements BrowserTabs {
           dartToJs({'focused': true}),
         )
         .toDart;
+    // Chrome loads no page when only the fragment changes, or nothing.
+    if (before?.split('#').first != url.split('#').first) return;
+    for (var i = 0; i < 20 && await _address(id) != url; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    await _api('tabs')
+        .callMethod<JSPromise<JSAny?>>('reload'.toJS, id.toJS)
+        .toDart;
+  }
+
+  /// The address of the tab [id].
+  static Future<String?> _address(int id) async {
+    final tab = await _api('tabs')
+        .callMethod<JSPromise<JSAny?>>('get'.toJS, id.toJS)
+        .toDart;
+    return _browserTab(tab)?.url;
   }
 
   @override

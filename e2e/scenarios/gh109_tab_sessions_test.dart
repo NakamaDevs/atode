@@ -287,6 +287,24 @@ void main() {
       );
       expect(await tabUrls(opened.window), hasLength(6));
 
+      // The same address again loads the page again, so a second save with
+      // the same name shows its new links.
+      Future<Page> webApp() async => (await chrome.browser.pages).singleWhere(
+        (page) => page.url?.endsWith('/#sessions') ?? false,
+      );
+      await (await webApp()).evaluate<void>('() => { window.oldPage = true }');
+      await opened.popup.bringToFront();
+      await opened.popup.click('[data-action="open-atode"]');
+      await ExtensionHarness.eventually(() async {
+        try {
+          return !(await (await webApp()).evaluate<bool>(
+            '() => window.oldPage === true',
+          ));
+        } on Exception {
+          return false; // The page is between two documents.
+        }
+      }, reason: 'The web app did not load again.');
+
       // GH109-AC9 and AC10: the server lists the session, and it opens in a
       // new window, the archived link too.
       await opened.popup.bringToFront();

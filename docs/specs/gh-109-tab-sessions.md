@@ -120,7 +120,9 @@ Not in scope:
     extension uses that tab and shows its window. It asks Chrome only for
     the tabs under the address of the server, so `tabs` is enough and no
     host permission is necessary. Another page of the server, such as
-    `/privacy`, is not the app.
+    `/privacy`, is not the app. Chrome does not load a page again when only
+    the part after `#` changes, or nothing. The extension then reloads the
+    tab. Else a second save with the same name would show the old list.
 14. **The address works on the production web app.** That app filters its
     list by `tag` at start (GH99 decision 6) and ignores `#sessions`. So
     "Open session" shows the links of the session today, and "Open Atode"
@@ -283,6 +285,7 @@ Scenario: GH109-AC13 Open the web app
   Given a server is set
   When I choose "Open Atode"
   Then the tab that shows the web app of that server goes to "#sessions" and gets the focus
+  And the page loads again, also when the address does not change
   And with no such tab, a new tab opens
 ```
 
