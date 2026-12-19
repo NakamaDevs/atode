@@ -366,6 +366,10 @@ final class TestApp {
         return FakeSignIn();
       },
       mcp: mcp,
+      post: (url, form) {
+        posts.add((url, form));
+        return answerPost();
+      },
       scheduler: (sync) => SyncScheduler(sync: sync, startTimer: timers.start),
       backup: backup
           ? (sync, report) => DesktopBackup(
@@ -386,6 +390,13 @@ final class TestApp {
       },
     );
   }
+
+  /// The forms that the app sent to the server, with their addresses.
+  final posts = <(Uri, Map<String, String>)>[];
+
+  /// The answer to each form.
+  Future<({int status, String body})> Function() answerPost = () async =>
+      (status: 200, body: '{}');
 
   /// The folder that "Open a backup folder…" gives, or null for Cancel.
   String? pickedFolder;

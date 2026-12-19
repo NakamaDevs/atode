@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:atode_backup/atode_backup.dart' show RestoreGroup;
+
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_theme/anchored_list.dart';
 import 'package:atode_theme/atode_theme.dart';
@@ -1062,9 +1065,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: ShadButton.outline(
-                      onPressed: () async {
-                        await controller.signOut();
-                        if (context.mounted) Navigator.of(context).pop();
+                      onPressed: () {
+                        // The server can be slow to end the session, and
+                        // this screen does not wait for it.
+                        unawaited(controller.signOut());
+                        Navigator.of(context).pop();
                       },
                       child: const Text('Sign out'),
                     ),

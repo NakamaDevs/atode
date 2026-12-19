@@ -8,6 +8,9 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- "Sign out" ends the sign-in of this computer on the server too (#110).
+  Before, the app only deleted its token, and the device stayed in the
+  device list.
 - The list holds only the links near the screen in memory (#108). With
   150,000 links, the app opens the list from an index and reads a page
   at a time from disk.

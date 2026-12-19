@@ -4,7 +4,8 @@ import 'dart:io' show Directory;
 
 import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_cli/atode_cli.dart';
-import 'package:atode_client/atode_client.dart' show BackupReportData;
+import 'package:atode_client/atode_client.dart'
+    show BackupReportData, PostForm, revokeDevice;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart'
     show
@@ -57,6 +58,7 @@ final class DesktopController extends ChangeNotifier {
     required this.browserSignIn,
     required this.tokenSignIn,
     required this.mcp,
+    required this.post,
     required String defaultServerUrl,
     SyncScheduler Function(Future<void> Function() sync)? scheduler,
     DesktopBackup Function(
@@ -80,6 +82,12 @@ final class DesktopController extends ChangeNotifier {
   final SignIn Function() browserSignIn;
   final SignIn Function(String token) tokenSignIn;
   final McpControl mcp;
+
+  /// Sends a form to the server, to end the device session at sign-out.
+  final PostForm post;
+
+  /// How long sign-out waits for the server.
+  static const revokeTimeout = Duration(seconds: 10);
   late final SyncScheduler _scheduler;
 
   /// The scheduled backup (GH-71), or null on a system with no backup
@@ -752,10 +760,16 @@ final class DesktopController extends ChangeNotifier {
     return false;
   }
 
-  /// Signs out: deletes the token, and keeps the links (GH34-AC8).
+  /// Signs out: deletes the token, keeps the links (GH34-AC8), and ends
+  /// the device session on the server (GH110-AC12).
+  ///
+  /// The token goes first, so a server that does not answer cannot keep
+  /// the app signed in.
   Future<void> signOut() async {
     _scheduler.stop();
+    ({String serverUrl, String token})? session;
     try {
+      session = await service.deviceSession();
       await service.signOut();
     } on VaultException catch (error) {
       message = error.message;
@@ -763,6 +777,13 @@ final class DesktopController extends ChangeNotifier {
     signedIn = false;
     selected = null;
     await refresh();
+    if (session != null) {
+      await revokeDevice(
+        session.serverUrl,
+        session.token,
+        post,
+      ).timeout(revokeTimeout, onTimeout: () => false);
+    }
   }
 
   /// Saves [url] in the local copy. Returns null, or a message for the

@@ -211,6 +211,21 @@ final class AtodeService {
     return signedIn;
   }
 
+  /// The server and the token of the device session that a sign-out ends
+  /// on the server (GH53-AC28), or null.
+  ///
+  /// A pasted token that the server did not trade is not a device session,
+  /// and a token from the environment is not this profile's to end.
+  Future<({String serverUrl, String token})?> deviceSession() async {
+    if (tokenFromEnvironment) return null;
+    final serverUrl = await settings.serverUrl();
+    final credential = await credentials.read();
+    if (serverUrl == null || credential == null || !credential.rotates) {
+      return null;
+    }
+    return (serverUrl: serverUrl, token: credential.token);
+  }
+
   /// Deletes the token from the vault, and keeps the local copy and the
   /// server URL (GH34-AC8). Returns whether a token was stored.
   ///

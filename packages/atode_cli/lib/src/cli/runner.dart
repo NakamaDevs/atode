@@ -640,17 +640,11 @@ final class _Run {
 
   Future<int> logout() async {
     none();
-    // A device session ends on the server too (GH53-AC28). A pasted token
-    // that the server did not trade is not a device session, and a token
-    // from ATODE_TOKEN is not this command's to end.
-    var revoked = false;
-    if (!service.tokenFromEnvironment) {
-      final serverUrl = await service.settings.serverUrl();
-      final credential = await service.credentials.read();
-      if (serverUrl != null && credential != null && credential.rotates) {
-        revoked = await revokeDevice(serverUrl, credential.token, io.postForm);
-      }
-    }
+    // A device session ends on the server too (GH53-AC28).
+    final session = await service.deviceSession();
+    final revoked =
+        session != null &&
+        await revokeDevice(session.serverUrl, session.token, io.postForm);
     final deleted = await service.signOut();
     emit(
       !deleted

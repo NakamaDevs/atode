@@ -113,6 +113,7 @@ Future<DesktopController> openDesktop({
     ),
     tokenSignIn: (token) =>
         PastedTokenSignIn(readToken: () async => token, open: service.open),
+    post: postForm,
     mcp: BundledMcp(
       binary: binary ?? bundledBinaryPath(executable, operatingSystem),
       profile: mcpProfile,
