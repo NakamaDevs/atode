@@ -115,64 +115,87 @@ Scenario: GH109-AC1 Save each tab of the window
   When I choose "Save all tabs"
   Then the server has one link for each address with one session tag
   And each tab stays open
+```
 
+```gherkin
 Scenario: GH109-AC2 Name a session
   Given I type "Taxes 2026" as the name
   When I save the tabs
   Then the tag is "session:Taxes 2026"
   And with no name the tag is "session:" and the local date and time
+```
 
+```gherkin
 Scenario: GH109-AC3 Keep the data of a link that exists
   Given a tab shows a saved link with tags, a favorite, a read time, an archive time and customAttributes
   When I save the tabs
   Then the link gains the session tag and no other field changes
   And there is no second link
+```
 
+```gherkin
 Scenario: GH109-AC4 Skip pages that cannot be links
   Given the window has chrome, file, about and extension pages
   When I save the tabs
   Then they are skipped and the popup shows their number
+```
 
+```gherkin
 Scenario: GH109-AC5 Save in batches
   Given a window has 250 web tabs
   When I save the tabs
   Then the extension makes 3 save calls of at most 100 links and 256 KiB
+```
 
+```gherkin
 Scenario: GH109-AC6 Close only saved tabs
   Given one batch fails, and one saved tab moved to another address
   When I choose "Save and close tabs"
   Then only the saved tabs that did not move are closed
   And an empty tab opens first when no other tab would stay
+```
 
+```gherkin
 Scenario: GH109-AC7 Report a failure
   Given the server does not answer, or the account is full
   When I save the tabs
   Then the popup shows the number of tabs not saved and the reason
   And nothing waits in the outbox, and each tab that was not saved stays open
   And a second save with the same name saves the rest with no duplicate
+```
 
+```gherkin
 Scenario: GH109-AC8 Confirm the tag
   Given another device changes the tags between the two calls
   When the answer has no session tag
   Then the extension adds the tag to the answered tags one time
   And a link that still has no tag, or is deleted, counts as not saved
+```
 
+```gherkin
 Scenario: GH109-AC9 List the sessions
   Given the server has links with session tags
   When I choose "Sessions"
   Then the popup shows each name with its number of links, newest first
   And a partial list says so
+```
 
+```gherkin
 Scenario: GH109-AC10 Open a session again
   Given a session has more links than one page, and one is archived
   When I choose "Open"
   Then one new window has each link, in the order of the answer
+```
 
+```gherkin
 Scenario: GH109-AC11 Ask for the least permission
   Given the built extension
+  When Chrome reads its manifest
   Then it asks for tabs and not for activeTab
   And the Store reasons and the privacy answers name the tabs permission
+```
 
+```gherkin
 Scenario: GH109-AC12 Sign in first
   Given no server is set
   When I save the tabs
