@@ -24,6 +24,18 @@ The numbers before are from one run.
 | Most rows in the page | 60 |
 | Reload at link 3,000 | the same link at the same pixel |
 
+| macOS, profile build, 150,000 links | Before | After |
+|---|---|---|
+| Load with a stored index | 1,415 ms | 14 ms |
+| Load that makes the index | no index | 504 ms |
+| Scroll of 3,000 pixels a second, build time of a frame, median / p95 / max | 0.5 / 2.4 / 3.9 ms | 0.7 / 2.5 / 10.4 ms |
+| Scroll of 20,000 pixels a second, build time of a frame, median / p95 / max | 1.7 / 3.3 / 5.1 ms | 1.5 / 3.1 / 15.3 ms |
+| 20 jumps to far places | stopped after more than 64 s with no end, at 11.7 GiB of memory | finished, slowest build 49.9 ms |
+| Memory after the scrolls | 305 MiB | 254 MiB |
+
+One run each. No scroll has a frame over 16.7 ms, before or after. A far
+jump takes one slow frame of 36 to 50 ms.
+
 | Android emulator, profile build, 150,000 links | Before | After |
 |---|---|---|
 | Load with a stored index | 2,115 ms | 18 ms |
@@ -41,6 +53,7 @@ nothing about a phone.
 Not measured: an iPhone. Flutter has no profile mode on the iOS simulator.
 
 - `data-layer.txt`: each run of the compiled tool.
+- `macos.txt`: both runs on macOS.
 - `android.txt`: both runs on the Android emulator.
 - `web-list.txt`: the Chrome run at 6,000 pixels a second.
 - `web-list-busy.txt`: the same run on the busy Mac.
