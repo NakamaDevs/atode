@@ -8,6 +8,9 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The link list and the archive answer at once after a far scroll in a
+  large library (#108). Each row now has the same height, with room for a
+  title of two lines, so the app builds only the rows that it shows.
 - The list cache compares the size and the time of a link file before
   and after it reads the file (#77). Before, a second program that wrote
   the file again with the same size during the read was not seen.

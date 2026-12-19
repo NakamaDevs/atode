@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The link list answers at once after a far scroll in a large library
+  (#108). Each row now has the same height, so the app builds only the
+  rows that it shows. Before, it built every row that the scroll passed:
+  that could stop the app for minutes and use many gigabytes of memory.
 - The rule that makes the attribute filter JSON is now in `atode_core`,
   so the web app uses the same rule (#99). The filter works as before.
 - Search and filter all links on the server (#97). The search reads the

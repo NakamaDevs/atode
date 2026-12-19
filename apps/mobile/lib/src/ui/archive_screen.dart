@@ -64,20 +64,24 @@ class ArchiveScreen extends StatelessWidget {
           ),
           body: links.isEmpty
               ? const Center(child: Text('No archived links.'))
-              : ListView.separated(
+              : ListView.builder(
                   key: const ValueKey('archived-links'),
                   padding: EdgeInsets.zero,
+                  prototypeItem: const RowPrototype(
+                    padding: _ArchivedRow.padding,
+                  ),
                   itemCount: links.length,
-                  separatorBuilder: (_, _) =>
-                      const ShadSeparator.horizontal(margin: EdgeInsets.zero),
-                  itemBuilder: (context, i) => _ArchivedRow(
-                    link: links[i],
-                    checked: controller.checked.contains(
-                      links[i].normalizedUrl,
+                  itemBuilder: (context, i) => SeparatedRow(
+                    first: i == 0,
+                    child: _ArchivedRow(
+                      link: links[i],
+                      checked: controller.checked.contains(
+                        links[i].normalizedUrl,
+                      ),
+                      onChecked: () => controller.toggleChecked(links[i]),
+                      onDelete: () =>
+                          _askDelete(context, [links[i].normalizedUrl]),
                     ),
-                    onChecked: () => controller.toggleChecked(links[i]),
-                    onDelete: () =>
-                        _askDelete(context, [links[i].normalizedUrl]),
                   ),
                 ),
           bottom: links.isEmpty
@@ -125,6 +129,8 @@ class _ArchivedRow extends StatelessWidget {
     required this.onDelete,
   });
 
+  static const padding = EdgeInsets.fromLTRB(16, 8, 4, 8);
+
   final Link link;
   final bool checked;
   final VoidCallback onChecked;
@@ -132,11 +138,10 @@ class _ArchivedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
     final title = link.title.isEmpty ? link.url : link.title;
     return Padding(
       key: const ValueKey('archived-row'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+      padding: padding,
       child: Row(
         children: [
           Semantics(
@@ -149,26 +154,7 @@ class _ArchivedRow extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: MergeSemantics(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.p.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    Uri.tryParse(link.url)?.host ?? '',
-                    style: mutedStyle(theme),
-                  ),
-                ],
-              ),
-            ),
+            child: MergeSemantics(child: LinkText(link: link)),
           ),
           IconAction(
             buttonKey: const ValueKey('delete'),

@@ -558,18 +558,25 @@ class _LinksScreenState extends State<LinksScreen> {
       );
     }
     final list = ListView.builder(
+      key: const Key('links'),
       padding: const EdgeInsets.symmetric(vertical: 4),
+      // Each row has the height of this one. Without it, a far scroll
+      // builds every row that it passes (GH108-AC1).
+      prototypeItem: LinkTile(
+        link: links.first,
+        synced: false,
+        selected: false,
+        controller: controller,
+        onDelete: () {},
+      ),
       itemCount: links.length + (controller.hasMore ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == links.length) {
           return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: ShadButton.ghost(
-                key: const Key('show-more'),
-                onPressed: controller.showMore,
-                child: const Text('Show more'),
-              ),
+            child: ShadButton.ghost(
+              key: const Key('show-more'),
+              onPressed: controller.showMore,
+              child: const Text('Show more'),
             ),
           );
         }

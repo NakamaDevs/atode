@@ -198,15 +198,16 @@ class LinksScreen extends StatelessWidget {
                   ),
                 ],
               )
-            : ListView.separated(
+            : ListView.builder(
                 key: const ValueKey('links'),
                 physics: _physics,
                 padding: EdgeInsets.zero,
+                prototypeItem: const RowPrototype(padding: _LinkRow.padding),
                 itemCount: links.length,
-                separatorBuilder: (_, _) =>
-                    const ShadSeparator.horizontal(margin: EdgeInsets.zero),
-                itemBuilder: (context, i) =>
-                    _LinkRow(link: links[i], openLink: openLink),
+                itemBuilder: (context, i) => SeparatedRow(
+                  first: i == 0,
+                  child: _LinkRow(link: links[i], openLink: openLink),
+                ),
               ),
       ),
       bottom: lines.isEmpty
@@ -236,6 +237,8 @@ class LinksScreen extends StatelessWidget {
 class _LinkRow extends StatelessWidget {
   const _LinkRow({required this.link, required this.openLink});
 
+  static const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
+
   final Link link;
   final LinkLauncher openLink;
 
@@ -258,8 +261,6 @@ class _LinkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
-    final host = Uri.tryParse(link.url)?.host ?? '';
     // One node for the row: it reads the title, a line break, and the
     // host, as the Material list tile did (GH60-AC15). It is a link with a
     // tap action, so a screen reader and the E2E can open it (GH-85).
@@ -277,22 +278,8 @@ class _LinkRow extends StatelessWidget {
           // the finger lifts after a long press.
           onLongPress: () {},
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  link.title.isEmpty ? link.url : link.title,
-                  style: theme.textTheme.p.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(host, style: mutedStyle(theme)),
-              ],
-            ),
+            padding: padding,
+            child: LinkText(link: link),
           ),
         ),
       ),

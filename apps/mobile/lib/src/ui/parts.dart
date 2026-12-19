@@ -1,3 +1,4 @@
+import 'package:atode_core/atode_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -6,6 +7,90 @@ import 'package:shad/shad.dart';
 /// The style of text that is less important than the text near it.
 TextStyle mutedStyle(ShadThemeData theme) =>
     theme.textTheme.muted.copyWith(color: theme.colorScheme.mutedForeground);
+
+/// The title of a link in at most two lines, and its host.
+class LinkText extends StatelessWidget {
+  const LinkText({super.key, required this.link});
+
+  final Link link;
+
+  @override
+  Widget build(BuildContext context) => _TwoTexts(
+    title: link.title.isEmpty ? link.url : link.title,
+    host: Uri.tryParse(link.url)?.host ?? '',
+  );
+}
+
+class _TwoTexts extends StatelessWidget {
+  const _TwoTexts({required this.title, required this.host});
+
+  final String title;
+  final String host;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      // The rows of a list have one height. A title of one line is in the
+      // middle of its row.
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.p.copyWith(fontWeight: FontWeight.w500),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          host,
+          style: mutedStyle(theme),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+  }
+}
+
+/// A row with the tallest content, a title of two lines. A list gives each
+/// row the height of this one, so a far scroll builds only the rows that it
+/// shows (GH108-AC1). It grows with the text size of the system.
+class RowPrototype extends StatelessWidget {
+  const RowPrototype({super.key, required this.padding});
+
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => SeparatedRow(
+    first: false,
+    child: Padding(
+      padding: padding,
+      child: const _TwoTexts(title: 'A\nA', host: 'a'),
+    ),
+  );
+}
+
+/// A list row with a line above it, except the [first] row.
+class SeparatedRow extends StatelessWidget {
+  const SeparatedRow({super.key, required this.first, required this.child});
+
+  final bool first;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: first
+          ? null
+          : Border(
+              top: BorderSide(color: ShadTheme.of(context).colorScheme.border),
+            ),
+    ),
+    child: Padding(padding: const EdgeInsets.only(top: 1), child: child),
+  );
+}
 
 /// One screen: the bar at the top, the body, and an optional part at the
 /// bottom. It keeps clear of the system bars and of the keyboard.
