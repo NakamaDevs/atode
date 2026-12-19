@@ -63,6 +63,8 @@ void main() {
       goodLinksTime(
         library.links[249].addedAt.subtract(const Duration(seconds: 1)),
       ),
+      '--added-before',
+      '2100-01-01T00:00:00Z',
       '--limit',
       '250',
     ]);
@@ -119,7 +121,7 @@ void main() {
     final before = goodLinksTime(group.add(const Duration(seconds: 1)));
     final after = goodLinksTime(group.subtract(const Duration(seconds: 1)));
     final second = library.requests
-        .where((request) => request.contains('--added-before'))
+        .where((request) => request.contains(before))
         .toList();
     expect(second, [
       for (final offset in [0, 250, 500])
@@ -147,6 +149,8 @@ void main() {
       'oldest-saved',
       '--added-after',
       goodLinksTime(group),
+      '--added-before',
+      '2100-01-01T00:00:00Z',
       '--limit',
       '250',
     ]);
@@ -365,5 +369,30 @@ void main() {
     expect(ids.toSet(), hasLength(1311));
     expect(ids, hasLength(1311));
     expect(library.requests.where((r) => r.contains('--offset')), isEmpty);
+  });
+
+  test('GH41-AC50: reads the links that GoodLinks leaves out of a request '
+      'with --added-after alone', () async {
+    // As in the owner's library: one bulk save put thousands of links in
+    // a few seconds, and `--added-after` with no `--added-before` left
+    // those seconds out.
+    final library = SyntheticLibrary([
+      for (var i = 0; i < 300; i++) at('a$i', 19700 + i),
+      for (var s = 0; s < 4; s++)
+        for (var i = 0; i < 30; i++) at('b$s-$i', 20000 + s),
+      for (var i = 0; i < 300; i++) at('c$i', 20010 + i * 60),
+    ], fractional: true);
+    library.afterOnlyHides.addAll([
+      for (var s = 0; s < 4; s++)
+        DateTime.utc(2012).add(Duration(seconds: 20000 + s)),
+    ]);
+    final read = await readAll(library);
+    expect(read.ids.toSet(), hasLength(720));
+    expect(read.ids, hasLength(720));
+    for (final request in library.linkRequests) {
+      if (request.contains('--added-after')) {
+        expect(request, contains('--added-before'));
+      }
+    }
   });
 }

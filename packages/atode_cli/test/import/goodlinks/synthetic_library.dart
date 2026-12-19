@@ -151,6 +151,13 @@ final class SyntheticLibrary {
   /// time come in another order, as GoodLinks can give them.
   int unstableNext = 0;
 
+  /// Shown seconds whose links a request with `--added-after` and no
+  /// `--added-before` leaves out when its time is less than one minute
+  /// before them. GoodLinks 4.1.2 did this to 6,456 of 148,481 links of
+  /// the owner's library; the same request with `--added-before` gave
+  /// them all (GH41-AC50, 2026-12-19).
+  final afterOnlyHides = <DateTime>{};
+
   /// How many of the next requests fail.
   int failNext = 0;
 
@@ -256,10 +263,16 @@ final class SyntheticLibrary {
     if (sort != 'oldest-saved' || limit < 1 || limit > 1000) {
       return const GoodLinksOutput(64, '', 'Error: Invalid value.');
     }
+    bool hidden(GoodLinksLink link) =>
+        after != null &&
+        before == null &&
+        afterOnlyHides.contains(link.addedAt) &&
+        link.addedAt.difference(after).inSeconds < 60;
     var matches = [
       for (final link in links)
         if ((after == null || trueTime(link).isAfter(after)) &&
-            (before == null || trueTime(link).isBefore(before)))
+            (before == null || trueTime(link).isBefore(before)) &&
+            !hidden(link))
           link,
     ];
     if (fractional) {

@@ -8,6 +8,12 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The GoodLinks import reads each link of the library (#41). GoodLinks
+  can leave out whole seconds of links when a search has a start time and
+  no end time. On one library of 148,481 links, the import read only
+  142,025. Each search now has an end time too, and the import reads all
+  148,481.
+
 - The GoodLinks import goes on when GoodLinks gives no answer for the
   article text of one link (#41). It tries 3 times, then it stores the
   link and its GoodLinks data with no article, and counts it in

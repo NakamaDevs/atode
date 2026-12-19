@@ -46,6 +46,12 @@ final class GoodLinksPager {
 
   static const _second = Duration(seconds: 1);
 
+  /// The upper limit of each request with `--added-after`. GoodLinks 4.1.2
+  /// can leave out whole seconds when `--added-after` comes with no
+  /// `--added-before`: it left out 6,456 of 148,481 links of the owner's
+  /// library. The same request with this limit gives them (GH41-AC50).
+  static final searchEnd = DateTime.utc(2100);
+
   /// Reads the next step after [cursor] and gives its new links to
   /// [onLinks], in one call or, for a second with more links than a page,
   /// in one call for each request. A link comes one time.
@@ -72,6 +78,7 @@ final class GoodLinksPager {
           addedAfter: at == null
               ? null
               : (cursor.exclusive ? at : at.subtract(_second)),
+          addedBefore: at == null ? null : searchEnd,
           offset: offset == 0 ? null : offset,
         ),
       );

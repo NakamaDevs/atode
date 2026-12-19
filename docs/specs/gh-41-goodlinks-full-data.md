@@ -458,6 +458,25 @@ Scenario: GH41-AC25 The real run gives counts only
   And no title, URL, or text goes into the repository or an issue
 ```
 
+```gherkin
+Scenario: GH41-AC50 The import reads the links that --added-after alone leaves out
+  Given a synthetic library where a request with --added-after and no --added-before leaves out 4 seconds of links
+  When the pager reads the library
+  Then it reads every link one time
+  And each request with --added-after also has --added-before
+```
+
+GoodLinks 4.1.2 can leave out whole seconds when a `link search` request
+has `--added-after` and no `--added-before`. On the owner's library, the
+pager read 142,025 of 148,481 links and gave no warning. A bulk save put
+7,753 links into 5 seconds, and 6,337 of them were left out. Another 119
+links in 118 other seconds were left out too. The same request with
+`--added-before` gave each link. So each pager request with
+`--added-after` also sends `--added-before 2100-01-01T00:00:00Z`. With
+that change, a read-only pager run read 148,481 links, the count that the
+GoodLinks app shows (2026-12-19). A month-by-month list with both limits
+gave the same IDs, apart from 2 links saved at 1970-01-01T00:00:00Z.
+
 Article text (Markdown from `link content --auto-download false`) is
 step 3, with its own table and a second migration.
 

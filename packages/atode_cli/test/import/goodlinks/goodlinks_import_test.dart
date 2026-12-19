@@ -271,6 +271,8 @@ void main() {
       goodLinksTime(
         library.links[747].addedAt.subtract(const Duration(seconds: 1)),
       ),
+      '--added-before',
+      '2100-01-01T00:00:00Z',
       '--limit',
       '250',
     ]);
