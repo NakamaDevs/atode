@@ -19,7 +19,9 @@ class _TabOptionsViewState extends State<TabOptionsView> {
   void initState() {
     super.initState();
     component.controller.onChange = () => setState(() {});
-    component.controller.start();
+    // Only a browser has the worker that answers. A server rendering ends
+    // before an answer could come.
+    if (kIsWeb) component.controller.start();
   }
 
   @override
