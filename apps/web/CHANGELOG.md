@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-19
+
 - The build refuses a worktree with no `.dart_tool/package_config.json`. Dart
   would silently use the packages of another checkout. Nothing changes for
   the user.
