@@ -45,6 +45,28 @@ KeyedLinkStore _open(String folder) => KeyedLinkStore(
   BucketFileStorageArea(folder, bucketPrefix: KeyedLinkStore.keyPrefix),
 );
 
+/// The peak memory of this process in MiB. On Linux, [ProcessInfo.maxRss]
+/// also has the peak of the program that started this one, so a test runner
+/// of 220 MiB shows as 220 MiB here. `VmHWM` starts at zero with the program.
+int get _peakRss {
+  final status = File('/proc/self/status');
+  if (!status.existsSync()) return ProcessInfo.maxRss >> 20;
+  final line = status.readAsLinesSync().firstWhere(
+    (line) => line.startsWith('VmHWM:'),
+  );
+  return int.parse(RegExp(r'\d+').firstMatch(line)![0]!) >> 10;
+}
+
+/// Appends the bytes of one sync page to 256 files and flushes each one, as
+/// the store does. This is the part of a write that only the disk decides.
+Future<void> _flushFiles(Directory folder) async {
+  final bytes = List.filled(2600, 32);
+  for (var i = 0; i < 256; i++) {
+    await File('${folder.path}/$i')
+        .writeAsBytes(bytes, mode: FileMode.append, flush: true);
+  }
+}
+
 Future<T> _time<T>(String label, Future<T> Function() step) async {
   final watch = Stopwatch()..start();
   final result = await step();
@@ -102,7 +124,7 @@ Future<void> main(List<String> arguments) async {
         'list after the sync page',
         () => store.list(includeArchived: true),
       );
-      stdout.writeln('peak rss ${ProcessInfo.maxRss >> 20} MiB');
+      stdout.writeln('peak rss $_peakRss MiB');
     case 'paged':
       final live = await _time('first snapshot and page', () async {
         final live = await store.snapshot(LinkView.live);
@@ -126,24 +148,32 @@ Future<void> main(List<String> arguments) async {
         await store.update(first.markRead(DateTime.utc(2026)));
         await (await store.snapshot(LinkView.unread)).read(0, 100);
       });
-      for (final round in ['first', 'second']) {
+      final disk = Directory('$folder-disk')..createSync();
+      for (var round = 0; round <= 5; round++) {
         final page = [
           for (var i = 0; i < 500; i++)
             (await live.read(i * (live.length ~/ 500), 1)).single!,
         ];
-        await _time('$round sync page: find 500 stored links', () async {
+        await _time('sync page $round: find 500 stored links', () async {
           await store.findAll([for (final link in page) link.normalizedUrl]);
         });
-        await _time('$round sync page: write 500 links', () async {
+        await _time('sync page $round: write 500 links', () async {
           await store.writeAll(
-            put: [for (final link in page) link.copyWith(title: round)],
+            put: [
+              for (final link in page) link.copyWith(title: 'Round $round'),
+            ],
           );
         });
-        await _time('$round sync page: snapshot and first page', () async {
+        await _time('sync page $round: snapshot and first page', () async {
           await (await store.snapshot(LinkView.live)).read(0, 100);
         });
+        await _time(
+          'sync page $round: only the disk flushes of a write',
+          () => _flushFiles(disk),
+        );
       }
-      stdout.writeln('peak rss ${ProcessInfo.maxRss >> 20} MiB');
+      disk.deleteSync(recursive: true);
+      stdout.writeln('peak rss $_peakRss MiB');
     default:
       throw ArgumentError(command);
   }

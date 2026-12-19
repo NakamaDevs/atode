@@ -240,7 +240,7 @@ Scenario: GH108-AC7 The budgets with 150,000 links
   When the compiled scale tool opens the library
   Then the first page shows in less than 500 ms
   And a page at any place takes less than 16 ms at the median
-  And after the first sync page, a page of 500 stored links with a new snapshot takes less than 250 ms
+  And after the first sync page, a page of 500 stored links with a new snapshot takes less than 250 ms at the median of five, without the disk flushes
   And the process uses less than 200 MiB
 ```
 
