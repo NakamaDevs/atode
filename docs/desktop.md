@@ -41,6 +41,34 @@ the `mcp` item, also when an MCP client starts it. Enter the password and
 choose **Always Allow** each time. If you choose **Deny**, or the app shows
 the sign-in screen, sign in once. There is no old item to remove.
 
+### Update from 0.10.0 or earlier
+
+Those versions keep all links in one file, `atode.links.v1.json`. The first
+start of a new version moves the links to 256 bucket files, then makes the
+index `links.index`. Your links, your sign-in, and your unsent changes
+stay.
+
+1. Wait until the status line shows that everything is synced. Then quit
+   Atode.
+2. Copy the profile folder, so you can go back:
+
+   ```sh
+   cp -Rp ~/Library/Application\ Support/atode/desktop ~/atode-desktop-before-update
+   ```
+
+3. Replace the app, and open the new one. The window can be empty or not
+   answer while the links move. Let it finish.
+
+**Do not open the old version on a moved profile.** It shows no links, and
+its next sync clears the list of unsent changes without sending them. To go
+back, quit Atode, put the copied folder back, and open the old version.
+
+Version 0.3.0 and earlier do not keep the GoodLinks data of a link. After
+the update, a link that was already there gets this data only when it
+changes on the server. To get it for all links, sync, sign out, and sign in
+again: the next sync then reads every link again. Do this before the first
+backup, because a backup holds what this computer has.
+
 ## Install on Linux
 
 The packages are for Linux x64. The app needs GTK 3, and a Secret Service
