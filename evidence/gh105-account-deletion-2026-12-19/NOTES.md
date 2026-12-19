@@ -8,6 +8,8 @@ are synthetic. No run touched a deployed server.
 | `dart test scenarios/gh105_account_deletion_test.dart` in Chrome, local server and stub GitHub | 3 passed. A person with GitHub signs in, comes back to the page, downloads and unpacks a backup, signs in again after 11 minutes, and deletes. A person with a passkey does the same. Another return address goes to `/`. See `e2e-output.txt`. |
 | Server integration: `account_delete_test.dart`, `account_export_test.dart`, `github_sign_in_test.dart` | 15, 8, and 30 passed |
 | The same tests with a guard removed | They fail. Removed guards: the fresh sign-in, the account check under the write lock, the retry after a deadlock, the block of exports, and the snapshot. |
+| All 30 files of `e2e/scenarios`, each in its own process, after the rebase on `18c4aae2` | No failure. The two desktop files (`gh30_desktop_test.dart`, `gh77_desktop_scale_test.dart`) skip their tests in this run. |
+| `mise run verify` after the rebase | Passed |
 
 ## The write race
 
