@@ -8,7 +8,7 @@ import '../mobile_controller.dart';
 import 'parts.dart';
 
 /// Sign in with a passkey on iOS (GH22-AC11), or paste a server URL and a
-/// token, check the connection, or disconnect (GH20-AC1 to GH20-AC3,
+/// token, check the connection, or sign out (GH20-AC1 to GH20-AC3,
 /// GH20-AC6).
 ///
 /// The token field is a password field, and it is empty after Save. The
@@ -105,9 +105,9 @@ class _SyncScreenState extends State<SyncScreen> {
     });
   }
 
-  Future<void> _disconnect() async {
+  Future<void> _signOut() async {
     setState(() => _busy = true);
-    await widget.controller.disconnect();
+    await widget.controller.signOut();
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -142,10 +142,10 @@ class _SyncScreenState extends State<SyncScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: ShadButton.outline(
-                    key: const ValueKey('disconnect'),
+                    key: const ValueKey('sign-out'),
                     enabled: !_busy,
-                    onPressed: _disconnect,
-                    child: const Text('Disconnect'),
+                    onPressed: _signOut,
+                    child: const Text('Sign out'),
                   ),
                 ),
               const SizedBox(height: 24),

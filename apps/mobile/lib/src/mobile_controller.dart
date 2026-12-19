@@ -413,7 +413,7 @@ final class MobileController extends ChangeNotifier {
   /// After a passkey sign-in it first signs the device out on the server,
   /// and deletes the session also when that call fails (GH22-AC15). A
   /// pasted token is not revoked: the person may use it elsewhere.
-  Future<void> disconnect() async {
+  Future<void> signOut() async {
     final current = await _readSettings();
     if (current != null && await _passkeySession(current) != null) {
       await revokeDevice(current.serverUrl, current.token, _postForm);

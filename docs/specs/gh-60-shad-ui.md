@@ -293,7 +293,7 @@ release is `mobile-v0.4.0`.
 Decisions for the mobile screens:
 
 - Each key of the tests stays: `open-sync`, `links`, `link-row`, `status`,
-  `saved-url`, `disconnect`, `server-url`, `token`, `save-sync`, and
+  `saved-url`, `sign-out`, `server-url`, `token`, `save-sync`, and
   `sync-message`. The texts stay the same.
 - The Maestro flows and the Android E2E find parts of the screen by their
   accessibility text. So the icon button reads "Sync settings", the back
@@ -351,7 +351,7 @@ Scenario: GH60-AC15 Keep the behavior of the mobile app
   And a tap on the label of a field puts the cursor in that field
   And a pull down on the list starts one sync
   And on iOS a swipe from the left edge closes the sync screen
-  And Save and Disconnect are off while a check runs
+  And Save and Sign out are off while a check runs
 ```
 
 ```gherkin

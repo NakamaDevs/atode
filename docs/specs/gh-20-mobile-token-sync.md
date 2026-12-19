@@ -44,7 +44,7 @@ Release: `mobile-v0.3.0`. Milestone: Mobile app v1.
    `describeSyncError`, for example "Sync failed: the server refused the
    token." It never shows a server message or the token. Local saves keep
    working.
-6. **Disconnect** clears the settings and the access token from the secure
+6. **Sign out** clears the settings and the access token from the secure
    store, and sync stops. The links stay.
 7. **Android Auto Backup excludes the secure store.** The rules exclude the
    shared preferences file of `flutter_secure_storage`
@@ -122,9 +122,9 @@ Scenario: GH20-AC5 Report a failed sync without secrets
 Proof: widget test (V2-AC17).
 
 ```gherkin
-Scenario: GH20-AC6 Disconnect
+Scenario: GH20-AC6 Sign out
   Given the app has settings
-  When I tap Disconnect
+  When I tap Sign out
   Then the secure store holds no settings and no access token
   And the links stay
 ```

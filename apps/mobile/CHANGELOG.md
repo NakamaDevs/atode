@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- "Sign out" replaces "Disconnect" on the sync screen (#110). It works as
+  before.
 - The list holds only the links near the screen in memory (#108). With
   150,000 links, the app opens the list from an index and reads a page
   at a time from disk.

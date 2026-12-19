@@ -15,7 +15,7 @@ random token (e2e/bin/mobile_sync_server.dart). Then it checks:
 5. V2-AC15: no app log (Android) and no app file (iOS) holds the token.
 6. GH69-AC17: the archive screen deletes 1 archived link, then 2 more with
    Select all, and the server keeps 3 tombstones.
-7. GH20-AC6: Disconnect removes the token.
+7. GH20-AC6: Sign out removes the token.
 
 The token goes to Maestro only in the environment variable
 MAESTRO_ATODE_TOKEN. This script never prints it: every logged text has the
@@ -392,10 +392,10 @@ def main() -> int:
         check(not leaks, f"no file or log line in {where} holds the run token {leaks or ''}".strip())
         log()
 
-        log("GH20-AC6: Disconnect")
-        maestro("sync_disconnect.yaml")
+        log("GH20-AC6: Sign out")
+        maestro("sync_sign_out.yaml")
         check(True, 'the app shows "Sync is off."')
-        device.screenshot("4-disconnected")
+        device.screenshot("4-signed-out")
         maestro("sync_back.yaml")
 
         if DEPLOYED_URL:
@@ -408,8 +408,8 @@ def main() -> int:
             check(True, 'the deployed server refused the token, and the app shows "The server refused the token."')
             device.screenshot("5-deployed-refused")
             maestro("sync_back.yaml")
-            maestro("sync_disconnect.yaml")
-            check(True, "Disconnect removed the synthetic token")
+            maestro("sync_sign_out.yaml")
+            check(True, "Sign out removed the synthetic token")
     except Exception as error:  # noqa: BLE001 - every failure ends the run
         failed = redact(str(error))
         log(f"FAIL: {failed}")

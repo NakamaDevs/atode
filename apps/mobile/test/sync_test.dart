@@ -228,7 +228,7 @@ void main() {
     expect(find.textContaining('synthetic server text'), findsNothing);
   });
 
-  testWidgets('GH20-AC6 Disconnect clears the secrets and keeps the links', (
+  testWidgets('GH20-AC6 Sign out clears the secrets and keeps the links', (
     tester,
   ) async {
     connected();
@@ -237,7 +237,9 @@ void main() {
     await start(tester, controller());
     await tester.tap(find.byKey(const ValueKey('open-sync')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('disconnect')));
+    expect(find.text('Sign out'), findsOneWidget);
+    expect(find.text('Disconnect'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('sign-out')));
     await tester.pumpAndSettle();
     expect(secrets.values, isEmpty);
     expect(
@@ -263,7 +265,7 @@ void main() {
       tester.getTopLeft(line).dy,
       lessThan(tester.getTopLeft(find.byKey(const ValueKey('server-url'))).dy),
     );
-    expect(find.byKey(const ValueKey('disconnect')), findsNothing);
+    expect(find.byKey(const ValueKey('sign-out')), findsNothing);
   });
 
   testWidgets('GH22-AC19 the first line names the host of a saved token', (

@@ -225,7 +225,7 @@ void main() {
       expect(message, isNot(contains(secret)));
       expect(stored, isNot(contains(secret)));
     }
-    await app.disconnect();
+    await app.signOut();
     expect(routes.revoked, [refresh]);
     expect(await secrets.get(StorageAreaSyncSettings.key), isNull);
   });

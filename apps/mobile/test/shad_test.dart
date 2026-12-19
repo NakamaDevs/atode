@@ -258,7 +258,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('GH60-AC15 Save and Disconnect are off while a check runs', (
+  testWidgets('GH60-AC15 Save and Sign out are off while a check runs', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
@@ -280,7 +280,7 @@ void main() {
     bool on(String key) =>
         tester.widget<ShadButton>(find.byKey(ValueKey(key))).enabled;
     expect(on('save-sync'), isTrue);
-    expect(on('disconnect'), isTrue);
+    expect(on('sign-out'), isTrue);
     await tester.enterText(
       find.byKey(const ValueKey('server-url')),
       'http://localhost:8080',
@@ -293,11 +293,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(on('save-sync'), isFalse);
-    expect(on('disconnect'), isFalse);
+    expect(on('sign-out'), isFalse);
     gate.complete(ServerCheck.connected);
     await tester.pumpAndSettle();
     expect(on('save-sync'), isTrue);
-    expect(on('disconnect'), isTrue);
+    expect(on('sign-out'), isTrue);
     handle.dispose();
   });
 

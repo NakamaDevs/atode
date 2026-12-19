@@ -2,7 +2,7 @@
 appId: com.nakamadevs.atode
 ---
 - tapOn: "Sync settings"
-- tapOn: "Disconnect"
+- tapOn: "Sign out"
 - extendedWaitUntil:
     visible: "Sync is off."
     timeout: 10000

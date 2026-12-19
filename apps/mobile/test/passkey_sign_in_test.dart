@@ -202,7 +202,7 @@ void main() {
     test('revokes the session, then deletes it', () async {
       final app = controller();
       await app.signInWithPasskey(serverUrl: server);
-      await app.disconnect();
+      await app.signOut();
       expect(routes.revoked, [refresh]);
       expect(await secrets.get(StorageAreaSyncSettings.key), isNull);
       expect(app.accountName, isNull);
@@ -213,14 +213,14 @@ void main() {
       final app = controller();
       await app.signInWithPasskey(serverUrl: server);
       routes.revokeFails = true;
-      await app.disconnect();
+      await app.signOut();
       expect(await secrets.get(StorageAreaSyncSettings.key), isNull);
     });
 
     test('a pasted token is not revoked', () async {
       final app = controller();
       await app.connect(serverUrl: server, token: 'atode_${'x' * 43}');
-      await app.disconnect();
+      await app.signOut();
       expect(routes.revoked, isEmpty);
     });
 

@@ -69,7 +69,8 @@ The app syncs when it starts, when it comes back, a few seconds after a
 save, and when you pull the list down. The line at the bottom shows
 **Synced at 10:42.**, or **Sync failed:** and a short reason. A failed sync
 does not stop saves: the links go to the server at the next sync.
-**Disconnect** removes the token. The links stay on the phone.
+**Sign out** removes the token. After a passkey or GitHub sign-in, it also
+ends the session on the server. The links stay on the phone.
 
 Plain `http` works only for a server on this phone (`localhost` or
 `127.0.0.1`). The E2E uses that with `adb reverse`. Other servers need
@@ -108,7 +109,7 @@ in `apps/mobile/mise.toml`. The root `mise run verify` does not need it.
 | `mise run mobile:package:ios` | Build `build/mobile/atode-mobile-<version>-ios-simulator.zip` (needs Xcode) |
 | `mise run mobile:test:ios` | The Swift tests of the iOS host (`ios/RunnerTests`), in the Runner app on the simulator |
 | `mise run mobile:e2e:ios` | The simulator E2E: the Pigeon integration test, a new install, a share from Safari with Maestro, the inbox on start and on resume, one save for each page, and the links after a new start |
-| `mise run mobile:e2e:sync android` or `ios` | The sync E2E with a local server: a wrong token, the run token, a shared link to the server, a link from another client after a pull, and Disconnect |
+| `mise run mobile:e2e:sync android` or `ios` | The sync E2E with a local server: a wrong token, the run token, a shared link to the server, a link from another client after a pull, and Sign out |
 
 `mobile:e2e` needs the Android SDK, Android CLI, and the AVD
 `Pixel_9_API_35` (set `ATODE_MOBILE_AVD` for another one). When no device
