@@ -8,6 +8,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The list of saved links has every link (#108). The next links load
+  before the end of the list. The page holds only the rows near the
+  window, so it stays fast. Before, the list ended at the newest 500
+  links.
+- A reload shows the list at the same place (#108).
 - Search and filter all links on the server (#99). The search reads the
   title, the URL, the tags, the summary, the note, the highlights, and the
   article text. The filters are the state, tags, highlights, article text,

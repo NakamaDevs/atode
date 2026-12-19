@@ -153,23 +153,31 @@ index on state and time, not from a Dart client.
 
 ### Web
 
-21. **Windowed rows with spacers.** The rows have one height. The page holds
-    the visible rows and 1,000 px above and below, in steps of 10 rows. Two
-    spacers hold the other height. Rows are keyed by link, so the browser
-    keeps an element that stays in the window. This is the method of Keikaku
-    decision 0009, without its estimated heights.
-22. **The next page loads before the end**, at 1,500 px from the last row.
-    The server cursor is the saved time and the key of a link, so new links
-    do not move it.
-23. **The page table keeps the cursor of each page.** It keeps the links of
-    at most 10 pages. A page that comes back on the screen loads again with
-    its cursor. A reload restores the cursors and the anchor.
-24. **Accepted limits.** The find command of the browser sees only the rows
-    in the window. The scrollbar shows the loaded pages, not the full list,
+21. **Windowed rows with spacers.** The rows of the main list have one
+    height. The page holds the visible rows and 1,000 px above and below, in
+    steps of 10 rows. Two spacers hold the other height. Rows are keyed by
+    link, so the browser keeps an element that stays in the window. This is
+    the method of Keikaku decision 0009, without its estimated heights.
+22. **A spacer is an empty `svg` with a `height` attribute.** The Content
+    Security Policy of the server refuses a `style` attribute, and it stays
+    as it is.
+23. **A full page loads ahead.** The next page of 100 links loads when the
+    window is less than 100 rows from the last known row. The server cursor
+    is the saved time and the key of a link, so new links do not move it.
+24. **The page table keeps the cursor, the last link, and the size of each
+    page.** It keeps the links of at most 10 pages. A page that comes back
+    on the screen loads again, from its cursor to its last link. So a new
+    link makes the first page longer, and no link is missing or shows two
+    times. A reload restores the page table and the place. A sign-out
+    removes them.
+25. **Search results and the archive keep "Show more"** (GH99-AC7,
+    GH69-AC18). They can take the same window later.
+26. **Accepted limits.** The find command of the browser sees only the rows
+    in the window. The scrollbar shows the known pages, not the full list,
     because the server gives no count.
-25. **Release order.** `account.findLinks` is on `main` and not deployed. The
-    web release waits for that server deploy, as #99 says. This issue needs
-    no new server call.
+27. **A server with no `account.findLinks` gives the newest 500 links**, as
+    before. So the web app does not need the server deploy to work, and it
+    uses the pages when the server has them.
 
 ## Steps
 

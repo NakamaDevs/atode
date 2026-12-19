@@ -1,7 +1,7 @@
 # Architecture
 
 Atode has two clients and one server. The Chrome extension saves links on
-the server and reads them from it. The web app shows the newest links, deletes archived links, and
+the server and reads them from it. The web app lists the links, deletes archived links, and
 manages the clients of an account. The server stores the links in Postgres
 and signs people in with a passkey, or with GitHub as a second way.
 
@@ -19,7 +19,7 @@ Replace `docs/images/architecture-map.png` after a change to the top level.
 | Part | Code | What it does |
 | --- | --- | --- |
 | Chrome extension | `apps/chrome_extension` | Saves a link on the server, and lists and searches the links of the server. It keeps no link library |
-| Web app | `apps/web` | Lists the newest links, deletes archived links, and manages clients and tokens |
+| Web app | `apps/web` | Lists the links, newest first, deletes archived links, and manages clients and tokens |
 | CLI | `packages/atode_cli` | Saves, lists, and searches links from a terminal, with a local copy that it syncs ([cli.md](cli.md)) |
 | Atode server | `packages/atode_server` | Serves the API and the web app files on one port |
 | Shared packages | `packages/atode_core`, `packages/atode_sync`, `packages/atode_client` | The link model, the sync contract, and the server client |

@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:atode_client/atode_client.dart';
 
 import 'account_api.dart';
 import 'email_api.dart';
+import 'link_pager.dart';
+import 'list_viewport.dart';
 import 'passkey_api.dart';
 import 'search.dart';
 
-/// How many links the app shows: the newest ones (M10-AC6).
+/// How many archived links one page of the archive has, and how many links
+/// show from a server that has no `account.findLinks` (M10-AC6).
 const shownLinks = 500;
 
 /// How many links one page of a search shows (GH-99).
@@ -168,6 +172,7 @@ class AppController {
   AppController(
     this._api, {
     this.copyText,
+    this.viewport,
     PasskeyApi? passkeys,
     EmailApi? email,
     this.go,
@@ -239,7 +244,161 @@ class AppController {
   String? notice;
 
   String login = '';
-  List<LinkRow> links = const [];
+
+  /// The links of the main list, by page (GH-108).
+  late final pager = LinkPager((cursor, limit) async {
+    final page = await _api.findLinks(LinkQuery(), limit, cursor: cursor);
+    return (links: [for (final s in page.states) s.link], next: page.cursor);
+  });
+
+  /// The links of the main list that are in memory.
+  List<LinkRow> get links => [for (final link in pager.loaded) LinkRow(link)];
+
+  /// The place of the list in the window. The browser gives it in
+  /// main.dart.
+  final ListViewport? viewport;
+
+  /// The rows of the main list that the page holds.
+  ({int first, int end}) shown = (first: 0, end: 0);
+
+  /// The height of a row in pixels, or 0 before the first one shows.
+  double rowHeight = 0;
+
+  /// Whether the last page of the main list did not load.
+  bool moreFailed = false;
+
+  /// Reads the first page of the main list, and goes to its top.
+  Future<void> _firstLinks() async {
+    moreFailed = false;
+    try {
+      await pager.start();
+    } on SessionEnded {
+      rethrow;
+    } on ApiRefused {
+      rethrow;
+    } catch (_) {
+      // A server before `account.findLinks` has only the newest links.
+      pager.fix(await _api.recentLinks(shownLinks));
+    }
+    _goal = null;
+    _place();
+  }
+
+  /// Sets the rows again when the page has drawn the list.
+  void _moveSoon() => viewport?.afterFrame(() => unawaited(moved()));
+
+  /// Sets [shown] from the window. Returns whether it changed.
+  bool _place() {
+    final at = viewport?.measure();
+    if (at != null) rowHeight = at.row;
+    final next = windowOf(
+      top: at?.top ?? 0,
+      height: at?.height ?? 0,
+      row: rowHeight,
+      count: pager.length,
+    );
+    final changed = next != shown;
+    shown = next;
+    return changed;
+  }
+
+  Timer? _keep;
+
+  /// The place to go to, in rows, when the page has drawn the list.
+  double? _goal;
+
+  /// The person scrolled, or the window has another size.
+  Future<void> moved() async {
+    if (phase != Phase.signedIn || results != null || archived != null) return;
+    final at = viewport?.measure();
+    if (at == null) return;
+    if (_goal case final goal?) {
+      _goal = null;
+      // A row can have another height when the window has another width.
+      viewport?.scrollBy(goal * at.row - at.top);
+    }
+    if (_place()) _changed();
+    _keep?.cancel();
+    _keep = Timer(const Duration(milliseconds: 500), _keepPlace);
+    await loadShown();
+  }
+
+  /// Loads the pages of [shown], and the next one near the end. It goes on
+  /// until the window has its rows: at the end of the known rows, no other
+  /// scroll comes to ask for the next page.
+  Future<void> loadShown() async {
+    while (true) {
+      final int? change;
+      try {
+        change = await pager.need(shown.first, shown.end);
+      } on SessionEnded {
+        _signedOut();
+        _changed();
+        return;
+      } catch (_) {
+        moreFailed = true;
+        _changed();
+        return;
+      }
+      if (change == null) return;
+      moreFailed = false;
+      _place();
+      _changed();
+      if (change != 0) viewport?.scrollBy(change * rowHeight);
+    }
+  }
+
+  /// Keeps the pages and the place for a reload (GH108-AC13).
+  void _keepPlace() {
+    final at = viewport?.measure();
+    if (at == null || at.row <= 0) return;
+    if (at.top <= 0) return viewport?.store(null);
+    viewport?.store(
+      jsonEncode({
+        'login': login,
+        'top': at.top,
+        'row': at.row,
+        'pager': pager.toJson(),
+      }),
+    );
+  }
+
+  /// Goes to the place that [_keepPlace] kept. Returns false when there is
+  /// none for this account.
+  Future<bool> _restorePlace() async {
+    final viewport = this.viewport;
+    final text = viewport?.stored();
+    if (viewport == null || text == null) return false;
+    try {
+      final kept = jsonDecode(text);
+      if (kept
+          case {
+            'login': final String login,
+            'top': final num top,
+            'row': final num row,
+            'pager': final pages,
+          }
+          when login == this.login && row > 0 && pager.restore(pages)) {
+        rowHeight = row.toDouble();
+        shown = windowOf(
+          top: top.toDouble(),
+          height: 1000,
+          row: rowHeight,
+          count: pager.length,
+        );
+        final change = await pager.need(shown.first, shown.end) ?? 0;
+        _goal = top / row + change;
+        return true;
+      }
+    } on SessionEnded {
+      rethrow;
+    } catch (_) {
+      // The place is only a convenience.
+    }
+    viewport.store(null);
+    pager.clear();
+    return false;
+  }
 
   /// The search and the filters of the form (GH-99). The page address
   /// holds them.
@@ -443,9 +602,7 @@ class AppController {
     _findCursor = null;
     go?.call('/');
     await _run(() async {
-      links = [
-        for (final link in await _api.recentLinks(shownLinks)) LinkRow(link),
-      ];
+      await _firstLinks();
     });
   }
 
@@ -690,6 +847,7 @@ class AppController {
     selected = {};
     _toDelete = null;
     _changed();
+    _moveSoon();
   }
 
   /// Selects the archived link [key], or clears its selection.
@@ -756,9 +914,7 @@ class AppController {
         selected = selected.difference(asked);
         _changed();
       }
-      links = [
-        for (final link in await _api.recentLinks(shownLinks)) LinkRow(link),
-      ];
+      await _firstLinks();
       // A delete of every shown link reads the next page, so the view
       // does not say "No archived links." while more are there.
       if ((archived?.isEmpty ?? false) && moreArchived) {
@@ -872,11 +1028,10 @@ class AppController {
   }
 
   Future<void> _reload() async {
-    final (recent, all) = await (
-      _api.recentLinks(shownLinks),
+    final (_, all) = await (
+      _restorePlace().then((done) => done ? null : _firstLinks()),
       _api.listClients(),
     ).wait;
-    links = [for (final link in recent) LinkRow(link)];
     clients = [for (final client in all) ClientRow(client)];
     await _loadBackups();
     final passkeyApi = _passkeys;
@@ -920,7 +1075,7 @@ class AppController {
     } on PasskeyFailed catch (e) {
       notice = e.message;
     } on ParallelWaitError<
-      (List<LinkData>?, List<ClientInfo>?),
+      (void, List<ClientInfo>?),
       (AsyncError?, AsyncError?)
     > catch (e) {
       final errors = [e.errors.$1?.error, e.errors.$2?.error];
@@ -934,13 +1089,17 @@ class AppController {
     } finally {
       busy = false;
       _changed();
+      _moveSoon();
     }
   }
 
   void _signedOut() {
     phase = Phase.signedOut;
     login = '';
-    links = const [];
+    pager.clear();
+    _goal = null;
+    _keep?.cancel();
+    viewport?.store(null);
     search = const WebSearch();
     results = null;
     moreResults = false;

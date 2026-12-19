@@ -16,6 +16,19 @@ h2 { margin: 2rem 0 0.75rem; }
 .button.primary { min-height: 2.5rem; padding: 0 1.5rem; }
 
 ul { list-style: none; padding: 0; margin: 0; }
+/* The rows of the main list have one height, so the space of the rows that
+ * are not in the page is exact (GH-108). The app keeps the place itself. */
+.window { overflow-anchor: none; }
+.window > svg { display: block; }
+.window li { box-sizing: border-box; height: 3.5rem; flex-wrap: nowrap; overflow: hidden; }
+.window li > * { overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; flex: 0 0 auto; }
+.window li > a { flex: 1 1 0; min-width: 0; }
+.window li > .site { max-width: 14rem; }
+@media (max-width: 40rem) {
+  .window li { height: 4.5rem; display: grid; grid-template-columns: 1fr auto auto; gap: 0 0.75rem; }
+  .window li > a { grid-column: 1 / -1; }
+  .window li > .site { max-width: none; }
+}
 li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 0.25rem; border-bottom: 1px solid var(--border); }
 
 .client .text, .link a { flex: 1 1 16rem; }

@@ -38,7 +38,21 @@ class FakeApi implements AccountApi {
     LinkQuery query,
     int limit, {
     String? cursor,
-  }) async => LinkStatePage(states: const []);
+  }) => _answer(
+    'findLinks($limit, $cursor)',
+    () => LinkStatePage(
+      states: [
+        for (final link in links)
+          LinkStateData(
+            link: link,
+            readChangedAt: link.savedAt,
+            archivedChangedAt: link.savedAt,
+            tagsChangedAt: link.savedAt,
+            favoriteChangedAt: link.savedAt,
+          ),
+      ],
+    ),
+  );
 
   Object? meError;
   Object? nextError;
@@ -200,7 +214,7 @@ void main() {
       expect(controller.phase, Phase.signedIn);
       expect(controller.login, 'ada');
       expect(controller.notice, isNull);
-      expect(api.calls, containsAll(['recentLinks(500)', 'listClients']));
+      expect(api.calls, containsAll(['findLinks(100, null)', 'listClients']));
       expect(
         [for (final l in controller.links) l.state],
         ['unread', 'read', 'archived', 'unread'],

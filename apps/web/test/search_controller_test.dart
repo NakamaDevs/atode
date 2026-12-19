@@ -56,6 +56,10 @@ class SearchApi implements AccountApi {
     String? cursor,
   }) async {
     calls.add('findLinks($limit, $cursor)');
+    // The main list (GH-108).
+    if (limit != searchPageSize) {
+      return LinkStatePage(states: [for (final l in recent) _state(l.title)]);
+    }
     queries.add(query);
     final error = findError;
     if (error != null) {
@@ -131,13 +135,16 @@ void main() {
     expect(controller.results, isNull);
     expect(controller.search.isEmpty, isTrue);
     expect(titles(controller.links), ['recent']);
-    expect(api.calls.last, 'recentLinks($shownLinks)');
+    expect(api.calls.last, 'findLinks(100, null)');
     expect(addresses.last, '/');
 
     final before = api.calls.length;
     await controller.find(const WebSearch(text: '  '));
     expect(controller.results, isNull);
-    expect(api.calls.skip(before), isNot(contains(startsWith('findLinks'))));
+    expect(
+      api.calls.skip(before),
+      isNot(contains(startsWith('findLinks($searchPageSize'))),
+    );
   });
 
   test('GH99-AC9: a search replaces the address', () async {

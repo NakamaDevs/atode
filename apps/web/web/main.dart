@@ -10,6 +10,7 @@ import 'package:atode_web/src/address.dart';
 import 'package:atode_web/src/app_controller.dart';
 import 'package:atode_web/src/app_view.dart';
 import 'package:atode_web/src/browser_passkeys.dart';
+import 'package:atode_web/src/browser_viewport.dart';
 import 'package:atode_web/src/email_api.dart';
 import 'package:atode_web/src/passkey_api.dart';
 import 'package:jaspr/client.dart';
@@ -67,6 +68,7 @@ void _start() {
     AppView(
       AppController(
         ServerAccountApi(client),
+        viewport: BrowserViewport(),
         copyText: (text) => _writeText(text).toDart,
         passkeys: ServerPasskeyApi(
           client,

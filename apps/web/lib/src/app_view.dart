@@ -59,6 +59,7 @@ class _AppViewState extends State<AppView> {
   void initState() {
     super.initState();
     _c.onChange = () => setState(() {});
+    _c.viewport?.listen(_c.moved);
     _c.start(
       signin: component.signin,
       github: component.github,
@@ -690,7 +691,6 @@ class _AppViewState extends State<AppView> {
 
   Component _links() {
     final results = _c.results;
-    final rows = results ?? _c.links;
     return section(
       classes: 'links',
       attributes: {'data-test': 'links'},
@@ -716,23 +716,74 @@ class _AppViewState extends State<AppView> {
               }),
             ],
           )
-        else if (rows.isEmpty)
+        else if (_c.pager.length == 0)
           p(
             attributes: {'data-test': 'no-links'},
             [Component.text('No links saved yet.')],
           ),
-        if (rows.isNotEmpty) ul([for (final row in rows) _linkItem(row)]),
+        if (results == null && _c.pager.length > 0) _window(),
+        if (results != null && results.isNotEmpty)
+          ul([for (final row in results) _linkItem(row)]),
         if (results != null && _c.moreResults)
           _button('more-results', 'Show more', () {
             _c.showMoreResults();
           }),
-        if (results == null && _c.links.length == shownLinks)
-          p([Component.text('Showing the newest $shownLinks links.')]),
+        if (results == null && _c.moreFailed)
+          div(classes: 'actions', [
+            p([Component.text('The server did not answer.')]),
+            _button('more-links', 'Try again', () {
+              _c.loadShown();
+            }),
+          ]),
       ],
     );
   }
 
-  Component _linkItem(LinkRow row) => li(
+  /// The main list: the rows near the window, and the space of the other
+  /// rows above and below them (GH108-AC12).
+  Component _window() {
+    final count = _c.pager.length;
+    final end = _c.shown.end < count ? _c.shown.end : count;
+    final first = _c.shown.first < end ? _c.shown.first : 0;
+    // The Content Security Policy of the server refuses a style attribute.
+    // The height of an empty drawing is an attribute of its own.
+    Component space(String name, int rows) => svg(
+      key: ValueKey(name),
+      [],
+      attributes: {
+        'width': '1',
+        'height': '${rows * _c.rowHeight}',
+        'aria-hidden': 'true',
+      },
+    );
+    return div(
+      classes: 'window',
+      attributes: {'data-window': 'links', 'data-count': '$count'},
+      [
+        space('above', first),
+        ul(key: const ValueKey('rows'), [
+          for (var i = first; i < end; i++)
+            switch (_c.pager[i]) {
+              final link? => _linkItem(
+                LinkRow(link),
+                key: ValueKey(link.normalizedUrl),
+              ),
+              // Its page loads.
+              null => li(
+                key: ValueKey(i),
+                classes: 'link',
+                attributes: {'aria-busy': 'true'},
+                [],
+              ),
+            },
+        ]),
+        space('below', count - end),
+      ],
+    );
+  }
+
+  Component _linkItem(LinkRow row, {Key? key}) => li(
+    key: key,
     classes: 'link ${row.state}',
     attributes: {'data-test': 'link', 'data-url': row.url},
     [
