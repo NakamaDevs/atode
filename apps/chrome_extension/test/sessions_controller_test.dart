@@ -1,0 +1,134 @@
+import 'package:atode_chrome_extension/atode_chrome_extension.dart';
+import 'package:test/test.dart';
+
+final class FakeBackend implements PopupBackend {
+  final sent = <Map<String, Object?>>[];
+  Map<String, Object?> reply = {};
+  Object? error;
+
+  @override
+  Future<ToolbarTab?> toolbarTab() async => null;
+
+  @override
+  Future<int> windowId() async => 9;
+
+  @override
+  Future<void> openTab(String url) async {}
+
+  @override
+  Future<Map<String, Object?>> send(Map<String, Object?> message) async {
+    sent.add(message);
+    if (error != null) throw error!;
+    return reply;
+  }
+}
+
+void main() {
+  late FakeBackend backend;
+  late SessionsController controller;
+  late int refreshed;
+
+  setUp(() {
+    backend = FakeBackend();
+    refreshed = 0;
+    controller = SessionsController(backend, onSaved: () => refreshed++);
+  });
+
+  Map<String, Object?> result({
+    int saved = 0,
+    int skipped = 0,
+    int failed = 0,
+    int closed = 0,
+    String? error,
+  }) => {
+    'tag': 'session:A',
+    'saved': saved,
+    'skipped': skipped,
+    'failed': failed,
+    'closed': closed,
+    'error': error,
+  };
+
+  test('GH109-AC1, AC2: sends the window and the name, and says what it '
+      'saved', () async {
+    backend.reply = result(saved: 3, skipped: 1);
+    final done = controller.save(name: 'A', close: false);
+    expect(controller.state.busy, isTrue);
+    await done;
+    expect(backend.sent.single, {
+      'type': 'saveSession',
+      'windowId': 9,
+      'name': 'A',
+      'close': false,
+    });
+    expect(controller.state.busy, isFalse);
+    expect(
+      controller.state.notice,
+      'Saved 3 tabs as "A". Skipped 1 tab that cannot be saved.',
+    );
+    expect(controller.state.name, '');
+    expect(refreshed, 1);
+  });
+
+  test('a second click does nothing while a save runs', () async {
+    backend.reply = result(saved: 1);
+    final first = controller.save(name: '', close: false);
+    await controller.save(name: '', close: false);
+    await first;
+    expect(backend.sent, hasLength(1));
+  });
+
+  test('GH109-AC7: says what was not saved and why, and keeps the '
+      'name', () async {
+    backend.reply = result(
+      saved: 1,
+      failed: 2,
+      closed: 1,
+      error: 'The account is full.',
+    );
+    await controller.save(name: '', close: true);
+    expect(
+      controller.state.notice,
+      'Saved 1 tab as "A". Closed 1 tab. 2 tabs are not saved and stay open. '
+      'The account is full.',
+    );
+    expect(controller.state.name, 'A');
+  });
+
+  test('GH109-AC4: says when no tab can be saved', () async {
+    backend.reply = result(skipped: 2);
+    await controller.save(name: '', close: false);
+    expect(
+      controller.state.notice,
+      'No tab was saved. Skipped 2 tabs that cannot be saved.',
+    );
+  });
+
+  test('GH109-AC9: lists the sessions, and says when some can be '
+      'missing', () async {
+    expect(controller.state.sessions, isNull);
+    backend.reply = {
+      'sessions': [
+        {'tag': 'session:A', 'count': 2},
+      ],
+      'complete': false,
+      'error': null,
+    };
+    await controller.load();
+    expect(controller.state.sessions!.single.name, 'A');
+    expect(controller.state.sessions!.single.count, 2);
+    expect(controller.state.notice, contains('Older sessions'));
+  });
+
+  test('GH109-AC10: opens a session, and shows an error', () async {
+    backend.reply = {'opened': 2, 'error': null};
+    await controller.open((tag: 'session:A', name: 'A', count: 2));
+    expect(backend.sent.single, {'type': 'openSession', 'tag': 'session:A'});
+    expect(controller.state.notice, 'Opened 2 tabs.');
+
+    backend.error = StateError('gone');
+    await controller.open((tag: 'session:A', name: 'A', count: 2));
+    expect(controller.state.notice, 'The extension did not answer.');
+    expect(controller.state.busy, isFalse);
+  });
+}

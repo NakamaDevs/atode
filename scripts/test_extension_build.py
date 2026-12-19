@@ -24,7 +24,7 @@ MANIFEST = {
     "manifest_version": 3,
     "name": "Atode",
     "version": "0.1.0",
-    "permissions": ["storage", "alarms", "contextMenus", "activeTab", "identity"],
+    "permissions": ["storage", "alarms", "contextMenus", "tabs", "identity"],
     "background": {"service_worker": "background.dart.js"},
     "icons": ICONS,
     "action": {"default_popup": "index.html", "default_icon": ICONS},
@@ -266,7 +266,7 @@ class IconBuildTest(unittest.TestCase):
             if line.startswith("version:")
         )
         self.assertEqual(manifest["version"], version)
-        self.assertEqual(version, "0.13.1")
+        self.assertEqual(version, "0.14.0")
 
 
 class IconSourceTest(unittest.TestCase):
@@ -369,10 +369,10 @@ class ThemeTest(unittest.TestCase):
         self.assertTrue(any("atode.css" in e for e in errors), errors)
         self.assertTrue(any("Inter-Regular.ttf" in e for e in errors), errors)
 
-    def test_GH65_AC7_and_GH77_AC44_the_permissions_are_those_of_0_9_0(self) -> None:
+    def test_GH65_AC7_GH77_AC44_and_GH109_AC11_the_permissions_are_exact(self) -> None:
         self.assertEqual(
             eb.PERMISSIONS,
-            {"storage", "alarms", "contextMenus", "activeTab", "identity"},
+            {"storage", "alarms", "contextMenus", "tabs", "identity"},
         )
         manifest = json.loads((APP / "web" / "manifest.json").read_text())
         self.assertEqual(sorted(manifest["permissions"]), sorted(eb.PERMISSIONS))

@@ -18,3 +18,9 @@ button { min-height: 1.75rem; padding: 0 0.75rem; font-size: 12px; }
 .search input { width: 100%; box-sizing: border-box; }
 .more { margin-top: 10px; width: 100%; }
 .link.waiting .label { color: var(--muted-foreground); }
+.sessions { margin: 0 0 10px; }
+.sessions input { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+.sessions .notice, .sessions .sync { margin: 10px 0 0; }
+.session-list { margin-top: 10px; max-height: 180px; }
+.session { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); }
+.session button { flex-shrink: 0; }

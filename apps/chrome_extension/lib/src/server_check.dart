@@ -107,8 +107,41 @@ final class ServerpodRemoteLinks implements RemoteLinks {
       _answer(() async => (await link.save([saved.toData()])).single.created);
 
   @override
-  Future<void> update(List<LinkState> states) =>
-      _answer(() => link.update([for (final state in states) state.toData()]));
+  Future<List<SavedLink>> saveAll(List<Link> links) => _answer(
+    () async => [
+      for (final outcome in await link.save([
+        for (final one in links) one.toData(),
+      ]))
+        (link: outcome.link.toLink(), created: outcome.created),
+    ],
+  );
+
+  @override
+  Future<List<LinkState>> update(List<LinkState> states) => _answer(
+    () async => [
+      for (final data in await link.update([
+        for (final state in states) state.toData(),
+      ]))
+        data.toState(),
+    ],
+  );
+
+  @override
+  Future<RemotePage> find({
+    String? text,
+    List<String> tags = const [],
+    required int limit,
+    String? cursor,
+  }) => _answer(
+    () async => _page(
+      await link.find(
+        LinkQuery(text: text, tags: tags.isEmpty ? null : tags),
+        limit,
+        cursor: cursor,
+        build: clientBuild,
+      ),
+    ),
+  );
 }
 
 /// Opens the link calls of the server of [settings], for [LinkService].

@@ -13,6 +13,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:atode_local/atode_local.dart';
 
+import 'session_service.dart';
 import 'tab_saver.dart';
 
 @JS('chrome')
@@ -144,6 +145,35 @@ final class ChromeBadge implements Badge {
         .callMethod<JSPromise<JSAny?>>('setBadgeText'.toJS, details)
         .toDart;
   }
+}
+
+/// The tabs of a window, through `chrome.tabs` and `chrome.windows`
+/// (GH-109). The `tabs` permission gives the address of each tab.
+final class ChromeTabs implements BrowserTabs {
+  static Future<JSAny?> _call(String api, String method, Object? argument) =>
+      _api(api)
+          .callMethod<JSPromise<JSAny?>>(method.toJS, dartToJs(argument))
+          .toDart;
+
+  @override
+  Future<List<BrowserTab>> inWindow(int windowId) async {
+    final tabs = jsToDart(await _call('tabs', 'query', {'windowId': windowId}));
+    return [
+      for (final tab in tabs! as List)
+        ?browserTabFromJson((tab as Map).cast<String, Object?>()),
+    ];
+  }
+
+  @override
+  Future<void> openEmpty(int windowId) =>
+      _call('tabs', 'create', {'windowId': windowId});
+
+  @override
+  Future<void> close(List<int> ids) => _call('tabs', 'remove', ids);
+
+  @override
+  Future<void> openWindow(List<String> urls) =>
+      _call('windows', 'create', {'url': urls});
 }
 
 @JS('JSON.stringify')

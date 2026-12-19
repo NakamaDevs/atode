@@ -15,6 +15,9 @@ abstract interface class PopupBackend {
   /// Sends [message] to the worker and returns its reply.
   Future<Map<String, Object?>> send(Map<String, Object?> message);
 
+  /// The window of the popup.
+  Future<int> windowId();
+
   /// Opens [url] in a new tab.
   Future<void> openTab(String url);
 }
@@ -122,6 +125,10 @@ final class PopupController {
   /// Shows the links that match [query], or the newest links when it has
   /// no word (GH77-AC36).
   Future<void> search(String query) => _load(null, query: query.trim());
+
+  /// Reads the first page of the same list again, after a change that the
+  /// popup did not make itself (GH-109).
+  Future<void> refresh() => _load(state.notice, query: state.query);
 
   /// Adds the next page to the rows (GH77-AC35).
   Future<void> more() async {

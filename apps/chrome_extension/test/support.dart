@@ -111,8 +111,57 @@ final class FakeRemote implements RemoteLinks {
     return true;
   }
 
+  /// When set, each `saveAll` after this number of them throws [saveError].
+  int? failAfterSaves;
+  Object saveError = StateError('no network');
+  var _saves = 0;
+
+  /// Called after each `saveAll`, as another device that changes a link.
+  void Function()? afterSave;
+
   @override
-  Future<void> update(List<LinkState> sent) async {
+  Future<List<SavedLink>> saveAll(List<Link> links) async {
+    calls.add('saveAll ${links.length}');
+    _answer();
+    if (failAfterSaves != null && _saves++ >= failAfterSaves!) throw saveError;
+    final answers = [
+      for (final link in links)
+        if (states[link.normalizedUrl] case final stored?)
+          (link: stored.link, created: false)
+        else
+          () {
+            states[link.normalizedUrl] = LinkState.created(link);
+            return (link: link, created: true);
+          }(),
+    ];
+    afterSave?.call();
+    return answers;
+  }
+
+  /// As `link.find`: archived links too, and each tag must match.
+  @override
+  Future<RemotePage> find({
+    String? text,
+    List<String> tags = const [],
+    required int limit,
+    String? cursor,
+  }) async {
+    calls.add('find ${text ?? tags.join(',')} $limit ${cursor ?? '-'}');
+    _answer();
+    if (refusal != null) throw refusal!;
+    final all = [
+      for (final state in states.values)
+        if (!state.isDeleted &&
+            tags.every(state.link.tags.contains) &&
+            (text == null ||
+                '${state.link.title} ${state.link.tags}'.contains(text)))
+          state,
+    ]..sort((a, b) => b.link.savedAt.compareTo(a.link.savedAt));
+    return _page(all, limit, cursor);
+  }
+
+  @override
+  Future<List<LinkState>> update(List<LinkState> sent) async {
     calls.add('update ${sent.length}');
     _answer();
     if (updateRefusal != null) throw updateRefusal!;
@@ -125,8 +174,39 @@ final class FakeRemote implements RemoteLinks {
           ? state
           : mergeLinkStates(stored, state);
     }
+    return [for (final state in sent) states[state.key]!];
   }
 }
+
+/// The tabs of one browser window, in memory.
+final class FakeTabs implements BrowserTabs {
+  FakeTabs([List<BrowserTab>? tabs]) : tabs = tabs ?? [];
+
+  List<BrowserTab> tabs;
+  final events = <String>[];
+  final windows = <List<String>>[];
+
+  @override
+  Future<List<BrowserTab>> inWindow(int windowId) async => [...tabs];
+
+  @override
+  Future<void> openEmpty(int windowId) async => events.add('empty');
+
+  @override
+  Future<void> close(List<int> ids) async {
+    events.add('close ${ids.join(',')}');
+    tabs = [
+      for (final tab in tabs)
+        if (!ids.contains(tab.id)) tab,
+    ];
+  }
+
+  @override
+  Future<void> openWindow(List<String> urls) async => windows.add(urls);
+}
+
+BrowserTab tab(int id, String url, {bool active = false}) =>
+    (id: id, url: url, title: 'Tab $id', active: active);
 
 final class SilentBadge implements Badge {
   @override

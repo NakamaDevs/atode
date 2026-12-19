@@ -14,6 +14,18 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   "Sign out" does the same.
 - The options page no longer says that links stay in the browser without a
   server (#110). It says that a save waits in the browser before the sign-in.
+- "Save all tabs" saves each web tab of the window, pinned tabs too, as
+  one session (#109). A session is a tag, `session:` and a name. With no
+  name, it is the local date and time. A link that was saved before keeps
+  its data and gets the tag.
+- "Save and close tabs" also closes the tabs that the server has. A tab
+  that was not saved, or that shows another page since, stays open.
+- "Sessions" lists the sessions of the account and opens one in a new
+  window.
+- The `tabs` permission replaces `activeTab`, because a session needs the
+  address of each tab. Chrome describes it as "Read your browsing
+  history". The extension reads the tabs only for a save, and it does not
+  read the history.
 - The Store copy in `store/` describes 0.13.0 (#84): the server holds the
   list and the search, a save waits in the browser only until it reaches
   the server, and the popup keeps a copy of at most 50 links after the

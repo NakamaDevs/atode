@@ -2,6 +2,8 @@ import 'package:jaspr/jaspr.dart';
 import 'package:jaspr/dom.dart';
 
 import 'popup_controller.dart';
+import 'sessions_controller.dart';
+import 'sessions_view.dart';
 
 /// The popup, rendered from [PopupController.state].
 class PopupView extends StatefulComponent {
@@ -15,6 +17,10 @@ class PopupView extends StatefulComponent {
 
 class _PopupViewState extends State<PopupView> {
   var _query = '';
+  late final _sessions = SessionsController(
+    component.controller.backend,
+    onSaved: component.controller.refresh,
+  );
 
   @override
   void initState() {
@@ -34,6 +40,8 @@ class _PopupViewState extends State<PopupView> {
           attributes: {'data-test': 'notice'},
           [Component.text(state.notice!)],
         ),
+      // All tabs of the window as a session (GH-109).
+      SessionsView(_sessions),
       // The search of the server (GH77-AC36). Enter starts it.
       form(
         classes: 'search',

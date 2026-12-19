@@ -7,13 +7,19 @@ keeps that file equal to the manifest.
 
 ## Single purpose
 
-Save the page you are on to your Atode reading list, and optionally sync
-that list with your Atode account.
+Save the page you are on, or all tabs of the window, to your Atode
+reading list, and optionally sync that list with your Atode account.
 
 ## Permission reasons
 
 Copy each reason from `apps/chrome_extension/store/permissions.json`:
-`activeTab`, `alarms`, `contextMenus`, `identity`, and `storage`. The manifest asks for no host permission.
+`alarms`, `contextMenus`, `identity`, `storage`, and `tabs`. The manifest
+asks for no host permission.
+
+`tabs` replaces `activeTab` since 0.14.0 (#109). "Save all tabs" needs the
+address and the title of each tab of the window, and `activeTab` gives
+only one tab. Chrome shows "Read your browsing history" for `tabs`. Atode
+does not read the history.
 
 ## Remote code
 
@@ -36,6 +42,8 @@ It goes only to the server on the options page. The default is
 | Data | When | Source |
 |---|---|---|
 | Address, title, and save time of each saved link | each save, after sign-in | `packages/atode_client/lib/src/link_mapping.dart` |
+| Address, title, save time, and session tag of each web tab of the window | each "Save all tabs" or "Save and close tabs", after sign-in | `lib/src/session_service.dart` (`save`) |
+| The session tag of a session to open | each "Open" of a session, after sign-in | `lib/src/session_service.dart` (`open`) |
 | Read, archive, favorite, tags, and the time of each change | each change in the popup, after sign-in | `packages/atode_client/lib/src/link_mapping.dart` |
 | The words that the person types in the search field of the popup | each search, after sign-in | `lib/src/server_check.dart` (`link.search`) |
 | A device label, such as "Chrome on macOS", and a random installation ID | sign-in | `lib/src/options_controller.dart` (`browserLabel`), `lib/src/sign_in_commands.dart` (`installationKey`) |
@@ -44,7 +52,10 @@ It goes only to the server on the options page. The default is
 
 Atode reads from the browser only the address and title of the tab that
 the person saves, or the address of the link that the person
-right-clicks. It does not read page content, history, or other tabs.
+right-clicks. When the person chooses "Save all tabs" or "Save and close
+tabs", Atode reads the address and title of each tab of that window. It
+sends only the `http` and `https` tabs. It reads no tabs at other times.
+It does not read page content or history.
 
 ## Data kept in the browser
 
@@ -72,7 +83,7 @@ keeps the saves that wait.
 | Authentication information | Yes | The device tokens, after sign-in. |
 | Personal communications | No | |
 | Location | No | |
-| Web history | Yes | Only the pages that the person saves. Not the browsing history. |
+| Web history | Yes | Only the pages that the person saves, one at a time or all tabs of a window. Not the browsing history. |
 | User activity | No | Atode records no clicks, keys, or scrolls. |
 | Website content | No | Atode keeps the title only. No page text. |
 
@@ -104,5 +115,6 @@ the Limited Use statement word for word (GH84-AC8):
 
 ## Open items
 
-- The privacy policy page is not live (GH84-AC8).
+- The privacy policy page is not live (GH84-AC8). Its draft must name
+  "Save all tabs" before the submission (#109).
 - A test must compare these data items with the privacy policy (GH84-AC8).

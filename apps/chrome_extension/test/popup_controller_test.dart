@@ -28,6 +28,9 @@ final class FakeBackend implements PopupBackend {
   Future<ToolbarTab?> toolbarTab() async => tab;
 
   @override
+  Future<int> windowId() async => 1;
+
+  @override
   Future<Map<String, Object?>> send(Map<String, Object?> message) async {
     sent.add(message);
     if (sendError != null) throw sendError!;

@@ -154,8 +154,8 @@ class VerifyZipTest(unittest.TestCase):
         self.assertFlags(self.verify(good_files(manifest)), "update_url")
 
     def test_GH84_AC4_an_unjustified_permission_fails(self) -> None:
-        manifest = {**MANIFEST, "permissions": [*MANIFEST["permissions"], "tabs"]}
-        self.assertFlags(self.verify(good_files(manifest)), "tabs")
+        manifest = {**MANIFEST, "permissions": [*MANIFEST["permissions"], "history"]}
+        self.assertFlags(self.verify(good_files(manifest)), "history")
 
     def test_GH84_AC4_a_reason_for_an_unused_permission_fails(self) -> None:
         manifest = {**MANIFEST, "permissions": MANIFEST["permissions"][1:]}

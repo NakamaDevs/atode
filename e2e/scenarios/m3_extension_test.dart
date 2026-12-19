@@ -176,7 +176,8 @@ void main() {
         'storage',
         'alarms',
         'contextMenus',
-        'activeTab',
+        // All tabs of the window (GH109-AC11).
+        'tabs',
         // The sign-in window (GH53-AC31).
         'identity',
       });

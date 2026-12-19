@@ -79,6 +79,13 @@ void _start() {
       onClear: signIn.signedOut,
     ),
     signIn: signIn,
+    // All tabs of a window as links with one tag (GH-109).
+    sessions: SessionService(
+      settings: settings,
+      open: (settings) => openRemoteLinks(settings, credentials),
+      tabs: ChromeTabs(),
+      badge: ChromeBadge(),
+    ),
   );
 
   createMenuOnInstall(_menuId, 'Save to Atode');

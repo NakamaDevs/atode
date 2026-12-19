@@ -50,6 +50,12 @@ final class ChromePopupBackend implements PopupBackend {
   }
 
   @override
+  Future<int> windowId() async {
+    final window = jsToDart(await _call('windows', 'getCurrent'));
+    return ((window! as Map)['id'] as num).toInt();
+  }
+
+  @override
   Future<void> openTab(String url) async {
     await _call('tabs', 'create', dartToJs({'url': url}));
   }

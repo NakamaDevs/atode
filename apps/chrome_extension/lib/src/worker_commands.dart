@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'link_service.dart';
+import 'session_service.dart';
 import 'settings_commands.dart';
 import 'sign_in_commands.dart';
 import 'tab_saver.dart';
@@ -16,13 +17,21 @@ import 'tab_saver.dart';
 ///   (GH77-AC35, AC36). See [listToJson].
 /// - `markRead`, `markUnread`, `archive` with the `state` of the link:
 ///   reply `{ok: true}` after the server took the change (GH77-AC41).
+/// - `saveSession` with `windowId`, `name`, and `close`, `sessions`, and
+///   `openSession` with `tag`: see [SessionService] (GH-109).
 /// - `saveSettings` with `serverUrl` and `token`, and `clearSettings`: see
 ///   [SettingsCommands].
 /// - `beginSignIn`, `finishSignIn`, and `account`: see [SignInCommands].
 ///
 /// A message the worker cannot handle replies `{error: text}`.
 final class WorkerCommands {
-  WorkerCommands(this.links, this.saver, {this.settings, this.signIn});
+  WorkerCommands(
+    this.links,
+    this.saver, {
+    this.settings,
+    this.signIn,
+    this.sessions,
+  });
 
   final LinkService links;
   final TabSaver saver;
@@ -32,6 +41,9 @@ final class WorkerCommands {
 
   /// Handles the sign-in messages of the options page. Null refuses them.
   final SignInCommands? signIn;
+
+  /// Handles the session messages of the popup. Null refuses them.
+  final SessionService? sessions;
 
   Future<Map<String, Object?>> handle(Object? message) async {
     if (message is! Map) return _error('The message is not an object.');
@@ -59,6 +71,10 @@ final class WorkerCommands {
           if (state == null) return _error('The message has no link state.');
           await links.change(message['type'] as String, state);
           return {'ok': true};
+        case 'saveSession' || 'sessions' || 'openSession':
+          final service = sessions;
+          if (service == null) return _error('This worker has no sessions.');
+          return await _session(service, message);
         case 'saveSettings':
           return await settings?.save(message) ?? _noSettings;
         case 'beginSignIn':
@@ -74,6 +90,46 @@ final class WorkerCommands {
       }
     } on Object catch (error) {
       return _error('$error');
+    }
+  }
+
+  static Future<Map<String, Object?>> _session(
+    SessionService service,
+    Map<dynamic, dynamic> message,
+  ) async {
+    switch (message['type']) {
+      case 'saveSession':
+        final windowId = message['windowId'];
+        if (windowId is! num) return _error('The message has no window.');
+        final name = message['name'];
+        final result = await service.save(
+          windowId: windowId.toInt(),
+          name: name is String ? name : '',
+          close: message['close'] == true,
+        );
+        return {
+          'tag': result.tag,
+          'saved': result.saved,
+          'skipped': result.skipped,
+          'failed': result.failed,
+          'closed': result.closed,
+          'error': result.error,
+        };
+      case 'sessions':
+        final list = await service.sessions();
+        return {
+          'sessions': [
+            for (final one in list.sessions)
+              {'tag': one.tag, 'count': one.count},
+          ],
+          'complete': list.complete,
+          'error': list.error,
+        };
+      default:
+        final tag = message['tag'];
+        if (tag is! String) return _error('The message has no tag.');
+        final result = await service.open(tag);
+        return {'opened': result.opened, 'error': result.error};
     }
   }
 

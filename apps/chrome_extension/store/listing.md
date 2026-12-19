@@ -22,11 +22,16 @@ The short description is the `description` of
 ## Detailed description
 
 Atode saves the page you are on to a reading list. Click the Atode button,
-or right-click a page or a link and choose "Save to Atode".
+or right-click a page or a link and choose "Save to Atode". You can also
+save all tabs of a window as a session.
 
 - A save happens only when you ask. Atode keeps the address, the title,
-  and the save time of that page. It does not read the page content or
-  your history.
+  and the save time of each page that you save. It does not read the page
+  content or your history.
+- "Save all tabs" saves each web tab of the window, pinned tabs too, as
+  one session. You can type a name for it. "Save and close tabs" then
+  closes the tabs that are saved. "Sessions" opens a session again in a
+  new window. Sessions need a sign-in and a connection.
 - Atode does not save the same page twice. It ignores tracking parameters
   in the address when it compares pages.
 - Sign in to your Atode account to see your links. The popup lists them
@@ -54,6 +59,7 @@ Atode is open source: https://github.com/NakamaDevs/atode
 |---|---|
 | Toolbar button and menu item save | `apps/chrome_extension/web/background.dart`, `lib/src/chrome_api.dart` (`contexts: page, link`) |
 | Address, title, and save time only | `lib/src/tab_saver.dart`, `packages/atode_client/lib/src/link_mapping.dart`; no `scripting` permission, no content script |
+| All tabs of a window, close, sessions | `lib/src/session_service.dart`, `lib/src/sessions_view.dart` |
 | No duplicate save, tracking parameters ignored | `packages/atode_core/lib/src/normalize_url.dart` |
 | Popup lists from the server, 50 at a time, "More", search | `lib/src/popup_view.dart`, `lib/src/popup_controller.dart`, `lib/src/link_service.dart` (`pageSize`) |
 | Open, read, unread, archive; changes need a connection | `lib/src/popup_view.dart` |
@@ -67,7 +73,9 @@ Atode is open source: https://github.com/NakamaDevs/atode
 - The owner confirms the category.
 - The privacy policy URL works only after GH84-AC8 is deployed.
 - Store images come from GH84-AC6 (blocked by #87).
-- Each claim was checked against the released 0.13.0 Store ZIP
+- The session claims are new in 0.14.0 (#109). Check them against the
+  released 0.14.0 Store ZIP.
+- Each other claim was checked against the released 0.13.0 Store ZIP
   (`chrome-extension-v0.13.0`, SHA-256
   `2e27744ca6d62ff80e301b6b7ed32dd01b11c8469c98238aca02ba94869a4358`) and
   its source.

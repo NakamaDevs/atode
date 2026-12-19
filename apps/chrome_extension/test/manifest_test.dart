@@ -31,14 +31,15 @@ void main() {
       expect(manifest['name'], 'Atode');
     });
 
-    test('M3-AC11, GH77-AC44: asks only for storage, alarms, contextMenus, '
-        'activeTab, and identity (alarms since #38, identity since #53), '
-        'and not for unlimitedStorage', () {
+    test('M3-AC11, GH77-AC44, GH109-AC11: asks only for storage, alarms, '
+        'contextMenus, tabs, and identity (alarms since #38, identity since '
+        '#53, tabs in place of activeTab since #109), and not for '
+        'unlimitedStorage', () {
       expect((manifest['permissions']! as List).toSet(), {
         'storage',
         'alarms',
         'contextMenus',
-        'activeTab',
+        'tabs',
         'identity',
       });
       expect(manifest['permissions'], hasLength(5));
@@ -75,8 +76,8 @@ void main() {
       expect(File('web/options.html').existsSync(), isTrue);
     });
 
-    test('M6-AC4, GH-17: has version 0.9.0 and an icon for every size', () {
-      expect(pubspecVersion(), '0.13.1');
+    test('M6-AC4, GH-17: has the version and an icon for every size', () {
+      expect(pubspecVersion(), '0.14.0');
       final icons = {
         for (final size in [16, 32, 48, 128]) '$size': 'icons/atode-$size.png',
       };

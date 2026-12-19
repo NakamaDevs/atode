@@ -47,7 +47,12 @@ hold a one-time invite link for a test account.
    Enter.
 7. Save a page. Open https://atode.nakamadevs.com/ and sign in with the
    passkey. The page is in the list.
-8. On the options page, choose "Sign out". The extension forgets its
+8. Open three web pages in one window. In the popup, type a session name
+   and choose "Save all tabs". The popup shows the number of saved tabs.
+   Choose "Sessions", then "Open 3 tabs" (or the number that the popup
+   shows). A new window opens with the pages. "Save and close tabs" does
+   the same save, then closes the saved tabs.
+9. On the options page, choose "Sign out". The extension forgets its
    sign-in. A save after the sign-out waits in the browser again.
 
 ## Owner steps (not for the reviewer)

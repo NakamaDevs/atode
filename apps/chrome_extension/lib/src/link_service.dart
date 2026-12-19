@@ -8,6 +8,9 @@ import 'package:atode_sync/atode_sync.dart';
 /// after it. A null cursor says that no link follows.
 typedef RemotePage = ({List<LinkState> states, String? cursor});
 
+/// A link that the server has, and whether a save made it.
+typedef SavedLink = ({Link link, bool created});
+
 /// The server calls that the extension makes for links (GH-77, Part 4).
 ///
 /// A call throws [RemoteRefusal] when the server answered and refused the
@@ -22,8 +25,22 @@ abstract interface class RemoteLinks {
   /// Saves [link]. True when the link is new on the server.
   Future<bool> save(Link link);
 
-  /// Merges [states] into the links of the server.
-  Future<void> update(List<LinkState> states);
+  /// Saves at most 100 [links] in one call, and returns the link of the
+  /// server for each, in order. A link that exists does not change.
+  Future<List<SavedLink>> saveAll(List<Link> links);
+
+  /// Merges [states] into the links of the server, and returns the merged
+  /// state of each, in order.
+  Future<List<LinkState>> update(List<LinkState> states);
+
+  /// The newest links, archived ones too, that have each of [tags] and
+  /// each word of [text].
+  Future<RemotePage> find({
+    String? text,
+    List<String> tags = const [],
+    required int limit,
+    String? cursor,
+  });
 }
 
 /// Opens the server of [settings]. Call `close` after use.
