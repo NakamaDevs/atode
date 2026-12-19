@@ -1,7 +1,13 @@
 ## Evidence
 
-**Draft.** The rows that say "pending" wait for the deploy. The steps are in
+Production runs this version since 2026-12-19, 13:25 UTC. The steps are in
 `docs/runbooks/deploy-server-0.16.0.md`.
+
+The deployed build is `0.16.0-b7c52b546956`. The tag is on a later commit,
+because the release workflow runs only on the newest `main`. Between the two,
+no source file of the server, the web app, the admin app, or their shared
+packages changed. The changes are changelog lines, a guard in the build
+scripts, the smoke check, the docs, the CLI, and the Chrome extension.
 
 Server 0.16.0 adds the account deletion (#105), the full export (#106), the
 calls of the Sessions page (#109), the sign-up with an invite in the sign-in
@@ -28,14 +34,36 @@ no database restore.
 
 | Check | Result | File |
 |---|---|---|
-| Production before | pending | `before.txt` |
-| The fresh dump, read with `pg_restore --list` | pending | `dump.txt` |
-| `mise run deploy` | pending | `deploy-output.txt` |
-| Production after: the same migrations and counts | pending | `after.txt` |
-| `mise run schema:deployed` | pending | `schema-deployed-output.txt` |
-| `mise run smoke` | pending | `smoke-output.txt` |
-| `mise run e2e:deployed` | pending | `e2e-deployed-output.txt` |
-| `mise run e2e:account:deployed` (#105, #106, #109, #110) | pending | `account-deployed-output.txt` |
+| Production before | `0.15.0-30e840985c11`; 140,646 live links, 79,382 articles, 2 accounts | `before.txt` |
+| The fresh dump `before-0.0.0-pre-0.16.0-20261219t132137.dump` | 248 MB, and `pg_restore --list` reads it | `dump.txt` |
+| `mise run deploy`, second try | `0.16.0-b7c52b546956` is installed | `deploy-output.txt` |
+| Production after | the same migrations, links, articles, accounts, and clients | `after.txt` |
+| Production after the checks | the same counts, and one more deleted link: the tombstone of the smoke check | `end.txt` |
+| `mise run schema:deployed` | passed | `schema-deployed-output.txt` |
+| `mise run smoke`, first run, 13:25 UTC | **failed**: one check, see below | `smoke-first-run.txt` |
+| `mise run smoke`, second run with the corrected check, 13:47 UTC | passed | `smoke-output.txt` |
+| `mise run e2e:deployed` | 26 tests passed and 48 were skipped; the `link.find` check passed | `e2e-deployed-output.txt` |
+| `mise run e2e:account:deployed` (#105, #106, #109, #110) | 21 passed | `account-deployed-output.txt` |
+
+The first deploy try stopped with compile errors, before any upload. The new
+worktree had no resolved packages, so Dart used those of the main checkout.
+`mise run dart:get` corrected it. The builds and the deploy now refuse such a
+worktree. `deploy-output.txt` is the second try.
+
+### The first smoke run
+
+The first run failed at "list with the token holds the saved link". The fault
+was in the check, not in the server. The check read at most 50 pages of 500
+links, and `list` gives the oldest change first. The account has 140,646
+links, so the check never came to its new link.
+
+The next check, "list no longer holds the smoke link", passed in that run for
+the same wrong reason. It proved nothing.
+
+Both checks now use `link.search` for the address of the smoke links. They
+fail when not every page was read, and the second check fails when the first
+one did not find the link. The server was not changed or deployed again
+between the two runs.
 
 ### The dump of the GoodLinks import
 

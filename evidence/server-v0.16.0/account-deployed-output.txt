@@ -1,0 +1,24 @@
+Atode account check of https://atode.nakamadevs.com, 20261219T132829Z
+PASS three synthetic links are saved (200)
+PASS one synthetic article is saved (200)
+PASS #109 the session list has one session with 3 links
+PASS #109 a rename changes the 3 links (200)
+PASS #109 a removal takes the tag, and the 3 links stay (200)
+PASS #106 the export is ready after 0.9 s
+PASS #106 no session, another origin, and a token get no file ([401, 401, 401])
+PASS #106 the zip has the account, 3 links, and the article (200, 1965 bytes)
+PASS #106 the zip has no token, no session, and no hash of them
+PASS #110 the sign-in window has the section for an invite (200)
+PASS #110 an invite with no open window is refused (400)
+PASS #110 an invite that does not exist is refused in the window (403)
+PASS #105 the page /delete-account opens (200)
+PASS #105 a wrong name deletes nothing
+PASS #105 a session of 11 minutes needs a new sign-in
+PASS #105 a device token cannot delete (401)
+PASS #105 the 3 links are there before the deletion
+PASS #105 the deletion works (200, 0.3 s)
+PASS #105 the database has 0 rows of the account
+PASS #105 the session, the token, and the export are gone ([401, 401, 401])
+PASS #105 the number of other accounts is the same (2, then 2)
+INFO the test account and its data are deleted
+Account check passed.

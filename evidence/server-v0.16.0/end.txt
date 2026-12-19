@@ -1,0 +1,12 @@
+2026-12-19T13:28:42Z
+0.16.0-b7c52b546956
+/dev/vda         25G  8.9G   15G  39% /
+Mem:            3917         950         236         148        3136        2967
+postgres Up 11 days (healthy)
+server Up About a minute
+atode 20261215183000000-link-search
+serverpod 20261016112037532
+links live 140646, deleted 19
+articles 79382
+accounts 2
+clients 11

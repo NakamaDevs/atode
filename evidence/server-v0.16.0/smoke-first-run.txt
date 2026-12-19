@@ -1,0 +1,31 @@
+Atode smoke check of https://atode.nakamadevs.com, 2026-12-19T13:25:28Z
+PASS list with no token is refused (401)
+PASS list with a wrong token is refused (401)
+PASS list with an unknown atode_ token is refused (401)
+PASS the web app answers with its CSP (200)
+PASS the web app serves Inter as font/ttf (200)
+PASS sign-in redirects to GitHub (302)
+PASS the sign-in metadata names https://atode.nakamadevs.com as the issuer (200)
+PASS authorize with an unknown client is refused with no redirect (400)
+PASS a passkey sign-in with a made-up answer is refused (403)
+PASS the Apple file names the iOS app for passkeys (200 application/json; charset=utf-8)
+PASS the Apple file gives /app/oauth/ios to the iOS app
+PASS the iOS sign-in page says to go back to the app (200)
+PASS the iOS app gets a passkey challenge (200)
+PASS an iOS passkey sign-in with a made-up answer is refused (403)
+PASS the MCP metadata names https://atode.nakamadevs.com/mcp as the resource (200)
+PASS the MCP endpoint with no token is refused and names its metadata (401)
+PASS the recovery email of an account needs a session (401)
+PASS recovery email is off: the owner did not write shared/email.env (503)
+PASS save with the token works (200)
+PASS device.refresh with an unknown refresh token is refused (401)
+PASS device.start does not trade the token of this check (400)
+FAIL list with the token holds the saved link
+PASS the smoke link is deleted with a tombstone (200)
+PASS list no longer holds the smoke link
+PASS the old name answers a token call (200)
+PASS the old name sends sign-in to https://atode.nakamadevs.com (308)
+PASS share show marks only port 8080 public
+PASS the admin port asks for the exe.dev login (401)
+PASS no evidence file holds the token
+Smoke check failed.

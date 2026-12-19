@@ -1,0 +1,107 @@
+[deploy] $ scripts/deploy.sh
+Resolving dependencies in `/src`...
+Downloading packages...
+  _fe_analyzer_shared 111.0.0 (112.0.0 available)
+  analyzer 14.7.0 (14.8.0 available)
+  cbor 6.5.4 (6.5.6 available)
+  config 0.9.1 (1.0.0 available)
+  dart_mcp 0.6.0-beta.0 (0.6.0-beta.1 available)
+  hotreloader 4.4.0 (4.5.0 available)
+  html 0.15.7 (0.15.8 available)
+  http 1.6.0 (1.7.0 available)
+  http_parser 4.1.2 (4.1.3 available)
+  isolated_object 0.1.0 (0.2.0 available)
+  native_toolchain_c 0.19.6 (0.19.7 available)
+  petitparser 7.1.0 (7.3.0 available)
+  postgres 3.7.0 (3.7.2 available)
+  relic 2.0.0 (2.1.1 available)
+  relic_core 2.0.1 (2.1.1 available)
+  relic_headers 2.0.1 (2.1.1 available)
+  relic_io 2.0.1 (2.1.1 available)
+  relic_native 2.0.0 (2.1.1 available)
+  serverpod_logging 0.1.0 (0.2.0 available)
+  shelf_packages_handler 3.0.2 (3.0.3 available)
+  shelf_static 1.2.0 (1.2.1 available)
+! sqlite3_connection_pool 0.2.17 (overridden) (0.2.18 available)
+  sqlite3_web 0.9.4 (0.9.7 available)
+  sqlite_async 0.14.5 (0.14.8 available)
+  sqlparser 0.45.1 (0.46.0 available)
+  synchronized 3.6.1+1 (3.6.1+3 available)
+  test 1.33.0 (1.34.0 available)
+  test_api 0.7.15 (0.7.16 available)
+  test_core 0.6.21 (0.6.22 available)
+  uuid 4.6.0 (4.7.0 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies in `/src`!
+31 packages have newer versions incompatible with dependency constraints.
+Try `dart pub outdated` for more information.
+Running build hooks...
+Compiling main...
+Running link hooks...
+Generating snapshot for main...
+Generated: /src/out/bundle/lib/libdartaotmain.so
+Compiled 15,945,136 input bytes (10,441,010 characters source) to 462,672 characters JavaScript in 2.35 seconds
+Built the web app in build/server/context/web
+Compiled 14,356,824 input bytes (8,852,698 characters source) to 173,568 characters JavaScript in 1.21 seconds
+Built the admin app in build/server/context/admin
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.86kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956f570a5ebe603c65a7d44ed936f25bed1e392456fbeb74a5ab53a
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [1/8] FROM cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956f570a5ebe603c65a7d44ed936f25bed1e392456fbeb74a5ab53a
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 24.79MB 0.1s done
+#5 DONE 0.1s
+
+#6 [5/8] COPY --chown=0:0 config/production.yaml /app/config/production.yaml
+#6 CACHED
+
+#7 [4/8] COPY --chown=0:0 lib /app/lib
+#7 CACHED
+
+#8 [3/8] COPY --chown=0:0 --chmod=0755 bin/main /app/bin/main
+#8 CACHED
+
+#9 [2/8] WORKDIR /app
+#9 CACHED
+
+#10 [6/8] COPY --chown=0:0 migrations /app/migrations
+#10 CACHED
+
+#11 [7/8] COPY --chown=0:0 web /app/web
+#11 CACHED
+
+#12 [8/8] COPY --chown=0:0 admin /app/admin
+#12 CACHED
+
+#13 exporting to image
+#13 exporting layers done
+#13 writing image sha256:c1a212388a990bf7e344e4e88f159b34ce235098e4203bb815ab9a78f35ddd92 done
+#13 naming to docker.io/library/atode-server:0.16.0-b7c52b546956 done
+#13 DONE 0.0s
+
+View build details: docker-desktop://dashboard/build/orbstack/orbstack/lk4v4332xokky7edddenl0n6k
+Built atode-server:0.16.0-b7c52b546956
+Image ID: sha256:c1a212388a990bf7e344e4e88f159b34ce235098e4203bb815ab9a78f35ddd92
+Uploading 0.16.0-b7c52b546956 to atode-hdd.exe.xyz
+Backup written: /home/exedev/atode/shared/backups/before-0.16.0-b7c52b546956.dump
+ Container atode-postgres-1  Running
+ Container atode-server-1  Recreate
+ Container atode-server-1  Recreated
+ Container atode-postgres-1  Waiting
+ Container atode-postgres-1  Healthy
+ Container atode-server-1  Starting
+ Container atode-server-1  Started
+Installed 0.16.0-b7c52b546956 (sha256:d722a18a7bacf5482c9ea741dcba4bbce82098827259fc7d64684b2e29862e6b).
+Deployed 0.16.0-b7c52b546956 to https://atode.nakamadevs.com (image sha256:d722a18a7bacf5482c9ea741dcba4bbce82098827259fc7d64684b2e29862e6b, GitHub deployment 8687791776).
