@@ -1,0 +1,3 @@
+00:00 +0: loading test/import/goodlinks/goodlinks_pager_test.dart
+00:00 +0: GH41-AC50: reads the links that GoodLinks leaves out of a request with --added-after alone
+00:00 +1: All tests passed!

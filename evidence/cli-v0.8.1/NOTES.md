@@ -33,3 +33,8 @@ Known limits:
   later import with `--restart` reads it again.
 - The real run goes on from the checkpoint of 0.8.0 with this version. Its
   own evidence is in `goodlinks-run.md` when the run ends.
+
+Release state: cli 0.8.1 was not released. Release run 50387931442
+stopped at the 7-day quarantine of the runner image, with no tag and no
+release. The real run used a local build of 0.8.1 for pages 57 to 143.
+cli 0.8.2 replaces 0.8.1 in the release (see `../cli-v0.8.2/NOTES.md`).
