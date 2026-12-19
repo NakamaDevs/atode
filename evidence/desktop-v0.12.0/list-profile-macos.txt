@@ -1,0 +1,19 @@
+# apps/desktop/integration_test/list_profile.dart, profile build, 150,000 synthetic links, macOS.
+
+== before (472edf5b)
+150000 links, rss at the start 130 MiB
+load (first, makes the index): 1444 ms, rss 281 MiB
+load (second): 1415 ms, rss 289 MiB
+scroll, 3,000 pixels a second: 1487 frames; build median 0.5, p95 2.4, p99 2.8, max 3.9 ms; raster median 1.0, p95 3.0, p99 3.4, max 4.7 ms; builds over 16.7 ms: 0; links in memory 105000, rss 305 MiB
+fast scroll, 20,000 pixels a second: 1487 frames; build median 1.7, p95 3.3, p99 3.8, max 5.1 ms; raster median 1.1, p95 1.2, p99 2.9, max 4.6 ms; builds over 16.7 ms: 0; links in memory 105000, rss 305 MiB
+20 jumps to far places: stopped after more than 64 s with no end. Process (elapsed, CPU time, RSS KiB): 01:45   2:00.97 12274352
+
+== after (99105a73)
+150000 links, rss at the start 132 MiB
+load (first, makes the index): 504 ms, rss 234 MiB
+load (second): 14 ms, rss 212 MiB
+scroll, 3,000 pixels a second: 1486 frames; build median 0.7, p95 2.5, p99 3.2, max 10.4 ms; raster median 1.0, p95 2.9, p99 3.3, max 5.9 ms; builds over 16.7 ms: 0; links in memory 700, rss 241 MiB
+fast scroll, 20,000 pixels a second: 1483 frames; build median 1.5, p95 3.1, p99 9.8, max 15.3 ms; raster median 1.0, p95 1.2, p99 2.9, max 3.2 ms; builds over 16.7 ms: 0; links in memory 1000, rss 254 MiB
+20 jumps to far places: 117 frames; build median 0.3, p95 35.9, p99 37.6, max 49.9 ms; raster median 1.0, p95 3.1, p99 4.5, max 4.9 ms; builds over 16.7 ms: 20; links in memory 1000, rss 260 MiB
+a page of 500 new links in the middle of the list: 1 frames; build median 8.0, p95 8.0, p99 8.0, max 8.0 ms; raster median 1.2, p95 1.2, p99 1.2, max 1.2 ms; builds over 16.7 ms: 0; links in memory 200, rss 246 MiB
+done

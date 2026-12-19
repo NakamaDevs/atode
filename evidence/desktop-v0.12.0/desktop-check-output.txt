@@ -1,0 +1,231 @@
+[desktop:check] $ scripts/desktop-check.sh
+Desktop app ID: com.nakamadevs.atode.desktop.
+Resolving dependencies...
+Downloading packages...
+Got dependencies!
+14 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing atode_theme...                                        
+No issues found! (ran in 1.4s)
+Formatted 4 files (0 changed) in 0.01 seconds.
+00:00 +0: loading ./packages/atode_theme/test/theme_test.dart
+00:00 +0: ./packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +1: ./packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +2: ./packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +3: ./packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +4: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +5: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +6: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +7: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +8: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +9: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +10: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +11: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +12: ./packages/atode_theme/test/theme_test.dart: GH60-AC5 no request starts, also for a weight that is not in the package
+00:00 +13: ./packages/atode_theme/test/theme_test.dart: GH60-AC6 the license of Inter is an asset and a license entry
+00:00 +14: All tests passed!
+Flutter 3.50.2 • channel stable • git@github.com:flutter/flutter.git
+Framework • revision 7ba05ddf9b (2 weeks ago) • 2026-12-04 15:16:04 -0800
+Engine • hash 30b324ad2b91dcbebcffcb12b29235730e06170e (revision 243fd89367) (16 days ago) • 2026-12-02 22:13:26.000Z
+Tools • Dart 3.14.2 • DevTools 2.61.0
+Resolving dependencies...
+Downloading packages...
+! atode_backup 0.0.0 from path ../../packages/atode_backup (overridden)
+! atode_cli 0.8.1 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_mcp 0.5.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+Got dependencies!
+17 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing desktop...                                            
+No issues found! (ran in 2.0s)
+Formatted 37 files (0 changed) in 0.14 seconds.
+00:00 +0: loading ./apps/desktop/test/reader_view_test.dart
+00:00 +0: ./apps/desktop/test/reader_test.dart: GH73-AC1: the GoodLinks facts summary, author, word count, and reading time
+00:00 +1: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +2: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +3: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +4: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +5: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +6: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +7: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +8: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +9: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +10: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +11: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +12: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +13: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +14: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +15: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +16: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +17: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +18: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +19: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +20: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +21: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +22: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +23: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +24: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +25: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +26: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +27: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +28: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +29: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +30: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +31: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +32: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +33: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +34: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +35: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +36: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +36: ./apps/desktop/test/backup_test.dart: GH-71 step 1b: a folder that the person chooses GH71-AC16 evidence: the schedule writes the due backup in the chosen folder, and the check of GH71-AC3 passes
+GH71-AC16 evidence: ~/Google Drive/My Drive/Atode Backups/atode-backup-20261214T210000Z-desktop-macos with 2 links, check passed
+00:00 +37: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +38: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +39: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +40: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +41: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +42: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +43: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +44: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +45: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +46: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +47: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +48: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +49: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +50: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +51: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +52: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +53: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +54: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +55: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +56: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +57: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +58: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +59: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +60: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +61: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +62: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +63: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +64: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +65: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +66: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +67: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +68: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +69: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +70: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +71: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +72: ./apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +73: ./apps/desktop/test/list_place_test.dart: GH108-AC9 and AC10: each tab keeps its place
+00:01 +74: ./apps/desktop/test/list_place_test.dart: GH108-AC9 and AC10: each tab keeps its place
+00:01 +75: ./apps/desktop/test/list_place_test.dart: GH108-AC9 and AC10: each tab keeps its place
+00:01 +76: ./apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +77: ./apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +78: ./apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +79: ./apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +80: ./apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +81: ./apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +82: ./apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +83: ./apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +84: ./apps/desktop/test/list_place_test.dart: a link that leaves the tab closes its details
+00:01 +85: ./apps/desktop/test/reader_view_test.dart: GH73-AC7 the reading settings change the text and stay
+00:01 +86: ./apps/desktop/test/reader_view_test.dart: GH73-AC7 stored settings apply after a new start
+00:02 +87: ./apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC10 Down, j, and k move the selection, and Return opens the reader
+00:02 +87: ./apps/desktop/test/icloud_evidence_test.dart: GH71-AC10: a scheduled backup in iCloud Drive is complete
+  Skip: Set ATODE_GH71_EVIDENCE to run it.
+00:02 +87 ~1: ./apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC10 Down, j, and k move the selection, and Return opens the reader
+00:02 +88 ~1: ./apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +89 ~1: ./apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +90 ~1: ./apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +91 ~1: ./apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:03 +92 ~1: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +93 ~1: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +94 ~1: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +95 ~1: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +96 ~1: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~1: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +98 ~1: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +99 ~1: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~1: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~2: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~3: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~4: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~5: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~6: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~7: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~8: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~9: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~10: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~11: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~12: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~13: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~14: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~15: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~16: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~17: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~18: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~19: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~20: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~21: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~22: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~23: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +101 ~23: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:04 +102 ~23: ./apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:04 +103 ~23: ./apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +104 ~23: ./apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +105 ~23: ./apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +106 ~23: ./apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +107 ~23: ./apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +108 ~23: ./apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +109 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC18 GH73-AC20 notes wait for a newer server, and then sync
+00:04 +110 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC18 GH73-AC20 notes wait for a newer server, and then sync
+00:04 +111 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC18 GH73-AC20 notes wait for a newer server, and then sync
+00:04 +112 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC18 GH73-AC20 notes wait for a newer server, and then sync
+00:04 +113 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC18 GH73-AC20 notes wait for a newer server, and then sync
+00:04 +114 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC18 GH73-AC20 notes wait for a newer server, and then sync
+00:04 +115 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC18 GH73-AC20 notes wait for a newer server, and then sync
+00:04 +116 ~23: ./apps/desktop/test/screens_test.dart: GH30-AC10 search shows the matches of every word
+00:04 +117 ~23: ./apps/desktop/test/screens_test.dart: GH30-AC10 search shows the matches of every word
+00:04 +118 ~23: ./apps/desktop/test/screens_test.dart: GH30-AC10 search shows the matches of every word
+00:05 +119 ~23: ./apps/desktop/test/search_screen_test.dart: GH97-AC16: "Show more" adds the next page
+00:05 +120 ~23: ./apps/desktop/test/search_screen_test.dart: GH97-AC16: "Show more" adds the next page
+00:05 +121 ~23: ./apps/desktop/test/search_screen_test.dart: GH97-AC16: "Show more" adds the next page
+00:05 +122 ~23: ./apps/desktop/test/search_screen_test.dart: GH97-AC16: "Show more" adds the next page
+00:05 +123 ~23: ./apps/desktop/test/screens_test.dart: GH69-AC9 delete one archived link after the confirmation
+00:05 +124 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC23 a note on one highlight, and a delete of another
+00:05 +125 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC23 a note on one highlight, and a delete of another
+00:05 +126 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC23 a note on one highlight, and a delete of another
+00:05 +127 ~23: ./apps/desktop/test/screens_test.dart: GH69-AC9 a search hides checked links from the delete
+00:06 +128 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC22 a highlight over 2,000 characters changes nothing
+00:06 +129 ~23: ./apps/desktop/test/screens_test.dart: GH30-AC10 the details open the link in the browser
+00:06 +130 ~23: ./apps/desktop/test/reader_view_test.dart: GH82-AC9 the reader writes with times and shows no tombstone
+00:06 +131 ~23: ./apps/desktop/test/screens_test.dart: Delete account opens the deletion page of the server in the browser
+00:06 +132 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC25 the reader opens at once and then asks the server for the text
+00:06 +133 ~23: ./apps/desktop/test/screens_test.dart: GH30-AC13 settings show the MCP switch, the set-up line, and the sign-in of the mcp profile
+00:06 +134 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC26 a link with no article says so and shows the rest
+00:06 +135 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC26 a link with no article says so and shows the rest
+00:06 +136 ~23: ./apps/desktop/test/screens_test.dart: GH71-AC9 settings show the backup: switch, interval, place, and the last result
+00:06 +137 ~23: ./apps/desktop/test/screens_test.dart: GH71-AC9 settings show the backup: switch, interval, place, and the last result
+00:06 +138 ~23: ./apps/desktop/test/screens_test.dart: GH71-AC9 settings show the backup: switch, interval, place, and the last result
+00:06 +139 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC28 a failed call can try again
+00:06 +140 ~23: ./apps/desktop/test/screens_test.dart: GH71-AC16 GH71-AC19 GH71-AC20 "Choose folder…" sets the place, Cancel changes nothing, and "Use iCloud Drive" sets it back
+00:06 +141 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC29 a late answer for another link is dropped
+00:06 +142 ~23: ./apps/desktop/test/screens_test.dart: GH71-AC7 GH71-AC9 with iCloud Drive off, "Back up now" shows the reason
+00:06 +143 ~23: ./apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC30 a second open uses the memory cache, and no text is asked again
+00:07 +144 ~23: ./apps/desktop/test/screens_test.dart: GH72-AC11 GH72-AC12 "Restore…" lists the backups, shows the plan, and restores
+00:07 +145 ~23: ./apps/desktop/test/screens_test.dart: GH72-AC1 the restore view shows why a backup is damaged, and offers no restore
+00:07 +146 ~23: ./apps/desktop/test/screens_test.dart: GH71-AC9 an app with no backup shows no backup section
+00:07 +147 ~23: ./apps/desktop/test/screens_test.dart: GH30-AC4 sign out goes back to the sign-in screen and keeps the links
+00:07 +148 ~23: ./apps/desktop/test/screens_test.dart: GH30-AC11 a vault error in a sync shows on the status line, and a later good sync replaces it
+00:07 +149 ~23: ./apps/desktop/test/screens_test.dart: GH30-AC11 a timer sync that fails on the vault shows it
+00:07 +150 ~23: ./apps/desktop/test/screens_test.dart: GH60-AC7 the app follows the system brightness
+00:07 +151 ~23: ./apps/desktop/test/screens_test.dart: GH60-AC8 the root of the app is ShadApp with the Atode themes
+00:07 +152 ~23: ./apps/desktop/test/screens_test.dart: GH60-AC8 no file of lib imports a Material or Cupertino library
+00:07 +153 ~23: ./apps/desktop/test/screens_test.dart: GH60-AC9 each icon button keeps its tooltip text as its semantic label
+00:07 +154 ~23: ./apps/desktop/test/screens_test.dart: GH60-AC4 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:08 +155 ~23: All tests passed!

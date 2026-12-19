@@ -1,0 +1,75 @@
+# desktop 0.3.0 to 0.12.0, 142,000 synthetic links, local server. The 0.12.0 app is the build of the bump before its last rebase (bundled atode 0.8.1).
+up: 0.3.0 sync: exit 0, 293740 ms, peak 400 MiB: Synced: 0 sent, 142000 received.
+up: 0.3.0 save with no sign-in: exit 0, 1030 ms, peak 412 MiB: Saved 4adb3878; will sync after "atode login".
+up: 0.3.0 archive with no sign-in: exit 0, 1333 ms, peak 396 MiB: Archived: 7ae90b7a  Synthetic GoodLinks link 5. Will sync after "atode login".
+up: 0.3.0 read with no sign-in: exit 0, 1191 ms, peak 364 MiB: Marked read: 0342b26f  Synthetic GoodLinks link 6. Will sync after "atode login".
+up: 0.3.0 folder: 0 bucket files, 36 MiB; [atode.config.v1.json 39, atode.links.v1.json 38747867, atode.sync.v1.json 541, auth.lock 0, lock 0]
+up: unsent in 0.3.0: pending [https://unsent.example/new], changes [https://example.com/up/5, https://example.com/up/6], cursor true
+up: 0.12.0 app, first start: exit 0, 25733 ms, peak 420 MiB: self-check: profile read, 142001 links, signed in: false
+self-check: /new/Atode.app/Contents/Resources/bin/atode --version: atode 0.8.1
+self-check: OK
+up: 0.12.0 folder: 256 bucket files, 42 MiB; [atode.config.v1.json 81, atode.sync.v1.json 541, auth.lock 0, links.index 3700242, lock 0]
+up: unsent changes and the sync position are the same
+up: 0.12.0 app, second start: exit 0, 266 ms, peak 159 MiB: self-check: profile read, 142001 links, signed in: false
+self-check: /new/Atode.app/Contents/Resources/bin/atode --version: atode 0.8.1
+self-check: OK
+up: downgrade: 0.3.0 list on the moved profile: exit 0, 18 ms, peak 13 MiB: 
+up: downgrade: 0.3.0 sync on the moved profile: exit 0, 32 ms, peak 15 MiB: Synced: 0 sent, 0 received.
+up: downgrade: unsent after that sync: pending [], changes []; on the server: 0 new link
+up: up again: 0.12.0 app on that profile: exit 0, 292 ms, peak 159 MiB: self-check: profile read, 142001 links, signed in: false
+self-check: /new/Atode.app/Contents/Resources/bin/atode --version: atode 0.8.1
+self-check: OK
+up: downgrade: 0.3.0 list on the copy from before: exit 0, 1072 ms, peak 371 MiB: 4adb3878  Unsent  https://unsent.example/new
+up: 0.12.0 bundled atode sync: exit 0, 118 ms, peak 18 MiB: Synced: 3 sent, 3 received.
+up: server: new link Unsent, link 5 archived t, link 6 read t
+up: links with GoodLinks data in the local copy after the upgrade: 2
+up: 0.12.0 bundled atode sync with no position, as after a new sign-in: exit 0, 317181 ms, peak 93 MiB: Synced: 0 sent, 142001 received.
+up: links with GoodLinks data after that: 142000
+up: folder after that: 256 bucket files, 197 MiB; [atode.config.v1.json 81, atode.sync.v1.json 170, auth.lock 0, links.index 3700242, lock 0]
+up: 0.12.0 app with the GoodLinks data: exit 0, 2230 ms, peak 202 MiB: self-check: profile read, 142001 links, signed in: false
+self-check: /new/Atode.app/Contents/Resources/bin/atode --version: atode 0.8.1
+self-check: OK
+up: mcp: {"jsonrpc":"2.0","result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"atode","version":"0.5.0"},"instruc
+up: mcp list_links: {"jsonrpc":"2.0","result":{"content":[{"text":"{\"state\":\"saved\",\"links\":[{\"ref\":\"4adb3878\",\"url\":\"https://unsent.example/new\",\"normalizedUrl\":\"https://unsent.example/new\",\"title\":\"Unsent\",\"state\":\"unread\",\"savedAt\":\"2026-12-19T12:46:39.439Z\",\"readAt\":null,\"archivedAt
+11:38 +1: All tests passed!
+
+# The same steps with 1,500 links and the app of the local build b6ea3bdf (bundled atode 0.8.2).
+up: 0.3.0 sync: exit 0, 461 ms, peak 36 MiB: Synced: 0 sent, 1500 received.
+up: 0.3.0 save with no sign-in: exit 0, 40 ms, peak 24 MiB: Saved 4adb3878; will sync after "atode login".
+up: 0.3.0 archive with no sign-in: exit 0, 43 ms, peak 27 MiB: Archived: 7ae90b7a  Synthetic GoodLinks link 5. Will sync after "atode login".
+up: 0.3.0 read with no sign-in: exit 0, 40 ms, peak 27 MiB: Marked read: 0342b26f  Synthetic GoodLinks link 6. Will sync after "atode login".
+up: 0.3.0 folder: 0 bucket files, 0 MiB; [atode.config.v1.json 39, atode.links.v1.json 397859, atode.sync.v1.json 538, auth.lock 0, lock 0]
+up: unsent in 0.3.0: pending [https://unsent.example/new], changes [https://example.com/up/5, https://example.com/up/6], cursor true
+up: 0.12.0 app, first start: exit 0, 715 ms, peak 156 MiB: self-check: profile read, 1501 links, signed in: false
+self-check: /new/Atode.app/Contents/Resources/bin/atode --version: atode 0.8.2
+self-check: OK
+up: 0.12.0 folder: 256 bucket files, 0 MiB; [atode.config.v1.json 81, atode.sync.v1.json 538, auth.lock 0, links.index 47242, lock 0]
+up: unsent changes and the sync position are the same
+up: 0.12.0 app, second start: exit 0, 323 ms, peak 152 MiB: self-check: profile read, 1501 links, signed in: false
+self-check: /new/Atode.app/Contents/Resources/bin/atode --version: atode 0.8.2
+self-check: OK
+up: downgrade: 0.3.0 list on the moved profile: exit 0, 22 ms, peak 13 MiB: 
+up: downgrade: 0.3.0 sync on the moved profile: exit 0, 37 ms, peak 15 MiB: Synced: 0 sent, 0 received.
+up: downgrade: unsent after that sync: pending [], changes []; on the server: 0 new link
+up: up again: 0.12.0 app on that profile: exit 0, 321 ms, peak 151 MiB: self-check: profile read, 1501 links, signed in: false
+self-check: /new/Atode.app/Contents/Resources/bin/atode --version: atode 0.8.2
+self-check: OK
+up: downgrade: 0.3.0 list on the copy from before: exit 0, 41 ms, peak 23 MiB: 4adb3878  Unsent  https://unsent.example/new
+up: 0.12.0 bundled atode sync: exit 0, 144 ms, peak 18 MiB: Synced: 3 sent, 3 received.
+up: server: new link Unsent, link 5 archived t, link 6 read t
+up: links with GoodLinks data in the local copy after the upgrade: 2
+up: 0.12.0 bundled atode sync with no position, as after a new sign-in: exit 0, 467 ms, peak 65 MiB: Synced: 0 sent, 1501 received.
+up: links with GoodLinks data after that: 1500
+up: folder after that: 256 bucket files, 2 MiB; [atode.config.v1.json 81, atode.sync.v1.json 167, auth.lock 0, links.index 47242, lock 0]
+up: 0.12.0 app with the GoodLinks data: exit 0, 366 ms, peak 153 MiB: self-check: profile read, 1501 links, signed in: false
+self-check: /new/Atode.app/Contents/Resources/bin/atode --version: atode 0.8.2
+self-check: OK
+up: mcp: {"jsonrpc":"2.0","result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"atode","version":"0.5.0"},"instruc
+up: mcp list_links: {"jsonrpc":"2.0","result":{"content":[{"text":"{\"state\":\"saved\",\"links\":[{\"ref\":\"4adb3878\",\"url\":\"https://unsent.example/new\",\"normalizedUrl\":\"https://unsent.example/new\",\"title\":\"Unsent\",\"state\":\"unread\",\"savedAt\":\"2026-12-19T12:59:13.862Z\",\"readAt\":null,\"archivedAt
+00:20 +1: All tests passed!
+
+# The local build b6ea3bdf on 142,000 links in the 0.3.0 format
+first start 28.43 s, peak 418 MiB; second start 0.37 s, peak 158 MiB
+
+# Force quit after 4 s and again after 9 s of the first start
+The old file stayed. The next start took 12.2 s and had 142,001 links, with the same sync state.

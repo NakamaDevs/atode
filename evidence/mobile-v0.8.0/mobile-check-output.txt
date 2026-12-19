@@ -1,0 +1,187 @@
+[mobile:check] $ scripts/mobile-check.sh
+Flutter 3.50.2 • channel stable • git@github.com:flutter/flutter.git
+Framework • revision 7ba05ddf9b (2 weeks ago) • 2026-12-04 15:16:04 -0800
+Engine • hash 30b324ad2b91dcbebcffcb12b29235730e06170e (revision 243fd89367) (16 days ago) • 2026-12-02 22:13:26.000Z
+Tools • Dart 3.14.2 • DevTools 2.61.0
+Resolving dependencies...
+Downloading packages...
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+Got dependencies!
+20 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Resolving dependencies...
+Downloading packages...
+Got dependencies!
+14 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing atode_theme...                                        
+No issues found! (ran in 2.0s)
+Formatted 4 files (0 changed) in 0.02 seconds.
+00:00 +0: loading ./packages/atode_theme/test/theme_test.dart
+00:00 +0: ./packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +1: ./packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +2: ./packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +3: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each bundled Inter file is the file that google_fonts 9.0.0 names
+00:00 +4: ./packages/atode_theme/test/anchored_list_test.dart: GH108-AC9 new rows above do not move the visible rows
+00:00 +5: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +6: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +7: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +8: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +9: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +10: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +11: ./packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +12: ./packages/atode_theme/test/theme_test.dart: GH60-AC5 no request starts, also for a weight that is not in the package
+00:01 +13: ./packages/atode_theme/test/theme_test.dart: GH60-AC6 the license of Inter is an asset and a license entry
+00:01 +14: All tests passed!
+Resolving dependencies...
+Downloading packages...
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+Got dependencies!
+20 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing mobile...                                             
+No issues found! (ran in 2.8s)
+Share Extension: one Swift file, 110 lines, no Flutter.
+Android backup: the secure store is excluded.
+Formatted 40 files (0 changed) in 0.08 seconds.
+00:00 +0: loading ./apps/mobile/test/secure_storage_area_test.dart
+00:00 +0: ./apps/mobile/test/secure_storage_area_test.dart: V2-AC15 keeps JSON values in the secure store
+00:00 +1: ./apps/mobile/test/share_text_test.dart: V2-AC7 the URL comes from the text, the title from the subject
+00:00 +2: ./apps/mobile/test/share_text_test.dart: V2-AC7 the URL comes from the text, the title from the subject
+00:00 +3: ./apps/mobile/test/share_text_test.dart: V2-AC7 with no subject, the title is the text around the URL
+00:00 +4: ./apps/mobile/test/share_text_test.dart: V2-AC7 a URL alone has an empty title
+00:00 +5: ./apps/mobile/test/share_text_test.dart: V2-AC7 trailing punctuation is not part of the URL
+00:00 +6: ./apps/mobile/test/share_text_test.dart: V2-AC7 a closing bracket that belongs to the URL stays
+00:00 +7: ./apps/mobile/test/share_text_test.dart: V2-AC7 a separate url field wins over the text
+00:00 +8: ./apps/mobile/test/share_text_test.dart: V2-AC7 a text with no http or https URL gives nothing
+00:00 +9: ./apps/mobile/test/transport_test.dart: GH21-AC16: iOS and macOS use URLSession, the others use dart:io
+00:00 +10: ./apps/mobile/test/transport_test.dart: GH21-AC16: the dart:io kind opens the dart:io client
+00:00 +11: ./apps/mobile/test/transport_test.dart: GH21-AC16: no file of the app makes the generated client
+00:06 +12: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +13: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +14: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +15: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +16: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +17: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +18: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +19: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +20: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +21: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +22: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +23: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +24: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +25: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +26: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +27: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +28: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +29: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:06 +30: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +31: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +32: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +33: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +34: ./apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:07 +35: ./apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:07 +36: ./apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:07 +37: ./apps/mobile/test/sync_screen_default_url_test.dart: GH87: the sync screen starts with the production server by default
+00:07 +38: ./apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +39: ./apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +40: ./apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:07 +41: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:08 +42: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:08 +43: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:08 +44: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:08 +45: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:08 +46: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:08 +47: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:08 +48: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:08 +49: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:08 +50: ./apps/mobile/test/sync_test.dart: GH20-AC4 syncs at start, on resume, after a share, and on pull to refresh
+00:08 +51: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:08 +51 ~1: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:08 +51 ~2: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:08 +51 ~3: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:08 +51 ~4: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:08 +51 ~5: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:08 +51 ~6: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:08 +51 ~7: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:08 +51 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:08 +52 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:09 +53 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "archived-links" builds only the rows near it
+00:09 +54 ~8: ./apps/mobile/test/sync_test.dart: GH22-AC19 the first line says that sync is off
+00:09 +55 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC9 and AC10: the list keeps its place when links come, and after a new start
+00:09 +56 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC9 and AC10: the list keeps its place when links come, and after a new start
+00:09 +57 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC9 and AC10: the list keeps its place when links come, and after a new start
+00:09 +58 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC9 and AC10: the list keeps its place when links come, and after a new start
+00:09 +59 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC9 and AC10: the list keeps its place when links come, and after a new start
+00:09 +60 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC9 and AC10: the list keeps its place when links come, and after a new start
+00:09 +61 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC9 and AC10: the list keeps its place when links come, and after a new start
+00:09 +62 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC9 and AC10: the list keeps its place when links come, and after a new start
+00:09 +63 ~8: ./apps/mobile/test/large_list_test.dart: GH108-AC9 and AC10: the list keeps its place when links come, and after a new start
+00:09 +64 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC14 the app opens the hand-off with its client and https redirect, trades the code, and keeps the session secret
+00:09 +65 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC14 an answer that is not for this request stores nothing a wrong state
+00:09 +66 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC14 an answer that is not for this request stores nothing a wrong iss
+00:09 +67 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC14 an answer that is not for this request stores nothing another redirect address
+00:09 +68 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC14 an answer that is not for this request stores nothing an error from the server
+00:09 +69 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC14 an answer that is not for this request stores nothing a cancel
+00:09 +70 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC14 an answer that is not for this request stores nothing a browser that fails
+00:09 +71 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC14 an answer that is not for this request stores nothing a refused code
+00:09 +72 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC14 an answer that is not for this request stores nothing a URL that is not https
+00:09 +73 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC15 sign-out after a GitHub sign-in revokes the session, and no secret is in a message or the file-backed store
+00:09 +74 ~8: ./apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order
+00:10 +75 ~8: ./apps/mobile/test/account_deletion_test.dart: a connected phone opens the deletion page of its server
+00:10 +76 ~8: ./apps/mobile/test/account_deletion_test.dart: a connected phone opens the deletion page of its server
+00:11 +77 ~8: ./apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:11 +78 ~8: ./apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:11 +79 ~8: ./apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:11 +80 ~8: ./apps/mobile/test/share_screen_test.dart: the list is empty before the first share
+00:11 +81 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:11 +82 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:11 +83 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:11 +84 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:11 +85 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:11 +86 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:11 +87 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:11 +88 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:11 +89 ~8: ./apps/mobile/test/share_screen_test.dart: a row shows the host under the title
+00:11 +90 ~8: ./apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +91 ~8: ./apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +92 ~8: ./apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:11 +93 ~8: ./apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:12 +94 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:12 +95 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:12 +96 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:12 +97 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:12 +98 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:12 +99 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:12 +100 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:12 +101 ~8: ./apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:12 +102 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:12 +103 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:12 +104 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:12 +105 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:12 +106 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:12 +107 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:12 +108 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:12 +109 ~8: ./apps/mobile/test/shad_test.dart: GH60-AC15 the fields keep their keyboard settings
+00:12 +110 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the host line opens the URL
+00:12 +111 ~8: ./apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on android
+00:12 +112 ~8: ./apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on android
+00:12 +113 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) the row is a link with a tap action for a screen reader
+00:13 +114 ~8: ./apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on iOS
+00:13 +115 ~8: ./apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on iOS
+00:13 +116 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a scroll or a pull to sync does not open the URL
+00:13 +117 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a launch failure shows a message
+00:13 +118 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a launcher error shows a message
+00:13 +119 ~8: ./apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) the archive screen still opens and its rows do not open links
+00:13 +120 ~8: All tests passed!
+Pigeon output matches pigeons/share.dart.
