@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_theme/anchored_list.dart';
 import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
@@ -152,7 +153,7 @@ class LinksScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
-    final links = controller.liveLinks;
+    final links = controller.live;
     final lines = [?controller.status, ?controller.syncLine];
     return AppScreen(
       title: 'Atode',
@@ -183,7 +184,7 @@ class LinksScreen extends StatelessWidget {
       ],
       body: PullToSync(
         onSync: controller.sync,
-        child: links.isEmpty
+        child: links.length == 0
             ? ListView(
                 key: const ValueKey('links'),
                 physics: _physics,
@@ -198,15 +199,23 @@ class LinksScreen extends StatelessWidget {
                   ),
                 ],
               )
-            : ListView.builder(
+            : AnchoredList(
                 key: const ValueKey('links'),
+                changes: controller,
+                move: () => links.move,
+                length: () => links.length,
+                onVisible: links.visible,
+                onScrolling: (value) => links.scrolling = value,
+                onSettled: controller.keepPlace,
                 physics: _physics,
-                padding: EdgeInsets.zero,
-                prototypeItem: const RowPrototype(padding: _LinkRow.padding),
-                itemCount: links.length,
+                prototype: const RowPrototype(padding: _LinkRow.padding),
                 itemBuilder: (context, i) => SeparatedRow(
                   first: i == 0,
-                  child: _LinkRow(link: links[i], openLink: openLink),
+                  child: switch (links[i]) {
+                    final link? => _LinkRow(link: link, openLink: openLink),
+                    // Its page loads.
+                    null => const SizedBox.expand(),
+                  },
                 ),
               ),
       ),

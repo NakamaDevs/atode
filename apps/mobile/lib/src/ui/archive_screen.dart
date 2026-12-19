@@ -1,4 +1,5 @@
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_theme/anchored_list.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
@@ -48,12 +49,8 @@ class ArchiveScreen extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final theme = ShadTheme.of(context);
-        final links = controller.archivedLinks;
-        final checked = [
-          for (final link in links)
-            if (controller.checked.contains(link.normalizedUrl))
-              link.normalizedUrl,
-        ];
+        final links = controller.archive;
+        final checked = controller.checked.toList();
         return AppScreen(
           title: 'Archived',
           leading: IconAction(
@@ -62,29 +59,35 @@ class ArchiveScreen extends StatelessWidget {
             icon: const Icon(LucideIcons.arrowLeft),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-          body: links.isEmpty
+          body: links.length == 0
               ? const Center(child: Text('No archived links.'))
-              : ListView.builder(
+              : AnchoredList(
                   key: const ValueKey('archived-links'),
-                  padding: EdgeInsets.zero,
-                  prototypeItem: const RowPrototype(
-                    padding: _ArchivedRow.padding,
-                  ),
-                  itemCount: links.length,
+                  changes: controller,
+                  move: () => links.move,
+                  length: () => links.length,
+                  onVisible: links.visible,
+                  onScrolling: (value) => links.scrolling = value,
+                  onSettled: controller.keepArchivePlace,
+                  prototype: const RowPrototype(padding: _ArchivedRow.padding),
                   itemBuilder: (context, i) => SeparatedRow(
                     first: i == 0,
-                    child: _ArchivedRow(
-                      link: links[i],
-                      checked: controller.checked.contains(
-                        links[i].normalizedUrl,
+                    child: switch (links[i]) {
+                      final link? => _ArchivedRow(
+                        link: link,
+                        checked: controller.checked.contains(
+                          link.normalizedUrl,
+                        ),
+                        onChecked: () => controller.toggleChecked(link),
+                        onDelete: () =>
+                            _askDelete(context, [link.normalizedUrl]),
                       ),
-                      onChecked: () => controller.toggleChecked(links[i]),
-                      onDelete: () =>
-                          _askDelete(context, [links[i].normalizedUrl]),
-                    ),
+                      // Its page loads.
+                      null => const SizedBox.expand(),
+                    },
                   ),
                 ),
-          bottom: links.isEmpty
+          bottom: links.length == 0
               ? null
               : ColoredBox(
                   color: theme.colorScheme.muted,

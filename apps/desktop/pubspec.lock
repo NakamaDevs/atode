@@ -46,7 +46,7 @@ packages:
     source: path
     version: "0.0.0"
   atode_local:
-    dependency: "direct overridden"
+    dependency: "direct main"
     description:
       path: "../../packages/atode_local"
       relative: true

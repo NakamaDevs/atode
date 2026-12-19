@@ -13,10 +13,10 @@ void main() {
       SharedItem(text: 'https://Example.com/a#top', subject: 'Synthetic A'),
     );
     expect(controller.status, 'Saved');
-    expect(controller.links.map((l) => l.normalizedUrl), [
+    expect(controller.live.loaded.map((l) => l.normalizedUrl), [
       'https://example.com/a',
     ]);
-    expect(controller.links.single.title, 'Synthetic A');
+    expect(controller.live.loaded.single.title, 'Synthetic A');
   });
 
   test(
@@ -26,7 +26,7 @@ void main() {
       await controller.receive(SharedItem(text: 'https://example.com/a'));
       await controller.receive(SharedItem(text: 'https://example.com/a'));
       expect(controller.status, 'Already saved');
-      expect(controller.links, hasLength(1));
+      expect(controller.live.loaded, hasLength(1));
     },
   );
 
@@ -34,7 +34,7 @@ void main() {
     final controller = controllerFor(memoryArea());
     await controller.receive(SharedItem(text: 'just words'));
     expect(controller.status, 'No link to save');
-    expect(controller.links, isEmpty);
+    expect(controller.live.loaded, isEmpty);
   });
 
   test('V2-AC8 GH18-AC4 with no token, a new link is marked to push', () async {
@@ -43,7 +43,7 @@ void main() {
     await controller.receive(SharedItem(text: 'https://example.com/push'));
     final state = await SyncStateStore(area).read();
     expect(state.pending, ['https://example.com/push']);
-    expect(controller.links.single.source.name, 'manual');
+    expect(controller.live.loaded.single.source.name, 'manual');
   });
 
   test(
@@ -54,7 +54,7 @@ void main() {
           .receive(SharedItem(text: 'https://example.com/1'));
       final again = controllerFor(area);
       await again.load();
-      expect(again.links.map((l) => l.url), ['https://example.com/1']);
+      expect(again.live.loaded.map((l) => l.url), ['https://example.com/1']);
       expect(again.status, isNull);
     },
   );

@@ -8,6 +8,12 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The list holds only the links near the screen in memory (#108). With
+  150,000 links, the app opens the list from an index and reads a page
+  at a time from disk.
+- The list keeps its place (#108). New links from a sync do not move the
+  rows, and the next start opens the list at the same link.
+- The links of a first sync show while the sync runs (#108).
 - The link store reads a link from its own line, not from its full file
   (#108). A sync page of 500 links that the store already has takes about
   20 ms for this step, not 1.2 s, with 150,000 links.

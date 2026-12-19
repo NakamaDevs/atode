@@ -13,7 +13,6 @@ import 'package:atode_client/atode_client.dart'
 
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
-import 'package:atode_sync/atode_sync.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -30,6 +29,7 @@ import 'share_text.dart';
 final class MobileController extends ChangeNotifier {
   MobileController._(
     this._store,
+    this._anchors,
     this._saver,
     this._syncer,
     this._settings,
@@ -81,6 +81,7 @@ final class MobileController extends ChangeNotifier {
     );
     return controller = MobileController._(
       store,
+      ListAnchorStore(area),
       saver,
       syncer,
       settings,
@@ -102,7 +103,8 @@ final class MobileController extends ChangeNotifier {
   /// The installation ID of this app, made one time (GH22-AC7).
   static const installationKey = 'atode.installation.v1';
 
-  final LinkStore _store;
+  final KeyedLinkStore _store;
+  final ListAnchorStore _anchors;
   final LinkSaver _saver;
   final LinkSyncer _syncer;
   final SyncSettingsStore _settings;
@@ -123,20 +125,47 @@ final class MobileController extends ChangeNotifier {
   /// [accountName].
   String? signInMethod;
 
-  /// The saved links, newest first, archived ones included.
-  List<Link> links = const [];
-
-  /// The links that are not archived, for the main list (GH69-AC11).
-  List<Link> get liveLinks => [
-    for (final link in links)
-      if (!link.isArchived) link,
-  ];
+  /// The links that are not archived, for the main list (GH69-AC11). Only
+  /// the links near the screen are in memory (GH-108).
+  late final live = LinkWindow(onChange: notifyListeners);
 
   /// The archived links, for the archive screen (GH69-AC11).
-  List<Link> get archivedLinks => [
-    for (final link in links)
-      if (link.isArchived) link,
-  ];
+  late final archive = LinkWindow(onChange: notifyListeners);
+
+  /// Reads both lists again. Each one stays at its place (GH108-AC9).
+  Future<void> _showLinks({bool first = false}) async {
+    for (final (window, view) in [
+      (live, LinkView.live),
+      (archive, LinkView.archived),
+    ]) {
+      await window.show(
+        await _store.snapshot(view),
+        another: first,
+        at: first ? await _anchors.read(view.name) : null,
+      );
+    }
+    if (checked.isEmpty) return;
+    final stored = await _store.findAll(checked);
+    checked = {
+      for (final key in checked)
+        if (stored[key]?.isArchived ?? false) key,
+    };
+  }
+
+  /// Stores the place of the main list for the next start (GH108-AC10).
+  Future<void> keepPlace() async => _keepPlace(live, LinkView.live);
+
+  /// Stores the place of the archive.
+  Future<void> keepArchivePlace() async =>
+      _keepPlace(archive, LinkView.archived);
+
+  Future<void> _keepPlace(LinkWindow window, LinkView view) async {
+    try {
+      await _anchors.write(view.name, await window.anchor());
+    } on Object {
+      // The place is only a convenience: the next start is at the top.
+    }
+  }
 
   /// The normalized URLs of the checked archived links (GH69-AC12).
   Set<String> checked = {};
@@ -148,8 +177,8 @@ final class MobileController extends ChangeNotifier {
   }
 
   /// Checks every archived link, or none when all are checked.
-  void checkAll() {
-    final all = {for (final link in archivedLinks) link.normalizedUrl};
+  Future<void> checkAll() async {
+    final all = await archive.keys();
     checked = checked.containsAll(all) && all.isNotEmpty ? {} : all;
     notifyListeners();
   }
@@ -158,9 +187,7 @@ final class MobileController extends ChangeNotifier {
   /// sync that pushes the tombstones (GH69-AC12). The caller asks first.
   Future<void> deleteArchived(Iterable<String> keys) async {
     await _syncer.deleteArchived(keys);
-    links = await _store.list(includeArchived: true);
-    final left = {for (final link in links) link.normalizedUrl};
-    checked = checked.intersection(left);
+    await _showLinks();
     notifyListeners();
   }
 
@@ -190,16 +217,32 @@ final class MobileController extends ChangeNotifier {
 
   /// Reads the saved links and the sync state.
   Future<void> load() async {
-    links = await _store.list(includeArchived: true);
+    await _showLinks(first: true);
     await _readSync();
     notifyListeners();
   }
+
+  /// How often the lists read the store while a sync runs.
+  static const syncRefresh = Duration(seconds: 2);
 
   /// Syncs now when sync is on, then shows the result (GH20-AC4). Never
   /// throws.
   Future<void> sync() async {
     if (await _readSettings() == null) return;
-    await _syncer.requestSync();
+    // A first sync of a large library takes minutes. Its links show while
+    // it runs (GH-108 Decision 17).
+    var reading = false;
+    final timer = Timer.periodic(syncRefresh, (_) async {
+      if (reading) return;
+      reading = true;
+      await _show();
+      reading = false;
+    });
+    try {
+      await _syncer.requestSync();
+    } finally {
+      timer.cancel();
+    }
     await _show();
   }
 
@@ -426,7 +469,7 @@ final class MobileController extends ChangeNotifier {
   /// Reads the links and the sync state again, for example after a sync.
   Future<void> _show() async {
     try {
-      links = await _store.list(includeArchived: true);
+      await _showLinks();
     } on Object {
       // Keep the list that the screen shows.
     }
@@ -477,7 +520,7 @@ final class MobileController extends ChangeNotifier {
       };
     }
     try {
-      links = await _store.list(includeArchived: true);
+      await _showLinks();
     } on Object {
       // Keep the list that the screen shows.
     }

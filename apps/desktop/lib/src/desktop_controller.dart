@@ -6,6 +6,13 @@ import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_cli/atode_cli.dart';
 import 'package:atode_client/atode_client.dart' show BackupReportData;
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_local/atode_local.dart'
+    show
+        LinkSnapshot,
+        LinkView,
+        LinkWindow,
+        ListAnchorStore,
+        MemoryLinkSnapshot;
 import 'package:flutter/foundation.dart';
 
 import 'mcp_control.dart';
@@ -94,8 +101,21 @@ final class DesktopController extends ChangeNotifier {
   /// The text of the search field.
   String get query => search.text;
 
-  /// The links of [filter] that match [search], newest first.
-  List<Link> links = const [];
+  /// The links of [filter] that match [search], newest first. Only the
+  /// links near the screen are in memory (GH-108).
+  late final window = LinkWindow(onChange: notifyListeners);
+
+  /// The links of [window] that are in memory.
+  List<Link> get links => window.loaded;
+
+  /// The links that the search found, or null when the list is a full tab
+  /// of the local copy.
+  List<Link>? _found;
+
+  /// The tab or the search that [window] shows.
+  String? _shown;
+
+  late final _anchors = ListAnchorStore(service.settings.area);
 
   /// The links of one `link.find` page (GH-97).
   static const findPageSize = 50;
@@ -136,14 +156,10 @@ final class DesktopController extends ChangeNotifier {
   bool mcpEnabled = true;
   McpStatus? mcpStatus;
 
-  Link? get selectedLink {
-    final key = selected;
-    if (key == null) return null;
-    for (final link in links) {
-      if (link.normalizedUrl == key) return link;
-    }
-    return null;
-  }
+  /// The link in the details pane, when it is in the list.
+  Link? get selectedLink =>
+      _selectedLink?.normalizedUrl == selected ? _selectedLink : null;
+  Link? _selectedLink;
 
   /// The article text of a link (GH-73).
   final ArticleSource articles;
@@ -394,12 +410,22 @@ final class DesktopController extends ChangeNotifier {
   /// Selects the previous link of the list, or the first.
   void selectPrevious() => _moveSelection(-1);
 
-  void _moveSelection(int step) {
-    if (links.isEmpty) return;
-    final at = links.indexWhere((link) => link.normalizedUrl == selected);
-    final next = at < 0 ? 0 : (at + step).clamp(0, links.length - 1);
-    selected = links[next].normalizedUrl;
-    notifyListeners();
+  Future<void> _moveSelection(int step) async {
+    if (window.length == 0) return;
+    final snapshot = window.snapshot;
+    final from = selectedLink;
+    // With the row in memory there is no wait, so fast key presses count.
+    final at = from == null
+        ? -1
+        : window.loadedIndexOf(from.normalizedUrl) ??
+              await snapshot.indexOf((
+                savedAt: from.savedAt,
+                normalizedUrl: from.normalizedUrl,
+              ));
+    final next = at < 0 ? 0 : (at + step).clamp(0, snapshot.length - 1);
+    final link = window[next] ?? (await snapshot.read(next, 1)).firstOrNull;
+    if (link == null || selectedLink != from) return;
+    select(link);
   }
 
   Future<void> setReaderSettings(ReaderSettings settings) async {
@@ -561,16 +587,38 @@ final class DesktopController extends ChangeNotifier {
 
   /// The links of the tab that have each word of the search in the title
   /// or the URL, from the local copy.
-  Future<List<Link>> _localLinks(DesktopSearch search) async {
-    final words = search.text.trim();
-    final all = words.isEmpty
-        ? await service.list(includeArchived: true)
-        : await service.search(words, includeArchived: true);
-    return [
-      for (final link in all)
-        if (_inTab(link, search.tab)) link,
-    ];
+  Future<List<Link>> _localMatches(DesktopSearch search, String words) async =>
+      [
+        for (final link in await service.search(words, includeArchived: true))
+          if (_inTab(link, search.tab)) link,
+      ];
+
+  static LinkView _viewOf(LinkFilter tab) => switch (tab) {
+    LinkFilter.unread => LinkView.unread,
+    LinkFilter.read => LinkView.read,
+    LinkFilter.archived => LinkView.archived,
+  };
+
+  /// Stores the place of the list of the tab (GH108-AC10). A search has no
+  /// stored place.
+  Future<void> keepPlace() async {
+    final tab = _shown;
+    if (tab == null || _found != null) return;
+    try {
+      await _anchors.write(tab, await window.anchor());
+    } on Object {
+      // The place is only a convenience: the next start is at the top.
+    }
   }
+
+  /// The checked links that the list shows. A search can hide one.
+  List<String> get shownChecked => switch (_found) {
+    null => checked.toList(),
+    final found => [
+      for (final link in found)
+        if (checked.contains(link.normalizedUrl)) link.normalizedUrl,
+    ],
+  };
 
   /// [found] with the local copy of each link that the app has, and only
   /// the links of [tab] (GH97-AC21). A change that waits for the next sync
@@ -616,10 +664,40 @@ final class DesktopController extends ChangeNotifier {
     } else if (search.hasFilters) {
       note = 'Sign in to use the filters. $_localOnly';
     }
-    matches ??= await _localLinks(search);
+    final words = search.text.trim();
+    if (matches == null && words.isNotEmpty) {
+      matches = await _localMatches(search, words);
+    }
+    final LinkSnapshot snapshot;
+    Link? selectedLink;
+    var checked = this.checked;
+    if (matches != null) {
+      snapshot = MemoryLinkSnapshot(matches);
+      for (final link in matches) {
+        if (link.normalizedUrl == selected) selectedLink = link;
+      }
+    } else {
+      snapshot = await service.store.snapshot(_viewOf(search.tab));
+      final stored = await service.store.findAll([...checked, ?selected]);
+      final link = stored[selected];
+      if (link != null && _inTab(link, search.tab)) selectedLink = link;
+      checked = {
+        for (final key in checked)
+          if (stored[key]?.isArchived ?? false) key,
+      };
+    }
+    // The list of another tab or search starts at its own place.
+    final shown = matches == null ? search.tab.name : '${search.toJson()}';
+    final another = shown != _shown;
+    final anchor = another && matches == null
+        ? await _anchors.read(shown)
+        : null;
     final state = await SyncStateStore(service.settings.area).read();
     if (generation != _refreshes) return;
-    links = matches;
+    _found = matches;
+    _shown = shown;
+    _selectedLink = selectedLink;
+    this.checked = checked;
     _cursor = cursor;
     searchNote = note;
     unsynced = {
@@ -628,7 +706,9 @@ final class DesktopController extends ChangeNotifier {
       // A queued note counts too (GH73-AC17).
       ...state.attributes.keys,
     };
-    notifyListeners();
+    // The list waits for the end of a scroll. The rest shows now.
+    if (window.scrolling) notifyListeners();
+    await window.show(snapshot, another: another, at: anchor);
   }
 
   /// Signs in in the browser (GH30-AC4). Returns whether it worked.
@@ -719,11 +799,9 @@ final class DesktopController extends ChangeNotifier {
   }
 
   /// Checks every shown archived link, or none when all are checked.
-  void checkAll() {
-    final all = {
-      for (final link in links)
-        if (link.isArchived) link.normalizedUrl,
-    };
+  Future<void> checkAll() async {
+    if (filter != LinkFilter.archived) return;
+    final all = await window.keys();
     checked = checked.containsAll(all) && all.isNotEmpty
         ? checked.difference(all)
         : {...checked, ...all};
@@ -757,6 +835,7 @@ final class DesktopController extends ChangeNotifier {
 
   void select(Link? link) {
     selected = link?.normalizedUrl;
+    _selectedLink = link;
     notifyListeners();
   }
 
@@ -790,9 +869,11 @@ final class DesktopController extends ChangeNotifier {
       );
       final more = await _withLocalCopy(page.links, search.tab);
       if (generation != _refreshes) return;
-      links = [...links, ...more];
+      final found = _found = [...?_found, ...more];
       _cursor = page.cursor;
       searchNote = null;
+      await window.show(MemoryLinkSnapshot(found));
+      return;
     } on Object {
       if (generation != _refreshes) return;
       searchNote = 'The server did not answer. Try "Show more" again.';
@@ -803,11 +884,28 @@ final class DesktopController extends ChangeNotifier {
   /// The window got focus.
   void focused() => _scheduler.focused();
 
+  /// How often the list reads the store while a sync runs.
+  static const syncRefresh = Duration(seconds: 2);
+
   /// Syncs one time, as the sync button and the timers do.
   Future<void> syncNow() async {
     if (signedIn != true) return;
     _syncs++;
     notifyListeners();
+    // A first sync of a large library takes minutes. Its links show while
+    // it runs (GH-108 Decision 17).
+    var reading = false;
+    final timer = Timer.periodic(syncRefresh, (_) async {
+      if (reading || _found != null) return;
+      reading = true;
+      try {
+        await refresh();
+      } on Object {
+        // The refresh after the sync shows the links.
+      } finally {
+        reading = false;
+      }
+    });
     try {
       final outcome = await service.sync();
       // A sync that ran replaces an older error with its own result.
@@ -833,6 +931,7 @@ final class DesktopController extends ChangeNotifier {
       message = null;
       syncStatus = 'Sync failed: ${error.runtimeType}.';
     } finally {
+      timer.cancel();
       _syncs--;
       await refresh();
     }

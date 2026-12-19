@@ -80,7 +80,7 @@ void main() {
       ..writeAsStringSync(jsonEncode({old.normalizedUrl: old.toJson()}));
     final app = controllerFor(openLinkFiles(folder.path));
     await app.load();
-    expect(app.links.map((link) => link.title), ['Old']);
+    expect(app.live.loaded.map((link) => link.title), ['Old']);
     expect(oldFile.existsSync(), isFalse);
     final names = [
       for (final file in folder.listSync().whereType<File>())
@@ -92,6 +92,6 @@ void main() {
 
     final again = controllerFor(openLinkFiles(folder.path));
     await again.load();
-    expect(again.links.map((link) => link.title), ['Old']);
+    expect(again.live.loaded.map((link) => link.title), ['Old']);
   });
 }

@@ -136,8 +136,8 @@ index on state and time, not from a Dart client.
     one comes, the app finds the first visible link in it and keeps that link
     at the same pixel. At the top of the list, the list stays at the top, so
     new links show.
-17. **While a sync runs, the list reads a new snapshot at most once a
-    second.**
+17. **While a sync runs, the list reads a new snapshot every two
+    seconds.** Before, a first sync showed no link until its end.
 
 ### The scroll position
 

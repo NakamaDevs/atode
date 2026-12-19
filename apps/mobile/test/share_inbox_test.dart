@@ -74,7 +74,7 @@ void main() {
     write('B.json', record(at: '2026-12-14T09:00:01Z'));
     final controller = controllerFor(memoryArea());
     await ShareInbox(inbox).drain(controller.receive);
-    expect(controller.links, hasLength(1));
+    expect(controller.live.loaded, hasLength(1));
     expect(controller.status, 'Already saved');
     expect(names(inbox), isEmpty);
   });

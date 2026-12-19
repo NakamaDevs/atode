@@ -1,5 +1,6 @@
 import 'package:atode_backup/atode_backup.dart' show RestoreGroup;
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_theme/anchored_list.dart';
 import 'package:atode_theme/atode_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -542,9 +543,18 @@ class _LinksScreenState extends State<LinksScreen> {
     );
   }
 
+  /// Only for the height of a row.
+  static final _prototypeLink = Link(
+    url: 'https://a.example/',
+    normalizedUrl: 'https://a.example/',
+    title: 'A',
+    savedAt: DateTime.utc(2026),
+    source: LinkSource.manual,
+  );
+
   Widget _list(BuildContext context) {
-    final links = controller.links;
-    if (links.isEmpty) {
+    final links = controller.window;
+    if (links.length == 0) {
       return Center(
         child: Text(switch ((
           !controller.search.usesServer,
@@ -557,19 +567,22 @@ class _LinksScreenState extends State<LinksScreen> {
         }, style: _muted(ShadTheme.of(context))),
       );
     }
-    final list = ListView.builder(
+    final list = AnchoredList(
       key: const Key('links'),
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      // Each row has the height of this one. Without it, a far scroll
-      // builds every row that it passes (GH108-AC1).
-      prototypeItem: LinkTile(
-        link: links.first,
+      changes: controller,
+      move: () => links.move,
+      length: () => links.length,
+      extraRows: controller.hasMore ? 1 : 0,
+      onVisible: links.visible,
+      onScrolling: (value) => links.scrolling = value,
+      onSettled: controller.keepPlace,
+      prototype: LinkTile(
+        link: _prototypeLink,
         synced: false,
         selected: false,
         controller: controller,
         onDelete: () {},
       ),
-      itemCount: links.length + (controller.hasMore ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == links.length) {
           return Center(
@@ -581,6 +594,8 @@ class _LinksScreenState extends State<LinksScreen> {
           );
         }
         final link = links[index];
+        // Its page loads.
+        if (link == null) return const SizedBox.expand();
         return LinkTile(
           key: const ValueKey('link-tile'),
           link: link,
@@ -594,10 +609,7 @@ class _LinksScreenState extends State<LinksScreen> {
     );
     if (controller.filter != LinkFilter.archived) return list;
     // Only the shown links count: a search can hide a checked link.
-    final shownChecked = [
-      for (final link in links)
-        if (controller.checked.contains(link.normalizedUrl)) link.normalizedUrl,
-    ];
+    final shownChecked = controller.shownChecked;
     final checked = shownChecked.length;
     final allChecked = checked == links.length;
     return Column(

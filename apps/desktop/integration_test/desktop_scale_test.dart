@@ -116,17 +116,17 @@ void main() {
       () =>
           controller.signedIn == true &&
           !controller.busy &&
-          controller.links.length >= links,
+          controller.window.length >= links,
       limit: const Duration(minutes: 30),
       what:
-          'the first sync; ${controller.links.length} links, '
+          'the first sync; ${controller.window.length} links, '
           'message ${controller.message}',
     );
     await tester.pumpAndSettle();
     sync.stop();
     expect(controller.message, isNull);
     print(
-      'scale: sign-in and first sync of ${controller.links.length} links: '
+      'scale: sign-in and first sync of ${controller.window.length} links: '
       '${(sync.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
     );
     print(
@@ -219,10 +219,10 @@ void main() {
     await tester.pumpAndSettle();
     start.stop();
     print(
-      'scale: start of the app with ${again.links.length} unread links, '
+      'scale: start of the app with ${again.window.length} unread links, '
       'until the list shows: ${start.elapsedMilliseconds} ms',
     );
-    expect(again.links.length, greaterThanOrEqualTo(links - 2));
+    expect(again.window.length, greaterThanOrEqualTo(links - 2));
     controller = again;
   });
 }
