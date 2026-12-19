@@ -7,6 +7,21 @@ instructions" field of the Store dashboard.
 reviewer test account and types its sign-in details into the Store form
 only. Do not add them to this repository, to an issue, or to a log.
 
+## Note for the reviewer: the `tabs` permission
+
+Paste this before the steps.
+
+> Atode asks for `tabs` mainly for one feature: "Save all tabs" saves the address
+> and the title of each web tab of the current window as one session, and
+> then closes the saved tabs. `activeTab` gives only one tab, so it is not
+> sufficient. "Open Atode" and "Open session" also use `tabs`, to find a tab
+> that shows the Atode server. Atode reads the tabs only after a click on
+> the button, in the popup, or in the menu of the button, or after a
+> shortcut. It does not read the browsing history or the content
+> of a page, it has no content script, and it asks for no host permission.
+> Steps 8 and 9 of "Sign in and sync" show the feature. It needs a
+> sign-in.
+
 ## Text for the reviewer
 
 Atode saves the page you are on to a reading list on an Atode server.
@@ -28,7 +43,7 @@ the sign-in, a save waits in the browser.
 
 No data leaves the browser in these steps.
 
-### Optional: sign in and sync
+### Sign in and sync
 
 An Atode account needs an invite. The "Credentials" fields of this form
 hold a one-time invite link for a test account.
@@ -52,8 +67,12 @@ hold a one-time invite link for a test account.
    and the saved tabs close. Open the popup again, choose "Sessions", then
    "Open 3 tabs" (or the number that the popup shows). A new window opens
    with the pages. The options page can keep the tabs open.
-9. On the options page, choose "Sign out". The extension forgets its
-   sign-in. A save after the sign-out waits in the browser again.
+9. Open three web pages again. Press `Alt+Shift+1`. Atode saves all tabs
+   in the same way. `Ctrl+Shift+P` (`Command+Shift+P` on macOS) saves only
+   the tab that you see. Another extension can have these keys. Then use
+   the right-click menu of the Atode button.
+10. In the popup, choose "Sign out". The extension forgets its
+    sign-in. A save after the sign-out waits in the browser again.
 
 ## Owner steps (not for the reviewer)
 
@@ -64,9 +83,14 @@ hold a one-time invite link for a test account.
     that starts later finds a dead link.
   - **Option B**: give no account. The note then says that sync needs an
     invite, and the reviewer tests only the saves that wait. The review can
-    still ask for an account.
+    still ask for an account. Since 0.14.0 this is a weak choice: "Save all
+    tabs", the reason for `tabs`, needs a sign-in, so the reviewer cannot
+    see it.
 - Never give the reviewer the owner's API token or the owner's account.
 - After the review, revoke the test account devices in the admin site.
+- The sign-in of the Store build works only after the server has the Store
+  item ID in `ATODE_EXTENSION_IDS` (step 8 of
+  `docs/runbooks/chrome-web-store.md`).
 
 ## Open items
 

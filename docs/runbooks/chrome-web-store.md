@@ -94,6 +94,9 @@ dashboard, or name a Google Group.
 Copy the 32-letter item ID from the dashboard.
 
 - Record on #84: the item ID.
+- The ID stays the same for each later version of the item. So you can get
+  it early: upload the Store ZIP of an older release as the draft, and
+  upload the newer ZIP to the same item later.
 - After this, an agent can run GH84-AC13 on the dev stack and on a
   staging test with the real ID. Production does not change yet.
 
@@ -123,6 +126,20 @@ Comment on #84 that production may add the Store ID.
 - An agent then deploys `ATODE_EXTENSION_IDS` with both IDs:
   `hcmmleoimidfhekojfiemiehkocohfod,<store id>`. It adds the ID. It never
   removes `hcmm...` and never uses a pattern.
+- Without this change, the Store build saves links that wait, but its
+  sign-in fails: the server refuses the redirect
+  `https://<store id>.chromiumapp.org/oauth`.
+- The change is one line in `deploy/compose.yaml`, with no space after the
+  comma:
+
+  ```yaml
+  ATODE_EXTENSION_IDS: hcmmleoimidfhekojfiemiehkocohfod,<store id>
+  ```
+
+  The test `test_GH53_AC31_the_server_knows_the_id_of_the_extension_manifest`
+  in `scripts/test_deploy_files.py` expects exactly one ID, so it changes
+  in the same commit. A server deploy then makes it active. A bad ID stops
+  the server at its start.
 - Record: your authorization comment. The agent adds the deploy run.
 
 ### 9. Submit

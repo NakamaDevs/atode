@@ -53,8 +53,10 @@ It goes only to the server on the options page. The default is
 Atode reads from the browser only the address and title of the tab that
 the person saves, or the address of the link that the person
 right-clicks. When the person saves all tabs, with the popup, the
-button, its menu, or a shortcut, Atode reads the address and title of each tab of that window. It
-sends only the `http` and `https` tabs. When the person chooses "Open
+button, its menu, or a shortcut, Atode reads the address and title of
+each tab of that window. It sends only the `http` and `https` tabs. Before
+it closes them, it reads the address, title, and load state of the tab
+that shows the session, and sends nothing of it. When the person chooses "Open
 Atode" or "Open session", Atode asks Chrome for the open tabs of the Atode
 server, to show that tab, and sends nothing of it. It reads no tabs at
 other times.

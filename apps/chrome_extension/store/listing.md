@@ -30,10 +30,14 @@ save all tabs of a window as a session.
   content or your history.
 - "Save all tabs" saves each web tab of the window, pinned tabs too, as
   one session. You can type a name for it. Then Atode shows the session
-  and closes the saved tabs. Pinned tabs stay open. Options change what
-  closes, and can make a click on the button save all tabs. "Sessions" opens a session again in a
-  new window. Sessions need a sign-in and a connection. "Open Atode"
-  shows your links in the Atode web app.
+  in the Atode web app and closes the saved tabs. Pinned tabs stay open,
+  and so does each tab that was not saved. If the web app does not open,
+  no tab closes. Options change what closes, and can make a click on the
+  button save all tabs. "Sessions" opens a session again in a new window.
+  Sessions need a sign-in and a connection. "Open Atode" shows your links
+  in the Atode web app.
+- Keyboard shortcuts save this tab or all tabs. You can change them in
+  Chrome.
 - Atode does not save the same page twice. It ignores tracking parameters
   in the address when it compares pages.
 - Sign in to your Atode account to see your links. The popup lists them
@@ -49,7 +53,8 @@ save all tabs of a window as a session.
   options page. Your links are then also in the Atode web app and on
   your other devices.
 - An Atode account needs an invite from the owner of the server. You sign
-  in with a passkey or with GitHub.
+  in with a passkey or with GitHub. "Delete account" on the options page
+  opens the page of the server that deletes the account and its data.
 - You can use the default server, https://atode.nakamadevs.com/, or set
   the address of an Atode server that you run yourself.
 
@@ -62,6 +67,9 @@ Atode is open source: https://github.com/NakamaDevs/atode
 | Toolbar button and menu item save | `apps/chrome_extension/web/background.dart`, `lib/src/chrome_api.dart` (`contexts: page, link`) |
 | Address, title, and save time only | `lib/src/tab_saver.dart`, `packages/atode_client/lib/src/link_mapping.dart`; no `scripting` permission, no content script |
 | All tabs of a window, close, sessions | `lib/src/session_service.dart`, `lib/src/sessions_view.dart`, `lib/src/tab_options.dart` |
+| No tab closes when the web app does not open | `lib/src/session_service.dart` (`webAppLoaded`), GH109-AC25 |
+| Keyboard shortcuts | `commands` in `web/manifest.json` |
+| The page that deletes the account | `lib/src/options_view.dart` ("Delete account"), `docs/specs/gh-105-account-deletion.md` |
 | No duplicate save, tracking parameters ignored | `packages/atode_core/lib/src/normalize_url.dart` |
 | Popup lists from the server, 50 at a time, "More", search | `lib/src/popup_view.dart`, `lib/src/popup_controller.dart`, `lib/src/link_service.dart` (`pageSize`) |
 | Open, read, unread, archive; changes need a connection | `lib/src/popup_view.dart` |
@@ -75,8 +83,9 @@ Atode is open source: https://github.com/NakamaDevs/atode
 - The owner confirms the category.
 - The privacy policy URL works only after GH84-AC8 is deployed.
 - Store images come from GH84-AC6 (blocked by #87).
-- The session claims are new in 0.14.0 (#109). Check them against the
-  released 0.14.0 Store ZIP.
+- The claims about sessions, shortcuts (#109), and the account deletion
+  (#105) are new in 0.14.0. Check them against the released 0.14.0 Store
+  ZIP. "Delete account" needs a server with the page `/delete-account`.
 - Each other claim was checked against the released 0.13.0 Store ZIP
   (`chrome-extension-v0.13.0`, SHA-256
   `2e27744ca6d62ff80e301b6b7ed32dd01b11c8469c98238aca02ba94869a4358`) and
