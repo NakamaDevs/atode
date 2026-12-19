@@ -46,14 +46,10 @@ class _SessionsViewState extends State<SessionsView> {
         _button(
           'save-tabs',
           'Save all tabs',
-          () => controller.save(name: _name, close: false),
-        ),
-        _button(
-          'save-close-tabs',
-          'Save and close tabs',
-          () => controller.save(name: _name, close: true),
+          () => controller.save(name: _name),
         ),
         _button('sessions', 'Sessions', controller.load),
+        _button('open-atode', 'Open Atode', controller.openWeb),
       ]),
       if (state.busy)
         p(classes: 'sync', [Component.text('Working…')])
@@ -63,6 +59,14 @@ class _SessionsViewState extends State<SessionsView> {
           attributes: {'data-test': 'session-notice', 'role': 'status'},
           [Component.text(state.notice!)],
         ),
+      if (state.savedTag case final String tag)
+        div(classes: 'actions', [
+          _button(
+            'view-session',
+            'Open session',
+            () => controller.openWeb(tag: tag),
+          ),
+        ]),
       if (sessions != null && sessions.isEmpty)
         p(
           classes: 'sync',

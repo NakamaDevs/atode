@@ -1,7 +1,9 @@
 # GH-109 spec: save all tabs of a window as a session
 
 Issue: [#109](https://github.com/NakamaDevs/atode/issues/109).
-Release: `chrome-extension-v0.14.0`. No server release.
+Releases: `chrome-extension-v0.14.0` (part 1), which needs no server
+release. Then `server-v` and `web-v` (part 2, the Sessions page), after the
+GoodLinks import (#41) ends.
 
 ## Goal
 
@@ -77,15 +79,22 @@ Not in scope:
    Another refusal fails only its batch. The popup shows the message of
    the server. The server takes or refuses a whole batch, so a full account
    can refuse up to 100 tabs although some of them have room.
-8. **Close only what is saved.** "Save and close tabs" is a separate
-   button, and the other button closes nothing. The worker reads the
-   window again before it closes a tab. A tab that failed, was skipped, or
-   shows another address since the save stays open. Pinned tabs close too,
-   as the issue asks for the saved tabs. When no tab would stay, the worker
-   first opens an empty tab, so the window stays.
+8. **Save, then close, as OneTab does** (owner, 2026-12-19). "Save all
+   tabs" closes the saved tabs after the server confirmed each one. First it
+   opens the session in the web app, in the same window, so the window
+   always has a tab. When that page cannot open, no tab closes. The worker
+   reads the window again before it closes a tab. A tab that failed, was
+   skipped, or shows another address since the save stays open. Pinned tabs
+   are saved and stay open. Two options change this: "Keep the tabs open",
+   and "Also close pinned tabs". A save of one tab never closes it.
+   The web app tab of that window shows the session. It is not saved in it,
+   and it stays open.
 9. **The worker does the work.** Chrome closes the popup on a click
    outside it. The worker reads the tabs, saves, and closes, so the run
-   goes on. The badge of the active tab then shows `✓` or `!`.
+   goes on. The badge of the active tab then shows `✓` or `!`. After a
+   failure, the toolbar button also has the badge `!`, and its tooltip has
+   the reason, until the next good save. A second click during a save joins
+   that save, so a double click makes one session.
 10. **Sessions come from the server.** The popup reads them only after a
     click on "Sessions". The worker asks `link.find` for the word
     `session`, and collects the tags with the prefix. It reads at most 10
@@ -104,6 +113,73 @@ Not in scope:
     installed Store copy until the person accepts. The extension is not in
     the Store yet. An optional permission avoids the warning at install,
     but the Store check refuses that key, and the issue asks for `tabs`.
+13. **"Open Atode" and "Open session".** "Open Atode" opens the web app of
+    the configured server, or of the default server before the sign-in. It
+    goes to `<server>/#sessions`. "Open session" shows after a save and
+    goes to `<server>/?tag=<tag>#sessions`. If a tab shows the web app, the
+    extension uses that tab and shows its window. It asks Chrome only for
+    the tabs under the address of the server, so `tabs` is enough and no
+    host permission is necessary. Another page of the server, such as
+    `/privacy`, is not the app.
+14. **The address works on the production web app.** That app filters its
+    list by `tag` at start (GH99 decision 6) and ignores `#sessions`. So
+    "Open session" shows the links of the session today, and "Open Atode"
+    shows the list. The web app with part 2 shows the Sessions page for the
+    same addresses. The extension does not wait for part 2.
+15. **What the toolbar button supports.** Chrome reference pages, read on
+    2026-12-19:
+
+    | Gesture | Possible | Source and detail |
+    |---|---|---|
+    | Click that opens the popup | Yes | [action][action]: `default_popup` or `setPopup()` |
+    | Click that runs the worker | Yes, with no popup only | [action][action]: "This event will not fire if the action has a popup." `setPopup({popup: ''})` removes the popup |
+    | Click with Shift, Ctrl, or Alt | No | [action][action]: `onClicked` gives only the `tabs.Tab`. No modifier is in the event |
+    | Double click | No event | Only a timer between two `onClicked` events. Each single click then waits for the timer, and it works only with no popup |
+    | Long press | No | The reference has no such event |
+    | Right-click menu of the button | Yes | [contextMenus][menus]: the context `action`, at most 6 top items |
+    | Keyboard shortcut | Yes | [commands][commands]: at most 4 suggested shortcuts, each with Ctrl or Alt. The person can change them at `chrome://extensions/shortcuts` |
+
+16. **The click.** The default click opens the popup, which saves this tab,
+    as before. The option "A click on the Atode button saves all tabs of
+    the window" removes the popup, and the click saves all tabs. Chrome
+    forgets `setPopup` at a restart, so each start of the worker sets it
+    again, and `runtime.onStartup` starts the worker with the browser. The
+    menu of the button always has "Save this tab", "Save all tabs", and
+    "Open Atode". There is no double-click timer: it delays each save of one
+    tab, and the menu and the shortcuts give the same result with no delay.
+17. **The shortcuts of Pocket and OneTab** (owner, 2026-12-19).
+
+    | Extension | Default shortcut | What it did | Source |
+    |---|---|---|---|
+    | Save to Pocket | `Ctrl+Shift+P`, on macOS `Command+Shift+P` | Saves the page | `src/manifest.json` of [Pocket/extension-save-to-pocket][pocket] at `2532c8dd`, the official source. The Store no longer gives the package, and the Internet Archive was offline |
+    | OneTab 2.24 | `Alt+Shift+1` | **Opens** the OneTab page | `manifest.json` of the Store package, SHA-256 `7bdb60b8…4e5551`, read and not run |
+    | OneTab 2.24, send all tabs | None. The person can set one | Sends all tabs of the window | The same manifest: the command has no `suggested_key` |
+
+    So OneTab has no default shortcut that saves everything. The owner
+    asked for its shortcut on "save all tabs", and `Alt+Shift+1` is its only
+    one. In Atode it saves all tabs and then shows the session page.
+
+    | Atode command | Windows, Linux, ChromeOS | macOS |
+    |---|---|---|
+    | `save-tab` | `Ctrl+Shift+P` | `Command+Shift+P` |
+    | `save-all-tabs` | `Alt+Shift+1` | `Alt+Shift+1` (Option) |
+    | `open-atode` | none | none |
+
+    Conflicts: the [Chrome shortcut list][keys] has neither key. It has
+    `Alt+Shift+A`, `I`, `N`, and `T`, so Atode uses none of those. In
+    DevTools, `Ctrl+Shift+P` opens the [command menu][devtools]. On macOS,
+    Option+Shift+1 types a character (`⁄` on the U.S. layout), which the
+    shortcut replaces in Chrome. When two extensions suggest one key, "the
+    second extension's shortcut won't register" ([commands][commands]): with
+    OneTab installed, `Alt+Shift+1` stays with OneTab until the person
+    changes it.
+
+[action]: https://developer.chrome.com/docs/extensions/reference/api/action
+[menus]: https://developer.chrome.com/docs/extensions/reference/api/contextMenus
+[commands]: https://developer.chrome.com/docs/extensions/reference/api/commands
+[pocket]: https://github.com/Pocket/extension-save-to-pocket/blob/2532c8dd6c0ca64a93020b65a552418b6605007d/src/manifest.json
+[keys]: https://support.google.com/chrome/answer/157179
+[devtools]: https://developer.chrome.com/docs/devtools/command-menu
 
 ## Acceptance criteria
 
@@ -112,6 +188,7 @@ A test proves a criterion when its name starts with the criterion ID.
 ```gherkin
 Scenario: GH109-AC1 Save each tab of the window
   Given a window has pinned and unpinned web tabs
+  And the option "Keep the tabs open" is on
   When I choose "Save all tabs"
   Then the server has one link for each address with one session tag
   And each tab stays open
@@ -150,9 +227,8 @@ Scenario: GH109-AC5 Save in batches
 ```gherkin
 Scenario: GH109-AC6 Close only saved tabs
   Given one batch fails, and one saved tab moved to another address
-  When I choose "Save and close tabs"
+  When I choose "Save all tabs"
   Then only the saved tabs that did not move are closed
-  And an empty tab opens first when no other tab would stay
 ```
 
 ```gherkin
@@ -202,8 +278,56 @@ Scenario: GH109-AC12 Sign in first
   Then the popup says that I must sign in, and no tab closes
 ```
 
-Proof: unit tests in `apps/chrome_extension/test/` for AC1 to AC12. AC1 to
-AC4, AC6, AC7, AC9, and AC10 also run in a headless Chrome against a local
+```gherkin
+Scenario: GH109-AC13 Open the web app
+  Given a server is set
+  When I choose "Open Atode"
+  Then the tab that shows the web app of that server goes to "#sessions" and gets the focus
+  And with no such tab, a new tab opens
+```
+
+```gherkin
+Scenario: GH109-AC14 Open the saved session on the web
+  Given I saved a session
+  When I choose "Open session"
+  Then the web app opens with the links of that session tag only
+```
+
+```gherkin
+Scenario: GH109-AC15 Show the session, then close the tabs
+  Given a window with web tabs and the default options
+  When I choose "Save all tabs"
+  Then the web app opens with the session in that window, and then the saved tabs close
+  And when the web app cannot open, no tab closes
+  And a tab of the web app in that window shows the session and is not saved
+```
+
+```gherkin
+Scenario: GH109-AC16 Keep pinned tabs
+  Given a window has a pinned web tab
+  When I choose "Save all tabs"
+  Then the pinned tab is saved and stays open
+  And it closes only with the option "Also close pinned tabs"
+```
+
+```gherkin
+Scenario: GH109-AC17 Choose what a click does
+  Given the default options
+  When I turn on "A click on the Atode button saves all tabs of the window"
+  Then a click saves all tabs and opens no popup, also after a browser restart
+  And with the option off, a click opens the popup and saves this tab only
+```
+
+```gherkin
+Scenario: GH109-AC18 Save from the menu and the keyboard
+  Given the built extension
+  When I use the menu of the button or a shortcut
+  Then "Save this tab" saves one tab, "Save all tabs" saves the window, and "Open Atode" opens the web app
+  And the manifest suggests Ctrl+Shift+P for one tab and Alt+Shift+1 for all tabs
+```
+
+Proof: unit tests in `apps/chrome_extension/test/` for AC1 to AC18. AC1 to
+AC4, AC6, AC7, AC9, AC10, and AC13 to AC17 also run in a headless Chrome against a local
 server in `e2e/scenarios/gh109_tab_sessions_test.dart`.
 
 ## Risks
@@ -212,6 +336,11 @@ server in `e2e/scenarios/gh109_tab_sessions_test.dart`.
   tags have one clock for the full list, so the later write wins and that
   other tag is lost. The time between the calls is usually less than a
   second.
+- The web app has its own sign-in. A person who is signed in only in the
+  extension sees the sign-in page after a save. The links are safe, and
+  "Sessions" in the popup opens them.
+- Chrome gives no way to press the toolbar button or a shortcut in the E2E
+  run. Unit tests cover the handlers, and a person must check the gestures.
 - A session of hundreds of links opens hundreds of tabs at once.
 - The privacy policy draft (#84) says that Atode does not read other tabs.
   That is false with this feature. The policy must change before the Store

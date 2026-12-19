@@ -68,6 +68,21 @@ void _start() {
     check: (settings) => checkServerpod(settings, credentials),
     onChanged: settingsChanged,
   );
+  final tabOptions = TabOptionsStore(local);
+  // All tabs of a window as links with one tag (GH-109).
+  final sessions = SessionService(
+    settings: settings,
+    open: (settings) => openRemoteLinks(settings, credentials),
+    tabs: ChromeTabs(),
+    badge: ChromeBadge(),
+    options: tabOptions,
+  );
+  final toolbar = ToolbarActions(
+    options: tabOptions,
+    saver: saver,
+    sessions: sessions,
+    showPopup: showActionPopup,
+  );
   final commands = WorkerCommands(
     links,
     saver,
@@ -79,13 +94,8 @@ void _start() {
       onClear: signIn.signedOut,
     ),
     signIn: signIn,
-    // All tabs of a window as links with one tag (GH-109).
-    sessions: SessionService(
-      settings: settings,
-      open: (settings) => openRemoteLinks(settings, credentials),
-      tabs: ChromeTabs(),
-      badge: ChromeBadge(),
-    ),
+    sessions: sessions,
+    toolbar: toolbar,
   );
 
   createMenuOnInstall(_menuId, 'Save to Atode');
@@ -97,6 +107,13 @@ void _start() {
       linkUrl: click.linkUrl,
     );
   });
+  for (final item in ToolbarActions.menu.entries) {
+    createMenuOnInstall(item.key, item.value, contexts: ['action']);
+  }
+  addActionMenuListener(ToolbarActions.menu.keys.toSet(), toolbar.run);
+  addActionListener(toolbar.clicked);
+  addCommandListener(toolbar.run);
+  startWithBrowser();
   addMessageListener(commands.handle);
   // The saves that wait go again each minute (GH77-AC39).
   addAlarmListener(_outboxAlarm, links.sendOutbox);
@@ -106,6 +123,8 @@ void _start() {
     'atodeSaveTab',
     (tab) => commands.handle({'type': 'save', 'tab': tab}),
   );
+
+  unawaited(toolbar.start().catchError((Object _) {}));
 
   // Every listener is in place. Each start removes the library of an older
   // version once (GH77-AC42), then sends the saves that wait.

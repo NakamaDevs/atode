@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
 
@@ -55,6 +56,32 @@ void main() {
       ]) {
         expect(manifest.containsKey(key), isFalse, reason: key);
       }
+    });
+
+    test('GH109-AC18: has the shortcut of Pocket for one tab and the one of '
+        'OneTab for all tabs', () {
+      final commands = (manifest['commands']! as Map)
+          .cast<String, Map<String, Object?>>();
+      expect(
+        {
+          for (final command in commands.entries)
+            command.key: command.value['suggested_key'],
+        },
+        {
+          'save-tab': {'default': 'Ctrl+Shift+P', 'mac': 'Command+Shift+P'},
+          'save-all-tabs': {'default': 'Alt+Shift+1'},
+          'open-atode': null,
+        },
+      );
+      // The worker runs each command, and Chrome needs its description.
+      expect(commands.keys, ToolbarActions.menu.keys);
+      for (final command in commands.values) {
+        expect(command['description'], isNotEmpty);
+      }
+      expect(
+        commands.values.where((c) => c.containsKey('suggested_key')).length,
+        lessThanOrEqualTo(4),
+      );
     });
 
     test('GH53-AC34: the key gives the extension one ID on every '

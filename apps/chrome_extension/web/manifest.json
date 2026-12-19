@@ -31,6 +31,24 @@
     },
     "default_popup": "index.html"
   },
+  "commands": {
+    "save-tab": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+P",
+        "mac": "Command+Shift+P"
+      },
+      "description": "Save this tab"
+    },
+    "save-all-tabs": {
+      "suggested_key": {
+        "default": "Alt+Shift+1"
+      },
+      "description": "Save all tabs of the window"
+    },
+    "open-atode": {
+      "description": "Open Atode"
+    }
+  },
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true

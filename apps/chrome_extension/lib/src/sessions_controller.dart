@@ -15,6 +15,9 @@ typedef SessionsState = ({
 
   /// The sessions of the server, or null before the person asks.
   List<SessionRow>? sessions,
+
+  /// The tag of the last save, for "Open session", or null.
+  String? savedTag,
 });
 
 /// The behavior of the sessions part of the popup (GH-109), without any
@@ -31,48 +34,53 @@ final class SessionsController {
   /// Called after every change of [state].
   void Function()? onChange;
 
-  SessionsState state = (busy: false, name: '', notice: null, sessions: null);
+  SessionsState state = (
+    busy: false,
+    name: '',
+    notice: null,
+    sessions: null,
+    savedTag: null,
+  );
 
   static const _noAnswer = 'The extension did not answer.';
 
-  /// Saves each tab of the window of the popup, and with [close] closes
-  /// the saved tabs.
-  Future<void> save({required String name, required bool close}) =>
-      _run(name, () async {
-        final reply = await backend.send({
-          'type': 'saveSession',
-          'windowId': await backend.windowId(),
-          'name': name,
-          'close': close,
-        });
-        final tag = reply['tag'];
-        if (tag is! String) return _failed(reply, name);
-        int count(String key) => (reply[key] as num?)?.toInt() ?? 0;
-        final saved = count('saved');
-        final skipped = count('skipped');
-        final failed = count('failed');
-        final closed = count('closed');
-        final sessionName = _nameOf(tag);
-        final notice = [
-          saved == 0
-              ? 'No tab was saved.'
-              : 'Saved ${_tabs(saved)} as "$sessionName".',
-          if (closed > 0) 'Closed ${_tabs(closed)}.',
-          if (skipped > 0) 'Skipped ${_tabs(skipped)} that cannot be saved.',
-          if (failed == 1) '1 tab is not saved and stays open.',
-          if (failed > 1) '$failed tabs are not saved and stay open.',
-          if (reply['error'] case final String error) error,
-        ].join(' ');
-        if (saved > 0) onSaved?.call();
-        return (
-          busy: false,
-          // A second save with the same name saves the rest.
-          name: failed > 0 ? sessionName : '',
-          notice: notice,
-          // The list is old after a save.
-          sessions: null,
-        );
-      });
+  /// Saves each tab of the window of the popup. The options say if the
+  /// saved tabs close.
+  Future<void> save({required String name}) => _run(name, () async {
+    final reply = await backend.send({
+      'type': 'saveSession',
+      'windowId': await backend.windowId(),
+      'name': name,
+    });
+    final tag = reply['tag'];
+    if (tag is! String) return _failed(reply, name);
+    int count(String key) => (reply[key] as num?)?.toInt() ?? 0;
+    final saved = count('saved');
+    final skipped = count('skipped');
+    final failed = count('failed');
+    final closed = count('closed');
+    final sessionName = _nameOf(tag);
+    final notice = [
+      saved == 0
+          ? 'No tab was saved.'
+          : 'Saved ${_tabs(saved)} as "$sessionName".',
+      if (closed > 0) 'Closed ${_tabs(closed)}.',
+      if (skipped > 0) 'Skipped ${_tabs(skipped)} that cannot be saved.',
+      if (failed == 1) '1 tab is not saved and stays open.',
+      if (failed > 1) '$failed tabs are not saved and stay open.',
+      if (reply['error'] case final String error) error,
+    ].join(' ');
+    if (saved > 0) onSaved?.call();
+    return (
+      busy: false,
+      // A second save with the same name saves the rest.
+      name: failed > 0 ? sessionName : '',
+      notice: notice,
+      // The list is old after a save.
+      sessions: null,
+      savedTag: saved > 0 ? tag : null,
+    );
+  });
 
   /// Reads the sessions from the server.
   Future<void> load() => _run(state.name, () async {
@@ -92,6 +100,7 @@ final class SessionsController {
           if (row case {'tag': final String tag, 'count': final num count})
             (tag: tag, name: _nameOf(tag), count: count.toInt()),
       ],
+      savedTag: state.savedTag,
     );
   });
 
@@ -104,6 +113,20 @@ final class SessionsController {
       name: state.name,
       notice: 'Opened ${_tabs((reply['opened'] as num?)?.toInt() ?? 0)}.',
       sessions: state.sessions,
+      savedTag: state.savedTag,
+    );
+  });
+
+  /// Shows the web app: its sessions page, or the session [tag].
+  Future<void> openWeb({String? tag}) => _run(state.name, () async {
+    final reply = await backend.send({'type': 'openWeb', 'tag': ?tag});
+    if (reply['error'] is String) return _failed(reply, state.name);
+    return (
+      busy: false,
+      name: state.name,
+      notice: null,
+      sessions: state.sessions,
+      savedTag: state.savedTag,
     );
   });
 
@@ -111,7 +134,13 @@ final class SessionsController {
   /// the notice.
   Future<void> _run(String name, Future<SessionsState> Function() step) async {
     if (state.busy) return;
-    _set((busy: true, name: name, notice: null, sessions: state.sessions));
+    _set((
+      busy: true,
+      name: name,
+      notice: null,
+      sessions: state.sessions,
+      savedTag: state.savedTag,
+    ));
     SessionsState next;
     try {
       next = await step();
@@ -131,6 +160,7 @@ final class SessionsController {
     name: name,
     notice: '${reply['error'] ?? _noAnswer}',
     sessions: state.sessions,
+    savedTag: state.savedTag,
   );
 
   static String _nameOf(String tag) =>

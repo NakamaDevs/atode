@@ -10,6 +10,8 @@ export 'src/session_service.dart';
 export 'src/sessions_controller.dart';
 export 'src/settings_commands.dart';
 export 'src/sign_in_commands.dart';
+export 'src/tab_options.dart';
 export 'src/tab_saver.dart';
+export 'src/toolbar_actions.dart';
 export 'src/version.dart';
 export 'src/worker_commands.dart';

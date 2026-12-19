@@ -18,10 +18,20 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   one session (#109). A session is a tag, `session:` and a name. With no
   name, it is the local date and time. A link that was saved before keeps
   its data and gets the tag.
-- "Save and close tabs" also closes the tabs that the server has. A tab
-  that was not saved, or that shows another page since, stays open.
+- After the save, the session opens in the Atode web app and the saved
+  tabs close. A tab that was not saved, or that shows another page since,
+  stays open, and so do pinned tabs. Options keep all tabs open, or close
+  the pinned tabs too.
 - "Sessions" lists the sessions of the account and opens one in a new
-  window.
+  window. "Open Atode" and "Open session" show the web app, in the Atode
+  tab that is open or in a new one.
+- An option makes a click on the Atode button save all tabs. The default
+  click saves one tab, as before.
+- The right-click menu of the button has "Save this tab", "Save all
+  tabs", and "Open Atode".
+- Keyboard shortcuts: `Ctrl+Shift+P` (`Command+Shift+P` on macOS) saves
+  this tab, as Pocket did. `Alt+Shift+1`, the key of OneTab, saves all
+  tabs. Change them at `chrome://extensions/shortcuts`.
 - The `tabs` permission replaces `activeTab`, because a session needs the
   address of each tab. Chrome describes it as "Read your browsing
   history". The extension reads the tabs only for a save, and it does not

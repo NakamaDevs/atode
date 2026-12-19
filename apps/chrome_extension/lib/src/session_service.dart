@@ -6,10 +6,19 @@ import 'package:atode_local/atode_local.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'link_service.dart';
+import 'options_controller.dart';
+import 'tab_options.dart';
 import 'tab_saver.dart';
 
 /// One tab of a browser window.
-typedef BrowserTab = ({int id, String url, String title, bool active});
+typedef BrowserTab = ({
+  int id,
+  int windowId,
+  String url,
+  String title,
+  bool active,
+  bool pinned,
+});
 
 /// The tab of a `chrome.tabs.Tab` as JSON, or null with no tab ID.
 ///
@@ -23,9 +32,11 @@ BrowserTab? browserTabFromJson(Map<String, Object?> json) {
   final moves = pending is String && pending.isNotEmpty && pending != url;
   return (
     id: id.toInt(),
+    windowId: (json['windowId'] as num?)?.toInt() ?? 0,
     url: moves ? pending : url,
     title: !moves && json['title'] is String ? json['title']! as String : '',
     active: json['active'] == true,
+    pinned: json['pinned'] == true,
   );
 }
 
@@ -35,14 +46,24 @@ abstract interface class BrowserTabs {
   /// The tabs of the window [windowId], pinned ones too, in their order.
   Future<List<BrowserTab>> inWindow(int windowId);
 
-  /// Opens an empty tab in the window [windowId].
-  Future<void> openEmpty(int windowId);
-
   /// Closes the tabs [ids].
   Future<void> close(List<int> ids);
 
   /// Opens each of [urls] as a tab of one new window.
   Future<void> openWindow(List<String> urls);
+
+  /// The tabs of each window whose address starts with [root].
+  Future<List<BrowserTab>> under(String root);
+
+  /// Goes to [url] in the tab [id], and shows that tab and its window.
+  Future<void> show(int id, String url);
+
+  /// Opens [url] in a new tab of the window [windowId], or of the last
+  /// window that had the focus.
+  Future<void> openTab(String url, {int? windowId});
+
+  /// Shows [message] on the toolbar button, or removes it with null.
+  Future<void> warn(String? message);
 }
 
 /// The start of each session tag (GH-109 decision 1).
@@ -105,6 +126,7 @@ final class SessionService {
     required this._open,
     required this.tabs,
     required this.badge,
+    required this.options,
     DateTime Function()? clock,
     this._delay,
   }) : _clock = clock ?? DateTime.now;
@@ -127,19 +149,34 @@ final class SessionService {
   final OpenRemote _open;
   final BrowserTabs tabs;
   final Badge badge;
+  final TabOptionsStore options;
   final DateTime Function() _clock;
   final Future<void> Function(Duration wait)? _delay;
 
-  /// Saves the tabs of the window [windowId] (GH109-AC1 to AC8). With
-  /// [close], it then closes the tabs that the server has.
-  Future<SessionSaved> save({
-    required int windowId,
-    String name = '',
-    bool close = false,
-  }) async {
+  /// The saves that run, by window.
+  final _running = <int, Future<SessionSaved>>{};
+
+  /// Saves the tabs of the window [windowId] (GH109-AC1 to AC8). Then it
+  /// shows the session in the web app and closes the tabs that the server
+  /// has, unless an option keeps them (AC15, AC16). A second call for a
+  /// window that is being saved, as after a double click, joins the first.
+  Future<SessionSaved> save({required int windowId, String name = ''}) =>
+      _running[windowId] ??= _save(windowId, name).whenComplete(() {
+        _running.remove(windowId);
+      });
+
+  Future<SessionSaved> _save(int windowId, String name) async {
     final now = _clock();
     final tag = sessionTag(name, now);
-    final all = await tabs.inWindow(windowId);
+    final chosen = await options.read();
+    final root = await _root();
+    final inWindow = await tabs.inWindow(windowId);
+    // The tab of the web app shows the session, so it is not part of it.
+    final app = inWindow.where((tab) => _isApp(tab, root)).firstOrNull;
+    final all = [
+      for (final tab in inWindow)
+        if (!_isApp(tab, root)) tab,
+    ];
 
     // One link for each normalized URL, in the order of the tabs. The
     // newest link comes first in each list, so each next tab is one
@@ -176,14 +213,36 @@ final class SessionService {
         if (done.contains(keys[tab.id])) tab,
     ];
     var closed = 0;
-    if (close && savedTabs.isNotEmpty) {
+    if (!chosen.keepTabs && savedTabs.isNotEmpty) {
       try {
-        closed = await _close(windowId, savedTabs);
+        // The page opens first, so the window always has a tab.
+        final url = _webUrl(root, tag);
+        app == null
+            ? await tabs.openTab(url, windowId: windowId)
+            : await tabs.show(app.id, url);
+        closed = await _close(windowId, [
+          for (final tab in savedTabs)
+            if (!tab.pinned || chosen.closePinned) tab,
+        ]);
       } on Object {
         error ??= 'Could not close the tabs.';
       }
     }
     final failed = keys.length - savedTabs.length;
+    try {
+      // The popup can be closed, so the toolbar button has the reason too.
+      await tabs.warn(
+        error == null
+            ? null
+            : [
+                if (failed == 1) '1 tab is not saved and stays open.',
+                if (failed > 1) '$failed tabs are not saved and stay open.',
+                error,
+              ].join(' '),
+      );
+    } on Object {
+      // The save already has its result.
+    }
     for (final tab in all) {
       if (!tab.active) continue;
       try {
@@ -324,8 +383,6 @@ final class SessionService {
         if (urls[tab.id] == tab.url) tab.id,
     ];
     if (ids.isEmpty) return 0;
-    // A window with no tab closes, and Chrome can end with it.
-    if (ids.length == open.length) await tabs.openEmpty(windowId);
     await tabs.close(ids);
     return ids.length;
   }
@@ -369,6 +426,34 @@ final class SessionService {
     await tabs.openWindow(urls);
     return (opened: urls.length, error: null);
   }
+
+  /// Shows the sessions page of the web app, or the session [tag], in the
+  /// Atode tab that is open or in a new one (GH109-AC13, AC14).
+  ///
+  /// A web app with no sessions page ignores `#sessions`. It shows its
+  /// list, with only the links that have [tag].
+  Future<void> openWeb({String? tag}) async {
+    final root = await _root();
+    final url = _webUrl(root, tag);
+    for (final tab in await tabs.under(root)) {
+      if (_isApp(tab, root)) return tabs.show(tab.id, url);
+    }
+    await tabs.openTab(url);
+  }
+
+  /// The address of the web app.
+  Future<String> _root() async =>
+      (await settings.read())?.serverUrl ?? OptionsController.defaultServerUrl;
+
+  static String _webUrl(String root, String? tag) {
+    final query = tag == null ? '' : '?tag=${Uri.encodeQueryComponent(tag)}';
+    return '$root$query#sessions';
+  }
+
+  /// Whether [tab] shows the web app. Another page of the server, such as
+  /// a sign-in, is not the app.
+  static bool _isApp(BrowserTab tab, String root) =>
+      tab.url.split(RegExp('[?#]')).first == root;
 
   Future<({bool complete, String? error})> _readAll({
     String? text,

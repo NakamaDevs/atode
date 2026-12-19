@@ -2,6 +2,8 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import 'options_controller.dart';
+import 'tab_options.dart';
+import 'tab_options_view.dart';
 
 /// The options page, rendered from [OptionsController.state].
 class OptionsView extends StatefulComponent {
@@ -16,6 +18,7 @@ class OptionsView extends StatefulComponent {
 class _OptionsViewState extends State<OptionsView> {
   var _serverUrl = '';
   var _token = '';
+  late final _tabs = TabOptionsController(component.controller.backend.send);
 
   /// Whether the person opened the token section. The page renders again
   /// after each call, and the section must not close then (GH110-AC8).
@@ -107,6 +110,7 @@ class _OptionsViewState extends State<OptionsView> {
           attributes: {'data-test': 'notice'},
           [Component.text(state.notice!)],
         ),
+      TabOptionsView(_tabs),
       // The token is the last option, and closed (GH110-AC8).
       details(
         open: _tokenOpen,

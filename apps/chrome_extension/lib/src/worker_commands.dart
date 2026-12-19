@@ -4,7 +4,9 @@ import 'link_service.dart';
 import 'session_service.dart';
 import 'settings_commands.dart';
 import 'sign_in_commands.dart';
+import 'tab_options.dart';
 import 'tab_saver.dart';
+import 'toolbar_actions.dart';
 
 /// Handles the messages the popup sends to the worker.
 ///
@@ -17,8 +19,9 @@ import 'tab_saver.dart';
 ///   (GH77-AC35, AC36). See [listToJson].
 /// - `markRead`, `markUnread`, `archive` with the `state` of the link:
 ///   reply `{ok: true}` after the server took the change (GH77-AC41).
-/// - `saveSession` with `windowId`, `name`, and `close`, `sessions`, and
-///   `openSession` with `tag`: see [SessionService] (GH-109).
+/// - `saveSession` with `windowId` and `name`, `sessions`,
+///   `openSession` with `tag`, and `openWeb` with an optional `tag`: see [SessionService] (GH-109).
+/// - `tabOptions`, and `setTabOptions` with `options`: reply `{options}`.
 /// - `saveSettings` with `serverUrl` and `token`, and `clearSettings`: see
 ///   [SettingsCommands].
 /// - `beginSignIn`, `finishSignIn`, and `account`: see [SignInCommands].
@@ -31,6 +34,7 @@ final class WorkerCommands {
     this.settings,
     this.signIn,
     this.sessions,
+    this.toolbar,
   });
 
   final LinkService links;
@@ -44,6 +48,9 @@ final class WorkerCommands {
 
   /// Handles the session messages of the popup. Null refuses them.
   final SessionService? sessions;
+
+  /// Handles the tab options of the options page. Null refuses them.
+  final ToolbarActions? toolbar;
 
   Future<Map<String, Object?>> handle(Object? message) async {
     if (message is! Map) return _error('The message is not an object.');
@@ -71,10 +78,17 @@ final class WorkerCommands {
           if (state == null) return _error('The message has no link state.');
           await links.change(message['type'] as String, state);
           return {'ok': true};
-        case 'saveSession' || 'sessions' || 'openSession':
+        case 'saveSession' || 'sessions' || 'openSession' || 'openWeb':
           final service = sessions;
           if (service == null) return _error('This worker has no sessions.');
           return await _session(service, message);
+        case 'tabOptions' || 'setTabOptions':
+          final actions = toolbar;
+          if (actions == null) return _noSettings;
+          if (message['type'] == 'setTabOptions') {
+            await actions.setOptions(tabOptionsFromJson(message['options']));
+          }
+          return {'options': tabOptionsToJson(await actions.options.read())};
         case 'saveSettings':
           return await settings?.save(message) ?? _noSettings;
         case 'beginSignIn':
@@ -105,7 +119,6 @@ final class WorkerCommands {
         final result = await service.save(
           windowId: windowId.toInt(),
           name: name is String ? name : '',
-          close: message['close'] == true,
         );
         return {
           'tag': result.tag,
@@ -125,6 +138,10 @@ final class WorkerCommands {
           'complete': list.complete,
           'error': list.error,
         };
+      case 'openWeb':
+        final tag = message['tag'];
+        await service.openWeb(tag: tag is String ? tag : null);
+        return {'ok': true};
       default:
         final tag = message['tag'];
         if (tag is! String) return _error('The message has no tag.');

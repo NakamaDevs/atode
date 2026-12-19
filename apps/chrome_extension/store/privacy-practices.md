@@ -42,7 +42,7 @@ It goes only to the server on the options page. The default is
 | Data | When | Source |
 |---|---|---|
 | Address, title, and save time of each saved link | each save, after sign-in | `packages/atode_client/lib/src/link_mapping.dart` |
-| Address, title, save time, and session tag of each web tab of the window | each "Save all tabs" or "Save and close tabs", after sign-in | `lib/src/session_service.dart` (`save`) |
+| Address, title, save time, and session tag of each web tab of the window | each "Save all tabs", after sign-in | `lib/src/session_service.dart` (`save`) |
 | The session tag of a session to open | each "Open" of a session, after sign-in | `lib/src/session_service.dart` (`open`) |
 | Read, archive, favorite, tags, and the time of each change | each change in the popup, after sign-in | `packages/atode_client/lib/src/link_mapping.dart` |
 | The words that the person types in the search field of the popup | each search, after sign-in | `lib/src/server_check.dart` (`link.search`) |
@@ -52,9 +52,12 @@ It goes only to the server on the options page. The default is
 
 Atode reads from the browser only the address and title of the tab that
 the person saves, or the address of the link that the person
-right-clicks. When the person chooses "Save all tabs" or "Save and close
-tabs", Atode reads the address and title of each tab of that window. It
-sends only the `http` and `https` tabs. It reads no tabs at other times.
+right-clicks. When the person saves all tabs, with the popup, the
+button, its menu, or a shortcut, Atode reads the address and title of each tab of that window. It
+sends only the `http` and `https` tabs. When the person chooses "Open
+Atode" or "Open session", Atode asks Chrome for the open tabs of the Atode
+server, to show that tab, and sends nothing of it. It reads no tabs at
+other times.
 It does not read page content or history.
 
 ## Data kept in the browser
@@ -67,6 +70,7 @@ All in `chrome.storage`, on this device only:
 | A copy of the last first page of the popup, at most 50 links | after the sign-in, each time the popup reads that page from the server | at sign-out | `lib/src/link_service.dart` (`RecentCache`, `atode.recent.v1`) |
 | The server URL, the account name, and the device label | at sign-in | at sign-out | `lib/src/sign_in_commands.dart` (`accountKey`) |
 | A random installation ID | at the first sign-in | with the extension | `lib/src/sign_in_commands.dart` (`installationKey`) |
+| The options for tabs: what a click does, and which tabs close | when the person changes one | with the extension | `lib/src/tab_options.dart` (`atode.tabs.v1`) |
 | The refresh token (`chrome.storage.local`) and the access token (`chrome.storage.session`) | at sign-in | at sign-out | `packages/atode_local/lib/src/settings_credential_store.dart` |
 
 The list of links and the search are on the server. The browser keeps

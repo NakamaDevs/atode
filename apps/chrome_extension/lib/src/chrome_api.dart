@@ -156,17 +156,13 @@ final class ChromeTabs implements BrowserTabs {
           .toDart;
 
   @override
-  Future<List<BrowserTab>> inWindow(int windowId) async {
-    final tabs = jsToDart(await _call('tabs', 'query', {'windowId': windowId}));
-    return [
-      for (final tab in tabs! as List)
-        ?browserTabFromJson((tab as Map).cast<String, Object?>()),
-    ];
-  }
+  Future<List<BrowserTab>> inWindow(int windowId) async =>
+      _tabs(await _call('tabs', 'query', {'windowId': windowId}));
 
-  @override
-  Future<void> openEmpty(int windowId) =>
-      _call('tabs', 'create', {'windowId': windowId});
+  static List<BrowserTab> _tabs(JSAny? tabs) => [
+    for (final tab in jsToDart(tabs)! as List)
+      ?browserTabFromJson((tab as Map).cast<String, Object?>()),
+  ];
 
   @override
   Future<void> close(List<int> ids) => _call('tabs', 'remove', ids);
@@ -174,6 +170,42 @@ final class ChromeTabs implements BrowserTabs {
   @override
   Future<void> openWindow(List<String> urls) =>
       _call('windows', 'create', {'url': urls});
+
+  @override
+  Future<List<BrowserTab>> under(String root) async => _tabs(
+    // Chrome gives only the tabs of the server, not each tab.
+    await _call('tabs', 'query', {'url': '$root*'}),
+  );
+
+  @override
+  Future<void> show(int id, String url) async {
+    final tab = await _api('tabs')
+        .callMethod<JSPromise<JSObject>>(
+          'update'.toJS,
+          id.toJS,
+          dartToJs({'url': url, 'active': true}),
+        )
+        .toDart;
+    await _api('windows')
+        .callMethod<JSPromise<JSAny?>>(
+          'update'.toJS,
+          tab.getProperty<JSNumber>('windowId'.toJS),
+          dartToJs({'focused': true}),
+        )
+        .toDart;
+  }
+
+  @override
+  Future<void> openTab(String url, {int? windowId}) =>
+      _call('tabs', 'create', {'url': url, 'windowId': ?windowId});
+
+  @override
+  Future<void> warn(String? message) async {
+    await _call('action', 'setBadgeText', {'text': message == null ? '' : '!'});
+    await _call('action', 'setTitle', {
+      'title': message == null ? 'Save to Atode' : 'Atode: $message',
+    });
+  }
 }
 
 @JS('JSON.stringify')
@@ -284,15 +316,68 @@ void addAlarmListener(String name, void Function() onAlarm) {
   );
 }
 
-/// Creates the menu item [menuId] on install and on update.
-void createMenuOnInstall(String menuId, String title) {
+/// Sets if a click on the toolbar button opens the popup (GH-109).
+Future<void> showActionPopup(bool on) async {
+  await _api('action')
+      .callMethod<JSPromise<JSAny?>>(
+        'setPopup'.toJS,
+        dartToJs({'popup': on ? 'index.html' : ''}),
+      )
+      .toDart;
+}
+
+BrowserTab? _browserTab(JSAny? tab) {
+  final json = jsToDart(tab);
+  return json is Map ? browserTabFromJson(json.cast<String, Object?>()) : null;
+}
+
+/// Calls [onClick] for each click on the toolbar button that opens no
+/// popup.
+void addActionListener(void Function(BrowserTab? tab) onClick) => _addListener(
+  'action.onClicked',
+  ((JSAny? tab) => onClick(_browserTab(tab))).toJS,
+);
+
+/// Calls [onRun] with the ID of each clicked item of the toolbar menu.
+void addActionMenuListener(
+  Set<String> ids,
+  void Function(String id, BrowserTab? tab) onRun,
+) => _addListener(
+  'contextMenus.onClicked',
+  ((JSObject info, JSAny? tab) {
+    final id = (jsToDart(info)! as Map)['menuItemId'];
+    if (ids.contains(id)) onRun(id as String, _browserTab(tab));
+  }).toJS,
+);
+
+/// Calls [onRun] with the name of each keyboard shortcut of the manifest.
+void addCommandListener(void Function(String name, BrowserTab? tab) onRun) =>
+    _addListener(
+      'commands.onCommand',
+      ((JSString name, JSAny? tab) => onRun(
+        name.toDart,
+        _browserTab(tab),
+      )).toJS,
+    );
+
+/// Starts the worker with the browser, so a click has the action that the
+/// person chose.
+void startWithBrowser() => _addListener('runtime.onStartup', (() {}).toJS);
+
+/// Creates the menu item [menuId] on install and on update, on pages and
+/// links or on [contexts].
+void createMenuOnInstall(
+  String menuId,
+  String title, {
+  List<String> contexts = const ['page', 'link'],
+}) {
   _addListener(
     'runtime.onInstalled',
     ((JSAny? details) {
       final item = dartToJs({
         'id': menuId,
         'title': title,
-        'contexts': ['page', 'link'],
+        'contexts': contexts,
       });
       _api('contextMenus').callMethod<JSAny?>('create'.toJS, item);
     }).toJS,

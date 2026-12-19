@@ -52,14 +52,13 @@ void main() {
   test('GH109-AC1, AC2: sends the window and the name, and says what it '
       'saved', () async {
     backend.reply = result(saved: 3, skipped: 1);
-    final done = controller.save(name: 'A', close: false);
+    final done = controller.save(name: 'A');
     expect(controller.state.busy, isTrue);
     await done;
     expect(backend.sent.single, {
       'type': 'saveSession',
       'windowId': 9,
       'name': 'A',
-      'close': false,
     });
     expect(controller.state.busy, isFalse);
     expect(
@@ -70,10 +69,27 @@ void main() {
     expect(refreshed, 1);
   });
 
+  test('GH109-AC13, AC14: "Open Atode" is always there, and "Open session" '
+      'comes after a save', () async {
+    await controller.openWeb();
+    expect(backend.sent.single, {'type': 'openWeb'});
+    expect(controller.state.savedTag, isNull);
+
+    backend.reply = result(failed: 2, error: 'No.');
+    await controller.save(name: '');
+    expect(controller.state.savedTag, isNull);
+
+    backend.reply = result(saved: 2);
+    await controller.save(name: '');
+    expect(controller.state.savedTag, 'session:A');
+    await controller.openWeb(tag: controller.state.savedTag);
+    expect(backend.sent.last, {'type': 'openWeb', 'tag': 'session:A'});
+  });
+
   test('a second click does nothing while a save runs', () async {
     backend.reply = result(saved: 1);
-    final first = controller.save(name: '', close: false);
-    await controller.save(name: '', close: false);
+    final first = controller.save(name: '');
+    await controller.save(name: '');
     await first;
     expect(backend.sent, hasLength(1));
   });
@@ -86,7 +102,7 @@ void main() {
       closed: 1,
       error: 'The account is full.',
     );
-    await controller.save(name: '', close: true);
+    await controller.save(name: '');
     expect(
       controller.state.notice,
       'Saved 1 tab as "A". Closed 1 tab. 2 tabs are not saved and stay open. '
@@ -97,7 +113,7 @@ void main() {
 
   test('GH109-AC4: says when no tab can be saved', () async {
     backend.reply = result(skipped: 2);
-    await controller.save(name: '', close: false);
+    await controller.save(name: '');
     expect(
       controller.state.notice,
       'No tab was saved. Skipped 2 tabs that cannot be saved.',

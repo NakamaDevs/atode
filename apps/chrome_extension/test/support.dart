@@ -190,9 +190,6 @@ final class FakeTabs implements BrowserTabs {
   Future<List<BrowserTab>> inWindow(int windowId) async => [...tabs];
 
   @override
-  Future<void> openEmpty(int windowId) async => events.add('empty');
-
-  @override
   Future<void> close(List<int> ids) async {
     events.add('close ${ids.join(',')}');
     tabs = [
@@ -203,10 +200,50 @@ final class FakeTabs implements BrowserTabs {
 
   @override
   Future<void> openWindow(List<String> urls) async => windows.add(urls);
+
+  /// The addresses that a query asked for.
+  final asked = <String>[];
+
+  @override
+  Future<List<BrowserTab>> under(String root) async {
+    asked.add(root);
+    return [
+      for (final tab in tabs)
+        if (tab.url.startsWith(root)) tab,
+    ];
+  }
+
+  @override
+  Future<void> show(int id, String url) async => events.add('show $id $url');
+
+  @override
+  Future<void> openTab(String url, {int? windowId}) async {
+    if (openError != null) throw openError!;
+    events.add('open $url');
+  }
+
+  Object? openError;
+
+  /// Each warning of the toolbar button, and null for none.
+  final warnings = <String?>[];
+
+  @override
+  Future<void> warn(String? message) async => warnings.add(message);
 }
 
-BrowserTab tab(int id, String url, {bool active = false}) =>
-    (id: id, url: url, title: 'Tab $id', active: active);
+BrowserTab tab(
+  int id,
+  String url, {
+  bool active = false,
+  bool pinned = false,
+}) => (
+  id: id,
+  windowId: 1,
+  url: url,
+  title: 'Tab $id',
+  active: active,
+  pinned: pinned,
+);
 
 final class SilentBadge implements Badge {
   @override
@@ -217,6 +254,7 @@ final class SilentBadge implements Badge {
 WorkerCommands plainWorker({
   SettingsCommands? settings,
   SignInCommands? signIn,
+  ToolbarActions? toolbar,
 }) {
   final links = LinkService(
     settings: FixedSettings(),
@@ -228,5 +266,6 @@ WorkerCommands plainWorker({
     TabSaver(links.save, SilentBadge()),
     settings: settings,
     signIn: signIn,
+    toolbar: toolbar,
   );
 }

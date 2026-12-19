@@ -29,9 +29,11 @@ save all tabs of a window as a session.
   and the save time of each page that you save. It does not read the page
   content or your history.
 - "Save all tabs" saves each web tab of the window, pinned tabs too, as
-  one session. You can type a name for it. "Save and close tabs" then
-  closes the tabs that are saved. "Sessions" opens a session again in a
-  new window. Sessions need a sign-in and a connection.
+  one session. You can type a name for it. Then Atode shows the session
+  and closes the saved tabs. Pinned tabs stay open. Options change what
+  closes, and can make a click on the button save all tabs. "Sessions" opens a session again in a
+  new window. Sessions need a sign-in and a connection. "Open Atode"
+  shows your links in the Atode web app.
 - Atode does not save the same page twice. It ignores tracking parameters
   in the address when it compares pages.
 - Sign in to your Atode account to see your links. The popup lists them
@@ -59,7 +61,7 @@ Atode is open source: https://github.com/NakamaDevs/atode
 |---|---|
 | Toolbar button and menu item save | `apps/chrome_extension/web/background.dart`, `lib/src/chrome_api.dart` (`contexts: page, link`) |
 | Address, title, and save time only | `lib/src/tab_saver.dart`, `packages/atode_client/lib/src/link_mapping.dart`; no `scripting` permission, no content script |
-| All tabs of a window, close, sessions | `lib/src/session_service.dart`, `lib/src/sessions_view.dart` |
+| All tabs of a window, close, sessions | `lib/src/session_service.dart`, `lib/src/sessions_view.dart`, `lib/src/tab_options.dart` |
 | No duplicate save, tracking parameters ignored | `packages/atode_core/lib/src/normalize_url.dart` |
 | Popup lists from the server, 50 at a time, "More", search | `lib/src/popup_view.dart`, `lib/src/popup_controller.dart`, `lib/src/link_service.dart` (`pageSize`) |
 | Open, read, unread, archive; changes need a connection | `lib/src/popup_view.dart` |
