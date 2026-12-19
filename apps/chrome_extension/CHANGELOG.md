@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- After a sign-in, the options page links to the deletion page of the
+  server.
 - The token form on the options page is now the last option, in a closed
   section "Use an API token instead" (#110).
 - The first line of the popup has the name of the account, "Options", and

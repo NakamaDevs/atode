@@ -14,6 +14,7 @@ export 'package:serverpod_client/serverpod_client.dart'
         ServerpodClientUnknownHttpException,
         UuidValue;
 
+export 'src/account_pages.dart';
 export 'src/api_token_auth.dart';
 export 'src/browser_handoff.dart';
 export 'src/device_auth.dart';

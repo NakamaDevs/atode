@@ -345,4 +345,40 @@ void main() {
       expect(controller.state.notice, 'Signed out.');
     });
   });
+
+  group('the account deletion page', () {
+    test('is the /delete-account page of the server once signed in', () {
+      const state = OptionsState(
+        serverUrl: 'https://atode.example.test/',
+        signedIn: true,
+      );
+      expect(
+        state.accountDeletionUrl,
+        'https://atode.example.test/delete-account',
+      );
+    });
+
+    test('follows a self-hosted server', () {
+      const state = OptionsState(
+        serverUrl: 'http://192.0.2.10:8190',
+        signedIn: true,
+      );
+      expect(state.accountDeletionUrl, 'http://192.0.2.10:8190/delete-account');
+    });
+
+    test('is null when signed out or for an invalid address', () {
+      expect(
+        const OptionsState(serverUrl: 'https://atode.example.test/')
+            .accountDeletionUrl,
+        isNull,
+      );
+      expect(
+        const OptionsState(
+          serverUrl: 'not a url',
+          signedIn: true,
+        ).accountDeletionUrl,
+        isNull,
+      );
+    });
+  });
 }

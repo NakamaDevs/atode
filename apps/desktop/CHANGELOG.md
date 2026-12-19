@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- "Delete account…" at the end of Settings opens the deletion page of
+  the server in the browser, also for a self-hosted server.
 - "Sign out" ends the sign-in of this computer on the server too (#110).
   Before, the app only deleted its token, and the device stayed in the
   device list.

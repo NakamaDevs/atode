@@ -177,6 +177,7 @@ class LinksScreen extends StatelessWidget {
               builder: (_) => SyncScreen(
                 controller: controller,
                 defaultServerUrl: defaultServerUrl,
+                openLink: openLink,
               ),
             ),
           ),

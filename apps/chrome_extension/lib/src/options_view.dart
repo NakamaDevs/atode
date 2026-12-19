@@ -89,6 +89,18 @@ class _OptionsViewState extends State<OptionsView> {
             onClick: controller.turnOff,
             [Component.text('Sign out')],
           ),
+        // The clients delete nothing: the page signs the person in, offers
+        // a backup, and asks for the account name (GH105-AC1).
+        if (state.accountDeletionUrl case final deletion?)
+          a(
+            href: deletion,
+            target: Target.blank,
+            attributes: {
+              'rel': 'noopener noreferrer',
+              'data-action': 'delete-account',
+            },
+            [Component.text('Delete account')],
+          ),
       ]),
       p(classes: 'hint', [
         Component.text(

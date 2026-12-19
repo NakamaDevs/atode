@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_cli/atode_cli.dart';
+import 'package:atode_client/atode_client.dart' show accountDeletionPage;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_desktop/src/backup.dart';
 import 'package:atode_desktop/src/ui/atode_app.dart';
@@ -409,6 +410,22 @@ void main() {
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
     expect(opened, ['https://example.com/open-me']);
+  });
+
+  testWidgets('Delete account opens the deletion page of the server in the '
+      'browser', (tester) async {
+    final app = TestApp();
+    await app.signInBefore();
+    await show(tester, app);
+    await tester.tap(find.byKey(const Key('open-settings')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('deletes the account'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('delete-account')));
+    await tester.tap(find.byKey(const Key('delete-account')));
+    await tester.pumpAndSettle();
+    expect(opened, ['${accountDeletionPage(app.controller.serverUrl)}']);
+    // The app deletes nothing itself: the server page asks to confirm.
+    expect(app.controller.signedIn, isTrue);
   });
 
   testWidgets('GH30-AC13 settings show the MCP switch, the set-up line, and '

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:atode_backup/atode_backup.dart' show RestoreGroup;
-
+import 'package:atode_client/atode_client.dart' show accountDeletionPage;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_theme/anchored_list.dart';
 import 'package:atode_theme/atode_theme.dart';
@@ -403,7 +403,8 @@ class _LinksScreenState extends State<LinksScreen> {
 
   void _settings() => Navigator.of(context).push(
     ShadPageRoute<void>(
-      builder: (context) => SettingsScreen(controller: controller),
+      builder: (context) =>
+          SettingsScreen(controller: controller, openUrl: widget.openUrl),
     ),
   );
 
@@ -1016,7 +1017,15 @@ class _SaveDialogState extends State<SaveDialog> {
 
 /// The account, the server, and the local MCP server (GH30-AC13).
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.controller});
+  const SettingsScreen({
+    super.key,
+    required this.controller,
+    required this.openUrl,
+  });
+
+  /// Opens a web page in the browser: here the account deletion page of
+  /// the server.
+  final void Function(String url) openUrl;
 
   final DesktopController controller;
 
@@ -1152,6 +1161,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           .copyWith(color: theme.colorScheme.destructive),
                     ),
                   ],
+                  const SizedBox(height: 24),
+                  Text('Delete account', style: theme.textTheme.large),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Delete account deletes the account and all its data on '
+                    'this server. The page opens in the browser. It offers a '
+                    'backup first, and asks you to confirm.',
+                    style: _muted(theme),
+                  ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: ShadButton.destructive(
+                      key: const Key('delete-account'),
+                      onPressed: () => widget.openUrl(
+                        '${accountDeletionPage(controller.serverUrl)}',
+                      ),
+                      child: const Text('Delete account…'),
+                    ),
+                  ),
                 ],
               );
             },

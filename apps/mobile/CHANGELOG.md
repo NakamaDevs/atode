@@ -8,6 +8,9 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- "Delete account…" on the sync screen opens the deletion page of the
+  connected server in the browser, also for a self-hosted server. The
+  app deletes nothing itself.
 - "Sign out" replaces "Disconnect" on the sync screen (#110). It works as
   before.
 - The list holds only the links near the screen in memory (#108). With

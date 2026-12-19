@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:atode_client/atode_client.dart' show accountDeletionPage;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
+import '../link_opener.dart' show LinkLauncher;
 import '../mobile_controller.dart';
 import 'parts.dart';
 
@@ -18,9 +20,14 @@ class SyncScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.defaultServerUrl = productionServerUrl,
+    this.openLink,
   });
 
   final MobileController controller;
+
+  /// Opens a web page outside the app: here the account deletion page of
+  /// the server. Null hides "Delete account…".
+  final LinkLauncher? openLink;
 
   /// The server URL that the screen shows when no server is saved. A
   /// gallery gives a synthetic host (GH-87).
@@ -105,6 +112,26 @@ class _SyncScreenState extends State<SyncScreen> {
     });
   }
 
+  /// Opens the deletion page of [server] in the browser. The server page
+  /// asks the person to sign in and to confirm; the app deletes nothing.
+  Future<void> _deleteAccount(String server) async {
+    final Uri page;
+    try {
+      page = accountDeletionPage(server);
+    } on FormatException {
+      setState(() => _message = 'The server address is not valid.');
+      return;
+    }
+    var opened = false;
+    try {
+      opened = await widget.openLink!(page);
+    } on Object {
+      opened = false;
+    }
+    if (!mounted || opened) return;
+    setState(() => _message = 'Open $page in a browser to delete the account.');
+  }
+
   Future<void> _signOut() async {
     setState(() => _busy = true);
     await widget.controller.signOut();
@@ -148,6 +175,24 @@ class _SyncScreenState extends State<SyncScreen> {
                     child: const Text('Sign out'),
                   ),
                 ),
+              if (serverUrl != null && widget.openLink != null) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Delete account deletes the account and all its data on '
+                  'this server. The page opens in the browser. It offers a '
+                  'backup first, and asks you to confirm.',
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ShadButton.destructive(
+                    key: const ValueKey('delete-account'),
+                    enabled: !_busy,
+                    onPressed: () => _deleteAccount(serverUrl),
+                    child: const Text('Delete account…'),
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               Field(
                 label: 'Server URL',

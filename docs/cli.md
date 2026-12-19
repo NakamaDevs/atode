@@ -199,6 +199,7 @@ than a keyring: other processes of the same user can read it.
 | `atode backup <folder>` | Writes a backup of the local copy into the folder. See [Backup and restore](#backup-and-restore). |
 | `atode restore <backup folder>` | Brings the links of a backup back into the account. See [Backup and restore](#backup-and-restore). |
 | `atode login`, `logout`, `whoami` | See [Sign in](#sign-in). |
+| `atode delete-account [--no-browser]` | Open the page of the server that deletes your account and all its data. The page asks you to sign in and to type the account name. The CLI deletes nothing itself, and the local copy stays. Use `--profile mcp` for the profile of the MCP server. |
 | `atode alfred ...` | The commands that the Alfred workflow calls. See [alfred.md](alfred.md). |
 | `atode mcp serve` | Runs the MCP server for an AI assistant. See [mcp.md](mcp.md). |
 
@@ -492,6 +493,7 @@ A link:
 | `open` | `link` |
 | `sync` | `sync` |
 | `login`, `whoami` | `serverUrl`, `profile`, `vault` |
+| `delete-account` | `url`, `opened` |
 | `import` | `source`, `dryRun`, `end`, `resumed`, `pages`, `read`, `new`, `alreadyStored` (or `toSend` and `duplicateUrls` in a dry run), `skipped`, `suspectDates`, `articles` (`found`, `stored`, `unchanged`, `none`, `tooLarge`, `unavailable`, `notFound`, `bytes`; not with `--no-articles`), `retries`, `serverCalls`, `warnings`, and `skippedIds` with `--show-skipped` |
 | `logout` | `profile`, `deleted`, `revoked` |
 | `--version` | `version` (no `command`) |

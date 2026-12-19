@@ -1,3 +1,4 @@
+import 'package:atode_client/atode_client.dart' show accountDeletionPage;
 import 'package:atode_local/atode_local.dart';
 
 /// What the options page needs from the browser.
@@ -79,6 +80,17 @@ final class OptionsState {
 
   /// True while a save or turn off waits for the worker.
   final bool busy;
+
+  /// The page of the server that backs up and deletes the account
+  /// (GH105-AC1). Null with no sign-in, or when the address is not valid.
+  String? get accountDeletionUrl {
+    if (!signedIn) return null;
+    try {
+      return '${accountDeletionPage(serverUrl)}';
+    } on FormatException {
+      return null;
+    }
+  }
 }
 
 /// The options page logic, without the DOM (M5-AC2).

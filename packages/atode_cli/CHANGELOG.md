@@ -8,6 +8,9 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- `atode delete-account` opens the deletion page of the server of the
+  profile, also a self-hosted server. `--no-browser` prints the address.
+  The page asks for the sign-in and the typed account name.
 - The link store reads a link from its own line, not from its full file
   (#108). A sync page of 500 links that the store already has takes about
   20 ms for this step, not 1.2 s, with 150,000 links.

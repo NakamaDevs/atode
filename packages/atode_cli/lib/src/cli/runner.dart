@@ -5,7 +5,7 @@ import 'dart:io' show Directory;
 import 'package:args/args.dart';
 import 'package:atode_backup/atode_backup_io.dart';
 import 'package:atode_client/atode_client.dart'
-    show ServerpodClientHttpException, revokeDevice;
+    show ServerpodClientHttpException, accountDeletionPage, revokeDevice;
 import 'package:atode_core/atode_core.dart';
 
 import '../atode_api.dart';
@@ -141,6 +141,17 @@ final _commands = <_Command>[
     '',
     'Sign this profile out, and delete its token.',
     _none,
+  ),
+  _Command(
+    'delete-account',
+    '[--no-browser]',
+    'Open the page of the server that deletes your account and all its '
+        'data. The page asks you to sign in and to confirm.',
+    (parser) => parser.addFlag(
+      'no-browser',
+      negatable: false,
+      help: 'Print the address of the page and open no browser.',
+    ),
   ),
   const _Command(
     'whoami',
@@ -523,6 +534,7 @@ final class _Run {
     'login' => login(),
     'logout' => logout(),
     'whoami' => whoami(),
+    'delete-account' => deleteAccount(),
     'save' => save(),
     'list' => list(),
     'search' => search(),
@@ -658,6 +670,28 @@ final class _Run {
                 'token still works until you revoke its client in the web '
                 'app.',
       {'profile': profile, 'deleted': deleted, 'revoked': revoked},
+    );
+    return ExitCodes.success;
+  }
+
+  /// Opens the deletion page of the server of this profile. The CLI
+  /// deletes nothing itself: the page asks for the web sign-in and the
+  /// typed account name, so a token alone cannot delete the account.
+  Future<int> deleteAccount() async {
+    none();
+    final serverUrl = await service.settings.serverUrl();
+    final signedIn =
+        service.tokenFromEnvironment ||
+        await service.credentials.read() != null;
+    if (serverUrl == null || !signedIn) throw _notSignedIn;
+    final page = '${accountDeletionPage(serverUrl)}';
+    final noBrowser = args.flag('no-browser');
+    if (!noBrowser) await io.openUrl(page);
+    emit(
+      '${noBrowser ? 'Open' : 'Opened'} $page. Sign in there. Download a '
+      'backup first, then type the account name to confirm. The '
+      'local copy on this computer stays.',
+      {'url': page, 'opened': !noBrowser},
     );
     return ExitCodes.success;
   }
