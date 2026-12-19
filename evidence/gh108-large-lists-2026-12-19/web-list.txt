@@ -1,0 +1,9 @@
+# e2e/scenarios/gh108_web_list_test.dart: headless Chrome, 150,000 links.
+00:00 +0: loading scenarios/gh108_web_list_test.dart
+00:00 +0: GH-108 web list (setUpAll)
+00:11 +0: GH-108 web list GH108-AC12, AC13: the list loads pages, keeps a window of rows, and restores its place
+a fast scroll to 1,500 links: {rows: 60, empty: 0, frames: 746, waits: 0, seconds: 12.432900000000002, count: 1500, median: 16.69999999999891, p95: 16.799999999999272, max: 16.80000000000109, elements: 397, callMedian: 557, callMax: 750}
+a scroll at the speed of the pages to 3,200 links: {rows: 60, empty: 0, frames: 549, waits: 390, seconds: 9.149700000000001, count: 3200, median: 16.69999999999891, p95: 16.799999999999272, max: 16.80000000000291, elements: 397, callMedian: 529, callMax: 750}
+reload at link 3,000: 0:00:01.971778
+00:54 +1: GH-108 web list (tearDownAll)
+00:54 +1: All tests passed!

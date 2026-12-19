@@ -1,0 +1,1 @@
+a fast scroll to 1,500 links: {rows: 60, empty: 0, frames: 793, waits: 35, seconds: 13.216099999999999, count: 1500, median: 16.69999999999891, p95: 16.700000000000728, max: 16.80000000000109, elements: 397, callMedian: 720, callMax: 1692}
