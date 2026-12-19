@@ -152,6 +152,89 @@ class PostgresLinkStore implements LinkStore {
     });
   }
 
+  /// The sessions of [accountId]: each tag `session:<name>` of its live
+  /// links, archived ones included, with the number of links and the
+  /// newest `savedAt` (GH109-AC19). The newest session comes first.
+  static Future<List<({String tag, int links, DateTime savedAt})>> sessionsOf(
+    Session session, {
+    required UuidValue accountId,
+    required int limit,
+  }) async {
+    final rows = await session.db.unsafeQuery(
+      'SELECT t.tag, count(*), max(link."savedAt") FROM link '
+      'CROSS JOIN LATERAL jsonb_array_elements_text(link.tags::jsonb) '
+      'AS t(tag) '
+      'WHERE link."accountId" = @account AND link."deletedAt" IS NULL '
+      // Most links have no session, so Postgres does not expand their tags.
+      "AND link.tags::text LIKE '%\"session:%' "
+      "AND t.tag LIKE 'session:_%' "
+      'GROUP BY t.tag '
+      'ORDER BY max(link."savedAt") DESC, t.tag COLLATE "C" LIMIT @limit',
+      parameters: QueryParameters.named({
+        'account': accountId.uuid,
+        'limit': limit,
+      }),
+    );
+    return [
+      for (final row in rows)
+        (
+          tag: row[0]! as String,
+          links: row[1]! as int,
+          savedAt: (row[2]! as DateTime).toUtc(),
+        ),
+    ];
+  }
+
+  /// Replaces the tag [from] with [to] in each live link of [accountId], or
+  /// removes it when [to] is null, in one statement (GH109-AC20, AC21).
+  /// Returns the number of links, or null, and changes nothing, when a
+  /// live link has the tag [to].
+  ///
+  /// Each link gets a new tag clock and a new `changeSeq`, so the change
+  /// feed gives it to every client, and an older state does not bring the
+  /// tag back. The clock is always after the stored one.
+  static Future<int?> replaceTagOf(
+    Session session, {
+    required UuidValue accountId,
+    required String from,
+    required String? to,
+    required DateTime at,
+  }) => _writeIn(session, (transaction) async {
+    const having =
+        'WHERE "accountId" = @account AND "deletedAt" IS NULL '
+        'AND tags::jsonb @> @has::jsonb';
+    if (to != null) {
+      final taken = await session.db.unsafeQuery(
+        'SELECT 1 FROM link $having LIMIT 1',
+        parameters: QueryParameters.named({
+          'account': accountId.uuid,
+          'has': jsonEncode([to]),
+        }),
+        transaction: transaction,
+      );
+      if (taken.isNotEmpty) return null;
+    }
+    return session.db.unsafeExecute(
+      'UPDATE link SET tags = (SELECT coalesce(json_agg('
+      'CASE WHEN t.tag = @from THEN @to::text ELSE t.tag END ORDER BY t.n), '
+      "'[]'::json) "
+      'FROM jsonb_array_elements_text(link.tags::jsonb) '
+      'WITH ORDINALITY AS t(tag, n) '
+      'WHERE t.tag <> @from OR @to::text IS NOT NULL), '
+      '"tagsChangedAt" = greatest(@at::timestamp, '
+      '"tagsChangedAt" + interval \'1 millisecond\'), '
+      '"changeSeq" = nextval(\'link_id_seq\') $having',
+      parameters: QueryParameters.named({
+        'account': accountId.uuid,
+        'has': jsonEncode([from]),
+        'from': from,
+        'to': to,
+        'at': _timestampText(at),
+      }),
+      transaction: transaction,
+    );
+  });
+
   Future<void> _insert(
     LinkState state,
     UuidValue client,

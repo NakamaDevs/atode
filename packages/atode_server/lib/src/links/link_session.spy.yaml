@@ -1,0 +1,10 @@
+### A session of the account: the live links with one `session:` tag
+### (GH-109).
+class: LinkSession
+fields:
+  ### The tag, with its prefix `session:`.
+  tag: String
+  ### The number of live links with the tag, archived ones included.
+  links: int
+  ### The newest `savedAt` of these links.
+  savedAt: DateTime

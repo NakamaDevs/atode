@@ -33,6 +33,16 @@ LinkData _link(String title, {DateTime? readAt, DateTime? archivedAt}) =>
     );
 
 class FakeApi implements AccountApi {
+  // The Sessions page has its own tests (GH-109).
+  @override
+  Future<List<LinkSession>> listSessions(int limit) async => const [];
+
+  @override
+  Future<int> renameSession(String tag, String name) async => 0;
+
+  @override
+  Future<int> removeSession(String tag) async => 0;
+
   @override
   Future<LinkStatePage> findLinks(
     LinkQuery query,
@@ -547,6 +557,16 @@ void main() {
 
 /// An [AccountApi] whose second delete call fails.
 class _FailSecond implements AccountApi {
+  // The Sessions page has its own tests (GH-109).
+  @override
+  Future<List<LinkSession>> listSessions(int limit) async => const [];
+
+  @override
+  Future<int> renameSession(String tag, String name) async => 0;
+
+  @override
+  Future<int> removeSession(String tag) async => 0;
+
   @override
   Future<LinkStatePage> findLinks(
     LinkQuery query,

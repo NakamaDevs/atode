@@ -5,6 +5,7 @@ import 'package:atode_core/atode_core.dart' show LinkSource;
 
 import 'app_controller.dart';
 import 'search.dart';
+import 'sessions_view.dart';
 
 /// The web app, rendered from [AppController]. It holds no logic of its
 /// own: every action goes to the controller.
@@ -108,6 +109,9 @@ class _AppViewState extends State<AppView> {
       Phase.invite => [_invite()],
       Phase.recover => [_recover(), if (_c.emailOffered) _recoverByEmail()],
       Phase.recoverEmail => [_recoverEmail()],
+      Phase.signedIn when _c.sessions.open => [
+        SessionsView(_c, linkItem: _linkItem),
+      ],
       Phase.signedIn => [
         if (_c.shownToken != null) _tokenPanel(),
         if (_c.passkeysOffered) _passkeys(),
@@ -697,6 +701,9 @@ class _AppViewState extends State<AppView> {
       [
         h2([Component.text('Saved links')]),
         div(classes: 'actions', [
+          _button('open-sessions', 'Sessions', () {
+            _c.sessions.openList();
+          }),
           _button('open-archive', 'Archived links', () {
             _c.openArchive();
           }),

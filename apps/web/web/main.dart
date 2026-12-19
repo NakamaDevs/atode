@@ -33,6 +33,12 @@ external String get _hash;
 @JS('history.replaceState')
 external void _replaceState(JSAny? data, String unused, String url);
 
+@JS('addEventListener')
+external void _listen(String event, JSFunction listener);
+
+@JS('document.visibilityState')
+external String get _visibility;
+
 // GH-36: a development build (`-DATODE_SENTRY_LOCAL=true`) reports
 // uncaught errors to `sentry local` on 127.0.0.1. A release build has the
 // constant false, so dart2js drops the reporter (GH36-AC7).
@@ -64,21 +70,36 @@ void _start() {
   // Read the sign-in result once, then drop it from the address (#43).
   final clean = withoutSignIn(path, _search, fragment);
   if (clean != null) _replaceState(null, '', clean);
+  final controller = AppController(
+    ServerAccountApi(client),
+    viewport: BrowserViewport(),
+    copyText: (text) => _writeText(text).toDart,
+    passkeys: ServerPasskeyApi(
+      client,
+      PasskeyFlow(const BrowserAuthenticator(), postJson),
+    ),
+    email: ServerEmailApi(postJson),
+    // Replaces the address, so the code of an invite link is not in
+    // the address bar or the history (GH53-AC11).
+    go: (to) => _replaceState(null, '', to),
+  );
+  // The extension can change only the fragment, or save a session while
+  // the page is hidden (GH-109).
+  _listen(
+    'hashchange',
+    (() {
+      controller.showAddress(_search, _hash);
+    }).toJS,
+  );
+  _listen(
+    'visibilitychange',
+    (() {
+      if (_visibility == 'visible') controller.sessions.refresh();
+    }).toJS,
+  );
   runApp(
     AppView(
-      AppController(
-        ServerAccountApi(client),
-        viewport: BrowserViewport(),
-        copyText: (text) => _writeText(text).toDart,
-        passkeys: ServerPasskeyApi(
-          client,
-          PasskeyFlow(const BrowserAuthenticator(), postJson),
-        ),
-        email: ServerEmailApi(postJson),
-        // Replaces the address, so the code of an invite link is not in
-        // the address bar or the history (GH53-AC11).
-        go: (to) => _replaceState(null, '', to),
-      ),
+      controller,
       signin: signin,
       github: github,
       path: path,

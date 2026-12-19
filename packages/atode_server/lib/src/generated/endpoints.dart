@@ -203,6 +203,57 @@ class Endpoints extends _is.EndpointDispatch {
               (endpoints['account'] as _izzfgwyn.AccountEndpoint)
                   .deleteArchivedLinks(session, params['normalizedUrls']),
         ),
+        'listSessions': _is.MethodConnector(
+          name: 'listSessions',
+          params: {
+            'limit': _is.ParameterDescription(
+              name: 'limit',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).listSessions(
+                session,
+                params['limit'],
+              ),
+        ),
+        'renameSession': _is.MethodConnector(
+          name: 'renameSession',
+          params: {
+            'tag': _is.ParameterDescription(
+              name: 'tag',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'name': _is.ParameterDescription(
+              name: 'name',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).renameSession(
+                session,
+                params['tag'],
+                params['name'],
+              ),
+        ),
+        'removeSession': _is.MethodConnector(
+          name: 'removeSession',
+          params: {
+            'tag': _is.ParameterDescription(
+              name: 'tag',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).removeSession(
+                session,
+                params['tag'],
+              ),
+        ),
         'listClients': _is.MethodConnector(
           name: 'listClients',
           params: {},

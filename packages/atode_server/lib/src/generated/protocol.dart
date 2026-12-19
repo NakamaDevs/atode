@@ -26,6 +26,8 @@ import 'package:atode_server/src/generated/links/attributes_result.dart'
 import 'package:atode_server/src/generated/links/attributes_update.dart'
     as _ixnofejf;
 import 'package:atode_server/src/generated/links/link_data.dart' as _ikshofeo;
+import 'package:atode_server/src/generated/links/link_session.dart'
+    as _iy37ehrk;
 import 'package:atode_server/src/generated/links/link_state_data.dart'
     as _ind7eirx;
 import 'package:atode_server/src/generated/links/save_outcome.dart'
@@ -74,6 +76,7 @@ import 'links/link_page.dart' as _ibkwe0ve;
 import 'links/link_query.dart' as _is5avviz;
 import 'links/link_quota_exceeded.dart' as _ir23no55;
 import 'links/link_row.dart' as _ighihfvz;
+import 'links/link_session.dart' as _ihejzsla;
 import 'links/link_state_data.dart' as _iqbaac7h;
 import 'links/link_state_page.dart' as _i97uagpf;
 import 'links/save_outcome.dart' as _i5hj171e;
@@ -122,6 +125,7 @@ export 'links/link_page.dart';
 export 'links/link_query.dart';
 export 'links/link_quota_exceeded.dart';
 export 'links/link_row.dart';
+export 'links/link_session.dart';
 export 'links/link_state_data.dart';
 export 'links/link_state_page.dart';
 export 'links/save_outcome.dart';
@@ -184,6 +188,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_is5avviz.LinkQuery>,
           _is.getType<_ir23no55.LinkQuotaExceeded>,
           _is.getType<_ighihfvz.LinkRow>,
+          _is.getType<_ihejzsla.LinkSession>,
           _is.getType<_iqbaac7h.LinkStateData>,
           _is.getType<_i97uagpf.LinkStatePage>,
           _is.getType<_i5hj171e.SaveOutcome>,
@@ -232,6 +237,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_is5avviz.LinkQuery?>,
           _is.getType<_ir23no55.LinkQuotaExceeded?>,
           _is.getType<_ighihfvz.LinkRow?>,
+          _is.getType<_ihejzsla.LinkSession?>,
           _is.getType<_iqbaac7h.LinkStateData?>,
           _is.getType<_i97uagpf.LinkStatePage?>,
           _is.getType<_i5hj171e.SaveOutcome?>,
@@ -249,6 +255,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_i6r3d3yh.PasskeyInfo>>,
           _is.getType<List<_ikshofeo.LinkData>>,
           _is.getType<List<String>>,
+          _is.getType<List<_iy37ehrk.LinkSession>>,
           _is.getType<List<_iqyrbb21.ClientInfo>>,
           _is.getType<List<_iavchdxh.BackupReportInfo>>,
           _is.getType<List<_iqym6io2.ArticleData>>,
@@ -301,6 +308,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'LinkQuery',
           'LinkQuotaExceeded',
           'LinkRow',
+          'LinkSession',
           'LinkStateData',
           'LinkStatePage',
           'SaveOutcome',
@@ -2087,6 +2095,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _ighihfvz.LinkRow) {
       return _ighihfvz.LinkRow.fromJson(data) as T;
     }
+    if (t == _ihejzsla.LinkSession) {
+      return _ihejzsla.LinkSession.fromJson(data) as T;
+    }
     if (t == _iqbaac7h.LinkStateData) {
       return _iqbaac7h.LinkStateData.fromJson(data) as T;
     }
@@ -2272,6 +2283,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_ighihfvz.LinkRow?>()) {
       return (data != null ? _ighihfvz.LinkRow.fromJson(data) : null) as T;
     }
+    if (t == _is.getType<_ihejzsla.LinkSession?>()) {
+      return (data != null ? _ihejzsla.LinkSession.fromJson(data) : null) as T;
+    }
     if (t == _is.getType<_iqbaac7h.LinkStateData?>()) {
       return (data != null ? _iqbaac7h.LinkStateData.fromJson(data) : null)
           as T;
@@ -2347,6 +2361,12 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<_iy37ehrk.LinkSession>) {
+      return (data as List)
+              .map((e) => deserialize<_iy37ehrk.LinkSession>(e))
+              .toList()
+          as T;
     }
     if (t == List<_iqyrbb21.ClientInfo>) {
       return (data as List)
@@ -2462,6 +2482,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _is5avviz.LinkQuery => 'LinkQuery',
       _ir23no55.LinkQuotaExceeded => 'LinkQuotaExceeded',
       _ighihfvz.LinkRow => 'LinkRow',
+      _ihejzsla.LinkSession => 'LinkSession',
       _iqbaac7h.LinkStateData => 'LinkStateData',
       _i97uagpf.LinkStatePage => 'LinkStatePage',
       _i5hj171e.SaveOutcome => 'SaveOutcome',
@@ -2563,6 +2584,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'LinkQuotaExceeded';
       case _ighihfvz.LinkRow():
         return 'LinkRow';
+      case _ihejzsla.LinkSession():
+        return 'LinkSession';
       case _iqbaac7h.LinkStateData():
         return 'LinkStateData';
       case _i97uagpf.LinkStatePage():
@@ -2711,6 +2734,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'LinkRow') {
       return deserialize<_ighihfvz.LinkRow>(data['data']);
+    }
+    if (dataClassName == 'LinkSession') {
+      return deserialize<_ihejzsla.LinkSession>(data['data']);
     }
     if (dataClassName == 'LinkStateData') {
       return deserialize<_iqbaac7h.LinkStateData>(data['data']);

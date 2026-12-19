@@ -29,6 +29,15 @@ abstract interface class AccountApi {
   /// One page of the links that match [query], with the search of
   /// `link.find` (GH99-AC1). A null [cursor] reads the first page.
   Future<LinkStatePage> findLinks(LinkQuery query, int limit, {String? cursor});
+
+  /// The sessions, newest first, at most [limit] (GH-109).
+  Future<List<LinkSession>> listSessions(int limit);
+
+  /// Gives the session [tag] the name [name]. Returns its number of links.
+  Future<int> renameSession(String tag, String name);
+
+  /// Removes the session [tag]. The links stay. Returns their number.
+  Future<int> removeSession(String tag);
   Future<List<ClientInfo>> listClients();
   Future<NewClientToken> createClient(String label);
   Future<NewClientToken> rotateToken(UuidValue clientId);
@@ -72,6 +81,18 @@ class ServerAccountApi implements AccountApi {
   }) => _call(() => _client.account.findLinks(query, limit, cursor: cursor));
 
   @override
+  Future<List<LinkSession>> listSessions(int limit) =>
+      _call(() => _client.account.listSessions(limit));
+
+  @override
+  Future<int> renameSession(String tag, String name) =>
+      _call(() => _client.account.renameSession(tag, name));
+
+  @override
+  Future<int> removeSession(String tag) =>
+      _call(() => _client.account.removeSession(tag));
+
+  @override
   Future<List<ClientInfo>> listClients() =>
       _call(() => _client.account.listClients());
 
@@ -103,6 +124,8 @@ Future<T> callServer<T>(Future<T> Function() body) async {
   } on InvalidClientRequest catch (e) {
     throw ApiRefused(e.message);
   } on InvalidListRequest catch (e) {
+    throw ApiRefused(e.message);
+  } on InvalidUpdateRequest catch (e) {
     throw ApiRefused(e.message);
   } on InvalidPasskeyRequest catch (e) {
     throw ApiRefused(e.message);

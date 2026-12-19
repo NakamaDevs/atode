@@ -9,6 +9,7 @@ import 'link_pager.dart';
 import 'list_viewport.dart';
 import 'passkey_api.dart';
 import 'search.dart';
+import 'sessions_controller.dart';
 
 /// How many archived links one page of the archive has, and how many links
 /// show from a server that has no `account.findLinks` (M10-AC6).
@@ -198,6 +199,32 @@ class AppController {
   bool recoverySent = false;
 
   final AccountApi _api;
+
+  /// The Sessions page (GH-109).
+  late final sessions = SessionsController(
+    _api,
+    run: _run,
+    notify: (text) {
+      notice = text;
+      _changed();
+    },
+    changed: _changed,
+    closed: _moveSoon,
+    go: go,
+  );
+
+  /// Shows the page of a new address with no page load: only its fragment
+  /// changed, as "Open Atode" of the extension does (GH-109).
+  Future<void> showAddress(String search, String fragment) async {
+    if (phase != Phase.signedIn) return;
+    if (fragment == SessionsController.fragment) {
+      await _run(() => sessions.load(search));
+    } else if (sessions.open) {
+      sessions.reset();
+      _changed();
+      _moveSoon();
+    }
+  }
 
   /// The passkey calls, or null in a build with no passkeys.
   final PasskeyApi? _passkeys;
@@ -538,6 +565,9 @@ class AppController {
       // The result of the GitHub link stays. A sign-in notice does not:
       // the person is signed in.
       notice = github == null ? null : kept;
+      if (fragment == SessionsController.fragment) {
+        return sessions.load(search);
+      }
       this.search = shared.search;
       if (!shared.search.isEmpty) {
         try {
@@ -1095,6 +1125,7 @@ class AppController {
 
   void _signedOut() {
     phase = Phase.signedOut;
+    sessions.reset();
     login = '';
     pager.clear();
     _goal = null;

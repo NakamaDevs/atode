@@ -9,6 +9,9 @@ account:
   - archivedPage:
   - findLinks:
   - deleteArchivedLinks:
+  - listSessions:
+  - renameSession:
+  - removeSession:
   - listClients:
   - listBackupReports:
   - createClient:

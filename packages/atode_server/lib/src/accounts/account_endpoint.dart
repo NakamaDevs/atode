@@ -216,6 +216,82 @@ class AccountEndpoint extends Endpoint {
     );
   }
 
+  /// The sessions of the account, newest first, at most [limit]
+  /// (GH109-AC19). A session is the live links with one tag
+  /// `session:<name>`.
+  ///
+  /// Throws [InvalidListRequest] when [limit] is not between 1 and
+  /// [LinkEndpoint.maxListLimit].
+  Future<List<LinkSession>> listSessions(Session session, int limit) async {
+    final accountId = await _accountId(session);
+    if (limit < 1 || limit > LinkEndpoint.maxListLimit) {
+      throw InvalidListRequest(
+        message:
+            'The limit must be between 1 and ${LinkEndpoint.maxListLimit}, '
+            'not $limit.',
+      );
+    }
+    final found = await PostgresLinkStore.sessionsOf(
+      session,
+      accountId: accountId,
+      limit: limit,
+    );
+    return [
+      for (final row in found)
+        LinkSession(tag: row.tag, links: row.links, savedAt: row.savedAt),
+    ];
+  }
+
+  /// Gives the session [tag] the name [name], in each of its links
+  /// (GH109-AC20). Returns the number of links.
+  ///
+  /// Throws [InvalidUpdateRequest], and changes nothing, for a bad name, a
+  /// name that another session has, or a session with no link.
+  Future<int> renameSession(Session session, String tag, String name) async {
+    final accountId = await _accountId(session);
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.length > _maxSessionName) {
+      throw InvalidUpdateRequest(
+        message: 'A name needs 1 to $_maxSessionName characters.',
+      );
+    }
+    return _replaceSession(session, accountId, tag, '$_sessionPrefix$trimmed');
+  }
+
+  /// Removes the tag [tag] of a session from its links (GH109-AC21). The
+  /// links stay. Returns their number.
+  ///
+  /// Throws [InvalidUpdateRequest] for a session with no link, and for a
+  /// tag that is not a session.
+  Future<int> removeSession(Session session, String tag) async {
+    final accountId = await _accountId(session);
+    return _replaceSession(session, accountId, tag, null);
+  }
+
+  Future<int> _replaceSession(
+    Session session,
+    UuidValue accountId,
+    String from,
+    String? to,
+  ) async {
+    final changed = from.startsWith(_sessionPrefix)
+        ? await PostgresLinkStore.replaceTagOf(
+            session,
+            accountId: accountId,
+            from: from,
+            to: to,
+            at: DateTime.now().toUtc(),
+          )
+        : 0;
+    if (changed == null) {
+      throw InvalidUpdateRequest(message: 'A session with this name exists.');
+    }
+    if (changed == 0) {
+      throw InvalidUpdateRequest(message: 'The session was not found.');
+    }
+    return changed;
+  }
+
   /// The account's clients, oldest first. Never a token or a hash.
   Future<List<ClientInfo>> listClients(Session session) async {
     final accountId = await _accountId(session);
@@ -331,6 +407,12 @@ PasskeyInfo _passkeyInfo(PasskeyRow passkey) => PasskeyInfo(
   lastUsedAt: passkey.lastUsedAt,
   synced: passkey.backupState,
 );
+
+/// The start of the tag of a session, as the extension writes it (GH-109).
+const _sessionPrefix = 'session:';
+
+/// The longest name of a session, as in the extension.
+const _maxSessionName = 100;
 
 String _passkeyMessage(String code) => switch (code) {
   'bad_label' => 'A name needs 1 to $maxPasskeyLabelLength characters.',

@@ -7,6 +7,16 @@ import 'package:test/test.dart';
 final _id1 = UuidValue.fromString('00000000-0000-4000-8000-000000000001');
 
 class FakeAccount implements AccountApi {
+  // The Sessions page has its own tests (GH-109).
+  @override
+  Future<List<LinkSession>> listSessions(int limit) async => const [];
+
+  @override
+  Future<int> renameSession(String tag, String name) async => 0;
+
+  @override
+  Future<int> removeSession(String tag) async => 0;
+
   @override
   Future<LinkStatePage> findLinks(
     LinkQuery query,

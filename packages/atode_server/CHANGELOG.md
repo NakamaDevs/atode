@@ -12,6 +12,10 @@ under the new version. See `docs/releasing.md`.
 
 ### Added
 
+- `account.listSessions`, `account.renameSession`, and
+  `account.removeSession` give the web app its Sessions page (#109). A
+  session is the links with one tag `session:<name>`. A rename and a
+  removal change only this tag, and go to the other clients.
 - The sign-in window of the clients takes an invite (#110). A person with no
   account opens "Have an invite? Make an account", pastes the invite link or
   its code, makes a passkey, saves the recovery code, and selects Allow. The

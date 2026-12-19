@@ -179,6 +179,34 @@ Not in scope:
     OneTab installed, `Alt+Shift+1` stays with OneTab until the person
     changes it.
 
+### Part 2: the Sessions page of the web app
+
+18. **The page.** `#sessions` shows the list of the sessions: the name, the
+    time of the newest link, and the number of links, newest first, at most
+    500. `?tag=session:<name>#sessions` shows one session, 50 links at a
+    time. The page has a rename, and "Remove session", which asks first.
+    It never deletes a link. "Sessions" next to "Archived links" opens it.
+19. **The server does the work.** The web app has a cookie and no token, so
+    it can call only `account.*`. Three new calls: `account.listSessions`,
+    `account.renameSession`, and `account.removeSession`. A rename and a
+    removal are one SQL statement under the write lock, so a session never
+    changes in part. Each changed link gets a new tag clock and a new place
+    in the change feed, so the other clients get the change, and an older
+    state does not bring the old tag back.
+20. **A rename never joins two sessions.** The server refuses a name that
+    another session has. The names cannot be separated again.
+21. **The date of a session** is the newest `savedAt` of its links. A session
+    of links that were all saved before shows their older date. The default
+    name has the time of the save.
+22. **"Open all tabs" stays in the extension.** A web page can open only one
+    window for each click, so the page names the action of the popup.
+23. **An open page shows new sessions.** Only the fragment changes when
+    "Open Atode" shows an open tab, so the page listens to `hashchange`. It
+    also reads the list again when it becomes visible.
+
+This part needs a server release. The server and the web app ship in one
+image, so the page and its calls arrive together, after the import (#41).
+
 [action]: https://developer.chrome.com/docs/extensions/reference/api/action
 [menus]: https://developer.chrome.com/docs/extensions/reference/api/contextMenus
 [commands]: https://developer.chrome.com/docs/extensions/reference/api/commands
@@ -331,6 +359,59 @@ Scenario: GH109-AC18 Save from the menu and the keyboard
   Then "Save this tab" saves one tab, "Save all tabs" saves the window, and "Open Atode" opens the web app
   And the manifest suggests Ctrl+Shift+P for one tab and Alt+Shift+1 for all tabs
 ```
+
+```gherkin
+Scenario: GH109-AC19 List the sessions of the account
+  Given links with session tags, and links with other tags
+  When the web app calls account.listSessions
+  Then it gets each session of its account only, newest first, with its number of live links
+  And a call with no session cookie gets 401
+```
+
+```gherkin
+Scenario: GH109-AC20 Rename a session on the server
+  Given a session with links that have other tags
+  When the web app calls account.renameSession
+  Then each link has the new tag in the place of the old one, and the other tags stay
+  And the change feed gives the links to the other clients
+  And a name that is not valid, or that another session has, changes nothing
+```
+
+```gherkin
+Scenario: GH109-AC21 Remove a session on the server
+  Given a session with links
+  When the web app calls account.removeSession
+  Then the links stay with no session tag
+  And a tag that is not a session is refused
+```
+
+```gherkin
+Scenario: GH109-AC22 Read the Sessions page
+  Given a signed-in web app and an account with sessions
+  When the address gets "#sessions", with or without a page load
+  Then the page lists the sessions
+  And with a session tag in the address it shows the links of that session, in pages
+```
+
+```gherkin
+Scenario: GH109-AC23 Rename a session on the page
+  Given an open session
+  When I save a new name
+  Then the page and the address show the new name
+  And a refused name keeps the field open and shows the reason
+```
+
+```gherkin
+Scenario: GH109-AC24 Remove a session on the page
+  Given the Sessions page
+  When I choose "Remove session"
+  Then the page asks first, and says that the links stay
+  And after the confirmation the session is gone and its links stay
+```
+
+Proof of part 2: `packages/atode_server/test/integration/account_sessions_test.dart`,
+`apps/web/test/sessions_controller_test.dart`, and
+`e2e/scenarios/gh109_web_sessions_test.dart`.
 
 Proof: unit tests in `apps/chrome_extension/test/` for AC1 to AC18. AC1 to
 AC4, AC6, AC7, AC9, AC10, and AC12 to AC18 also run in a headless Chrome against a local

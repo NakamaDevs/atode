@@ -40,6 +40,7 @@ import 'package:atode_client/src/protocol/links/change_page.dart' as _iq04zb5p;
 import 'package:atode_client/src/protocol/links/link_data.dart' as _ihr6x9py;
 import 'package:atode_client/src/protocol/links/link_page.dart' as _imxvqyh1;
 import 'package:atode_client/src/protocol/links/link_query.dart' as _ivukn1wk;
+import 'package:atode_client/src/protocol/links/link_session.dart' as _ir6t6mug;
 import 'package:atode_client/src/protocol/links/link_state_data.dart'
     as _i796pnt3;
 import 'package:atode_client/src/protocol/links/link_state_page.dart'
@@ -171,6 +172,38 @@ class EndpointAccount extends _isc.EndpointRef {
         'deleteArchivedLinks',
         {'normalizedUrls': normalizedUrls},
       );
+
+  /// The sessions of the account, newest first, at most [limit]
+  /// (GH109-AC19). A session is the live links with one tag
+  /// `session:<name>`.
+  ///
+  /// Throws [InvalidListRequest] when [limit] is not between 1 and
+  /// [LinkEndpoint.maxListLimit].
+  _ida.Future<List<_ir6t6mug.LinkSession>> listSessions(int limit) =>
+      caller.callServerEndpoint<List<_ir6t6mug.LinkSession>>(
+        'account',
+        'listSessions',
+        {'limit': limit},
+      );
+
+  /// Gives the session [tag] the name [name], in each of its links
+  /// (GH109-AC20). Returns the number of links.
+  ///
+  /// Throws [InvalidUpdateRequest], and changes nothing, for a bad name, a
+  /// name that another session has, or a session with no link.
+  _ida.Future<int> renameSession(String tag, String name) =>
+      caller.callServerEndpoint<int>('account', 'renameSession', {
+        'tag': tag,
+        'name': name,
+      });
+
+  /// Removes the tag [tag] of a session from its links (GH109-AC21). The
+  /// links stay. Returns their number.
+  ///
+  /// Throws [InvalidUpdateRequest] for a session with no link, and for a
+  /// tag that is not a session.
+  _ida.Future<int> removeSession(String tag) =>
+      caller.callServerEndpoint<int>('account', 'removeSession', {'tag': tag});
 
   /// The account's clients, oldest first. Never a token or a hash.
   _ida.Future<List<_ic7508e8.ClientInfo>> listClients() =>

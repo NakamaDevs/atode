@@ -8,6 +8,10 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The Sessions page lists the sessions that the extension saved, newest
+  first (#109). It shows the links of a session, 50 at a time, renames a
+  session, and removes its tag. The links stay. This version needs a
+  server with `account.listSessions`.
 - The list of saved links has every link (#108). The next links load
   before the end of the list. The page holds only the rows near the
   window, so it stays fast. Before, the list ended at the newest 500
