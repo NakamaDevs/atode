@@ -24,11 +24,43 @@ Each feature follows these rules.
 4. **A copy is not a backup.** A mirror follows the main server, so a
    delete on the main server reaches the mirror too. Keep backups.
 
+## Get all your data from the server
+
+Open `/delete-account` on your server, or select "Download a backup, or
+delete your account" on the account page. Select "Make a backup", and then
+"Download the backup". You get one zip file (#106). Unpack it, then use
+`atode restore` on the folder. The file has:
+
+- `links.json`, `articles/*.md`, and `manifest.json`, as a client backup.
+- `account.json`: the account, the devices, the names of the passkeys, and
+  the backup reports. It has no token, key, or recovery code.
+- `deleted-links.json`: the links that the server keeps as deleted.
+
+The server deletes the zip after 24 hours, or when it starts again.
+
+## Delete your account
+
+Each client has "Delete account". It opens the same page. The deletion needs
+a sign-in of the last 10 minutes and the typed account name (#105). It
+removes every row of the account from the server database at once. You cannot
+undo it. These copies stay for some time:
+
+| Copy | How long |
+|---|---|
+| A connected mirror | Some seconds |
+| A mirror that is off | Until it connects again, or until its owner deletes it |
+| Nightly database dumps | Until 7 newer dumps exist |
+| `before-<release>` dumps | Until the owner of the server deletes them |
+| Your devices and your own backups | Until you delete them |
+
+A restore of an old dump brings a deleted account back. The owner of the
+server must then delete it again.
+
 ## Where your data is
 
 | Copy | Where | How to read it |
 |---|---|---|
 | Each client | The local store of the extension, desktop app, mobile app, or CLI | `atode backup` writes JSON and Markdown |
-| The server | PostgreSQL on the server host | `pg_dump`, or a backup from a client |
+| The server | PostgreSQL on the server host | The backup of the account page, `pg_dump`, or a backup from a client |
 | A mirror | PostgreSQL on the mirror host | `psql` on the mirror host |
 | Backups | The folder that you choose | Any text editor |

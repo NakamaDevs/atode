@@ -1,0 +1,7 @@
+00:00 +0: loading scenarios/gh105_account_deletion_test.dart
+00:00 +0: GH105 account deletion (setUpAll)
+00:11 +0: GH105 account deletion a person with GitHub signs in, comes back, downloads a backup, and deletes the account
+00:19 +1: GH105 account deletion GH105-AC4: another return address goes to the account page
+00:20 +2: GH105 account deletion a person with a passkey signs in on the page and deletes the account
+00:25 +3: GH105 account deletion (tearDownAll)
+00:25 +3: All tests passed!

@@ -37,3 +37,9 @@ More facts:
 - The M9 rate limits keep client IP addresses in memory only, for some
   minutes. The limit of recovery requests keeps them for one hour, in
   memory only.
+
+## Deletion and export
+
+A person can download all their data and delete their account on
+`/delete-account`. See [data ownership](data-ownership.md#delete-your-account)
+for the content of the export and for the copies that stay for some time.
