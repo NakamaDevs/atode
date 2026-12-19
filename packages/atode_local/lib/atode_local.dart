@@ -8,6 +8,7 @@ export 'src/batch_link_store.dart';
 export 'src/keyed_link_store.dart';
 export 'src/link_saver.dart';
 export 'src/link_syncer.dart';
+export 'src/link_window.dart';
 export 'src/paged_link_store.dart';
 export 'src/serial_lock.dart';
 export 'src/settings_credential_store.dart';
