@@ -252,11 +252,13 @@ void main() {
       expect(h.articles, hasLength(40));
     });
 
-    test('GH41-AC51: --skip-stored-articles reads no article that the '
-        'server has, keeps it, and counts it', () async {
-      expect(await import(['--yes', '--quiet']), 0);
-      final stored = {...h.articles};
-      expect(stored, hasLength(40));
+    test('GH41-AC52: --articles-for-new-links reads the article of the new '
+        'links only', () async {
+      expect(await import(['--yes', '--quiet', '--no-articles']), 0);
+      expect(h.server.states, hasLength(995));
+      // The server loses 100 links, so the next run creates them again.
+      final gone = h.server.states.keys.take(100).toList();
+      gone.forEach(h.server.states.remove);
       final before = library.contentRequests.length;
       expect(
         await import([
@@ -264,42 +266,40 @@ void main() {
           '--quiet',
           '--json',
           '--restart',
-          '--skip-stored-articles',
+          '--articles-for-new-links',
         ]),
         0,
       );
-      // 995 links are http; 40 of them have a stored article.
-      expect(library.contentRequests.length - before, 955);
+      expect(library.contentRequests.length - before, 100);
       final json = jsonDecode('${h.out}') as Map<String, Object?>;
-      expect(json['new'], 0);
+      expect(json['new'], 100);
+      expect(json['alreadyStored'], 895);
       final articles = json['articles']! as Map<String, Object?>;
-      expect(articles['skippedStored'], 40);
-      expect(articles['found'], 0);
-      expect(articles['stored'], 0);
-      expect(articles['none'], 955);
-      expect(h.articles, stored);
+      expect(articles['skippedKnown'], 895);
+      expect(articles['found'], h.articles.length);
+      expect(h.articles.keys.every(gone.contains), isTrue);
     });
 
-    test('GH41-AC51: the skip is off by default, and the summary then has '
-        'no skippedStored count', () async {
+    test('GH41-AC52: the option is off by default, and the summary then has '
+        'no skippedKnown count', () async {
       expect(await import(['--yes', '--quiet']), 0);
       final before = library.contentRequests.length;
       expect(await import(['--yes', '--quiet', '--json', '--restart']), 0);
       expect(library.contentRequests.length - before, 995);
       final json = jsonDecode('${h.out}') as Map<String, Object?>;
       final articles = json['articles']! as Map<String, Object?>;
-      expect(articles.containsKey('skippedStored'), isFalse);
+      expect(articles.containsKey('skippedKnown'), isFalse);
       expect(articles['unchanged'], 40);
     });
 
-    test('GH41-AC51: --skip-stored-articles needs a real import with '
+    test('GH41-AC52: --articles-for-new-links needs a real import with '
         'articles', () async {
       for (final options in [
-        ['--dry-run', '--skip-stored-articles'],
-        ['--yes', '--no-articles', '--skip-stored-articles'],
+        ['--dry-run', '--articles-for-new-links'],
+        ['--yes', '--no-articles', '--articles-for-new-links'],
       ]) {
         expect(await import(options), 1, reason: '$options');
-        expect('${h.err}', contains('--skip-stored-articles'));
+        expect('${h.err}', contains('--articles-for-new-links'));
       }
       expect(library.requests, isEmpty);
     });

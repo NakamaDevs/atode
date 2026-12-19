@@ -45,7 +45,7 @@ final class ImportSummary {
     required this.serverCalls,
     required this.createdInRun,
     this.articles = false,
-    this.skipStoredArticles = false,
+    this.articlesForNewLinks = false,
     this.reachedAt,
     this.failure,
   });
@@ -56,8 +56,8 @@ final class ImportSummary {
   /// Whether the run read the article text (GH-41 step 3).
   final bool articles;
 
-  /// Whether the run skipped the articles that the server has (GH41-AC51).
-  final bool skipStoredArticles;
+  /// Whether the run read the articles of new links only (GH41-AC52).
+  final bool articlesForNewLinks;
 
   /// The counts since the start of this import, also over a resume.
   final ImportCounts counts;
@@ -116,7 +116,7 @@ final class GoodLinksImport {
     this.sender,
     this.highlights,
     this.articles = false,
-    this.storedArticles,
+    this.knownLinks,
     DateTime Function()? clock,
     this.onProgress,
     bool Function()? stopped,
@@ -138,11 +138,11 @@ final class GoodLinksImport {
   /// `link content` and sends it (GH-41 step 3, Decision 14).
   final bool articles;
 
-  /// Reads the normalized URLs of the links that have an article on the
-  /// server, at the start of a run. The run then does not read the article
-  /// of those links, and the server keeps the stored text
-  /// (`--skip-stored-articles`, GH41-AC51). Null reads every article.
-  final Future<Set<String>> Function()? storedArticles;
+  /// Reads the normalized URLs of the live links on the server. An import
+  /// with it reads the article only of a link that the server did not have
+  /// at the start of the import (`--articles-for-new-links`, GH41-AC52).
+  /// Null reads every article.
+  final Future<Set<String>> Function()? knownLinks;
 
   /// The most bytes of UTF-8 Markdown of one article (GH-41 Decision 12).
   static const maxArticleBytes = 1024 * 1024;
@@ -178,7 +178,10 @@ final class GoodLinksImport {
 
   /// Deletes the checkpoint of this kind of run. Call it only when no
   /// import runs; [run] with `restart` does it under the lock.
-  Future<void> restart() => files.delete(_checkpointPath);
+  Future<void> restart() async {
+    await files.delete(_checkpointPath);
+    await files.delete(files.knownLinks);
+  }
 
   /// Runs the import under the lock of the profile. With [restart], it
   /// first deletes the checkpoint and reads from the first link
@@ -238,9 +241,9 @@ final class GoodLinksImport {
 
     try {
       final byLink = await highlights?.call() ?? const {};
-      final skipArticles = articles
-          ? await storedArticles?.call() ?? const <String>{}
-          : const <String>{};
+      final known = articles && knownLinks != null && !dryRun
+          ? await _knownLinks(checkpoint.startedAt, resumed)
+          : const <int>{};
       var unavailableInRow = 0;
       while (true) {
         if (_stopped()) throw const ImportInterrupted();
@@ -258,7 +261,7 @@ final class GoodLinksImport {
           var none = 0;
           var tooLarge = 0;
           var unavailable = 0;
-          var skippedStored = 0;
+          var skippedKnown = 0;
           var textBytes = 0;
           void skip(GoodLinksLink source, SkipReason reason) {
             skipped[reason] = (skipped[reason] ?? 0) + 1;
@@ -285,10 +288,10 @@ final class GoodLinksImport {
                   ));
                 }
                 String? text;
-                if (articles && skipArticles.contains(link.normalizedUrl)) {
-                  // The server keeps its text: an item with no article
-                  // changes no article.
-                  skippedStored++;
+                if (articles && known.contains(_hash(link.normalizedUrl))) {
+                  // The server had this link at the start of the import:
+                  // an item with no article changes no article.
+                  skippedKnown++;
                 } else if (articles) {
                   var answered = true;
                   try {
@@ -372,7 +375,7 @@ final class GoodLinksImport {
             articlesNone: none,
             articlesTooLarge: tooLarge,
             articlesUnavailable: unavailable,
-            articlesSkippedStored: skippedStored,
+            articlesSkippedKnown: skippedKnown,
             articlesNotFound: sent.articlesNotFound,
             articleBytes: textBytes,
           );
@@ -399,6 +402,7 @@ final class GoodLinksImport {
         });
       } else {
         await files.writeJson(_checkpointPath, checkpoint.toJson());
+        await files.delete(files.knownLinks);
       }
       onProgress?.call(checkpoint.counts, checkpoint.cursor.at);
     } on ImportInterrupted {
@@ -424,13 +428,33 @@ final class GoodLinksImport {
       serverCalls: sender?.calls ?? 0,
       createdInRun: sender?.created ?? 0,
       articles: articles,
-      skipStoredArticles: articles && storedArticles != null,
+      articlesForNewLinks: articles && knownLinks != null,
       reachedAt: checkpoint.cursor.at,
       failure: failure,
     );
   }
 
   /// FNV-1a, 64 bits, of the UTF-8 bytes of [text].
+  /// The hashes of the links that the server had at the start of the
+  /// import that started at [startedAt]. A run that goes on reads them from
+  /// the file of the first run; otherwise they come from the server.
+  Future<Set<int>> _knownLinks(DateTime startedAt, bool resumed) async {
+    final stamp = startedAt.toUtc().toIso8601String();
+    final saved = resumed ? await files.readJson(files.knownLinks) : null;
+    if (saved != null && saved['startedAt'] == stamp) {
+      return {
+        for (final hex in saved['hashes']! as List<Object?>)
+          int.parse(hex! as String, radix: 16),
+      };
+    }
+    final hashes = {for (final url in await knownLinks!()) _hash(url)};
+    await files.writeJson(files.knownLinks, {
+      'startedAt': stamp,
+      'hashes': [for (final hash in hashes) hash.toRadixString(16)],
+    });
+    return hashes;
+  }
+
   static int _hash(String text) {
     var hash = 0xcbf29ce484222325;
     for (final byte in utf8.encode(text)) {

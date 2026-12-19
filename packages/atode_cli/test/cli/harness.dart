@@ -145,6 +145,15 @@ final class _FakeApi implements AtodeApi {
   }
 
   @override
+  Future<Set<String>> liveLinkUrls() async {
+    await _harness.gateStore(_store);
+    return {
+      for (final state in _harness.server.states.values)
+        if (!state.isDeleted) state.key,
+    };
+  }
+
+  @override
   Future<String?> readArticle(String normalizedUrl) async {
     await _harness.gateStore(_store);
     _harness.articleReads.add(normalizedUrl);

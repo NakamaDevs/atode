@@ -258,6 +258,10 @@ final class FakeApi implements AtodeApi {
   }
 
   @override
+  Future<Set<String>> liveLinkUrls() =>
+      throw UnsupportedError('The desktop app does not list link URLs.');
+
+  @override
   Future<String?> readArticle(String normalizedUrl) async {
     server.articleReads.add(normalizedUrl);
     final gate = server.articleGate;

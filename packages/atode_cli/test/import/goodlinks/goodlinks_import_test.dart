@@ -144,6 +144,7 @@ void main() {
     String mark = credential,
     RunGoodLinks? run,
     bool articles = false,
+    Future<Set<String>> Function()? knownLinks,
   }) {
     final cli = GoodLinksCli(run ?? library.run, tries: 2, delay: (_) async {});
     return GoodLinksImport(
@@ -162,6 +163,7 @@ void main() {
             ),
       highlights: () => readGoodLinksHighlights(cli),
       articles: articles,
+      knownLinks: knownLinks,
       clock: () => DateTime.utc(2026, 12, 10, 12),
     );
   }
@@ -887,6 +889,71 @@ Future<void> main(List<String> a) async {
       expect(summary.end, ImportEnd.failed);
       expect(summary.failure, isA<GoodLinksException>());
       expect(sink.stored, isEmpty);
+    });
+
+    group('GH41-AC52: articles of new links only', () {
+      // The first 300 links are on the server before the run.
+      late SyntheticLibrary library;
+      setUp(() {
+        library = SyntheticLibrary.generate(count: 600, articles: 600);
+        for (final source in library.links.take(300)) {
+          final link = (mapGoodLinksLink(source) as Mapped).link;
+          sink.stored[link.normalizedUrl] = link;
+        }
+      });
+      Future<Set<String>> known() async => {...sink.stored.keys};
+      String keyOf(GoodLinksLink source) => normalizeUrl(source.url);
+
+      test('reads the article of each new link and of no known link', () async {
+        final summary = await importer(
+          library,
+          articles: true,
+          knownLinks: known,
+        ).run();
+        expect(summary.end, ImportEnd.finished);
+        expect(summary.counts.created, 300);
+        expect(summary.counts.articlesSkippedKnown, 300);
+        expect(library.contentRequests.map((r) => r[2]).toSet(), {
+          for (final source in library.links.skip(300)) source.id,
+        });
+        expect(sink.articles.keys.toSet(), {
+          for (final source in library.links.skip(300))
+            if (library.articles.containsKey(source.id)) keyOf(source),
+        });
+        expect(importFiles(), isNot(contains('goodlinks-known.json')));
+      });
+
+      test('a run that stopped after it saved links with no article reads '
+          'their articles when it goes on', () async {
+        // The first batch of page 2 saves links 250-349; its articles fail.
+        sink.failArticlesFor = {keyOf(library.links[320])};
+        final first = await importer(
+          library,
+          articles: true,
+          knownLinks: known,
+        ).run();
+        expect(first.end, ImportEnd.failed);
+        expect(sink.stored.containsKey(keyOf(library.links[320])), isTrue);
+        expect(sink.articles.containsKey(keyOf(library.links[320])), isFalse);
+        expect(importFiles(), contains('goodlinks-known.json'));
+        expect(
+          File(p.join(temp.path, 'import', 'goodlinks-known.json'))
+              .readAsStringSync(),
+          isNot(contains('example')),
+        );
+        final second = await importer(
+          library,
+          articles: true,
+          knownLinks: known,
+        ).run();
+        expect(second.end, ImportEnd.finished);
+        expect(second.resumed, isTrue);
+        expect(sink.articles.keys.toSet(), {
+          for (final source in library.links.skip(300))
+            if (library.articles.containsKey(source.id)) keyOf(source),
+        });
+        expect(importFiles(), isNot(contains('goodlinks-known.json')));
+      });
     });
 
     test('GH41-AC38: a second import changes no article', () async {

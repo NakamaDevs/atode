@@ -35,7 +35,7 @@ final class ImportCounts {
     this.articlesUnavailable = 0,
     this.articlesNotFound = 0,
     this.articleBytes = 0,
-    this.articlesSkippedStored = 0,
+    this.articlesSkippedKnown = 0,
   });
 
   factory ImportCounts.fromJson(Map<String, Object?> json) {
@@ -75,7 +75,7 @@ final class ImportCounts {
       articlesUnavailable: optional('articlesUnavailable'),
       articlesNotFound: optional('articlesNotFound'),
       articleBytes: optional('articleBytes'),
-      articlesSkippedStored: optional('articlesSkippedStored'),
+      articlesSkippedKnown: optional('articlesSkippedKnown'),
     );
   }
 
@@ -146,8 +146,9 @@ final class ImportCounts {
   final int articlesNotFound;
 
   /// Links that the run did not read the article of, because the server
-  /// already has one (`--skip-stored-articles`, GH41-AC51).
-  final int articlesSkippedStored;
+  /// had the link at the start of the import (`--articles-for-new-links`,
+  /// GH41-AC52).
+  final int articlesSkippedKnown;
 
   /// The UTF-8 bytes of the articles that fit.
   final int articleBytes;
@@ -177,7 +178,7 @@ final class ImportCounts {
     int articlesUnavailable = 0,
     int articlesNotFound = 0,
     int articleBytes = 0,
-    int articlesSkippedStored = 0,
+    int articlesSkippedKnown = 0,
   }) => ImportCounts(
     pages: this.pages + pages,
     read: this.read + read,
@@ -203,7 +204,7 @@ final class ImportCounts {
     articlesUnavailable: this.articlesUnavailable + articlesUnavailable,
     articlesNotFound: this.articlesNotFound + articlesNotFound,
     articleBytes: this.articleBytes + articleBytes,
-    articlesSkippedStored: this.articlesSkippedStored + articlesSkippedStored,
+    articlesSkippedKnown: this.articlesSkippedKnown + articlesSkippedKnown,
   );
 
   Map<String, Object?> toJson() => {
@@ -231,7 +232,7 @@ final class ImportCounts {
     'articlesUnavailable': articlesUnavailable,
     'articlesNotFound': articlesNotFound,
     'articleBytes': articleBytes,
-    'articlesSkippedStored': articlesSkippedStored,
+    'articlesSkippedKnown': articlesSkippedKnown,
   };
 }
 
@@ -390,6 +391,12 @@ final class ImportFiles {
   /// them before its first write.
   String get dryRunResult =>
       p.join(folder.path, 'goodlinks.dry-run-result.json');
+
+  /// The 64-bit FNV-1a hashes of the links that the server had at the
+  /// start of an import with `--articles-for-new-links` (GH41-AC52). A run
+  /// that goes on after a stop uses them, so a link that the stopped run
+  /// saved with no article is still new. It holds no URL.
+  String get knownLinks => p.join(folder.path, 'goodlinks-known.json');
 
   String get _lock => p.join(folder.path, 'goodlinks.lock');
 

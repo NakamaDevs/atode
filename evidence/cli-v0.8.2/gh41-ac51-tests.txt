@@ -1,5 +1,0 @@
-00:00 +0: loading test/cli/import_goodlinks_test.dart
-00:00 +0: output GH41-AC51: --skip-stored-articles reads no article that the server has, keeps it, and counts it
-00:00 +1: output GH41-AC51: the skip is off by default, and the summary then has no skippedStored count
-00:00 +2: output GH41-AC51: --skip-stored-articles needs a real import with articles
-00:00 +3: All tests passed!

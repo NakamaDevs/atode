@@ -735,23 +735,37 @@ Scenario: GH41-AC49 A link with no article answer keeps its link and its data
 ```
 
 ```gherkin
-Scenario: GH41-AC51 A run with --skip-stored-articles reads no stored article
-  Given a synthetic library imported once, with 40 articles on the server
-  When the import runs again with --restart and --skip-stored-articles
-  Then it reads no article of those 40 links, and the server keeps their text
-  And articles.skippedStored is 40, and new is 0
-  And without the option every article is read, and the summary has no skippedStored count
+Scenario: GH41-AC52 A run with --articles-for-new-links reads the articles of new links only
+  Given a synthetic library of 600 links, 300 of them on the server before the run
+  When the import runs with --articles-for-new-links
+  Then it reads the article of each of the 300 new links and of no other link
+  And articles.skippedKnown is 300
+  And a run that stopped after it saved links with no article reads their articles when it goes on
+  And without the option every article is read, and the summary has no skippedKnown count
   And the option with --dry-run or --no-articles is a usage error
 ```
 
-`--skip-stored-articles` is off by default. At the start of a run, it reads
-the normalized URLs of the stored articles from `article.digests`, which
-gives no text. A run with the option does not compare a skipped text with
-GoodLinks: if GoodLinks changed the cached text after the first import,
-the server keeps the older text. The two `--restart` runs of the real run
-use the option (2026-12-19). A GoodLinks article read takes a median of
-0.14 s, so the option saves about 80,000 reads and about 700 MB of upload
-on the owner's library.
+`--articles-for-new-links` is off by default. At the start of an import,
+it reads the normalized URLs of the live links of the account with
+`link.changes` and `omit: ['goodlinks']`, which gives no GoodLinks data and
+no article. It keeps their 64-bit FNV-1a hashes, with no URL, in
+`import/goodlinks-known.json` of the profile until the import finishes. A
+run that goes on after a stop uses that file. So a link that the stopped
+run saved with no article is still new, and its article is read.
+
+The real run uses the option for the first `--restart` run of step 6
+(2026-12-19). Step 4 asked GoodLinks for the article of each of the
+141,997 links, so only the 6,456 links that the old pager left out need a
+read. The second `--restart` run uses `--no-articles`: its purpose is
+`new` 0.
+
+What the two runs do not prove:
+
+- A link that had no cached article in step 4 (61,642 links) is not
+  asked again. If GoodLinks cached its text later, Atode does not get it.
+- A stored article is not compared with the cached text of GoodLinks now.
+- The 43 articles over 1 MiB stay skipped.
+- The second run proves nothing about articles: it reads none.
 
 ```gherkin
 Scenario: GH41-AC42 The import output has no article text

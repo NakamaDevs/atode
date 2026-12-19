@@ -33,11 +33,11 @@ void _importOptions(ArgParser parser) => parser
         'never downloads: the import uses --auto-download false.',
   )
   ..addFlag(
-    'skip-stored-articles',
+    'articles-for-new-links',
     negatable: false,
     help:
-        'Do not read the article of a link that already has one on the '
-        'server. The server keeps that text.',
+        'Read the article only of a link that the server did not have at '
+        'the start of the import. The server keeps the articles it has.',
   )
   ..addOption(
     'batch-size',
@@ -87,10 +87,10 @@ extension _ImportGoodLinks on _Run {
       );
     }
     final dryRun = args.flag('dry-run');
-    final skipStored = args.flag('skip-stored-articles');
-    if (skipStored && (dryRun || !args.flag('articles'))) {
+    final newOnly = args.flag('articles-for-new-links');
+    if (newOnly && (dryRun || !args.flag('articles'))) {
       throw _usage(
-        'atode import goodlinks: --skip-stored-articles needs a real import '
+        'atode import goodlinks: --articles-for-new-links needs a real import '
         'with articles. Remove --dry-run or --no-articles.',
       );
     }
@@ -174,9 +174,7 @@ extension _ImportGoodLinks on _Run {
               ),
         highlights: () => readGoodLinksHighlights(cli),
         articles: args.flag('articles'),
-        storedArticles: skipStored
-            ? () => _storedArticles(target.api.articles)
-            : null,
+        knownLinks: newOnly ? target.api.liveLinkUrls : null,
         clock: io.clock,
         stopped: () => stop,
         onProgress: quiet
@@ -377,8 +375,8 @@ extension _ImportGoodLinks on _Run {
           'none': counts.articlesNone,
           'tooLarge': counts.articlesTooLarge,
           'unavailable': counts.articlesUnavailable,
-          if (summary.skipStoredArticles)
-            'skippedStored': counts.articlesSkippedStored,
+          if (summary.articlesForNewLinks)
+            'skippedKnown': counts.articlesSkippedKnown,
           if (!summary.dryRun) 'notFound': counts.articlesNotFound,
           'bytes': counts.articleBytes,
         },
@@ -394,21 +392,6 @@ extension _ImportGoodLinks on _Run {
             {'id': _clean(skipped.id), 'reason': skipped.reason.label},
         ],
     };
-  }
-
-  /// The normalized URLs of the links that have an article on the
-  /// server, read page by page with digests only: no text (GH41-AC51).
-  static Future<Set<String>> _storedArticles(ArticleStore store) async {
-    final urls = <String>{};
-    var after = '';
-    while (true) {
-      final page = await store.articleHashes(after, 1000);
-      for (final hash in page.hashes) {
-        urls.add(hash.normalizedUrl);
-      }
-      if (!page.hasMore || page.hashes.isEmpty) return urls;
-      after = page.hashes.last.normalizedUrl;
-    }
   }
 
   static String _size(int bytes) => bytes < 1 << 20
@@ -468,7 +451,7 @@ extension _ImportGoodLinks on _Run {
               '${counts.articlesNone} with no cached text, '
               '${counts.articlesTooLarge} too large, '
               '${counts.articlesUnavailable} with no answer from GoodLinks'
-              '${summary.skipStoredArticles ? ', ${counts.articlesSkippedStored} skipped (stored)' : ''} '
+              '${summary.articlesForNewLinks ? ', ${counts.articlesSkippedKnown} not read (link known)' : ''} '
               '(${_size(counts.articleBytes)})',
         ),
       if (summary.dryRun)

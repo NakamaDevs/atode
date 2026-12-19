@@ -374,7 +374,7 @@ then 130.
 | `--show-skipped` | Print the GoodLinks ID and the reason of each skipped link. |
 | `--quiet` | Print no progress. |
 | `--no-articles` | Read and send no article text. The default reads the cached text of each link. |
-| `--skip-stored-articles` | Do not read the article of a link that already has one on the server. The server keeps that text, and the import does not compare it. Only for a real import with articles. |
+| `--articles-for-new-links` | Read the article only of a link that the server did not have at the start of the import. The server keeps the articles it has, and the import does not compare them. Only for a real import with articles. |
 | `--batch-size <1-100>` | The most links in one call to the server. Default: 100. |
 | `--page-size <1-1000>` | The links in one GoodLinks request. Default: 1000. A smaller page can miss links: GoodLinks does not keep a stable order for links with the same saved time. |
 | `--goodlinks-bin <path>` | The `goodlinks` CLI. Default: the one in `/Applications/GoodLinks.app`, then `PATH`. |
@@ -495,7 +495,7 @@ A link:
 | `sync` | `sync` |
 | `login`, `whoami` | `serverUrl`, `profile`, `vault` |
 | `delete-account` | `url`, `opened` |
-| `import` | `source`, `dryRun`, `end`, `resumed`, `pages`, `read`, `new`, `alreadyStored` (or `toSend` and `duplicateUrls` in a dry run), `skipped`, `suspectDates`, `articles` (`found`, `stored`, `unchanged`, `none`, `tooLarge`, `unavailable`, `notFound`, `bytes`, and `skippedStored` with `--skip-stored-articles`; not with `--no-articles`), `retries`, `serverCalls`, `warnings`, and `skippedIds` with `--show-skipped` |
+| `import` | `source`, `dryRun`, `end`, `resumed`, `pages`, `read`, `new`, `alreadyStored` (or `toSend` and `duplicateUrls` in a dry run), `skipped`, `suspectDates`, `articles` (`found`, `stored`, `unchanged`, `none`, `tooLarge`, `unavailable`, `notFound`, `bytes`, and `skippedKnown` with `--articles-for-new-links`; not with `--no-articles`), `retries`, `serverCalls`, `warnings`, and `skippedIds` with `--show-skipped` |
 | `logout` | `profile`, `deleted`, `revoked` |
 | `--version` | `version` (no `command`) |
 

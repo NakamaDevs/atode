@@ -60,6 +60,11 @@ abstract interface class AtodeApi {
   /// or 404.
   Future<LinkFindPage> findLinks(LinkQuery query, int limit, String? cursor);
 
+  /// The normalized URLs of the live links of the account, read page by
+  /// page with `link.changes` and no `goodlinks` namespace (GH41-AC52).
+  /// Throws `InvalidListRequest` or `ServerpodClientException`.
+  Future<Set<String>> liveLinkUrls();
+
   /// The article store of the server, for a backup and a restore (GH-41
   /// step 3). A server before the store answers its calls with
   /// [ArticlesUnsupported].
@@ -185,6 +190,25 @@ final class _ServerpodApi implements AtodeApi {
         source: source,
       ),
   ], false);
+
+  @override
+  Future<Set<String>> liveLinkUrls() async {
+    final urls = <String>{};
+    String? cursor;
+    while (true) {
+      final page = await _client.link.changes(
+        cursor,
+        500,
+        build: _build,
+        omit: const ['goodlinks'],
+      );
+      for (final data in page.states) {
+        if (data.deletedAt == null) urls.add(data.link.normalizedUrl);
+      }
+      if (!page.hasMore) return urls;
+      cursor = page.cursor;
+    }
+  }
 
   @override
   Future<String?> readArticle(String normalizedUrl) async =>

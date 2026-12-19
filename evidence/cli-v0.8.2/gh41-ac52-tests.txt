@@ -1,0 +1,7 @@
+00:00 +0: loading test/cli/import_goodlinks_test.dart
+00:00 +0: test/cli/import_goodlinks_test.dart: output GH41-AC52: --articles-for-new-links reads the article of the new links only
+00:00 +1: test/cli/import_goodlinks_test.dart: output GH41-AC52: --articles-for-new-links reads the article of the new links only
+00:00 +2: test/cli/import_goodlinks_test.dart: output GH41-AC52: --articles-for-new-links reads the article of the new links only
+00:00 +3: test/cli/import_goodlinks_test.dart: output GH41-AC52: the option is off by default, and the summary then has no skippedKnown count
+00:00 +4: test/cli/import_goodlinks_test.dart: output GH41-AC52: --articles-for-new-links needs a real import with articles
+00:00 +5: All tests passed!

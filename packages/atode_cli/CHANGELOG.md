@@ -8,10 +8,10 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
-- `atode import goodlinks --skip-stored-articles` does not read the article
-  of a link that already has one on the server (#41). The server keeps
-  that text. The summary counts these links in `articles.skippedStored`.
-  The option is off by default.
+- `atode import goodlinks --articles-for-new-links` reads the article only
+  of a link that the server did not have at the start of the import (#41).
+  The server keeps the articles it has. The summary counts the other links
+  in `articles.skippedKnown`. The option is off by default.
 
 - `atode delete-account` opens the deletion page of the server of the
   profile, also a self-hosted server. `--no-browser` prints the address.
