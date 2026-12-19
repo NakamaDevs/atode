@@ -8,6 +8,12 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- The token form on the options page is now the last option, in a closed
+  section "Use an API token instead" (#110). "Turn off sync" shows next to
+  "Sign in" in a browser that uses a pasted token. With a signed-in account,
+  "Sign out" does the same.
+- The options page no longer says that links stay in the browser without a
+  server (#110). It says that a save waits in the browser before the sign-in.
 - The Store copy in `store/` describes 0.13.0 (#84): the server holds the
   list and the search, a save waits in the browser only until it reaches
   the server, and the popup keeps a copy of at most 50 links after the

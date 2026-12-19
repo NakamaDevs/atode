@@ -67,6 +67,7 @@ void main() {
       final options = await chrome.browser.newPage();
       await options.goto(chrome.extensionUrl('options.html'));
       await options.waitForSelector('[data-test="server-url"]');
+      await ExtensionHarness.openTokenSection(options);
       for (final (selector, value) in [
         ('[data-test="server-url"]', serverUrl),
         ('[data-test="token"]', token),

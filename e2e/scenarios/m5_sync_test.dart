@@ -41,6 +41,7 @@ Future<void> waitForText(Page page, String selector, String text) async {
 /// Fills the options page and clicks Save.
 Future<void> saveSettings(Page options, String url, String token) async {
   await options.bringToFront();
+  await ExtensionHarness.openTokenSection(options);
   for (final (selector, value) in [
     ('[data-test="server-url"]', url),
     ('[data-test="token"]', token),

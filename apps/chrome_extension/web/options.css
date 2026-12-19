@@ -8,5 +8,6 @@ input { width: 100%; }
 .actions { display: flex; gap: 8px; margin-top: 18px; }
 .notice { margin: 18px 0 0; }
 .hint { margin-top: 24px; font-size: 12px; }
-h2 { font-size: 15px; margin: 28px 0 0; }
+details { margin-top: 28px; }
+summary { cursor: pointer; }
 .signed-in-as { font-weight: 600; margin: 16px 0 0; }

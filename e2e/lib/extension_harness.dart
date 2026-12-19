@@ -239,6 +239,16 @@ final class ExtensionHarness {
     return popup;
   }
 
+  /// Opens the closed token section of the [options] page (GH110-AC8).
+  static Future<void> openTokenSection(Page options) async {
+    const section = '[data-test="token-section"]';
+    await options.waitForSelector(section);
+    if (await options.$OrNull('$section[open]') == null) {
+      await options.click('$section > summary');
+    }
+    await options.waitForSelector('[data-test="token"]', visible: true);
+  }
+
   /// Waits until [check] returns true, or fails with [reason].
   static Future<void> eventually(
     Future<bool> Function() check, {

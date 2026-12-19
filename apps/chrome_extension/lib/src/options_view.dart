@@ -17,6 +17,10 @@ class _OptionsViewState extends State<OptionsView> {
   var _serverUrl = '';
   var _token = '';
 
+  /// Whether the person opened the token section. The page renders again
+  /// after each call, and the section must not close then (GH110-AC8).
+  var _tokenOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -38,7 +42,8 @@ class _OptionsViewState extends State<OptionsView> {
       p([
         Component.text(
           'Links you save here go to your Atode server, and links saved '
-          'elsewhere come back. Without a server, links stay in this browser.',
+          'elsewhere come back. Before you sign in, a save waits in this '
+          'browser.',
         ),
       ]),
       label(htmlFor: 'server-url', [Component.text('Server URL')]),
@@ -79,50 +84,20 @@ class _OptionsViewState extends State<OptionsView> {
             disabled: state.busy,
             onClick: controller.turnOff,
             [Component.text('Sign out')],
+          )
+        else if (state.signedIn)
+          // Signed in with a pasted token: there is no account name.
+          button(
+            attributes: {'data-action': 'turn-off'},
+            disabled: state.busy,
+            onClick: controller.turnOff,
+            [Component.text('Turn off sync')],
           ),
       ]),
       p(classes: 'hint', [
         Component.text(
           'Sign in opens a window of your Atode server. You sign in there '
           'with a passkey or with GitHub.',
-        ),
-      ]),
-      h2([Component.text('Use a token instead')]),
-      label(htmlFor: 'token', [Component.text('API token')]),
-      input<String>(
-        id: 'token',
-        type: InputType.password,
-        value: _token,
-        attributes: {
-          'data-test': 'token',
-          'autocomplete': 'off',
-          if (state.signedIn) 'placeholder': 'Signed in',
-        },
-        onInput: (value) => _token = value,
-      ),
-      if (state.signedIn)
-        p(
-          classes: 'hint',
-          attributes: {'data-test': 'signed-in'},
-          [
-            Component.text(
-              'This browser is signed in. Leave the token empty to keep the '
-              'sign-in. Paste a new token to change it.',
-            ),
-          ],
-        ),
-      div(classes: 'actions', [
-        button(
-          attributes: {'data-action': 'save'},
-          disabled: state.busy,
-          onClick: () => controller.save(_serverUrl, _token),
-          [Component.text('Save')],
-        ),
-        button(
-          attributes: {'data-action': 'turn-off'},
-          disabled: state.busy,
-          onClick: controller.turnOff,
-          [Component.text('Turn off sync')],
         ),
       ]),
       if (state.busy) p([Component.text('Checking…')]),
@@ -132,14 +107,61 @@ class _OptionsViewState extends State<OptionsView> {
           attributes: {'data-test': 'notice'},
           [Component.text(state.notice!)],
         ),
-      p(classes: 'hint', [
-        Component.text(
-          'For a token: make one for this browser in the Atode web app. It works one '
-          'time: the extension trades it for a sign-in that stays in this '
-          'Chrome profile only. Use https for a server that is not on this '
-          'computer.',
-        ),
-      ]),
+      // The token is the last option, and closed (GH110-AC8).
+      details(
+        open: _tokenOpen,
+        attributes: {'data-test': 'token-section'},
+        [
+          summary(
+            events: {
+              'click': (event) {
+                event.preventDefault();
+                setState(() => _tokenOpen = !_tokenOpen);
+              },
+            },
+            [Component.text('Use an API token instead')],
+          ),
+          label(htmlFor: 'token', [Component.text('API token')]),
+          input<String>(
+            id: 'token',
+            type: InputType.password,
+            value: _token,
+            attributes: {
+              'data-test': 'token',
+              'autocomplete': 'off',
+              if (state.signedIn) 'placeholder': 'Signed in',
+            },
+            onInput: (value) => _token = value,
+          ),
+          if (state.signedIn)
+            p(
+              classes: 'hint',
+              attributes: {'data-test': 'signed-in'},
+              [
+                Component.text(
+                  'This browser is signed in. Leave the token empty to keep '
+                  'the sign-in. Paste a new token to change it.',
+                ),
+              ],
+            ),
+          div(classes: 'actions', [
+            button(
+              attributes: {'data-action': 'save'},
+              disabled: state.busy,
+              onClick: () => controller.save(_serverUrl, _token),
+              [Component.text('Save')],
+            ),
+          ]),
+          p(classes: 'hint', [
+            Component.text(
+              'Make a token for this browser in the Atode web app. It works '
+              'one time: the extension trades it for a sign-in that stays in '
+              'this Chrome profile only. Use https for a server that is not '
+              'on this computer.',
+            ),
+          ]),
+        ],
+      ),
     ]);
   }
 }

@@ -429,6 +429,7 @@ void main() {
 
       final device = await newDevice('E2E Chrome');
       final options = await openOptions();
+      await ExtensionHarness.openTokenSection(options);
       for (final (selector, value) in [
         ('[data-test="server-url"]', server.url),
         ('[data-test="token"]', device.token),
@@ -481,6 +482,7 @@ void main() {
       expect(value, '');
       expect(await again.content, isNot(contains('atode_')));
       // A save with the empty field keeps the sign-in.
+      await ExtensionHarness.openTokenSection(again);
       await again.click('[data-action="save"]');
       await waitForNotice(again, 'Connected.');
       expect(await refreshHashOf(device.clientId), first);

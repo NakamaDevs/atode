@@ -304,6 +304,7 @@ void main() {
       await capture(options, file);
     }
 
+    await ExtensionHarness.openTokenSection(options);
     await fill(options, '[data-test="server-url"]', proxy.url);
     await fill(
       options,
