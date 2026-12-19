@@ -1,0 +1,4 @@
+/* Inter comes from packages/atode_theme/fonts. The site loads nothing from another host. */
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url("fonts/Inter-Regular.ttf") format("truetype")}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url("fonts/Inter-Medium.ttf") format("truetype")}
+@font-face{font-family:Inter;font-weight:600 700;font-display:swap;src:url("fonts/Inter-SemiBold.ttf") format("truetype")}

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atode platform features</title>
+<meta name="description" content="What Atode does on each platform, and which code the platforms share.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../fonts.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#09090b);--ink:light-dark(#09090b,#fafafa);--mute:light-dark(#5b5b65,#a6a6b0);--line:light-dark(#e4e4e7,#2c2c31);--soft:light-dark(#f4f4f5,#18181b);--cy:light-dark(#007595,#53d5ee);--field:light-dark(#005f78,#06303c);--r:5.8px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:68px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;letter-spacing:-.025em;margin:0 0 14px;max-width:20ch}
+h2{font-size:clamp(25px,3vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0}
+h3{font-size:15px;margin:0 0 10px}
+p{margin:0;max-width:68ch}
+code{font:.92em ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+a{color:var(--cy)}
+.hero{background:var(--field);color:#ecfeff}
+.hero p{color:#cdeff6}.home{margin-bottom:26px}.home a{color:#ecfeff;font-weight:600}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 18px}
+button{font:500 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:var(--r);border:1px solid #ffffff4d;background:none;color:#ecfeff;cursor:pointer}
+button[aria-pressed=true]{background:#ecfeff;color:#00485b;border-color:#ecfeff}
+:focus-visible{outline:3px solid #53d5ee;outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:6px 24px;padding:12px 0;border-top:1px solid #ffffff2e;align-items:center}
+.row b{font:600 15px ui-monospace,Menlo,monospace}
+.row small{display:block;font-size:13.5px;line-height:1.4;color:#cdeff6}
+.cells{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+.cells span{font-size:13px;line-height:30px;text-align:center;border-radius:4px;border:1px solid transparent}
+.cells .d{background:#ecfeff;color:#00485b;font-weight:600}
+.cells .i{border-color:#ffffff80;color:#ecfeff}
+.cells .n{background:#ffffff0f}
+.sel .cells span:not(.on){opacity:.28}
+.sel .row:not(.has){opacity:.45}
+#say{margin-top:16px;min-height:3.1em;color:#ecfeff}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:0 max(5vw,16px);overflow-x:auto}
+nav div{display:flex;gap:22px;max-width:1240px;margin:auto}
+nav a{flex:none;line-height:52px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
+nav a:hover{color:var(--cy)}
+section.band:nth-of-type(even){background:var(--soft)}
+.top{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin-bottom:8px}
+.ver{color:var(--mute);font-size:15px}
+.cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:26px 48px;margin-top:24px}
+.cols.one{grid-template-columns:minmax(0,1fr)}.cols.one ul{columns:2;column-gap:48px}
+ul{margin:0;padding:0;list-style:none}
+li{padding:8px 0;border-top:1px solid var(--line);break-inside:avoid}
+.next h3{color:var(--cy)}
+.share{margin-top:24px;color:var(--mute);font-size:15px;max-width:90ch}.share strong{color:var(--ink)}
+@media(max-width:860px){.row{grid-template-columns:minmax(0,1fr)}.cells{display:flex;flex-wrap:wrap}.cells span{padding:0 9px}.cells .n{display:none}}
+@media(max-width:640px){.cols{grid-template-columns:minmax(0,1fr)}.cols.one ul{columns:1}}
+</style></head><body>
+<header class="band hero"><div class="in">
+<p class="home"><a href="../">Atode for developers</a></p>
+<h1>Every Atode platform but Admin runs on the same core</h1>
+<p>The bars show who shares which package. Solid means the platform imports it directly. Outlined means it gets it through another package. Pick a platform to see its share.</p>
+<div class="pick" id="pick"></div>
+<div id="map"></div>
+<p id="say" aria-live="polite"></p>
+</div></header>
+<nav aria-label="Platforms"><div id="nav"></div></nav>
+<main id="main"></main>
+<footer class="band"><div class="in"><p class="share">Read from <code>main</code> at <code>7dc063cb</code>, 19 December 2026: changelogs, guides and the imports of each package. “Waiting for a release” means that the code is on <code>main</code> and no release has it yet. Line counts are Dart in <code>lib/</code> without generated files.</p></div></footer>
+<script>{
+const P=[
+{id:'extension',n:'Extension',t:'Chrome extension',v:'0.13.0 released, 0.14.0 waiting',f:'Jaspr',d:'Saves the page that you are on. It keeps no library: it reads from the server.',
+ a:['Save the current tab from the toolbar button, or a link from the right-click menu','Newest links in the popup, 50 at a time','Search of titles and URLs, on the server','Mark read, mark unread, archive','With no connection, a save waits in the browser and goes later','Sign in with a passkey or GitHub, or paste an API token'],
+ b:['Save all tabs of the window as a session, pinned tabs too, then close the saved ones. Pinned tabs stay open unless you change it','List sessions and open one in a new window','“Open Atode” goes to the web app','Choose what a click on the button does: one tab or all tabs','Shortcuts: ⌘⇧P (Ctrl+Shift+P) saves this tab, Alt+Shift+1 saves all tabs','Account name, Options and Sign out at the top of the popup','Link to delete the account'],
+ s:'Shares the link rules, the server client, and the save and settings code with the apps and the CLI. Shares its look with the web app and Admin.'},
+{id:'web',n:'Web',t:'Web app',v:'0.6.0 released, next version waiting',f:'Jaspr',d:'Your links and your account, in any browser.',
+ a:['Newest 500 saved links','Archive view: delete one, some or all archived links','Passkeys: sign in, add, rename, delete. GitHub as a second method','Accept an invite and make an account','Recovery code and recovery email','Devices and tokens: add, rotate, revoke','The backup result of each device'],
+ b:['The full list, loaded as you scroll, with only the visible rows on the page','A reload keeps your place','Search all links, with article text, notes and highlights','Filters: state, tags, highlights, article text, source, date, custom attribute. The address holds the search','Sessions page for the tabs that the extension saved: open, rename, remove the tag','Download all your data, then delete the account'],
+ s:'Uses the core rules and the server client. It has no local library, so it does not use the local store.'},
+{id:'desktop',n:'Desktop',t:'Desktop app',v:'0.11.0 released, next version waiting. macOS (Apple Silicon) and Linux x64',f:'Flutter',d:'The full library on your computer, with the only reader so far.',
+ a:['Works offline. Syncs at start, on focus, after a change, and every 5 minutes','Unread, Read and Archived tabs, and delete from the archive','Reader with font, size, width, light or dark, and find in the text','Notes, tags and highlights that sync','Keyboard control of the list and the reader','Scheduled backup to iCloud Drive or a folder (macOS), and restore','Switch and set-up for the local MCP server'],
+ b:['Search and filter all links on the server, with a local search as fallback','Only the links near the screen in memory, read from disk in pages','The list opens where you left it','Links show during a first sync','Sign out also ends the device on the server','Link to delete the account'],
+ s:'Built on the CLI library: the same store, sync, sign-in and backup. Shares its Flutter theme and its list that keeps your place with mobile. The app also bundles the CLI program for MCP.'},
+{id:'mobile',n:'Mobile',t:'Mobile app',v:'0.7.4 released, next version waiting. iOS through TestFlight, Android as an APK',f:'Flutter',d:'Save from the share sheet, read later in your browser.',
+ a:['Save from the share sheet of any app, with or without a network','The full list on the phone; a tap opens the link in your browser','Archive screen: delete one, some or all archived links','Sync at start, on return, after a save, and on pull to refresh','iOS: sign in with a passkey or GitHub','Android: sign in with a pasted token'],
+ b:['Only the links near the screen in memory, read from disk in pages','The list opens where you left it','Links show during a first sync','“Sign out” in place of “Disconnect”','Link to delete the account'],
+ s:'Uses the same store and sync code as desktop and the CLI, and the same theme as desktop. The iOS share extension is Swift.'},
+{id:'cli',n:'CLI',t:'Command line',v:'0.8.0 released, next version waiting. macOS (Apple Silicon) and Linux',f:'Dart',d:'The program <code>atode</code>. Desktop, Alfred and the local MCP server build on it.',
+ a:['Save, list, search, open, read, unread, archive, delete','Works offline and syncs after each change','Import a GoodLinks library, with tags, highlights, other metadata and article text','Back up to open files, and restore','Sign in through the browser or with a token, with separate profiles','JSON output for scripts'],
+ b:['The import finds the links that GoodLinks left out of a search','The import goes on when GoodLinks gives no article text','Much faster sync of links that are already stored','<code>atode delete-account</code> opens the deletion page'],
+ s:'It uses every shared package that has no screens.'},
+{id:'alfred',n:'Alfred',t:'Alfred workflow',v:'0.1.0 released. macOS, needs Alfred 5 with the Powerpack',f:'Shell',d:'Atode from the Alfred bar.',
+ a:['<code>asave</code> saves the front tab of Safari, Chrome, Arc, Brave or Edge, or a URL that you type','<code>atode</code> shows the newest links and finds links by title or URL','Enter opens, ⌘Enter marks as read, ⌥Enter archives','<code>atode-login</code> and <code>atode-logout</code>'],b:[],
+ s:'It is a thin script with no library of its own. It calls the <code>atode</code> program for everything.'},
+{id:'mcp',n:'MCP',t:'MCP for AI assistants',v:'0.5.0 released, local. The remote one is part of the server',f:'Dart',d:'Lets an assistant such as Claude Code use your links.',
+ a:['Five tools: save a link, search links, list links, get a link, set its state','Local: runs on your computer from the CLI, with its own copy of the links','Remote: <code>/mcp</code> on the server, with browser sign-in and a consent page','Its access can be revoked from Devices in the web app','No delete tool, because a delete cannot be undone'],b:[],
+ s:'One package defines the tools. The CLI runs them on the local store, and the server runs them on the database.'},
+{id:'admin',n:'Admin',t:'Admin site',v:'0.2.0 released',f:'Jaspr',d:'For the person who runs the server. It has its own port and its own GitHub sign-in.',
+ a:['All accounts, with their link and device counts','The devices of an account, and revoke one','Invite links that work one time for 7 days, with a note; cancel an open one','Recovery invite for an account that lost its passkey'],b:[],
+ s:'Shares only the web theme. It imports no shared Dart package.'},
+{id:'server',n:'Server',t:'Server',v:'0.15.0 released and in production, next version waiting',f:'Serverpod',d:'Holds the links and the accounts in Postgres, and serves the web app. You can run your own.',
+ a:['Sync for all clients, with merge of changes from two devices','Article text, highlights, notes and custom attributes','Passkeys, GitHub, invites, recovery code and recovery email','Device sessions that can be revoked','Rate limits and a link limit for each account','Remote MCP'],
+ b:['Search and filter over all fields','Sessions of saved tabs','Make an account with an invite from the sign-in window of a client','Export of all account data, and account deletion','Mirror server that follows the main one and can take over'],
+ s:'Runs the same link rules, sync contracts, backup format and MCP tools as the clients. It also generates the client package that they call it with.'}];
+const K=[
+['atode_core','Link model, URL rules, merge rules. 1,393 lines','extension web desktop mobile cli mcp server','alfred'],
+['atode_client','Generated client that calls the server','extension web desktop mobile cli','alfred mcp'],
+['atode_sync','Contracts for stores and sync. 549 lines','extension cli server','web desktop mobile alfred mcp'],
+['atode_local','Local store and sync loop. 2,375 lines','extension desktop mobile cli','alfred mcp'],
+['atode_local_io','File store for large libraries. 1,259 lines','mobile cli','desktop alfred mcp'],
+['atode_backup','Backup format and restore plan. 1,280 lines','desktop cli server',''],
+['atode_cli','Command-line program and library. 7,968 lines','desktop cli','alfred mcp'],
+['atode_mcp','The five assistant tools. 565 lines','cli mcp server','desktop'],
+['atode_theme','Flutter theme and the anchored list. 323 lines','desktop mobile',''],
+['atode_web_theme','The same look as CSS','extension web admin server','']].map(([n,w,d,i])=>({n,w,d:d.split(' '),i:i.split(' ').filter(Boolean)}));
+const $=i=>document.getElementById(i),map=$('map');
+map.innerHTML=K.map(k=>`<div class="row"><div><b>${k.n}</b><small>${k.w}</small></div><div class="cells">${P.map(p=>{const c=k.d.includes(p.id)?'d':k.i.includes(p.id)?'i':'n';return `<span class="${c}" data-p="${p.id}">${c=='n'?'':p.n}</span>`}).join('')}</div></div>`).join('');
+$('pick').innerHTML=P.map(p=>`<button id="b-${p.id}" aria-pressed="false" data-p="${p.id}">${p.n}</button>`).join('');
+$('nav').innerHTML=P.map(p=>`<a href="#${p.id}">${p.t}</a>`).join('');
+const li=x=>`<ul>${x.map(f=>`<li>${f}</li>`).join('')}</ul>`;
+$('main').innerHTML=P.map(p=>`<section class="band" id="${p.id}"><div class="in"><div class="top"><h2>${p.t}</h2><span class="ver">${p.v}</span></div><p>${p.d}</p><div class="cols${p.b.length?'':' one'}"><div><h3>Released</h3>${li(p.a)}</div>${p.b.length?`<div class="next"><h3>Waiting for a release</h3>${li(p.b)}</div>`:''}</div><p class="share"><strong>Shared code.</strong> ${p.s} Built with ${p.f}.</p></div></section>`).join('');
+let cur='';
+const pick=id=>{cur=cur==id?'':id;map.classList.toggle('sel',!!cur);
+ document.querySelectorAll('#pick button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p==cur));
+ map.querySelectorAll('span').forEach(s=>s.classList.toggle('on',s.dataset.p==cur));
+ [...map.children].forEach((r,n)=>r.classList.toggle('has',K[n].d.concat(K[n].i).includes(cur)));
+ const p=P.find(x=>x.id==cur);$('say').innerHTML=p?`<strong>${p.t}.</strong> ${p.s}`:'Desktop and mobile also share Flutter. The extension, the web app and Admin share Jaspr, the Dart web framework.'};
+$('pick').addEventListener('click',e=>{const b=e.target.closest('button');b&&pick(b.dataset.p)});
+pick('');
+}</script></body></html>

@@ -1,0 +1,46 @@
+name: Pages
+
+# The site for developers on GitHub Pages: self-hosting, contributing, and
+# the features of each platform. scripts/site-build.sh builds it from files
+# of the repository only. The owner turns Pages on one time, with the source
+# "GitHub Actions".
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - scripts/site-build.sh
+      - docs/screenshots/desktop-links-light.png
+      - docs/screenshots/mobile-links-light.png
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/site-build.sh build/site
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: build/site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
