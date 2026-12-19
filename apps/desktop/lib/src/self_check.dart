@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:atode_local/atode_local.dart' show LinkView;
+
 import 'desktop_controller.dart';
 import 'mcp_control.dart';
 
@@ -17,8 +19,13 @@ Future<int> selfCheck(
 ) async {
   try {
     await controller.load();
+    // The controller holds only the links near the screen (GH-108).
+    var count = 0;
+    for (final view in [LinkView.live, LinkView.archived]) {
+      count += (await controller.service.links.store.snapshot(view)).length;
+    }
     log(
-      'self-check: profile read, ${controller.links.length} links, '
+      'self-check: profile read, $count links, '
       'signed in: ${controller.signedIn}',
     );
     final mcp = controller.mcp;

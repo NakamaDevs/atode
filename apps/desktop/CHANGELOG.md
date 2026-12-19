@@ -16,6 +16,7 @@ lines under the new version. See `docs/releasing.md`.
 - The list holds only the links near the screen in memory (#108). With
   150,000 links, the app opens the list from an index and reads a page
   at a time from disk.
+- The self-check prints the number of links in the library (#108).
 - The list keeps its place (#108). New links from a sync do not move the
   rows, and the next start opens the list at the same link.
 - The links of a first sync show while the sync runs (#108).
