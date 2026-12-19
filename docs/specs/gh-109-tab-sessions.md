@@ -327,7 +327,7 @@ Scenario: GH109-AC18 Save from the menu and the keyboard
 ```
 
 Proof: unit tests in `apps/chrome_extension/test/` for AC1 to AC18. AC1 to
-AC4, AC6, AC7, AC9, AC10, and AC13 to AC17 also run in a headless Chrome against a local
+AC4, AC6, AC7, AC9, AC10, and AC12 to AC18 also run in a headless Chrome against a local
 server in `e2e/scenarios/gh109_tab_sessions_test.dart`.
 
 ## Risks
@@ -339,8 +339,9 @@ server in `e2e/scenarios/gh109_tab_sessions_test.dart`.
 - The web app has its own sign-in. A person who is signed in only in the
   extension sees the sign-in page after a save. The links are safe, and
   "Sessions" in the popup opens them.
-- Chrome gives no way to press the toolbar button or a shortcut in the E2E
-  run. Unit tests cover the handlers, and a person must check the gestures.
+- The E2E run cannot press the toolbar button, its menu, or a shortcut. It
+  sends the event to the listeners of the built worker. A person must check
+  the real gestures and the shortcuts on each system.
 - A session of hundreds of links opens hundreds of tabs at once.
 - The privacy policy draft (#84) says that Atode does not read other tabs.
   That is false with this feature. The policy must change before the Store

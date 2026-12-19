@@ -1,11 +1,15 @@
 /// GH-109 end to end: all tabs of a window as a session, in a headless
 /// Chrome with the built extension and a real Atode server (GH109-AC1 to
-/// AC4, AC6, AC7, AC9, AC10, and AC12).
+/// AC4, AC6, AC7, AC9, AC10, and AC12 to AC18).
+///
+/// Chrome gives a test no way to press the toolbar button, its menu, or a
+/// shortcut. The last check sends the event to the listeners of the built
+/// worker instead.
 ///
 /// `mise run e2e` builds the extension and starts Postgres first. The
 /// server has a limit of 130 links, which only a local server can have, so
 /// a deployed run skips this check.
-@Timeout(Duration(minutes: 6))
+@Timeout(Duration(minutes: 2))
 library;
 
 import 'dart:io';
@@ -120,6 +124,45 @@ Future<List<int>> windowIds() async => [
   ))!.map((id) => (id as num).toInt()),
 ];
 
+/// The address of the web app with the session [name].
+String sessionUrl(String name) =>
+    '${server.url.replaceFirst(RegExp(r'/*$'), '')}/'
+    '?tag=${Uri.encodeQueryComponent('session:$name')}#sessions';
+
+/// Clicks the options [names] on the options page. Each click turns one
+/// option on or off.
+Future<void> toggleOptions(List<String> names) async {
+  final options = await chrome.browser.newPage();
+  await options.goto(chrome.extensionUrl('options.html'));
+  for (final name in names) {
+    final selector = '[data-test="$name"]';
+    Future<bool> isOn() => options.evaluate<bool>(
+      '(s) => document.querySelector(s).checked',
+      args: [selector],
+    );
+    await options.waitForSelector(selector);
+    final before = await isOn();
+    await options.click(selector);
+    await ExtensionHarness.eventually(
+      () async => await isOn() != before,
+      reason: 'The option $name did not change.',
+    );
+  }
+  await options.close();
+}
+
+/// Sends [event] of the Chrome API to the listeners of the worker, with
+/// the active tab of [window]. [first] is the argument before the tab.
+Future<void> sendEvent(String event, int window, {Object? first}) =>
+    chrome.inWorker<void>(
+      '''async (event, windowId, first) => {
+        const [tab] = await chrome.tabs.query({windowId, active: true});
+        const target = event.split('.').reduce((o, k) => o[k], chrome);
+        target.dispatch(...(first === null ? [tab] : [first, tab]));
+      }''',
+      [event, window, first],
+    );
+
 Future<void> closeWindow(int id) => chrome.inWorker<void>(
   'async (id) => { await chrome.windows.remove(id) }',
   [id],
@@ -154,7 +197,7 @@ void main() {
       two = chrome.pageUrl('gh109-two');
       three = chrome.pageUrl('gh109-three');
       final opened = await openWindow([one, two]);
-      await opened.popup.click('[data-action="save-close-tabs"]');
+      await opened.popup.click('[data-action="save-tabs"]');
       await waitForText(
         opened.popup,
         '[data-test="session-notice"]',
@@ -169,10 +212,11 @@ void main() {
 
   test(
     'GH109-AC1 to AC4: "Save all tabs" saves the pinned and the other '
-    'tabs with one tag, keeps the data of a link, and closes '
-    'nothing',
+    'tabs with one tag, keeps the data of a link, and with the option '
+    'closes nothing',
     skip: skip,
     () async {
+      await toggleOptions(['keep-tabs']);
       // A link that the account had before, with data of its own.
       final at = DateTime.utc(2026, 12, 1);
       final read = DateTime.utc(2026, 12, 2);
@@ -224,8 +268,28 @@ void main() {
       expect(after.attributesChangedAt, before.attributesChangedAt);
       expect(await tabUrls(opened.window), hasLength(5));
 
+      // GH109-AC14 and AC13: the web app opens with the session, and the
+      // same tab then shows all sessions.
+      await opened.popup.click('[data-action="view-session"]');
+      await ExtensionHarness.eventually(
+        () async =>
+            (await tabUrls(opened.window)).contains(sessionUrl('Taxes 2026')),
+        reason: 'The web app did not open with the session.',
+      );
+      // The web app is in front now, and a click needs a visible page.
+      await opened.popup.bringToFront();
+      await opened.popup.click('[data-action="open-atode"]');
+      await ExtensionHarness.eventually(
+        () async =>
+            (await tabUrls(opened.window))
+                .any((url) => url.endsWith('/#sessions')),
+        reason: 'The web app did not show all sessions.',
+      );
+      expect(await tabUrls(opened.window), hasLength(6));
+
       // GH109-AC9 and AC10: the server lists the session, and it opens in a
       // new window, the archived link too.
+      await opened.popup.bringToFront();
       await opened.popup.click('[data-action="sessions"]');
       const row = '[data-tag="session:Taxes 2026"]';
       await waitForText(opened.popup, row, 'Open 3 tabs');
@@ -248,27 +312,131 @@ void main() {
   );
 
   test(
-    'GH109-AC2, AC6: "Save and close tabs" closes only the saved tabs, '
-    'and the default name is the time',
+    'GH109-AC2, AC6, AC15, AC16: by default the saved tabs close, the '
+    'session opens in the window, and the pinned tab stays',
     skip: skip,
     () async {
+      await toggleOptions(['keep-tabs']);
       final four = chrome.pageUrl('gh109-four');
       final opened = await openWindow([one, 'chrome://version/', four]);
-      await opened.popup.click('[data-action="save-close-tabs"]');
+      await opened.popup.click('[data-action="save-tabs"]');
       await waitForText(
         opened.popup,
         '[data-test="session-notice"]',
-        'Closed 2 tabs.',
+        'Closed 1 tab.',
       );
-      final left = await tabUrls(opened.window);
-      expect(left, hasLength(2));
-      expect(left.first, 'chrome://version/');
       final states = await serverStates();
-      expect(states[normalizeUrl(one)]!.link.tags, [
+      final tags = states[normalizeUrl(one)]!.link.tags;
+      expect(tags, [
         'session:Taxes 2026',
         matches(r'^session:\d{4}-\d{2}-\d{2}-\d{6}$'),
       ]);
+      expect(states[normalizeUrl(four)]!.link.tags, [tags.last]);
+      final left = await tabUrls(opened.window);
+      expect(left, hasLength(4));
+      expect(
+        left,
+        containsAll([
+          one,
+          'chrome://version/',
+          sessionUrl(tags.last.substring('session:'.length)),
+        ]),
+      );
+      expect(left, isNot(contains(four)));
       await closeWindow(opened.window);
+
+      // With the option, the pinned tab closes too.
+      await toggleOptions(['close-pinned']);
+      final again = await openWindow([one, four]);
+      await again.popup.type('[data-test="session-name"]', 'Pinned');
+      await again.popup.click('[data-action="save-tabs"]');
+      await waitForText(
+        again.popup,
+        '[data-test="session-notice"]',
+        'Closed 2 tabs.',
+      );
+      final rest = await tabUrls(again.window);
+      expect(rest, hasLength(2));
+      expect(rest, contains(sessionUrl('Pinned')));
+      await closeWindow(again.window);
+      await toggleOptions(['close-pinned']);
+    },
+  );
+
+  test(
+    'GH109-AC17, AC18: the click option, the menu, and the shortcuts of the '
+    'built worker save one tab or all tabs',
+    skip: skip,
+    () async {
+      Future<String?> popupOfClick() => chrome.inWorker<String>(
+        'async () => await chrome.action.getPopup({})',
+      );
+      expect(await popupOfClick(), endsWith('/index.html'));
+
+      /// Opens a window with the new page [name] as its active tab.
+      Future<int> windowWith(String name) async {
+        final opened = await openWindow([one, chrome.pageUrl(name)]);
+        await chrome.inWorker<void>(
+          '''async (windowId) => {
+            const tabs = await chrome.tabs.query({windowId});
+            await chrome.tabs.update(tabs[1].id, {active: true});
+          }''',
+          [opened.window],
+        );
+        return opened.window;
+      }
+
+      Future<void> waitForLink(String name, Matcher tags) async {
+        final key = normalizeUrl(chrome.pageUrl(name));
+        await ExtensionHarness.eventually(
+          () async => (await serverStates()).containsKey(key),
+          reason: 'The page $name was not saved.',
+        );
+        expect((await serverStates())[key]!.link.tags, tags);
+      }
+
+      Future<void> waitForClosed(int window, String name) =>
+          ExtensionHarness.eventually(
+            () async => !(await tabUrls(window)).contains(chrome.pageUrl(name)),
+            reason: 'The tab $name did not close.',
+          );
+
+      final session = contains(startsWith('session:'));
+
+      // The shortcut for one tab saves it and closes nothing.
+      var window = await windowWith('gh109-key-one');
+      await sendEvent('commands.onCommand', window, first: 'save-tab');
+      await waitForLink('gh109-key-one', isEmpty);
+      expect(await tabUrls(window), contains(chrome.pageUrl('gh109-key-one')));
+      await closeWindow(window);
+
+      // The shortcut and the menu item for all tabs.
+      window = await windowWith('gh109-key-all');
+      await sendEvent('commands.onCommand', window, first: 'save-all-tabs');
+      await waitForLink('gh109-key-all', session);
+      await waitForClosed(window, 'gh109-key-all');
+      await closeWindow(window);
+
+      window = await windowWith('gh109-menu-all');
+      await sendEvent(
+        'contextMenus.onClicked',
+        window,
+        first: {'menuItemId': 'save-all-tabs'},
+      );
+      await waitForLink('gh109-menu-all', session);
+      await waitForClosed(window, 'gh109-menu-all');
+      await closeWindow(window);
+
+      // The option removes the popup, and the click saves all tabs.
+      await toggleOptions(['click-saves-all']);
+      expect(await popupOfClick(), isEmpty);
+      window = await windowWith('gh109-click');
+      await sendEvent('action.onClicked', window);
+      await waitForLink('gh109-click', session);
+      await waitForClosed(window, 'gh109-click');
+      await closeWindow(window);
+      await toggleOptions(['click-saves-all']);
+      expect(await popupOfClick(), endsWith('/index.html'));
     },
   );
 
@@ -281,7 +449,7 @@ void main() {
       final opened = await openWindow([five]);
       await server.stop();
       await opened.popup.type('[data-test="session-name"]', 'Later');
-      await opened.popup.click('[data-action="save-close-tabs"]');
+      await opened.popup.click('[data-action="save-tabs"]');
       await waitForText(
         opened.popup,
         '[data-test="session-notice"]',
@@ -290,12 +458,13 @@ void main() {
       expect(await tabUrls(opened.window), contains(five));
       expect(await chrome.waitingLinks(), isEmpty);
 
-      // The server has 4 links. 125 more leave room for one.
+      // Leave room for one more link.
       await server.start();
+      final free = limit - 1 - (await serverStates()).length;
       final client = server.client();
       for (final start in [0, 100]) {
         await client.link.save([
-          for (var i = start; i < start + 100 && i < 125; i++)
+          for (var i = start; i < start + 100 && i < free; i++)
             Link.capture(
               url: 'https://example.com/gh109/$i',
               title: 'Filler $i',
@@ -314,7 +483,7 @@ void main() {
       );
       final six = chrome.pageUrl('gh109-six');
       final full = await openWindow([six]);
-      await full.popup.click('[data-action="save-close-tabs"]');
+      await full.popup.click('[data-action="save-tabs"]');
       await waitForText(
         full.popup,
         '[data-test="session-notice"]',
