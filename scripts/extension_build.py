@@ -267,6 +267,11 @@ def main(argv: list[str]) -> int:
     if argv == ["version"]:
         print(version)
         return 0
+    if argv[0].startswith("build") and not (ROOT / ".dart_tool" / "package_config.json").is_file():
+        # As scripts/dart-packages-check.sh: Dart would take the packages of
+        # a parent folder, which is another checkout for a worktree.
+        print(f"{ROOT} has no .dart_tool/package_config.json. Run: mise run dart:get", file=sys.stderr)
+        return 1
     build = APP / "build"
     dev = argv == ["build-dev"]
     if argv == ["build"]:

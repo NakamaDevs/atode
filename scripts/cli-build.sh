@@ -28,6 +28,7 @@ case $mode in
     ;;
 esac
 cd "$(git rev-parse --show-toplevel)"
+sh scripts/dart-packages-check.sh
 package=packages/atode_cli
 out=${ATODE_CLI_OUT:-build/cli}
 version=$(sed -n 's/^version:[[:space:]]*\([^[:space:]]*\)[[:space:]]*$/\1/p' "$package/pubspec.yaml")

@@ -9,6 +9,7 @@ set -eu
 cd "$(git rev-parse --show-toplevel)"
 app=apps/admin/web
 out=${ATODE_ADMIN_OUT:-build/admin}
+sh scripts/dart-packages-check.sh
 rm -rf "$out"
 mkdir -p "$out"
 dart compile js -O2 --no-source-maps --output "$out/main.dart.js" "$app/main.dart"

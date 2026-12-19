@@ -112,8 +112,16 @@ Never paste the token into a log, a commit, an issue, or a chat.
 From a clean worktree on the Mac:
 
 ```sh
+mise run dart:get
 mise run deploy
 ```
+
+A new worktree needs `mise run dart:get` first. Without
+`.dart_tool/package_config.json`, Dart looks in the parent folders and takes
+the packages of the main checkout, which can be another commit. The first try
+to deploy 0.16.0 stopped at this with compile errors. `deploy.sh`,
+`server-image.sh`, and the web, admin, CLI, desktop, and extension builds now
+refuse a worktree without that file (`scripts/dart-packages-check.sh`).
 
 `scripts/deploy.sh` does these steps:
 
@@ -186,14 +194,16 @@ mise run schema:deployed  # build/evidence/schema-deployed-output.txt
 ```
 
 - `mise run smoke` checks that `list` with no token, a wrong token, and an
-  unknown `atode_` token gets 401, and that `save` and then `list` work with
+  unknown `atode_` token gets 401, and that `save` and `list` work with
   the token. It checks that `/` serves the web app with its
   Content-Security-Policy, and that `/auth/github/start` redirects to GitHub, or
   answers 503 before `github-oauth.env` exists. The token is the one of the
   "Migrated client" of the owner's account, so the smoke link
   (`https://atode-smoke.example/<time>`) is in that account. The check
-  deletes the link through `link.update` with a tombstone right after `list`
-  reads it back, so the link is live for a few seconds. The change feed gives
+  deletes the link through `link.update` with a tombstone right after
+  `link.search` reads it back, so the link is live for a few seconds. The
+  search gives only the smoke links, so it works for an account of any size.
+  When not every page was read, both checks of the link fail (GH64-AC7). The change feed gives
   the tombstone to each app that synced the link. An exit trap sends the
   tombstone when the check stops after the save, and each run first deletes
   the smoke links that a killed run left. The check never deletes a row with

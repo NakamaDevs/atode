@@ -47,6 +47,7 @@ case "$mode-$(uname -s)-$(uname -m)" in
     ;;
 esac
 
+sh scripts/dart-packages-check.sh
 scripts/desktop-check.sh
 
 export FLUTTER_SUPPRESS_ANALYTICS=true

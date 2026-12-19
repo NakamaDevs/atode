@@ -8,6 +8,9 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The build refuses a worktree with no `.dart_tool/package_config.json`. Dart
+  would silently use the packages of another checkout. Nothing changes for
+  the user.
 - `atode import goodlinks --articles-for-new-links` reads the article only
   of a link that the server did not have at the start of the import (#41).
   The server keeps the articles it has. The summary counts the other links

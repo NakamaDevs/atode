@@ -13,6 +13,7 @@ import zlib
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import extension_build as eb
 
@@ -379,6 +380,21 @@ class ThemeTest(unittest.TestCase):
         self.assertNotIn("host_permissions", manifest)
         self.assertNotIn("content_security_policy", manifest)
         self.assertNotIn("web_accessible_resources", manifest)
+
+class PackagesTest(unittest.TestCase):
+    def test_a_worktree_with_no_resolved_packages_is_refused(self) -> None:
+        for command in ("build", "build-dev"):
+            with self.subTest(command), tempfile.TemporaryDirectory() as folder:
+                errors = io.StringIO()
+                with (
+                    mock.patch.object(eb, "ROOT", Path(folder)),
+                    mock.patch.object(eb, "build_extension") as build,
+                    contextlib.redirect_stderr(errors),
+                ):
+                    self.assertEqual(eb.main([command]), 1)
+                build.assert_not_called()
+                self.assertIn("mise run dart:get", errors.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

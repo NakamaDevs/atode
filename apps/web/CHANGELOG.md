@@ -8,6 +8,9 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The build refuses a worktree with no `.dart_tool/package_config.json`. Dart
+  would silently use the packages of another checkout. Nothing changes for
+  the user.
 - The page `/delete-account` offers a backup of all data first, and the
   deletion of the account second (#105, #106). A person with no session
   signs in and comes back to the page. A deletion needs a sign-in of the

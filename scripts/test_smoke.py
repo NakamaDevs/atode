@@ -176,24 +176,40 @@ case $data in
       fi
     done
     printf '[%s]' "${states%,}" >"$out" ;;
+  *'"method":"search"'*)
+    echo "curl search $(printf '%s' "$data" | grep -o '"cursor":"[^"]*"' || echo first)" >>"$FAKE_LOG"
+    case $data in
+      *'"build":"smoke/'[0-9]*) ;;
+      *) echo "curl list with no build" >>"$FAKE_LOG" ;;
+    esac
+    if [ -n "${FAKE_SEARCH_CODE:-}" ]; then
+      printf '' >"$out"; printf '%s' "$FAKE_SEARCH_CODE"; exit 0
+    fi
+    if [ "${FAKE_SEARCH_ENDLESS:-0}" = 1 ]; then
+      # A server whose pages never end, and that never gives the link.
+      printf '{"states":[],"cursor":"more"}' >"$out"; printf '200'; exit 0
+    fi
+    if [ "${FAKE_SEARCH_PAGES:-0}" = 1 ]; then
+      case $data in
+        *'"cursor":"'*) ;;
+        *)
+          printf '{"states":[{"link":{"url":"https://other.example/"}}],"cursor":"next"}' >"$out"
+          printf '200'; exit 0 ;;
+      esac
+    fi
+    states=""
+    if [ "${FAKE_SEARCH_DROPS:-0}" != 1 ]; then
+      while IFS= read -r u; do states="$states,{\"link\":{\"url\":\"$u\",\"normalizedUrl\":\"$u\"}}"; done <"$FAKE_STATE"
+    fi
+    printf '{"__className__":"LinkStatePage","states":[%s]}' "${states#,}" >"$out" ;;
   *'"method":"list"'*)
     echo "curl list $(printf '%s' "$data" | sed 's/.*"cursor":\([^,]*\),.*/cursor=\1/')" >>"$FAKE_LOG"
     case $data in
       *'"build":"smoke/'[0-9]*) ;;
       *) echo "curl list with no build" >>"$FAKE_LOG" ;;
     esac
-    if [ "${FAKE_LIST_PAGES:-0}" = 1 ]; then
-      case $data in
-        *'"cursor":null'*)
-          printf '{"links":[{"url":"https://other.example/"}],"cursor":"1","hasMore":true}' >"$out"
-          printf '200'; exit 0 ;;
-      esac
-    fi
-    links=""
-    if [ "${FAKE_LIST_DROPS:-0}" != 1 ]; then
-      while IFS= read -r u; do links="$links{\"url\":\"$u\"},"; done <"$FAKE_STATE"
-    fi
-    printf '{"links":[%s{"url":"https://other.example/"}],"cursor":"1","hasMore":false}' "$links" >"$out" ;;
+    # A large account: the first page never has the new link.
+    printf '{"links":[{"url":"https://other.example/"}],"cursor":"1","hasMore":true}' >"$out" ;;
 esac
 printf '200'
 """
@@ -402,7 +418,8 @@ class SmokeTest(unittest.TestCase):
             "PASS list with no token is refused (401)",
             "PASS list with a wrong token is refused (401)",
             "PASS save with the token works (200)",
-            "PASS list with the token holds the saved link",
+            "PASS list with the token works (200)",
+            "PASS search with the token finds the saved link",
         ):
             self.assertIn(line, output)
         self.assertEqual(result.stdout, output)
@@ -415,13 +432,13 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         output = (self.evidence / "smoke-output.txt").read_text()
         self.assertIn("PASS the smoke link is deleted with a tombstone (200)", output)
-        self.assertIn("PASS list no longer holds the smoke link", output)
+        self.assertIn("PASS search no longer finds the smoke link", output)
         updates = self.updates()
         self.assertEqual(len(updates), 1, updates)
         self.assertRegex(updates[0], r"^curl update https://atode-smoke\.example/\d{8}T\d{6}Z deleted=yes$")
         self.assertNotIn("atode-smoke.example", self.state.read_text())
         log = self.log.read_text()
-        self.assertLess(log.index("cursor=null"), log.index("curl update "))
+        self.assertLess(log.index("curl search first"), log.index("curl update "))
 
     def test_GH64_AC2_a_stopped_run_still_sends_the_tombstone(self) -> None:
         result = self.smoke(FAKE_KILL_AT_REFRESH="1")
@@ -722,22 +739,38 @@ class SmokeTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("FAIL list with no token", result.stdout)
 
-    def test_M7_AC9_fails_when_list_misses_the_saved_link(self) -> None:
-        result = self.smoke(FAKE_LIST_DROPS="1")
+    def test_M7_AC9_fails_when_search_misses_the_saved_link(self) -> None:
+        result = self.smoke(FAKE_SEARCH_DROPS="1")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("FAIL list with the token holds the saved link", result.stdout)
+        self.assertIn("FAIL search with the token finds the saved link", result.stdout)
+        # A link that was never found is not proved gone (GH64-AC7).
+        self.assertIn("FAIL search no longer finds the smoke link", result.stdout)
 
-    def test_M7_AC9_pages_through_list_with_the_cursor(self) -> None:
-        result = self.smoke(FAKE_LIST_PAGES="1")
+    def test_GH64_AC7_an_answer_that_is_not_read_to_its_end_fails_both_checks(self) -> None:
+        for extra in ({"FAKE_SEARCH_ENDLESS": "1"}, {"FAKE_SEARCH_CODE": "500"}):
+            with self.subTest(extra):
+                result = self.smoke(**extra)
+                self.assertEqual(result.returncode, 1)
+                for line in (
+                    "FAIL the search for smoke links of earlier runs did not read every page",
+                    "FAIL search with the token finds the saved link",
+                    "FAIL search no longer finds the smoke link",
+                    "PASS the smoke link is deleted with a tombstone (200)",
+                ):
+                    self.assertIn(line, result.stdout)
+
+    def test_GH64_AC7_search_reads_each_page_with_the_cursor(self) -> None:
+        result = self.smoke(FAKE_SEARCH_PAGES="1")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("PASS list with the token holds the saved link", result.stdout)
-        self.assertIn('curl list cursor="1"', self.log.read_text())
+        self.assertIn("PASS search with the token finds the saved link", result.stdout)
+        self.assertIn('curl search "cursor":"next"', self.log.read_text())
 
-    def test_GH77_AC28_each_list_call_sends_a_build(self) -> None:
-        result = self.smoke(FAKE_LIST_PAGES="1")
+    def test_GH77_AC28_each_feed_call_sends_a_build(self) -> None:
+        result = self.smoke()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         log = self.log.read_text()
         self.assertIn("curl list", log)
+        self.assertIn("curl search", log)
         self.assertNotIn("curl list with no build", log)
 
     def test_M7_AC10_never_prints_or_logs_the_token(self) -> None:

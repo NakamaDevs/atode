@@ -129,7 +129,7 @@ class Sandbox:
         self.git_env.update(HOME=str(self.tmp), GIT_CONFIG_NOSYSTEM="1")
         (self.repo / "scripts").mkdir(parents=True)
         (self.repo / "deploy").mkdir()
-        for name in ("deploy.sh", "rollback.sh", "github-deployment.sh", "atode-hosts.sh"):
+        for name in ("deploy.sh", "rollback.sh", "github-deployment.sh", "atode-hosts.sh", "dart-packages-check.sh"):
             shutil.copy(ROOT / "scripts" / name, self.repo / "scripts" / name)
         for name in ("compose.yaml", "compose.replication.yaml", "install-exe.sh", "backup.sh", "owner.env", "rollback-exe.sh"):
             shutil.copy(ROOT / "deploy" / name, self.repo / "deploy" / name)
@@ -137,7 +137,9 @@ class Sandbox:
         (self.repo / "scripts" / "image-digest.sh").write_text(IMAGE_DIGEST, encoding="utf-8")
         for script in (self.repo / "scripts").iterdir():
             script.chmod(0o755)
-        (self.repo / ".gitignore").write_text("build/\n", encoding="utf-8")
+        (self.repo / ".gitignore").write_text("build/\n.dart_tool/\n", encoding="utf-8")
+        (self.repo / ".dart_tool").mkdir()
+        (self.repo / ".dart_tool" / "package_config.json").write_text("{}\n", encoding="utf-8")
         self.git("init", "-q")
         self.git("add", ".")
         self.git("commit", "-q", "-m", "init")
@@ -199,6 +201,13 @@ class DeployRecordTest(unittest.TestCase):
         calls = self.box.calls()
         self.assertFalse([c for c in calls if c.startswith(("ssh", "server-image", "docker"))], calls)
         self.assertFalse([c for c in calls if "deployments" in c], calls)
+
+    def test_no_resolved_packages_stops_before_any_build_or_record(self) -> None:
+        (self.box.repo / ".dart_tool" / "package_config.json").unlink()
+        result = self.box.run("deploy.sh")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("mise run dart:get", result.stderr)
+        self.assertEqual(self.box.calls(), [])
 
     def test_rel_ac13_creates_a_production_deployment_then_in_progress(self) -> None:
         result = self.box.run("deploy.sh")

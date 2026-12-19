@@ -43,11 +43,11 @@ show a tombstone.
 
 ```gherkin
 Scenario: GH64-AC1 The smoke link gets a tombstone
-  Given the smoke check saved its link and read it back with list
+  Given the smoke check saved its link and read it back with search
   When the check goes on
   Then it sends link.update with one state of the smoke link that has deletedAt
   And the answer has the smoke link with deletedAt
-  And list then no longer holds the smoke link
+  And search then no longer finds the smoke link
 ```
 
 ```gherkin
@@ -59,7 +59,7 @@ Scenario: GH64-AC2 A stopped run still sends the tombstone
 
 ```gherkin
 Scenario: GH64-AC3 Links of a killed run get a tombstone
-  Given list holds a smoke link that an earlier run left
+  Given search finds a smoke link that an earlier run left
   When the next smoke check starts
   Then it sends link.update with a tombstone of that link before it saves its own link
   And it says how many earlier smoke links it deleted
@@ -79,6 +79,15 @@ Scenario: GH64-AC5 A failed tombstone fails the check
   When the smoke check sends the tombstone
   Then the output has a FAIL line that names the smoke link
   And the exit status is 1
+```
+
+```gherkin
+Scenario: GH64-AC7 The checks of the smoke link work for an account of any size
+  Given an account with more links than the smoke check can page through
+  When the smoke check looks for its link before and after the tombstone
+  Then it calls link.search with the address of the smoke links
+  And both checks fail when an answer is wrong or when not every page was read
+  And the second check fails when the first one did not find the link
 ```
 
 ```gherkin

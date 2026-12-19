@@ -20,6 +20,7 @@
 # that is the image ID on the VM.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
+sh scripts/dart-packages-check.sh
 
 version=$(sed -n 's/^version:[[:space:]]*\([0-9][0-9.]*\)[[:space:]]*$/\1/p' packages/atode_server/pubspec.yaml)
 if [ -z "$version" ]; then

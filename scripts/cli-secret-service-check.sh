@@ -10,6 +10,7 @@
 # Writes the output to build/evidence/cli-secret-service-output.txt.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
+sh scripts/dart-packages-check.sh
 # Debian 13 "trixie" slim, by digest (pulled 2026-12-09).
 image=debian@sha256:a64d9dbf633e2a2503afac76be521dc25d9b5765150b30d31a3914d4ae969cab
 case "$(uname -m)" in

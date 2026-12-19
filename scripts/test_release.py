@@ -969,6 +969,8 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertNotIn("contents: write", job)
         self.assertIn("persist-credentials: false", job)
         self.assertIn("run: mise run server:image", job)
+        # A fresh checkout has no packages, and the image compiles the web app.
+        self.assertLess(job.index("run: mise run dart:get"), job.index("run: mise run server:image"))
         self.assertIn('target="ghcr.io/nakamadevs/atode-server:$VERSION"', job)
         self.assertIn("--password-stdin", job)
         self.assertIn('docker push "$target"', job)

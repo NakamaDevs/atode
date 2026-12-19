@@ -47,6 +47,7 @@ else
   out=${ATODE_WEB_OUT:-build/web}
   set --
 fi
+sh scripts/dart-packages-check.sh
 rm -rf "$out"
 mkdir -p "$out"
 dart compile js -O2 --no-source-maps "$@" --output "$out/main.dart.js" "$app/main.dart"

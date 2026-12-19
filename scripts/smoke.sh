@@ -5,13 +5,13 @@
 # Calls the public API: `list` with no token, a wrong token, and an unknown
 # atode_ token must be refused (401); /auth/github/start must redirect to
 # GitHub, or answer 503 before the OAuth App exists; `save` with the token
-# (the migrated client's) must work, and `list` must then hold
+# (the migrated client's) and `list` must work, and `search` must then find
 # the saved link. The token comes over ssh into a variable and a mode-600
 # header file, and is never printed.
 #
 # The token is the one of the "Migrated client" of the owner's account. So
 # the smoke link (https://atode-smoke.example/<time>) is deleted through
-# link.update with a tombstone right after list reads it back (GH-64). The
+# link.update with a tombstone right after search reads it back (GH-64). The
 # change feed gives the tombstone to each app that synced the link. An exit
 # trap sends the tombstone when the script stops after the save, and each
 # run first deletes the smoke links that a killed run left. The script never
@@ -81,18 +81,24 @@ stamp=$(date -u +%Y%m%dT%H%M%SZ)
 smoke_url="https://atode-smoke.example/$stamp"
 now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
 
-smoke_links() { # prints the url of each smoke link that list holds
-  cursor=null
+# smoke_links: prints the url of each live smoke link. link.search gives only
+# the links that match, so it works for an account of any size (GH64-AC7). It
+# fails when an answer is wrong, or when a page follows the last page that it
+# may read: then nobody knows which links the rest holds.
+smoke_links() {
+  cursor=
   pages=0
   while [ "$pages" -lt 50 ]; do
     pages=$((pages + 1))
-    code=$(call good '{"build":"'"$build"'","cursor":'"$cursor"',"limit":500,"method":"list"}')
-    [ "$code" = 200 ] || return 1
+    code=$(call good '{"build":"'"$build"'","query":"https://atode-smoke.example/","limit":100,"method":"search"'"$cursor"'}')
+    [ "$code" = 200 ] && grep -q '"states":\[' "$work/body" || return 1
     grep -o '"url":"https://atode-smoke\.example/[0-9TZ]*"' "$work/body" |
       sed 's/^"url":"//; s/"$//' || true
-    grep -q '"hasMore":true' "$work/body" || return 0
-    cursor='"'$(sed -n 's/.*"cursor":"\([^"]*\)".*/\1/p' "$work/body")'"'
+    next=$(sed -n 's/.*"cursor":"\([^"]*\)".*/\1/p' "$work/body")
+    [ -n "$next" ] || return 0
+    cursor=',"cursor":"'$next'"'
   done
+  return 1
 }
 
 # tombstone <url>...: sends one link.update with a tombstone of each url and
@@ -311,7 +317,9 @@ else
 fi
 
 # GH64-AC3: delete the smoke links that a killed run left.
-if earlier=$(smoke_links) && [ -n "$earlier" ]; then
+if ! earlier=$(smoke_links); then
+  check no "the search for smoke links of earlier runs did not read every page"
+elif [ -n "$earlier" ]; then
   # shellcheck disable=SC2086 # one argument for each url; a url has no space.
   count=$(printf '%s\n' $earlier | wc -l | tr -d ' ')
   # shellcheck disable=SC2086
@@ -359,16 +367,21 @@ else
 fi
 rm -f "$work/start"
 
-# Page through list until no page follows.
+code=$(call good "$list")
+[ "$code" = 200 ] && grep -q '"links":\[' "$work/body" && ok=yes || ok=no
+check "$ok" "list with the token works ($code)"
+
 found=no
 smoke_links >"$work/links" && grep -qxF "$smoke_url" "$work/links" && found=yes
-check "$found" "list with the token holds the saved link"
+check "$found" "search with the token finds the saved link"
 
 # GH64-AC1: delete the smoke link now, so it is live for a few seconds only.
 delete_smoke_link
+# "Gone" proves something only when the same search found the link before,
+# and when it read every page now (GH64-AC7).
 gone=no
-smoke_links >"$work/links" && ! grep -qxF "$smoke_url" "$work/links" && gone=yes
-check "$gone" "list no longer holds the smoke link"
+smoke_links >"$work/links" && ! grep -qxF "$smoke_url" "$work/links" && gone=$found
+check "$gone" "search no longer finds the smoke link"
 
 # GH31-AC11: the old name still answers API calls, and sends browser paths
 # to the public URL.

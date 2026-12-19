@@ -10,6 +10,12 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The build refuses a worktree with no `.dart_tool/package_config.json`. Dart
+  would silently use the packages of another checkout. Nothing changes for
+  the user.
+
 ### Added
 
 - `account.deleteAccount` deletes the account of the web session and all

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import platform
+import shutil
 import stat
 import subprocess
 import tarfile
@@ -16,7 +17,6 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scripts" / "cli-build.sh"
 
 # Writes a shell script as the "binary". It prints the version it was built
 # with, and records each compile call.
@@ -48,6 +48,7 @@ class CliBuildTest(unittest.TestCase):
         old_files: tuple[str, ...] = (),
         arguments: tuple[str, ...] = (),
         host: tuple[str, str] | None = None,
+        packages: bool = True,
     ) -> tuple[subprocess.CompletedProcess[str], Path, list[str]]:
         temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for name in old_files:
@@ -76,8 +77,18 @@ class CliBuildTest(unittest.TestCase):
             FAKE_DART_LOG=str(log),
             FAKE_VERSION=fake_version,
         )
+        # Its own repository, so the test does not need the packages of this
+        # checkout.
+        repo = temp / "repo"
+        for name in ("scripts/cli-build.sh", "scripts/dart-packages-check.sh", "packages/atode_cli/pubspec.yaml"):
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / name, repo / name)
+        if packages:
+            (repo / ".dart_tool").mkdir()
+            (repo / ".dart_tool" / "package_config.json").write_text("{}\n", encoding="utf-8")
+        subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
         result = subprocess.run(
-            ["sh", str(SCRIPT), *arguments], cwd=ROOT, env=env, capture_output=True, text=True, check=False, timeout=120
+            ["sh", str(repo / "scripts" / "cli-build.sh"), *arguments], cwd=repo, env=env, capture_output=True, text=True, check=False, timeout=120
         )
         calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
         return result, out, calls
@@ -103,6 +114,14 @@ class CliBuildTest(unittest.TestCase):
         for call in calls:
             self.assertTrue(call.startswith("compile exe "), call)
             self.assertTrue(call.endswith("packages/atode_cli/bin/atode.dart"), call)
+
+    def test_a_worktree_with_no_resolved_packages_is_refused(self) -> None:
+        old = "atode-cli-0.0.1-linux-x64.tar.gz"
+        result, out, calls = self.run_build(f"atode {pubspec_version()}", (old,), packages=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("mise run dart:get", result.stderr)
+        self.assertEqual(calls, [])
+        self.assertTrue((out / old).exists())
 
     def test_gh34_ac2_removes_old_archives_and_no_other_file(self) -> None:
         old_archive = "atode-cli-0.0.1-linux-x64.tar.gz"

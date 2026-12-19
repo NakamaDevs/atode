@@ -27,6 +27,7 @@ git fetch origin
 git worktree add --detach .worktrees/deploy-0.16.0 origin/main
 cd .worktrees/deploy-0.16.0
 mise trust
+mise run dart:get
 mkdir -p build/evidence/server-v0.16.0
 cat > build/deploy-env.sh <<'ENV'
 set -o pipefail
@@ -54,6 +55,10 @@ SQL
 }
 ENV
 ```
+
+`mise run dart:get` is necessary in a new worktree. The first version of this
+file did not have it, so Dart used the packages of the main checkout, and the
+first deploy try failed at compile time, before any upload.
 
 Each later block starts in this worktree and reads that file. Check the
 commit:

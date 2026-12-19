@@ -23,6 +23,8 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
+sh scripts/dart-packages-check.sh
+
 host=$ATODE_DEPLOY_HOST
 commit=$(git rev-parse HEAD)
 ATODE_ENVIRONMENT_URL=$ATODE_PUBLIC_URL

@@ -204,8 +204,8 @@ Scenario: M7-AC9 Reject calls without a valid token
 
 Scenario: M7-AC9 Store a link with a valid token
   Given the smoke check has the correct token for https://atode-hdd.exe.xyz
-  When it calls save and then list
-  Then the authenticated list includes the saved link
+  When it calls save, list, and then search
+  Then list answers, and the authenticated search finds the saved link
 ```
 
 Proof: `mise run smoke` output.

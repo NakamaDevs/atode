@@ -8,6 +8,9 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The build refuses a worktree with no `.dart_tool/package_config.json`. Dart
+  would silently use the packages of another checkout. Nothing changes for
+  the user.
 - The list cache compares the size and the time of a link file before
   and after it reads the file (#77). Before, a second program that wrote
   the file again with the same size during the read was not seen.

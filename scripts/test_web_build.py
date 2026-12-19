@@ -62,6 +62,10 @@ class WebBuildTest(unittest.TestCase):
         shutil.copy(ROOT / "scripts" / self.script_name, self.repo / "scripts" / self.script_name)
         # GH-65: the shared stylesheet and the Inter files of #60.
         shutil.copy(ROOT / "scripts" / "web-theme-copy.sh", self.repo / "scripts" / "web-theme-copy.sh")
+        shutil.copy(ROOT / "scripts" / "dart-packages-check.sh", self.repo / "scripts" / "dart-packages-check.sh")
+        self.packages = self.repo / ".dart_tool" / "package_config.json"
+        self.packages.parent.mkdir()
+        self.packages.write_text("{}\n")
         theme = self.repo / "packages" / "atode_web_theme"
         theme.mkdir(parents=True)
         (theme / "atode.css").write_text(":root {}\n")
@@ -96,6 +100,16 @@ class WebBuildTest(unittest.TestCase):
         call = self.log.read_text()
         self.assertIn("compile js -O2 --no-source-maps", call)
         self.assertIn(f"apps/{self.app}/web/main.dart", call)
+
+    def test_a_worktree_with_no_resolved_packages_is_refused(self) -> None:
+        # Dart looks in the parent folders, so a worktree inside the main
+        # checkout would use the packages of that checkout.
+        self.packages.unlink()
+        result = self.run_script()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("mise run dart:get", result.stderr)
+        self.assertFalse(self.log.exists())
+        self.assertFalse((self.repo / "build").exists())
 
     def test_M10_AC15_the_output_holds_only_the_app_files(self) -> None:
         stale = self.repo / "build" / self.app

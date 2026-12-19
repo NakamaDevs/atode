@@ -262,6 +262,8 @@ jobs:
           version: 2026.7.17
           cache: false
           install_args: python http:dart
+      # The image compiles the web app and the admin app on the runner.
+      - run: mise run dart:get
       - run: mise run server:image
       - name: Push the image to GHCR
         id: push
