@@ -978,6 +978,52 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertIn('echo "digest=$digest" >> "$GITHUB_OUTPUT"', job)
         self.assertIn("digest: ${{ steps.push.outputs.digest }}", job)
 
+    def push_image(self, *digests: str) -> tuple[subprocess.CompletedProcess[str], str]:
+        """Runs the push step of the image job with a fake docker."""
+        step = self.job("image").split("        run: |\n", 1)[1]
+        lines = []
+        for line in step.splitlines():
+            if line and not line.startswith("          "):
+                break
+            lines.append(line[10:])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "build" / "server").mkdir(parents=True)
+            (root / "build" / "server" / "image-tag").write_text("atode-server:1.2.3-abc\n")
+            (root / "digests").write_text("".join(f"{digest}\n" for digest in digests))
+            docker = root / "docker"
+            # As Docker: `index` gives one entry, `range` gives all of them.
+            docker.write_text(
+                "#!/bin/sh\n"
+                'case "$*" in\n'
+                f'  *"inspect"*"index .RepoDigests 0"*) head -n 1 "{root}/digests" ;;\n'
+                f'  *"inspect"*"range .RepoDigests"*) cat "{root}/digests" ;;\n'
+                "esac\n"
+            )
+            docker.chmod(0o755)
+            output = root / "output"
+            output.touch()
+            result = subprocess.run(
+                ["bash", "-e", "-c", "\n".join(lines)], cwd=root, capture_output=True, text=True, check=False,
+                env={"PATH": f"{root}:/usr/bin:/bin", "VERSION": "1.2.3", "GH_TOKEN": "x", "ACTOR": "a",
+                     "GITHUB_OUTPUT": str(output)},
+            )
+            return result, output.read_text()
+
+    def test_gh86_ac12_the_digest_is_the_one_of_the_registry(self) -> None:
+        # Docker with the containerd image store also lists the local name.
+        local = "atode-server@sha256:" + "a" * 64
+        pushed = "ghcr.io/nakamadevs/atode-server@sha256:" + "b" * 64
+        for digests in ((local, pushed), (pushed, local), (pushed,)):
+            with self.subTest(digests):
+                result, output = self.push_image(*digests)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(output, f"digest={pushed}\n")
+        result, output = self.push_image(local)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("has no GHCR digest", result.stdout)
+        self.assertEqual(output, "")
+
     def test_gh86_ac12_publish_waits_for_the_image_and_names_its_digest(self) -> None:
         publish = self.job("publish")
         self.assertIn("needs: [prepare, verify, macos, testflight, image]", publish)

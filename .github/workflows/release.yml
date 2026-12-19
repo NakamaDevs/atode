@@ -277,7 +277,10 @@ jobs:
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
           docker tag "$tag" "$target"
           docker push "$target"
-          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$target")
+          # Docker with the containerd image store lists the local name too, so
+          # take the entry of the registry, not the first one.
+          digest=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$target" |
+            sed -n '/^ghcr\.io\/nakamadevs\/atode-server@sha256:/{p;q;}')
           docker logout ghcr.io
           case $digest in
             ghcr.io/nakamadevs/atode-server@sha256:*) ;;
