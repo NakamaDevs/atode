@@ -1,0 +1,20 @@
+# apps/mobile/integration_test/list_profile.dart, profile build, 150,000 synthetic links.
+# Android emulator Pixel_9_API_35 with no window. A software GPU draws, so the raster times are not those of a phone.
+
+== before (472edf5b)
+150000 links, rss at the start 195 MiB
+load (first, makes the index): 2342 ms, rss 322 MiB
+load (second): 2115 ms, rss 323 MiB
+scroll, 3,000 pixels a second: 304 frames; build median 1.6, p95 10.2, p99 17.4, max 25.6 ms; raster median 31.1, p95 50.9, p99 64.7, max 75.4 ms; builds over 16.7 ms: 6; links in memory 150000, rss 346 MiB
+fast scroll, 20,000 pixels a second: 315 frames; build median 3.2, p95 16.9, p99 24.4, max 45.8 ms; raster median 29.8, p95 50.4, p99 59.9, max 63.8 ms; builds over 16.7 ms: 17; links in memory 150000, rss 347 MiB
+20 jumps to far places: stopped before the end. Process (pid, elapsed, CPU time, RSS KiB):  6085       04:30 00:04:24 1651228 com.nakamadevs.atode
+
+== after (99105a73)
+150000 links, rss at the start 195 MiB
+load (first, makes the index): 1746 ms, rss 282 MiB
+load (second): 18 ms, rss 285 MiB
+scroll, 3,000 pixels a second: 325 frames; build median 1.2, p95 14.5, p99 23.0, max 51.8 ms; raster median 27.9, p95 46.7, p99 62.5, max 81.6 ms; builds over 16.7 ms: 10; links in memory 400, rss 274 MiB
+fast scroll, 20,000 pixels a second: 324 frames; build median 3.2, p95 19.6, p99 40.2, max 47.7 ms; raster median 27.3, p95 47.8, p99 63.1, max 85.9 ms; builds over 16.7 ms: 29; links in memory 1000, rss 275 MiB
+20 jumps to far places: 20 frames; build median 5.5, p95 21.0, p99 21.0, max 21.0 ms; raster median 1.6, p95 4.4, p99 4.4, max 4.4 ms; builds over 16.7 ms: 1; links in memory 1000, rss 276 MiB
+a page of 500 new links in the middle of the list: 2 frames; build median 2.4, p95 2.4, p99 2.4, max 2.4 ms; raster median 22.2, p95 22.2, p99 22.2, max 22.2 ms; builds over 16.7 ms: 0; links in memory 200, rss 276 MiB
+done
