@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-19
+
 - After a sign-in, the options page links to the deletion page of the
   server.
 - The token form on the options page is now the last option, in a closed
