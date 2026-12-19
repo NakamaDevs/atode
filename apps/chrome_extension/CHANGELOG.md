@@ -9,9 +9,12 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 ## [Unreleased]
 
 - The token form on the options page is now the last option, in a closed
-  section "Use an API token instead" (#110). "Turn off sync" shows next to
-  "Sign in" in a browser that uses a pasted token. With a signed-in account,
-  "Sign out" does the same.
+  section "Use an API token instead" (#110).
+- The first line of the popup has the name of the account, "Options", and
+  "Sign out" (#110). With a pasted token it says "Signed in with an API
+  token".
+- "Sign out" replaces "Turn off sync" for a pasted token (#110). It removes
+  the token from the browser.
 - The options page no longer says that links stay in the browser without a
   server (#110). It says that a save waits in the browser before the sign-in.
 - "Save all tabs" saves each web tab of the window, pinned tabs too, as

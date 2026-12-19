@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
@@ -5,7 +7,7 @@ import 'package:test/test.dart';
 import 'support.dart';
 
 /// A [PopupBackend] over a worker in memory, with recorded messages.
-final class FakeBackend implements PopupBackend {
+base class FakeBackend implements PopupBackend {
   FakeBackend({this.tab, this.saveOutcome = 'created'});
 
   ToolbarTab? tab;
@@ -22,6 +24,15 @@ final class FakeBackend implements PopupBackend {
   final sent = <Map<String, Object?>>[];
   final opened = <String>[];
   Object? sendError;
+
+  PopupAccount who = (signedIn: true, name: 'Ada');
+  var optionsOpened = 0;
+
+  @override
+  Future<PopupAccount> account() async => who;
+
+  @override
+  Future<void> openOptions() async => optionsOpened++;
   String? changeError;
 
   @override
@@ -35,6 +46,11 @@ final class FakeBackend implements PopupBackend {
     sent.add(message);
     if (sendError != null) throw sendError!;
     switch (message['type']) {
+      case 'clearSettings' when changeError == null:
+        who = (signedIn: false, name: null);
+        states = [];
+        on = false;
+        return {'ok': true};
       case 'save':
         return {'outcome': saveOutcome, 'error': ?saveError};
       case 'list' || 'search':
@@ -63,6 +79,17 @@ final class FakeBackend implements PopupBackend {
   Future<void> openTab(String url) async => opened.add(url);
 }
 
+/// A backend whose server does not answer the list until [gate].
+final class _SlowList extends FakeBackend {
+  final gate = Completer<void>();
+
+  @override
+  Future<Map<String, Object?>> send(Map<String, Object?> message) async {
+    if (message['type'] == 'list') await gate.future;
+    return super.send(message);
+  }
+}
+
 List<LinkState> many(int count) => [
   for (var i = count - 1; i >= 0; i--)
     state('p${i.toString().padLeft(2, '0')}'),
@@ -71,6 +98,67 @@ List<LinkState> many(int count) => [
 void main() {
   Iterable<String?> types(FakeBackend backend) =>
       backend.sent.map((message) => message['type'] as String?);
+
+  group('GH110-AC11 the header', () {
+    test('has the name of the account', () async {
+      final controller = PopupController(FakeBackend());
+      expect(controller.accountText, isNull);
+      await controller.start();
+      expect(controller.accountText, 'Ada');
+      expect(controller.account?.signedIn, isTrue);
+    });
+
+    test('shows the account before the server answers the list', () async {
+      final backend = _SlowList();
+      final controller = PopupController(backend);
+      final started = controller.start();
+      await pumpEventQueue();
+      expect(controller.accountText, 'Ada');
+      expect(controller.state.loading, isTrue);
+      backend.gate.complete();
+      await started;
+    });
+
+    test('says that a pasted token is in use', () async {
+      final backend = FakeBackend()..who = (signedIn: true, name: null);
+      final controller = PopupController(backend);
+      await controller.start();
+      expect(controller.accountText, 'Signed in with an API token');
+    });
+
+    test('sign out clears the account and the list', () async {
+      final backend = FakeBackend()..states = [state('a')];
+      final controller = PopupController(backend);
+      var cleared = 0;
+      controller.onSignedOut = () => cleared++;
+      await controller.start();
+      expect(controller.state.rows, hasLength(1));
+      await controller.signOut();
+      expect(cleared, 1);
+      expect(types(backend), contains('clearSettings'));
+      expect(controller.accountText, 'Not signed in');
+      expect(controller.account?.signedIn, isFalse);
+      expect(controller.signingOut, isFalse);
+      expect(controller.state.rows, isEmpty);
+      expect(controller.state.syncOff, isTrue);
+    });
+
+    test('a sign-out that fails keeps the account and says why', () async {
+      final backend = FakeBackend()..changeError = 'No storage.';
+      final controller = PopupController(backend)
+        ..onSignedOut = () => fail('The browser is still signed in.');
+      await controller.start();
+      await controller.signOut();
+      expect(controller.accountText, 'Ada');
+      expect(controller.state.notice, 'No storage.');
+    });
+
+    test('"Options" opens the options page', () async {
+      final backend = FakeBackend();
+      await PopupController(backend).options();
+      expect(backend.optionsOpened, 1);
+    });
+  });
 
   group('PopupController', () {
     test('M3-AC4: the toolbar popup saves its tab and says so', () async {

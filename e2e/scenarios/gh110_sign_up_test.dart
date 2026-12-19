@@ -177,7 +177,7 @@ void main() {
           await options.$$('[data-test="token-section"][open]'),
           hasLength(1),
         );
-        await click(options, '[data-action="turn-off"]');
+        await click(options, '[data-action="sign-out"]');
         await waitForText(options, '[data-test="notice"]', 'Sync is off.');
       });
 
@@ -237,8 +237,37 @@ void main() {
         await saved.close();
         expect(await count('link', "url = '${chrome.pageUrl('gh110')}'"), 1);
 
+        // GH110-AC11: the popup has the account, "Options", and "Sign out".
+        final popup = await chrome.openPopup();
+        await waitForText(popup, '[data-test="account"]', personName);
+        await popup.waitForSelector('[data-test="link-row"]');
+        await screenshot(popup, 'gh110-popup.png');
+        await options.close();
+        final opened = chrome.browser.onTargetCreated
+            .where((target) => target.url.endsWith('/options.html'))
+            .first
+            .timeout(const Duration(seconds: 30));
+        await click(popup, 'header [data-action="open-options"]');
+        options = await (await opened).page;
+        await waitForText(options, '[data-test="signed-in-as"]', personName);
+
+        // Its "Sign out" ends the device session on the server.
+        const live = '"revokedAt" IS NULL';
+        final devices = await count('client', live);
+        await popup.bringToFront();
+        await click(popup, 'header [data-action="sign-out"]');
+        await waitForText(popup, '[data-test="account"]', 'Not signed in');
+        await popup.waitForSelector('[data-test="empty"]');
+        expect(await popup.$$('header [data-action="sign-out"]'), isEmpty);
+        await screenshot(popup, 'gh110-popup-signed-out.png');
+        await ExtensionHarness.eventually(
+          () async => await count('client', live) == devices - 1,
+          reason: 'The server kept the device session.',
+        );
+        await popup.close();
+        await options.reload();
+
         // The same account signs in with its passkey alone.
-        await signOut();
         final again = await startSignIn();
         await copyPasskeys(holder, again);
         await again.click('#passkey');

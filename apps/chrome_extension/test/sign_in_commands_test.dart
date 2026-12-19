@@ -273,7 +273,7 @@ void main() {
         'serverUrl': server,
         'token': 'a-token-that-has-thirty-two-char',
       });
-      expect(await commands.handle({'type': 'account'}), isEmpty);
+      expect(await commands.handle({'type': 'account'}), {'signedIn': true});
     });
   });
 }

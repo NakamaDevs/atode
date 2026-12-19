@@ -21,7 +21,7 @@ per Chrome profile ([#57](https://github.com/NakamaDevs/atode/issues/57)).
 Each installation is for one Atode account. The extension does not keep
 separate libraries for different accounts in the same profile.
 
-"Sign out" and "Turn off sync" clear the sync settings and sync state.
+"Sign out" clears the sync settings and sync state.
 The extension keeps your local links. You can save more links while
 signed out. When you reconnect, the extension queues all local links for
 upload (M5-AC4 and M5-AC5). If you reconnect with another account, the
@@ -85,9 +85,9 @@ Scenario: M5-AC2 Explain invalid input
   Then the page shows the reason
   And the worker stores nothing
 
-Scenario: M5-AC2 Turn off sync
+Scenario: M5-AC2 Sign out
   Given I have saved sync settings
-  When I click "Turn off sync"
+  When I click "Sign out"
   Then the worker removes the settings
   And the page shows "Sync is off."
 ```

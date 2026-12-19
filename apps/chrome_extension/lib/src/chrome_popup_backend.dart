@@ -56,6 +56,19 @@ final class ChromePopupBackend implements PopupBackend {
   }
 
   @override
+  Future<PopupAccount> account() async {
+    final reply = await send({'type': 'account'});
+    final name = reply['name'];
+    return (
+      signedIn: name is String || reply['signedIn'] == true,
+      name: name is String ? name : null,
+    );
+  }
+
+  @override
+  Future<void> openOptions() => _call('runtime', 'openOptionsPage');
+
+  @override
   Future<void> openTab(String url) async {
     await _call('tabs', 'create', dartToJs({'url': url}));
   }

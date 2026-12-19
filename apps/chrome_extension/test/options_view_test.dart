@@ -75,7 +75,7 @@ void main() {
       isNot(contains(' open')),
     );
     expect(html, contains('Use an API token instead'));
-    expect(html, isNot(contains('turn-off')));
+    expect(html, isNot(contains('sign-out')));
   });
 
   test('GH110-AC8: the page does not say that links stay in this '
@@ -83,19 +83,17 @@ void main() {
     expect(await render(_Backend()), isNot(contains('links stay')));
   });
 
-  test('GH110-AC8: a browser with a pasted token has "Turn off sync" '
+  test('GH110-AC8: a browser with a pasted token has "Sign out" '
       'outside the closed section', () async {
     final html = await render(_Backend(stored: stored));
-    final turnOff = html.indexOf('data-action="turn-off"');
-    expect(turnOff, isNonNegative);
-    expect(turnOff, lessThan(html.indexOf('<details')));
-    expect(html, isNot(contains('data-action="sign-out"')));
+    final signOut = html.indexOf('data-action="sign-out"');
+    expect(signOut, isNonNegative);
+    expect(signOut, lessThan(html.indexOf('<details')));
+    expect(html, isNot(contains('Turn off sync')));
   });
 
-  test('GH110-AC8: a signed-in browser has "Sign out" and no second '
-      'button that does the same', () async {
+  test('GH110-AC8: a signed-in browser has "Sign out" one time', () async {
     final html = await render(_Backend(stored: stored, name: 'Ada'));
-    expect(html, contains('data-action="sign-out"'));
-    expect(html, isNot(contains('turn-off')));
+    expect('data-action="sign-out"'.allMatches(html), hasLength(1));
   });
 }

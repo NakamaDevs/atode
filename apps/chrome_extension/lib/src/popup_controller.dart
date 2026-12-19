@@ -5,6 +5,10 @@ import 'link_service.dart';
 /// A tab the popup can save: the toolbar tab it was opened for.
 typedef ToolbarTab = ({int id, String url, String title});
 
+/// Who uses the extension. The [name] is null for a pasted token: the
+/// extension does not know the account then.
+typedef PopupAccount = ({bool signedIn, String? name});
+
 /// What the popup needs from Chrome. The extension implements it with
 /// `chrome.*`; tests use a fake.
 abstract interface class PopupBackend {
@@ -17,6 +21,12 @@ abstract interface class PopupBackend {
 
   /// The window of the popup.
   Future<int> windowId();
+
+  /// The sign-in that the extension holds. It asks no server.
+  Future<PopupAccount> account();
+
+  /// Opens the options page.
+  Future<void> openOptions();
 
   /// Opens [url] in a new tab.
   Future<void> openTab(String url);
@@ -88,6 +98,24 @@ final class PopupController {
   /// Called after every change of [state].
   void Function()? onChange;
 
+  /// Called after a sign-out, to remove the data of the account from the
+  /// other parts of the popup.
+  void Function()? onSignedOut;
+
+  /// The sign-in for the header, or null until the worker answers
+  /// (GH110-AC11).
+  PopupAccount? account;
+
+  /// True while a sign-out waits for the worker.
+  var signingOut = false;
+
+  /// The account line of the header, or null until the worker answers.
+  String? get accountText => switch (account) {
+    null => null,
+    (signedIn: false, name: _) => 'Not signed in',
+    (signedIn: true, :final name) => name ?? 'Signed in with an API token',
+  };
+
   String? _cursor;
 
   static const _notices = {
@@ -99,7 +127,9 @@ final class PopupController {
   };
 
   /// Saves the toolbar tab when there is one, then loads the list.
-  Future<void> start() async {
+  Future<void> start() => Future.wait([_readAccount(), _saveAndLoad()]);
+
+  Future<void> _saveAndLoad() async {
     String? notice;
     try {
       final tab = await backend.toolbarTab();
@@ -135,6 +165,39 @@ final class PopupController {
     final cursor = _cursor;
     if (cursor == null) return;
     await _load(state.notice, query: state.query, cursor: cursor);
+  }
+
+  Future<void> options() => backend.openOptions();
+
+  /// Signs this browser out (GH110-AC11). The worker removes the sign-in,
+  /// and then ends the device session on the server.
+  Future<void> signOut() async {
+    if (signingOut) return;
+    signingOut = true;
+    onChange?.call();
+    String? notice;
+    try {
+      final reply = await backend.send({'type': 'clearSettings'});
+      if (reply['ok'] == true) {
+        onSignedOut?.call();
+      } else {
+        notice = _errorText(reply);
+      }
+    } on Object {
+      notice = _noAnswer;
+    }
+    signingOut = false;
+    await _readAccount();
+    await _load(notice);
+  }
+
+  Future<void> _readAccount() async {
+    try {
+      account = await backend.account();
+    } on Object {
+      // The header stays as it is. The list shows the error.
+    }
+    onChange?.call();
   }
 
   Future<void> open(LinkRow row) => backend.openTab(row.url);

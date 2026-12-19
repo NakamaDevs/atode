@@ -231,8 +231,8 @@ void main() {
   test('M5-AC2: turning sync off removes the settings', () async {
     final options = await chrome.browser.newPage();
     await options.goto(chrome.extensionUrl('options.html'));
-    await options.waitForSelector('[data-action="turn-off"]');
-    await options.click('[data-action="turn-off"]');
+    await options.waitForSelector('[data-action="sign-out"]');
+    await options.click('[data-action="sign-out"]');
     await waitForText(options, '[data-test="notice"]', 'Sync is off.');
     // Never print the stored value: against a deployed server it holds the
     // real token (M7-AC10).

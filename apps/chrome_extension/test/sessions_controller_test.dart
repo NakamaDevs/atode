@@ -2,6 +2,12 @@ import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:test/test.dart';
 
 final class FakeBackend implements PopupBackend {
+  @override
+  Future<PopupAccount> account() async => (signedIn: true, name: 'Ada');
+
+  @override
+  Future<void> openOptions() async {}
+
   final sent = <Map<String, Object?>>[];
   Map<String, Object?> reply = {};
   Object? error;
@@ -134,6 +140,26 @@ void main() {
     expect(controller.state.sessions!.single.name, 'A');
     expect(controller.state.sessions!.single.count, 2);
     expect(controller.state.notice, contains('Older sessions'));
+  });
+
+  test('GH110-AC11: a sign-out removes the sessions, also when their list '
+      'arrives later', () async {
+    backend.reply = {
+      'sessions': [
+        {'tag': 'session:A', 'count': 2},
+      ],
+      'complete': true,
+      'error': null,
+    };
+    await controller.load();
+    controller.clear();
+    expect(controller.state.sessions, isNull);
+
+    final late = controller.load();
+    controller.clear();
+    await late;
+    expect(controller.state.sessions, isNull);
+    expect(controller.state.busy, isFalse);
   });
 
   test('GH109-AC10: opens a session, and shows an error', () async {

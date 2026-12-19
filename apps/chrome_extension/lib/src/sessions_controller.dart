@@ -34,13 +34,24 @@ final class SessionsController {
   /// Called after every change of [state].
   void Function()? onChange;
 
-  SessionsState state = (
+  SessionsState state = _empty;
+
+  static const SessionsState _empty = (
     busy: false,
     name: '',
     notice: null,
     sessions: null,
     savedTag: null,
   );
+
+  /// Counts the calls of [clear], so an older answer is dropped.
+  var _cleared = 0;
+
+  /// Removes the data of the account after a sign-out (GH110-AC11).
+  void clear() {
+    _cleared++;
+    _set(_empty);
+  }
 
   static const _noAnswer = 'The extension did not answer.';
 
@@ -141,13 +152,14 @@ final class SessionsController {
       sessions: state.sessions,
       savedTag: state.savedTag,
     ));
+    final cleared = _cleared;
     SessionsState next;
     try {
       next = await step();
     } on Object {
       next = _failed(const {}, name);
     }
-    _set(next);
+    if (cleared == _cleared) _set(next);
   }
 
   void _set(SessionsState next) {

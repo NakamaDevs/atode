@@ -143,11 +143,13 @@ final class SignInCommands {
   }
 
   /// Replies `{name, label}` of the sign-in that the stored settings
-  /// belong to, or an empty map: for no sign-in, and for a pasted token.
+  /// belong to, `{signedIn: true}` for a pasted token, and an empty map
+  /// for no sign-in.
   Future<Map<String, Object?>> account() async {
     final stored = await local.get(accountKey);
     final current = await settings.read();
-    if (stored is! Map || current == null) return const {};
+    if (current == null) return const {};
+    if (stored is! Map) return const {'signedIn': true};
     final session = DeviceCredential(token: current.token).sessionId;
     final name = stored['name'];
     final label = stored['label'];
@@ -155,7 +157,7 @@ final class SignInCommands {
         stored['session'] != session ||
         name is! String ||
         label is! String) {
-      return const {};
+      return const {'signedIn': true};
     }
     return {'name': name, 'label': label};
   }

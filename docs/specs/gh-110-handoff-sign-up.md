@@ -190,6 +190,53 @@ Scenario: GH110-AC10 A link of another server stays in the page
 
 Proof: E2E.
 
+```gherkin
+Scenario: GH110-AC11 The popup shows the account
+  Given a browser that is signed in as "Ada"
+  When the popup opens
+  Then its first line has "Ada", "Options", and "Sign out"
+  And "Options" opens the options page
+
+Scenario: GH110-AC11 Sign out in the popup
+  Given the popup of a signed-in browser
+  When I select "Sign out"
+  Then the popup says "Not signed in", and the list is empty
+  And the settings are gone, and the server ended the device session
+
+Scenario: GH110-AC11 The popup with a pasted token
+  Given a browser that uses a pasted token
+  When the popup opens
+  Then its first line has "Signed in with an API token" and "Sign out"
+```
+
+Proof: controller and component tests, and E2E.
+
+```gherkin
+Scenario: GH110-AC12 Each client has "Sign out"
+  Given a signed-in client: the extension, the desktop app, the web app, a phone, or the CLI
+  When I sign out
+  Then the server ends the session, and the client keeps no token
+  And the token goes also when the server does not answer
+
+Scenario: GH110-AC12 A pasted token
+  Given a client that holds a pasted API token as the person pasted it
+  When I sign out
+  Then the client deletes the token and does not send it to the server
+```
+
+Before #110, the desktop app only deleted its token, so its device session
+stayed in the device list. The phone apps said "Disconnect", and the
+extension said "Turn off sync" for a pasted token. Each client now says
+"Sign out". The web app has a web session, and `/auth/sign-out` ends it.
+
+| Client | Proof |
+|---|---|
+| Extension | `apps/chrome_extension/test/sign_in_commands_test.dart` |
+| Desktop | `apps/desktop/test/sign_out_test.dart` |
+| Web | `packages/atode_server/test/integration/account_endpoint_test.dart` |
+| Mobile | `apps/mobile/test/passkey_sign_in_test.dart`, `github_sign_in_test.dart` |
+| CLI | `packages/atode_cli/test/cli/commands_test.dart` |
+
 ## Not in scope
 
 - An invite together with GitHub. The web app does not have it. It changes

@@ -81,20 +81,13 @@ class _OptionsViewState extends State<OptionsView> {
             ),
           ],
         ),
-        if (state.signedInText != null)
+        // Also for a pasted token, which has no account name.
+        if (state.signedIn)
           button(
             attributes: {'data-action': 'sign-out'},
             disabled: state.busy,
             onClick: controller.turnOff,
             [Component.text('Sign out')],
-          )
-        else if (state.signedIn)
-          // Signed in with a pasted token: there is no account name.
-          button(
-            attributes: {'data-action': 'turn-off'},
-            disabled: state.busy,
-            onClick: controller.turnOff,
-            [Component.text('Turn off sync')],
           ),
       ]),
       p(classes: 'hint', [

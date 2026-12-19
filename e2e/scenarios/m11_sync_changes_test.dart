@@ -99,8 +99,8 @@ Future<void> connect() async {
 Future<void> turnOff() async {
   final options = await chrome.browser.newPage();
   await options.goto(chrome.extensionUrl('options.html'));
-  await options.waitForSelector('[data-action="turn-off"]');
-  await options.click('[data-action="turn-off"]');
+  await options.waitForSelector('[data-action="sign-out"]');
+  await options.click('[data-action="sign-out"]');
   await waitForText(options, '[data-test="notice"]', 'Sync is off.');
   await options.close();
 }

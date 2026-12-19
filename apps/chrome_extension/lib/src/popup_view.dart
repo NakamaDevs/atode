@@ -2,6 +2,7 @@ import 'package:jaspr/jaspr.dart';
 import 'package:jaspr/dom.dart';
 
 import 'popup_controller.dart';
+import 'popup_header.dart';
 import 'sessions_controller.dart';
 import 'sessions_view.dart';
 
@@ -25,7 +26,9 @@ class _PopupViewState extends State<PopupView> {
   @override
   void initState() {
     super.initState();
-    component.controller.onChange = () => setState(() {});
+    component.controller
+      ..onChange = (() => setState(() {}))
+      ..onSignedOut = _sessions.clear;
     component.controller.start();
   }
 
@@ -33,6 +36,7 @@ class _PopupViewState extends State<PopupView> {
   Component build(BuildContext context) {
     final state = component.controller.state;
     return div(classes: 'popup', [
+      PopupHeader(component.controller),
       h1([Component.text('Atode')]),
       if (state.notice != null)
         p(
