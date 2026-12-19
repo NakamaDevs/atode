@@ -18,7 +18,8 @@ fields:
   userHandle: String?
   ### The display name of a new account.
   displayName: String?
-  ### The pending hand-off that this sign-in allows.
+  ### The pending hand-off that this sign-in allows, or that this
+  ### registration is part of (GH-110).
   requestId: UuidValue?
   ### The app client that this sign-in is for, for example `atode-ios`
   ### (GH-22). Null for the web app and the hand-off.

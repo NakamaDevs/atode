@@ -1023,6 +1023,237 @@ void main() {
     });
   });
 
+  group('GH-110 sign-up in the hand-off', () {
+    /// Gets the registration options of [grant] and makes the answer of
+    /// the browser, and does not send it.
+    Future<Map<String, Object?>> made(
+      SoftAuthenticator key,
+      Map<String, Object?> grant, {
+      List<Cookie> cookies = const [],
+    }) async {
+      final options = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'register', ...grant},
+        cookies: cookies,
+      );
+      expect(options.status, HttpStatus.ok, reason: options.body);
+      final json = jsonOf(options);
+      final user = json['user']! as Map<String, Object?>;
+      final answer = key.create(
+        json['challenge']! as String,
+        userHandle: base64UrlBytes(user['id']! as String)!,
+      );
+      return {
+        'clientDataJSON': base64UrlNoPad(answer.clientDataJson),
+        'attestationObject': base64UrlNoPad(answer.attestationObject),
+      };
+    }
+
+    Future<Reply> finish(
+      Map<String, Object?> answer, {
+      List<Cookie> cookies = const [],
+      bool handoff = true,
+    }) => send(
+      'POST',
+      '/auth/passkey/register',
+      json: {...answer, if (handoff) 'handoff': true},
+      cookies: cookies,
+    );
+
+    Future<Reply> signUp(
+      SoftAuthenticator key,
+      Cookie flow,
+      String code,
+    ) async => finish(
+      await made(
+        key,
+        {'invite': code, 'displayName': 'Ada', 'handoff': true},
+        cookies: [flow],
+      ),
+      cookies: [flow],
+    );
+
+    Future<void> expectNothingStored() => withSession((s) async {
+      expect(await AccountRow.db.count(s), 0);
+      expect(await PasskeyRow.db.count(s), 0);
+      expect(await WebSessionRow.db.count(s), 0);
+      expect(
+        (await InviteRow.db.find(s)).every((i) => i.usedAt == null),
+        isTrue,
+      );
+    });
+
+    test('GH110-AC2 an invite makes the account, and gives no session and '
+        'no code', () async {
+      final flow = cookie(await authorize(), handoffCookie)!;
+      final reply = await signUp(device(), flow, await invite());
+      expect(reply.status, HttpStatus.ok, reason: reply.body);
+      final json = jsonOf(reply);
+      expect(json['recoveryCode'], matches(r'^([A-Z2-9]{5}-){3}[A-Z2-9]{5}$'));
+      expect(json['next'], '/oauth/consent');
+      expect(json.containsKey('redirect'), isFalse);
+      expect(cookie(reply, sessionCookie), isNull);
+      await withSession((s) async {
+        expect((await AccountRow.db.find(s)).single.displayName, 'Ada');
+        expect(await PasskeyRow.db.count(s), 1);
+        expect(await WebSessionRow.db.count(s), 0);
+        expect((await InviteRow.db.find(s)).single.usedAt, isNotNull);
+        final row = (await AuthorizationRequestRow.db.find(s)).single;
+        expect(row.codeHash, isNull);
+      });
+    });
+
+    test('GH110-AC3 Allow gives the client a device session of the new '
+        'account, and the passkey then signs in', () async {
+      final key = device();
+      final flow = cookie(await authorize(), handoffCookie)!;
+      await signUp(key, flow, await invite());
+      final page = await send('GET', '/oauth/consent', cookies: [flow]);
+      expect(page.status, HttpStatus.ok, reason: page.body);
+      expect(page.body, contains('id="account">Ada<'));
+      expect(page.body, contains('id="client">Chrome extension<'));
+      expect(page.body, isNot(contains('signed in with GitHub')));
+      final form = RegExp('data-consent="([^"]+)"').firstMatch(page.body)![1]!;
+      final allow = await send(
+        'POST',
+        '/oauth/consent',
+        json: {'allow': true, 'consent': form},
+        cookies: [flow],
+      );
+      expect(allow.status, HttpStatus.ok, reason: allow.body);
+      final redirect = Uri.parse(jsonOf(allow)['redirect']! as String);
+      expect(redirect.host, '$extensionId.chromiumapp.org');
+      expect(redirect.queryParameters['state'], 'state-1');
+      expect(redirect.queryParameters['iss'], origin());
+      final reply = await token(redirect.queryParameters['code']!);
+      expect(reply.status, HttpStatus.ok, reason: reply.body);
+      expect(jsonOf(reply)['account_name'], 'Ada');
+      await withSession((s) async {
+        expect((await ClientRow.db.find(s)).single.method, 'passkey');
+      });
+
+      final again = await handoffRedirect(key);
+      expect(again.queryParameters['code'], isNotEmpty);
+      expect(await withSession(AccountRow.db.count), 1);
+    });
+
+    test('GH110-AC3 Deny gives access_denied and no device', () async {
+      final flow = cookie(await authorize(), handoffCookie)!;
+      await signUp(device(), flow, await invite());
+      final deny = await send(
+        'POST',
+        '/oauth/consent',
+        json: {'allow': false},
+        cookies: [flow],
+      );
+      final redirect = Uri.parse(jsonOf(deny)['redirect']! as String);
+      expect(redirect.queryParameters['error'], 'access_denied');
+      expect(redirect.queryParameters.containsKey('code'), isFalse);
+      expect(await withSession(ClientRow.db.count), 0);
+      expect(await withSession(AccountRow.db.count), 1);
+    });
+
+    test('GH110-AC4 an unknown, used, canceled, or ended invite makes no '
+        'account', () async {
+      final used = await invite();
+      await register(device(seed: 9), {'invite': used, 'displayName': 'Bob'});
+      final canceled = await withSession((s) async {
+        final made = await Passkeys(s).createInvite(note: 'test');
+        await Passkeys(s).cancelInvite(made.invite.id!);
+        return made.code;
+      });
+      final flow = cookie(await authorize(), handoffCookie)!;
+      for (final code in [
+        'A' * 43,
+        used,
+        canceled,
+        await invite(lifetime: Duration.zero),
+      ]) {
+        final reply = await send(
+          'POST',
+          '/auth/passkey/options',
+          json: {
+            'purpose': 'register',
+            'invite': code,
+            'displayName': 'Eve',
+            'handoff': true,
+          },
+          cookies: [flow],
+        );
+        expect(reply.status, HttpStatus.forbidden);
+        expect(jsonOf(reply)['error'], 'invite_invalid');
+      }
+      // Bob only.
+      expect(await withSession(AccountRow.db.count), 1);
+    });
+
+    test('GH110-AC5 the options need a pending request', () async {
+      final reply = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {
+          'purpose': 'register',
+          'invite': await invite(),
+          'displayName': 'Ada',
+          'handoff': true,
+        },
+      );
+      expect(reply.status, HttpStatus.badRequest);
+      expect(jsonOf(reply)['error'], 'no_request');
+    });
+
+    for (final wrong in ['no cookie', 'another request', 'no mark', 'ended']) {
+      test('GH110-AC5 a hand-off challenge with $wrong is refused, and the '
+          'invite still works', () async {
+        final code = await invite();
+        final flow = cookie(await authorize(), handoffCookie)!;
+        final answer = await made(
+          device(),
+          {'invite': code, 'displayName': 'Ada', 'handoff': true},
+          cookies: [flow],
+        );
+        final Reply reply;
+        switch (wrong) {
+          case 'no cookie':
+            reply = await finish(answer);
+          case 'another request':
+            final other = cookie(await authorize(), handoffCookie)!;
+            reply = await finish(answer, cookies: [other]);
+          case 'no mark':
+            reply = await finish(answer, cookies: [flow], handoff: false);
+          default:
+            await send(
+              'POST',
+              '/oauth/consent',
+              json: {'allow': false},
+              cookies: [flow],
+            );
+            reply = await finish(answer, cookies: [flow]);
+        }
+        expect(reply.status, isNot(HttpStatus.ok));
+        expect(cookie(reply, sessionCookie), isNull);
+        await expectNothingStored();
+        final good = await register(device(seed: 2), {
+          'invite': code,
+          'displayName': 'Ada',
+        });
+        expect(good.status, HttpStatus.ok, reason: good.body);
+      });
+    }
+
+    test('GH110-AC5 a web app challenge does not work in a hand-off', () async {
+      final answer = await made(device(), {
+        'invite': await invite(),
+        'displayName': 'Ada',
+      });
+      final flow = cookie(await authorize(), handoffCookie)!;
+      final reply = await finish(answer, cookies: [flow]);
+      expect(reply.status, HttpStatus.forbidden);
+      await expectNothingStored();
+    });
+  });
+
   group('GH-22 app sign-in', () {
     test('GH22-AC3 an app client binds the challenge, and an unknown '
         'client gets no challenge', () async {

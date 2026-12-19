@@ -862,6 +862,55 @@ void main() {
       expect(redirect.queryParameters['code'], isNotEmpty);
     });
 
+    test('GH110-AC7 an invite in the window leads to the consent page of '
+        'the MCP client', () async {
+      final code = await withSession(
+        (s) async => (await Passkeys(s).createInvite(note: 'test')).code,
+      );
+      final flow = cookie(await authorize(), handoffCookie)!;
+      final options = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {
+          'purpose': 'register',
+          'invite': code,
+          'displayName': 'Grace',
+          'handoff': true,
+        },
+        cookies: [flow],
+      );
+      expect(options.status, HttpStatus.ok, reason: options.body);
+      final user = jsonOf(options)['user']! as Map<String, Object?>;
+      final made =
+          SoftAuthenticator(
+            rpId: 'localhost',
+            origin: origin(),
+            seed: 7,
+          ).create(
+            jsonOf(options)['challenge']! as String,
+            userHandle: base64UrlBytes(user['id']! as String)!,
+          );
+      final reply = await send(
+        'POST',
+        '/auth/passkey/register',
+        json: {
+          'clientDataJSON': base64UrlNoPad(made.clientDataJson),
+          'attestationObject': base64UrlNoPad(made.attestationObject),
+          'handoff': true,
+        },
+        cookies: [flow],
+      );
+      expect(reply.status, HttpStatus.ok, reason: reply.body);
+      expect(jsonOf(reply)['next'], '/oauth/consent');
+      final shown = await consent(flow);
+      expect(shown.page.body, contains('Atode did not check it'));
+      expect(shown.page.body, contains('id="account">Grace<'));
+      await withSession((s) async {
+        final row = (await AuthorizationRequestRow.db.find(s)).single;
+        expect(row.codeHash, isNull);
+      });
+    });
+
     test('GH51-AC12 Deny goes back with access_denied', () async {
       final made = await newAccount();
       final page = await authorize();

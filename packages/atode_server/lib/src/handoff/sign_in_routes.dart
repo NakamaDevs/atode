@@ -228,11 +228,23 @@ final class _Routes {
     final recovery = body['recoveryCode'];
     final name = body['displayName'];
     if (invite is String) {
+      // The sign-in window of a client binds the registration to its
+      // pending request (GH110-AC5).
+      UuidValue? requestId;
+      if (body['handoff'] == true) {
+        final pending = await _handoff(session)
+            .pending(readCookie(request, handoffCookie));
+        if (pending == null) {
+          return _refused('no_request', HttpStatus.badRequest);
+        }
+        requestId = pending.id;
+      }
       return _counted(
         () async => jsonAnswer(
           HttpStatus.ok,
           await passkeys.registrationOptions(
             InviteGrant(invite, displayName: name is String ? name : null),
+            requestId: requestId,
           ),
         ),
       );
@@ -266,6 +278,14 @@ final class _Routes {
     final attestation = _bytes(body?['attestationObject']);
     final label = body?['label'];
     if (clientData == null || attestation == null) return _badRequest();
+    // A hand-off that ended must not use up the invite (GH110-AC5).
+    UuidValue? requestId;
+    if (body?['handoff'] == true) {
+      final pending = await _handoff(session)
+          .pending(readCookie(request, handoffCookie));
+      if (pending == null) return _refused('no_request', HttpStatus.badRequest);
+      requestId = pending.id;
+    }
     // A challenge that a web session got needs that session now too.
     final sessionAccount = readCookie(request, sessionCookie) == null
         ? null
@@ -276,7 +296,21 @@ final class _Routes {
         attestationObject: attestation,
         label: label is String ? label : null,
         sessionAccountId: sessionAccount,
+        requestId: requestId,
       );
+      if (requestId != null) {
+        // No web session, and no code yet: the page shows the recovery
+        // code first, then the consent page (GH110-AC2). If the request
+        // ended just now, the account stays and `next` is not there.
+        final form = await _handoff(session)
+            .signedIn(requestId, result.accountId, method: 'passkey');
+        return jsonAnswer(HttpStatus.ok, {
+          'ok': true,
+          'newAccount': result.newAccount,
+          'recoveryCode': ?result.recoveryCode,
+          if (form != null) 'next': '/oauth/consent',
+        });
+      }
       final cookies = <String>[];
       if (result.signIn) {
         cookies.add(await _newSession(session, result.accountId));
@@ -588,7 +622,8 @@ final class _Routes {
     );
   }
 
-  /// After a GitHub sign-in: Allow or Deny (GH53-AC23).
+  /// After a GitHub sign-in, or a sign-up with an invite: Allow or Deny
+  /// (GH53-AC23, GH110-AC3).
   Future<Response> _consentPage(Session session, Request request) async {
     final handoff = _handoff(session);
     final pending = await handoff.pending(readCookie(request, handoffCookie));
@@ -596,11 +631,10 @@ final class _Routes {
     final mcpClient = pending != null && _isMcp(pending.clientKind)
         ? await _mcpClients(session).known(pending.clientKind)
         : null;
-    // A fixed client has this page only after GitHub. An MCP client has it
-    // after each sign-in (GH51-AC12).
-    if (pending == null ||
-        accountId == null ||
-        (mcpClient == null && pending.method != 'github')) {
+    // A fixed client has this page after GitHub and after a sign-up: a
+    // passkey sign-in gives the code at once, so its request does not wait
+    // here. An MCP client has it after each sign-in (GH51-AC12).
+    if (pending == null || accountId == null) {
       return _page(
         errorPage(
           'This sign-in has ended.',
@@ -650,6 +684,7 @@ final class _Routes {
         target: registry.describe(kind, pending.redirectUri),
         account: name,
         form: form,
+        gitHub: pending.method == 'github',
       ),
     );
   }

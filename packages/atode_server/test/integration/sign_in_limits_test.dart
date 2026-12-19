@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:atode_server/server.dart';
+import 'package:atode_server/src/handoff/sign_in_routes.dart';
 import 'package:serverpod/serverpod.dart' show Serverpod;
 import 'package:test/test.dart';
 
@@ -42,8 +43,10 @@ void main() {
     String path, {
     Object? json,
     Map<String, String>? form,
+    Cookie? cookie,
   }) async {
     final request = await http.postUrl(serverUri(pod, path));
+    if (cookie != null) request.cookies.add(cookie);
     if (json != null) {
       request.headers
         ..contentType = ContentType.json
@@ -78,6 +81,37 @@ void main() {
       () => post(
         '/auth/passkey/options',
         json: {'purpose': 'register', 'invite': 'A' * 43, 'displayName': 'Eve'},
+      ),
+      HttpStatus.forbidden,
+    );
+  });
+
+  test('GH110-AC4 wrong invite codes in a hand-off', () async {
+    final page = await http.getUrl(
+      serverUri(pod, '/oauth/authorize').replace(
+        queryParameters: {
+          'client_id': 'atode-cli',
+          'redirect_uri': 'http://127.0.0.1:49152/callback',
+          'state': 's',
+          'response_type': 'code',
+          'code_challenge': 'A' * 43,
+          'code_challenge_method': 'S256',
+        },
+      ),
+    );
+    final shown = await page.close();
+    await shown.drain<void>();
+    final flow = shown.cookies.singleWhere((c) => c.name == handoffCookie);
+    await expectLimit(
+      () => post(
+        '/auth/passkey/options',
+        json: {
+          'purpose': 'register',
+          'invite': 'A' * 43,
+          'displayName': 'Eve',
+          'handoff': true,
+        },
+        cookie: Cookie(flow.name, flow.value),
       ),
       HttpStatus.forbidden,
     );

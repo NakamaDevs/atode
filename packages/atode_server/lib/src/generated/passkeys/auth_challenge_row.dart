@@ -96,7 +96,8 @@ abstract class AuthChallengeRow
   /// The display name of a new account.
   String? displayName;
 
-  /// The pending hand-off that this sign-in allows.
+  /// The pending hand-off that this sign-in allows, or that this
+  /// registration is part of (GH-110).
   _is.UuidValue? requestId;
 
   /// The app client that this sign-in is for, for example `atode-ios`
@@ -317,7 +318,8 @@ class AuthChallengeRowTable extends _is.Table<int?> {
   /// The display name of a new account.
   late final _is.ColumnString displayName;
 
-  /// The pending hand-off that this sign-in allows.
+  /// The pending hand-off that this sign-in allows, or that this
+  /// registration is part of (GH-110).
   late final _is.ColumnUuid requestId;
 
   /// The app client that this sign-in is for, for example `atode-ios`

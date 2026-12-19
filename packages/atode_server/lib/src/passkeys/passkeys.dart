@@ -135,10 +135,13 @@ class Passkeys {
   /// Makes the options of `navigator.credentials.create()` for [grant]
   /// (GH53-AC5), and stores the challenge.
   ///
+  /// [requestId] binds the registration to a pending hand-off (GH110-AC5).
+  ///
   /// Throws [PasskeyRefused] when the grant is not valid. Then nothing is
   /// stored.
   Future<Map<String, Object?>> registrationOptions(
     RegistrationGrant grant, {
+    UuidValue? requestId,
     DateTime? now,
   }) async {
     final time = now ?? DateTime.now().toUtc();
@@ -206,6 +209,7 @@ class Passkeys {
         accountId: accountId,
         userHandle: userHandle,
         displayName: displayName,
+        requestId: requestId,
         createdAt: time,
       ),
     );
@@ -242,11 +246,16 @@ class Passkeys {
   /// [sessionAccountId] is the account of the web session of the request.
   /// A challenge that a session got works only for that account, while
   /// the session lives.
+  ///
+  /// [requestId] is the pending hand-off of the request. It must be the
+  /// one of the challenge, and null for a challenge with none
+  /// (GH110-AC5).
   Future<Registered> register({
     required List<int> clientDataJson,
     required List<int> attestationObject,
     String? label,
     UuidValue? sessionAccountId,
+    UuidValue? requestId,
     DateTime? now,
   }) async {
     final time = now ?? DateTime.now().toUtc();
@@ -265,6 +274,9 @@ class Passkeys {
       if (found.grant == 'session' && found.accountId != sessionAccountId) {
         // The end of a session ends what the session started.
         throw const WebAuthnRefused('the web session ended');
+      }
+      if (found.requestId != requestId) {
+        throw const WebAuthnRefused('the challenge is of another hand-off');
       }
       challenge = found;
       credential = verifyRegistration(

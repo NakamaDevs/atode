@@ -250,7 +250,7 @@ class Handoff {
       row.codeHash == null &&
       time.difference(row.createdAt) < requestLifetime;
 
-  /// Notes that [accountId] signed in with GitHub for the request
+  /// Notes that [accountId] signed in with [method] for the request
   /// [requestId], and returns the value for the consent form (GH53-AC23).
   /// Only its hash is stored. Returns null when the request no longer
   /// waits.

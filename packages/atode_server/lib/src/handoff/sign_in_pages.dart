@@ -31,8 +31,34 @@ String _who(String client, String label, String target) =>
     '<p class="note">Only continue if you started this sign-in on your own '
     'computer.</p>';
 
+/// The way in for a person with no account (GH110-AC1): a closed section
+/// with the invite and the name. After it, the script shows the recovery
+/// code in `#sign-up-done`.
+const _signUp =
+    '<details id="sign-up"><summary>Have an invite? Make an account</summary>'
+    '<form id="sign-up-form">'
+    '<p class="note">Atode has no password. You make a passkey, which signs '
+    'you in with your fingerprint, your face, or the password of this '
+    'device.</p>'
+    '<label for="invite">Invite link or code</label>'
+    '<input id="invite" type="text" autocomplete="off" autocapitalize="none" '
+    'spellcheck="false">'
+    '<label for="name">Your name</label>'
+    '<input id="name" type="text" maxlength="64" autocomplete="name">'
+    '<p><button id="make-passkey" class="primary" type="submit">'
+    'Make a passkey</button></p>'
+    '</form></details>'
+    '<section id="sign-up-done" hidden>'
+    '<h2>Save your recovery code</h2>'
+    '<p>Your account is ready. This code lets you in when you lose your '
+    'passkey. Atode shows it one time. Keep it in a safe place.</p>'
+    '<p><code id="recovery-code"></code></p>'
+    '<p><a id="continue" class="button primary" href="/oauth/consent">'
+    'I saved the code. Continue</a></p>'
+    '</section>';
+
 /// The page of `GET /oauth/authorize` (GH53-AC21): who asks, a passkey
-/// first, GitHub second, and Deny.
+/// first, GitHub second, an invite third, and Deny.
 String signInPage({
   required String client,
   required String label,
@@ -46,22 +72,25 @@ String signInPage({
       'Allow with a passkey</button></p>'
       '<p><a id="github" class="button" href="/auth/github/start?for=handoff">'
       'Sign in with GitHub</a></p>'
+      '$_signUp'
       '<p><button id="deny" type="button">Deny</button></p>'
       '<p id="status" role="status"></p>',
 );
 
-/// The page after a GitHub sign-in (GH53-AC23): Allow or Deny. [form] is
-/// the one-time value that Allow sends back.
+/// The page after a GitHub sign-in (GH53-AC23) or a sign-up with an invite
+/// (GH110-AC3): Allow or Deny. [form] is the one-time value that Allow
+/// sends back. [gitHub] tells which of the two it was.
 String consentPage({
   required String client,
   required String label,
   required String target,
   required String account,
   required String form,
+  bool gitHub = true,
 }) => _shell(
   'Allow this client?',
   '<h1>Allow this client?</h1>'
-      '<p>You are signed in with GitHub as '
+      '<p>You are signed in ${gitHub ? 'with GitHub ' : ''}as '
       '<strong id="account">${_escape.convert(account)}</strong>. This '
       'client asks to use your Atode account:</p>'
       '${_who(client, label, target)}'
@@ -110,6 +139,7 @@ String mcpSignInPage({
       'Sign in with a passkey</button></p>'
       '<p><a id="github" class="button" href="/auth/github/start?for=handoff">'
       'Sign in with GitHub</a></p>'
+      '$_signUp'
       '<p><button id="deny" type="button">Deny</button></p>'
       '<p id="status" role="status"></p>',
 );
@@ -168,11 +198,17 @@ button, .button {
   border-radius: var(--radius-4xl, 0.5rem); color: inherit;
   font: inherit; text-decoration: none; cursor: pointer;
 }
-button.primary {
+button.primary, .button.primary {
   border-color: transparent;
   background: var(--primary, CanvasText); color: var(--primary-foreground, Canvas);
 }
 button:disabled { opacity: 0.5; cursor: default; }
+details { margin: 0.5rem 0; }
+summary { cursor: pointer; padding: 0.5rem 0; }
+label { display: block; margin: 0.75rem 0 0.25rem; }
+input { box-sizing: border-box; width: 100%; }
+#recovery-code { font-size: 1.125rem; user-select: all; }
+[hidden] { display: none; }
 #status { min-height: 1.5rem; }
 ''';
 
@@ -250,6 +286,93 @@ const signInScript = r'''
         if (!status.textContent) say('This passkey did not work.');
       } catch (_) {
         say('The sign-in did not finish. Try again.');
+      }
+      busy(false);
+    });
+  }
+
+  // The sign-up with an invite (GH-110). The page stays open after it: the
+  // recovery code shows one time.
+  const signUp = byId('sign-up-form');
+  if (signUp) {
+    if (!window.PublicKeyCredential) byId('make-passkey').disabled = true;
+    // The code of an invite link is in its fragment. Null is for a link of
+    // another server: its code must not go to this one.
+    const codeOf = (text) => {
+      if (!/^https?:/i.test(text)) return text;
+      try {
+        const link = new URL(text);
+        return link.origin === location.origin ? link.hash.slice(1) : null;
+      } catch (_) {
+        return '';
+      }
+    };
+    const problem = (answer) => {
+      if (leave(answer) || status.textContent) return;
+      say({
+        invite_invalid: 'This invite does not work.',
+        bad_name: 'Enter a name of 1 to 64 characters.',
+        too_many_passkeys: 'This account has the most passkeys it can have.',
+      }[answer.body.error] || 'The passkey was not saved. Try again.');
+    };
+    signUp.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      say('');
+      const invite = codeOf(byId('invite').value.trim());
+      const name = byId('name').value.trim();
+      if (invite === null) {
+        say('This invite is for another server.');
+        return;
+      }
+      if (!invite) { say('Enter your invite link or code.'); return; }
+      if (!name) { say('Enter your name. It shows in the app.'); return; }
+      busy(true);
+      try {
+        const options = await post('/auth/passkey/options',
+          {purpose: 'register', invite, displayName: name, handoff: true});
+        if (options.status !== 200) {
+          problem(options);
+          busy(false);
+          return;
+        }
+        const asked = options.body;
+        const credential = await navigator.credentials.create({publicKey: {
+          ...asked,
+          challenge: raw(asked.challenge),
+          user: {...asked.user, id: raw(asked.user.id)},
+          excludeCredentials: asked.excludeCredentials.map(
+            (c) => ({...c, id: raw(c.id)})),
+        }});
+        const answer = await post('/auth/passkey/register', {
+          clientDataJSON: b64(credential.response.clientDataJSON),
+          attestationObject: b64(credential.response.attestationObject),
+          handoff: true,
+        });
+        if (answer.status !== 200) {
+          problem(answer);
+          busy(false);
+          return;
+        }
+        const next = answer.body.next;
+        // A recovery invite of an account gives no new code.
+        if (next && !answer.body.recoveryCode) {
+          location.assign(next);
+          return;
+        }
+        // Only the code and "Continue" stay on the page.
+        for (const part of document.querySelectorAll('main > :not(section)')) {
+          if (part !== status) part.hidden = true;
+        }
+        byId('recovery-code').textContent = answer.body.recoveryCode || '';
+        byId('continue').hidden = !next;
+        byId('sign-up-done').hidden = false;
+        if (!next) {
+          say('The account is ready, but this sign-in has ended. Save the '
+            + 'code, then start the sign-in again from the client.');
+        }
+        return;
+      } catch (_) {
+        say('The passkey was not made. Try again.');
       }
       busy(false);
     });

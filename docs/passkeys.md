@@ -27,6 +27,23 @@ each device that has that password manager.
 You are signed in. Open the same server later and select "Sign in with a
 passkey".
 
+You can also use the invite in the sign-in window of a client, for example
+the Chrome extension:
+
+1. Select "Sign in" in the client. The sign-in window opens.
+2. Open "Have an invite? Make an account". Paste the invite link or its
+   code, enter your name, and select "Make a passkey".
+3. Save the recovery code. Then select "I saved the code. Continue".
+4. Select "Allow". The client is signed in.
+
+Finish in 5 minutes: some clients, such as the command line, stop waiting
+then. If that happens after step 2, or if you close the window, your account
+and your passkey are there. Start again in the client and select "Allow with
+a passkey".
+
+"Sign in with GitHub" makes an account only for a person that the owner of
+the server put on the list of the server.
+
 ## Add a second passkey
 
 A second passkey is the best protection against a lost device.

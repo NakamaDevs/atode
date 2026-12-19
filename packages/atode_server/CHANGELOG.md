@@ -12,6 +12,15 @@ under the new version. See `docs/releasing.md`.
 
 ### Added
 
+- The sign-in window of the clients takes an invite (#110). A person with no
+  account opens "Have an invite? Make an account", pastes the invite link or
+  its code, makes a passkey, saves the recovery code, and selects Allow. The
+  client then gets its one-time code as after any sign-in. The invite rules
+  and the failure limit are those of the web app. The registration belongs
+  to the pending request of that browser, makes no web session, and does not
+  use up the invite when the request ended. GitHub still makes an account
+  only for an ID in `ATODE_ALLOWED_GITHUB_IDS`.
+
 - `account.findLinks` gives the web app the search and the filters of
   `link.find`, through the session cookie (#99). It runs the same checks
   and the same query, so the pages, the cursors, and the refusals are the

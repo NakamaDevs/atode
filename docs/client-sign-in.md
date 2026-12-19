@@ -99,6 +99,13 @@ The page shows the client name, the label, and where the code goes. The
 person selects "Allow with a passkey", or "Sign in with GitHub" and then
 "Allow" on a consent page. "Deny" ends the request.
 
+A person with no account can use an invite on the same page
+([#110](specs/gh-110-handoff-sign-up.md)). They make a passkey, save the
+recovery code, and select "Allow" on the consent page. A client does nothing
+for this: the redirect and the code are the same. If the client stops
+waiting first, the account stays, and the person signs in with the new
+passkey.
+
 ### 3. Read the redirect
 
 ```text
@@ -229,8 +236,8 @@ client yet: #22 builds it, with the two phone steps of the spike.
 | Route | Body | Answer |
 |---|---|---|
 | `POST /auth/passkey/options` | `{"purpose":"sign-in"}`, with `"handoff":true` on the sign-in page of a hand-off | `challenge`, `rpId`, `timeout`, `userVerification` |
-| `POST /auth/passkey/options` | `{"purpose":"register"}` with `invite` and `displayName`, or `recoveryCode`, or a web session | the creation options |
-| `POST /auth/passkey/register` | `clientDataJSON`, `attestationObject`, `label` | `ok`, `newAccount`, and a `recoveryCode` one time |
+| `POST /auth/passkey/options` | `{"purpose":"register"}` with `invite` and `displayName` (and `"handoff":true` on the sign-in page of a hand-off), or `recoveryCode`, or a web session | the creation options |
+| `POST /auth/passkey/register` | `clientDataJSON`, `attestationObject`, `label`, and `"handoff":true` in a hand-off | `ok`, `newAccount`, and a `recoveryCode` one time. In a hand-off, also `next`, the path of the consent page, and no cookie |
 | `POST /auth/passkey/sign-in` | `id`, `clientDataJSON`, `authenticatorData`, `signature`, `userHandle` | `ok`, and the web session cookie or a hand-off `redirect` |
 
 All binary fields are base64url with no padding. A challenge works one
