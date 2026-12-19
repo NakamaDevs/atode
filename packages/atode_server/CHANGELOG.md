@@ -12,6 +12,17 @@ under the new version. See `docs/releasing.md`.
 
 ### Added
 
+- `account.deleteAccount` deletes the account of the web session and all
+  its data in one transaction (#105). It needs a session that began at most
+  10 minutes ago and the typed account name. A device token cannot delete,
+  and the account of the server token is refused. A write that waits during
+  the deletion gets 401 and stores nothing.
+- `account.startExport`, `account.exportStatus`, and `POST /account/export`
+  give a signed-in person one zip with all their data (#106). `atode
+  restore` reads the unpacked folder. The server keeps the file for 24
+  hours, and deletes it with the account or at a new start.
+- `/auth/github/start?return=/delete-account` goes back to that page after
+  the sign-in (#105). Any other `return` value goes to `/`.
 - `account.listSessions`, `account.renameSession`, and
   `account.removeSession` give the web app its Sessions page (#109). A
   session is the links with one tag `session:<name>`. A rename and a

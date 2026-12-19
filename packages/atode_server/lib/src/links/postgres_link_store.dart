@@ -52,12 +52,73 @@ class PostgresLinkStore implements LinkStore {
   static const _writeLock = 0x41746f64;
 
   Future<T> _write<T>(Future<T> Function(Transaction transaction) body) =>
-      _writeIn(_session, body);
+      writeLockedFor(_session, accountId, body);
+
+  /// Runs [body] as [writeLocked] does, for a write of [accountId].
+  ///
+  /// Throws [NotAuthorizedException], and runs nothing, when the account
+  /// was deleted while this write waited for the lock (GH105-AC11).
+  static Future<T> writeLockedFor<T>(
+    Session session,
+    UuidValue accountId,
+    Future<T> Function(Transaction transaction) body,
+  ) => _writeIn(session, (transaction) async {
+    final account = await session.db.unsafeQuery(
+      'SELECT 1 FROM account WHERE id = @account::uuid',
+      parameters: QueryParameters.named({'account': accountId.uuid}),
+      transaction: transaction,
+    );
+    if (account.isEmpty) {
+      throw NotAuthorizedException(
+        reason: AuthenticationFailureReason.unauthenticated,
+      );
+    }
+    return body(transaction);
+  });
+
+  /// At most [limit] links of [accountId] with a key after [after], in the
+  /// order of the key, as [transaction] sees them (GH106-AC4). [deleted]
+  /// gives the tombstones, and else the live links.
+  static Future<List<StoredLink>> exportPage(
+    Session session, {
+    required UuidValue accountId,
+    required String after,
+    required int limit,
+    required bool deleted,
+    required Transaction transaction,
+  }) async {
+    final ids = await session.db.unsafeQuery(
+      'SELECT id FROM link WHERE "accountId" = @account::uuid '
+      'AND "normalizedUrl" > @after '
+      'AND "deletedAt" IS ${deleted ? 'NOT ' : ''}NULL '
+      'ORDER BY "normalizedUrl" LIMIT @limit',
+      parameters: QueryParameters.named({
+        'account': accountId.uuid,
+        'after': after,
+        'limit': limit,
+      }),
+      transaction: transaction,
+    );
+    if (ids.isEmpty) return const [];
+    final order = [for (final row in ids) row[0]! as int];
+    final rows = {
+      for (final row in await LinkRow.db.find(
+        session,
+        where: (t) => t.id.inSet(order.toSet()),
+        transaction: transaction,
+      ))
+        row.id!: row,
+    };
+    return PostgresLinkStore.reader(
+      session,
+      accountId: accountId,
+    )._withAttributes([for (final id in order) rows[id]!], transaction);
+  }
 
   /// Runs [body] in a transaction that holds the write lock of the `link`
   /// table. The article endpoint writes under the same lock, so a link
   /// cannot become a tombstone between its check and its write
-  /// (GH-41 Decision 13).
+  /// (GH-41 Decision 13). The deletion of an account takes it too (GH-105).
   static Future<T> writeLocked<T>(
     Session session,
     Future<T> Function(Transaction transaction) body,

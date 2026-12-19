@@ -19,13 +19,16 @@ abstract class AccountInfo
     required this.githubLogin,
     String? displayName,
     bool? hasGitHub,
+    bool? freshSignIn,
   }) : displayName = displayName ?? '',
-       hasGitHub = hasGitHub ?? true;
+       hasGitHub = hasGitHub ?? true,
+       freshSignIn = freshSignIn ?? false;
 
   factory AccountInfo({
     required String githubLogin,
     String? displayName,
     bool? hasGitHub,
+    bool? freshSignIn,
   }) = _AccountInfoImpl;
 
   factory AccountInfo.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -35,6 +38,9 @@ abstract class AccountInfo
       hasGitHub: jsonSerialization['hasGitHub'] == null
           ? null
           : _is.BoolJsonExtension.fromJson(jsonSerialization['hasGitHub']),
+      freshSignIn: jsonSerialization['freshSignIn'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['freshSignIn']),
     );
   }
 
@@ -46,6 +52,10 @@ abstract class AccountInfo
   /// Whether the account has a GitHub sign-in.
   bool hasGitHub;
 
+  /// Whether this session began a short time ago, so that it can delete
+  /// the account (GH105-AC6).
+  bool freshSignIn;
+
   /// Returns a shallow copy of this [AccountInfo]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -53,6 +63,7 @@ abstract class AccountInfo
     String? githubLogin,
     String? displayName,
     bool? hasGitHub,
+    bool? freshSignIn,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -61,6 +72,7 @@ abstract class AccountInfo
       'githubLogin': githubLogin,
       'displayName': displayName,
       'hasGitHub': hasGitHub,
+      'freshSignIn': freshSignIn,
     };
   }
 
@@ -71,6 +83,7 @@ abstract class AccountInfo
       'githubLogin': githubLogin,
       'displayName': displayName,
       'hasGitHub': hasGitHub,
+      'freshSignIn': freshSignIn,
     };
   }
 
@@ -85,10 +98,12 @@ class _AccountInfoImpl extends AccountInfo {
     required String githubLogin,
     String? displayName,
     bool? hasGitHub,
+    bool? freshSignIn,
   }) : super._(
          githubLogin: githubLogin,
          displayName: displayName,
          hasGitHub: hasGitHub,
+         freshSignIn: freshSignIn,
        );
 
   /// Returns a shallow copy of this [AccountInfo]
@@ -99,11 +114,13 @@ class _AccountInfoImpl extends AccountInfo {
     String? githubLogin,
     String? displayName,
     bool? hasGitHub,
+    bool? freshSignIn,
   }) {
     return AccountInfo(
       githubLogin: githubLogin ?? this.githubLogin,
       displayName: displayName ?? this.displayName,
       hasGitHub: hasGitHub ?? this.hasGitHub,
+      freshSignIn: freshSignIn ?? this.freshSignIn,
     );
   }
 }

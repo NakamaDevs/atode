@@ -48,6 +48,14 @@ void main() {
       expect(files.length, 2);
     });
 
+    test('/delete-account is index.html too, with no sign-in', () {
+      write('index.html', '<title>Atode</title>');
+      final files = WebFiles.load(dir.path)!;
+      final file = files.lookup('/delete-account')!;
+      expect(utf8.decode(file.bytes), '<title>Atode</title>');
+      expect(files.lookup('/delete-account/x'), isNull);
+    });
+
     test('each file has the content type of its extension', () {
       write('index.html', '');
       write('main.dart.js', 'x');

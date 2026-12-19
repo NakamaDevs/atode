@@ -90,8 +90,8 @@ void main() {
 
   /// Opens /auth/github/start like a browser and returns the authorize
   /// URL and the atode_oauth cookie.
-  Future<(Uri, Cookie)> start() async {
-    final reply = await get('/auth/github/start');
+  Future<(Uri, Cookie)> start([String query = '']) async {
+    final reply = await get('/auth/github/start$query');
     expect(reply.status, HttpStatus.found);
     final oauth = cookie(reply, 'atode_oauth')!;
     final authorize = reply.location!;
@@ -102,8 +102,8 @@ void main() {
   }
 
   /// Runs the whole flow for the stub's current user.
-  Future<Reply> signIn() async {
-    final (authorize, oauth) = await start();
+  Future<Reply> signIn([String query = '']) async {
+    final (authorize, oauth) = await start(query);
     final state = authorize.queryParameters['state']!;
     return get(
       '/auth/github/callback?code=${github.code}&state=$state',
@@ -304,6 +304,67 @@ void main() {
     expect(cookie(reply, 'atode_session'), isNull);
     expect(await count('account'), 0);
     expect(await count('web_session'), 0);
+  });
+
+  group('GH105-AC4: the page after the sign-in', () {
+    const page = '?return=%2Fdelete-account';
+
+    test('a listed path comes back, with a session', () async {
+      final reply = await signIn(page);
+      expect(reply.location.toString(), '/delete-account');
+      expect(cookie(reply, 'atode_session')!.value, isNotEmpty);
+      expectCleared(reply);
+    });
+
+    for (final wanted in [
+      'https://evil.example/',
+      '//evil.example',
+      r'/\evil.example',
+      'https://evil.example/delete-account',
+      '/delete-account/../x',
+      '/delete-account?next=//evil.example',
+      '/delete-account#x',
+      '/Delete-account',
+      'delete-account',
+      '/invite',
+      '/',
+      '',
+    ]) {
+      test('"$wanted" goes to /', () async {
+        final reply = await signIn(
+          '?return=${Uri.encodeQueryComponent(wanted)}',
+        );
+        expect(reply.location.toString(), '/');
+      });
+    }
+
+    test('a changed state cookie cannot name a page', () async {
+      for (final name in ['/evil', 'evil', '__proto__', '']) {
+        final (authorize, oauth) = await start(page);
+        final parts = oauth.value.split('.');
+        final reply = await get(
+          '/auth/github/callback?code=${github.code}'
+          '&state=${authorize.queryParameters['state']}',
+          cookies: [Cookie(oauth.name, '${parts[0]}.${parts[1]}.$name')],
+        );
+        expect(reply.location.toString(), '/?signin=failed', reason: name);
+        expect(cookie(reply, 'atode_session'), isNull);
+      }
+    });
+
+    test('GH105-AC5: a failure stays on the page', () async {
+      github.failExchange = true;
+      final failed = await signIn(page);
+      expect(failed.location.toString(), '/delete-account?signin=failed');
+      expect(cookie(failed, 'atode_session'), isNull);
+
+      github
+        ..failExchange = false
+        ..userId = 9999;
+      final refused = await signIn(page);
+      expect(refused.location.toString(), '/delete-account?signin=not-invited');
+      expect(cookie(refused, 'atode_session'), isNull);
+    });
   });
 
   test('M8-AC10: an allowed user gets an account and a session', () async {

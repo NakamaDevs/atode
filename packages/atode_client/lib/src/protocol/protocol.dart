@@ -37,6 +37,7 @@ import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'accounts/account_info.dart' as _iuahxdsl;
 import 'accounts/client_info.dart' as _imbfgdnh;
 import 'accounts/device_tokens.dart' as _i5nc32gq;
+import 'accounts/fresh_sign_in_required.dart' as _ire2kw1q;
 import 'accounts/invalid_client_request.dart' as _irqiwgde;
 import 'accounts/new_client_token.dart' as _icp4qt0l;
 import 'accounts/token_not_traded.dart' as _irb1jzea;
@@ -49,6 +50,7 @@ import 'articles/invalid_article_request.dart' as _iotdj5li;
 import 'backups/backup_report_data.dart' as _i59znhl5;
 import 'backups/backup_report_info.dart' as _isi9ttla;
 import 'backups/invalid_backup_report.dart' as _i68db5xv;
+import 'exports/export_status.dart' as _inzx4jdp;
 import 'links/attributes_result.dart' as _i61jef07;
 import 'links/attributes_update.dart' as _i5opvpfz;
 import 'links/change_page.dart' as _igaoatkm;
@@ -70,6 +72,7 @@ import 'passkeys/passkey_info.dart' as _icmrygps;
 export 'accounts/account_info.dart';
 export 'accounts/client_info.dart';
 export 'accounts/device_tokens.dart';
+export 'accounts/fresh_sign_in_required.dart';
 export 'accounts/invalid_client_request.dart';
 export 'accounts/new_client_token.dart';
 export 'accounts/token_not_traded.dart';
@@ -82,6 +85,7 @@ export 'articles/invalid_article_request.dart';
 export 'backups/backup_report_data.dart';
 export 'backups/backup_report_info.dart';
 export 'backups/invalid_backup_report.dart';
+export 'exports/export_status.dart';
 export 'links/attributes_result.dart';
 export 'links/attributes_update.dart';
 export 'links/change_page.dart';
@@ -118,6 +122,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iuahxdsl.AccountInfo>,
           _isc.getType<_imbfgdnh.ClientInfo>,
           _isc.getType<_i5nc32gq.DeviceTokens>,
+          _isc.getType<_ire2kw1q.FreshSignInRequired>,
           _isc.getType<_irqiwgde.InvalidClientRequest>,
           _isc.getType<_icp4qt0l.NewClientToken>,
           _isc.getType<_irb1jzea.TokenNotTraded>,
@@ -130,6 +135,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i59znhl5.BackupReportData>,
           _isc.getType<_isi9ttla.BackupReportInfo>,
           _isc.getType<_i68db5xv.InvalidBackupReport>,
+          _isc.getType<_inzx4jdp.ExportStatus>,
           _isc.getType<_i61jef07.AttributesResult>,
           _isc.getType<_i5opvpfz.AttributesUpdate>,
           _isc.getType<_igaoatkm.ChangePage>,
@@ -151,6 +157,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iuahxdsl.AccountInfo?>,
           _isc.getType<_imbfgdnh.ClientInfo?>,
           _isc.getType<_i5nc32gq.DeviceTokens?>,
+          _isc.getType<_ire2kw1q.FreshSignInRequired?>,
           _isc.getType<_irqiwgde.InvalidClientRequest?>,
           _isc.getType<_icp4qt0l.NewClientToken?>,
           _isc.getType<_irb1jzea.TokenNotTraded?>,
@@ -163,6 +170,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i59znhl5.BackupReportData?>,
           _isc.getType<_isi9ttla.BackupReportInfo?>,
           _isc.getType<_i68db5xv.InvalidBackupReport?>,
+          _isc.getType<_inzx4jdp.ExportStatus?>,
           _isc.getType<_i61jef07.AttributesResult?>,
           _isc.getType<_i5opvpfz.AttributesUpdate?>,
           _isc.getType<_igaoatkm.ChangePage?>,
@@ -206,6 +214,7 @@ class Protocol extends _isc.SerializationManager
           'AccountInfo',
           'ClientInfo',
           'DeviceTokens',
+          'FreshSignInRequired',
           'InvalidClientRequest',
           'NewClientToken',
           'TokenNotTraded',
@@ -218,6 +227,7 @@ class Protocol extends _isc.SerializationManager
           'BackupReportData',
           'BackupReportInfo',
           'InvalidBackupReport',
+          'ExportStatus',
           'AttributesResult',
           'AttributesUpdate',
           'ChangePage',
@@ -269,6 +279,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _i5nc32gq.DeviceTokens) {
       return _i5nc32gq.DeviceTokens.fromJson(data) as T;
     }
+    if (t == _ire2kw1q.FreshSignInRequired) {
+      return _ire2kw1q.FreshSignInRequired.fromJson(data) as T;
+    }
     if (t == _irqiwgde.InvalidClientRequest) {
       return _irqiwgde.InvalidClientRequest.fromJson(data) as T;
     }
@@ -304,6 +317,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _i68db5xv.InvalidBackupReport) {
       return _i68db5xv.InvalidBackupReport.fromJson(data) as T;
+    }
+    if (t == _inzx4jdp.ExportStatus) {
+      return _inzx4jdp.ExportStatus.fromJson(data) as T;
     }
     if (t == _i61jef07.AttributesResult) {
       return _i61jef07.AttributesResult.fromJson(data) as T;
@@ -368,6 +384,12 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_i5nc32gq.DeviceTokens?>()) {
       return (data != null ? _i5nc32gq.DeviceTokens.fromJson(data) : null) as T;
     }
+    if (t == _isc.getType<_ire2kw1q.FreshSignInRequired?>()) {
+      return (data != null
+              ? _ire2kw1q.FreshSignInRequired.fromJson(data)
+              : null)
+          as T;
+    }
     if (t == _isc.getType<_irqiwgde.InvalidClientRequest?>()) {
       return (data != null
               ? _irqiwgde.InvalidClientRequest.fromJson(data)
@@ -420,6 +442,9 @@ class Protocol extends _isc.SerializationManager
               ? _i68db5xv.InvalidBackupReport.fromJson(data)
               : null)
           as T;
+    }
+    if (t == _isc.getType<_inzx4jdp.ExportStatus?>()) {
+      return (data != null ? _inzx4jdp.ExportStatus.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_i61jef07.AttributesResult?>()) {
       return (data != null ? _i61jef07.AttributesResult.fromJson(data) : null)
@@ -610,6 +635,7 @@ class Protocol extends _isc.SerializationManager
       _iuahxdsl.AccountInfo => 'AccountInfo',
       _imbfgdnh.ClientInfo => 'ClientInfo',
       _i5nc32gq.DeviceTokens => 'DeviceTokens',
+      _ire2kw1q.FreshSignInRequired => 'FreshSignInRequired',
       _irqiwgde.InvalidClientRequest => 'InvalidClientRequest',
       _icp4qt0l.NewClientToken => 'NewClientToken',
       _irb1jzea.TokenNotTraded => 'TokenNotTraded',
@@ -622,6 +648,7 @@ class Protocol extends _isc.SerializationManager
       _i59znhl5.BackupReportData => 'BackupReportData',
       _isi9ttla.BackupReportInfo => 'BackupReportInfo',
       _i68db5xv.InvalidBackupReport => 'InvalidBackupReport',
+      _inzx4jdp.ExportStatus => 'ExportStatus',
       _i61jef07.AttributesResult => 'AttributesResult',
       _i5opvpfz.AttributesUpdate => 'AttributesUpdate',
       _igaoatkm.ChangePage => 'ChangePage',
@@ -660,6 +687,8 @@ class Protocol extends _isc.SerializationManager
         return 'ClientInfo';
       case _i5nc32gq.DeviceTokens():
         return 'DeviceTokens';
+      case _ire2kw1q.FreshSignInRequired():
+        return 'FreshSignInRequired';
       case _irqiwgde.InvalidClientRequest():
         return 'InvalidClientRequest';
       case _icp4qt0l.NewClientToken():
@@ -684,6 +713,8 @@ class Protocol extends _isc.SerializationManager
         return 'BackupReportInfo';
       case _i68db5xv.InvalidBackupReport():
         return 'InvalidBackupReport';
+      case _inzx4jdp.ExportStatus():
+        return 'ExportStatus';
       case _i61jef07.AttributesResult():
         return 'AttributesResult';
       case _i5opvpfz.AttributesUpdate():
@@ -739,6 +770,9 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'DeviceTokens') {
       return deserialize<_i5nc32gq.DeviceTokens>(data['data']);
     }
+    if (dataClassName == 'FreshSignInRequired') {
+      return deserialize<_ire2kw1q.FreshSignInRequired>(data['data']);
+    }
     if (dataClassName == 'InvalidClientRequest') {
       return deserialize<_irqiwgde.InvalidClientRequest>(data['data']);
     }
@@ -774,6 +808,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'InvalidBackupReport') {
       return deserialize<_i68db5xv.InvalidBackupReport>(data['data']);
+    }
+    if (dataClassName == 'ExportStatus') {
+      return deserialize<_inzx4jdp.ExportStatus>(data['data']);
     }
     if (dataClassName == 'AttributesResult') {
       return deserialize<_i61jef07.AttributesResult>(data['data']);

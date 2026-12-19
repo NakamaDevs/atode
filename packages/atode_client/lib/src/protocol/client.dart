@@ -32,6 +32,8 @@ import 'package:atode_client/src/protocol/backups/backup_report_data.dart'
     as _ic8kn6qa;
 import 'package:atode_client/src/protocol/backups/backup_report_info.dart'
     as _iemnl8ow;
+import 'package:atode_client/src/protocol/exports/export_status.dart'
+    as _ifmtlygx;
 import 'package:atode_client/src/protocol/links/attributes_result.dart'
     as _iz5ioleu;
 import 'package:atode_client/src/protocol/links/attributes_update.dart'
@@ -245,9 +247,41 @@ class EndpointAccount extends _isc.EndpointRef {
         'clientId': clientId,
       });
 
+  /// Starts an export of all data of the account (GH-106), or returns the
+  /// state of the one that runs. `POST /account/export` sends the file.
+  ///
+  /// Throws [InvalidClientRequest] when the server runs too many exports.
+  _ida.Future<_ifmtlygx.ExportStatus> startExport() => caller
+      .callServerEndpoint<_ifmtlygx.ExportStatus>('account', 'startExport', {});
+
+  /// The state of the export of the account.
+  _ida.Future<_ifmtlygx.ExportStatus> exportStatus() =>
+      caller.callServerEndpoint<_ifmtlygx.ExportStatus>(
+        'account',
+        'exportStatus',
+        {},
+      );
+
   /// Ends this session.
   _ida.Future<void> signOut() =>
       caller.callServerEndpoint<void>('account', 'signOut', {});
+
+  /// Deletes the account of this session and all its data at once
+  /// (`account_deletion.dart`). The person confirms with [confirmation]:
+  /// the account name that [me] gives, the display name or else the
+  /// GitHub login, with no space around it.
+  ///
+  /// Only the web session can delete: a device token cannot, so a lost
+  /// token or a tool with a token cannot delete the account.
+  ///
+  /// Throws [FreshSignInRequired] when the session began more than
+  /// [freshSignInLimit] ago (GH105-AC6), and [InvalidClientRequest] when
+  /// [confirmation] is not the name, or when the account holds the server's
+  /// own token.
+  _ida.Future<void> deleteAccount(String confirmation) =>
+      caller.callServerEndpoint<void>('account', 'deleteAccount', {
+        'confirmation': confirmation,
+      });
 }
 
 /// The calls that give a device its token pair (GH-54).

@@ -1,0 +1,5 @@
+### The call needs a web session that began a short time ago (GH105-AC6).
+### The person signs in again with a passkey or GitHub, then tries again.
+exception: FreshSignInRequired
+fields:
+  message: String

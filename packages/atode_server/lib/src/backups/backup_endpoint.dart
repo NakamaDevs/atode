@@ -24,35 +24,50 @@ class BackupEndpoint extends Endpoint {
     final problem = check(report, DateTime.now().toUtc());
     if (problem != null) throw InvalidBackupReport(message: problem);
     final info = session.authenticated!;
-    // One statement, so two reports at the same time cannot make two rows.
-    await session.db.unsafeExecute(
-      'INSERT INTO backup_report ("id", "clientId", "accountId", "device", '
-      '"at", "ok", "linkCount", "error", "appVersion", "formatVersion", '
-      '"name", "linksSha256", "receivedAt") VALUES (gen_random_uuid(), '
-      '@client, @account, @device, @at, @ok, @linkCount, @error, '
-      '@appVersion, @formatVersion, @name, @sha, now()) '
-      'ON CONFLICT ("clientId") DO UPDATE SET "device" = EXCLUDED."device", '
-      '"at" = EXCLUDED."at", "ok" = EXCLUDED."ok", '
-      '"linkCount" = EXCLUDED."linkCount", "error" = EXCLUDED."error", '
-      '"appVersion" = EXCLUDED."appVersion", '
-      '"formatVersion" = EXCLUDED."formatVersion", "name" = EXCLUDED."name", '
-      '"linksSha256" = EXCLUDED."linksSha256", '
-      '"receivedAt" = EXCLUDED."receivedAt" '
-      'WHERE backup_report."at" < EXCLUDED."at"',
-      parameters: QueryParameters.named({
-        'client': info.authId,
-        'account': info.userIdentifier,
-        'device': report.device,
-        'at': report.at.toUtc(),
-        'ok': report.ok,
-        'linkCount': report.linkCount,
-        'error': report.error,
-        'appVersion': report.appVersion,
-        'formatVersion': report.formatVersion,
-        'name': report.name,
-        'sha': report.linksSha256,
-      }),
-    );
+    await session.db.transaction((transaction) async {
+      // The account row first, as the deletion of an account locks it: the
+      // two then wait for each other in one order (GH105-AC11).
+      final account = await session.db.unsafeQuery(
+        'SELECT 1 FROM account WHERE id = @account::uuid FOR KEY SHARE',
+        parameters: QueryParameters.named({'account': info.userIdentifier}),
+        transaction: transaction,
+      );
+      if (account.isEmpty) {
+        throw NotAuthorizedException(
+          reason: AuthenticationFailureReason.unauthenticated,
+        );
+      }
+      // One statement, so two reports at the same time cannot make two rows.
+      await session.db.unsafeExecute(
+        'INSERT INTO backup_report ("id", "clientId", "accountId", "device", '
+        '"at", "ok", "linkCount", "error", "appVersion", "formatVersion", '
+        '"name", "linksSha256", "receivedAt") VALUES (gen_random_uuid(), '
+        '@client, @account, @device, @at, @ok, @linkCount, @error, '
+        '@appVersion, @formatVersion, @name, @sha, now()) '
+        'ON CONFLICT ("clientId") DO UPDATE SET "device" = EXCLUDED."device", '
+        '"at" = EXCLUDED."at", "ok" = EXCLUDED."ok", '
+        '"linkCount" = EXCLUDED."linkCount", "error" = EXCLUDED."error", '
+        '"appVersion" = EXCLUDED."appVersion", '
+        '"formatVersion" = EXCLUDED."formatVersion", "name" = EXCLUDED."name", '
+        '"linksSha256" = EXCLUDED."linksSha256", '
+        '"receivedAt" = EXCLUDED."receivedAt" '
+        'WHERE backup_report."at" < EXCLUDED."at"',
+        parameters: QueryParameters.named({
+          'client': info.authId,
+          'account': info.userIdentifier,
+          'device': report.device,
+          'at': report.at.toUtc(),
+          'ok': report.ok,
+          'linkCount': report.linkCount,
+          'error': report.error,
+          'appVersion': report.appVersion,
+          'formatVersion': report.formatVersion,
+          'name': report.name,
+          'sha': report.linksSha256,
+        }),
+        transaction: transaction,
+      );
+    });
   }
 
   /// The reason that [report] is not valid at [now], or null.

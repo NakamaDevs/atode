@@ -44,6 +44,7 @@ import 'accounts/client_info.dart' as _imbfgdnh;
 import 'accounts/client_row.dart' as _i6iz2je1;
 import 'accounts/device_session_row.dart' as _itqlx4a0;
 import 'accounts/device_tokens.dart' as _i5nc32gq;
+import 'accounts/fresh_sign_in_required.dart' as _ire2kw1q;
 import 'accounts/invalid_client_request.dart' as _irqiwgde;
 import 'accounts/new_client_token.dart' as _icp4qt0l;
 import 'accounts/token_not_traded.dart' as _irb1jzea;
@@ -61,6 +62,7 @@ import 'backups/backup_report_row.dart' as _i1zkdmt8;
 import 'backups/invalid_backup_report.dart' as _i68db5xv;
 import 'email/email_send_row.dart' as _i89xfdnn;
 import 'email/email_verification_row.dart' as _ibi4w7kt;
+import 'exports/export_status.dart' as _inzx4jdp;
 import 'handoff/authorization_request_row.dart' as _ipx0feh0;
 import 'handoff/oauth_client_row.dart' as _ioefv2ws;
 import 'links/attributes_result.dart' as _i61jef07;
@@ -93,6 +95,7 @@ export 'accounts/client_info.dart';
 export 'accounts/client_row.dart';
 export 'accounts/device_session_row.dart';
 export 'accounts/device_tokens.dart';
+export 'accounts/fresh_sign_in_required.dart';
 export 'accounts/invalid_client_request.dart';
 export 'accounts/new_client_token.dart';
 export 'accounts/token_not_traded.dart';
@@ -110,6 +113,7 @@ export 'backups/backup_report_row.dart';
 export 'backups/invalid_backup_report.dart';
 export 'email/email_send_row.dart';
 export 'email/email_verification_row.dart';
+export 'exports/export_status.dart';
 export 'handoff/authorization_request_row.dart';
 export 'handoff/oauth_client_row.dart';
 export 'links/attributes_result.dart';
@@ -156,6 +160,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i6iz2je1.ClientRow>,
           _is.getType<_itqlx4a0.DeviceSessionRow>,
           _is.getType<_i5nc32gq.DeviceTokens>,
+          _is.getType<_ire2kw1q.FreshSignInRequired>,
           _is.getType<_irqiwgde.InvalidClientRequest>,
           _is.getType<_icp4qt0l.NewClientToken>,
           _is.getType<_irb1jzea.TokenNotTraded>,
@@ -173,6 +178,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i68db5xv.InvalidBackupReport>,
           _is.getType<_i89xfdnn.EmailSendRow>,
           _is.getType<_ibi4w7kt.EmailVerificationRow>,
+          _is.getType<_inzx4jdp.ExportStatus>,
           _is.getType<_ipx0feh0.AuthorizationRequestRow>,
           _is.getType<_ioefv2ws.OauthClientRow>,
           _is.getType<_i61jef07.AttributesResult>,
@@ -205,6 +211,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i6iz2je1.ClientRow?>,
           _is.getType<_itqlx4a0.DeviceSessionRow?>,
           _is.getType<_i5nc32gq.DeviceTokens?>,
+          _is.getType<_ire2kw1q.FreshSignInRequired?>,
           _is.getType<_irqiwgde.InvalidClientRequest?>,
           _is.getType<_icp4qt0l.NewClientToken?>,
           _is.getType<_irb1jzea.TokenNotTraded?>,
@@ -222,6 +229,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i68db5xv.InvalidBackupReport?>,
           _is.getType<_i89xfdnn.EmailSendRow?>,
           _is.getType<_ibi4w7kt.EmailVerificationRow?>,
+          _is.getType<_inzx4jdp.ExportStatus?>,
           _is.getType<_ipx0feh0.AuthorizationRequestRow?>,
           _is.getType<_ioefv2ws.OauthClientRow?>,
           _is.getType<_i61jef07.AttributesResult?>,
@@ -276,6 +284,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'ClientRow',
           'DeviceSessionRow',
           'DeviceTokens',
+          'FreshSignInRequired',
           'InvalidClientRequest',
           'NewClientToken',
           'TokenNotTraded',
@@ -293,6 +302,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'InvalidBackupReport',
           'EmailSendRow',
           'EmailVerificationRow',
+          'ExportStatus',
           'AuthorizationRequestRow',
           'OauthClientRow',
           'AttributesResult',
@@ -1999,6 +2009,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _i5nc32gq.DeviceTokens) {
       return _i5nc32gq.DeviceTokens.fromJson(data) as T;
     }
+    if (t == _ire2kw1q.FreshSignInRequired) {
+      return _ire2kw1q.FreshSignInRequired.fromJson(data) as T;
+    }
     if (t == _irqiwgde.InvalidClientRequest) {
       return _irqiwgde.InvalidClientRequest.fromJson(data) as T;
     }
@@ -2049,6 +2062,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _ibi4w7kt.EmailVerificationRow) {
       return _ibi4w7kt.EmailVerificationRow.fromJson(data) as T;
+    }
+    if (t == _inzx4jdp.ExportStatus) {
+      return _inzx4jdp.ExportStatus.fromJson(data) as T;
     }
     if (t == _ipx0feh0.AuthorizationRequestRow) {
       return _ipx0feh0.AuthorizationRequestRow.fromJson(data) as T;
@@ -2147,6 +2163,12 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_i5nc32gq.DeviceTokens?>()) {
       return (data != null ? _i5nc32gq.DeviceTokens.fromJson(data) : null) as T;
     }
+    if (t == _is.getType<_ire2kw1q.FreshSignInRequired?>()) {
+      return (data != null
+              ? _ire2kw1q.FreshSignInRequired.fromJson(data)
+              : null)
+          as T;
+    }
     if (t == _is.getType<_irqiwgde.InvalidClientRequest?>()) {
       return (data != null
               ? _irqiwgde.InvalidClientRequest.fromJson(data)
@@ -2219,6 +2241,9 @@ class Protocol extends _is.DatabaseSerializationManager
               ? _ibi4w7kt.EmailVerificationRow.fromJson(data)
               : null)
           as T;
+    }
+    if (t == _is.getType<_inzx4jdp.ExportStatus?>()) {
+      return (data != null ? _inzx4jdp.ExportStatus.fromJson(data) : null) as T;
     }
     if (t == _is.getType<_ipx0feh0.AuthorizationRequestRow?>()) {
       return (data != null
@@ -2450,6 +2475,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _i6iz2je1.ClientRow => 'ClientRow',
       _itqlx4a0.DeviceSessionRow => 'DeviceSessionRow',
       _i5nc32gq.DeviceTokens => 'DeviceTokens',
+      _ire2kw1q.FreshSignInRequired => 'FreshSignInRequired',
       _irqiwgde.InvalidClientRequest => 'InvalidClientRequest',
       _icp4qt0l.NewClientToken => 'NewClientToken',
       _irb1jzea.TokenNotTraded => 'TokenNotTraded',
@@ -2467,6 +2493,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _i68db5xv.InvalidBackupReport => 'InvalidBackupReport',
       _i89xfdnn.EmailSendRow => 'EmailSendRow',
       _ibi4w7kt.EmailVerificationRow => 'EmailVerificationRow',
+      _inzx4jdp.ExportStatus => 'ExportStatus',
       _ipx0feh0.AuthorizationRequestRow => 'AuthorizationRequestRow',
       _ioefv2ws.OauthClientRow => 'OauthClientRow',
       _i61jef07.AttributesResult => 'AttributesResult',
@@ -2520,6 +2547,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'DeviceSessionRow';
       case _i5nc32gq.DeviceTokens():
         return 'DeviceTokens';
+      case _ire2kw1q.FreshSignInRequired():
+        return 'FreshSignInRequired';
       case _irqiwgde.InvalidClientRequest():
         return 'InvalidClientRequest';
       case _icp4qt0l.NewClientToken():
@@ -2554,6 +2583,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'EmailSendRow';
       case _ibi4w7kt.EmailVerificationRow():
         return 'EmailVerificationRow';
+      case _inzx4jdp.ExportStatus():
+        return 'ExportStatus';
       case _ipx0feh0.AuthorizationRequestRow():
         return 'AuthorizationRequestRow';
       case _ioefv2ws.OauthClientRow():
@@ -2639,6 +2670,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'DeviceTokens') {
       return deserialize<_i5nc32gq.DeviceTokens>(data['data']);
     }
+    if (dataClassName == 'FreshSignInRequired') {
+      return deserialize<_ire2kw1q.FreshSignInRequired>(data['data']);
+    }
     if (dataClassName == 'InvalidClientRequest') {
       return deserialize<_irqiwgde.InvalidClientRequest>(data['data']);
     }
@@ -2689,6 +2723,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'EmailVerificationRow') {
       return deserialize<_ibi4w7kt.EmailVerificationRow>(data['data']);
+    }
+    if (dataClassName == 'ExportStatus') {
+      return deserialize<_inzx4jdp.ExportStatus>(data['data']);
     }
     if (dataClassName == 'AuthorizationRequestRow') {
       return deserialize<_ipx0feh0.AuthorizationRequestRow>(data['data']);

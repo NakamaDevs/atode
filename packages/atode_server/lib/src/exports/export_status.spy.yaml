@@ -1,0 +1,11 @@
+### The export of the account of a web session (GH-106).
+class: ExportStatus
+fields:
+  ### `none`, `running`, `ready`, or `failed`.
+  state: String
+  ### The links that the job wrote until now.
+  links: int, default=0
+  ### The size of the file in bytes, when it is ready.
+  bytes: int?
+  ### When the server deletes the file, when it is ready.
+  expiresAt: DateTime?

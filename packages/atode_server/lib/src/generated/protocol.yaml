@@ -17,7 +17,10 @@ account:
   - createClient:
   - rotateToken:
   - revokeClient:
+  - startExport:
+  - exportStatus:
   - signOut:
+  - deleteAccount:
 device:
   - start:
   - refresh:

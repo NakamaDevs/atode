@@ -92,7 +92,9 @@ class ArticleEndpoint extends Endpoint {
   ) async {
     final checked = _check(updates);
     final accountId = _accountId(session);
-    return PostgresLinkStore.writeLocked(session, (transaction) async {
+    return PostgresLinkStore.writeLockedFor(session, accountId, (
+      transaction,
+    ) async {
       final results = <ArticleResult>[];
       for (final (update, bytes) in checked) {
         final link = await LinkRow.db.findFirstRow(

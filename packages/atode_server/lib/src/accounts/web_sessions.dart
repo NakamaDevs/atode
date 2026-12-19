@@ -20,6 +20,15 @@ const sessionIdleLimit = idleLimit;
 /// (GH54-AC19). The cookie goes out again as often.
 const sessionTouchInterval = Duration(days: 1);
 
+/// How long after a sign-in a session can delete its account (GH105-AC6).
+/// A use of the session does not move it.
+const freshSignInLimit = Duration(minutes: 10);
+
+/// Whether [row] began at most [freshSignInLimit] before [now].
+bool isFreshSignIn(WebSessionRow row, {DateTime? now}) =>
+    (now ?? DateTime.now().toUtc()).difference(row.createdAt) <=
+    freshSignInLimit;
+
 const _renewalKey = #atodeSessionRenewal;
 
 /// Notes, for one request, that the web session's last use moved, so the

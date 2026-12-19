@@ -9,6 +9,8 @@ environment:
   sdk: ^3.14.1
 
 dependencies:
+  # The backup format of the account export (GH-106).
+  atode_backup: any
   atode_core: any
   # The five link tools of the remote /mcp endpoint (GH-51).
   atode_mcp: any

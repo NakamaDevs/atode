@@ -154,36 +154,21 @@ BackupContent buildBackup({
     for (final article in sorted)
       (article: article, name: articleName(article.normalizedUrl)),
   ];
-  final manifest = _json({
-    'format': backupFormat,
-    'formatVersion': backupFormatVersion,
-    'createdAt': createdAt.toUtc().toIso8601String(),
-    'device': deviceSlug(device),
-    'appVersion': appVersion,
-    'linkCount': keys.length,
-    'files': [
-      {
-        'name': linksFile,
-        'bytes': links.length,
-        'sha256': sha256.convert(links).toString(),
-      },
-      for (final (:article, :name) in articleFiles)
-        {
-          'name': articlePath(name),
-          'bytes': article.digest.bytes,
-          'sha256': article.digest.sha256,
-        },
+  final manifest = buildManifest(
+    createdAt: createdAt,
+    device: device,
+    appVersion: appVersion,
+    linkCount: keys.length,
+    links: digestOf(links),
+    articles: [
+      for (final article in sorted)
+        (
+          normalizedUrl: article.normalizedUrl,
+          source: article.source,
+          digest: article.digest,
+        ),
     ],
-    'articleCount': articleFiles.length,
-    'articles': [
-      for (final (:article, :name) in articleFiles)
-        {
-          'normalizedUrl': article.normalizedUrl,
-          'source': article.source,
-          'name': name,
-        },
-    ],
-  });
+  );
   return BackupContent(backupName(createdAt, device), keys.length, [
     BackupFile(linksFile, links),
     for (final (:article, :name) in articleFiles)
@@ -193,6 +178,55 @@ BackupContent buildBackup({
         BackupFile.copy(articlePath(name), article.path!),
     BackupFile(manifestFile, manifest),
   ]);
+}
+
+/// One article as [buildManifest] lists it.
+typedef ManifestArticle = ({
+  String normalizedUrl,
+  String source,
+  FileDigest digest,
+});
+
+/// The `manifest.json` of a backup whose files the caller writes: [links]
+/// is the digest of `links.json`. A writer that streams its files, such as
+/// the export of the server (GH-106), uses it alone.
+List<int> buildManifest({
+  required DateTime createdAt,
+  required String device,
+  required String appVersion,
+  required int linkCount,
+  required FileDigest links,
+  required List<ManifestArticle> articles,
+}) {
+  final names = [
+    for (final article in articles) articleName(article.normalizedUrl),
+  ];
+  return _json({
+    'format': backupFormat,
+    'formatVersion': backupFormatVersion,
+    'createdAt': createdAt.toUtc().toIso8601String(),
+    'device': deviceSlug(device),
+    'appVersion': appVersion,
+    'linkCount': linkCount,
+    'files': [
+      {'name': linksFile, 'bytes': links.bytes, 'sha256': links.sha256},
+      for (final (i, article) in articles.indexed)
+        {
+          'name': articlePath(names[i]),
+          'bytes': article.digest.bytes,
+          'sha256': article.digest.sha256,
+        },
+    ],
+    'articleCount': articles.length,
+    'articles': [
+      for (final (i, article) in articles.indexed)
+        {
+          'normalizedUrl': article.normalizedUrl,
+          'source': article.source,
+          'name': names[i],
+        },
+    ],
+  });
 }
 
 /// Checks the [files] of a backup against its manifest (GH71-AC3). Returns

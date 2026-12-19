@@ -1,14 +1,17 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:serverpod/serverpod.dart';
 
 import '../auth/github_sign_in.dart' show sessionCookie;
 import '../auth/public_origin.dart';
+import '../exports/account_exports.dart';
 import '../generated/protocol.dart';
 import '../links/link_endpoint.dart' show LinkEndpoint;
 import '../links/link_mapping.dart';
 import '../links/postgres_link_store.dart';
 import '../passkeys/passkeys.dart';
+import 'account_deletion.dart' as deletion;
 import 'accounts.dart';
 import 'web_sessions.dart';
 
@@ -24,14 +27,13 @@ class AccountEndpoint extends Endpoint {
 
   /// The GitHub login of the signed-in account.
   Future<AccountInfo> me(Session session) async {
-    final account = await AccountRow.db.findById(
-      session,
-      await _accountId(session),
-    );
+    final web = await _webSession(session);
+    final account = await AccountRow.db.findById(session, web.accountId);
     return AccountInfo(
       githubLogin: account?.githubLogin ?? '',
       displayName: account?.displayName ?? '',
       hasGitHub: account?.githubUserId != null,
+      freshSignIn: isFreshSignIn(web),
     );
   }
 
@@ -393,11 +395,88 @@ class AccountEndpoint extends Endpoint {
     }
   }
 
+  /// Starts an export of all data of the account (GH-106), or returns the
+  /// state of the one that runs. `POST /account/export` sends the file.
+  ///
+  /// Throws [InvalidClientRequest] when the server runs too many exports.
+  Future<ExportStatus> startExport(Session session) async {
+    final accountId = await _accountId(session);
+    try {
+      return AccountExports.current.start(accountId);
+    } on ExportsBusy {
+      throw InvalidClientRequest(
+        message: 'The server makes other backups now. Try again in a minute.',
+      );
+    }
+  }
+
+  /// The state of the export of the account.
+  Future<ExportStatus> exportStatus(Session session) async =>
+      AccountExports.current.status(await _accountId(session));
+
   /// Ends this session.
   Future<void> signOut(Session session) async {
     await _accountId(session);
     await WebSessions(session).delete(_cookie(session)!);
   }
+
+  /// Deletes the account of this session and all its data at once
+  /// (`account_deletion.dart`). The person confirms with [confirmation]:
+  /// the account name that [me] gives, the display name or else the
+  /// GitHub login, with no space around it.
+  ///
+  /// Only the web session can delete: a device token cannot, so a lost
+  /// token or a tool with a token cannot delete the account.
+  ///
+  /// Throws [FreshSignInRequired] when the session began more than
+  /// [freshSignInLimit] ago (GH105-AC6), and [InvalidClientRequest] when
+  /// [confirmation] is not the name, or when the account holds the server's
+  /// own token.
+  Future<void> deleteAccount(Session session, String confirmation) async {
+    final web = await _webSession(session);
+    if (!isFreshSignIn(web)) {
+      throw FreshSignInRequired(
+        message: 'Sign in again to delete your account.',
+      );
+    }
+    final accountId = web.accountId;
+    final account = await AccountRow.db.findById(session, accountId);
+    if (account == null) {
+      throw NotAuthorizedException(
+        reason: AuthenticationFailureReason.unauthenticated,
+      );
+    }
+    final name = accountName(account);
+    if (name.isEmpty || confirmation.trim() != name) {
+      throw InvalidClientRequest(
+        message: 'Type the account name, $name, to delete the account.',
+      );
+    }
+    final deletion.DeletionCount? count;
+    try {
+      count = await AccountExports.current.whileBlocked(
+        accountId,
+        () => deletion.deleteAccount(session, accountId),
+      );
+    } on deletion.AccountHasServerToken {
+      throw InvalidClientRequest(
+        message:
+            'This account holds the server token of the operator. Remove '
+            'the token from the server settings first.',
+      );
+    }
+    // The row counts only: no account ID, no name, no address, so the log
+    // keeps nothing that points to the deleted person.
+    stdout.writeln(jsonEncode({'event': 'account_deleted', 'rows': count}));
+  }
+}
+
+/// The account name that the web app shows and that [AccountEndpoint.
+/// deleteAccount] asks for: the display name of a passkey account, or
+/// else the GitHub login.
+String accountName(AccountRow account) {
+  final display = account.displayName ?? '';
+  return display.isNotEmpty ? display : account.githubLogin ?? '';
 }
 
 PasskeyInfo _passkeyInfo(PasskeyRow passkey) => PasskeyInfo(
@@ -436,9 +515,13 @@ String? _cookie(Session session) => session.request?.headers.cookie?.cookies
     .firstOrNull
     ?.value;
 
-/// The account of the session cookie. Throws [NotAuthorizedException]
-/// (401) when the cookie or the `Origin` header is missing or wrong.
-Future<UuidValue> _accountId(Session session) async {
+/// The account of [_webSession].
+Future<UuidValue> _accountId(Session session) async =>
+    (await _webSession(session)).accountId;
+
+/// The session of the cookie. Throws [NotAuthorizedException] (401) when
+/// the cookie or the `Origin` header is missing or wrong.
+Future<WebSessionRow> _webSession(Session session) async {
   final request = session.request;
   final origin = request?.headers['origin']?.firstOrNull;
   final expected = publicOrigin(Serverpod.instance).toString();
@@ -451,7 +534,7 @@ Future<UuidValue> _accountId(Session session) async {
       reason: AuthenticationFailureReason.unauthenticated,
     );
   }
-  return row.accountId;
+  return row;
 }
 
 const _archiveCursorPrefix = 'archived:';

@@ -18,6 +18,8 @@ import 'src/auth/token.dart';
 import 'src/email/email_config.dart';
 import 'src/email/email_routes.dart';
 import 'src/email/email_sender.dart';
+import 'src/exports/account_exports.dart';
+import 'src/exports/export_route.dart';
 import 'src/generated/endpoints.dart';
 import 'src/generated/protocol.dart';
 import 'src/handoff/client_registry.dart';
@@ -168,6 +170,7 @@ Future<Serverpod> startServer(
       // A GitHub sign-in for a native client, and "Add GitHub sign-in" of
       // a passkey account (GH53-AC16, AC23).
       branches: {handoffBranch: handoffSignIn(pod), linkBranch: linkGitHub()},
+      returnPages: publicReturnPages,
     ),
   );
   // Passkeys, the browser hand-off of native clients, and the well-known
@@ -197,6 +200,8 @@ Future<Serverpod> startServer(
   // The session cookie of a person who uses the web app goes out again
   // (GH54-AC21).
   pod.server.addMiddleware(renewSessionCookie());
+  // The download of the data of an account (GH-106).
+  pod.server.addMiddleware(exportRoute(pod));
   // The built web app, on the same origin as the API (M10-AC1 to AC5).
   final webDir = env[webDirVariable] ?? 'web';
   final webFiles = WebFiles.load(webDir);
@@ -244,6 +249,10 @@ Future<Serverpod> startServer(
   }
 
   await pod.start();
+  AccountExports.current = await AccountExports.open(
+    pod.server.port,
+    () => pod.createSession(enableLogging: false),
+  );
   final session = await pod.createSession(enableLogging: false);
   try {
     await bootstrapOwner(session, legacyToken: legacyToken, owner: owner);

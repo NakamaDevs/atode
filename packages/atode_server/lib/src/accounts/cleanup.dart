@@ -101,6 +101,14 @@ Future<CleanupCount> cleanUp(Session session, {DateTime? now}) async {
           'DELETE FROM invite WHERE "usedAt" <= @day '
           'OR "canceledAt" <= @day OR "expiresAt" <= @day',
         );
+    // The rows with no foreign key that outlive a deleted account
+    // (GH-105): a call that ran during the deletion can leave one.
+    for (final table in ['auth_challenge', 'authorization_request', 'invite']) {
+      await run(
+        'DELETE FROM $table r WHERE r."accountId" IS NOT NULL AND NOT EXISTS '
+        '(SELECT 1 FROM account a WHERE a.id = r."accountId")',
+      );
+    }
     // The MCP clients that nobody uses (GH51-AC10): a registered client
     // with no session a day after its registration, and a metadata
     // document with no session a day after its last fetch.

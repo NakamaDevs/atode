@@ -6,3 +6,6 @@ fields:
   displayName: String, default=''
   ### Whether the account has a GitHub sign-in.
   hasGitHub: bool, default=true
+  ### Whether this session began a short time ago, so that it can delete
+  ### the account (GH105-AC6).
+  freshSignIn: bool, default=false

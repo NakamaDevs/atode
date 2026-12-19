@@ -314,12 +314,43 @@ class Endpoints extends _is.EndpointDispatch {
                 params['clientId'],
               ),
         ),
+        'startExport': _is.MethodConnector(
+          name: 'startExport',
+          params: {},
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).startExport(
+                session,
+              ),
+        ),
+        'exportStatus': _is.MethodConnector(
+          name: 'exportStatus',
+          params: {},
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).exportStatus(
+                session,
+              ),
+        ),
         'signOut': _is.MethodConnector(
           name: 'signOut',
           params: {},
           call: (_is.Session session, Map<String, dynamic> params) async =>
               (endpoints['account'] as _izzfgwyn.AccountEndpoint).signOut(
                 session,
+              ),
+        ),
+        'deleteAccount': _is.MethodConnector(
+          name: 'deleteAccount',
+          params: {
+            'confirmation': _is.ParameterDescription(
+              name: 'confirmation',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call: (_is.Session session, Map<String, dynamic> params) async =>
+              (endpoints['account'] as _izzfgwyn.AccountEndpoint).deleteAccount(
+                session,
+                params['confirmation'],
               ),
         ),
       },

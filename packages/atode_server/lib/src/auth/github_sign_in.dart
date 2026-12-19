@@ -174,6 +174,12 @@ typedef SignInBranch = ({
   finish,
 });
 
+/// The pages that a sign-in can go back to, each with the name that the
+/// state cookie carries (GH105-AC4). `/auth/github/start?return=<path>`
+/// takes only these paths, so a link can never send a person to another
+/// place after the sign-in.
+const publicReturnPages = {'delete-account': '/delete-account'};
+
 final _branchText = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 
 const _oauthLifetime = Duration(minutes: 10);
@@ -202,6 +208,7 @@ Middleware gitHubSignIn(
   Uri Function()? origin,
   String sessionScope = '',
   Map<String, SignInBranch> branches = const {},
+  Map<String, String> returnPages = const {},
 }) {
   final source = random ?? Random.secure();
   final log = warn ?? (message) => stderr.writeln('WARNING $message');
@@ -233,7 +240,18 @@ Middleware gitHubSignIn(
     }
     if (path == '/auth/github/start') {
       final name = request.url.queryParameters['for'];
-      if (name == null) return _start(settings, source, cookies);
+      if (name == null) {
+        final wanted = request.url.queryParameters['return'];
+        return _start(
+          settings,
+          source,
+          cookies,
+          branch: returnPages.entries
+              .where((page) => page.value == wanted)
+              .firstOrNull
+              ?.key,
+        );
+      }
       final branch = branches[name];
       if (branch == null) return Response.notFound(headers: _noStore(const []));
       final session = await pod.createSession(enableLogging: false);
@@ -252,6 +270,7 @@ Middleware gitHubSignIn(
     }
     return _callback(
       branches,
+      returnPages,
       pod,
       settings,
       request,
@@ -303,6 +322,7 @@ Response _start(
 
 Future<Response> _callback(
   Map<String, SignInBranch> branches,
+  Map<String, String> returnPages,
   Serverpod pod,
   GitHubSignInConfig config,
   Request request,
@@ -325,14 +345,17 @@ Future<Response> _callback(
         Uri.parse(location),
         headers: _noStore([clearOauth, ...cookies]),
       );
-  Response failed() => redirect('/?signin=failed');
-
   final query = request.url.queryParameters;
   final stored = request.headers.cookie?.cookies
       .where((c) => c.name == cookies.oauth)
       .firstOrNull
       ?.value;
   final parts = stored?.split('.');
+  // Two parts, or three with the name of a page to go back to, or four
+  // with a branch. The list decides again here: the cookie is not trusted.
+  final page = parts?.length == 3 ? returnPages[parts![2]] : null;
+  Response failed() => redirect('${page ?? '/'}?signin=failed');
+
   final state = query['state'];
   final code = query['code'];
   // Each refusal logs its reason, never a value from the request (#43). A
@@ -344,7 +367,8 @@ Future<Response> _callback(
     refused = 'GitHub sent error ${error == 'none' ? '(unknown)' : error}';
   } else if (state == null || code == null) {
     refused = 'no code or state in the callback';
-  } else if (parts == null || (parts.length != 2 && parts.length != 4)) {
+  } else if (parts == null ||
+      (parts.length != 2 && parts.length != 4 && page == null)) {
     refused = 'no state cookie';
   } else if (parts.length == 4 && !branches.containsKey(parts[2])) {
     refused = 'unknown sign-in branch';
@@ -384,13 +408,19 @@ Future<Response> _callback(
       return redirect(location);
     }
     final accountId = await chooseAccount(session, config, user);
-    if (accountId == null) return redirect(refusedLocation);
+    if (accountId == null) {
+      return redirect(
+        page == null
+            ? refusedLocation
+            : '$page?${Uri.parse(refusedLocation).query}',
+      );
+    }
     final value = await WebSessions(
       session,
       random: random,
       scope: sessionScope,
     ).create(accountId);
-    return redirect('/', [
+    return redirect(page ?? '/', [
       _cookie(
         cookies.session,
         value,

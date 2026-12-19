@@ -30,7 +30,15 @@ const _mimeTypes = {
 };
 
 /// The paths, other than `/`, that answer with the web app (GH-53).
-const appPages = ['/invite', '/recover', '/verify-email', '/recover-email'];
+/// `/delete-account` is the page to delete an account, with a sign-in
+/// first when needed. A store listing can link to it.
+const appPages = [
+  '/invite',
+  '/recover',
+  '/verify-email',
+  '/recover-email',
+  '/delete-account',
+];
 
 /// One file of the web app, held in memory.
 class WebFile {
