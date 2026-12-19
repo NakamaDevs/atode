@@ -13,6 +13,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -434,7 +435,9 @@ class BackupTest(unittest.TestCase):
         for day in range(1, 10):
             path = self.backups / f"nightly-2026-11-0{day}.dump"
             path.write_text("old")
-            os.utime(path, (day * 86400, day * 86400))
+            # All are younger than 7 days, so only the count decides.
+            then = time.time() - (10 - day) * 3600
+            os.utime(path, (then, then))
         (self.backups / "before-0.0.1-000000000000.dump").write_text("keep")
         self.assertEqual(self.backup("nightly").returncode, 0)
         nightly = sorted(p.name for p in self.backups.glob("nightly-*.dump"))
@@ -443,6 +446,61 @@ class BackupTest(unittest.TestCase):
         self.assertNotIn("nightly-2026-11-02.dump", nightly)
         self.assertNotIn("nightly-2026-11-03.dump", nightly)
         self.assertTrue((self.backups / "before-0.0.1-000000000000.dump").exists())
+
+    def aged(self, name: str, days: float) -> Path:
+        """A file in the backups folder that is this many days old."""
+        path = self.backups / name
+        path.write_text("old")
+        then = time.time() - days * 86400
+        os.utime(path, (then, then))
+        return path
+
+    def test_GH105_AC13_nightly_deletes_release_dumps_after_28_days(self) -> None:
+        old = [
+            self.aged("before-0.1.0-0123456789ab.dump", 28.1),
+            self.aged("before-0.0.0-restore-20261101t000000.dump", 90),
+        ]
+        young = self.aged("before-0.2.0-0123456789ab.dump", 27.9)
+        self.assertEqual(self.backup("nightly").returncode, 0)
+        self.assertEqual([p.name for p in old if p.exists()], [])
+        self.assertTrue(young.exists())
+
+    def test_GH105_AC13_nightly_dumps_go_by_age_too(self) -> None:
+        # Nights with no dump must not keep an old one longer.
+        old = self.aged("nightly-2026-11-01.dump", 7.1)
+        young = self.aged("nightly-2026-11-03.dump", 6.9)
+        self.assertEqual(self.backup("nightly").returncode, 0)
+        self.assertFalse(old.exists())
+        self.assertTrue(young.exists())
+
+    def test_GH105_AC13_a_dump_that_was_cut_off_goes_after_a_day(self) -> None:
+        old = self.aged("before-0.1.0-0123456789ab.dump.partial", 2.1)
+        young = self.aged("before-0.2.0-0123456789ab.dump.partial", 0.1)
+        self.assertEqual(self.backup("nightly").returncode, 0)
+        self.assertFalse(old.exists())
+        self.assertTrue(young.exists())
+
+    def test_GH105_AC14_a_failed_dump_deletes_no_old_dump(self) -> None:
+        kept = [
+            self.aged("before-0.1.0-0123456789ab.dump", 90),
+            self.aged("nightly-2026-11-01.dump", 90),
+        ]
+        self.assertNotEqual(self.backup("nightly", FAKE_DUMP_FAILS="1").returncode, 0)
+        self.assertEqual([p.name for p in kept if not p.exists()], [])
+
+    def test_GH105_AC14_a_release_dump_deletes_nothing(self) -> None:
+        old = self.aged("before-0.1.0-0123456789ab.dump", 90)
+        self.assertEqual(self.backup("before-0.3.0-0123456789ab").returncode, 0)
+        self.assertTrue(old.exists())
+
+    def test_GH105_AC14_the_prune_touches_only_dumps_of_its_own_folder(self) -> None:
+        other = self.aged("owner-copy.dump", 90)
+        folder = self.backups / "keep"
+        folder.mkdir()
+        inside = self.aged("keep/before-0.1.0-0123456789ab.dump", 90)
+        self.assertEqual(self.backup("nightly").returncode, 0)
+        self.assertTrue(other.exists())
+        self.assertTrue(inside.exists())
 
     def test_M7_AC6_a_failed_dump_fails_and_leaves_no_file(self) -> None:
         result = self.backup("nightly", FAKE_DUMP_FAILS="1")

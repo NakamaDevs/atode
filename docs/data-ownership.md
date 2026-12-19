@@ -49,9 +49,13 @@ undo it. These copies stay for some time:
 |---|---|
 | A connected mirror | Some seconds |
 | A mirror that is off | Until it connects again, or until its owner deletes it |
-| Nightly database dumps | Until 7 newer dumps exist |
-| `before-<release>` dumps | Until the owner of the server deletes them |
+| Nightly database dumps | 7 days, until the next nightly run |
+| `before-<release>` dumps | 28 days, until the next nightly run |
 | Your devices and your own backups | Until you delete them |
+
+`deploy/backup.sh` deletes the old dumps after each good nightly dump. While
+the nightly dump fails or the timer is off, the old dumps stay. A server
+without that timer has the dumps that its owner makes.
 
 A restore of an old dump brings a deleted account back. The owner of the
 server must then delete it again.

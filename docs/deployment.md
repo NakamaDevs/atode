@@ -539,7 +539,8 @@ container with the command in [Accounts and sign-in](#accounts-and-sign-in).
 ## Disk space
 
 The VM disk is 25 GB. Each release keeps its directory, its loaded image, and
-a `before-<release>.dump`. Nothing deletes them yet. To free space, delete old
+a `before-<release>.dump`. The nightly backup deletes the dumps after 28 days.
+Nothing deletes the releases and the images yet. To free space, delete old
 releases that `current` does not point to, their images, and their dumps:
 
 ```sh
@@ -556,8 +557,16 @@ df -h /
 The systemd timer `atode-backup.timer` runs `backup.sh nightly` at 03:30 UTC,
 plus a random delay of up to 10 minutes. The script writes a compressed
 custom-format `pg_dump` to `shared/backups/nightly-<UTC date>.dump` and keeps
-the 7 newest nightly files. The `before-<release>.dump` files stay until you
-delete them.
+the 7 newest nightly files of the last 7 days. It also deletes each
+`before-<release>.dump` that is 28 days old, and each `.partial` file that is
+one day old (#105). So the data of a deleted account leaves the dumps in less
+than 30 days. The age is the modification time of the file.
+
+The script deletes old dumps only after a good new dump. When the nightly dump
+fails, nothing goes, and the limits above do not hold until it works again.
+The prune runs from `current/backup.sh`, so a rollback to a release without it
+stops it. A rollback that needs a `before-<release>.dump` works for 28 days.
+To keep one dump longer, copy it to another folder, and delete it yourself.
 
 The backups stay on the VM. exe.dev disk replication does not protect against
 a bad migration or a delete, and nothing copies the backups off the VM yet.

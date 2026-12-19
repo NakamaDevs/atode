@@ -84,16 +84,25 @@ signs in and comes back to the same page.
 
 ## Retention after a deletion
 
-"Today" is what the code does. The owner decides the proposed numbers.
+"Now" is what the code does. The owner decides the numbers.
 
-| Copy | Today | Proposed |
+| Copy | Now | Open |
 |---|---|---|
-| Server database | Gone at once | No change |
-| Export file | Gone at once; else after 24 hours | No change |
-| Mirror | Follows in about a second while connected | Same; a mirror that is off for 30 days is deleted |
-| Nightly dumps | The 7 newest stay | 7 days |
-| `before-<release>` dumps | Stay until a person deletes them | 30 days, deleted by the backup timer |
-| Copies on the person's devices and in their backups | Stay | Stay; the person deletes them |
+| Server database | Gone at once | - |
+| Export file | Gone at once; else after 24 hours | - |
+| Mirror | Follows in about a second while connected. A mirror that is off keeps its copy until it connects, or until its owner deletes it | No time limit: see below |
+| Nightly dumps | 7 days, until the next nightly run | - |
+| `before-<release>` dumps | 28 days, until the next nightly run, so less than 30 days | - |
+| Copies on the person's devices and in their backups | Stay until the person deletes them | - |
+
+The dump limits need a nightly dump that works. The script deletes nothing
+after a failed dump, because an old dump can then be the last good one.
+
+**No time limit for a mirror that is off.** The mirror makes no dumps, so it
+has none to delete. Its copy is the database itself. No code can run on a host
+that is off. A mirror that deletes itself after 30 days with no main server
+could delete the last copy after the main host is lost. So the privacy policy
+must not give a number for it.
 
 **A restore brings deleted accounts back.** A dump from before a deletion
 still has the account. Proposal: keep the random account ID and the time of
@@ -195,6 +204,20 @@ Scenario: GH105-AC12 A deletion stops the export
 ```
 
 ```gherkin
+Scenario: GH105-AC13 Old dumps go
+  Given a release dump of 28 days, a nightly dump of 7 days, and younger ones
+  When the nightly backup writes a good dump
+  Then the two old dumps are deleted and the younger ones stay
+```
+
+```gherkin
+Scenario: GH105-AC14 The prune never takes the last backup
+  Given old dumps
+  When the nightly dump fails, or an install writes a release dump
+  Then no old dump is deleted
+```
+
+```gherkin
 Scenario: GH106-AC1 Only the signed-in person gets the export
   Given an export file of one account
   When another account, a device token, no session, or a wrong Origin asks for it
@@ -257,5 +280,6 @@ Scenario: GH106-AC8 A large account exports
 Server integration tests prove GH105-AC4 to AC12 and GH106-AC1 to AC7. Tests
 of each client prove GH105-AC1. Web controller tests and a local Chrome E2E
 prove GH105-AC2, AC3, AC5, and AC6. A local load run proves GH106-AC8. The
+prune tests in `scripts/test_deploy_scripts.py` prove GH105-AC13 and AC14. The
 deployed check waits for the server deploy and uses only the synthetic E2E
 account.

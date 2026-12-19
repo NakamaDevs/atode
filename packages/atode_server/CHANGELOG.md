@@ -21,6 +21,9 @@ under the new version. See `docs/releasing.md`.
   give a signed-in person one zip with all their data (#106). `atode
   restore` reads the unpacked folder. The server keeps the file for 24
   hours, and deletes it with the account or at a new start.
+- The nightly backup deletes each `before-<release>` dump after 28 days and
+  each nightly dump after 7 days (#105). It does so only after a good new
+  dump.
 - `/auth/github/start?return=/delete-account` goes back to that page after
   the sign-in (#105). Any other `return` value goes to `/`.
 - `account.listSessions`, `account.renameSession`, and
