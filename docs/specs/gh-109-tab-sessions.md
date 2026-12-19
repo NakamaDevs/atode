@@ -7,9 +7,10 @@ GoodLinks import (#41) ends.
 
 ## Goal
 
-One action in the popup saves each tab of the window, pinned or not, to
-Atode with one session tag. A second action also closes the tabs that it
-saved. The popup lists the sessions and opens one again in a new window.
+One action saves each tab of the window, pinned or not, to Atode with one
+session tag. It then shows the session in the web app and closes the tabs
+that it saved. The popup lists the sessions and opens one again in a new
+window.
 
 ## What exists today
 
@@ -30,7 +31,8 @@ Production has the three calls. This feature needs no server change.
 
 ## Scope and non-goals
 
-In scope: the two save actions, the list of sessions, and the reopen.
+In scope: the save, its options, the click, the menu, the shortcuts, the list
+of sessions, and the reopen. Part 2 adds the Sessions page of the web app.
 
 Not in scope:
 
@@ -38,7 +40,8 @@ Not in scope:
   each window from its own popup. A later issue can add it.
 - The pinned state, tab groups, scroll positions, and form data. Atode has
   no field for them. A reopened tab is not pinned.
-- A rename or a delete of a session.
+- A rename or a delete of a session in the extension. Part 2 does it on the
+  web.
 - An automatic retry of a session. See decision 6.
 
 ## Decisions
