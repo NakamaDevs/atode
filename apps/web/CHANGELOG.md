@@ -8,6 +8,10 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The page `/delete-account` offers a backup of all data first, and the
+  deletion of the account second (#105, #106). A person with no session
+  signs in and comes back to the page. A deletion needs a sign-in of the
+  last 10 minutes and the typed account name. The account page links to it.
 - The Sessions page lists the sessions that the extension saved, newest
   first (#109). It shows the links of a session, 50 at a time, renames a
   session, and removes its tag. The links stay. This version needs a

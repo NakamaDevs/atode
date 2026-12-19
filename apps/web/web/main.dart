@@ -6,6 +6,9 @@ import 'dart:js_interop';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/sentry_browser.dart';
 import 'package:atode_web/src/account_api.dart';
+import 'package:atode_web/src/account_data_api.dart';
+import 'package:atode_web/src/account_data_controller.dart';
+import 'package:atode_web/src/account_data_view.dart';
 import 'package:atode_web/src/address.dart';
 import 'package:atode_web/src/app_controller.dart';
 import 'package:atode_web/src/app_view.dart';
@@ -70,14 +73,29 @@ void _start() {
   // Read the sign-in result once, then drop it from the address (#43).
   final clean = withoutSignIn(path, _search, fragment);
   if (clean != null) _replaceState(null, '', clean);
+  final passkeys = ServerPasskeyApi(
+    client,
+    PasskeyFlow(const BrowserAuthenticator(), postJson),
+  );
+  if (path == deleteAccountPath) {
+    runApp(
+      AccountDataView(
+        AccountDataController(
+          ServerAccountDataApi(client),
+          passkeys,
+          forget: () => BrowserViewport().store(null),
+        ),
+        signin: signin,
+      ),
+      attachTo: '#app',
+    );
+    return;
+  }
   final controller = AppController(
     ServerAccountApi(client),
     viewport: BrowserViewport(),
     copyText: (text) => _writeText(text).toDart,
-    passkeys: ServerPasskeyApi(
-      client,
-      PasskeyFlow(const BrowserAuthenticator(), postJson),
-    ),
+    passkeys: passkeys,
     email: ServerEmailApi(postJson),
     // Replaces the address, so the code of an invite link is not in
     // the address bar or the history (GH53-AC11).

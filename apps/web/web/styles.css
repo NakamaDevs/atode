@@ -52,6 +52,10 @@ li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padd
 .sign-in form { justify-content: center; }
 .sign-in-actions { margin-top: 1rem; }
 
+/* The page that backs up and deletes the account (GH-105). */
+header h1 a { text-decoration: none; }
+.button.destructive { border-color: var(--destructive); color: var(--destructive); }
+
 /* The search and the filters (GH-99). */
 .search { margin: 1rem 0; }
 .search-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }

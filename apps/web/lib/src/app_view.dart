@@ -3,6 +3,7 @@ import 'package:jaspr/jaspr.dart';
 
 import 'package:atode_core/atode_core.dart' show LinkSource;
 
+import 'account_data_controller.dart' show deleteAccountPath;
 import 'app_controller.dart';
 import 'search.dart';
 import 'sessions_view.dart';
@@ -119,6 +120,7 @@ class _AppViewState extends State<AppView> {
         _clients(),
         _backups(),
         if (_c.archived != null) _archive() else _links(),
+        _accountData(),
       ],
     },
   ]);
@@ -1144,6 +1146,21 @@ class _AppViewState extends State<AppView> {
       ],
     );
   }
+
+  /// The way to the page that backs up and deletes the account (GH-105).
+  Component _accountData() => section(
+    attributes: {'data-test': 'account-data'},
+    [
+      h2([Component.text('Your data')]),
+      p([
+        a(
+          href: deleteAccountPath,
+          attributes: {'data-action': 'open-account-data'},
+          [Component.text('Download a backup, or delete your account')],
+        ),
+      ]),
+    ],
+  );
 
   Component _button(String action, String text, void Function() onClick) =>
       button(
