@@ -3,8 +3,8 @@
 Issue: [#41](https://github.com/NakamaDevs/atode/issues/41).
 Milestone: Server v1.
 
-Status: step 1 (the schema step) is in work. Step 2 (the import) starts
-only after step 1 is live in production.
+Status: steps 1 to 3 are released. The real import ran from 2026-12-18
+to 2026-12-20. See "What was done" at the end of the run plan.
 
 Sources: the research note
 [`docs/research/2026-12-08-goodlinks-export.md`](../research/2026-12-08-goodlinks-export.md)
@@ -753,19 +753,18 @@ no article. It keeps their 64-bit FNV-1a hashes, with no URL, in
 run that goes on after a stop uses that file. So a link that the stopped
 run saved with no article is still new, and its article is read.
 
-The real run uses the option for the first `--restart` run of step 6
-(2026-12-19). Step 4 asked GoodLinks for the article of each of the
-141,997 links, so only the 6,456 links that the old pager left out need a
-read. The second `--restart` run uses `--no-articles`: its purpose is
-`new` 0.
+The real run used the option for the first `--restart` run of step 6
+(2026-12-20). Step 4 asked GoodLinks for the article of each of the
+141,997 links, so only the 6,456 links that the old pager left out
+needed a read. The coordinator stopped that run after 3 pages, and the
+second `--restart` run was not done. See "What was done" below.
 
-What the two runs do not prove:
+What the real run does not prove:
 
 - A link that had no cached article in step 4 (61,642 links) is not
   asked again. If GoodLinks cached its text later, Atode does not get it.
 - A stored article is not compared with the cached text of GoodLinks now.
 - The 43 articles over 1 MiB stay skipped.
-- The second run proves nothing about articles: it reads none.
 
 ```gherkin
 Scenario: GH41-AC42 The import output has no article text
@@ -960,6 +959,34 @@ Scenario: GH41-AC48 The run evidence checks the article text
   Then goodlinks_run_evidence.py exits 1 and names the failed check
   And the table has the article counts of the run, the second run, and production
 ```
+
+### What was done (2026-12-18 to 2026-12-20)
+
+The run did not follow the plan to the end. The evidence is
+`evidence/cli-v0.8.2/goodlinks-run.md`, counts only.
+
+1. Steps 1 to 5 ran as planned. Step 4 read 142,025 links and stored
+   140,609 new links. It counted 80,200 stored articles, and production
+   has 79,382 (see the evidence). The step 5 fingerprint found
+   that the pager left out 6,456 links, and cli 0.8.2 fixed it
+   (GH41-AC50).
+2. Step 6, run 1 (`--restart --articles-for-new-links`) stopped after 3
+   pages on a SIGINT from the coordinator, with 1,218 new links. Each
+   `goodlinks` call opens the GoodLinks app on the owner's screen, and the
+   owner did not want that for longer.
+3. The coordinator imported the remaining 4,710 links from the owner's
+   GoodLinks JSON export, with the same cli 0.8.2 binary,
+   `--restart --no-articles`, and a stand-in for `--goodlinks-bin`. These
+   links have no article text and no highlights, and the export fields
+   only (#114).
+4. The second `--restart` run was not done, so
+   `scripts/goodlinks_run_evidence.py` was not used. GH41-AC48 is not
+   met by a real run: only its unit tests pass.
+5. Instead, an offline check compared the export with production by
+   normalized URL: 0 of the 146,949 http links of the export are missing
+   in Atode. Tags, favorite, saved time, and read time were not compared.
+
+A supported import of the export file is #115.
 
 
 ## Risks
