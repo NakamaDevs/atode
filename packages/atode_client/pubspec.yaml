@@ -13,7 +13,7 @@ dependencies:
   crypto: 3.0.8
   # The HTTP client of TransportClient (#21). The same version as in the
   # root pubspec.lock, where serverpod_client brings it.
-  http: 1.6.0
+  http: 1.7.0
   # 4.2.0 was published on 2026-12-05, outside the 7-day quarantine.
   serverpod_client: 4.2.0
 
