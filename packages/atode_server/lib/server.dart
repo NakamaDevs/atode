@@ -38,6 +38,7 @@ import 'src/telemetry/tracing.dart';
 import 'src/web/gzip_answers.dart';
 import 'src/web/legacy_host.dart';
 import 'src/web/loopback_only.dart';
+import 'src/web/privacy_page.dart';
 import 'src/web/web_files.dart';
 
 export 'src/auth/github_sign_in.dart' show GitHubSignInConfig;
@@ -202,6 +203,8 @@ Future<Serverpod> startServer(
   pod.server.addMiddleware(renewSessionCookie());
   // The download of the data of an account (GH-106).
   pod.server.addMiddleware(exportRoute(pod));
+  // The privacy policy, with no sign-in and no web app build (GH84-AC8).
+  pod.server.addMiddleware(privacyPage());
   // The built web app, on the same origin as the API (M10-AC1 to AC5).
   final webDir = env[webDirVariable] ?? 'web';
   final webFiles = WebFiles.load(webDir);

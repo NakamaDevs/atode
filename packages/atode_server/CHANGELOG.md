@@ -21,6 +21,10 @@ under the new version. See `docs/releasing.md`.
   time, archive time, favorite, and `customAttributes` when the client sent
   the save later. This corrects each client that is installed now: the
   Chrome extension, the mobile app, the desktop app, and the CLI.
+- `GET /privacy` shows the Atode privacy policy as HTML, with no sign-in,
+  no script, and no web app build (#84, GH84-AC8). The text is
+  `docs/privacy-policy.md`; `tool/write_privacy_policy.dart` copies it into
+  the server, and a test keeps the copy equal to the file.
 
 ## [0.16.0] - 2026-12-19
 
