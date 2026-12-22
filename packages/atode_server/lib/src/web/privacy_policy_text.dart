@@ -28,18 +28,21 @@ server. This policy does not cover their server. Ask that operator.
 - Atode has no analytics, no tracking, and no third-party scripts.
 - Atode does not read your browsing history.
 - The Chrome extension and the apps do not read the content of a page.
-  Page text reaches the server only when the CLI imports it from
-  GoodLinks. See [Data on the server](#data-on-the-server).
+  Of the Atode apps, only two send the text of a page to the server: the
+  GoodLinks import of the CLI, and a restore from a backup folder with
+  the CLI or the macOS app. See [Data on the server](#data-on-the-server).
 - The Chrome extension reads your open tabs only when you ask it to: to
   save one tab, to save all tabs of a window, or to open Atode. See
   [Data of the Chrome extension](#data-of-the-chrome-extension).
-- Atode does not use your data for a purpose other than your reading
-  list.
+- Atode uses your data only to run the service: to give you your reading
+  list, to sign you in, and to protect your account and the server, for
+  example with rate limits and the bot check.
 
 ## Data on the server
 
 The server keeps this data in a PostgreSQL database. It keeps the data
-only to give you your reading list on each of your devices.
+only to give you your reading list on each of your devices, to sign you
+in, and to protect your account and the server.
 
 | Data | Why | How long |
 |---|---|---|
@@ -51,7 +54,7 @@ only to give you your reading list on each of your devices.
 | A recovery email address and the time of its check, if you set one | Only to send the address check and the recovery link | Until you remove it |
 | The links that you save: address, title, tags (a session of saved tabs is a tag), favorite, read and archive state, save time, source, and the device that saved it | Your reading list | Until the account is deleted. See [Delete your data](#delete-your-data) |
 | Your notes and highlights, and the data that an import adds to a link | Your reading list | As the links |
-| The text of a saved page, in Markdown, when the CLI imports it from GoodLinks | To show and search the page | Until you delete the link |
+| The text of a saved page, in Markdown, when the CLI imports it from GoodLinks, or a restore sends it from a backup folder | To show and search the page | Until you delete the link |
 | Each device that you sign in: the name, the kind, a random installation ID, the sign-in method, and the times of sign-in and last use | To show your devices and to sign them out | Until you sign the device out, then 30 days |
 | Hashes of the device tokens and of the web session | To check each call | Until sign-out, or 30 days with no use |
 | The backup report of a device: the device name, the time, the result, the number of links, the folder name, and a hash of the backup | To show the state of your backups | Until the account is deleted |
@@ -93,9 +96,13 @@ The web app keeps no data in the local storage of the browser.
 
 ## Data of the Chrome extension
 
-The extension sends data only after you choose "Sign in" on its options
-page. It sends the data only to the server on the options page. With no
-sign-in, it sends nothing.
+The extension sends data only after you connect it to a server on its
+options page: with "Sign in", or with an API token that you paste under
+"Use an API token instead". When you save a token, the extension makes
+one call to the server to check it. The extension sends data only to the
+server on the options page. With no sign-in and no token, it sends
+nothing to a server. Each call gives the server the IP address of your
+computer. See [Network addresses](#network-addresses).
 
 | Item | Data | Where |
 |---|---|---|
@@ -131,8 +138,8 @@ times, and it reads no page content:
   tab of your Atode server, to show that tab. It sends nothing of it.
 
 "Save all tabs" goes straight to the server, with no queue in the
-browser. Before you sign in, it saves nothing, keeps nothing, and closes
-no tab.
+browser. Before you connect it to a server, it saves nothing, keeps
+nothing, and closes no tab.
 
 ### Google APIs
 
@@ -171,10 +178,13 @@ does not write an email address, a code, or a recovery link to its log.
 
 Each night the server writes a copy of its database to the disk of the
 same virtual machine. It keeps the 7 newest nightly copies, of the last 7
-days. Before each update of the server it writes one more copy, and the
-nightly run deletes that copy after 28 days. So data that you delete can
-stay in a backup copy for up to 28 days after the deletion. The operator
-can keep a copy longer by moving it to another folder.
+days. Before each update of the server it writes one more copy. After a
+good nightly copy, the nightly run deletes each update copy that is 28
+days old or older. A night with a failed copy deletes nothing. So data
+that you delete normally stays in a backup copy for about 28 to 30 days
+after the deletion, and longer if nightly copies fail. The operator can
+also copy a backup to another folder. Such a copy is outside this rule
+and this policy sets no time limit for it.
 
 ## Mirrors
 
@@ -190,9 +200,10 @@ reaches it in about a second.
   read it again (`atode restore`).
 - On the page `https://atode.nakamadevs.com/delete-account`, ask the
   server for an export of all your data. The server makes one zip file,
-  with your account data, your links, and the text of your pages. It keeps the file for 24 hours,
-  or until it restarts. Each column in the account data is named in the
-  source, so no secret goes into an export by accident.
+  with your account data, your links, and the text of your pages. It
+  keeps the file for 24 hours, or until it restarts. Each column in the
+  account data is named in the source, so no secret goes into an export
+  by accident.
 
 ## Delete your data
 
