@@ -107,8 +107,15 @@ def main() -> int:
             check=True,
             stdout=subprocess.DEVNULL,
         )
+        server = "http://127.0.0.1:9/"
         (filled / "default" / "atode.config.v1.json").write_text(
-            json.dumps({"serverUrl": "http://127.0.0.1:9/"})
+            json.dumps({"serverUrl": server})
+        )
+        # A profile that synced before. Without this, the first command that
+        # changes a link queues all links for the server, and the time is the
+        # time of that queue.
+        (filled / "default" / "atode.sync.v1.json").write_text(
+            json.dumps({"serverUrl": server, "pending": [], "changes": {}})
         )
         homes = [filled]
         if len(binaries) == 2:
