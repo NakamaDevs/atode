@@ -6,7 +6,7 @@ import 'dart:io';
 import 'package:atode_backup/atode_backup_io.dart';
 import 'package:test/test.dart';
 
-import 'format_test.dart' show content;
+import 'format_test.dart' show content, createdAt, records;
 
 void main() {
   group('the folder', () {
@@ -51,6 +51,87 @@ void main() {
         expect(written.linksSha256, matches(RegExp(r'^[0-9a-f]{64}$')));
       },
     );
+
+    test(
+      'GH94-AC2: a backup from pages has the bytes of one from memory',
+      () async {
+        final texts = [
+          for (final (i, text) in ['# One\n', 'Zwei "ü"\n'].indexed)
+            BackupArticle.text(
+              normalizedUrl: 'https://example.com/$i',
+              source: 'goodlinks',
+              text: text,
+            ),
+        ];
+        for (final all in [
+          records(0),
+          records(1),
+          {
+            ...records(7),
+            'https://example.com/odd': {
+              'title': 'line\nend \\n "quote" \u2028 日本語',
+              'empty': <String, Object?>{},
+              'list': <Object?>[],
+            },
+            'https://example.com/text': 'not a map',
+            'https://example.com/null': null,
+          },
+        ]) {
+          final keys = all.keys.toList()..sort();
+          final expected = buildBackup(
+            records: all,
+            createdAt: createdAt,
+            device: 'desktop-macos',
+            appVersion: '0.4.0',
+            articles: texts,
+          );
+          for (final size in [1, 3, 100]) {
+            final result = await BackupFolder(root).writePages(
+              Stream.fromIterable([
+                for (var i = 0; i < keys.length; i += size)
+                  [for (final key in keys.skip(i).take(size)) all[key]],
+                <Object?>[],
+              ]),
+              createdAt: createdAt,
+              device: 'desktop-macos',
+              appVersion: '0.4.0',
+              articles: texts,
+            );
+            final written = result as BackupWritten;
+            expect(written.linkCount, all.length);
+            for (final file in expected.files) {
+              expect(
+                File('${written.path}/${file.name}').readAsBytesSync(),
+                file.bytes,
+                reason: '${file.name}, ${all.length} records, pages of $size',
+              );
+            }
+            expect(
+              written.linksSha256,
+              digestOf(expected.files.first.bytes).sha256,
+            );
+            Directory(written.path).deleteSync(recursive: true);
+          }
+        }
+      },
+    );
+
+    test('GH94-AC4: a read that fails leaves the older backup only', () async {
+      final folder = BackupFolder(root, keep: 1);
+      await folder.write(content());
+      final before = names();
+      final result = await folder.writePages(
+        () async* {
+          yield records(2).values.toList();
+          throw const FileSystemException('The disk is gone');
+        }(),
+        createdAt: createdAt.add(const Duration(days: 1)),
+        device: 'desktop-macos',
+        appVersion: '0.4.0',
+      );
+      expect((result as BackupFailed).reason, contains('The disk is gone'));
+      expect(names(), before);
+    });
 
     test('GH71-AC4: a file that reads back wrong stops the rename', () async {
       final folder = BackupFolder(

@@ -57,32 +57,98 @@ final class BackupFolder {
   /// checks each file, and then renames the folder (GH71-AC4). Then it
   /// deletes the oldest backups of the same device, so [keep] stay
   /// (GH71-AC6). A failure deletes only the temporary folder (GH71-AC5).
-  Future<BackupResult> write(BackupContent content) async {
+  Future<BackupResult> write(BackupContent content) => _commit(content.name, (
+    folder,
+  ) async {
+    await _writeFiles(folder, content.files);
+    final links = content.files.firstWhere((file) => file.name == linksFile);
+    return (count: content.linkCount, links: digestOf(links.bytes));
+  });
+
+  /// Writes a backup whose records come in [pages], as [write] does, and
+  /// never holds more than one page (GH94-AC2). The records are in the
+  /// order of their keys.
+  Future<BackupResult> writePages(
+    Stream<List<Object?>> pages, {
+    required DateTime createdAt,
+    required String device,
+    required String appVersion,
+    List<BackupArticle> articles = const [],
+  }) => _commit(backupName(createdAt, device), (folder) async {
+    var count = 0;
+    var bytes = 0;
+    late final Digest digest;
+    final hash = sha256.startChunkedConversion(
+      ChunkedConversionSink.withCallback((all) => digest = all.single),
+    );
+    final file = await File('${folder.path}/$linksFile')
+        .open(mode: FileMode.writeOnly);
+    try {
+      Future<void> add(List<int> part) async {
+        hash.add(part);
+        bytes += part.length;
+        await file.writeFrom(part);
+      }
+
+      await for (final page in pages) {
+        if (page.isEmpty) continue;
+        await add(linksPart(page, first: count == 0));
+        count += page.length;
+      }
+      await add(linksEnd(empty: count == 0));
+      await file.flush();
+    } finally {
+      await file.close();
+    }
+    hash.close();
+    final links = (bytes: bytes, sha256: '$digest');
+    await _writeFiles(
+      folder,
+      articlesAndManifest(
+        createdAt: createdAt,
+        device: device,
+        appVersion: appVersion,
+        linkCount: count,
+        links: links,
+        articles: articles,
+      ),
+    );
+    return (count: count, links: links);
+  });
+
+  Future<void> _writeFiles(Directory folder, List<BackupFile> files) async {
+    if (files.any((file) => file.name.startsWith('$articlesFolder/'))) {
+      await Directory('${folder.path}/$articlesFolder').create();
+    }
+    for (final file in files) {
+      final target = File('${folder.path}/${file.name}');
+      if (file.copyFrom case final source?) {
+        await File(source).copy(target.path);
+      } else {
+        await _write(target, file.bytes);
+      }
+    }
+  }
+
+  /// Runs [fill] on a temporary folder, checks it, and gives it [name].
+  Future<BackupResult> _commit(
+    String name,
+    Future<({int count, FileDigest links})> Function(Directory folder) fill,
+  ) async {
     if (!directory.existsSync()) {
       return BackupFailed('The folder ${directory.path} does not exist.');
     }
-    final device = _device(content.name);
-    final target = Directory(_path(content.name));
+    final device = _device(name);
+    final target = Directory(_path(name));
     if (target.existsSync()) {
-      return BackupFailed('A backup ${content.name} already exists.');
+      return BackupFailed('A backup $name already exists.');
     }
     _removeTemporary(device);
-    final temporary = Directory(_path('.${content.name}.partial'));
+    final temporary = Directory(_path('.$name.partial'));
+    final ({int count, FileDigest links}) written;
     try {
       await temporary.create();
-      if (content.files.any(
-        (file) => file.name.startsWith('$articlesFolder/'),
-      )) {
-        await Directory('${temporary.path}/$articlesFolder').create();
-      }
-      for (final file in content.files) {
-        final target = File('${temporary.path}/${file.name}');
-        if (file.copyFrom case final source?) {
-          await File(source).copy(target.path);
-        } else {
-          await _write(target, file.bytes);
-        }
-      }
+      written = await fill(temporary);
       final problems = await _check(temporary.path);
       if (problems.isNotEmpty) {
         throw StateError(
@@ -92,17 +158,14 @@ final class BackupFolder {
       await temporary.rename(target.path);
     } on Object catch (error) {
       if (temporary.existsSync()) temporary.deleteSync(recursive: true);
-      return BackupFailed(
-        'The backup ${content.name} failed: ${_reason(error)}',
-      );
+      return BackupFailed('The backup $name failed: ${_reason(error)}');
     }
     _removeOld(device);
-    final links = content.files.firstWhere((file) => file.name == linksFile);
     return BackupWritten(
-      content.name,
+      name,
       target.path,
-      content.linkCount,
-      sha256.convert(links.bytes).toString(),
+      written.count,
+      written.links.sha256,
     );
   }
 

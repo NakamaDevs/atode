@@ -128,6 +128,25 @@ const _encoder = JsonEncoder.withIndent('  ');
 
 List<int> _json(Object? value) => utf8.encode('${_encoder.convert(value)}\n');
 
+/// The text of [records] in `links.json`, for a writer that has them in
+/// pages (GH94-AC2). [first] is true for the first record of the file. The
+/// writer adds [linksEnd] after the last one.
+List<int> linksPart(List<Object?> records, {required bool first}) {
+  final out = StringBuffer();
+  for (final record in records) {
+    // A line end is only between the parts of a value: JSON escapes the
+    // line ends in a text.
+    final text = _encoder.convert(record).replaceAll('\n', '\n  ');
+    out.write('${first ? '[' : ','}\n  $text');
+    first = false;
+  }
+  return utf8.encode(out.toString());
+}
+
+/// The end of `links.json` after [linksPart].
+List<int> linksEnd({required bool empty}) =>
+    utf8.encode(empty ? '[]\n' : '\n]\n');
+
 /// Builds a backup of [records] (GH71-AC1, GH71-AC2).
 ///
 /// [records] maps the normalized URL of each link to its record, exactly
@@ -148,36 +167,60 @@ BackupContent buildBackup({
 }) {
   final keys = records.keys.toList()..sort();
   final links = _json([for (final key in keys) records[key]]);
-  final sorted = [...articles]
-    ..sort((a, b) => a.normalizedUrl.compareTo(b.normalizedUrl));
-  final articleFiles = [
-    for (final article in sorted)
-      (article: article, name: articleName(article.normalizedUrl)),
-  ];
-  final manifest = buildManifest(
+  final rest = articlesAndManifest(
     createdAt: createdAt,
     device: device,
     appVersion: appVersion,
     linkCount: keys.length,
     links: digestOf(links),
-    articles: [
-      for (final article in sorted)
-        (
-          normalizedUrl: article.normalizedUrl,
-          source: article.source,
-          digest: article.digest,
-        ),
-    ],
+    articles: articles,
   );
   return BackupContent(backupName(createdAt, device), keys.length, [
     BackupFile(linksFile, links),
-    for (final (:article, :name) in articleFiles)
-      if (article.markdown case final bytes?)
-        BackupFile(articlePath(name), bytes)
-      else
-        BackupFile.copy(articlePath(name), article.path!),
-    BackupFile(manifestFile, manifest),
+    ...rest,
   ]);
+}
+
+/// The files of a backup after `links.json`: the [articles], and the
+/// manifest as the last one.
+List<BackupFile> articlesAndManifest({
+  required DateTime createdAt,
+  required String device,
+  required String appVersion,
+  required int linkCount,
+  required FileDigest links,
+  required List<BackupArticle> articles,
+}) {
+  final sorted = [...articles]
+    ..sort((a, b) => a.normalizedUrl.compareTo(b.normalizedUrl));
+  return [
+    for (final article in sorted)
+      if (article.markdown case final bytes?)
+        BackupFile(articlePath(articleName(article.normalizedUrl)), bytes)
+      else
+        BackupFile.copy(
+          articlePath(articleName(article.normalizedUrl)),
+          article.path!,
+        ),
+    BackupFile(
+      manifestFile,
+      buildManifest(
+        createdAt: createdAt,
+        device: device,
+        appVersion: appVersion,
+        linkCount: linkCount,
+        links: links,
+        articles: [
+          for (final article in sorted)
+            (
+              normalizedUrl: article.normalizedUrl,
+              source: article.source,
+              digest: article.digest,
+            ),
+        ],
+      ),
+    ),
+  ];
 }
 
 /// One article as [buildManifest] lists it.

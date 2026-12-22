@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:atode_local_io/atode_local_io.dart';
 
@@ -27,18 +28,40 @@ KeyedStorageArea openProfileArea(Directory folder) => BucketFileStorageArea(
   fileCreated: (path) => setMode(path, 0x180),
 );
 
-/// The stored record of each link of [area], by normalized url, as
-/// `Link.toJson` wrote it, for a backup (GH77-AC54). A record that is not
-/// readable is there too, as it is stored.
+/// The stored record of each link of [area], as `Link.toJson` wrote it, in
+/// the order of the normalized urls and in pages of [size], for a backup
+/// (GH77-AC54, GH94-AC3). A record that is not readable is there too, as it
+/// is stored. A record that goes while the caller reads is not there.
 ///
 /// It moves the old single value first, when there is one, so the caller
 /// holds the lock of the profile. Throws [FormatException] when the old
 /// value is not a JSON object.
-Future<Map<String, Object?>> storedLinkRecords(KeyedStorageArea area) async {
+Future<Stream<List<Object?>>> storedLinkPages(
+  KeyedStorageArea area, {
+  int size = 1000,
+}) async {
   await KeyedLinkStore(area).ready();
-  final stored = await area.getPrefixed(KeyedLinkStore.keyPrefix);
-  return {
-    for (final entry in stored.entries)
-      entry.key.substring(KeyedLinkStore.keyPrefix.length): entry.value,
-  };
+  if (area is! KeyListArea) {
+    final stored = await area.getPrefixed(KeyedLinkStore.keyPrefix);
+    final keys = stored.keys.toList()..sort();
+    return Stream.value([for (final key in keys) stored[key]]);
+  }
+  final keys = await area.keysWithPrefix(KeyedLinkStore.keyPrefix)
+    ..sort();
+  return _pages(area, keys, size);
+}
+
+Stream<List<Object?>> _pages(
+  KeyedStorageArea area,
+  List<String> keys,
+  int size,
+) async* {
+  for (var start = 0; start < keys.length; start += size) {
+    final page = keys.sublist(start, min(start + size, keys.length));
+    final stored = await area.getMany(page);
+    yield [
+      for (final key in page)
+        if (stored.containsKey(key)) stored[key],
+    ];
+  }
 }

@@ -544,24 +544,26 @@ final class AtodeService {
     int keep = 7,
   }) async {
     await sync();
-    final Map<String, Object?> records;
-    try {
-      records = await links.lock.run(() => storedLinkRecords(area));
-    } on FormatException {
-      return const BackupFailed(
-        'The stored links are not a JSON object. Nothing was written.',
-      );
-    }
     final articles = await backupArticles();
-    await folder.create(recursive: true);
-    final content = buildBackup(
-      records: records,
-      createdAt: _clock(),
-      device: device,
-      appVersion: appVersion,
-      articles: articles,
-    );
-    return BackupFolder(folder, keep: keep).write(content);
+    // The lock stays until the end: the write reads the records in pages.
+    return links.lock.run(() async {
+      final Stream<List<Object?>> pages;
+      try {
+        pages = await storedLinkPages(area);
+      } on FormatException {
+        return const BackupFailed(
+          'The stored links are not a JSON object. Nothing was written.',
+        );
+      }
+      await folder.create(recursive: true);
+      return BackupFolder(folder, keep: keep).writePages(
+        pages,
+        createdAt: _clock(),
+        device: device,
+        appVersion: appVersion,
+        articles: articles,
+      );
+    });
   }
 
   /// The articles for a backup (GH-41 Decision 15). It makes the mirror

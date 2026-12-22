@@ -13,6 +13,8 @@ under the new version. See `docs/releasing.md`.
   (#102). `ybp` stays on `/premium`, where it can select the plan.
 - A restore of a backup from before this rule keeps each article and adds
   no second link (#102).
+- `atode backup` writes the links in parts, so it does not hold the library
+  in memory (#94). The backup files do not change.
 
 ## [0.9.0] - 2026-12-23
 

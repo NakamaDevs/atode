@@ -3,6 +3,7 @@
 // clients.
 export 'package:atode_local/atode_local.dart'
     show
+        KeyListArea,
         KeyedLinkStore,
         KeyedStorageArea,
         LinkSnapshot,

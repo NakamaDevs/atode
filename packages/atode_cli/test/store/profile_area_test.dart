@@ -42,6 +42,14 @@ LinkSync open(Directory folder) {
   );
 }
 
+/// The records of a backup by the url in each one. The broken record has
+/// none, so its key is ''.
+Future<Map<Object?, Object?>> recordsOf(KeyedStorageArea area) async => {
+  await for (final page in await storedLinkPages(area, size: 2))
+    for (final record in page)
+      (record is Map ? record['normalizedUrl'] : null) ?? '': record,
+};
+
 void main() {
   late Directory temp;
   late Directory folder;
@@ -114,8 +122,8 @@ void main() {
       expect(await sync.store.find(read.normalizedUrl), read);
       expect(await sync.store.find(link(3).normalizedUrl), link(3));
       expect(await sync.store.list(includeArchived: true), hasLength(3));
-      final records = await storedLinkRecords(openProfileArea(folder));
-      expect(records['https://example.com/broken'], unreadable);
+      final records = await recordsOf(openProfileArea(folder));
+      expect(records[''], unreadable);
       expect(records, hasLength(4));
       expect(
         File(p.join(folder.path, 'atode.sync.v1.json')).readAsStringSync(),
@@ -181,11 +189,37 @@ void main() {
     );
     await sync.store.writeAll(put: [rich, link(2)]);
 
-    final records = await storedLinkRecords(openProfileArea(folder));
+    final records = await recordsOf(openProfileArea(folder));
 
     expect(jsonDecode(jsonEncode(records)), {
       rich.normalizedUrl: jsonDecode(jsonEncode(rich.toJson())),
       link(2).normalizedUrl: jsonDecode(jsonEncode(link(2).toJson())),
     });
+  });
+
+  test('GH94-AC3: the pages have each record one time, sorted', () async {
+    final sync = open(folder);
+    final links = [for (var i = 0; i < 400; i++) link(i)];
+    await sync.store.writeAll(put: links);
+    await sync.store.writeAll(
+      put: [for (final link in links.take(200)) link.markRead(noon)],
+      remove: [for (final link in links.skip(390)) link.normalizedUrl],
+    );
+    final area = openProfileArea(folder);
+    await area.set('${KeyedLinkStore.keyPrefix}https://zzz.example/', 'odd');
+    final stored = await area.getPrefixed(KeyedLinkStore.keyPrefix);
+    final keys = stored.keys.toList()..sort();
+    expect(keys, hasLength(391));
+    for (final size in [1, 7, 1000]) {
+      final pages = await (await storedLinkPages(
+        openProfileArea(folder),
+        size: size,
+      )).toList();
+      expect(pages.every((page) => page.length <= size), isTrue);
+      expect(
+        [for (final page in pages) ...page],
+        [for (final key in keys) stored[key]],
+      );
+    }
   });
 }

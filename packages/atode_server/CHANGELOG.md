@@ -13,6 +13,8 @@ under the new version. See `docs/releasing.md`.
 ### Changed
 
 - `deploy/selfhost/compose.yaml` uses the image of server 0.16.1 (#113).
+- The shared backup package can write a backup in parts (#94). The server
+  does not use it, so nothing changes for the user.
 
 ### Fixed
 

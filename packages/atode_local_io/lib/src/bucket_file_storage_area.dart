@@ -37,7 +37,7 @@ import 'link_catalog.dart';
 /// processes must not write at the same time: the caller holds a lock
 /// between processes, as the CLI does with its profile lock.
 final class BucketFileStorageArea
-    implements PartitionedStorageArea, LinkCatalogArea {
+    implements PartitionedStorageArea, LinkCatalogArea, KeyListArea {
   /// With [plain], the keys outside the buckets go to that area, and
   /// [getPrefixed] reads bucket keys only. [prepareFolder] runs before a
   /// write, in place of the creation of the folder. [fileCreated] runs
@@ -493,6 +493,20 @@ final class BucketFileStorageArea
       }
       return found;
     });
+  }
+
+  @override
+  Future<List<String>> keysWithPrefix(String prefix) {
+    if (!prefix.startsWith(bucketPrefix)) {
+      throw ArgumentError.value(prefix, 'prefix', 'is not a bucket prefix');
+    }
+    return _serial(
+      () async => [
+        for (var bucket = 0; bucket < bucketCount; bucket++)
+          for (final key in (await _info(bucket)).places.keys)
+            if (key.startsWith(prefix)) key,
+      ],
+    );
   }
 
   /// Every stored key that starts with [prefix], with its value. A

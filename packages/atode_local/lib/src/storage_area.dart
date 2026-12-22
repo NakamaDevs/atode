@@ -39,6 +39,13 @@ abstract interface class LinkCatalogArea implements KeyedStorageArea {
   Future<LinkSnapshot> linkSnapshot(LinkView view);
 }
 
+/// A [KeyedStorageArea] that can give its keys with no value, so a caller
+/// can read a large library in parts (GH-94).
+abstract interface class KeyListArea implements KeyedStorageArea {
+  /// Every stored key that starts with [prefix], in no order.
+  Future<List<String>> keysWithPrefix(String prefix);
+}
+
 /// One read of a partition: its [stamp] at the time of the read, and each
 /// key in it with its value.
 typedef PartitionRead = ({String? stamp, Map<String, Object?> values});
