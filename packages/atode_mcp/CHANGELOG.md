@@ -8,6 +8,10 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- `list_links`, `search_links`, and a tool with a ref do not keep the
+  library in memory (#95). The first one with 150,000 links no longer takes
+  about 4 s.
+
 - The build refuses a worktree with no `.dart_tool/package_config.json`. Dart
   would silently use the packages of another checkout. Nothing changes for
   the user.

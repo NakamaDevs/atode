@@ -3,6 +3,7 @@ import 'package:atode_mcp/atode_mcp.dart';
 
 import '../atode_service.dart';
 import '../sync/link_sync.dart';
+import '../sync/storage_area.dart';
 import '../vault/token_vault.dart';
 
 /// The [LinkPort] of the local MCP server: the local copy of one profile
@@ -128,12 +129,13 @@ final class LocalLinkPort implements LinkPort {
   }) => service.search(query, includeArchived: includeArchived, limit: limit);
 
   @override
-  Future<List<Link>> list(LinkFilter filter, {required int limit}) async {
-    final links = await service.list(
-      includeArchived: filter == LinkFilter.archived,
-    );
-    return links.where(filter.matches).take(limit).toList();
-  }
+  Future<List<Link>> list(LinkFilter filter, {required int limit}) =>
+      service.page(switch (filter) {
+        LinkFilter.saved => LinkView.live,
+        LinkFilter.unread => LinkView.unread,
+        LinkFilter.read => LinkView.read,
+        LinkFilter.archived => LinkView.archived,
+      }, limit);
 
   @override
   Future<Link> find(String refOrUrl) => _named(() => service.find(refOrUrl));

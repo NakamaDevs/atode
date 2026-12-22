@@ -208,6 +208,10 @@ run = "scripts/desktop-e2e.sh"
 description = "GH-77 on an Apple Silicon Mac: drive the desktop app on a local server with 150,000 links and print the time of each step; writes build/evidence/desktop-scale-output.txt (#77; local only)"
 run = "scripts/desktop-scale.sh"
 
+[tasks."cli:scale"]
+description = "Time one-shot atode commands with 150,000 synthetic links: `mise run cli:scale -- <atode binary> [<older binary>]`; never reads a real profile (#95; not in verify)"
+run = "python scripts/cli_scale.py"
+
 [tasks."cli:check:secret-service"]
 description = "Check the CLI's Linux token vault against GNOME Keyring in a container; writes build/evidence/cli-secret-service-output.txt (#34; local only, needs Docker)"
 run = "scripts/cli-secret-service-check.sh"

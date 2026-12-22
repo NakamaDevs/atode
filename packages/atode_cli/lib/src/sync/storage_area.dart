@@ -2,7 +2,14 @@
 // package (#17, GH-77 Part 5), so a profile has the format of the other
 // clients.
 export 'package:atode_local/atode_local.dart'
-    show KeyedLinkStore, KeyedStorageArea, StorageArea;
+    show
+        KeyedLinkStore,
+        KeyedStorageArea,
+        LinkSnapshot,
+        LinkView,
+        StorageArea,
+        UrlMatch,
+        WordsMatch;
 
 /// Runs steps one at a time, in the order they arrive.
 ///

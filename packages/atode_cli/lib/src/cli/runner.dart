@@ -564,15 +564,15 @@ final class _Run {
     if (args.rest.isNotEmpty) throw _usage('atode $name takes no arguments.');
   }
 
-  /// The `--limit` value: null prints all.
-  int? limit() {
+  /// The `--limit` value, where 0 prints all.
+  int limit() {
     final text = args.option('limit');
     if (text == null) return defaultLimit;
     final value = int.tryParse(text);
     if (value == null || value < 0) {
       throw _usage('atode $name: --limit takes a number, 0 or more.');
     }
-    return value == 0 ? null : value;
+    return value == 0 ? AtodeService.everyLink : value;
   }
 
   Future<int> login() async {

@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The shared link store can search the titles and URLs with no decode of
+  each link (#95). This app does not use it yet, so nothing changes for the
+  user.
+
 - "Delete account…" on the sync screen opens the deletion page of the
   connected server in the browser, also for a self-hosted server. The
   app deletes nothing itself.

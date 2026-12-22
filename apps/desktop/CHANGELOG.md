@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The shared link store can search the titles and URLs with no decode of
+  each link (#95). This app does not use it yet, so nothing changes for the
+  user.
+
 - "Delete account…" at the end of Settings opens the deletion page of
   the server in the browser, also for a self-hosted server.
 - "Sign out" ends the sign-in of this computer on the server too (#110).

@@ -439,6 +439,7 @@ own token that you can revoke by itself.
 | `atode.links.v1.json` | Only in a profile of version 0.7.0 or older: every link in one file. The first command of a newer version moves the links to the bucket files and removes this file |
 | `atode.sync.v1.json` | The queue of unsent changes and the sync position |
 | `atode.config.v1.json` | The server URL |
+| `links.index` | The saved time, the state, and the place of each link in the bucket files. It holds no URL and no title. You can delete it: the next command makes it again |
 | `lock` | Empty. Two `atode` processes use it to take turns. |
 | `import/` | The checkpoint, the lock, and the dry run counts of an import. No link data. |
 
@@ -554,7 +555,9 @@ keep their format.
 - No tags, no title edits, and no delete command.
 - No search in the text of a page.
 - No background sync: the CLI syncs when a command runs.
-- `atode list`, `atode search`, and a command with a ref read every link
-  of the local copy: about 4 s with 150,000 links that have GoodLinks
-  data. A command with a URL in place of a ref reads one bucket file.
-  `atode save` takes about 60 ms with that library.
+- With 150,000 links that have GoodLinks data, `atode list` takes about
+  40 ms, and `atode search` or a command with a ref less than 0.5 s, on a
+  MacBook with Apple M1 Max. The first of these commands after an update of
+  the CLI, or after a large sync, makes the file `links.index` again and
+  takes 1 to 3 seconds. `--limit 0` takes longer, because it reads each
+  link that it prints.

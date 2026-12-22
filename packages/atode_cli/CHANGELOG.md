@@ -8,6 +8,11 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- `atode list`, `atode search`, a command with a ref, and the Alfred search
+  answer in less than 0.5 s with 150,000 links (#95). Before, each one took
+  about 4 s, because it decoded every link. Now the CLI reads the links that
+  it prints, and a search reads only the title and the URL of the others.
+
 - The build refuses a worktree with no `.dart_tool/package_config.json`. Dart
   would silently use the packages of another checkout. Nothing changes for
   the user.

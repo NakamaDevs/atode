@@ -8,6 +8,10 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- The shared link store can search the titles and URLs with no decode of
+  each link (#95). This app does not use it yet, so nothing changes for the
+  user.
+
 ## [0.14.0] - 2026-12-19
 
 - After a sign-in, the options page links to the deletion page of the

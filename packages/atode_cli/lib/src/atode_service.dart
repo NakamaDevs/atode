@@ -26,10 +26,10 @@ import 'vault/vault_credential_store.dart';
 /// The short name of a link in the terminal: the first 8 hexadecimal
 /// characters of the SHA-256 of its normalized URL (GH34-AC13). It is the
 /// same on every device.
-String linkRef(Link link) => _digest(link).substring(0, 8);
+String linkRef(Link link) => _digest(link.normalizedUrl).substring(0, 8);
 
-String _digest(Link link) =>
-    sha256.convert(utf8.encode(link.normalizedUrl)).toString();
+String _digest(String normalizedUrl) =>
+    sha256.convert(utf8.encode(normalizedUrl)).toString();
 
 /// The profile has no token or no server URL yet.
 final class NotSignedInException implements Exception {
@@ -364,35 +364,53 @@ final class AtodeService {
 
   /// The saved links, newest first. Archived links are left out unless
   /// [includeArchived]; with [unread], read links are left out too.
+  ///
+  /// With a [limit], also a large one such as [everyLink], it reads only
+  /// the links that it returns (GH95-AC1). With none, it keeps every link in
+  /// memory for the next call, for an app that stays open.
   Future<List<Link>> list({
     bool unread = false,
     bool includeArchived = false,
     int? limit,
   }) async {
+    if (limit != null) {
+      return page(switch ((unread, includeArchived)) {
+        (false, false) => LinkView.live,
+        (false, true) => LinkView.all,
+        (true, false) => LinkView.unread,
+        (true, true) => LinkView.allUnread,
+      }, limit);
+    }
     final all = await store.list(includeArchived: includeArchived);
-    final matches = unread ? all.where((link) => !link.isRead) : all;
-    return (limit == null ? matches : matches.take(limit)).toList();
+    return (unread ? all.where((link) => !link.isRead) : all).toList();
   }
+
+  /// The limit that gives every link.
+  static const everyLink = 1 << 52;
+
+  /// The newest [limit] links of [view].
+  Future<List<Link>> page(LinkView view, int limit) async =>
+      _first(await store.snapshot(view), limit);
+
+  static Future<List<Link>> _first(LinkSnapshot snapshot, int limit) async =>
+      (await snapshot.read(0, limit)).nonNulls.toList();
 
   /// The saved links that have every word of [query] in the title or the
   /// URL, with any case, newest first (GH34-AC14). It reads the local copy
-  /// only.
+  /// only. [limit] is as in [list].
   Future<List<Link>> search(
     String query, {
     bool includeArchived = false,
     int? limit,
   }) async {
-    final words = [
-      for (final word in query.toLowerCase().split(RegExp(r'\s+')))
-        if (word.isNotEmpty) word,
-    ];
-    if (words.isEmpty) return const [];
+    final match = WordsMatch.of(query);
+    if (match.words.isEmpty) return const [];
+    if (limit != null) {
+      final view = includeArchived ? LinkView.all : LinkView.live;
+      return _first(await store.matching(view, match), limit);
+    }
     final all = await store.list(includeArchived: includeArchived);
-    final matches = all.where((link) {
-      final text = '${link.title}\n${link.url}'.toLowerCase();
-      return words.every(text.contains);
-    });
-    return (limit == null ? matches : matches.take(limit)).toList();
+    return all.where(match.has).toList();
   }
 
   /// The one saved link that [refOrUrl] names (GH34-AC15): a URL, or 4 or
@@ -414,10 +432,13 @@ final class AtodeService {
     if (!RegExp(r'^[0-9a-f]{4,64}$').hasMatch(prefix)) {
       throw NoSuchLinkException(query);
     }
-    final matches = [
-      for (final link in await store.list(includeArchived: true))
-        if (_digest(link).startsWith(prefix)) link,
-    ];
+    final matches = await _first(
+      await store.matching(
+        LinkView.all,
+        UrlMatch((url) => _digest(url).startsWith(prefix)),
+      ),
+      everyLink,
+    );
     if (matches.isEmpty) throw NoSuchLinkException(query);
     if (matches.length > 1) throw LinkNotUniqueException(query, matches);
     return matches.single;
