@@ -4,6 +4,7 @@ import 'package:jaspr/dom.dart';
 import 'popup_controller.dart';
 import 'popup_header.dart';
 import 'save_page_button.dart';
+import 'search_form.dart';
 import 'sessions_controller.dart';
 import 'sessions_view.dart';
 
@@ -18,7 +19,6 @@ class PopupView extends StatefulComponent {
 }
 
 class _PopupViewState extends State<PopupView> {
-  var _query = '';
   late final _sessions = SessionsController(
     component.controller.backend,
     onSaved: component.controller.refresh,
@@ -48,28 +48,7 @@ class _PopupViewState extends State<PopupView> {
       SavePageButton(component.controller),
       // All tabs of the window as a session (GH-109).
       SessionsView(_sessions),
-      // The search of the server (GH77-AC36). Enter starts it.
-      form(
-        classes: 'search',
-        attributes: {'data-test': 'search-form'},
-        events: {
-          'submit': (event) {
-            event.preventDefault();
-            component.controller.search(_query);
-          },
-        },
-        [
-          input<String>(
-            type: InputType.search,
-            attributes: {
-              'data-test': 'search',
-              'placeholder': 'Search your links',
-              'aria-label': 'Search your links',
-            },
-            onInput: (value) => _query = value,
-          ),
-        ],
-      ),
+      SearchForm(component.controller),
       if (state.status != null)
         p(
           classes: 'sync',

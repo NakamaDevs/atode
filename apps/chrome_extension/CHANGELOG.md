@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- "Search" next to the search field runs the search, as Enter does (#103).
+  An empty field shows the newest links again.
 - A click on the Atode button opens the popup and saves nothing (#101).
   "Save this page" in the popup saves the page. The right-click items and
   the shortcut save with one action, as before.

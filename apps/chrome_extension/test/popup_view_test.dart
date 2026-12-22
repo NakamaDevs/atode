@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_chrome_extension/src/popup_header.dart';
 import 'package:atode_chrome_extension/src/save_page_button.dart';
+import 'package:atode_chrome_extension/src/search_form.dart';
 import 'package:jaspr/server.dart';
 import 'package:test/test.dart';
 
@@ -75,5 +76,20 @@ void main() {
     expect(await saveButton(controller), contains('disabled'));
     await saved;
     expect(await saveButton(controller), isNot(contains('disabled')));
+  });
+
+  test('GH103-AC1: the search form has a field and a "Search" button that '
+      'submits it', () async {
+    final response = await renderComponent(
+      SearchForm(PopupController(FakeBackend())),
+      standalone: true,
+    );
+    final html = utf8.decode(response.body);
+    expect(html, contains('data-test="search-form"'));
+    expect(html, contains('aria-label="Search your links"'));
+    expect(
+      html,
+      matches(RegExp('<button[^>]*type="submit"[^>]*>\\s*Search\\s*</button>')),
+    );
   });
 }

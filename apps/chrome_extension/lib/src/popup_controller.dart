@@ -122,6 +122,10 @@ final class PopupController {
   /// list (GH101-AC5).
   var _requests = 0;
 
+  /// The search of the last list request, which can still wait for its
+  /// answer.
+  var _query = '';
+
   static const _notices = {
     'created': 'Saved.',
     'duplicate': 'Already saved.',
@@ -184,6 +188,12 @@ final class PopupController {
   /// Shows the links that match [query], or the newest links when it has
   /// no word (GH77-AC36).
   Future<void> search(String query) => _load(null, query: query.trim());
+
+  /// The text of the search field changed. An empty field shows the newest
+  /// links again, and any other text waits for [search] (GH-103).
+  Future<void> typed(String text) async {
+    if (text.trim().isEmpty && _query.isNotEmpty) await search('');
+  }
 
   /// Reads the first page of the same list again, after a change that the
   /// popup did not make itself (GH-109).
@@ -258,6 +268,7 @@ final class PopupController {
     String? cursor,
   }) async {
     final request = ++_requests;
+    _query = query;
     try {
       final reply = await backend.send({
         'type': query.isEmpty ? 'list' : 'search',

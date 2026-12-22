@@ -337,6 +337,35 @@ void main() {
       expect(controller.state.rows, hasLength(12));
     });
 
+    test('GH103-AC2: an empty field shows the newest links again', () async {
+      final backend = FakeBackend()..states = many(12);
+      final controller = PopupController(backend);
+      await controller.start();
+      await controller.search('p1');
+      await controller.typed('');
+      expect(backend.sent.last, {'type': 'list'});
+      expect(controller.state.query, '');
+      expect(controller.state.rows, hasLength(12));
+
+      // Also when the answer of the search did not come yet.
+      final search = controller.search('p1');
+      await controller.typed(' ');
+      await search;
+      expect(controller.state.query, '');
+      expect(controller.state.rows, hasLength(12));
+    });
+
+    test('GH103-AC3: typing sends nothing', () async {
+      final backend = FakeBackend()..states = many(12);
+      final controller = PopupController(backend);
+      await controller.start();
+      backend.sent.clear();
+      for (final text in ['p', 'p1', 'p', '']) {
+        await controller.typed(text);
+      }
+      expect(backend.sent, isEmpty);
+    });
+
     test(
       'M3-AC10, GH77-AC41: an action sends the state and loads the list',
       () async {
