@@ -1,0 +1,29 @@
+00:00 +0: loading scenarios/gh111_offline_save_test.dart
+00:00 +0: (setUpAll)
+00:20 +0: GH111-AC7: a page that the extension saves again with no server keeps each field
+extension: tags [], read null, archived null, favorite false, customAttributes {}
+00:44 +0 -1: GH111-AC7: a page that the extension saves again with no server keeps each field [E]
+  Expected: LinkState:<LinkState(http://127.0.0.1:60508/gh111)>
+    Actual: LinkState:<LinkState(http://127.0.0.1:60508/gh111)>
+  
+  package:matcher                               expect
+  scenarios/gh111_offline_save_test.dart 149:5  main.<fn>
+  
+00:44 +0 -1: GH111-AC7: a link that the CLI saves again with no server keeps each field
+cli: tags [], read null, archived null, favorite false, customAttributes {}
+01:02 +0 -2: GH111-AC7: a link that the CLI saves again with no server keeps each field [E]
+  Expected: LinkState:<LinkState(https://atode-e2e.example/gh111/cli)>
+    Actual: LinkState:<LinkState(https://atode-e2e.example/gh111/cli)>
+  
+  package:matcher                               expect
+  scenarios/gh111_offline_save_test.dart 199:5  main.<fn>
+  
+01:02 +0 -2: (tearDownAll)
+01:03 +0 -2: Some tests failed.
+
+Failing tests:
+  scenarios/gh111_offline_save_test.dart: GH111-AC7: a link that the CLI saves again with no server keeps each field
+  scenarios/gh111_offline_save_test.dart: GH111-AC7: a page that the extension saves again with no server keeps each field
+
+Consider enabling the flag chain-stack-traces to receive more detailed exceptions.
+For example, 'dart test --chain-stack-traces'.

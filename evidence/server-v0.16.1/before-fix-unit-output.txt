@@ -1,0 +1,83 @@
+== packages/atode_sync
+00:00 +0: loading test/sync_backend_test.dart
+00:00 +0: test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC1: a later save changes no field, in either order
+00:00 +0 -1: test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC1: a later save changes no field, in either order [E]
+  Expected: LinkState:<LinkState(https://example.com/a)>
+    Actual: LinkState:<LinkState(https://example.com/a)>
+  
+  package:matcher                  expect
+  test/link_state_test.dart 246:7  main.<fn>.<fn>
+  
+00:00 +0 -1: test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC1: values that came with the first save stay too
+00:00 +0 -2: test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC1: values that came with the first save stay too [E]
+  Expected: LinkState:<LinkState(https://example.com/a)>
+    Actual: LinkState:<LinkState(https://example.com/a)>
+  
+  package:matcher                  expect
+  test/link_state_test.dart 252:7  main.<fn>.<fn>
+  
+00:00 +0 -2: test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC2: a later change that clears each field wins
+00:00 +1 -2: test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC3: two saves with no change give the earlier one
+00:00 +1 -3: test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC3: two saves with no change give the earlier one [E]
+  Expected: LinkState:<LinkState(https://example.com/a)>
+    Actual: LinkState:<LinkState(https://example.com/a)>
+  
+  package:matcher                  expect
+  test/link_state_test.dart 273:7  main.<fn>.<fn>
+  
+00:00 +1 -3: test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC4: every merge order of different saves agrees
+00:00 +1 -4: test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC4: every merge order of different saves agrees [E]
+  Expected: DateTime:<2026-12-04 00:00:00.000Z>
+    Actual: <null>
+  
+  package:matcher                  expect
+  test/link_state_test.dart 300:7  main.<fn>.<fn>
+  
+00:00 +1 -4: Some tests failed.
+Failing tests:
+  test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC1: a later save changes no field, in either order
+  test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC1: values that came with the first save stay too
+  test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC3: two saves with no change give the earlier one
+  test/link_state_test.dart: GH-111: a save of a link that exists GH111-AC4: every merge order of different saves agrees
+Consider enabling the flag chain-stack-traces to receive more detailed exceptions.
+For example, 'dart test --chain-stack-traces'.
+== packages/atode_local
+00:00 +0: loading test/pure_dart_test.dart
+00:00 +0: test/link_syncer_test.dart: M5-AC4: links to push GH111-AC6: a save with no server changes no field of a link that the server has
+00:00 +0 -1: test/link_syncer_test.dart: M5-AC4: links to push GH111-AC6: a save with no server changes no field of a link that the server has [E]
+  Expected: LinkState:<LinkState(https://example.com/a)>
+    Actual: LinkState:<LinkState(https://example.com/a)>
+  
+  package:matcher                   expect
+  test/link_syncer_test.dart 364:7  main.<fn>.<fn>
+  
+00:00 +0 -1: Some tests failed.
+Failing tests:
+  test/link_syncer_test.dart: M5-AC4: links to push GH111-AC6: a save with no server changes no field of a link that the server has
+Consider enabling the flag chain-stack-traces to receive more detailed exceptions.
+For example, 'dart test --chain-stack-traces'.
+== packages/atode_cli
+00:00 +0: loading test/system_test.dart
+00:00 +0: test/sync/link_sync_test.dart: GH111-AC6: a save with no server changes no field of a link that the server has
+00:00 +0 -1: test/sync/link_sync_test.dart: GH111-AC6: a save with no server changes no field of a link that the server has [E]
+  Expected: LinkState:<LinkState(https://example.com/1)>
+    Actual: LinkState:<LinkState(https://example.com/1)>
+  
+  package:matcher                      expect
+  test/sync/link_sync_test.dart 164:5  main.<fn>
+  
+00:00 +0 -1: Some tests failed.
+Failing tests:
+  test/sync/link_sync_test.dart: GH111-AC6: a save with no server changes no field of a link that the server has
+Consider enabling the flag chain-stack-traces to receive more detailed exceptions.
+For example, 'dart test --chain-stack-traces'.
+== apps/chrome_extension
+00:00 +0: loading test/popup_view_test.dart
+00:00 +0 -1: loading test/link_service_test.dart [E]
+  Failed to load "test/link_service_test.dart":
+  test/link_service_test.dart:154:20: Error: Method not found: 'LinkState'.
+        final full = LinkState(
+                     ^^^^^^^^^
+00:00 +0 -1: Some tests failed.
+Failing tests:
+  test/link_service_test.dart: loading test/link_service_test.dart

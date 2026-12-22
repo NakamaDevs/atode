@@ -1,0 +1,108 @@
+[deploy] $ scripts/deploy.sh
+Resolving dependencies in `/src`...
+Downloading packages...
+  _fe_analyzer_shared 111.0.0 (112.0.0 available)
+  analyzer 14.7.0 (14.8.0 available)
+  cbor 6.5.4 (6.5.6 available)
+  config 0.9.1 (1.0.0 available)
+  dart_mcp 0.6.0-beta.0 (0.6.0-beta.1 available)
+  hotreloader 4.4.0 (4.5.0 available)
+  html 0.15.7 (0.15.8 available)
+  http 1.6.0 (1.7.0 available)
+  http_parser 4.1.2 (4.1.3 available)
+  isolated_object 0.1.0 (0.2.0 available)
+  native_toolchain_c 0.19.6 (0.19.7 available)
+  petitparser 7.1.0 (7.3.0 available)
+  postgres 3.7.0 (3.8.0 available)
+  relic 2.0.0 (2.1.1 available)
+  relic_core 2.0.1 (2.1.1 available)
+  relic_headers 2.0.1 (2.1.1 available)
+  relic_io 2.0.1 (2.1.1 available)
+  relic_native 2.0.0 (2.1.1 available)
+  serverpod_logging 0.1.0 (0.2.0 available)
+  shelf_packages_handler 3.0.2 (3.0.3 available)
+  shelf_static 1.2.0 (1.2.1 available)
+! sqlite3_connection_pool 0.2.17 (overridden) (0.2.18 available)
+  sqlite3_web 0.9.4 (0.9.7 available)
+  sqlite_async 0.14.5 (0.14.8 available)
+  sqlparser 0.45.1 (0.46.0 available)
+  synchronized 3.6.1+1 (3.6.1+3 available)
+  test 1.33.0 (1.34.0 available)
+  test_api 0.7.15 (0.7.16 available)
+  test_core 0.6.21 (0.6.22 available)
+  uuid 4.6.0 (4.7.0 available)
+  web 1.1.1 (1.1.2 available)
+Got dependencies in `/src`!
+31 packages have newer versions incompatible with dependency constraints.
+Try `dart pub outdated` for more information.
+Running build hooks...
+Compiling main...
+Running link hooks...
+Generating snapshot for main...
+Generated: /src/out/bundle/lib/libdartaotmain.so
+Compiled 15,946,847 input bytes (10,442,831 characters source) to 462,672 characters JavaScript in 2.62 seconds
+Built the web app in build/server/context/web
+Compiled 14,356,714 input bytes (8,852,698 characters source) to 173,568 characters JavaScript in 1.27 seconds
+Built the admin app in build/server/context/admin
+#0 building with "orbstack" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.86kB done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956f570a5ebe603c65a7d44ed936f25bed1e392456fbeb74a5ab53a
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [1/8] FROM cgr.dev/chainguard/glibc-dynamic@sha256:92f18a7d6956f570a5ebe603c65a7d44ed936f25bed1e392456fbeb74a5ab53a
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 24.79MB 0.1s done
+#5 DONE 0.2s
+
+#6 [2/8] WORKDIR /app
+#6 CACHED
+
+#7 [3/8] COPY --chown=0:0 --chmod=0755 bin/main /app/bin/main
+#7 CACHED
+
+#8 [4/8] COPY --chown=0:0 lib /app/lib
+#8 DONE 0.3s
+
+#9 [5/8] COPY --chown=0:0 config/production.yaml /app/config/production.yaml
+#9 DONE 0.1s
+
+#10 [6/8] COPY --chown=0:0 migrations /app/migrations
+#10 DONE 0.1s
+
+#11 [7/8] COPY --chown=0:0 web /app/web
+#11 DONE 0.2s
+
+#12 [8/8] COPY --chown=0:0 admin /app/admin
+#12 DONE 0.2s
+
+#13 exporting to image
+#13 exporting layers
+#13 exporting layers 0.1s done
+#13 writing image sha256:1e050e4276e585bea6394d1a91d49c4872000352f29bcec5320d53afb3817289 done
+#13 naming to docker.io/library/atode-server:0.16.1-318a2d4e940c done
+#13 DONE 0.1s
+
+View build details: docker-desktop://dashboard/build/orbstack/orbstack/zcfh96egvqwkl209cwc541o2i
+Built atode-server:0.16.1-318a2d4e940c
+Image ID: sha256:1e050e4276e585bea6394d1a91d49c4872000352f29bcec5320d53afb3817289
+Uploading 0.16.1-318a2d4e940c to atode-hdd.exe.xyz
+Backup written: /home/exedev/atode/shared/backups/before-0.16.1-318a2d4e940c.dump
+ Container atode-postgres-1  Running
+ Container atode-server-1  Recreate
+ Container atode-server-1  Recreated
+ Container atode-postgres-1  Waiting
+ Container atode-postgres-1  Healthy
+ Container atode-server-1  Starting
+ Container atode-server-1  Started
+Installed 0.16.1-318a2d4e940c (sha256:62769a75345e8b9a1aed7c7e0f0ee876132b38096fc8859ff1c1a49192a22148).
+Deployed 0.16.1-318a2d4e940c to https://atode.nakamadevs.com (image sha256:62769a75345e8b9a1aed7c7e0f0ee876132b38096fc8859ff1c1a49192a22148, GitHub deployment 8749670156).

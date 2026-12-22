@@ -1,0 +1,21 @@
+00:00 +0: loading scenarios/gh111_offline_save_test.dart
+00:00 +0: scenarios/gh111_offline_save_test.dart: (setUpAll)
+00:13 +0: scenarios/gh111_offline_save_test.dart: GH111-AC7: a page that the extension saves again with no server keeps each field
+extension: tags [dart, session:work], read 2026-12-21 07:00:00.000Z, archived 2026-12-21 07:00:00.000Z, favorite true, customAttributes {example: {note: synthetic}}
+00:51 +1: scenarios/gh111_offline_save_test.dart: GH111-AC7: a link that the CLI saves again with no server keeps each field
+cli: tags [dart, session:work], read 2026-12-21 07:00:00.000Z, archived 2026-12-21 07:00:00.000Z, favorite true, customAttributes {example: {note: synthetic}}
+01:10 +2: scenarios/gh111_offline_save_test.dart: (tearDownAll)
+01:12 +2: loading scenarios/gh77_web_scale_test.dart
+01:12 +2: scenarios/gh77_web_scale_test.dart: GH-77 web app (setUpAll)
+01:37 +2: scenarios/gh77_web_scale_test.dart: GH-77 web app GH77-AC58: the web app shows the newest links and the archive with 150000 links on the server
+sign-in until the newest links show: 0:00:02.133715
+links in the page: 20
+reload until the newest links show: 0:00:01.762095
+open the archive: 0:00:00.277583
+archived links in the first page: 500
+"Show more" in the archive: 0:00:00.184409
+archived links after "Show more": 1000
+elements in the page: 6057
+bytes of the answers with a length, on the wire: 1166225
+02:32 +3: scenarios/gh77_web_scale_test.dart: GH-77 web app (tearDownAll)
+02:43 +3: All tests passed!
