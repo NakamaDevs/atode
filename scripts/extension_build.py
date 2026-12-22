@@ -159,6 +159,16 @@ def compile_command(entry: Path, output: Path, sentry_port: int | None = None) -
     return ["dart", "compile", "js", "-O2", *defines, "-o", str(output), str(entry)]
 
 
+def hidden_permissions(build: Path, permissions: list[str]) -> list[str]:
+    """The [permissions] with no static `chrome.<api>` call in a script of [build].
+
+    The Chrome Web Store review reads the built JavaScript. It rejects a
+    permission whose use it cannot find (GH123-AC2).
+    """
+    code = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in sorted(build.rglob("*.js")))
+    return [p for p in permissions if not re.search(rf"\bchrome\.{re.escape(p)}(\.\w+)+\(", code)]
+
+
 def check_build(build: Path, version: str, dev: bool = False) -> list[str]:
     """Return the M3-AC11, M5-AC8, and M6-AC4 problems of the build in [build]; empty means good."""
     manifest_file = build / "manifest.json"
@@ -173,6 +183,8 @@ def check_build(build: Path, version: str, dev: bool = False) -> list[str]:
     permissions = manifest.get("permissions", [])
     if sorted(permissions) != sorted(PERMISSIONS):
         errors.append(f"permissions are {permissions}, not exactly {sorted(PERMISSIONS)}.")
+    for permission in hidden_permissions(build, permissions):
+        errors.append(f"No built script has a static chrome.{permission} call (GH123-AC2).")
     for key in ("host_permissions", "optional_permissions", "optional_host_permissions"):
         if key in manifest:
             errors.append(f"{key} must not be set.")

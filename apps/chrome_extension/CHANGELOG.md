@@ -14,6 +14,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 - The shared merge rule keeps the fields of a link when a later save has
   them empty (#111). The extension does not merge links itself, so a save
   that waited is safe with server 0.16.1 or later.
+- The built JavaScript names each Chrome function that it calls, such as
+  `chrome.tabs.query` (#123). So the review of the Chrome Web Store can find
+  the use of each permission. Nothing changes for the user.
 
 ## [0.14.0] - 2026-12-19
 

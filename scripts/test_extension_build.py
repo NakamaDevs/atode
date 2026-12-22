@@ -42,6 +42,11 @@ def png(width: int, height: int, color_type: int = 6) -> bytes:
 
     header = struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+# One static call for each permission of MANIFEST (#123).
+WORKER = "".join(
+    f"v.G.chrome.{call}(a);"
+    for call in ("storage.local.get", "alarms.create", "contextMenus.create", "tabs.query", "identity.getRedirectURL")
+)
 PAGE = '<html><head><script src="popup.dart.js" defer></script></head><body></body></html>'
 
 
@@ -50,7 +55,7 @@ def make_build(root: Path, manifest: dict | None = None, page: str = PAGE) -> Pa
     build.mkdir()
     (build / "manifest.json").write_text(json.dumps(manifest or MANIFEST))
     (build / "index.html").write_text(page)
-    (build / "background.dart.js").write_text("//")
+    (build / "background.dart.js").write_text(WORKER)
     (build / "popup.dart.js").write_text("//")
     (build / "icons").mkdir()
     for size in SIZES:
@@ -162,8 +167,33 @@ class CheckBuildTest(unittest.TestCase):
     def test_GH36_AC7_a_dev_build_may_hold_the_reporter(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             build = make_build(Path(tmp))
-            (build / "background.dart.js").write_text("main();'/api/0/envelope/'")
+            (build / "background.dart.js").write_text(f"{WORKER}'/api/0/envelope/'")
             self.assertEqual(eb.check_build(build, "0.1.0", dev=True), [])
+
+    def test_GH123_AC2_each_permission_needs_a_static_call(self) -> None:
+        for permission in MANIFEST["permissions"]:
+            with self.subTest(permission), tempfile.TemporaryDirectory() as tmp:
+                build = make_build(Path(tmp))
+                # What dart2js wrote for a name made at run time.
+                hidden = WORKER.replace(f"chrome.{permission}.", f'chrome["{permission}"].')
+                (build / "background.dart.js").write_text(hidden)
+                errors = eb.check_build(build, "0.1.0")
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(f"chrome.{permission}", errors[0])
+
+    def test_GH123_AC2_a_name_without_a_call_is_not_enough(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            build = make_build(Path(tmp))
+            (build / "background.dart.js").write_text(WORKER.replace("alarms.create(a)", "alarms"))
+            errors = eb.check_build(build, "0.1.0")
+        self.assertTrue(any("chrome.alarms" in e for e in errors), errors)
+
+    def test_GH123_AC1_any_script_of_the_build_can_hold_the_call(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            build = make_build(Path(tmp))
+            (build / "background.dart.js").write_text("//")
+            (build / "popup.dart.js").write_text(WORKER)
+            self.assertEqual(eb.check_build(build, "0.1.0"), [])
 
     def test_missing_build_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -267,7 +297,7 @@ class IconBuildTest(unittest.TestCase):
             if line.startswith("version:")
         )
         self.assertEqual(manifest["version"], version)
-        self.assertEqual(version, "0.14.0")
+        self.assertEqual(version, "0.14.1")
 
 
 class IconSourceTest(unittest.TestCase):

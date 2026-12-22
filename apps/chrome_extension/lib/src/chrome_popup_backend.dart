@@ -2,34 +2,36 @@
 library;
 
 import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 
 import 'chrome_api.dart';
 import 'popup_controller.dart';
 
-@JS('chrome')
-external JSObject get _chrome;
+// Full names, so the built JavaScript shows each call (GH-123).
+@JS('chrome.tabs.getCurrent')
+external JSPromise<JSAny?> _tabsGetCurrent();
 
-JSObject _api(String name) => _chrome.getProperty<JSObject>(name.toJS);
+@JS('chrome.tabs.query')
+external JSPromise<JSAny?> _tabsQuery(JSAny? query);
 
-Future<JSAny?> _call(String api, String method, [JSAny? argument]) =>
-    (argument == null
-            ? _api(api).callMethod<JSPromise<JSAny?>>(method.toJS)
-            : _api(api).callMethod<JSPromise<JSAny?>>(method.toJS, argument))
-        .toDart;
+@JS('chrome.tabs.create')
+external JSPromise<JSAny?> _tabsCreate(JSAny? properties);
+
+@JS('chrome.windows.getCurrent')
+external JSPromise<JSAny?> _windowsGetCurrent();
+
+@JS('chrome.runtime.sendMessage')
+external JSPromise<JSAny?> _sendMessage(JSAny? message);
+
+@JS('chrome.runtime.openOptionsPage')
+external JSPromise<JSAny?> _openOptionsPage();
 
 final class ChromePopupBackend implements PopupBackend {
   @override
   Future<ToolbarTab?> toolbarTab() async {
     // tabs.getCurrent gives a tab only when the popup runs as a page.
-    if (await _call('tabs', 'getCurrent') != null) return null;
-    final tabs = jsToDart(
-      await _call(
-        'tabs',
-        'query',
-        dartToJs({'active': true, 'currentWindow': true}),
-      ),
-    );
+    if (await _tabsGetCurrent().toDart != null) return null;
+    final query = dartToJs({'active': true, 'currentWindow': true});
+    final tabs = jsToDart(await _tabsQuery(query).toDart);
     if (tabs is! List || tabs.isEmpty) return null;
     final tab = tabs.first as Map<String, Object?>;
     final id = tab['id'];
@@ -43,15 +45,13 @@ final class ChromePopupBackend implements PopupBackend {
 
   @override
   Future<Map<String, Object?>> send(Map<String, Object?> message) async {
-    final reply = jsToDart(
-      await _call('runtime', 'sendMessage', dartToJs(message)),
-    );
+    final reply = jsToDart(await _sendMessage(dartToJs(message)).toDart);
     return reply is Map ? reply.cast<String, Object?>() : {};
   }
 
   @override
   Future<int> windowId() async {
-    final window = jsToDart(await _call('windows', 'getCurrent'));
+    final window = jsToDart(await _windowsGetCurrent().toDart);
     return ((window! as Map)['id'] as num).toInt();
   }
 
@@ -66,10 +66,11 @@ final class ChromePopupBackend implements PopupBackend {
   }
 
   @override
-  Future<void> openOptions() => _call('runtime', 'openOptionsPage');
+  Future<void> openOptions() => _openOptionsPage().toDart;
 
   @override
   Future<void> openTab(String url) async {
-    await _call('tabs', 'create', dartToJs({'url': url}));
+    final properties = dartToJs({'url': url});
+    await _tabsCreate(properties).toDart;
   }
 }

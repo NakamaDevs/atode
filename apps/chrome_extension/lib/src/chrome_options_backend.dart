@@ -9,8 +9,15 @@ import 'package:atode_local/atode_local.dart';
 import 'chrome_api.dart';
 import 'options_controller.dart';
 
-@JS('chrome')
-external JSObject get _chrome;
+// Full names, so the built JavaScript shows each call (GH-123).
+@JS('chrome.runtime.sendMessage')
+external JSPromise<JSAny?> _sendMessage(JSAny? message);
+
+@JS('chrome.identity.getRedirectURL')
+external String _getRedirectUrl(String path);
+
+@JS('chrome.identity.launchWebAuthFlow')
+external JSPromise<JSString?> _launchWebAuthFlow(JSObject details);
 
 final class ChromeOptionsBackend implements OptionsBackend {
   final _store = StorageAreaSyncSettings(ChromeLocalStorage());
@@ -20,12 +27,7 @@ final class ChromeOptionsBackend implements OptionsBackend {
 
   @override
   Future<Map<String, Object?>> send(Map<String, Object?> message) async {
-    final runtime = _chrome.getProperty<JSObject>('runtime'.toJS);
-    final reply = jsToDart(
-      await runtime
-          .callMethod<JSPromise<JSAny?>>('sendMessage'.toJS, dartToJs(message))
-          .toDart,
-    );
+    final reply = jsToDart(await _sendMessage(dartToJs(message)).toDart);
     return reply is Map ? reply.cast<String, Object?>() : {};
   }
 
@@ -42,10 +44,7 @@ final class ChromeOptionsBackend implements OptionsBackend {
   /// `chrome.identity.getRedirectURL('oauth')`. The server allows this
   /// address only for an extension ID on its list (GH53-AC19).
   @override
-  String get redirectUri => _chrome
-      .getProperty<JSObject>('identity'.toJS)
-      .callMethod<JSString>('getRedirectURL'.toJS, 'oauth'.toJS)
-      .toDart;
+  String get redirectUri => _getRedirectUrl('oauth');
 
   @override
   String get deviceLabel =>
@@ -60,10 +59,7 @@ final class ChromeOptionsBackend implements OptionsBackend {
     final details = JSObject()
       ..['url'] = url.toJS
       ..['interactive'] = true.toJS;
-    final result = await _chrome
-        .getProperty<JSObject>('identity'.toJS)
-        .callMethod<JSPromise<JSString?>>('launchWebAuthFlow'.toJS, details)
-        .toDart;
+    final result = await _launchWebAuthFlow(details).toDart;
     return result?.toDart;
   }
 }
