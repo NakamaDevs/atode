@@ -25,8 +25,8 @@ the command-line tool (CLI), the MCP tools, and the Alfred workflow.
 NakamaDevs runs the server at `https://atode.nakamadevs.com`. Contact:
 `nakamadevs.25@gmail.com`.
 
-[REVIEW: the owner has not decided who answers mail to this address,
-what requests it takes, or how fast. Until then, the text promises no
+[REVIEW: no evidence shows who reads this mailbox or how fast mail gets
+an answer. The text names the address only, and promises no answer or
 service by email.]
 
 Atode is open source. Anybody can run an Atode server. When you use a
@@ -86,8 +86,9 @@ MCP clients stay while a device uses them.
 - A sign-in request of an app, and each MCP client that registers, keep a
   SHA-256 hash of the IP address. The sign-in request goes after one day.
   The MCP client stays while a device uses it.
-- When a rate limit stops a request, the server writes the IP address to
-  its log. The log keeps at most 30 MB, then removes the oldest lines.
+- When a rate limit stops a request, or the bot check flags it, the
+  server writes the IP address to its log. The log keeps at most 3 files
+  of 10 MB, then removes the oldest lines.
 
 ### Cookies
 
@@ -222,18 +223,17 @@ A deletion reaches the backups only when the old copies go. See
 
 ## Children
 
-Atode is not for children under 13.
+Atode does not ask for your age.
 
-[REVIEW: Atode does not check ages. The owner decides what Atode does
-when it learns of data about a child. The text promises nothing until
-that decision.]
+[REVIEW: the owner decides the intended audience (for example, a lowest
+age) and what Atode does when it learns of data about a child. The text
+states neither until that decision.]
 
 ## Changes to this policy
 
 The text of this policy is in the Atode repository, in
-`docs/privacy-policy.md`, with the history of each change. A change goes
-live when the server is deployed. When a change gives Atode a new use of
-your data, the date at the top changes before the new use starts.
+`docs/privacy-policy.md`, with the history of each change. The server
+shows the text of its deployed version at `/privacy`.
 
 ## Open for review
 
@@ -243,14 +243,15 @@ your data, the date at the top changes before the new use starts.
   text now promises no manual service. It names only the self-service
   export and deletion on `/delete-account`, which production passed on
   2026-12-19.
-- Data about a child under 13: what Atode does when it learns of it.
-- "Changes to this policy" says that the date changes before a new use
-  of data starts. That is an owner commitment, not a code check. Keep it
-  only if you accept it.
-- Mirrors: no mirror runs for the hosted server. Issue #86 (open) says
-  that nothing is deployed and no owner step ran, at its last update on
-  2026-12-15. Keep the "Mirrors" section for other operators, or remove
-  it.
+- Children: the intended audience (a lowest age, if any), and what Atode
+  does when it learns of data about a child.
+- "Changes to this policy": the draft no longer says that the date
+  changes before a new use of data starts, because no check supports it.
+  Add a notice commitment only if you accept it.
+- Mirrors: does a mirror of this server run? Issue #86 (open) says that
+  nothing is deployed and no owner step ran, at its last update on
+  2026-12-15. Nothing newer confirms it. The "Mirrors" section stays
+  until you confirm.
 - Which privacy laws apply (GDPR and others), and if a deadline for
   requests must be stated. See
   `docs/research/2026-12-18-privacy-compliance-review.md` in the GH-84
