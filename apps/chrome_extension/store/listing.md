@@ -86,6 +86,9 @@ Atode is open source: https://github.com/NakamaDevs/atode
 - The claims about sessions, shortcuts (#109), and the account deletion
   (#105) are new in 0.14.0. Check them against the released 0.14.0 Store
   ZIP. "Delete account" needs a server with the page `/delete-account`.
+- "Save this page" (#101) is new in 0.15.0. Check it against the released
+  0.15.0 Store ZIP. The Store texts of 0.14.0 say that a click on the
+  button saves the page.
 - Each other claim was checked against the released 0.13.0 Store ZIP
   (`chrome-extension-v0.13.0`, SHA-256
   `2e27744ca6d62ff80e301b6b7ed32dd01b11c8469c98238aca02ba94869a4358`) and
