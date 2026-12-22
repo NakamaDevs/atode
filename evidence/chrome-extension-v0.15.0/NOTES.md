@@ -17,8 +17,8 @@ Three reports from Kei ([@kei-kusanagi](https://github.com/kei-kusanagi)).
 
 | Check | Result | File |
 |---|---|---|
-| Unit tests of the extension | 177 passed | none |
-| Local E2E (`mise run e2e`) on `54d290ea`, the 0.15.0 build, headless Chrome | 106 passed, 3 skipped | `e2e-output.txt` |
+| Unit tests of the extension | 178 passed | none |
+| Local E2E (`mise run e2e`) on `8c007a12`, the 0.15.0 build, headless Chrome | 108 passed, 3 skipped | `e2e-output.txt` |
 | GH101-AC1, AC2, AC4, GH102-AC6, GH103-AC1, AC2 in that run | passed | `e2e-output.txt` |
 | GH102-AC5: two `ybp` values are one link on the server | passed | none |
 | The panel after a click, and after "Save this page" | looked at | `panel-open.png`, `panel-saved.png` |
@@ -26,6 +26,11 @@ Three reports from Kei ([@kei-kusanagi](https://github.com/kei-kusanagi)).
 The checks of #101 and #103 use the real toolbar popup, which
 `chrome.action.openPopup()` opens. GH102-AC6 failed on the build before the
 change: the second save made a new link.
+
+`8c007a12` is a local commit from before the last rebase, so it is not on
+`main`. The release has the same product code. Only changelogs, evidence, and
+the self-hosting compose file changed after the run. The two images are from
+an earlier build of 0.15.0.
 
 Known limits:
 
