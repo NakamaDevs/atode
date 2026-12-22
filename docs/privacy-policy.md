@@ -18,8 +18,11 @@ the command-line tool (CLI), the MCP tools, and the Alfred workflow.
 ## Who runs Atode
 
 NakamaDevs runs the server at `https://atode.nakamadevs.com`. Contact:
-`nakamadevs.25@gmail.com`. Write to this address for each question or
-request about your data.
+`nakamadevs.25@gmail.com`.
+
+[REVIEW: the owner has not decided who answers mail to this address,
+what requests it takes, or how fast. Until then, the text promises no
+service by email.]
 
 Atode is open source. Anybody can run an Atode server. When you use a
 server that somebody else runs, that person is the operator of that
@@ -190,7 +193,6 @@ it in about a second. The operator of the mirror is responsible for it.
   your links, and the text of your pages. It keeps the file for 24 hours,
   or until it restarts. Each column in the account data is named in the
   source, so no secret goes into an export by accident.
-- Write to the contact address for a copy of any other data about you.
 
 ## Delete your data
 
@@ -208,8 +210,6 @@ it in about a second. The operator of the mirror is responsible for it.
   passkeys, the recovery code, the recovery email, and the backup
   reports, in one step. It keeps no disabled account. An invite that you
   made stays, with no maker, because it belongs to the server.
-- You can also write to the contact address, and the operator deletes
-  the account.
 
 
 A deletion reaches the backups only when the old copies go. See
@@ -217,9 +217,11 @@ A deletion reaches the backups only when the old copies go. See
 
 ## Children
 
-Atode is not for children under 13. Atode does not knowingly keep data
-about a child under 13. If you know of such data, write to the contact
-address, and the operator deletes it.
+Atode is not for children under 13.
+
+[REVIEW: Atode does not check ages. The owner decides what Atode does
+when it learns of data about a child. The text promises nothing until
+that decision.]
 
 ## Changes to this policy
 
@@ -232,10 +234,14 @@ your data, the date at the top changes before the new use starts.
 
 [REVIEW: remove this section before the text goes live.]
 
-- Data about a child under 13: this text says that the operator deletes
-  it. No process or record supports that promise yet.
-- A copy of other data: this text says to write to the contact address.
-  Who answers, and how fast? No process is written down.
+- Requests by email: who answers, which requests, and how fast. The
+  text now promises no manual service. It names only the self-service
+  export and deletion on `/delete-account`, which production passed on
+  2026-12-19.
+- Data about a child under 13: what Atode does when it learns of it.
+- "Changes to this policy" says that the date changes before a new use
+  of data starts. That is an owner commitment, not a code check. Keep it
+  only if you accept it.
 - Mirrors: no mirror runs for the hosted server. Issue #86 (open) says
   that nothing is deployed and no owner step ran, at its last update on
   2026-12-15. Keep the "Mirrors" section for other operators, or remove
