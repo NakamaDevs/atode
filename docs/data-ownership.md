@@ -11,8 +11,9 @@ Each feature follows these rules.
 
 1. **You can run your own server.** The public image
    `ghcr.io/nakamadevs/atode-server` and the compose files in `deploy/` run
-   a full server or a mirror on any Docker or Dokploy host. No step needs
-   NakamaDevs. See [the mirror guide](mirror.md).
+   a full server or a mirror on any amd64 Docker or Dokploy host. No step
+   needs NakamaDevs. See [the self-hosting guide](self-hosting.md) and
+   [the mirror guide](mirror.md).
 2. **Open formats.** Your data is readable without Atode:
    - A backup (#71) is JSON and Markdown files in a folder.
    - A restore (#72) reads the same files.

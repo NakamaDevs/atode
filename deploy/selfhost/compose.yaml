@@ -1,0 +1,92 @@
+# Your own Atode server: the server and its PostgreSQL (GH-113).
+# The guide: https://github.com/NakamaDevs/atode/blob/main/docs/self-hosting.md
+#
+# This file needs no other file of the repository. The values come from .env
+# in the same folder; .env.example lists them.
+name: atode
+
+services:
+  postgres:
+    # cgr.dev/chainguard/postgres (PostgreSQL 19.0), for amd64 and arm64.
+    image: cgr.dev/chainguard/postgres@sha256:fb82fd849d4685de9f5398a5b55bebb6a98357f73c50a25e5402ec41f1189c5f
+    environment:
+      POSTGRES_USER: atode
+      POSTGRES_DB: atode
+      POSTGRES_PASSWORD: ${ATODE_DB_PASSWORD:?set ATODE_DB_PASSWORD in .env}
+      PGDATA: /var/lib/postgresql/data
+      # For the invite script only.
+      ATODE_PUBLIC_SCHEME: ${ATODE_PUBLIC_SCHEME:-http}
+      ATODE_PUBLIC_HOST: ${ATODE_PUBLIC_HOST:-localhost}
+      ATODE_PUBLIC_PORT: ${ATODE_PUBLIC_PORT:-${ATODE_PORT:-8080}}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    configs:
+      - source: invite
+        target: /atode/invite.sh
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "atode", "--dbname", "atode"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  server:
+    # ghcr.io/nakamadevs/atode-server:0.16.0. The image is for amd64 only. On
+    # an arm64 host, Docker must emulate amd64.
+    image: ghcr.io/nakamadevs/atode-server@sha256:6c3d4910820f2345c321bf3a3be5dc7eeb41e8357e22810a922c5c872d3461da
+    platform: linux/amd64
+    environment:
+      SERVERPOD_DATABASE_PASSWORD: ${ATODE_DB_PASSWORD:?set ATODE_DB_PASSWORD in .env}
+      # The address that people open. Passkeys belong to this host name.
+      SERVERPOD_API_SERVER_PUBLIC_SCHEME: ${ATODE_PUBLIC_SCHEME:-http}
+      SERVERPOD_API_SERVER_PUBLIC_HOST: ${ATODE_PUBLIC_HOST:-localhost}
+      SERVERPOD_API_SERVER_PUBLIC_PORT: ${ATODE_PUBLIC_PORT:-${ATODE_PORT:-8080}}
+      # The admin site is not published here.
+      SERVERPOD_WEB_SERVER_PUBLIC_HOST: ${ATODE_PUBLIC_HOST:-localhost}
+      # The Chrome extension of the release ZIP. The ID is public.
+      ATODE_EXTENSION_IDS: hcmmleoimidfhekojfiemiehkocohfod
+      # The proxy reaches the server through the Docker network, whose
+      # address can be in any private range. Only this host reaches the
+      # port, so X-Forwarded-For from these ranges comes from your proxy.
+      ATODE_TRUSTED_PROXIES: 127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+    # Loopback only. A reverse proxy on this host gives HTTPS.
+    ports:
+      - "127.0.0.1:${ATODE_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    # The log holds client IP addresses, so old lines roll out.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+configs:
+  # Prints a link that makes one new account. It works one time, for 7 days.
+  # The database keeps only the SHA-256 of the code. $$ is a $ in Compose.
+  invite:
+    content: |
+      set -eu
+      code=$$(psql --username atode --dbname atode --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 <<'SQL'
+      WITH secret AS MATERIALIZED (
+        SELECT translate(encode(sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())), 'base64'), '+/=', '-_') AS code
+      ), stored AS (
+        INSERT INTO invite ("codeHash", note, "createdAt", "expiresAt")
+        SELECT encode(sha256(convert_to(code, 'UTF8')), 'hex'), 'invite.sh',
+          now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC' + interval '7 days'
+        FROM secret
+      )
+      SELECT code FROM secret;
+      SQL
+      )
+      case $$ATODE_PUBLIC_SCHEME:$$ATODE_PUBLIC_PORT in
+        https:443 | http:80) port= ;;
+        *) port=:$$ATODE_PUBLIC_PORT ;;
+      esac
+      echo "$$ATODE_PUBLIC_SCHEME://$$ATODE_PUBLIC_HOST$$port/invite#$$code"
+
+volumes:
+  pgdata:

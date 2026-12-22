@@ -13,7 +13,8 @@ You capture a link, and you read it later on any device.
 Users keep their data, by default and by design. You can run your own
 Atode server, or a mirror of one, from the public image and the compose
 files. Backups, restore, and the mirror use open formats that you can read
-without Atode. See [data ownership](docs/data-ownership.md) and
+without Atode. See [the self-hosting guide](docs/self-hosting.md),
+[data ownership](docs/data-ownership.md), and
 [the mirror guide](docs/mirror.md).
 
 ## Screenshots

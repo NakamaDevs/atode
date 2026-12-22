@@ -10,6 +10,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `deploy/selfhost/compose.yaml` and `docs/self-hosting.md` start your own
+  server with Docker (#113). A command prints the invite for the first
+  account, so you need no GitHub OAuth App. It uses the image of server
+  0.16.0.
+
 ## [0.16.0] - 2026-12-19
 
 ### Changed

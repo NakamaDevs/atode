@@ -321,6 +321,10 @@ run = "scripts/smoke.sh"
 description = "GH86-AC13 and AC15 on Docker: a main server and a mirror, the measured delay, promote, and a client against the mirror; writes build/evidence/gh86-mirror-e2e-output.txt (#86; local only, synthetic data, needs mise run server:image)"
 run = "python3 scripts/mirror_e2e.py"
 
+[tasks."e2e:selfhost"]
+description = "Run the commands of docs/self-hosting.md in empty folders with the released images: first account, link, backup, restore, HTTPS; writes build/evidence/gh113-selfhost-e2e-output.txt (#113; local only, needs Docker, Chrome, and the network)"
+run = "python scripts/selfhost_e2e.py"
+
 [tasks."e2e:deployed"]
 description = "Run the M5 E2E against https://atode.nakamadevs.com; writes build/evidence/e2e-deployed-output.txt (M7)"
 run = "scripts/e2e-deployed.sh"

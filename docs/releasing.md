@@ -99,6 +99,11 @@ screenshot first.
    `Unreleased` lines under the version. `release:check` needs the new tag:
    when it is missing, the check says to run `git fetch --tags`.
 
+7. After a server release, put the version and the digest of the new image in
+   `deploy/selfhost/compose.yaml` (#113). Use the digest from the release
+   notes. Run `mise run e2e:selfhost`, then push. Self-hosted servers get the
+   new version from this file.
+
 ## The check after each push
 
 Each push to `main` starts `.github/workflows/main-verify.yml` (GH-92). It
