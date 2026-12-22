@@ -3,10 +3,10 @@
 > **DRAFT for owner approval.** This text is not in effect. The owner
 > approves the final text (GH84-AC8).
 >
-> This revision covers the server on `origin/main` (server 0.16.0) and
-> Chrome extension 0.14.0. Each `[REVIEW: …]` marker is a fact that the
-> owner must confirm or change. Remove every marker before the text goes
-> live.
+> This revision covers server 0.16.1, which production runs since
+> 2026-12-22, and Chrome extension 0.14.0. Each `[REVIEW: …]` marker is
+> a fact that the owner must confirm or change. Remove every marker
+> before the text goes live.
 
 Effective date: December 18, 2026.
 
@@ -245,8 +245,9 @@ shows the text of its deployed version at `/privacy`.
   Add a notice commitment only if you accept it.
 - Mirrors: does a mirror of this server run? Issue #86 (open) says that
   nothing is deployed and no owner step ran, at its last update on
-  2026-12-15. Nothing newer confirms it. The "Mirrors" section stays
-  until you confirm.
+  2026-12-15. A read-only check of the production VM on 2026-12-22 found
+  no mirror container and no `ATODE_MIRROR` setting. Other hosts were not
+  checked. The "Mirrors" section stays until you confirm.
 - Which privacy laws apply (GDPR and others), and if a deadline for
   requests must be stated. See
   `docs/research/2026-12-18-privacy-compliance-review.md` in the GH-84
