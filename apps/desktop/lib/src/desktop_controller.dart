@@ -13,7 +13,8 @@ import 'package:atode_local/atode_local.dart'
         LinkView,
         LinkWindow,
         ListAnchorStore,
-        MemoryLinkSnapshot;
+        MemoryLinkSnapshot,
+        WordsMatch;
 import 'package:flutter/foundation.dart';
 
 import 'mcp_control.dart';
@@ -116,9 +117,15 @@ final class DesktopController extends ChangeNotifier {
   /// The links of [window] that are in memory.
   List<Link> get links => window.loaded;
 
-  /// The links that the search found, or null when the list is a full tab
-  /// of the local copy.
+  /// The links that the server found, or null when the list pages the local
+  /// copy: a full tab, or a search with no server.
   List<Link>? _found;
+
+  /// Whether the list is a full tab, with no search and no filter.
+  var _isTab = true;
+
+  /// The checked links that a search with no server hides.
+  Set<String> _hidden = const {};
 
   /// The tab or the search that [window] shows.
   String? _shown;
@@ -593,14 +600,6 @@ final class DesktopController extends ChangeNotifier {
     LinkFilter.archived => link.isArchived,
   };
 
-  /// The links of the tab that have each word of the search in the title
-  /// or the URL, from the local copy.
-  Future<List<Link>> _localMatches(DesktopSearch search, String words) async =>
-      [
-        for (final link in await service.search(words, includeArchived: true))
-          if (_inTab(link, search.tab)) link,
-      ];
-
   static LinkView _viewOf(LinkFilter tab) => switch (tab) {
     LinkFilter.unread => LinkView.unread,
     LinkFilter.read => LinkView.read,
@@ -611,7 +610,7 @@ final class DesktopController extends ChangeNotifier {
   /// stored place.
   Future<void> keepPlace() async {
     final tab = _shown;
-    if (tab == null || _found != null) return;
+    if (tab == null || !_isTab) return;
     try {
       await _anchors.write(tab, await window.anchor());
     } on Object {
@@ -621,7 +620,7 @@ final class DesktopController extends ChangeNotifier {
 
   /// The checked links that the list shows. A search can hide one.
   List<String> get shownChecked => switch (_found) {
-    null => checked.toList(),
+    null => checked.difference(_hidden).toList(),
     final found => [
       for (final link in found)
         if (checked.contains(link.normalizedUrl)) link.normalizedUrl,
@@ -673,36 +672,50 @@ final class DesktopController extends ChangeNotifier {
       note = 'Sign in to use the filters. $_localOnly';
     }
     final words = search.text.trim();
-    if (matches == null && words.isNotEmpty) {
-      matches = await _localMatches(search, words);
-    }
+    // A search with no server reads the lines of the local copy, and the
+    // list pages its result (GH-94).
+    final local = matches == null && words.isNotEmpty;
     final LinkSnapshot snapshot;
     Link? selectedLink;
     var checked = this.checked;
+    var hidden = const <String>{};
     if (matches != null) {
       snapshot = MemoryLinkSnapshot(matches);
       for (final link in matches) {
         if (link.normalizedUrl == selected) selectedLink = link;
       }
     } else {
-      snapshot = await service.store.snapshot(_viewOf(search.tab));
+      final view = _viewOf(search.tab);
+      final match = local ? WordsMatch.of(words) : null;
+      snapshot = match == null
+          ? await service.store.snapshot(view)
+          : await service.store.matching(view, match);
       final stored = await service.store.findAll([...checked, ?selected]);
       final link = stored[selected];
-      if (link != null && _inTab(link, search.tab)) selectedLink = link;
+      if (link != null &&
+          _inTab(link, search.tab) &&
+          (match?.has(link) ?? true)) {
+        selectedLink = link;
+      }
       checked = {
         for (final key in checked)
           if (stored[key]?.isArchived ?? false) key,
       };
+      hidden = {
+        for (final key in checked)
+          if (match != null && !match.has(stored[key]!)) key,
+      };
     }
     // The list of another tab or search starts at its own place.
-    final shown = matches == null ? search.tab.name : '${search.toJson()}';
+    final isTab = matches == null && !local;
+    final shown = isTab ? search.tab.name : '${search.toJson()}';
     final another = shown != _shown;
-    final anchor = another && matches == null
-        ? await _anchors.read(shown)
-        : null;
+    final anchor = another && isTab ? await _anchors.read(shown) : null;
     final state = await SyncStateStore(service.settings.area).read();
     if (generation != _refreshes) return;
     _found = matches;
+    _isTab = isTab;
+    _hidden = hidden;
     _shown = shown;
     _selectedLink = selectedLink;
     this.checked = checked;
@@ -917,7 +930,7 @@ final class DesktopController extends ChangeNotifier {
     // it runs (GH-108 Decision 17).
     var reading = false;
     final timer = Timer.periodic(syncRefresh, (_) async {
-      if (reading || _found != null) return;
+      if (reading || !_isTab) return;
       reading = true;
       try {
         await refresh();

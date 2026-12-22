@@ -105,6 +105,33 @@ void main() {
     },
   );
 
+  test('GH94-AC5: a search with no server pages its result', () async {
+    await start([for (var i = 0; i < 2000; i++) link(i)]);
+    await controller().setQuery('title');
+    expect(controller().window.length, 2000);
+    expect(controller().window[0]!.title, 'Title 1999');
+    expect(controller().links.length, lessThanOrEqualTo(1000));
+    await controller().setQuery('title 1234');
+    expect(controller().links.single.title, 'Title 1234');
+    await controller().setQuery('');
+    expect(controller().window.length, 2000);
+  });
+
+  test('GH94-AC5: a search with no server hides a checked link from the '
+      'delete', () async {
+    await start([
+      for (var i = 0; i < 5; i++) link(i).archive(DateTime.utc(2027)),
+    ]);
+    await controller().setFilter(LinkFilter.archived);
+    await controller().checkAll();
+    await controller().setQuery('title 3');
+    expect(controller().shownChecked, [link(3).normalizedUrl]);
+    await controller().deleteArchived(controller().shownChecked);
+    await controller().setQuery('');
+    expect(controller().window.length, 4);
+    expect(controller().shownChecked, hasLength(4));
+  });
+
   test('a link that leaves the tab closes its details', () async {
     await start([for (var i = 0; i < 5; i++) link(i)]);
     final first = controller().window[0]!;

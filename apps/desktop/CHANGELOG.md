@@ -8,6 +8,12 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- A backup writes the links in parts (#94). With 150,000 links the app uses
+  at most about 280 MiB during a backup. Before, it used 2,028 MiB, and it
+  kept 1,278 MiB after it. The backup files do not change.
+- A search with no server takes about 0.1 s with 150,000 links, not 5 s, and
+  the app does not keep every link in memory after it (#94).
+
 - The shared link store can search the titles and URLs with no decode of
   each link (#95). This app does not use it yet, so nothing changes for the
   user.

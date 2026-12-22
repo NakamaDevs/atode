@@ -338,9 +338,9 @@ final class DesktopBackup {
     } on Object {
       // The backup has the copy of this Mac, synced or not.
     }
-    final Map<String, Object?> stored;
+    final Stream<List<Object?>> pages;
     try {
-      stored = await storedLinkRecords(area);
+      pages = await storedLinkPages(area);
     } on FormatException {
       return const BackupFailed(
         'The stored links are not a JSON object. Nothing was written.',
@@ -359,14 +359,13 @@ final class DesktopBackup {
     } on Object {
       // The links are the backup; the articles are an addition.
     }
-    final content = buildBackup(
-      records: stored,
+    return BackupFolder(place, keep: keep).writePages(
+      pages,
       createdAt: _clock(),
       device: device,
       appVersion: desktopVersion,
       articles: texts,
     );
-    return BackupFolder(place, keep: keep).write(content);
   }
 
   Future<void> _store(void Function() change) async {
