@@ -199,7 +199,7 @@ void main() {
     for (final file in folder.listSync().whereType<File>()) {
       expect(file.statSync().mode & 0x1ff, 0x180, reason: file.path);
       expect(
-        file.readAsStringSync(),
+        latin1.decode(file.readAsBytesSync()),
         isNot(contains(server.token)),
         reason: file.path,
       );
