@@ -42,3 +42,12 @@ Known limits:
 - The time on Linux. The unit tests run there, the time measurement does not.
 - The binary of the release workflow. The measured program is a local build
   of the same source.
+
+### Changes after this evidence
+
+After these measurements, `45c3e165` changed `packages/atode_sync`, which
+the CLI uses ([#111](https://github.com/NakamaDevs/atode/issues/111)): a link
+that is saved again with no connection keeps its fields. The check
+GH111-AC7, a save again with the CLI and no server, passed with that change.
+The file is `evidence/server-v0.16.1/e2e-rerun-output.txt`. The measurements
+above are from before that change.

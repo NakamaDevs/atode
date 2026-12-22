@@ -49,3 +49,27 @@ Mac. The check passed alone with 2.1 s (`e2e-rerun-output.txt`).
 - An offline save on a real phone and in the desktop app. Their sync code has
   unit tests for this case (GH111-AC6). The desktop app uses the sync code of
   the CLI.
+
+### Later deploys of 0.16.1
+
+Two more builds of 0.16.1 went to production on 2026-12-22, before this
+release. Neither has a migration.
+
+| Build | Change | Deployed (UTC) |
+|---|---|---|
+| `0.16.1-7a2e1202d617` | The page `/privacy` with the privacy policy ([#84](https://github.com/NakamaDevs/atode/issues/84)) | 07:06:58 |
+| `0.16.1-36553e83925c` | The server accepts the sign-in of the Chrome Web Store item `demonegdocanclehldpdkjjfacaddibe` too (#84) | 07:53:47 |
+
+Production runs `0.16.1-36553e83925c`. The later commits change only the
+Chrome extension and the evidence, so the server code of this tag is the
+code in production.
+
+Checks of these two deploys:
+
+- The unit tests of the privacy page: 13 passed. `mise run verify` passed
+  before each push.
+- After each deploy, read-only: `/privacy` answered 200 with the effective
+  date, and `/livez`, `/`, and `/delete-account` answered 200. After the
+  second deploy, `ATODE_EXTENSION_IDS` had both extension IDs.
+- Not run after these two deploys: `mise run smoke` and
+  `mise run e2e:deployed`. A sign-in through the Store item was not tried.
