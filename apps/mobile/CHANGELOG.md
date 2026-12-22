@@ -12,6 +12,9 @@ lines under the new version. See `docs/releasing.md`.
   each link (#95). This app does not use it yet, so nothing changes for the
   user.
 
+- A save with no connection clears nothing on a link that the server
+  already has (#111). The app merges its local copy with the same rule as
+  server 0.16.1.
 - "Delete account…" on the sync screen opens the deletion page of the
   connected server in the browser, also for a self-hosted server. The
   app deletes nothing itself.

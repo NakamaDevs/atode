@@ -244,6 +244,33 @@ void main() {
       expect(row.readChangedAt, row.savedAt);
     });
 
+    test('GH111-AC5: the state of a later save changes no field of a stored '
+        'link', () async {
+      final base = created('a');
+      final full = LinkState(
+        link: base.link
+            .copyWith(
+              tags: ['dart'],
+              favorite: true,
+              customAttributes: const {
+                'atode': {'note': 'n'},
+              },
+            )
+            .markRead(day(2))
+            .archive(day(2)),
+        readChangedAt: day(2),
+        archivedChangedAt: day(2),
+        tagsChangedAt: day(2),
+        favoriteChangedAt: day(2),
+        attributesChangedAt: day(2),
+      );
+      await update(alice, [full]);
+      final before = await row('a');
+      expect(await update(alice, [created('a', saved: 5)]), [full]);
+      expect((await row('a')).changeSeq, before.changeSeq);
+      expect(await allChanges(alice), [full]);
+    });
+
     test('M11-AC9: an update changes only the account of the token', () async {
       await save(alice, [link('a')]);
       await save(bob, [link('a')]);

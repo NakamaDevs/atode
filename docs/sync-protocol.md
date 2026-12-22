@@ -78,7 +78,9 @@ changes no link state. See GH-41 step 3.
 
 The server merges each field by its change time; the later change wins
 (M11). A tombstone wins over changes made before the delete, and a save
-after the delete brings the link back. A clock more than 5 minutes after
+after the delete brings the link back. A second save of a link that exists
+clears nothing: an empty field whose clock is still `savedAt` loses to a
+field that is set ([GH-111](specs/gh-111-offline-save-merge.md)). A clock more than 5 minutes after
 the server's clock is set to the server's clock. See
 [M11](specs/m11-sync-changes.md).
 

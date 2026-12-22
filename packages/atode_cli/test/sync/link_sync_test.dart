@@ -130,6 +130,41 @@ void main() {
     expect(server.pulls, [null, '1']);
   });
 
+  test('GH111-AC6: a save with no server changes no field of a link that '
+      'the server has', () async {
+    final changed = DateTime.utc(2026, 12, 9, 1);
+    final full = LinkState(
+      link: link(1)
+          .copyWith(
+            tags: ['dart', 'session:work'],
+            favorite: true,
+            customAttributes: const {
+              'atode': {'note': 'n'},
+            },
+          )
+          .markRead(changed)
+          .archive(changed),
+      readChangedAt: changed,
+      archivedChangedAt: changed,
+      tagsChangedAt: changed,
+      favoriteChangedAt: changed,
+      attributesChangedAt: changed,
+    );
+    server.put(full);
+    // This client never saw the link of the server.
+    final again = Link.capture(
+      url: full.link.url,
+      title: 'Again',
+      savedAt: now,
+      source: LinkSource.manual,
+    );
+    await sync.saveLocal(again);
+    await run();
+    expect((await state.read()).pending, isEmpty);
+    expect(server.states[full.key], full);
+    expect(await store.find(full.key), full.link);
+  });
+
   test('GH34-AC11: deletes go before live states', () async {
     await sync.saveLocal(link(1));
     await sync.saveLocal(link(2));

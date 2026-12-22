@@ -1,5 +1,6 @@
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_local/testing.dart';
+import 'package:atode_sync/atode_sync.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';
@@ -146,6 +147,43 @@ void main() {
       expect(await outbox.read(), isEmpty);
       expect(remote.states, hasLength(150));
       expect(alarms, 1);
+    });
+
+    test('GH111-AC6 a save that waited changes no field of a link that the '
+        'server has', () async {
+      final changed = saved.add(const Duration(minutes: 1));
+      final full = LinkState(
+        link: link('a')
+            .copyWith(
+              tags: ['dart', 'session:work'],
+              favorite: true,
+              customAttributes: const {
+                'atode': {'note': 'n'},
+              },
+            )
+            .markRead(changed)
+            .archive(changed),
+        readChangedAt: changed,
+        archivedChangedAt: changed,
+        tagsChangedAt: changed,
+        favoriteChangedAt: changed,
+        attributesChangedAt: changed,
+      );
+      remote
+        ..states[full.key] = full
+        ..down = true;
+      // The clock of the service is later than each clock of the link.
+      final result = await service.save(url: full.link.url, title: 'Again');
+      expect(result.outcome, SaveStatus.queued);
+      expect(
+        (await Outbox(area).read()).single.link.savedAt.isAfter(changed),
+        isTrue,
+      );
+
+      remote.down = false;
+      await service.sendOutbox();
+      expect(await Outbox(area).read(), isEmpty);
+      expect(remote.states[full.key], full);
     });
 
     test('GH77-AC39 a batch with no answer stays in the outbox', () async {

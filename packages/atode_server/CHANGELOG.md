@@ -16,6 +16,11 @@ under the new version. See `docs/releasing.md`.
   server with Docker (#113). A command prints the invite for the first
   account, so you need no GitHub OAuth App. It uses the image of server
   0.16.0.
+- A save that a client made with no connection clears nothing on a link
+  that the server already has (#111). Before, the link lost its tags, read
+  time, archive time, favorite, and `customAttributes` when the client sent
+  the save later. This corrects each client that is installed now: the
+  Chrome extension, the mobile app, the desktop app, and the CLI.
 
 ## [0.16.0] - 2026-12-19
 

@@ -218,6 +218,90 @@ void main() {
       expect(expectedLive.link.favorite, isTrue);
     });
   });
+
+  group('GH-111: a save of a link that exists', () {
+    const attributes = {
+      'atode': {'note': 'n'},
+    };
+    final fresh = LinkState.created(link());
+    // Saved on day 1, and each field changed on day 2.
+    final full = LinkState(
+      link: fresh.link
+          .copyWith(
+            tags: ['dart', 'session:work'],
+            favorite: true,
+            customAttributes: attributes,
+          )
+          .markRead(day(2))
+          .archive(day(2)),
+      readChangedAt: day(2),
+      archivedChangedAt: day(2),
+      tagsChangedAt: day(2),
+      favoriteChangedAt: day(2),
+      attributesChangedAt: day(2),
+    );
+    final again = LinkState.created(link(title: 'again', saved: 5));
+
+    test('GH111-AC1: a later save changes no field, in either order', () {
+      expect(mergeLinkStates(full, again), full);
+      expect(mergeLinkStates(again, full), full);
+    });
+
+    test('GH111-AC1: values that came with the first save stay too', () {
+      final imported = LinkState.created(full.link);
+      expect(mergeLinkStates(imported, again), imported);
+      expect(mergeLinkStates(again, imported), imported);
+    });
+
+    test('GH111-AC2: a later change that clears each field wins', () {
+      final cleared = LinkState(
+        link: fresh.link,
+        readChangedAt: day(6),
+        archivedChangedAt: day(6),
+        tagsChangedAt: day(6),
+        favoriteChangedAt: day(6),
+        attributesChangedAt: day(6),
+      );
+      expect(mergeLinkStates(full, cleared), cleared);
+      expect(mergeLinkStates(cleared, full), cleared);
+      // A new save does not hide that the person cleared the fields.
+      expect(mergeLinkStates(cleared, again), cleared);
+      expect(mergeLinkStates(again, cleared), cleared);
+    });
+
+    test('GH111-AC3: two saves with no change give the earlier one', () {
+      expect(mergeLinkStates(fresh, again), fresh);
+      expect(mergeLinkStates(again, fresh), fresh);
+    });
+
+    test('GH111-AC4: every merge order of different saves agrees', () {
+      final states = [
+        again,
+        LinkState.created(link(title: 'third', saved: 3)),
+        full,
+        again.copyWith(
+          link: again.link.copyWith(tags: ['late']),
+          tagsChangedAt: day(6),
+        ),
+        again.copyWith(favoriteChangedAt: day(7)),
+        LinkState.created(
+          link(saved: 4).copyWith(tags: ['saved']).markRead(day(4)),
+        ),
+      ];
+      LinkState? expected;
+      for (final order in _permutations(states.length)) {
+        final merged = order.map((i) => states[i]).reduce(mergeLinkStates);
+        expected ??= merged;
+        expect(merged, expected, reason: 'order $order');
+      }
+      expect(expected!.link.savedAt, day(1));
+      expect(expected.link.tags, ['late']);
+      expect(expected.link.favorite, isFalse);
+      expect(expected.link.readAt, day(4));
+      expect(expected.link.archivedAt, day(2));
+      expect(expected.link.customAttributes, attributes);
+    });
+  });
 }
 
 /// Every order of 0 to n - 1.

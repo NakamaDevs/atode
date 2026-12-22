@@ -327,6 +327,44 @@ void main() {
       expect((await state()).pending, isEmpty);
     });
 
+    test('GH111-AC6: a save with no server changes no field of a link that '
+        'the server has', () async {
+      await configure();
+      final first = link('a');
+      final changed = first.savedAt.add(const Duration(minutes: 1));
+      final full = LinkState(
+        link: first
+            .copyWith(
+              tags: ['dart', 'session:work'],
+              favorite: true,
+              customAttributes: const {
+                'atode': {'note': 'n'},
+              },
+            )
+            .markRead(changed)
+            .archive(changed),
+        readChangedAt: changed,
+        archivedChangedAt: changed,
+        tagsChangedAt: changed,
+        favoriteChangedAt: changed,
+        attributesChangedAt: changed,
+      );
+      server.put(full);
+      // This client never saw the link of the server.
+      server.error = StateError('offline');
+      await store.save(
+        first.copyWith(savedAt: changed.add(const Duration(hours: 1))),
+      );
+      await syncer.linkCreated(first.normalizedUrl);
+      expect((await state()).pending, [first.normalizedUrl]);
+
+      server.error = null;
+      await syncer.requestSync();
+      expect((await state()).pending, isEmpty);
+      expect(server.stateOf(full.key), full);
+      expect(await store.find(full.key), full.link);
+    });
+
     test('a key whose link was deleted is dropped, not sent', () async {
       await configure();
       await syncer.requestSync();

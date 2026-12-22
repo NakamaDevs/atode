@@ -40,6 +40,10 @@ UTC. A new link starts with every clock equal to its `savedAt`.
 it, so they cannot disagree. It merges a stored state and an incoming state
 of the same normalized url.
 
+Since [GH-111](gh-111-offline-save-merge.md), an empty field whose clock is
+still the `savedAt` of its own state is not a change, so it never wins
+over a field that is set.
+
 ```gherkin
 Scenario: M11-AC1 Merge the fields of two live states
   Given two live states share a link key

@@ -164,7 +164,8 @@ DateTime _notBeforeSave(Link link, DateTime time, String name) {
 ///   delete, the user saved the link again: the later save wins whole.
 /// - Otherwise, for each field the value with the later clock wins. Equal
 ///   clocks pick a value by a fixed order, so the merge order does not
-///   matter. The url, title, `savedAt`, and source come from the first
+///   matter. An empty field that never changed since its own save always
+///   loses, so a second save of a link clears nothing (GH-111). The url, title, `savedAt`, and source come from the first
 ///   save. The later `deletedAt` wins, and a delete beats every change.
 ///
 /// Throws [ArgumentError] when the states have different keys.
@@ -176,42 +177,75 @@ LinkState mergeLinkStates(LinkState stored, LinkState incoming) {
   if (_savedAfterDelete(stored, incoming)) return stored;
 
   final first = _firstSave(stored.link, incoming.link);
+  final storedSaved = stored.link.savedAt;
+  final incomingSaved = incoming.link.savedAt;
   final read = _pick(
-    stored.readChangedAt,
-    stored.link.readAt,
-    incoming.readChangedAt,
-    incoming.link.readAt,
-    _compareTimes,
+    (
+      saved: storedSaved,
+      clock: stored.readChangedAt,
+      value: stored.link.readAt,
+    ),
+    (
+      saved: incomingSaved,
+      clock: incoming.readChangedAt,
+      value: incoming.link.readAt,
+    ),
+    compare: _compareTimes,
+    isEmpty: (value) => value == null,
   );
   final archived = _pick(
-    stored.archivedChangedAt,
-    stored.link.archivedAt,
-    incoming.archivedChangedAt,
-    incoming.link.archivedAt,
-    _compareTimes,
+    (
+      saved: storedSaved,
+      clock: stored.archivedChangedAt,
+      value: stored.link.archivedAt,
+    ),
+    (
+      saved: incomingSaved,
+      clock: incoming.archivedChangedAt,
+      value: incoming.link.archivedAt,
+    ),
+    compare: _compareTimes,
+    isEmpty: (value) => value == null,
   );
   final tags = _pick(
-    stored.tagsChangedAt,
-    stored.link.tags,
-    incoming.tagsChangedAt,
-    incoming.link.tags,
-    _compareTags,
+    (saved: storedSaved, clock: stored.tagsChangedAt, value: stored.link.tags),
+    (
+      saved: incomingSaved,
+      clock: incoming.tagsChangedAt,
+      value: incoming.link.tags,
+    ),
+    compare: _compareTags,
+    isEmpty: (value) => value.isEmpty,
   );
   final favorite = _pick(
-    stored.favoriteChangedAt,
-    stored.link.favorite,
-    incoming.favoriteChangedAt,
-    incoming.link.favorite,
-    (a, b) => (a ? 1 : 0) - (b ? 1 : 0),
+    (
+      saved: storedSaved,
+      clock: stored.favoriteChangedAt,
+      value: stored.link.favorite,
+    ),
+    (
+      saved: incomingSaved,
+      clock: incoming.favoriteChangedAt,
+      value: incoming.link.favorite,
+    ),
+    compare: (a, b) => (a ? 1 : 0) - (b ? 1 : 0),
+    isEmpty: (value) => !value,
   );
   // One clock for the whole object (GH41-AC6). On equal clocks the
   // longer text wins, so an empty map never removes a full one.
   final attributes = _pick(
-    stored.attributesChangedAt,
-    stored.link.customAttributes,
-    incoming.attributesChangedAt,
-    incoming.link.customAttributes,
-    compareCustomAttributes,
+    (
+      saved: storedSaved,
+      clock: stored.attributesChangedAt,
+      value: stored.link.customAttributes,
+    ),
+    (
+      saved: incomingSaved,
+      clock: incoming.attributesChangedAt,
+      value: incoming.link.customAttributes,
+    ),
+    compare: compareCustomAttributes,
+    isEmpty: (value) => value.isEmpty,
   );
   final merged = Link(
     url: first.url,
@@ -252,20 +286,39 @@ Link _firstSave(Link a, Link b) {
   return order <= 0 ? a : b;
 }
 
+/// One field of a state: when its link was saved, when the field last
+/// changed, and its value.
+typedef _Field<T> = ({DateTime saved, DateTime clock, T value});
+
+/// The value of the later clock, and that clock.
+///
+/// An empty value that never changed since the save is unset: a client that
+/// saves a link again does not know the values that the server has. So it
+/// loses to a set value, also with a later clock (GH111-AC1). Two unset
+/// values keep the earlier clock, which is the `savedAt` of the merged link,
+/// so the field stays unset (GH111-AC3).
 ({DateTime clock, T value}) _pick<T>(
-  DateTime storedClock,
-  T storedValue,
-  DateTime incomingClock,
-  T incomingValue,
-  int Function(T a, T b) compare,
-) {
-  final byClock = storedClock.compareTo(incomingClock);
-  final storedWins = byClock != 0
-      ? byClock > 0
-      : compare(storedValue, incomingValue) >= 0;
-  return storedWins
-      ? (clock: storedClock, value: storedValue)
-      : (clock: incomingClock, value: incomingValue);
+  _Field<T> stored,
+  _Field<T> incoming, {
+  required int Function(T a, T b) compare,
+  required bool Function(T value) isEmpty,
+}) {
+  bool unset(_Field<T> field) =>
+      isEmpty(field.value) && field.clock == field.saved;
+
+  final byClock = stored.clock.compareTo(incoming.clock);
+  final bool storedWins;
+  if (unset(stored)) {
+    storedWins = unset(incoming) && byClock <= 0;
+  } else if (unset(incoming)) {
+    storedWins = true;
+  } else {
+    storedWins = byClock != 0
+        ? byClock > 0
+        : compare(stored.value, incoming.value) >= 0;
+  }
+  final winner = storedWins ? stored : incoming;
+  return (clock: winner.clock, value: winner.value);
 }
 
 /// Null first, then by time.

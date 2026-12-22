@@ -13,6 +13,9 @@ under the new version. See `docs/releasing.md`.
   about 4 s, because it decoded every link. Now the CLI reads the links that
   it prints, and a search reads only the title and the URL of the others.
 
+- A save with no connection clears nothing on a link that the server
+  already has (#111). The CLI merges its local copy with the same rule as
+  server 0.16.1.
 - The build refuses a worktree with no `.dart_tool/package_config.json`. Dart
   would silently use the packages of another checkout. Nothing changes for
   the user.

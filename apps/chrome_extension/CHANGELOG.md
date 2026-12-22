@@ -11,6 +11,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 - The shared link store can search the titles and URLs with no decode of
   each link (#95). This app does not use it yet, so nothing changes for the
   user.
+- The shared merge rule keeps the fields of a link when a later save has
+  them empty (#111). The extension does not merge links itself, so a save
+  that waited is safe with server 0.16.1 or later.
 
 ## [0.14.0] - 2026-12-19
 
