@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-22
+
 ### Added
 
 - `deploy/selfhost/compose.yaml` and `docs/self-hosting.md` start your own
