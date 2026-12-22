@@ -165,6 +165,12 @@ use the Inter font from their own files and download no fonts.
 Atode shares your data only with these service providers, to run the
 service.
 
+The server does not request the pages of your links. When you open a
+link, your browser goes to that site. The server requests one other
+kind of address: when an MCP client signs in, the server gets the
+metadata document of that client from the address that the client
+gives. That request holds no data about you.
+
 | Provider | What it does | What it gets |
 |---|---|---|
 | exe.dev | Hosts the virtual machine of the server, its database, its logs, and its backups. Its HTTPS proxy carries each request to the server | All server data, and the IP address of each request |
