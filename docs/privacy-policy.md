@@ -1,13 +1,5 @@
 # Atode privacy policy
 
-> **DRAFT for owner approval.** This text is not in effect. The owner
-> approves the final text (GH84-AC8).
->
-> This revision covers server 0.16.1, which production runs since
-> 2026-12-22, and Chrome extension 0.14.0. Each `[REVIEW: …]` marker is
-> a fact that the owner must confirm or change. Remove every marker
-> before the text goes live.
-
 Effective date: December 18, 2026.
 
 This policy tells you what data Atode keeps about you, why, where, and for
@@ -20,10 +12,6 @@ the command-line tool (CLI), the MCP tools, and the Alfred workflow.
 NakamaDevs runs the server at `https://atode.nakamadevs.com`. Contact:
 `nakamadevs.25@gmail.com`.
 
-[REVIEW: no evidence shows who reads this mailbox or how fast mail gets
-an answer. The text names the address only, and promises no answer or
-service by email.]
-
 Atode is open source. Anybody can run an Atode server. When you use a
 server that somebody else runs, that person is the operator of that
 server. This policy does not cover their server. Ask that operator.
@@ -33,7 +21,10 @@ server. This policy does not cover their server. Ask that operator.
 - Atode does not sell your data.
 - Atode does not show ads.
 - Atode has no analytics, no tracking, and no third-party scripts.
-- Atode does not read your browsing history, or the content of a page.
+- Atode does not read your browsing history.
+- The Chrome extension and the apps do not read the content of a page.
+  Page text reaches the server only when the CLI imports it from
+  GoodLinks. See [Data on the server](#data-on-the-server).
 - The Chrome extension reads your open tabs only when you ask it to: to
   save one tab, to save all tabs of a window, or to open Atode. See
   [Data of the Chrome extension](#data-of-the-chrome-extension).
@@ -55,7 +46,7 @@ only to give you your reading list on each of your devices.
 | A recovery email address and the time of its check, if you set one | Only to send the address check and the recovery link | Until you remove it |
 | The links that you save: address, title, tags (a session of saved tabs is a tag), favorite, read and archive state, save time, source, and the device that saved it | Your reading list | Until the account is deleted. See [Delete your data](#delete-your-data) |
 | Your notes and highlights, and the data that an import adds to a link | Your reading list | As the links |
-| The text of a saved page, in Markdown, when an import or an app sends it | To show and search the page | Until you delete the link |
+| The text of a saved page, in Markdown, when the CLI imports it from GoodLinks | To show and search the page | Until you delete the link |
 | Each device that you sign in: the name, the kind, a random installation ID, the sign-in method, and the times of sign-in and last use | To show your devices and to sign them out | Until you sign the device out, then 30 days |
 | Hashes of the device tokens and of the web session | To check each call | Until sign-out, or 30 days with no use |
 | The backup report of a device: the device name, the time, the result, the number of links, the folder name, and a hash of the backup | To show the state of your backups | Until the account is deleted |
@@ -159,6 +150,9 @@ use the Inter font from their own files and download no fonts.
 
 ## Service providers
 
+Atode shares your data only with these service providers, to run the
+service.
+
 | Provider | What it does | What it gets |
 |---|---|---|
 | exe.dev | Hosts the virtual machine of the server, its database, its logs, and its backups. Its HTTPS proxy carries each request to the server | All server data, and the IP address of each request |
@@ -179,10 +173,10 @@ can keep a copy longer by moving it to another folder.
 
 ## Mirrors
 
-An operator can run a mirror: a second server that keeps a full copy of
-the database of the main server, over an encrypted Tailscale connection.
-A mirror holds the same data as the main server, and a deletion reaches
-it in about a second. The operator of the mirror is responsible for it.
+If NakamaDevs runs a mirror of this server, the mirror is a second server
+that keeps a full copy of the database, over an encrypted Tailscale
+connection. It holds the same data as the main server, and a deletion
+reaches it in about a second.
 
 ## Get your data
 
@@ -190,8 +184,8 @@ it in about a second. The operator of the mirror is responsible for it.
   Markdown files in a folder that you choose (`atode backup`). They can
   read it again (`atode restore`).
 - On the page `https://atode.nakamadevs.com/delete-account`, ask the
-  server for an export of all your data. The server makes one zip file, with your account data,
-  your links, and the text of your pages. It keeps the file for 24 hours,
+  server for an export of all your data. The server makes one zip file,
+  with your account data, your links, and the text of your pages. It keeps the file for 24 hours,
   or until it restarts. Each column in the account data is named in the
   source, so no secret goes into an export by accident.
 
@@ -207,11 +201,11 @@ it in about a second. The operator of the mirror is responsible for it.
 - To delete your account and all its data, choose "Delete my account" on
   the page `https://atode.nakamadevs.com/delete-account`. The server
   can ask you to sign in again first. It deletes the account, its
-  links and their deleted records, the text of the pages, the devices and their tokens, the
-  passkeys, the recovery code, the recovery email, and the backup
-  reports, in one step. It keeps no disabled account. An invite that you
-  made stays, with no maker, because it belongs to the server.
-
+  links and their deleted records, the text of the pages, the devices
+  and their tokens, the passkeys, the recovery code, the recovery email,
+  and the backup reports, in one step. It keeps no disabled account. An
+  invite that you made stays, with no maker, because it belongs to the
+  server.
 
 A deletion reaches the backups only when the old copies go. See
 [Backups](#backups).
@@ -220,35 +214,8 @@ A deletion reaches the backups only when the old copies go. See
 
 Atode does not ask for your age.
 
-[REVIEW: the owner decides the intended audience (for example, a lowest
-age) and what Atode does when it learns of data about a child. The text
-states neither until that decision.]
-
 ## Changes to this policy
 
 The text of this policy is in the Atode repository, in
 `docs/privacy-policy.md`, with the history of each change. The server
 shows the text of its deployed version at `/privacy`.
-
-## Open for review
-
-[REVIEW: remove this section before the text goes live.]
-
-- Requests by email: who answers, which requests, and how fast. The
-  text now promises no manual service. It names only the self-service
-  export and deletion on `/delete-account`, which production passed on
-  2026-12-19.
-- Children: the intended audience (a lowest age, if any), and what Atode
-  does when it learns of data about a child.
-- "Changes to this policy": the draft no longer says that the date
-  changes before a new use of data starts, because no check supports it.
-  Add a notice commitment only if you accept it.
-- Mirrors: does a mirror of this server run? Issue #86 (open) says that
-  nothing is deployed and no owner step ran, at its last update on
-  2026-12-15. A read-only check of the production VM on 2026-12-22 found
-  no mirror container and no `ATODE_MIRROR` setting. Other hosts were not
-  checked. The "Mirrors" section stays until you confirm.
-- Which privacy laws apply (GDPR and others), and if a deadline for
-  requests must be stated. See
-  `docs/research/2026-12-18-privacy-compliance-review.md` in the GH-84
-  worktree. That file is not committed.
