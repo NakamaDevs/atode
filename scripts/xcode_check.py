@@ -35,6 +35,20 @@ def _major(version: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def image_date(image: str) -> dt.date | None:
+    """The date in an image version, for example 20261216.0451.1."""
+    date = re.match(r"(\d{8})\.", image)
+    try:
+        return dt.datetime.strptime(date.group(1), "%Y%m%d").date() if date else None
+    except ValueError:
+        return None
+
+
+def first_day(built: dt.date) -> dt.date:
+    """The first UTC date when a release can use an image of this date."""
+    return built + MIN_IMAGE_AGE
+
+
 def problems(env: Mapping[str, str], run: Run, today: dt.date) -> tuple[list[str], str]:
     """The problems found, and the line for the evidence."""
     found: list[str] = []
@@ -58,17 +72,13 @@ def problems(env: Mapping[str, str], run: Run, today: dt.date) -> tuple[list[str
             found.append(f"The job has the {name} SDK {sdks[name]}. It must be {MIN_SDK} or later.")
 
     image = env.get("ImageVersion", "")
-    date = re.match(r"(\d{8})\.", image)
     if not image:
         found.append("ImageVersion is not set, so the age of the image is not known.")
     else:
-        try:
-            built = dt.datetime.strptime(date.group(1), "%Y%m%d").date() if date else None
-        except ValueError:
-            built = None
+        built = image_date(image)
         if built is None:
             found.append(f"The image version {image} has no date.")
-        elif today - built < MIN_IMAGE_AGE:
+        elif today < first_day(built):
             found.append(f"The image version {image} is less than 7 days old.")
 
     line = (

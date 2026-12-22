@@ -66,9 +66,32 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: python scripts/release.py prepare --component "$COMPONENT" --version "$VERSION" --ref "$GITHUB_REF"
 
+  # GH-124: a refused macOS image stops the run here, before "Verify and
+  # build" uses its time. The job runs only the check of GH-68. The macos and
+  # testflight jobs check again, because each job can get another image.
+  xcode:
+    name: Check the macOS image
+    needs: prepare
+    if: needs.prepare.outputs.macos_build != ''
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      ATODE_XCODE_VERSION: "27.2"
+      ATODE_XCODE_BUILD: 27B52
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check the Xcode
+        run: /usr/bin/python3 scripts/xcode_check.py
+
   verify:
     name: Verify and build
-    needs: prepare
+    needs: [prepare, xcode]
+    # A component with no macOS build skips the xcode job. A skipped job in
+    # `needs` skips this job too, so the rule is explicit.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.xcode.result == 'success' || needs.xcode.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -131,7 +154,7 @@ jobs:
   # is registered for this repository, so the job uses the hosted one.
   macos:
     name: Build on macOS
-    needs: prepare
+    needs: [prepare, xcode]
     if: needs.prepare.outputs.macos_build != ''
     # GH-68: the Xcode 27 image, and Xcode 27.2 selected explicitly. A
     # hosted label has no image pin, so scripts/xcode_check.py stops the job
@@ -244,7 +267,9 @@ jobs:
   image:
     name: Push the server image
     needs: [prepare, verify]
-    if: inputs.component == 'server'
+    # The xcode job before verify is skipped for the server, and GitHub then
+    # skips this job too, unless the rule is explicit (GH-124).
+    if: ${{ !cancelled() && inputs.component == 'server' && needs.verify.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -86,13 +86,22 @@ screenshot first.
    - `release.py prepare` passes: the version form, a new tag, an
      `Unreleased` entry, and the evidence folder;
    - `release:check` passes;
-   - no other Release run is queued or in progress.
+   - no other Release run is queued or in progress;
+   - for a component with `macos_build`, the current image of the `xcode-27`
+     label is at least 7 days old (#124).
 
    It prints every failure and starts no run when one check fails. A
    failed run sends the owner an email, so fix each problem and run the
    command again. When every check passes, it starts `release.yml` on
    `main`, prints the run URL, and watches the run. Its exit code is the
    result of the run.
+
+   When the macOS image is too new, the command prints the image version and
+   the first UTC date when the release can run. The version comes from the
+   releases of `actions/runner-images`. If the command cannot find it, the
+   command says so and continues, and the run checks the image. During a
+   deployment of a new image, a job can get either image. Then the command
+   gives a warning, and the run can still stop.
 
 6. Run `git fetch` (or `git fetch --tags`) and rebase. The workflow pushed a
    `chore(release): <component> <version>` commit that moved the
@@ -124,19 +133,24 @@ the verify job fails at once, and no verify runs.
 1. **Prepare** (read only): the dispatch must be on `main`. It checks the
    component, the version form, every version file, that the tag is new, that
    `Unreleased` has an entry, and the evidence folder.
-2. **Verify** (read only): `mise run verify` on the same commit, then the
+2. **Check the macOS image** (read only): only for a component with
+   `macos_build`. This short job runs `scripts/xcode_check.py` on the
+   `xcode-27` image. Verify and the macOS build wait for it, so a refused
+   image stops the run in seconds (#124).
+3. **Verify** (read only): `mise run verify` on the same commit, then the
    component's build task. It uploads the assets.
-3. **Build on macOS** (read only): only for a component with `macos_build`
+4. **Build on macOS** (read only): only for a component with `macos_build`
    in `releases.toml` (`cli` and `mcp`). Dart cross-compiles only to Linux,
    so this job compiles the macOS arm64 archive on the `xcode-27` image and
    uploads it. The `testflight` job uses the same image. Both select Xcode
    27.2 with `DEVELOPER_DIR`, and their first step,
    `scripts/xcode_check.py`, stops the job on another Xcode, an SDK older
-   than 27, or an image less than 7 days old (#68). It runs beside Verify. The owner's rule (#34): a macOS job
-   runs only in this workflow, which starts by hand on `main`, and never
-   for a pull request. The binary is not signed with a Developer ID; that
-   is an owner step.
-4. **Upload to TestFlight** (read only): only for `mobile`, after Verify
+   than 27, or an image less than 7 days old (#68). Each job checks again,
+   because it can get a different image. The macOS build runs beside Verify.
+   The owner's rule (#34): a macOS job runs only in this workflow, which
+   starts by hand on `main`, and never for a pull request. The binary is
+   not signed with a Developer ID; that is an owner step.
+5. **Upload to TestFlight** (read only): only for `mobile`, after Verify
    and the macOS build pass (#21). `mise run mobile:testflight` archives
    the iOS app and uploads it to TestFlight for internal testing only.
    `xcodebuild` makes the certificates and profiles in Apple's cloud with
@@ -147,7 +161,7 @@ the verify job fails at once, and no verify runs.
    larger number. The job then waits until App Store Connect has processed
    the build, and prints its TestFlight state and its beta groups. Nothing
    submits to App Review.
-5. **Publish** (`contents: write`): when the component has a macOS build,
+6. **Publish** (`contents: write`): when the component has a macOS build,
    it first writes `SHA256SUMS` again, with one line for every archive. Then
    it moves the `Unreleased` lines under `## [<version>] - <today>`,
    commits that, and pushes it to `main`. When
@@ -158,8 +172,8 @@ the verify job fails at once, and no verify runs.
    commit, and the run URL. The assets are the evidence files (not
    `NOTES.md`) and the built files.
 
-A failure in prepare, verify, the macOS build, or the TestFlight upload
-publishes nothing. When the upload passed and a later job failed, re-run
+A failure in prepare, the image check, verify, the macOS build, or the
+TestFlight upload publishes nothing. When the upload passed and a later job failed, re-run
 only the failed jobs, so the same build is not uploaded again. If the
 push to `main` fails three times, or fails for another reason, the workflow
 stops before the tag. Start it again.

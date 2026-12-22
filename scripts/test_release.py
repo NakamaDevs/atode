@@ -934,11 +934,11 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertRegex(self.release, r"(?m)^permissions:\n  contents: read\n")
         runs_on = re.findall(r"runs-on: (\S+)", self.release)
         self.assertTrue(runs_on)
-        # GH50-AC3, GH21-AC1: only the macos and testflight jobs leave
-        # ubuntu-latest. GH68-AC1: they use the Xcode 27 image.
+        # GH50-AC3, GH21-AC1, GH124-AC2: only the xcode, macos, and testflight
+        # jobs leave ubuntu-latest. GH68-AC1: they use the Xcode 27 image.
         self.assertEqual(
             sorted(runs_on),
-            ["ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "xcode-27", "xcode-27"],
+            ["ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "xcode-27", "xcode-27", "xcode-27"],
         )
         self.assertNotIn("macos-latest", self.release)
         writes = re.findall(r"contents: write", self.release)
@@ -952,7 +952,7 @@ class WorkflowFileTest(unittest.TestCase):
     def test_rel_ac9_jobs_run_prepare_verify_and_publish_in_order(self) -> None:
         self.assertIn("release.py prepare", self.release)
         verify = self.release[self.release.index("  verify:"):self.release.index("  publish:")]
-        self.assertIn("needs: prepare", verify)
+        self.assertIn("needs: [prepare, xcode]", verify)
         self.assertIn("mise run verify", verify)
         self.assertIn("if-no-files-found: error", verify)
         publish = self.release[self.release.index("  publish:"):]
@@ -963,7 +963,11 @@ class WorkflowFileTest(unittest.TestCase):
     def test_gh86_ac12_the_image_job_pushes_the_server_image(self) -> None:
         job = self.job("image")
         self.assertIn("needs: [prepare, verify]", job)
-        self.assertIn("if: inputs.component == 'server'", job)
+        # The xcode job is skipped for the server, so the job states its rule.
+        self.assertIn(
+            "if: ${{ !cancelled() && inputs.component == 'server' && needs.verify.result == 'success' }}",
+            job,
+        )
         self.assertIn("runs-on: ubuntu-latest", job)
         self.assertIn("packages: write", job)
         self.assertNotIn("contents: write", job)
@@ -1042,7 +1046,7 @@ class WorkflowFileTest(unittest.TestCase):
     def test_gh50_ac3_the_macos_job_builds_only_for_a_component_that_asks(self) -> None:
         macos = self.job("macos")
         self.assertIn("runs-on: xcode-27", macos)
-        self.assertIn("needs: prepare", macos)
+        self.assertIn("needs: [prepare, xcode]", macos)
         self.assertIn("if: needs.prepare.outputs.macos_build != ''", macos)
         self.assertNotIn("contents: write", macos)
         self.assertIn('mise run "$BUILD"', macos)
@@ -1056,8 +1060,29 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertIn("macos_build: ${{ steps.prepare.outputs.macos_build }}", prepare)
         self.assertIn("macos_assets: ${{ steps.prepare.outputs.macos_assets }}", prepare)
 
-    def test_gh68_ac2_both_macos_jobs_select_and_check_the_pinned_xcode(self) -> None:
-        for name in ("macos", "testflight"):
+    def test_gh124_ac2_the_xcode_job_runs_only_the_check(self) -> None:
+        job = self.job("xcode")
+        self.assertIn("needs: prepare\n", job)
+        self.assertIn("if: needs.prepare.outputs.macos_build != ''", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertNotIn("contents: write", job)
+        self.assertNotIn("secrets.", job)
+        steps = job[job.index("    steps:"):]
+        self.assertEqual(steps.count("      - "), 2, steps)
+
+    def test_gh124_ac2_ac5_verify_waits_for_the_xcode_job(self) -> None:
+        verify = self.job("verify")
+        self.assertIn("needs: [prepare, xcode]", verify)
+        # A refused image skips verify. A component with no macOS build skips
+        # the xcode job, and verify runs.
+        self.assertIn(
+            "if: ${{ !cancelled() && needs.prepare.result == 'success' && "
+            "(needs.xcode.result == 'success' || needs.xcode.result == 'skipped') }}",
+            verify,
+        )
+
+    def test_gh68_ac2_the_macos_jobs_select_and_check_the_pinned_xcode(self) -> None:
+        for name in ("xcode", "macos", "testflight"):
             with self.subTest(name):
                 job = self.job(name)
                 self.assertIn("runs-on: xcode-27", job)

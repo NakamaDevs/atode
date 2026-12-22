@@ -1,4 +1,5 @@
-"""Tests for `release.py dispatch` (issue #78, REL-AC19 to REL-AC22).
+"""Tests for `release.py dispatch` (issue #78, REL-AC19 to REL-AC22, and
+issue #124, GH124-AC1, AC4, and AC5).
 
 Run with `mise run scripts:test`. The Git tests use the temporary repository
 of test_release.py. A fake `gh` records each call, so no test reaches GitHub.
@@ -6,8 +7,10 @@ of test_release.py. A fake `gh` records each call, so no test reaches GitHub.
 
 from __future__ import annotations
 
+import datetime as dt
 import io
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -20,15 +23,32 @@ import release  # noqa: E402
 from test_release import ROOT, Repo  # noqa: E402
 
 RUN_URL = "https://github.com/NakamaDevs/atode/actions/runs/{}"
+TODAY = dt.date(2026, 12, 22)
+
+
+def image(version: str, prerelease: bool = False, name: str = "xcode-27-arm64") -> dict:
+    """One release of actions/runner-images, with the fields that dispatch reads."""
+    return {"tag_name": f"{name}/{version}", "prerelease": prerelease}
 
 
 class FakeGh:
-    """Answers `run list`, `workflow run`, and `run watch` like gh does."""
+    """Answers `run list`, `workflow run`, `run watch`, and the `api` call
+    for the runner images like gh does."""
 
-    def __init__(self, repo: Repo, runs: list[dict] | None = None, watch_code: int = 0) -> None:
+    def __init__(
+        self,
+        repo: Repo,
+        runs: list[dict] | None = None,
+        watch_code: int = 0,
+        images: list[dict] | None = None,
+        api_out: str | None = None,
+        api_code: int = 0,
+    ) -> None:
         self.repo = repo
         self.runs = list(runs or [])
         self.watch_code = watch_code
+        self.api_out = json.dumps(images or []) if api_out is None else api_out
+        self.api_code = api_code
         self.calls: list[list[str]] = []
 
     def __call__(self, args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -45,6 +65,9 @@ class FakeGh:
             )
         elif args[:2] == ["run", "watch"]:
             code = self.watch_code
+        elif args[:1] == ["api"]:
+            out = self.api_out
+            code = self.api_code
         return subprocess.CompletedProcess(args, code, out, "")
 
     def dispatched(self) -> list[list[str]]:
@@ -68,7 +91,7 @@ class DispatchTest(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out), redirect_stderr(out):
             code = release.dispatch(
-                self.repo.path, "app", version, gh, env=self.repo.env, sleep=lambda _: None
+                self.repo.path, "app", version, gh, env=self.repo.env, sleep=lambda _: None, today=TODAY
             )
         return code, out.getvalue()
 
@@ -198,6 +221,79 @@ class DispatchTest(unittest.TestCase):
     def test_rel_ac22_mise_has_the_release_dispatch_task(self) -> None:
         tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
         self.assertEqual(tasks["release:dispatch"]["run"], "python scripts/release.py dispatch")
+
+    # GH124-AC1, AC4, AC5
+
+    def macos_component(self) -> None:
+        text = (self.repo.path / "releases.toml").read_text(encoding="utf-8")
+        self.repo.write("releases.toml", text + 'macos_build = "app:build:macos"\n')
+        self.ready()
+
+    def test_gh124_ac1_a_new_image_stops_the_dispatch(self) -> None:
+        self.macos_component()
+        gh = FakeGh(self.repo, images=[
+            image("20261221.0001", name="macos-26-arm64"),
+            image("20261123.0387"),
+            image("20261216.0451"),
+        ])
+        code, out = self.run_dispatch(gh)
+        self.assertEqual(code, 1)
+        self.assertIn("20261216.0451", out)
+        self.assertIn("less than 7 days old", out)
+        self.assertIn("2026-12-23 (UTC)", out)
+        self.assertEqual(gh.dispatched(), [])
+
+    def test_gh124_ac1_an_image_of_7_days_starts_the_run(self) -> None:
+        self.macos_component()
+        gh = FakeGh(self.repo, images=[image("20261215.0451")])
+        code, out = self.run_dispatch(gh)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(len(gh.dispatched()), 1)
+
+    def test_gh124_ac1_a_new_image_in_deployment_gives_a_warning(self) -> None:
+        self.macos_component()
+        gh = FakeGh(self.repo, images=[image("20261221.0500", prerelease=True), image("20261123.0387")])
+        code, out = self.run_dispatch(gh)
+        self.assertEqual(code, 0, out)
+        self.assertIn("20261221.0500", out)
+        self.assertIn("2026-12-28 (UTC)", out)
+        self.assertEqual(len(gh.dispatched()), 1)
+
+    def test_gh124_ac1_an_old_deployment_gives_no_warning(self) -> None:
+        self.macos_component()
+        gh = FakeGh(self.repo, images=[image("20261123.0387"), image("20261119.0378", prerelease=True)])
+        code, out = self.run_dispatch(gh)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("20261119.0378", out)
+
+    def test_gh124_ac4_an_unknown_image_version_does_not_stop_the_dispatch(self) -> None:
+        self.macos_component()
+        cases = {
+            "gh fails": {"api_out": "", "api_code": 1},
+            "not JSON": {"api_out": "<html>"},
+            "not a list": {"api_out": '{"message": "x"}'},
+            "no release of the image": {"images": [image("20261221.0001", name="macos-26-arm64")]},
+            "no date in the tag": {"images": [image("latest")]},
+        }
+        for name, answer in cases.items():
+            with self.subTest(name):
+                gh = FakeGh(self.repo, **answer)
+                code, out = self.run_dispatch(gh)
+                self.assertEqual(code, 0, out)
+                self.assertIn("version of the xcode-27 image is not known", out)
+                self.assertEqual(len(gh.dispatched()), 1)
+
+    def test_gh124_ac5_a_component_with_no_macos_build_does_not_read_the_image(self) -> None:
+        self.ready()
+        gh = FakeGh(self.repo, images=[image("20261221.0500")])
+        code, out = self.run_dispatch(gh)
+        self.assertEqual(code, 0, out)
+        self.assertEqual([c for c in gh.calls if c[:1] == ["api"]], [])
+
+    def test_gh124_ac1_the_label_is_the_one_of_the_workflow(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        labels = set(re.findall(r"runs-on: (\S+)", workflow)) - {"ubuntu-latest"}
+        self.assertEqual(labels, {release.MACOS_LABEL})
 
 
 if __name__ == "__main__":

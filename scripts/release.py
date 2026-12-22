@@ -39,6 +39,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import xcode_check
+
 ROOT = Path(__file__).resolve().parent.parent
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_DIR_BYTES = 25 * 1024 * 1024
@@ -645,6 +647,10 @@ def _output(values: dict[str, str]) -> None:
 
 Gh = Callable[[list[str]], subprocess.CompletedProcess]
 RUN_FIELDS = "databaseId,status,headSha,url"
+# The label of the macOS jobs in release.yml, and the image that the README of
+# actions/runner-images gives for it (GH-124).
+MACOS_LABEL = "xcode-27"
+MACOS_IMAGE = "xcode-27-arm64"
 
 
 def gh_cli(args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -660,11 +666,67 @@ def release_runs(gh: Gh) -> tuple[list[dict], str | None]:
     return json.loads(listed.stdout or "[]"), None
 
 
+def macos_images(gh: Gh) -> tuple[str | None, str | None]:
+    """The current version of the macOS image, and the version of a newer
+    image in deployment. None means not known, or no such image.
+
+    actions/runner-images makes a pre-release when a deployment starts, and
+    changes it to a full release when the deployment is complete.
+    """
+    listed = gh([
+        "api", "repos/actions/runner-images/releases?per_page=100",
+        "--jq", "[.[] | {tag_name, prerelease}]",
+    ])
+    if listed.returncode != 0:
+        return None, None
+    current: list[str] = []
+    deploying: list[str] = []
+    try:
+        for entry in json.loads(listed.stdout):
+            image, _, version = entry["tag_name"].partition("/")
+            if image == MACOS_IMAGE and xcode_check.image_date(version):
+                (deploying if entry["prerelease"] else current).append(version)
+    except (ValueError, TypeError, KeyError):
+        return None, None
+    # A version is a date and a build number, both with a fixed width.
+    newest = max(current, default=None)
+    if newest is None:
+        return None, None
+    return newest, max((v for v in deploying if v > newest), default=None)
+
+
+def macos_image_errors(gh: Gh, today: dt.date) -> list[str]:
+    """GH124-AC1: the reason that the image check of the run would fail."""
+    current, deploying = macos_images(gh)
+    if current is None:
+        print(
+            f"release:dispatch: the version of the {MACOS_LABEL} image is not known. "
+            "The run checks the age of the image.",
+            file=sys.stderr,
+        )
+        return []
+    first = xcode_check.first_day(xcode_check.image_date(current))
+    if today < first:
+        return [
+            f"The {MACOS_LABEL} image {current} is less than 7 days old. "
+            f"The release can run from {first} (UTC)."
+        ]
+    if deploying:
+        first = xcode_check.first_day(xcode_check.image_date(deploying))
+        if today < first:
+            print(
+                f"release:dispatch: GitHub deploys the {MACOS_LABEL} image {deploying} now. "
+                f"The run stops if it gets this image before {first} (UTC).",
+                file=sys.stderr,
+            )
+    return []
+
+
 def dispatch_errors(
-    root: Path, name: str, version: str, gh: Gh, env: dict[str, str] | None = None
+    root: Path, name: str, version: str, gh: Gh, env: dict[str, str] | None = None, today: dt.date | None = None
 ) -> tuple[list[str], list[dict]]:
-    """REL-AC19 to REL-AC21: every reason that the release run would fail
-    on its inputs, and the Release runs that exist now."""
+    """REL-AC19 to REL-AC21, GH124-AC1: every reason that the release run
+    would fail on its inputs or its macOS image, and the Release runs that exist now."""
     fetch = git(root, "fetch", "--quiet", "--tags", "origin", env=env, check=False)
     if fetch.returncode != 0:
         return [f"git fetch failed: {fetch.stderr.strip()}"], []
@@ -694,6 +756,8 @@ def dispatch_errors(
         if head == main and not dirty:
             errors += prepare(root, name, version, "refs/heads/main", env)
             errors += [f"release:check: {e}" for e in check(root, env)]
+        if components[name].macos_build:
+            errors += macos_image_errors(gh, today or dt.datetime.now(dt.UTC).date())
     runs, failed = release_runs(gh)
     if failed:
         errors.append(failed)
@@ -710,10 +774,11 @@ def dispatch(
     gh: Gh = gh_cli,
     env: dict[str, str] | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    today: dt.date | None = None,
 ) -> int:
     """REL-AC22: checks, starts release.yml on main, prints the run, and
     returns the result of the run."""
-    errors, runs = dispatch_errors(root, name, version, gh, env)
+    errors, runs = dispatch_errors(root, name, version, gh, env, today)
     if errors:
         for error in errors:
             print(f"release:dispatch: {error}", file=sys.stderr)
