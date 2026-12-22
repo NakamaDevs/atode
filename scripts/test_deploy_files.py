@@ -245,7 +245,18 @@ class ComposeTest(unittest.TestCase):
         digest = hashlib.sha256(base64.b64decode(manifest["key"])).hexdigest()[:32]
         extension_id = "".join(chr(ord("a") + int(digit, 16)) for digit in digest)
         environment = self.config["services"]["server"].get("environment", {})
-        self.assertEqual(environment.get("ATODE_EXTENSION_IDS"), extension_id)
+        ids = [part.strip() for part in environment.get("ATODE_EXTENSION_IDS", "").split(",")]
+        # The manifest ID stays first: installs from the GitHub ZIP use it.
+        self.assertEqual(ids[0], extension_id)
+
+    def test_GH84_the_server_knows_the_id_of_the_chrome_web_store_item(self) -> None:
+        # The Store ZIP has no manifest key, so Chrome gives the Store item
+        # its own ID. The owner read it in the Store dashboard on 2026-12-22.
+        environment = self.config["services"]["server"].get("environment", {})
+        ids = [part.strip() for part in environment.get("ATODE_EXTENSION_IDS", "").split(",")]
+        self.assertEqual(ids, ["hcmmleoimidfhekojfiemiehkocohfod", "demonegdocanclehldpdkjjfacaddibe"])
+        for extension_id in ids:
+            self.assertRegex(extension_id, r"^[a-p]{32}$")
 
     def test_M9_AC20_the_server_log_rotates_at_10_mb_with_3_files(self) -> None:
         logging = self.config["services"]["server"].get("logging", {})

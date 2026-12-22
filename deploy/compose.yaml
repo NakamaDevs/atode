@@ -63,10 +63,12 @@ services:
         required: false
     # The old public name: browser paths there get 308 to
     # https://atode.nakamadevs.com, and API calls are answered (#31).
-    # ATODE_EXTENSION_IDS: the ID of the Chrome extension, which the `key`
-    # of its manifest fixes. The sign-in hand-off redirects to
-    # https://<id>.chromiumapp.org/oauth for this ID only (#53). The ID is
-    # public.
+    # ATODE_EXTENSION_IDS: the IDs of the Chrome extension, comma
+    # separated. The first is the one that the `key` of its manifest fixes,
+    # for the GitHub ZIP. The second is the Chrome Web Store item, whose
+    # ZIP has no key (#84). The sign-in hand-off redirects to
+    # https://<id>.chromiumapp.org/oauth for these IDs only (#53). The IDs
+    # are public.
     # ATODE_IOS_APP_IDS: the iOS app, <team id>.<bundle id>, for
     # /.well-known/apple-app-site-association (#22). Public by design.
     # ATODE_IOS_PASSKEY_ORIGINS: the origin that the iOS app sends in a
@@ -75,7 +77,7 @@ services:
     # on 2026-12-15 (TestFlight 0.6.1, build 7201).
     environment:
       ATODE_LEGACY_HOSTS: atode-hdd.exe.xyz
-      ATODE_EXTENSION_IDS: hcmmleoimidfhekojfiemiehkocohfod
+      ATODE_EXTENSION_IDS: hcmmleoimidfhekojfiemiehkocohfod,demonegdocanclehldpdkjjfacaddibe
       ATODE_IOS_APP_IDS: SZP43QR59Q.com.nakamadevs.atode
       ATODE_IOS_PASSKEY_ORIGINS: "https://atode.nakamadevs.com"
     # 8090 is the admin port (#13). Only loopback: exe.dev keeps the port

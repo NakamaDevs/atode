@@ -81,7 +81,9 @@ class SelfhostComposeTest(unittest.TestCase):
     def test_GH113_AC1_the_extension_id_is_the_one_of_the_manifest(self) -> None:
         main = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
         extension = self.services["server"]["environment"]["ATODE_EXTENSION_IDS"]
-        self.assertIn(f"ATODE_EXTENSION_IDS: {extension}\n", main)
+        line = next(line for line in main.splitlines() if "ATODE_EXTENSION_IDS:" in line and not line.lstrip().startswith("#"))
+        # The manifest ID is the first ID of the main server (#84).
+        self.assertEqual(line.split(":", 1)[1].strip().split(",")[0], extension)
 
     def test_GH113_AC2_a_missing_password_stops_compose(self) -> None:
         result = compose_config()

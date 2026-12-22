@@ -221,6 +221,28 @@ void main() {
       );
     });
 
+    test('GH-84: the value of deploy/compose.yaml allows the GitHub ZIP '
+        'and the Store item, and no other ID', () {
+      const github = 'hcmmleoimidfhekojfiemiehkocohfod';
+      const store = 'demonegdocanclehldpdkjjfacaddibe';
+      final both = ClientRegistry.fromEnvironment({
+        extensionIdsVariable: '$github,$store',
+      });
+      expect(both.extensionIds, {github, store});
+      final kind = both.kind('atode-chrome-extension')!;
+      for (final allowed in [github, store]) {
+        expect(
+          both.allows(kind, 'https://$allowed.chromiumapp.org/oauth'),
+          isTrue,
+          reason: allowed,
+        );
+      }
+      expect(
+        both.allows(kind, 'https://${'a' * 32}.chromiumapp.org/oauth'),
+        isFalse,
+      );
+    });
+
     test('knows the six client kinds only', () {
       for (final known in [
         'atode-chrome-extension',
