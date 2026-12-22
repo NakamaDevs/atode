@@ -8,6 +8,10 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- A YouTube page is one link when only `si`, `pp`, `feature`, or
+  `ab_channel` differs, or `ybp` on a plan page such as `/premium/student`
+  (#102). `ybp` stays on `/premium`, where it can select the plan.
+
 ## [0.7.0] - 2026-12-19
 
 - The build refuses a worktree with no `.dart_tool/package_config.json`. Dart

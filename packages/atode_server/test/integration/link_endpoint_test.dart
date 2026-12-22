@@ -98,6 +98,23 @@ void main() {
       expect(await all(), [a]);
     });
 
+    test(
+      'GH102-AC5: two ybp values of a YouTube plan page are one link',
+      () async {
+        Link plan(String ybp) => Link.capture(
+          url: 'https://www.youtube.com/premium/student?ybp=$ybp',
+          title: 'YouTube Premium',
+          savedAt: DateTime.utc(2026, 12, 7),
+          source: LinkSource.chromeExtension,
+        );
+        expect((await save([plan('one')])).single.created, isTrue);
+        final again = (await save([plan('two')])).single;
+        expect(again.created, isFalse);
+        expect(again.link.url, endsWith('ybp=one'));
+        expect(await rows(), 1);
+      },
+    );
+
     test('M4-AC5: saving a duplicate keeps one unchanged row', () async {
       final first = link(
         'a',

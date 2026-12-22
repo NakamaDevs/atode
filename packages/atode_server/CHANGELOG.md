@@ -14,6 +14,12 @@ under the new version. See `docs/releasing.md`.
 
 - `deploy/selfhost/compose.yaml` uses the image of server 0.16.1 (#113).
 
+### Fixed
+
+- A YouTube page is one link when only `si`, `pp`, `feature`, or
+  `ab_channel` differs, or `ybp` on a plan page such as `/premium/student`
+  (#102). `ybp` stays on `/premium`, where it can select the plan.
+
 ## [0.16.1] - 2026-12-22
 
 ### Added

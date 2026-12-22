@@ -35,6 +35,9 @@ lines under the new version. See `docs/releasing.md`.
 - The list cache compares the size and the time of a link file before
   and after it reads the file (#77). Before, a second program that wrote
   the file again with the same size during the read was not seen.
+- A YouTube page is one link when only `si`, `pp`, `feature`, or
+  `ab_channel` differs, or `ybp` on a plan page such as `/premium/student`
+  (#102). `ybp` stays on `/premium`, where it can select the plan.
 
 ## [0.7.4] - 2026-12-15
 

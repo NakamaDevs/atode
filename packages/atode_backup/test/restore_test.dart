@@ -159,6 +159,53 @@ void main() {
       expect(store.texts.containsKey(c), isFalse);
     });
 
+    test('GH102-AC7: a backup of before a new key rule keeps its article, '
+        'and adds no second link', () async {
+      const key = 'https://youtu.be/1';
+      final records = [
+        for (final si in ['a', 'b']) record('1?si=$si', host: 'youtu.be'),
+      ];
+      final backup = articleBackup(records, {
+        '$key?si=a': 'text a',
+        '$key?si=b': 'text b',
+      });
+      Future<RestoreResult> restore(
+        FakeBackend backend,
+        FakeArticleStore store,
+      ) async {
+        final texts = {
+          for (final ref in backup.refs)
+            ref.name: utf8.decode(backup.files[ref.path]!),
+        };
+        return applyRestore(
+          backend,
+          await readAccountAndPlan(
+            backend,
+            readBackupRecords(backup.files),
+            now: now,
+            articles: backup.refs,
+            store: store,
+          ),
+          store: store,
+          readText: (ref) async => texts[ref.name]!,
+        );
+      }
+
+      final empty = FakeBackend();
+      final store = FakeArticleStore();
+      final added = await restore(empty, store);
+      expect(empty.states.keys, [key]);
+      expect(added.articlesStored, 1);
+      expect(store.texts[key]!.markdown, 'text a');
+
+      final old = FakeBackend([live(records.last)]);
+      final oldStore = FakeArticleStore(live: {'$key?si=b'});
+      final kept = await restore(old, oldStore);
+      expect(kept.written, 0);
+      expect(old.states.keys, ['$key?si=b']);
+      expect(oldStore.texts.keys, ['$key?si=b']);
+    });
+
     test('a text that comes after the plan stays', () async {
       final backup = articleBackup([record('b')], {b: 'backup text of b'});
       final backend = FakeBackend([live(record('b'))]);

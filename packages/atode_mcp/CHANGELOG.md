@@ -26,6 +26,11 @@ under the new version. See `docs/releasing.md`.
 - The generated `atode_client` has the new `omit` option of
   `link.changes` (#77). The MCP server does not use it, so nothing changes for the
   user.
+- A YouTube page is one link when only `si`, `pp`, `feature`, or
+  `ab_channel` differs, or `ybp` on a plan page such as `/premium/student`
+  (#102). `ybp` stays on `/premium`, where it can select the plan.
+- A restore of a backup from before this rule keeps each article and adds
+  no second link (#102).
 
 ## [0.5.0] - 2026-12-15
 

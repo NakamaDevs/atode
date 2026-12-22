@@ -11,6 +11,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 - A click on the Atode button opens the popup and saves nothing (#101).
   "Save this page" in the popup saves the page. The right-click items and
   the shortcut save with one action, as before.
+- A YouTube page is one link when only `si`, `pp`, `feature`, or
+  `ab_channel` differs, or `ybp` on a plan page such as `/premium/student`
+  (#102). `ybp` stays on `/premium`, where it can select the plan.
 
 ## [0.14.1] - 2026-12-22
 

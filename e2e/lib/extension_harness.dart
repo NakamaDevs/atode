@@ -246,6 +246,34 @@ final class ExtensionHarness {
     return popup;
   }
 
+  /// Saves the server [url] and [token] on the options page, and waits for
+  /// "Connected.".
+  Future<void> connect(String url, String token) async {
+    final options = await browser.newPage();
+    await options.goto(extensionUrl('options.html'));
+    await options.waitForSelector('[data-test="server-url"]');
+    await openTokenSection(options);
+    for (final (selector, value) in [
+      ('[data-test="server-url"]', url),
+      ('[data-test="token"]', token),
+    ]) {
+      await options.click(selector, clickCount: 3);
+      await options.keyboard.press(Key.backspace);
+      await options.type(selector, value);
+    }
+    await options.click('[data-action="save"]');
+    await eventually(
+      () async =>
+          (await options.evaluate<String?>(
+            '() => document.querySelector(\'[data-test="notice"]\')'
+            '?.textContent ?? null',
+          ))?.contains('Connected.') ??
+          false,
+      reason: 'The options page did not say "Connected.".',
+    );
+    await options.close();
+  }
+
   /// Opens the real toolbar popup over [page], as a click on the Atode
   /// button does, and waits for its list (GH-101). Chrome closes it when it
   /// loses the focus.

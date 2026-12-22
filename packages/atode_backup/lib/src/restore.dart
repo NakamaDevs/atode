@@ -161,21 +161,36 @@ RestorePlan planRestore({
   Set<String>? accountArticles = const {},
   Future<String> Function(BackupArticleRef article)? readText,
 }) {
+  final stored = {for (final state in account) state.key: state};
+  final read = [for (final record in records) _read(record)];
+  // GH102-AC7: a later rule of normalizeUrl can give a link a new key. The
+  // key of the record then finds its article, and also its link when the
+  // account still has only the old key.
+  final keptKeys = <String, String>{};
+  for (final (:link, :oldKey) in read.nonNulls) {
+    if (!stored.containsKey(link.normalizedUrl) && stored.containsKey(oldKey)) {
+      keptKeys.putIfAbsent(link.normalizedUrl, () => oldKey);
+    }
+  }
+  final keyOf = <String, String>{};
   final backup = <String, Link>{};
   var notValid = 0;
-  for (final record in records) {
-    final link = _read(record);
-    if (link == null) {
+  for (final record in read) {
+    if (record == null) {
       notValid++;
       continue;
     }
+    final key = keptKeys[record.link.normalizedUrl];
+    final link = key == null
+        ? record.link
+        : record.link.copyWith(normalizedUrl: key);
+    keyOf[record.oldKey] = link.normalizedUrl;
     // GH72-AC3: two records with one key become one link.
     final earlier = backup[link.normalizedUrl];
     backup[link.normalizedUrl] = earlier == null
         ? link
         : _withAttributes(earlier, link.customAttributes) ?? earlier;
   }
-  final stored = {for (final state in account) state.key: state};
   final groups = <String, RestoreGroup>{};
   final writes = <LinkState>[];
   var tooLarge = 0;
@@ -209,12 +224,21 @@ RestorePlan planRestore({
   final articleWrites = <BackupArticleRef>[];
   var kept = 0;
   var noLink = 0;
-  for (final article in articles) {
+  final withArticle = <String>{};
+  for (final old in articles) {
+    final article = BackupArticleRef(
+      keyOf[old.normalizedUrl] ?? old.normalizedUrl,
+      old.source,
+      old.name,
+    );
     final group = groups[article.normalizedUrl];
     if (group == null || group == RestoreGroup.deleted) {
       noLink++;
     } else if (accountArticles != null &&
         accountArticles.contains(article.normalizedUrl)) {
+      kept++;
+    } else if (!withArticle.add(article.normalizedUrl)) {
+      // Two records became one link, which keeps the first article.
       kept++;
     } else {
       articleWrites.add(article);
@@ -338,13 +362,16 @@ Future<RestoreResult> applyRestore(
   );
 }
 
-/// The link of [record] with the key `normalizeUrl(url)`, or null when
-/// the record is not a valid link.
-Link? _read(Object? record) {
+/// The link of [record] with the key `normalizeUrl(url)`, and the key that
+/// the record has, or null when the record is not a valid link.
+({Link link, String oldKey})? _read(Object? record) {
   if (record is! Map) return null;
   try {
     final link = Link.fromJson(record.cast<String, Object?>());
-    return link.copyWith(normalizedUrl: normalizeUrl(link.url));
+    return (
+      link: link.copyWith(normalizedUrl: normalizeUrl(link.url)),
+      oldKey: link.normalizedUrl,
+    );
   } on Object {
     return null;
   }

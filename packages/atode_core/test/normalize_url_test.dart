@@ -57,6 +57,53 @@ void main() {
       expect(normalizeUrl(url), 'https://example.com/a?id=42&q=dart');
     });
 
+    // Two values of `ybp` that YouTube's own links have (GH-102).
+    const ybp = 'IgsICxIHc3R1ZGVudDoCCA5KDQgGEgl1bmxpbWl0ZWQ%3D';
+    const otherYbp = 'Sg0IBhIJdW5saW1pdGVk4AEB';
+
+    test('GH102-AC1: one key for each ybp of a YouTube plan page', () {
+      const page = 'https://www.youtube.com/premium/student';
+      for (final url in [page, '$page?ybp=$ybp', '$page?ybp=$otherYbp']) {
+        expect(normalizeUrl(url), page);
+      }
+    });
+
+    test('GH102-AC2: keeps a ybp that can select the page', () {
+      const page = 'https://www.youtube.com/premium';
+      expect(normalizeUrl('$page?ybp=$ybp'), '$page?ybp=$ybp');
+      expect(normalizeUrl('$page/?ybp=$ybp'), '$page/?ybp=$ybp');
+      expect(
+        normalizeUrl('$page?ybp=$ybp'),
+        isNot(normalizeUrl('$page?ybp=$otherYbp')),
+      );
+    });
+
+    test('GH102-AC3: drops the share and click parameters of YouTube', () {
+      const volatile = 'si=a&pp=b&feature=shared&ab_channel=c';
+      for (final host in ['www.youtube.com', 'm.youtube.com', 'YouTube.com']) {
+        expect(
+          normalizeUrl('https://$host/watch?v=1&$volatile&list=2&index=3&t=4s'),
+          'https://${host.toLowerCase()}/watch?index=3&list=2&t=4s&v=1',
+        );
+      }
+      expect(
+        normalizeUrl('https://youtu.be/1?si=a&t=4'),
+        'https://youtu.be/1?t=4',
+      );
+    });
+
+    test('GH102-AC4: keeps the same names on another host', () {
+      const query = 'ab_channel=5&feature=4&pp=3&si=2&ybp=1';
+      for (final host in [
+        'example.com',
+        'notyoutube.com',
+        'youtube.com.example.com',
+      ]) {
+        final url = 'https://$host/premium/student?$query';
+        expect(normalizeUrl(url), url);
+      }
+    });
+
     test('M1-AC14: keeps a parameter name that is not valid UTF-8', () {
       expect(
         normalizeUrl('https://example.com/?a%FF=1&utm_source=x'),
