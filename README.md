@@ -146,7 +146,7 @@ flowchart LR
     ext_settings -->|"sync settings"| ext_storage
 ```
 
-- **Popup** (`apps/chrome_extension/lib/src/popup_view.dart`): The view of the toolbar popup. With `popup_controller.dart`, it saves the tab, lists and searches the links of the server, and shows the saves that wait.
+- **Popup** (`apps/chrome_extension/lib/src/popup_view.dart`): The view of the toolbar popup. With `popup_controller.dart`, it saves the tab after a click on "Save this page", lists and searches the links of the server, and shows the saves that wait.
 - **Options page** (`apps/chrome_extension/lib/src/options_view.dart`): The options page: the server URL, "Sign in", and the API token.
 - **Worker commands** (`apps/chrome_extension/lib/src/worker_commands.dart`): Handles the messages that the popup and the options page send to the service worker.
 - **Link saver** (`apps/chrome_extension/lib/src/link_service.dart`): Saves a link on the server at once, or keeps it in the outbox when the server gives no answer. `tab_saver.dart` calls it for a tab or a context-menu click and shows the badge.

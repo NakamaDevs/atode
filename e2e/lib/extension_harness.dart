@@ -142,9 +142,18 @@ final class ExtensionHarness {
     if (workers.isEmpty) {
       throw StateError('The extension worker is not running.');
     }
-    final id = workers.first['targetId'] as String;
+    return _evaluate<T>(workers.first, function, args);
+  }
+
+  /// Runs the JS [function] with [args] in the DevTools [target].
+  Future<T?> _evaluate<T>(
+    Map<String, dynamic> target,
+    String function,
+    List<Object?> args,
+  ) async {
+    final id = target['targetId'] as String;
     final session = _sessions[id] ??= await browser.connection.createSession(
-      TargetInfo.fromJson(workers.first),
+      TargetInfo.fromJson(target),
       isAutoAttachEmulated: false,
     );
     final reply =
@@ -155,13 +164,11 @@ final class ExtensionHarness {
         }) as Future<Map<String, dynamic>>).timeout(
           evaluateTimeout,
           onTimeout: () => throw StateError(
-            'The worker did not answer in $evaluateTimeout: $function',
+            'The target did not answer in $evaluateTimeout: $function',
           ),
         );
     if (reply['exceptionDetails'] != null) {
-      throw StateError(
-        'Worker evaluation failed: ${reply['exceptionDetails']}',
-      );
+      throw StateError('The evaluation failed: ${reply['exceptionDetails']}');
     }
     return (reply['result'] as Map)['value'] as T?;
   }
@@ -239,6 +246,38 @@ final class ExtensionHarness {
     return popup;
   }
 
+  /// Opens the real toolbar popup over [page], as a click on the Atode
+  /// button does, and waits for its list (GH-101). Chrome closes it when it
+  /// loses the focus.
+  Future<ToolbarPopup> openToolbarPopup(Page page) async {
+    await page.bringToFront();
+    final before = {for (final one in await _popupTargets()) one['targetId']};
+    await inWorker<void>('async () => { await chrome.action.openPopup(); }');
+    Map<String, dynamic>? target;
+    await eventually(() async {
+      target = (await _popupTargets())
+          .where((one) => !before.contains(one['targetId']))
+          .firstOrNull;
+      return target != null;
+    }, reason: 'Chrome did not open the toolbar popup.');
+    final popup = ToolbarPopup._(this, target!);
+    await popup.waitFor(
+      '() => document.querySelector('
+      '\'[data-test="link-row"], [data-test="empty"]\') !== null',
+      reason: 'The toolbar popup did not show its list.',
+    );
+    return popup;
+  }
+
+  Future<List<Map<String, dynamic>>> _popupTargets() async {
+    final reply = await browser.connection.send('Target.getTargets', {});
+    return [
+      for (final info in reply['targetInfos'] as List)
+        if (info['type'] == 'page' && info['url'] == extensionUrl('index.html'))
+          (info as Map).cast<String, dynamic>(),
+    ];
+  }
+
   /// Opens the closed token section of the [options] page (GH110-AC8).
   static Future<void> openTokenSection(Page options) async {
     const section = '[data-test="token-section"]';
@@ -260,5 +299,44 @@ final class ExtensionHarness {
       if (DateTime.now().isAfter(deadline)) throw StateError(reason);
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }
+  }
+}
+
+/// The popup of the toolbar button. It is not a tab, so puppeteer has no
+/// `Page` for it.
+final class ToolbarPopup {
+  ToolbarPopup._(this._chrome, this._target);
+
+  final ExtensionHarness _chrome;
+  final Map<String, dynamic> _target;
+
+  /// Runs the JS [function] with [args] in the popup.
+  Future<T?> evaluate<T>(String function, [List<Object?> args = const []]) =>
+      _chrome._evaluate<T>(_target, function, args);
+
+  /// Waits until the JS [condition] is true, or fails with [reason].
+  Future<void> waitFor(String condition, {required String reason}) =>
+      ExtensionHarness.eventually(
+        () async => await evaluate<bool>(condition) ?? false,
+        reason: reason,
+      );
+
+  /// The text of [selector], or null when the popup does not have it.
+  Future<String?> textOf(String selector) => evaluate<String>(
+    '(selector) => document.querySelector(selector)?.textContent ?? null',
+    [selector],
+  );
+
+  Future<void> click(String selector) => evaluate<void>(
+    '(selector) => { document.querySelector(selector).click(); }',
+    [selector],
+  );
+
+  /// Closes the popup, as a click outside of it does.
+  Future<void> close() async {
+    _chrome._sessions.remove(_target['targetId']);
+    await _chrome.browser.connection.send('Target.closeTarget', {
+      'targetId': _target['targetId'],
+    });
   }
 }

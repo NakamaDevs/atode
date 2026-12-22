@@ -8,6 +8,10 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- A click on the Atode button opens the popup and saves nothing (#101).
+  "Save this page" in the popup saves the page. The right-click items and
+  the shortcut save with one action, as before.
+
 ## [0.14.1] - 2026-12-22
 
 - The shared link store can search the titles and URLs with no decode of

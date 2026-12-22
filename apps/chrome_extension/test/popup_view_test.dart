@@ -1,4 +1,5 @@
-/// GH110-AC11: the header of the popup. The E2E checks it in Chrome.
+/// The popup as HTML: the header (GH110-AC11) and "Save this page"
+/// (GH-101). The E2E checks them in Chrome.
 @TestOn('vm')
 library;
 
@@ -6,6 +7,7 @@ import 'dart:convert';
 
 import 'package:atode_chrome_extension/atode_chrome_extension.dart';
 import 'package:atode_chrome_extension/src/popup_header.dart';
+import 'package:atode_chrome_extension/src/save_page_button.dart';
 import 'package:jaspr/server.dart';
 import 'package:test/test.dart';
 
@@ -45,5 +47,33 @@ void main() {
     expect(html, contains('Not signed in'));
     expect(html, contains('data-action="open-options"'));
     expect(html, isNot(contains('data-action="sign-out"')));
+  });
+
+  Future<String> saveButton(PopupController controller) async => utf8.decode(
+    (await renderComponent(SavePageButton(controller), standalone: true)).body,
+  );
+
+  const ToolbarTab page = (id: 1, url: 'https://example.com/', title: 'A');
+
+  test('GH101-AC1, AC4: "Save this page" shows only with a tab', () async {
+    final withTab = PopupController(FakeBackend(tab: page));
+    await withTab.start();
+    final html = await saveButton(withTab);
+    expect(html, contains('data-action="save-page"'));
+    expect(html, contains('Save this page'));
+    expect(html, isNot(contains('disabled')));
+
+    final asPage = PopupController(FakeBackend());
+    await asPage.start();
+    expect(await saveButton(asPage), isNot(contains('save-page')));
+  });
+
+  test('GH101-AC3: the button is disabled during a save', () async {
+    final controller = PopupController(FakeBackend(tab: page));
+    await controller.start();
+    final saved = controller.savePage();
+    expect(await saveButton(controller), contains('disabled'));
+    await saved;
+    expect(await saveButton(controller), isNot(contains('disabled')));
   });
 }

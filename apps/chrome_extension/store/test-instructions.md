@@ -31,10 +31,10 @@ the sign-in, a save waits in the browser.
 ### Save a page before the sign-in
 
 1. Open any web page, for example https://example.com/.
-2. Click the Atode button in the toolbar. The popup shows the page in the
-   list, as a save that waits. The button shows a badge.
-3. Click the button again on the same page. Atode does not add a second
-   copy.
+2. Click the Atode button in the toolbar. The popup opens and saves
+   nothing. Click "Save this page". The popup shows the page in the list,
+   as a save that waits. The button shows a badge.
+3. Click "Save this page" again. Atode does not add a second copy.
 4. Right-click a link on a page and choose "Save to Atode". The popup
    shows that link as a save that waits.
 5. In the popup, choose "Open" on a link. A save that waits shows "Waits

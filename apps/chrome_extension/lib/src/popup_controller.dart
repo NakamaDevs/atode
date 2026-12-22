@@ -2,7 +2,7 @@ import 'package:atode_sync/atode_sync.dart';
 
 import 'link_service.dart';
 
-/// A tab the popup can save: the toolbar tab it was opened for.
+/// The tab that "Save this page" saves: the toolbar tab of the popup.
 typedef ToolbarTab = ({int id, String url, String title});
 
 /// Who uses the extension. The [name] is null for a pasted token: the
@@ -118,6 +118,10 @@ final class PopupController {
 
   String? _cursor;
 
+  /// The number of list requests, so an old answer cannot replace a newer
+  /// list (GH101-AC5).
+  var _requests = 0;
+
   static const _notices = {
     'created': 'Saved.',
     'duplicate': 'Already saved.',
@@ -126,30 +130,55 @@ final class PopupController {
     'failed': 'Could not save this page.',
   };
 
-  /// Saves the toolbar tab when there is one, then loads the list.
-  Future<void> start() => Future.wait([_readAccount(), _saveAndLoad()]);
+  /// True when the popup has a tab that "Save this page" can save
+  /// (GH101-AC4).
+  var canSave = false;
 
-  Future<void> _saveAndLoad() async {
+  /// True while a save waits for the worker.
+  var saving = false;
+
+  /// Shows the account and the list. It saves nothing (GH101-AC1).
+  Future<void> start() =>
+      Future.wait([_readAccount(), _readTab(), _load(null)]);
+
+  Future<void> _readTab() async {
+    try {
+      canSave = await backend.toolbarTab() != null;
+    } on Object {
+      // The popup has no page to save. The list shows a worker error.
+    }
+    onChange?.call();
+  }
+
+  /// Saves the toolbar tab, and then loads the same list again
+  /// (GH101-AC2).
+  Future<void> savePage() async {
+    if (saving) return;
+    saving = true;
+    onChange?.call();
     String? notice;
     try {
+      // Read again: the title of a page can come after the popup opened.
       final tab = await backend.toolbarTab();
-      if (tab != null) {
-        final reply = await backend.send({
-          'type': 'save',
-          'tab': {'id': tab.id, 'url': tab.url, 'title': tab.title},
-        });
-        final error = reply['error'];
-        final text = _notices[reply['outcome']] ?? _noAnswer;
-        notice = error is! String
-            ? text
-            : reply['outcome'] == 'queued'
-            ? '$text $error'
-            : error;
-      }
+      if (tab == null) return;
+      final reply = await backend.send({
+        'type': 'save',
+        'tab': {'id': tab.id, 'url': tab.url, 'title': tab.title},
+      });
+      final error = reply['error'];
+      final text = _notices[reply['outcome']] ?? _noAnswer;
+      notice = error is! String
+          ? text
+          : reply['outcome'] == 'queued'
+          ? '$text $error'
+          : error;
     } on Object {
       notice = _noAnswer;
+    } finally {
+      saving = false;
+      onChange?.call();
     }
-    await _load(notice);
+    await _load(notice, query: state.query);
   }
 
   /// Shows the links that match [query], or the newest links when it has
@@ -228,12 +257,14 @@ final class PopupController {
     String query = '',
     String? cursor,
   }) async {
+    final request = ++_requests;
     try {
       final reply = await backend.send({
         'type': query.isEmpty ? 'list' : 'search',
         if (query.isNotEmpty) 'query': query,
         'cursor': ?cursor,
       });
+      if (request != _requests) return;
       List<LinkState> states(String key) => [
         if (reply[key] case final List<Object?> items)
           for (final item in items) ?stateFromJson(item),
@@ -260,6 +291,7 @@ final class PopupController {
         query: query,
       );
     } on Object {
+      if (request != _requests) return;
       _cursor = null;
       state = PopupState(
         rows: cursor == null ? const [] : state.rows,

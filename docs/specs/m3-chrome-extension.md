@@ -68,12 +68,16 @@ current tab. The click grants `activeTab`, so the popup can read the tab's url
 and title. The popup saves only when it opens as the toolbar popup, not when it
 opens as a page in a tab.
 
+Since #101, the popup saves nothing when it opens. "Save this page" in the
+popup saves the tab. See
+[gh-101-open-without-save.md](gh-101-open-without-save.md).
+
 ```gherkin
 Scenario: M3-AC4 Save a tab from the toolbar
   Given I have an http or https tab
   When I click the toolbar button
-  Then the popup opens
-  And the worker saves the tab URL and title with source chromeExtension
+  And I click "Save this page" in the popup
+  Then the worker saves the tab URL and title with source chromeExtension
   And the tab badge shows "✓" for a new link or "=" for a duplicate
   And the popup shows the same result
 ```

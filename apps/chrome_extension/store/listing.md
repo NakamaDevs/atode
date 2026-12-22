@@ -21,8 +21,8 @@ The short description is the `description` of
 
 ## Detailed description
 
-Atode saves the page you are on to a reading list. Click the Atode button,
-or right-click a page or a link and choose "Save to Atode". You can also
+Atode saves the page you are on to a reading list. Click the Atode button
+and "Save this page", or right-click a page or a link and choose "Save to Atode". You can also
 save all tabs of a window as a session.
 
 - A save happens only when you ask. Atode keeps the address, the title,
@@ -64,7 +64,7 @@ Atode is open source: https://github.com/NakamaDevs/atode
 
 | Claim | Source |
 |---|---|
-| Toolbar button and menu item save | `apps/chrome_extension/web/background.dart`, `lib/src/chrome_api.dart` (`contexts: page, link`) |
+| "Save this page" and menu item save | `apps/chrome_extension/lib/src/save_page_button.dart`, `apps/chrome_extension/web/background.dart`, `lib/src/chrome_api.dart` (`contexts: page, link`) |
 | Address, title, and save time only | `lib/src/tab_saver.dart`, `packages/atode_client/lib/src/link_mapping.dart`; no `scripting` permission, no content script |
 | All tabs of a window, close, sessions | `lib/src/session_service.dart`, `lib/src/sessions_view.dart`, `lib/src/tab_options.dart` |
 | No tab closes when the web app does not open | `lib/src/session_service.dart` (`webAppLoaded`), GH109-AC25 |

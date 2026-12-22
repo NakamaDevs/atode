@@ -3,6 +3,7 @@ import 'package:jaspr/dom.dart';
 
 import 'popup_controller.dart';
 import 'popup_header.dart';
+import 'save_page_button.dart';
 import 'sessions_controller.dart';
 import 'sessions_view.dart';
 
@@ -44,6 +45,7 @@ class _PopupViewState extends State<PopupView> {
           attributes: {'data-test': 'notice'},
           [Component.text(state.notice!)],
         ),
+      SavePageButton(component.controller),
       // All tabs of the window as a session (GH-109).
       SessionsView(_sessions),
       // The search of the server (GH77-AC36). Enter starts it.

@@ -90,6 +90,20 @@ final class _SlowList extends FakeBackend {
   }
 }
 
+/// A backend whose worker does not answer a save until [gate].
+final class _SlowSave extends FakeBackend {
+  _SlowSave({super.tab});
+
+  final gate = Completer<void>();
+
+  @override
+  Future<Map<String, Object?>> send(Map<String, Object?> message) async {
+    final reply = super.send(message);
+    if (message['type'] == 'save') await gate.future;
+    return reply;
+  }
+}
+
 List<LinkState> many(int count) => [
   for (var i = count - 1; i >= 0; i--)
     state('p${i.toString().padLeft(2, '0')}'),
@@ -161,23 +175,73 @@ void main() {
   });
 
   group('PopupController', () {
-    test('M3-AC4: the toolbar popup saves its tab and says so', () async {
+    test(
+      'GH101-AC1: the popup opens with the list and saves nothing',
+      () async {
+        final backend = FakeBackend(
+          tab: (id: 7, url: 'https://example.com/a', title: 'A'),
+        )..states = [state('b')];
+        final controller = PopupController(backend);
+        expect(controller.state.loading, isTrue);
+
+        await controller.start();
+
+        expect(types(backend), ['list']);
+        expect(controller.canSave, isTrue);
+        expect(controller.state.loading, isFalse);
+        expect(controller.state.notice, isNull);
+        expect(controller.state.rows.single.url, 'https://example.com/b');
+      },
+    );
+
+    test('GH101-AC2: "Save this page" saves the tab and says so', () async {
       final backend = FakeBackend(
         tab: (id: 7, url: 'https://example.com/a', title: 'A'),
-      )..states = [state('a')];
+      )..states = many(12);
       final controller = PopupController(backend);
-      expect(controller.state.loading, isTrue);
-
       await controller.start();
+      await controller.search('p1');
+      backend.sent.clear();
 
-      expect(backend.sent.first, {
-        'type': 'save',
-        'tab': {'id': 7, 'url': 'https://example.com/a', 'title': 'A'},
-      });
-      expect(types(backend), ['save', 'list']);
-      expect(controller.state.loading, isFalse);
+      await controller.savePage();
+
+      expect(backend.sent, [
+        {
+          'type': 'save',
+          'tab': {'id': 7, 'url': 'https://example.com/a', 'title': 'A'},
+        },
+        {'type': 'search', 'query': 'p1'},
+      ]);
       expect(controller.state.notice, 'Saved.');
-      expect(controller.state.rows.single.url, 'https://example.com/a');
+      expect(controller.state.query, 'p1');
+      expect(controller.saving, isFalse);
+    });
+
+    test('GH101-AC3: a second click during a save sends nothing', () async {
+      final backend = _SlowSave(tab: (id: 1, url: 'u', title: 't'));
+      final controller = PopupController(backend);
+      await controller.start();
+      final first = controller.savePage();
+      await pumpEventQueue();
+      expect(controller.saving, isTrue);
+      await controller.savePage();
+      backend.gate.complete();
+      await first;
+      expect(types(backend).where((type) => type == 'save'), hasLength(1));
+      expect(controller.saving, isFalse);
+    });
+
+    test('GH101-AC5: an old answer does not replace a newer list', () async {
+      final backend = _SlowList()..states = many(12);
+      final controller = PopupController(backend);
+      final started = controller.start();
+      await pumpEventQueue();
+      await controller.search('p11');
+      expect(controller.state.rows, hasLength(1));
+      backend.gate.complete();
+      await started;
+      expect(controller.state.query, 'p11');
+      expect(controller.state.rows, hasLength(1));
     });
 
     test('M3-AC4, GH77-AC38: each save outcome has its notice', () async {
@@ -196,6 +260,7 @@ void main() {
           ),
         );
         await controller.start();
+        await controller.savePage();
         expect(controller.state.notice, entry.value, reason: entry.key);
       }
       final full = PopupController(
@@ -203,13 +268,16 @@ void main() {
           ..saveError = 'The account is full.',
       );
       await full.start();
+      await full.savePage();
       expect(full.state.notice, 'The account is full.');
     });
 
-    test('M3-AC4: a popup opened as a page saves nothing', () async {
+    test('GH101-AC4: a popup opened as a page has no page to save', () async {
       final backend = FakeBackend()..states = [state('a')];
       final controller = PopupController(backend);
       await controller.start();
+      expect(controller.canSave, isFalse);
+      await controller.savePage();
       expect(types(backend), ['list']);
       expect(controller.state.notice, isNull);
       expect(controller.state.rows, hasLength(1));
@@ -331,6 +399,11 @@ void main() {
         expect(controller.state.loading, isFalse);
         expect(controller.state.notice, 'The extension did not answer.');
         expect(controller.state.rows, isEmpty);
+
+        // GH101-AC3: the button works again after a failure.
+        await controller.savePage();
+        expect(controller.state.notice, 'The extension did not answer.');
+        expect(controller.saving, isFalse);
       },
     );
 

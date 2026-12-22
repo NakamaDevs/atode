@@ -22,7 +22,7 @@
     "service_worker": "background.dart.js"
   },
   "action": {
-    "default_title": "Save to Atode",
+    "default_title": "Atode",
     "default_icon": {
       "16": "icons/atode-16.png",
       "32": "icons/atode-32.png",

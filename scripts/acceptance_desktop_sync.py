@@ -11,7 +11,7 @@ server on a fresh database and a headed Chrome with a fresh profile, then:
 2. types the server URL and the token, and presses Save: the page says
    "Connected.";
 3. goes back to the article tab and clicks the toolbar button (a physical
-   click): the popup says "Saved.", and the server's list holds the page.
+   click), then presses "Save this page": the popup says "Saved.", and the server's list holds the page.
 
 Snapshots, screenshots, and a step log go to build/evidence/m5-desktop/. The
 session dir, which holds the random token, is a temporary dir outside the
@@ -71,8 +71,8 @@ def steps(run: Run, state: Path, article: str) -> None:
         extra = (["--surface", surface] if surface else []) + (["-i"] if interactive else [])
         return run.ad("snapshot", "--window-id", window, "--compact", *extra, save=save, ok=ok)
 
-    button = find_ref(snapshot("01-toolbar.json")["data"]["tree"], "combobox", "Save to Atode")
-    run.check("the toolbar has the Save to Atode button", button is not None)
+    button = find_ref(snapshot("01-toolbar.json")["data"]["tree"], "combobox", "Atode")
+    run.check("the toolbar has the Atode button", button is not None)
     # As in M3-AC14, agent-desktop 1.3.1 reports ACTION_FAILED on this
     # right-click although Chrome opens the menu; the menu snapshot checks it.
     run.ad("right-click", "--headed", button, ok=False)
@@ -106,10 +106,17 @@ def steps(run: Run, state: Path, article: str) -> None:
     run.ad("press", "--headed", "--window-id", window, "cmd+1")
     back = wait_for(lambda: next((w for w in windows() if w["id"] == window and w["title"] == TITLE), None))
     run.check("the article tab is in front again", back is not None)
-    button = find_ref(snapshot("04-toolbar.json")["data"]["tree"], "combobox", "Save to Atode")
+    button = find_ref(snapshot("04-toolbar.json")["data"]["tree"], "combobox", "Atode")
     run.ad("click", "--headed", button)
     popup = wait_for(lambda: popup_window(windows(), pid))
     run.check("the toolbar click opens the popup", popup is not None)
+    save_page = wait_for(
+        lambda: find_ref(
+            run.ad("snapshot", "--window-id", popup, "--compact")["data"]["tree"], "button", "Save this page"
+        )
+    )
+    run.check("the popup has Save this page", save_page is not None)
+    run.ad("click", save_page)
     shot = wait_for(
         lambda: s
         if "Saved." in texts((s := run.ad("snapshot", "--window-id", popup, "--compact"))["data"]["tree"])

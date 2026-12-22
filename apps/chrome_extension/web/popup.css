@@ -21,6 +21,7 @@ button { min-height: 1.75rem; padding: 0 0.75rem; font-size: 12px; }
 .search input { width: 100%; box-sizing: border-box; }
 .more { margin-top: 10px; width: 100%; }
 .link.waiting .label { color: var(--muted-foreground); }
+.save-page { width: 100%; margin: 0 0 10px; }
 .sessions { margin: 0 0 10px; }
 .sessions input { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
 .sessions .notice, .sessions .sync { margin: 10px 0 0; }

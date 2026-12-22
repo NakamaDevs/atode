@@ -52,7 +52,8 @@ It goes only to the server on the options page. The default is
 
 Atode reads from the browser only the address and title of the tab that
 the person saves, or the address of the link that the person
-right-clicks. When the person saves all tabs, with the popup, the
+right-clicks. When the popup opens, it asks Chrome if there is an active
+tab to save, and sends nothing of it (#101). When the person saves all tabs, with the popup, the
 button, its menu, or a shortcut, Atode reads the address and title of
 each tab of that window. It sends only the `http` and `https` tabs. Before
 it closes them, it reads the address, title, and load state of the tab

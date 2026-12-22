@@ -3,7 +3,7 @@ import 'package:atode_local/atode_local.dart';
 /// What the person chose for "Save all tabs" (GH-109).
 typedef TabOptions = ({
   /// A click on the toolbar button saves all tabs of the window. If false,
-  /// the click opens the popup, which saves the tab.
+  /// the click opens the popup, which saves nothing by itself (GH-101).
   bool clickSavesAll,
 
   /// The saved tabs stay open.

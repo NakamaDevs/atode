@@ -326,7 +326,7 @@ final class ChromeTabs implements BrowserTabs {
     final badge = dartToJs({'text': message == null ? '' : '!'});
     await _setBadgeText(badge).toDart;
     final title = dartToJs({
-      'title': message == null ? 'Save to Atode' : 'Atode: $message',
+      'title': message == null ? 'Atode' : 'Atode: $message',
     });
     await _setTitle(title).toDart;
   }

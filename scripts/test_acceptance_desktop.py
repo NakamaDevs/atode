@@ -37,9 +37,9 @@ class TreeTest(unittest.TestCase):
         self.assertIsNone(ad.find_ref(POPUP, "button", "Archive"))
 
     def test_find_ref_matches_a_name_that_starts_with_the_text(self) -> None:
-        # Chrome names the toolbar button "Save to Atode\nWants access to this site".
-        tree = {"role": "combobox", "name": "Save to Atode\nWants access", "ref_id": "@s:e7"}
-        self.assertEqual(ad.find_ref(tree, "combobox", "Save to Atode"), "@s:e7")
+        # Chrome names the toolbar button "Atode\nWants access to this site".
+        tree = {"role": "combobox", "name": "Atode\nWants access", "ref_id": "@s:e7"}
+        self.assertEqual(ad.find_ref(tree, "combobox", "Atode"), "@s:e7")
 
     def test_find_refs_returns_all_matches(self) -> None:
         self.assertEqual(ad.find_refs(POPUP, "button", "Mark read"), ["@s:e3", "@s:e7"])

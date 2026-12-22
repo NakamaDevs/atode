@@ -118,6 +118,8 @@ void main() {
     test('M3-AC11: points at the compiled worker and the popup', () {
       expect(manifest['background'], {'service_worker': 'background.dart.js'});
       expect((manifest['action']! as Map)['default_popup'], 'index.html');
+      // GH-101: a click opens the popup and saves nothing.
+      expect((manifest['action']! as Map)['default_title'], 'Atode');
     });
   });
 }

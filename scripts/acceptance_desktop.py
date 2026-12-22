@@ -10,12 +10,13 @@ e2e/acceptance/desktop_session.dart, which starts a headed Chrome with a fresh
 temporary profile and the extension, then:
 
 0. takes a screenshot of the Atode icon in the toolbar (00-toolbar-icon.png);
-1. clicks the toolbar button (a physical click): the popup says "Saved." and
-   storage holds the page;
+1. clicks the toolbar button (a physical click): the popup opens and saves
+   nothing (#101). Then it presses "Save this page": the popup says "Saved."
+   and storage holds the page;
 2. right-clicks a link and picks "Save to Atode" from the context menu:
    storage holds the link target with an empty title;
-3. clicks the toolbar button again: the popup says "Already saved." and lists
-   two links;
+3. clicks the toolbar button and "Save this page" again: the popup says
+   "Already saved." and lists two links;
 4. presses "Mark read" in the popup: storage sets readAt for that link.
 
 At the end it checks that the evidence has 00-toolbar-icon.png and
@@ -144,8 +145,8 @@ def steps(run: Run, state: Path, article: str) -> None:
 
     def toolbar_click(shot: str) -> dict[str, Any]:
         tree = run.ad("snapshot", "--window-id", window, "-i", "--compact", save=f"{shot}-toolbar.json")
-        button = find_ref(tree["data"]["tree"], "combobox", "Save to Atode")
-        run.check("the toolbar has the Save to Atode button", button is not None)
+        button = find_ref(tree["data"]["tree"], "combobox", "Atode")
+        run.check("the toolbar has the Atode button", button is not None)
         run.ad("click", "--headed", button)
         popup = wait_for(lambda: popup_window(windows(), pid))
         run.check("the toolbar click opens the popup", popup is not None)
@@ -156,6 +157,19 @@ def steps(run: Run, state: Path, article: str) -> None:
                 else None
             )
         )
+        run.check("the popup opens with no notice", not {"Saved.", "Already saved."} & set(texts(snapshot["data"]["tree"])))
+        save = find_ref(snapshot["data"]["tree"], "button", "Save this page")
+        run.check("the popup has Save this page", save is not None)
+        run.ad("click", save)
+        snapshot = wait_for(
+            lambda: (
+                s
+                if {"Saved.", "Already saved."}
+                & set(texts((s := run.ad("snapshot", "--window-id", popup, "--compact"))["data"]["tree"]))
+                else None
+            )
+        )
+        run.check("Save this page shows a notice", bool(snapshot))
         (EVIDENCE / f"{shot}-popup.json").write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
         run.ad("screenshot", "--window-id", window, str(EVIDENCE / f"{shot}.png"))
         return {"popup": popup, "tree": snapshot["data"]["tree"]}
