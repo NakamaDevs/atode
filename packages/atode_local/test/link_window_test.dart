@@ -177,6 +177,9 @@ final class _SlowSnapshot implements LinkSnapshot {
   Future<int> indexOf(LinkPlace place) => inner.indexOf(place);
 
   @override
+  Future<LinkSnapshot> matching(LinkMatch match) => inner.matching(match);
+
+  @override
   Future<List<Link?>> read(int start, int count) async {
     await gate.future;
     return inner.read(start, count);
@@ -194,6 +197,9 @@ final class _FailingSnapshot implements LinkSnapshot {
 
   @override
   Future<int> indexOf(LinkPlace place) => inner.indexOf(place);
+
+  @override
+  Future<LinkSnapshot> matching(LinkMatch match) => inner.matching(match);
 
   @override
   Future<List<Link?>> read(int start, int count) async {

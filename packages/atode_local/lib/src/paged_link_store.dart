@@ -1,5 +1,7 @@
 import 'package:atode_core/atode_core.dart';
 
+import 'link_match.dart';
+
 /// The views of the link list that a [PagedLinkStore] gives (GH-108).
 enum LinkView {
   /// The links that are not archived.
@@ -12,7 +14,13 @@ enum LinkView {
   read,
 
   /// The archived links.
-  archived;
+  archived,
+
+  /// Every link.
+  all,
+
+  /// The links that are not read, archived or not.
+  allUnread;
 
   /// Whether a link with this state is in the view.
   bool has({required bool isRead, required bool isArchived}) => switch (this) {
@@ -20,6 +28,8 @@ enum LinkView {
     unread => !isArchived && !isRead,
     read => !isArchived && isRead,
     archived => isArchived,
+    all => true,
+    allUnread => !isRead,
   };
 }
 
@@ -40,6 +50,10 @@ abstract interface class LinkSnapshot {
   /// The index of the link at [place], or of the next link in the order
   /// when it is not there (GH108-AC11). It is [length] after the last one.
   Future<int> indexOf(LinkPlace place);
+
+  /// The links of this view that [match] accepts, in the same order
+  /// (GH-95).
+  Future<LinkSnapshot> matching(LinkMatch match);
 }
 
 /// A store that gives a view of the library by page.
@@ -59,6 +73,10 @@ final class MemoryLinkSnapshot implements LinkSnapshot {
   @override
   Future<List<Link?>> read(int start, int count) async =>
       _links.skip(start).take(count).toList();
+
+  @override
+  Future<LinkSnapshot> matching(LinkMatch match) async =>
+      MemoryLinkSnapshot(_links.where(match.has));
 
   @override
   Future<int> indexOf(LinkPlace place) async {

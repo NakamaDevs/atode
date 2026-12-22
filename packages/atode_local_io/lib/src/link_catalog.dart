@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
 
+import 'link_scan.dart';
+
 /// The index of the links in the bucket files of a folder (GH-108).
 ///
 /// For each stored key it keeps 26 bytes: the saved time, a hash of the
@@ -527,6 +529,92 @@ final class _Index {
     return found;
   }
 
+  /// The entries of [ats], in the same order, whose link [match] accepts
+  /// (GH-95). It reads the lines and decodes no link. A line that another
+  /// program moved is found again, as in [readLinks].
+  Uint32List matching(String folder, Uint32List ats, LinkMatch match) {
+    final scan = LineScan(match);
+    // The entries of each bucket, as places in [ats], with no list for each.
+    final counts = Uint32List(files.length + 1);
+    for (final at in ats) {
+      counts[(meta[at] & _bucketMask) + 1]++;
+    }
+    for (var bucket = 0; bucket < files.length; bucket++) {
+      counts[bucket + 1] += counts[bucket];
+    }
+    final next = Uint32List.fromList(counts);
+    final order = Uint32List(ats.length);
+    for (var i = 0; i < ats.length; i++) {
+      order[next[meta[ats[i]] & _bucketMask]++] = i;
+    }
+    final accepted = Uint8List(ats.length);
+    var buffer = Uint8List(0);
+    for (var bucket = 0; bucket < files.length; bucket++) {
+      final from = counts[bucket];
+      final to = counts[bucket + 1];
+      if (from == to) continue;
+      final Uint8List bytes;
+      try {
+        final file = File(bucketPath(folder, bucket)).openSync();
+        try {
+          final size = file.lengthSync();
+          if (buffer.length < size) buffer = Uint8List(size + size ~/ 4);
+          bytes = Uint8List.sublistView(
+            buffer,
+            0,
+            file.readIntoSync(buffer, 0, size),
+          );
+        } finally {
+          file.closeSync();
+        }
+      } on FileSystemException {
+        continue;
+      }
+      final moved = <int, int>{};
+      for (var i = from; i < to; i++) {
+        final at = ats[order[i]];
+        final start = offset[at];
+        final stop = start + line[at];
+        final result = stop > bytes.length
+            ? null
+            : scan.accepts(
+                bytes,
+                start,
+                stop,
+                (key) => _hashBytes(key) == hash[at],
+              );
+        if (result == null) {
+          // Another program moved the line, or it has another form.
+          moved[hash[at]] = order[i];
+        } else if (result) {
+          accepted[order[i]] = 1;
+        }
+      }
+      if (moved.isEmpty) continue;
+      final last = <int, bool>{};
+      for (var start = 0; start < bytes.length;) {
+        var stop = bytes.indexOf(0x0a, start);
+        if (stop < 0) stop = bytes.length;
+        final change = _decodeLine(Uint8List.sublistView(bytes, start, stop));
+        start = stop + 1;
+        if (change == null) continue;
+        final key = _hashStored(change[0] as String);
+        if (!moved.containsKey(key)) continue;
+        final link = change.length == 1 ? null : _linkOf(change[1]);
+        last[key] = link != null && match.has(link);
+      }
+      last.forEach((key, has) {
+        if (has) accepted[moved[key]!] = 1;
+      });
+    }
+    var count = 0;
+    final found = Uint32List(ats.length);
+    for (var i = 0; i < ats.length; i++) {
+      if (accepted[i] == 1) found[count++] = ats[i];
+    }
+    return found.sublist(0, count);
+  }
+
   static int _hashStored(String stored) => _hashKey(
     stored.startsWith(KeyedLinkStore.keyPrefix)
         ? stored.substring(KeyedLinkStore.keyPrefix.length)
@@ -638,6 +726,13 @@ final class _CatalogSnapshot implements LinkSnapshot {
       _positions.sublist(from, min(from + count, length)),
     );
   }
+
+  @override
+  Future<LinkSnapshot> matching(LinkMatch match) async => _CatalogSnapshot(
+    _catalog,
+    _index,
+    _index.matching(_catalog.folder, _positions, match),
+  );
 
   @override
   Future<int> indexOf(LinkPlace place) async => _firstNotBefore(

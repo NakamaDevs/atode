@@ -2,6 +2,7 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_sync/atode_sync.dart';
 
 import 'batch_link_store.dart';
+import 'link_match.dart';
 import 'paged_link_store.dart';
 import 'storage_area.dart';
 import 'storage_area_link_store.dart';
@@ -178,6 +179,12 @@ final class KeyedLinkStore implements BatchLinkStore, PagedLinkStore {
         if (view.has(isRead: link.isRead, isArchived: link.isArchived)) link,
     ]);
   }
+
+  /// The links of [view] that [match] accepts (GH-95). With the index of the
+  /// area, it decodes no link: [LinkSnapshot.read] decodes the links of its
+  /// page.
+  Future<LinkSnapshot> matching(LinkView view, LinkMatch match) async =>
+      (await snapshot(view)).matching(match);
 
   /// The readable links of each partition, with the stamp that the
   /// partition had when the store read it (GH77-AC56).
