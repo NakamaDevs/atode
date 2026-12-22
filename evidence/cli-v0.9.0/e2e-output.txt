@@ -1,0 +1,61 @@
+Atode E2E runs of the CLI scenarios, local server
+date: 2026-12-22, commit: 6cf81061e61d3c6ecdb7f1523c5a26c37deab7ab, with the test change of the evidence commit
+
+== gh34_cli_test.dart
+00:00 +0: loading scenarios/gh34_cli_test.dart
+00:00 +0: (setUpAll)
+atode: atode 0.9.0
+vault: of the system
+00:17 +0: GH34-AC23: login --token stores the token in the vault of the system, and in no file
+Signed in on http://localhost:51634/. The token is in the macOS Keychain.
+00:17 +1: GH34-AC23: save stores two links and the server gets both
+Saved e1d8e11a and synced.
+00:17 +2: GH34-AC23: sync brings down a link of another client, and list --json is valid atode.cli.v1
+Synced: 0 sent, 1 received.
+00:18 +3: GH34-AC14: with 10,000 links in the local copy, search answers in under 200 ms
+sync of 10,000 links: 12168 ms
+search of 10,003 links, 5 runs, ms: [128, 138, 138, 155, 163]
+01:11 +4: GH34-AC23: with the server stopped, search reads the local copy, and save keeps the link for later
+Saved 021dd673; will sync later (could not reach the server).
+01:22 +5: GH34-AC23: read changes a link, and the server gets the change and the link that was saved offline
+Marked read: e1d8e11a  Alpha page. Synced.
+01:23 +6: GH34-AC23: logout removes the token from the vault and keeps the local copy
+Signed out: the token of profile "e2e-f2c85333" is deleted from the macOS Keychain. The local copy stays. The token still works until you revoke its client in the web app.
+01:24 +7: (tearDownAll)
+01:25 +7: All tests passed!
+
+== gh28_alfred_workflow_test.dart (from one run with gh34; its gh29 part had no extension build, so gh29 ran again below)
+02:53 +7: loading scenarios/gh28_alfred_workflow_test.dart
+02:53 +7: scenarios/gh28_alfred_workflow_test.dart: (setUpAll)
+03:08 +7: scenarios/gh28_alfred_workflow_test.dart: GH28-AC4: before the sign-in, the search gives the one item that signs in
+03:08 +8: scenarios/gh28_alfred_workflow_test.dart: GH28-AC9: Enter on that item asks for a token and signs in; a wrong token is refused
+03:09 +9: scenarios/gh28_alfred_workflow_test.dart: GH28-AC8, GH28-AC10: asave with a URL, and asave with the frontmost tab, store the links on the server
+03:09 +10: scenarios/gh28_alfred_workflow_test.dart: GH28-AC3, GH28-AC6, GH28-AC10: the search finds a link of another client after its background sync
+03:10 +11: scenarios/gh28_alfred_workflow_test.dart: GH28-AC3, GH28-AC10: Cmd+Enter marks the link as read, and Alt+Enter archives it, on the server too
+03:10 +12: scenarios/gh28_alfred_workflow_test.dart: GH28-AC5: with 10,000 links in the local copy, the search of the workflow answers in under 200 ms
+04:02 +13: scenarios/gh28_alfred_workflow_test.dart: GH28-AC12: no output and no file of the workflow holds the token
+04:02 +14: scenarios/gh28_alfred_workflow_test.dart: atode-logout deletes the token, and the search asks for a sign-in again
+04:02 +15: scenarios/gh28_alfred_workflow_test.dart: (tearDownAll)
+
+== gh29_mcp_test.dart
+00:00 +0: loading scenarios/gh29_mcp_test.dart
+00:00 +0: (setUpAll)
+atode: atode 0.9.0
+vault: of the system
+00:16 +0: GH29-AC8: before the sign-in, the server starts and a tool says how to sign in
+tool error before the sign-in: Atode is not signed in. Run "atode login --profile e2e-mcp-0c3569b9" in a terminal, then try again.
+00:18 +1: GH29-AC7: with a signed-in profile, atode mcp serve answers a dart_mcp client on stdio
+server: atode 0.5.0, MCP revision 2025-11-25
+tools: save_link, search_links, list_links, get_link, set_link_state
+00:18 +2: GH29-AC10: search_links finds a link that another client saved
+search_links "gamma CLIENT": 409d2422 Gamma from another client
+00:18 +3: GH29-AC10: save_link saves a link, the server has it, and the extension shows it
+save_link: 5a7dab56 created, sync synced
+the extension popup shows: Saved by an assistant
+00:19 +4: GH29-AC10: set_link_state marks the link read, and the server gets the change
+set_link_state read: sync synced
+00:19 +5: GH29-AC7: the server stops with 0 when the client closes, wrote only the protocol on standard output, and no token anywhere
+standard error of the server: atode mcp: serving the profile "e2e-mcp-0c3569b9".
+00:21 +6: GH29-AC7: the server stops within 5 seconds when the client closes while a sync waits for a server that does not answer
+00:25 +7: (tearDownAll)
+00:26 +7: All tests passed!

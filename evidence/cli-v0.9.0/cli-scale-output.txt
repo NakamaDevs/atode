@@ -1,0 +1,30 @@
+150000 synthetic links with about 1 KiB of attributes each
+macOS-27.3-arm64-arm-64bit-Mach-O, median of the runs, each a new process
+load average: 35.8
+
+## atode 0.9.0, runs: 5
+first list, with no index file      1436 ms
+list                                  35 ms  max      61 ms
+list --all --unread                   37 ms  max      70 ms
+search, 1 match                      139 ms  max     168 ms
+search, every link matches           136 ms  max     139 ms
+search, no match                     127 ms  max     131 ms
+alfred search, 1 match               135 ms  max     147 ms
+alfred search, empty                  31 ms  max      38 ms
+a ref command (read, unread)         298 ms  max     314 ms
+list --all --limit 0, one run       4971 ms  (no budget)
+
+## atode 0.8.2, runs: 1
+first list, with no index file      4435 ms
+list                                4097 ms  max    4097 ms
+list --all --unread                 4064 ms  max    4064 ms
+search, 1 match                     4191 ms  max    4191 ms
+search, every link matches          4234 ms  max    4234 ms
+search, no match                    4157 ms  max    4157 ms
+alfred search, 1 match              4168 ms  max    4168 ms
+alfred search, empty                4239 ms  max    4239 ms
+a ref command (read, unread)        4275 ms  max    4275 ms
+list --all --limit 0, one run       5133 ms  (no budget)
+
+budget of 1000 ms: pass
+same output as the older binary: pass
