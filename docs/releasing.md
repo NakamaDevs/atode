@@ -21,9 +21,9 @@ directory.
 | `web` | `web-v<version>` | `apps/web/pubspec.yaml` | none: the server image holds the built app, so `mise run deploy` ships it |
 | `admin` | `admin-v<version>` | `apps/admin/pubspec.yaml` | none: the server image holds the built app on the admin port, so `mise run deploy` ships it |
 
-The Store ZIP of `chrome-extension` goes to the Chrome Web Store by hand.
-Only the owner uploads, submits, and publishes it. The steps are in the
-[Chrome Web Store runbook](runbooks/chrome-web-store.md) (#84).
+A release does not send the Store ZIP of `chrome-extension` to the Chrome
+Web Store. That is a second, manual step of the owner. See
+[Publish to the Chrome Web Store](#publish-to-the-chrome-web-store).
 
 ## Each change: an Unreleased line
 
@@ -192,6 +192,42 @@ new run fails in prepare ("already has [<version>]"). To recover:
 2. If the tag exists without a release, ask the owner to delete it. Deleting a
    tag is not a change an agent makes.
 3. Start the workflow again.
+
+## Publish to the Chrome Web Store
+
+Spec: [GH-127](specs/gh-127-store-publish.md). Only the owner starts and
+approves this workflow. Before the first run, do the "Owner setup" steps of
+the spec. Before that setup, use the
+[Chrome Web Store runbook](runbooks/chrome-web-store.md) (#84).
+
+1. Release the extension first. The tag and its Store ZIP must exist.
+2. On GitHub, open Actions > "Store publish" > "Run workflow". Keep the
+   branch `main`, and fill the inputs:
+
+   | Input | Value |
+   |---|---|
+   | `tag` | The release tag, for example `chrome-extension-v0.15.0` |
+   | `publish_type` | `after-approval` (default): Google publishes the version after the review. `staged`: the approved version waits, and you publish it by hand in 30 days |
+   | `cancel_pending_review` | Off (default): the run stops when an older version is in review. On: the run cancels that review first |
+
+3. The `check` job downloads the Store ZIP. It checks the sum, the manifest,
+   the version, and the permissions against the tag. It has no credential.
+4. Approve the `publish` job in the `chrome-web-store` environment. It
+   repeats the checks, uploads the ZIP, and submits it for review.
+5. Read the last lines of the job. They show the published version and the
+   submitted version. `PENDING_REVIEW` is the usual state.
+
+The run does not wait for the review. Google sends the result by email.
+
+When the job fails:
+
+- **Before "Upload state"**: the Store has no new package. Correct the
+  reason, then start the workflow again. With `cancel_pending_review`, the
+  old review can be cancelled already.
+- **After "Upload state: SUCCEEDED"**: the draft in the dashboard has the new
+  package. A new run can fail, because the version is not larger. Look at the
+  dashboard, and submit the draft there.
+- **"The result of the call is not known"**: look at the dashboard first.
 
 ## Add a component
 

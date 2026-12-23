@@ -13,6 +13,11 @@ Never put a password, a token, a recovery code, or an invite link in a
 comment, a commit, a log, or a screenshot. The Store item ID is public
 data. You can post it.
 
+For a later version, the owner can use the "Store publish" workflow in place
+of steps 5 and 9. See
+[Publish to the Chrome Web Store](../releasing.md#publish-to-the-chrome-web-store)
+(#127).
+
 ## Before you start
 
 - The publisher is NakamaDevs, with the developer account
