@@ -3,7 +3,7 @@ import 'package:atode_core/atode_core.dart';
 /// What a search needs a link to have (GH-95).
 ///
 /// It asks only for texts that a store can read with no decode of the full
-/// link: the title, the URL, and the normalized URL.
+/// link: the title, the URL, the normalized URL, and the tags.
 sealed class LinkMatch {
   const LinkMatch();
 
@@ -40,4 +40,14 @@ final class UrlMatch extends LinkMatch {
 
   @override
   bool has(Link link) => test(link.normalizedUrl);
+}
+
+/// One of the tags passes [test] (GH-126).
+final class TagMatch extends LinkMatch {
+  const TagMatch(this.test);
+
+  final bool Function(String tag) test;
+
+  @override
+  bool has(Link link) => link.tags.any(test);
 }

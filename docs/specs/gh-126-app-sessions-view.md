@@ -54,7 +54,8 @@ Read on `main` at `2a8a93a1`.
 7. **The search reads the lines of the link files, and decodes only the
    links of a session** (the method of GH-95). The index of GH-108 has no
    tags, and its format does not change. The app does this search only while
-   a session view is open.
+   a session view is open. With 150,000 synthetic links and 500 session links,
+   it takes about 110 ms on an Apple M1 Max (compiled program, 2026-12-22).
 8. **A session opens as a paged list**, with the list of GH-108. Archived
    links show too, with an "Archived" label.
 9. **"Archive all" and "Remove session" ask first.** The apps cannot take a

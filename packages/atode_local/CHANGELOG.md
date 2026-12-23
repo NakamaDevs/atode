@@ -7,6 +7,8 @@ change also needs a line in the changelog of each client.
 
 ## [Unreleased]
 
+- `TagMatch` finds the links that have a tag, and `SessionLinks` gives the
+  sessions of a `KeyedLinkStore` (#126).
 - `KeyedLinkStore` keeps a list cache on a `PartitionedStorageArea`
   (#77): a list reads again only the partitions that changed.
 - The move of the old single value skips a link that has its own key.

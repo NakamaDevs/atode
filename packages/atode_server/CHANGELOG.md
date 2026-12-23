@@ -17,6 +17,8 @@ under the new version. See `docs/releasing.md`.
   for the user.
 - The bundled web app opens Saved links first and moves account controls
   to Settings. Its navigation uses the shared shadcn design tokens (#133).
+- The shared packages can list the sessions of a local copy (#126).
+  Nothing changes for the user.
 - `deploy/selfhost/compose.yaml` uses the image of server 0.16.1 (#113).
 - The shared backup package can write a backup in parts (#94). The server
   does not use it, so nothing changes for the user.

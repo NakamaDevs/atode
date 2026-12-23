@@ -202,29 +202,61 @@ final class LinkSync {
     final before = await store.find(normalizedUrl);
     if (before == null) return null;
     final after = change(before);
-    if (after.normalizedUrl != normalizedUrl) {
-      throw ArgumentError.value(after, 'change', 'returned another link');
-    }
-    final utc = at.toUtc();
-    final pending = PendingChange(
-      readChangedAt: before.readAt == after.readAt ? null : utc,
-      archivedChangedAt: before.archivedAt == after.archivedAt ? null : utc,
-      tagsChangedAt: _sameTags(before.tags, after.tags) ? null : utc,
-      favoriteChangedAt: before.favorite == after.favorite ? null : utc,
-    );
+    final pending = _changeOf(before, after, at.toUtc());
     if (pending == const PendingChange()) return after;
-    await _mutate((s) {
-      final earlier = s.changes[normalizedUrl];
-      return s.copyWith(
-        changes: {
-          ...s.changes,
-          normalizedUrl: earlier == null ? pending : earlier.then(pending),
-        },
-      );
-    });
+    await _queueChanges({normalizedUrl: pending});
     await store.update(after);
     return after;
   });
+
+  /// Does [changeLocal] for each of [normalizedUrls], with one write of the
+  /// store and one of the queue (GH-126). A key with no stored link is
+  /// skipped. Returns the number of links that changed.
+  Future<int> changeAllLocal(
+    Iterable<String> normalizedUrls,
+    Link Function(Link current) change,
+    DateTime at,
+  ) => lock.run(() async {
+    final stored = await store.findAll(normalizedUrls.toSet());
+    final changes = <String, PendingChange>{};
+    final links = <Link>[];
+    for (final before in stored.values) {
+      final after = change(before);
+      final pending = _changeOf(before, after, at.toUtc());
+      if (pending == const PendingChange()) continue;
+      changes[before.normalizedUrl] = pending;
+      links.add(after);
+    }
+    if (links.isEmpty) return 0;
+    await _queueChanges(changes);
+    await store.writeAll(put: links);
+    return links.length;
+  });
+
+  /// The fields that differ between [before] and [after], with the time
+  /// [at].
+  static PendingChange _changeOf(Link before, Link after, DateTime at) {
+    if (after.normalizedUrl != before.normalizedUrl) {
+      throw ArgumentError.value(after, 'change', 'returned another link');
+    }
+    return PendingChange(
+      readChangedAt: before.readAt == after.readAt ? null : at,
+      archivedChangedAt: before.archivedAt == after.archivedAt ? null : at,
+      tagsChangedAt: _sameTags(before.tags, after.tags) ? null : at,
+      favoriteChangedAt: before.favorite == after.favorite ? null : at,
+    );
+  }
+
+  /// Adds [changes] to the queue, after the earlier change of each link.
+  Future<void> _queueChanges(Map<String, PendingChange> changes) => _mutate(
+    (s) => s.copyWith(
+      changes: {
+        ...s.changes,
+        for (final MapEntry(:key, :value) in changes.entries)
+          key: s.changes[key]?.then(value) ?? value,
+      },
+    ),
+  );
 
   /// Deletes the stored link of [normalizedUrl] and queues the delete with
   /// the time [at]. Returns false when no link is stored for it.

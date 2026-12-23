@@ -13,7 +13,7 @@ final class LineScan {
   LineScan(this.match)
     : _words = switch (match) {
         WordsMatch(:final words) => [for (final word in words) _Word(word)],
-        UrlMatch() => const [],
+        UrlMatch() || TagMatch() => const [],
       };
 
   final LinkMatch match;
@@ -70,6 +70,8 @@ final class LineScan {
           if (_isName(bytes, nameStart, nameEnd, _normalizedUrl)) {
             return match.test(_text(bytes, valueStart, valueEnd, plain));
           }
+        } else if (match is TagMatch) {
+          // Only the tags count.
         } else if (_isName(bytes, nameStart, nameEnd, _url)) {
           urlStart = valueStart;
           urlEnd = valueEnd;
@@ -82,8 +84,12 @@ final class LineScan {
         if (titleStart >= 0 && urlStart >= 0) break;
         at = valueEnd + 1;
       } else {
+        final valueStart = at;
         at = _endOfValue(bytes, at, stop);
         if (at < 0) return null;
+        if (match is TagMatch && _isName(bytes, nameStart, nameEnd, _tags)) {
+          return _anyText(bytes, valueStart, at, match.test);
+        }
       }
       if (at >= stop || bytes[at] != _comma) return null;
       at++;
@@ -111,6 +117,27 @@ final class LineScan {
   static final _url = ascii.encode('url');
   static final _title = ascii.encode('title');
   static final _normalizedUrl = ascii.encode('normalizedUrl');
+  static final _tags = ascii.encode('tags');
+
+  /// Whether a string of the JSON list from [start] to [end] passes [test].
+  /// Null when the value is not a list of strings.
+  bool? _anyText(
+    Uint8List bytes,
+    int start,
+    int end,
+    bool Function(String text) test,
+  ) {
+    if (bytes[start] != 0x5b) return null;
+    var at = start + 1;
+    while (bytes[at] == _quote) {
+      final textEnd = _endOfString(bytes, at + 1, end);
+      if (textEnd < 0) return null;
+      if (test(_text(bytes, at + 1, textEnd, _plain && _ascii))) return true;
+      at = textEnd + 1;
+      if (at < end && bytes[at] == _comma) at++;
+    }
+    return bytes[at] == 0x5d ? false : null;
+  }
 
   static bool _isName(Uint8List bytes, int start, int end, Uint8List name) {
     if (end - start != name.length) return false;

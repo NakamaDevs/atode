@@ -91,6 +91,14 @@ final class LinkNotArchivedException implements Exception {
   String toString() => 'LinkNotArchivedException';
 }
 
+/// Another session has the new name of a session (GH-126).
+final class SessionExistsException implements Exception {
+  const SessionExistsException();
+
+  @override
+  String toString() => 'SessionExistsException';
+}
+
 /// Saves, finds, changes, and syncs the links of one profile.
 ///
 /// This is the surface that the commands, the Alfred workflow (#28), the
@@ -482,6 +490,55 @@ final class AtodeService {
   /// rules of `Link` (GH73-AC21). The change syncs with the tags clock.
   Future<Link> setTags(String refOrUrl, Iterable<String> tags) =>
       _change(refOrUrl, (link, at) => link.copyWith(tags: tags));
+
+  /// The sessions of the local copy, newest first (GH126-AC1). Archived
+  /// links count.
+  Future<List<SavedSession>> sessions() => store.sessions();
+
+  /// The links of the session [tag] in the local copy, newest first,
+  /// archived links too.
+  Future<LinkSnapshot> sessionLinks(String tag) => store.tagged(tag);
+
+  /// Gives the session [tag] the name [name] in each of its links, and
+  /// queues the changes (GH126-AC2). Returns the number of links.
+  ///
+  /// Throws [FormatException] with a message for the person for a name that
+  /// is not valid, and [SessionExistsException] for the name of another
+  /// session. Nothing changes then.
+  Future<int> renameSession(String tag, String name) async {
+    final next = sessionTagFor(name);
+    if (next == tag) return 0;
+    if ((await store.tagged(next)).length > 0) {
+      throw const SessionExistsException();
+    }
+    return _changeSession(tag, (link, at) => replaceTag(link, tag, next));
+  }
+
+  /// Removes the tag [tag] of a session from its links. The links stay.
+  /// Returns their number.
+  Future<int> removeSession(String tag) =>
+      _changeSession(tag, (link, at) => replaceTag(link, tag, null));
+
+  /// Archives the links of the session [tag] that are not archived, and
+  /// returns their number.
+  Future<int> archiveSession(String tag) => _changeSession(
+    tag,
+    (link, at) => link.isArchived ? link : link.archive(at),
+  );
+
+  Future<int> _changeSession(
+    String tag,
+    Link Function(Link link, DateTime at) change,
+  ) async {
+    final found = await store.tagged(tag);
+    final tagged = await found.read(0, found.length);
+    final at = _clock().toUtc();
+    return links.changeAllLocal(
+      [for (final link in tagged.nonNulls) link.normalizedUrl],
+      (current) => change(current, at),
+      at,
+    );
+  }
 
   /// Deletes the archived links that [refsOrUrls] name, and queues the
   /// deletes (GH69-AC8). Checks every argument first: it throws

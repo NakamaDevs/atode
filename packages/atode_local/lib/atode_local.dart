@@ -12,6 +12,7 @@ export 'src/link_syncer.dart';
 export 'src/link_window.dart';
 export 'src/paged_link_store.dart';
 export 'src/serial_lock.dart';
+export 'src/session_links.dart';
 export 'src/settings_credential_store.dart';
 export 'src/storage_area.dart';
 export 'src/storage_area_link_store.dart';

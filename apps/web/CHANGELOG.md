@@ -14,6 +14,8 @@ under the new version. See `docs/releasing.md`.
 - Open Saved links first. Switch between Saved links, Sessions and Settings
   with top tabs, a sidebar or the phone menu. Keep your search as you
   navigate. The web and Flutter themes share the design tokens (#133).
+- The shared packages can list the sessions of a local copy (#126).
+  Nothing changes for the user.
 - A YouTube page is one link when only `si`, `pp`, `feature`, or
   `ab_channel` differs, or `ybp` on a plan page such as `/premium/student`
   (#102). `ybp` stays on `/premium`, where it can select the plan.

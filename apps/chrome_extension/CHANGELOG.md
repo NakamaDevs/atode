@@ -28,6 +28,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   the Chrome Web Store ZIP keep the name and the tooltip "Atode" and the teal
   icon.
 - The tests use `test` 1.34.0 (#128). The extension code does not change.
+- The shared packages can list the sessions of a local copy (#126).
+  Nothing changes for the user.
 
 ## [0.15.0] - 2026-12-23
 

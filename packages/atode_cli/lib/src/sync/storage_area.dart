@@ -8,6 +8,7 @@ export 'package:atode_local/atode_local.dart'
         KeyedStorageArea,
         LinkSnapshot,
         LinkView,
+        SessionLinks,
         StorageArea,
         UrlMatch,
         WordsMatch;

@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 - The shared backup package can write a backup in parts (#94). The MCP
   server does not use it, so nothing changes for the user.
+- The shared packages can list the sessions of a local copy (#126).
+  Nothing changes for the user.
 
 - `list_links`, `search_links`, and a tool with a ref do not keep the
   library in memory (#95). The first one with 150,000 links no longer takes
