@@ -8,11 +8,12 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-23
+
 - `atode list`, `atode search`, a command with a ref, and the Alfred search
   answer in less than 0.5 s with 150,000 links (#95). Before, each one took
   about 4 s, because it decoded every link. Now the CLI reads the links that
   it prints, and a search reads only the title and the URL of the others.
-
 - A save with no connection clears nothing on a link that the server
   already has (#111). The CLI merges its local copy with the same rule as
   server 0.16.1.
@@ -23,30 +24,25 @@ under the new version. See `docs/releasing.md`.
   of a link that the server did not have at the start of the import (#41).
   The server keeps the articles it has. The summary counts the other links
   in `articles.skippedKnown`. The option is off by default.
-
 - `atode delete-account` opens the deletion page of the server of the
   profile, also a self-hosted server. `--no-browser` prints the address.
   The page asks for the sign-in and the typed account name.
 - The link store reads a link from its own line, not from its full file
   (#108). A sync page of 500 links that the store already has takes about
   20 ms for this step, not 1.2 s, with 150,000 links.
-
 - The GoodLinks import reads each link of the library (#41). GoodLinks
   can leave out whole seconds of links when a search has a start time and
   no end time. On one library of 148,481 links, the import read only
   142,025. Each search now has an end time too, and the import reads all
   148,481.
-
 - The GoodLinks import goes on when GoodLinks gives no answer for the
   article text of one link (#41). It tries 3 times, then it stores the
   link and its GoodLinks data with no article, and counts it in
   `articles.unavailable`. Three such links in a row stop the import, as
   before.
-
 - The list cache compares the size and the time of a link file before
   and after it reads the file (#77). Before, a second program that wrote
   the file again with the same size during the read was not seen.
-
 - The generated `atode_client` has the new `omit` option of
   `link.changes` (#77). The CLI does not use it, so nothing changes for the
   user.
