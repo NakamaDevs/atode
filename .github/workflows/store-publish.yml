@@ -1,0 +1,108 @@
+name: Store publish
+
+# Issue #127, docs/specs/gh-127-store-publish.md. The owner starts it by hand
+# on main, after the release of the tag. It uploads the Store ZIP of that
+# release to the Chrome Web Store and submits it for review.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example chrome-extension-v0.15.0"
+        required: true
+        type: string
+      publish_type:
+        description: "after-approval: Google publishes after the review. staged: you publish by hand, in 30 days"
+        required: true
+        type: choice
+        options:
+          - after-approval
+          - staged
+        default: after-approval
+      cancel_pending_review:
+        description: "Cancel an older version that is in review now"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  MISE_LOCKED: "1"
+  MISE_TASK_RUN_AUTO_INSTALL: "false"
+  MISE_GITHUB_TOKEN: ${{ github.token }}
+
+# One run at a time, so two runs do not change the same Store item.
+concurrency:
+  group: store-publish
+  cancel-in-progress: false
+
+jobs:
+  # No credential. A bad release stops here, before the owner's approval.
+  check:
+    name: Check the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: python
+      - name: Download the Store ZIP and SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download --dir "$RUNNER_TEMP/store" \
+            --pattern "atode-chrome-extension-*-store.zip" --pattern SHA256SUMS -- "$TAG"
+      - name: Check the files against the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python scripts/store_publish.py check --tag="$TAG" --ref "$GITHUB_REF" --dir "$RUNNER_TEMP/store"
+
+  publish:
+    name: Upload and submit
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # The owner approves this job. Only this job can sign in to Google.
+    environment: chrome-web-store
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: python
+      - name: Download the Store ZIP and SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release download --dir "$RUNNER_TEMP/store" \
+            --pattern "atode-chrome-extension-*-store.zip" --pattern SHA256SUMS -- "$TAG"
+      # The command repeats every check before its first call.
+      - name: Upload the ZIP and submit it for review
+        env:
+          TAG: ${{ inputs.tag }}
+          PUBLISH_TYPE: ${{ inputs.publish_type }}
+          CANCEL: ${{ inputs.cancel_pending_review }}
+          CHROME_WEB_STORE_PUBLISHER_ID: ${{ secrets.CHROME_WEB_STORE_PUBLISHER_ID }}
+          CHROME_WEB_STORE_WIF_PROVIDER: ${{ secrets.CHROME_WEB_STORE_WIF_PROVIDER }}
+          CHROME_WEB_STORE_SERVICE_ACCOUNT: ${{ secrets.CHROME_WEB_STORE_SERVICE_ACCOUNT }}
+        run: |
+          python scripts/store_publish.py publish --tag="$TAG" --ref "$GITHUB_REF" \
+            --dir "$RUNNER_TEMP/store" --publish-type "$PUBLISH_TYPE" --cancel-pending-review "$CANCEL"
