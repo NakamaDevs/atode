@@ -51,6 +51,11 @@ requests, no PR review threads, and no CODEOWNERS approval step.
   2026-12-07).
 - Work is spec-driven, test-driven, and evidence-driven. See "How we work" in
   `docs/plans/2026-12-07-chrome-extension.md`.
+- Never start work without a GitHub issue and a spec for it (owner rule,
+  2026-12-21). The spec is `docs/specs/gh-<N>-<slug>.md` and links the issue.
+  The issue links the spec. A new request from the owner gets both before
+  the first code change. If the request comes during other work, stop and
+  write them first.
 
 - Write everything in English: code, comments, folder names, commit messages,
   PRs, Linear issues, and status text.
