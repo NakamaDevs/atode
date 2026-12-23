@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-23
+
 - "Search" next to the search field runs the search, as Enter does (#103).
   An empty field shows the newest links again.
 - A click on the Atode button opens the popup and saves nothing (#101).
