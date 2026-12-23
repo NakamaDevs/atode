@@ -194,6 +194,30 @@ class CheckTest(ReleaseCase):
         self.release.zip({**good_files(), "background.dart.js": "//"})
         self.assertFlags(self.release.check(), "chrome.storage")
 
+    def test_gh127_ac2_the_git_variables_of_a_hook_do_not_change_the_repository(self) -> None:
+        # The decoy has the same tag without evidence, and a tag that the release does not have.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        decoy = Release(Path(folder.name))
+        decoy.git("rm", "-q", "-r", "evidence")
+        decoy.commit()
+        decoy.git("tag", "-f", TAG)
+        decoy.git("tag", "chrome-extension-v0.1.1")
+
+        def content() -> dict[str, bytes]:
+            return {str(f.relative_to(decoy.root)): f.read_bytes() for f in decoy.root.rglob("*") if f.is_file()}
+
+        before = content()
+        hook = {
+            "GIT_DIR": str(decoy.root / ".git"),
+            "GIT_WORK_TREE": str(decoy.root),
+            "GIT_INDEX_FILE": str(decoy.root / ".git" / "index"),
+        }
+        with mock.patch.dict(os.environ, hook):
+            self.assertEqual(self.release.check(), [])
+            self.assertFlags(self.release.check(tag="chrome-extension-v0.1.1"), "does not exist")
+        self.assertEqual(content(), before)
+
 
 class StoreCase(unittest.TestCase):
     def run_publish(self, *answers: tuple[int, object], staged: bool = False, cancel: bool = False) -> tuple[Stub, str]:

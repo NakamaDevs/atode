@@ -76,7 +76,11 @@ class StoreError(Exception):
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *args], cwd=root, check=False, capture_output=True, text=True, encoding="utf-8")
+    """Run git in [root]. A hook sets GIT_* variables that select another repository, so drop them."""
+    environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    return subprocess.run(
+        ["git", *args], cwd=root, env=environment, check=False, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 def _sum_errors(sums: Path, archive: Path) -> list[str]:
