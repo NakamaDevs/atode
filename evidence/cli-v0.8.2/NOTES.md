@@ -51,4 +51,6 @@ Known limits:
   does not depend on it: both limits gave each link in every check.
 - cli 0.8.1 was not released. Its release run 50387931442 stopped at the
   7-day quarantine of the runner image. 0.8.1 stays a local build for the
-  real run, and 0.8.2 replaces it in the release.
+  real run.
+- cli 0.8.2 was not released either. cli 0.9.0 (2026-12-23) has the
+  changes of 0.8.1 and 0.8.2, see `../cli-v0.9.0/NOTES.md`.

@@ -41,13 +41,15 @@ namespace and kept its own fields (owner decision 3).
 - Step 4, pages 57 to 143: a local build of cli 0.8.1 from
   `b6ffebdd06bc8ad62f1ca79740ca1cc37193c85d`.
   Binary SHA-256 `57eae4c05e87fe6de6d01c516d492811c2dbeb492e211d5d5ee5fea7b26c4f2d`.
-  cli 0.8.1 is not released. 0.8.2 replaces it, see `../cli-v0.8.1/NOTES.md`.
+  cli 0.8.1 is not released, see `../cli-v0.8.1/NOTES.md`.
 - Step 6 and the import of the rest: a local build of cli 0.8.2 from
   `3158a6a813d09f26cd36b6d7b6f35b523c2fe438`, with `git status` empty
   before and after the build.
   - Binary SHA-256 `097686774e55336224c04ba58b235a0bb66a073d060a57331a21eba1dc4e2cd7`.
   - Archive SHA-256 `9e85acba2af4d3f0b41e1385f8e9c5e0f38cf502c09918d0fc345a7cf923b00a`.
-  The release is dispatched on or after 2026-12-23 from `origin/main`.
+  cli 0.8.2 was not released. cli 0.9.0 (released 2026-12-23) has all of
+  its changes, see `../cli-v0.9.0/NOTES.md`. The 0.9.0 binary was not used
+  for this run.
 
 ## Before the run
 
