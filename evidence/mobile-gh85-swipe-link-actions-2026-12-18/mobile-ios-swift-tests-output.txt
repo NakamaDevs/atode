@@ -1,0 +1,19 @@
+[mobile:test:ios] $ scripts/mobile-ios-test.sh
+Atode mobile iOS Swift tests, 2026-12-18 11:52:00Z
+Commit: f989dc32
+Xcode: Xcode 27.2 Build version 27B52 
+Device: iPhone 18 Pro, iOS 27.2 (0AE8F534-031B-432A-933E-774B284A1C79)
+✔ Test "GH19 decision 7: the app data is in Application Support" passed after 0.001 seconds.
+✔ Test "GH19-AC7: the inbox is the inbox folder of the App Group" passed after 0.001 seconds.
+✔ Test "GH19 decision 7: the Share Extension cannot read the app data" passed after 0.001 seconds.
+✔ Test "GH19 decision 6: iOS has no pending share" passed after 0.001 seconds.
+✔ Suite AtodeHostTests passed after 0.002 seconds.
+✔ Test "GH-85: Safari takes x-safari-https; an http link gets no Safari URL" passed after 0.048 seconds.
+✔ Test "GH-85: Chrome takes googlechromes for https and googlechrome for http" passed after 0.010 seconds.
+✔ Test "GH-85: Brave takes the whole URL, encoded, in open-url" passed after 0.001 seconds.
+✔ Test "GH-85: no URL for an unknown browser or a link that is not a web link" passed after 0.002 seconds.
+✔ Test "GH-85: the simulator has Safari and no Chrome or Brave" passed after 0.003 seconds.
+✔ Suite ExternalLinksTests passed after 0.065 seconds.
+✔ Test run with 9 tests in 2 suites passed after 0.071 seconds.
+** TEST SUCCEEDED **
+PASS: the Swift tests passed.

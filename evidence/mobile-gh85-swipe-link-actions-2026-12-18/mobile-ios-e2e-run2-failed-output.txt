@@ -1,0 +1,112 @@
+[mobile:e2e:ios] $ mise --cd apps/mobile install --quiet http:maestro && python scripts/mobile_ios_e2e.py
+Atode mobile iOS E2E, 2026-12-18 11:13:37Z, run d95eb3
+Commit: f989dc32
+Xcode: Xcode 27.2 Build version 27B52
+Device: iPhone 18 Pro, iOS 27.2 (0AE8F534-031B-432A-933E-774B284A1C79)
+Booting the simulator headless (simctl boot, no Simulator window) ...
+Building the simulator zip (mise run mobile:package:ios) ...
+[mobile:package:ios] $ scripts/mobile-build-ios.sh
+Resolving dependencies...
+Downloading packages...
+  _fe_analyzer_shared 111.0.0 (112.0.0 available)
+  analyzer 14.7.0 (14.8.0 available)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+  cupertino_http 3.2.0 (3.3.0 available)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  native_toolchain_c 0.19.6 (0.19.7 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  pigeon 30.0.4 (31.0.0 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+20 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Building com.nakamadevs.atode for simulator (ios)...
+Running Xcode build...                                          
+Xcode build done.                                           16.9s
+✓ Built build/ios/iphonesimulator/Runner.app
+Wrote build/mobile/atode-mobile-0.7.4-ios-simulator.zip (build 704). It runs only on the iOS simulator.
+  ok: atode-mobile-0.7.4-ios-simulator.zip exists
+GH19-AC7: the integration test on the simulator
+  ok: integration_test/ios_inbox_test.dart passed
+GH19-AC1: the zipped app installs with no team
+  ok: the extension binary links no Flutter framework
+  ok: simctl lists the group.com.nakamadevs.atode container
+GH21-AC9: a new install starts and shows the empty list
+  ok: the app shows "No saved links yet."
+  ok: the store has no link
+  screenshot: build/evidence/mobile-ios/ios-0-first-start.png
+GH19-AC2: share a page from Safari
+  screenshot: build/evidence/mobile-ios/ios-1-share-sheet.png
+  the Atode item is at 80%,75%
+  ok: the extension showed "Saved to Atode" and closed
+  ok: the extension wrote one inbox file
+  inbox file D196278C-0847-45D0-A6C9-04B7047E8A6D.json: {"at": "2026-12-18T11:16:58Z", "subject": "Synthetic iOS share d95eb3 one", "text": null, "url": "http://127.0.0.1:53677/ios-first-d95eb3.html", "v": 1}
+  ok: the file has v 1
+  ok: the file has the page URL
+  ok: the file has the page title
+  screenshot: build/evidence/mobile-ios/ios-2-after-share.png
+GH19-AC3, GH19-AC4: a cold start saves the file and rejects a bad one
+  ok: the app shows "Saved" and "Synthetic iOS share d95eb3 one"
+  ok: the inbox file is gone
+  ok: the bad file is in rejected/
+  ok: the store has the page one time, and no other link
+  screenshot: build/evidence/mobile-ios/ios-3-app-saved.png
+GH19-AC5: a share while the app is in the background is saved on resume
+  screenshot: build/evidence/mobile-ios/ios-4-second-share-sheet.png
+  the Atode item is at 80%,75%
+  ok: the extension showed "Saved to Atode" and closed
+  ok: the extension wrote one more inbox file
+  ok: the app resumed in the same process (31629)
+  ok: the app shows both pages
+  ok: the second inbox file is gone
+  screenshot: build/evidence/mobile-ios/ios-5-app-resumed.png
+GH21-AC11: a second share of the same page saves nothing more
+  ok: the store has the two pages, each one time
+  screenshot: build/evidence/mobile-ios/ios-6-same-page-share-sheet.png
+  the Atode item is at 80%,75%
+  ok: the extension showed "Saved to Atode" and closed
+  ok: the extension wrote one inbox file for the same page
+  ok: the app resumed in the same process (31629)
+  ok: the app shows "Already saved"
+  ok: the inbox file of the same page is gone
+  ok: the list has one row for each page
+  ok: the store did not change
+  screenshot: build/evidence/mobile-ios/ios-7-already-saved.png
+GH21-AC10: the links stay after the app stops and starts again
+  ok: the app started in a new process (51530, not 31629)
+  ok: the list has one row for each page after the new start
+  ok: the store is the same as before the stop
+  ok: the inbox is empty
+  screenshot: build/evidence/mobile-ios/ios-8-app-reopened.png
+GH-85: a tap on a saved-link row opens the link in Safari
+  ok: Safari asked for /ios-first-d95eb3.html again after the tap
+  ok: Safari shows the synthetic page body, which the app never shows
+  ok: the tap did not change the store
+  screenshot: build/evidence/mobile-ios/ios-9-link-opened-in-safari.png
+GH-85: a swipe to the right on a saved-link row opens it in Safari
+  ok: the swipe shows the Safari button
+  screenshot: build/evidence/mobile-ios/ios-10-swipe-shows-browsers.png
+FAIL: maestro --device 0AE8F534-031B-432A-933E-774B284A1C79 test ... exited 1:
+                   │
+  screenshot: build/evidence/mobile-ios/ios-failure.png
+Shut down the simulator that this run booted.
+Wrote build/evidence/mobile-ios-e2e-output.txt
+[mobile:e2e:ios] ERROR task failed
+exit 1

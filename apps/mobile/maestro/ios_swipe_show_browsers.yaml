@@ -1,0 +1,15 @@
+# GH-85: a swipe to the right on a saved-link row shows the installed
+# browsers. Safari is the only one on the simulator.
+appId: com.nakamadevs.atode
+---
+- extendedWaitUntil:
+    visible: '${PAGE_TITLE}[\s\S]*'
+    timeout: 30000
+- swipe:
+    from:
+      text: '${PAGE_TITLE}[\s\S]*'
+    direction: RIGHT
+- extendedWaitUntil:
+    visible:
+      id: 'swipe-action-open-in-safari'
+    timeout: 10000

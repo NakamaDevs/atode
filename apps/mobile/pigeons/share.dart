@@ -92,6 +92,37 @@ abstract class LinkHost {
   /// open it.
   @async
   bool openExternal(String url);
+
+  /// The installed browsers that can open a web link. iOS asks for each
+  /// browser that Atode knows: Safari, Chrome, and Brave. Android asks the
+  /// package manager for each app that opens an `https` link.
+  List<WebBrowser> browsers();
+
+  /// Opens [url], an `http` or `https` URL that Dart checked, in the
+  /// browser with [browserId], an id from [browsers]. Returns false when
+  /// the system did not open it.
+  @async
+  bool openIn(String browserId, String url);
+
+  /// Shows the share sheet of the system for [url]. Returns false when the
+  /// sheet did not show.
+  bool share(String url);
+}
+
+/// A browser that can open a saved link.
+class WebBrowser {
+  WebBrowser({required this.id, required this.name, required this.opensHttp});
+
+  /// `safari`, `chrome`, or `brave` on iOS. The package name on Android.
+  String id;
+
+  /// The name to show.
+  String name;
+
+  /// False when the browser can open only `https` links from Atode: Safari
+  /// on iOS, which has `x-safari-https` and no `x-safari-http`. Atode never
+  /// changes an `http` link to `https`.
+  bool opensHttp;
 }
 
 /// The browser of the GitHub hand-off: `ASWebAuthenticationSession` with an

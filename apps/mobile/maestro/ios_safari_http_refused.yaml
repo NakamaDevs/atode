@@ -1,0 +1,11 @@
+# GH-85: on an http link, the Safari button opens nothing. iOS has no
+# x-safari-http, and a plain http URL can go to another default browser.
+# The app says so and stays in front.
+appId: com.nakamadevs.atode
+---
+- tapOn:
+    id: 'swipe-action-open-in-safari'
+- extendedWaitUntil:
+    visible: 'Safari opens only https links from Atode[\s\S]*'
+    timeout: 10000
+- assertVisible: '${PAGE_TITLE}[\s\S]*'

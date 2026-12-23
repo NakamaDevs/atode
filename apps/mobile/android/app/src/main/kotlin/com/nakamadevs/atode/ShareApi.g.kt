@@ -316,6 +316,62 @@ data class PasskeyAssertion (
     return "PasskeyAssertion(credentialId=$credentialId, clientDataJson=$clientDataJson, authenticatorData=$authenticatorData, signature=$signature, userHandle=$userHandle)"
   }
 }
+
+/**
+ * A browser that can open a saved link.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class WebBrowser (
+  /** `safari`, `chrome`, or `brave` on iOS. The package name on Android. */
+  val id: String,
+  /** The name to show. */
+  val name: String,
+  /**
+   * False when the browser can open only `https` links from Atode: Safari
+   * on iOS, which has `x-safari-https` and no `x-safari-http`. Atode never
+   * changes an `http` link to `https`.
+   */
+  val opensHttp: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): WebBrowser {
+      val id = pigeonVar_list[0] as String
+      val name = pigeonVar_list[1] as String
+      val opensHttp = pigeonVar_list[2] as Boolean
+      return WebBrowser(id, name, opensHttp)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      id,
+      name,
+      opensHttp,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as WebBrowser
+    return ShareApiPigeonUtils.deepEquals(this.id, other.id) && ShareApiPigeonUtils.deepEquals(this.name, other.name) && ShareApiPigeonUtils.deepEquals(this.opensHttp, other.opensHttp)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + ShareApiPigeonUtils.deepHash(this.id)
+    result = 31 * result + ShareApiPigeonUtils.deepHash(this.name)
+    result = 31 * result + ShareApiPigeonUtils.deepHash(this.opensHttp)
+    return result
+  }
+  override fun toString(): String {
+    return "WebBrowser(id=$id, name=$name, opensHttp=$opensHttp)"
+  }
+}
 private open class ShareApiPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -329,6 +385,11 @@ private open class ShareApiPigeonCodec : StandardMessageCodec() {
           PasskeyAssertion.fromList(it)
         }
       }
+      131.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          WebBrowser.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -340,6 +401,10 @@ private open class ShareApiPigeonCodec : StandardMessageCodec() {
       }
       is PasskeyAssertion -> {
         stream.write(130)
+        writeValue(stream, value.toList())
+      }
+      is WebBrowser -> {
+        stream.write(131)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -535,6 +600,23 @@ interface LinkHost {
    * open it.
    */
   suspend fun openExternal(url: String): Boolean
+  /**
+   * The installed browsers that can open a web link. iOS asks for each
+   * browser that Atode knows: Safari, Chrome, and Brave. Android asks the
+   * package manager for each app that opens an `https` link.
+   */
+  fun browsers(): List<WebBrowser>
+  /**
+   * Opens [url], an `http` or `https` URL that Dart checked, in the
+   * browser with [browserId], an id from [browsers]. Returns false when
+   * the system did not open it.
+   */
+  suspend fun openIn(browserId: String, url: String): Boolean
+  /**
+   * Shows the share sheet of the system for [url]. Returns false when the
+   * sheet did not show.
+   */
+  fun share(url: String): Boolean
 
   companion object {
     /** The codec used by LinkHost. */
@@ -559,6 +641,58 @@ interface LinkHost {
               }
               reply.reply(wrapped)
             }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.atode_mobile.LinkHost.browsers$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.browsers())
+            } catch (exception: Throwable) {
+              ShareApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.atode_mobile.LinkHost.openIn$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val browserIdArg = args[0] as String
+            val urlArg = args[1] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.openIn(browserIdArg, urlArg))
+              } catch (exception: Throwable) {
+                ShareApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.atode_mobile.LinkHost.share$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val urlArg = args[0] as String
+            val wrapped: List<Any?> = try {
+              listOf(api.share(urlArg))
+            } catch (exception: Throwable) {
+              ShareApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
           }
         } else {
           channel.setMessageHandler(null)

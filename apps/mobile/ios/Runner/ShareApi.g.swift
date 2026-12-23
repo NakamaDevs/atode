@@ -298,6 +298,58 @@ struct PasskeyAssertion: Hashable, CustomStringConvertible {
   }
 }
 
+/// A browser that can open a saved link.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct WebBrowser: Hashable, CustomStringConvertible {
+  /// `safari`, `chrome`, or `brave` on iOS. The package name on Android.
+  var id: String
+  /// The name to show.
+  var name: String
+  /// False when the browser can open only `https` links from Atode: Safari
+  /// on iOS, which has `x-safari-https` and no `x-safari-http`. Atode never
+  /// changes an `http` link to `https`.
+  var opensHttp: Bool
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> WebBrowser? {
+    let id = pigeonVar_list[0] as! String
+    let name = pigeonVar_list[1] as! String
+    let opensHttp = pigeonVar_list[2] as! Bool
+
+    return WebBrowser(
+      id: id,
+      name: name,
+      opensHttp: opensHttp
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      id,
+      name,
+      opensHttp,
+    ]
+  }
+  static func == (lhs: WebBrowser, rhs: WebBrowser) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return ShareApiPigeonInternal.deepEquals(lhs.id, rhs.id) && ShareApiPigeonInternal.deepEquals(lhs.name, rhs.name) && ShareApiPigeonInternal.deepEquals(lhs.opensHttp, rhs.opensHttp)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("WebBrowser")
+    ShareApiPigeonInternal.deepHash(value: id, hasher: &hasher)
+    ShareApiPigeonInternal.deepHash(value: name, hasher: &hasher)
+    ShareApiPigeonInternal.deepHash(value: opensHttp, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "WebBrowser(id: \(String(describing: id)), name: \(String(describing: name)), opensHttp: \(String(describing: opensHttp)))"
+  }
+}
+
 private class ShareApiPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -305,6 +357,8 @@ private class ShareApiPigeonCodecReader: FlutterStandardReader {
       return SharedItem.fromList(self.readValue() as! [Any?])
     case 130:
       return PasskeyAssertion.fromList(self.readValue() as! [Any?])
+    case 131:
+      return WebBrowser.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -318,6 +372,9 @@ private class ShareApiPigeonCodecWriter: FlutterStandardWriter {
       super.writeValue(value.toList())
     } else if let value = value as? PasskeyAssertion {
       super.writeByte(130)
+      super.writeValue(value.toList())
+    } else if let value = value as? WebBrowser {
+      super.writeByte(131)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -509,6 +566,17 @@ protocol LinkHost {
   /// setting of the person applies. Returns false when the system did not
   /// open it.
   func openExternal(url: String) async throws -> Bool
+  /// The installed browsers that can open a web link. iOS asks for each
+  /// browser that Atode knows: Safari, Chrome, and Brave. Android asks the
+  /// package manager for each app that opens an `https` link.
+  func browsers() throws -> [WebBrowser]
+  /// Opens [url], an `http` or `https` URL that Dart checked, in the
+  /// browser with [browserId], an id from [browsers]. Returns false when
+  /// the system did not open it.
+  func openIn(browserId: String, url: String) async throws -> Bool
+  /// Shows the share sheet of the system for [url]. Returns false when the
+  /// sheet did not show.
+  func share(url: String) throws -> Bool
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -537,6 +605,60 @@ class LinkHostSetup {
       }
     } else {
       openExternalChannel.setMessageHandler(nil)
+    }
+    /// The installed browsers that can open a web link. iOS asks for each
+    /// browser that Atode knows: Safari, Chrome, and Brave. Android asks the
+    /// package manager for each app that opens an `https` link.
+    let browsersChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.LinkHost.browsers\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      browsersChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.browsers()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      browsersChannel.setMessageHandler(nil)
+    }
+    /// Opens [url], an `http` or `https` URL that Dart checked, in the
+    /// browser with [browserId], an id from [browsers]. Returns false when
+    /// the system did not open it.
+    let openInChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.LinkHost.openIn\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      openInChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let browserIdArg = args[0] as! String
+        let urlArg = args[1] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.openIn(browserId: browserIdArg, url: urlArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      openInChannel.setMessageHandler(nil)
+    }
+    /// Shows the share sheet of the system for [url]. Returns false when the
+    /// sheet did not show.
+    let shareChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.LinkHost.share\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      shareChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let urlArg = args[0] as! String
+        do {
+          let result = try api.share(url: urlArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      shareChannel.setMessageHandler(nil)
     }
   }
 }

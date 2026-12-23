@@ -2,7 +2,9 @@ package com.nakamadevs.atode
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
@@ -85,6 +87,63 @@ class MainActivity : FlutterActivity(), ShareHost, AppHost, LinkHost {
         if (uri.scheme != "http" && uri.scheme != "https") return false
         return try {
             startActivity(Intent(Intent.ACTION_VIEW, uri))
+            true
+        } catch (error: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    /**
+     * The apps that open an `https` link, for the swipe to the right on a
+     * saved link (GH-85). The `<queries>` entry of the manifest lets
+     * Android 11 and later list them. Dart puts Chrome first.
+     */
+    override fun browsers(): List<WebBrowser> {
+        val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        val found = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.queryIntentActivities(
+                probe,
+                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.queryIntentActivities(probe, PackageManager.MATCH_ALL)
+        }
+        return found
+            .map { it.activityInfo }
+            .filter { it.packageName != packageName }
+            .distinctBy { it.packageName }
+            // Each one answered the https probe; Android gives an http link
+            // to it with no scheme change.
+            .map {
+                WebBrowser(it.packageName, it.loadLabel(packageManager).toString(), opensHttp = true)
+            }
+    }
+
+    /** Opens a saved link in the app with the package [browserId] (GH-85). */
+    override suspend fun openIn(browserId: String, url: String): Boolean {
+        val uri = Uri.parse(url)
+        if (uri.scheme != "http" && uri.scheme != "https") return false
+        return try {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, uri)
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+                    .setPackage(browserId),
+            )
+            true
+        } catch (error: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    /** Shows the share sheet of Android for a saved link (GH-85). */
+    override fun share(url: String): Boolean {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, url)
+        return try {
+            startActivity(Intent.createChooser(send, null))
             true
         } catch (error: ActivityNotFoundException) {
             false

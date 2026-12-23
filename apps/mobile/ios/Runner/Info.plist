@@ -54,6 +54,14 @@
 			</array>
 		</dict>
 	</dict>
+	<!-- The browsers of the swipe to the right on a saved link (GH-85):
+	     canOpenURL answers only for a scheme in this list. -->
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>x-safari-https</string>
+		<string>googlechromes</string>
+		<string>brave</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

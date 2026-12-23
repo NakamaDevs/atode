@@ -239,6 +239,62 @@ class PasskeyAssertion {
   }
 }
 
+/// A browser that can open a saved link.
+class WebBrowser {
+  WebBrowser({required this.id, required this.name, required this.opensHttp});
+
+  /// `safari`, `chrome`, or `brave` on iOS. The package name on Android.
+  String id;
+
+  /// The name to show.
+  String name;
+
+  /// False when the browser can open only `https` links from Atode: Safari
+  /// on iOS, which has `x-safari-https` and no `x-safari-http`. Atode never
+  /// changes an `http` link to `https`.
+  bool opensHttp;
+
+  List<Object?> _toList() {
+    return <Object?>[id, name, opensHttp];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static WebBrowser decode(Object result) {
+    result as List<Object?>;
+    return WebBrowser(
+      id: result[0]! as String,
+      name: result[1]! as String,
+      opensHttp: result[2]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! WebBrowser || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(name, other.name) &&
+        _deepEquals(opensHttp, other.opensHttp);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'WebBrowser(id: $id, name: $name, opensHttp: $opensHttp)';
+  }
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -252,6 +308,9 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PasskeyAssertion) {
       buffer.putUint8(130);
       writeValue(buffer, value.encode());
+    } else if (value is WebBrowser) {
+      buffer.putUint8(131);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -264,6 +323,8 @@ class _PigeonCodec extends StandardMessageCodec {
         return SharedItem.decode(readValue(buffer)!);
       case 130:
         return PasskeyAssertion.decode(readValue(buffer)!);
+      case 131:
+        return WebBrowser.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -477,6 +538,72 @@ class LinkHost {
   Future<bool> openExternal(String url) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.atode_mobile.LinkHost.openExternal$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[url],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// The installed browsers that can open a web link. iOS asks for each
+  /// browser that Atode knows: Safari, Chrome, and Brave. Android asks the
+  /// package manager for each app that opens an `https` link.
+  Future<List<WebBrowser>> browsers() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.atode_mobile.LinkHost.browsers$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<WebBrowser>();
+  }
+
+  /// Opens [url], an `http` or `https` URL that Dart checked, in the
+  /// browser with [browserId], an id from [browsers]. Returns false when
+  /// the system did not open it.
+  Future<bool> openIn(String browserId, String url) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.atode_mobile.LinkHost.openIn$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[browserId, url],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// Shows the share sheet of the system for [url]. Returns false when the
+  /// sheet did not show.
+  Future<bool> share(String url) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.atode_mobile.LinkHost.share$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,

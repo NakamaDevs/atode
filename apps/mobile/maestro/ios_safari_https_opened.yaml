@@ -1,0 +1,11 @@
+# GH-85: on an https link, the Safari button opens the link in Safari
+# through x-safari-https. The page has a self-signed certificate that the
+# simulator does not trust, so Safari shows its warning page: only Safari
+# shows that page, and only for the https URL.
+appId: com.nakamadevs.atode
+---
+- tapOn:
+    id: 'swipe-action-open-in-safari'
+- extendedWaitUntil:
+    visible: '(?i)[\s\S]*not private[\s\S]*'
+    timeout: 30000

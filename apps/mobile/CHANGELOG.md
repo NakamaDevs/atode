@@ -19,6 +19,14 @@ lines under the new version. See `docs/releasing.md`.
   that session (#126).
 - "Filter by tag" shows only the links that have each tag of the filter
   (#126). It reads the local copy, so it works with no network.
+- A swipe on a saved link shows more actions (#121). A swipe to the right
+  shows the installed browsers: on iOS, Safari, Chrome, and Brave; on
+  Android, each app that opens web links, with Chrome first. A swipe to
+  the left shows Share and Copy link. A tap still opens the link in the
+  default browser. A screen reader gets each action without a swipe.
+  Limit: on iOS, Safari opens only `https` links from Atode, because iOS
+  has no `x-safari-http`. On an `http` link the Safari button opens
+  nothing and says so. Atode never changes `http` to `https`.
 
 ## [0.8.0] - 2026-12-26
 

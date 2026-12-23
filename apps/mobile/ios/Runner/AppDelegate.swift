@@ -37,6 +37,99 @@ final class ExternalLinks: LinkHost {
     }
     return await UIApplication.shared.open(target, options: [:])
   }
+
+  /// A browser that Atode can name. `probe` is a URL that only that
+  /// browser opens. Each scheme of a probe is in
+  /// `LSApplicationQueriesSchemes` of Info.plist: without it,
+  /// `canOpenURL` says false.
+  private struct Known {
+    let id: String
+    let name: String
+    let probe: String
+    let opensHttp: Bool
+  }
+
+  private static let known = [
+    // x-safari-https is not documented by Apple. It opens Safari even when
+    // another browser is the default. A Safari that the person deleted
+    // does not answer it.
+    // There is no x-safari-http (error 115 on iOS 27.2), so Safari takes
+    // only https links from Atode.
+    Known(
+      id: "safari", name: "Safari", probe: "x-safari-https://example.com", opensHttp: false),
+    // Documented in the Chromium source, docs/ios/opening_links.md.
+    Known(id: "chrome", name: "Chrome", probe: "googlechromes://example.com", opensHttp: true),
+    // The open-url route of Brave for iOS.
+    Known(
+      id: "brave", name: "Brave", probe: "brave://open-url?url=https%3A%2F%2Fexample.com",
+      opensHttp: true),
+  ]
+
+  func browsers() throws -> [WebBrowser] {
+    Self.known.compactMap { browser in
+      guard let probe = URL(string: browser.probe), UIApplication.shared.canOpenURL(probe)
+      else { return nil }
+      return WebBrowser(id: browser.id, name: browser.name, opensHttp: browser.opensHttp)
+    }
+  }
+
+  func openIn(browserId: String, url: String) async throws -> Bool {
+    guard let target = Self.browserUrl(browserId: browserId, url: url) else { return false }
+    return await UIApplication.shared.open(target, options: [:])
+  }
+
+  /// The URL that opens [url] in the browser with [browserId], or nil
+  /// when the id or the URL is not known.
+  static func browserUrl(browserId: String, url: String) -> URL? {
+    guard let target = URL(string: url), let scheme = target.scheme?.lowercased(),
+      scheme == "http" || scheme == "https"
+    else {
+      return nil
+    }
+    let rest = url.dropFirst(scheme.count)  // "://host/path"
+    switch browserId {
+    case "safari":
+      // iOS has x-safari-https but no x-safari-http (error 115 on iOS
+      // 27.2). An http link gets no URL: a plain http URL goes to the
+      // default browser, which is not always Safari, and Atode never
+      // changes http to https.
+      return scheme == "https" ? URL(string: "x-safari-https\(rest)") : nil
+    case "chrome":
+      return URL(string: (scheme == "https" ? "googlechromes" : "googlechrome") + rest)
+    case "brave":
+      var allowed = CharacterSet.alphanumerics
+      allowed.insert(charactersIn: "-._~")
+      guard let encoded = url.addingPercentEncoding(withAllowedCharacters: allowed) else {
+        return nil
+      }
+      return URL(string: "brave://open-url?url=\(encoded)")
+    default:
+      return nil
+    }
+  }
+
+  /// Shows the share sheet over the top screen. On iPad the sheet is a
+  /// popover, so it needs a place: the middle of the window.
+  func share(url: String) throws -> Bool {
+    guard let target = URL(string: url) else { return false }
+    let windows = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap(\.windows)
+    guard let window = windows.first(where: \.isKeyWindow) ?? windows.first,
+      var top = window.rootViewController
+    else {
+      return false
+    }
+    while let shown = top.presentedViewController { top = shown }
+    let sheet = UIActivityViewController(activityItems: [target], applicationActivities: nil)
+    if let popover = sheet.popoverPresentationController {
+      popover.sourceView = top.view
+      popover.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 0, height: 0)
+      popover.permittedArrowDirections = []
+    }
+    top.present(sheet, animated: true)
+    return true
+  }
 }
 
 /// The platform side of the Pigeon calls on iOS (#19).

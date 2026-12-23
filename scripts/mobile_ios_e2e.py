@@ -21,6 +21,14 @@ Builds the simulator zip (mise run mobile:package:ios), and checks:
 9. GH-85: a tap on a saved-link row opens its URL in Safari, the default
    browser of the simulator: Safari asks this script for the page again,
    and shows the page body that the app never shows.
+10. GH-121: a swipe to the right on a saved-link row shows the installed
+   browsers (Safari only on the simulator). On an http link the Safari
+   button opens nothing and says that Safari opens only https links: iOS
+   has no x-safari-http, and the app never changes http to https.
+11. GH-121: on an https link the Safari button opens the unchanged https
+   URL in Safari. The page has a self-signed certificate that this run
+   makes; the simulator does not trust it, so Safari shows its warning
+   page, and the TLS server counts the connection.
 
 The simulator boots headless (`xcrun simctl boot`, no Simulator window)
 when it is not booted, and shuts down at the end when this script booted
@@ -36,6 +44,7 @@ import http.server
 import json
 import os
 import secrets
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -255,6 +264,37 @@ class Pages(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class TlsPages(http.server.ThreadingHTTPServer):
+    """Pages over TLS with a self-signed certificate (GH-85). It counts
+    each connection before the handshake: Safari refuses the certificate,
+    so no request comes."""
+
+    connections = 0
+    context: ssl.SSLContext
+
+    def get_request(self):
+        sock, address = super().get_request()
+        TlsPages.connections += 1
+        return self.context.wrap_socket(sock, server_side=True), address
+
+    def handle_error(self, request, client_address) -> None:
+        pass
+
+
+def tls_server(folder: Path) -> TlsPages:
+    cert, key = folder / "cert.pem", folder / "key.pem"
+    run(
+        "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+        "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
+        "-keyout", str(key), "-out", str(cert),
+    )
+    server = TlsPages(("127.0.0.1", 0), Pages)
+    server.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server.context.load_cert_chain(cert, key)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
 def share_from_safari(device: str, url: str, title: str, shot: str) -> None:
     simctl("openurl", device, url)
     maestro(device, "ios_open_share_sheet.yaml", PAGE_TITLE=title)
@@ -413,6 +453,53 @@ def main() -> int:
         check(True, "Safari shows the synthetic page body, which the app never shows")
         check(store_links(device) == before, "the tap did not change the store")
         screenshot(device, "ios-9-link-opened-in-safari")
+
+        log("GH-85: Safari on an http link opens nothing and says why")
+        simctl("launch", device, BUNDLE)
+        hits = len(Pages.hits)
+        maestro(device, "ios_swipe_show_browsers.yaml", PAGE_TITLE=second[1])
+        check(True, "the swipe shows the Safari button")
+        screenshot(device, "ios-10-swipe-shows-browsers")
+        maestro(device, "ios_safari_http_refused.yaml", PAGE_TITLE=second[1])
+        check(True, 'the app says "Safari opens only https links from Atode"')
+        check(True, "the app is still in front")
+        check(len(Pages.hits) == hits, "no browser asked the http server for a page")
+        check(store_links(device) == before, "the swipe did not change the store")
+        screenshot(device, "ios-11-safari-http-refused")
+
+        log("GH-85: Safari on an https link opens the unchanged https URL")
+        with tempfile.TemporaryDirectory() as folder:
+            tls = tls_server(Path(folder))
+            try:
+                https_url = f"https://127.0.0.1:{tls.server_port}/ios-tls-{token}.html"
+                https_title = f"Synthetic iOS https {token}"
+                inbox.mkdir(parents=True, exist_ok=True)
+                (inbox / f"e2e-https-{token}.json").write_text(
+                    json.dumps(
+                        {
+                            "v": 1,
+                            "url": https_url,
+                            "subject": https_title,
+                            "at": datetime.datetime.now(datetime.UTC).isoformat(),
+                        }
+                    )
+                )
+                simctl("terminate", device, BUNDLE, check_exit=False)
+                simctl("launch", device, BUNDLE)
+                wait_for("an empty inbox", lambda: not inbox_files(inbox), timeout=15)
+                check(https_url in store_links(device), f"the store has {https_url}, unchanged")
+                connections = TlsPages.connections
+                maestro(device, "ios_swipe_show_browsers.yaml", PAGE_TITLE=https_title)
+                maestro(device, "ios_safari_https_opened.yaml")
+                check(True, "Safari shows its warning page for the self-signed certificate")
+                check(
+                    TlsPages.connections > connections,
+                    "Safari connected to the TLS server after the tap on the Safari button",
+                )
+                check(len(Pages.hits) == hits, "no browser asked the http server for a page")
+                screenshot(device, "ios-12-safari-https-opened")
+            finally:
+                tls.shutdown()
 
         log("PASS: all iOS checks passed.")
         return 0
