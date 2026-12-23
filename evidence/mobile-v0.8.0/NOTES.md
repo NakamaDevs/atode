@@ -8,6 +8,7 @@ once in a large library, and it keeps its place. The spec is
 | Check | Result | File |
 |---|---|---|
 | `mise run mobile:check` (analyze, widget tests, Pigeon output): 120 passed, 8 skipped | Passed | `mobile-check-output.txt` |
+| `mise run mobile:check` again on `f7a4be87`, with the #95, #102, #111 changes: 120 passed, 8 skipped | Passed | `mobile-check-output-f7a4be87.txt` |
 | Profile build on the Android emulator, 150,000 links: load 18 ms (before 2,115 ms); 20 far jumps end (before: no end after 100 s, 1.6 GiB) | Measured | `list-profile-android.txt` |
 
 Known limits:

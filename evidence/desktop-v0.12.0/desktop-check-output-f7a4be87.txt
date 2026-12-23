@@ -1,0 +1,325 @@
+[desktop:check] $ scripts/desktop-check.sh
+Desktop app ID: com.nakamadevs.atode.desktop.
+Resolving dependencies...
+Downloading packages...
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  http 1.6.0 (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+14 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing atode_theme...                                        
+No issues found! (ran in 1.4s)
+Formatted 4 files (0 changed) in 0.01 seconds.
+00:00 +0: loading /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart
+00:00 +0: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +2: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +3: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +4: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +5: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +6: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +7: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +8: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +9: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +10: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +11: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +12: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart: GH60-AC5 no request starts, also for a weight that is not in the package
+00:00 +13: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/packages/atode_theme/test/theme_test.dart: GH60-AC6 the license of Inter is an asset and a license entry
+00:00 +14: All tests passed!
+Flutter 3.50.2 • channel stable • git@github.com:flutter/flutter.git
+Framework • revision 7ba05ddf9b (3 weeks ago) • 2026-12-04 15:16:04 -0800
+Engine • hash 30b324ad2b91dcbebcffcb12b29235730e06170e (revision 243fd89367) (20 days ago) • 2026-12-02 22:13:26.000Z
+Tools • Dart 3.14.2 • DevTools 2.61.0
+Resolving dependencies...
+Downloading packages...
+! atode_backup 0.0.0 from path ../../packages/atode_backup (overridden)
+! atode_cli 0.9.0 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_mcp 0.5.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  dart_mcp 0.6.0-beta.0 (0.6.0-beta.1 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+  vector_math 2.4.3 (2.4.4 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+17 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Resolving dependencies...
+Downloading packages...
+! atode_backup 0.0.0 from path ../../packages/atode_backup (overridden)
+! atode_cli 0.9.0 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_mcp 0.5.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  dart_mcp 0.6.0-beta.0 (0.6.0-beta.1 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+  vector_math 2.4.3 (2.4.4 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+17 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing desktop...                                            
+No issues found! (ran in 2.4s)
+Formatted 37 files (0 changed) in 0.14 seconds.
+Resolving dependencies...
+Downloading packages...
+! atode_backup 0.0.0 from path ../../packages/atode_backup (overridden)
+! atode_cli 0.9.0 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_mcp 0.5.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  dart_mcp 0.6.0-beta.0 (0.6.0-beta.1 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+  vector_math 2.4.3 (2.4.4 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+17 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart
+00:00 +0: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +2: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +3: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +4: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +5: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +6: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +7: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +8: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +9: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +10: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +11: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +12: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +13: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +14: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +15: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +16: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +17: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +18: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +19: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +20: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +21: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +22: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +24: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +25: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +26: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +27: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +28: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +29: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +30: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +31: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +32: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +33: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +34: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +35: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +36: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +36: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/backup_test.dart: GH-71 step 1b: a folder that the person chooses GH71-AC16 evidence: the schedule writes the due backup in the chosen folder, and the check of GH71-AC3 passes
+GH71-AC16 evidence: ~/Google Drive/My Drive/Atode Backups/atode-backup-20261214T210000Z-desktop-macos with 2 links, check passed
+00:00 +37: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +38: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +39: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +40: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +41: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +42: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +43: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +44: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +45: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +46: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +47: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +48: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +49: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +50: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +51: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +52: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +53: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +54: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +55: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +56: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +57: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +58: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +59: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +60: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +61: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +62: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +63: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +64: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +65: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +66: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +67: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +68: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +69: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +70: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +71: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +72: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +73: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +74: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +75: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +76: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +77: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +78: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +79: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +80: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +81: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/list_place_test.dart: the next link is selected also when its page is not in memory
+00:01 +82: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +83: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +84: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +85: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC7 the reading settings change the text and stay
+00:01 +86: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC7 stored settings apply after a new start
+00:02 +86: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/icloud_evidence_test.dart: GH71-AC10: a scheduled backup in iCloud Drive is complete
+  Skip: Set ATODE_GH71_EVIDENCE to run it.
+00:02 +86 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH73-AC7 stored settings apply after a new start
+00:02 +87 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +88 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +89 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +90 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +91 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +92 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:02 +93 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +94 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +95 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +96 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~1: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~2: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~3: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~4: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~5: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~6: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~7: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~8: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~9: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~10: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~11: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~12: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~13: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~14: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~15: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~16: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~17: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~18: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~19: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~20: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~21: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~22: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +97 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +98 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +99 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:03 +100 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:04 +101 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +102 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +103 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +104 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +105 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +106 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +107 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +108 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +109 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +110 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +111 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:04 +112 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC8 a URL that is not http or https shows an error
+00:04 +113 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC21 the reader changes the tags of the link
+00:04 +114 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC21 the reader changes the tags of the link
+00:04 +115 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC21 the reader changes the tags of the link
+00:04 +116 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC15: a date that is not valid shows an error
+00:04 +117 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC10 search shows the matches of every word
+00:04 +118 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC18 GH73-AC20 notes wait for a newer server, and then sync
+00:05 +119 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC16: "Show more" adds the next page
+00:05 +120 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC16: "Show more" adds the next page
+00:05 +121 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC16: "Show more" adds the next page
+00:05 +122 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC16: "Show more" adds the next page
+00:05 +123 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC22 the Highlight button makes a highlight too
+00:05 +124 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC22 the Highlight button makes a highlight too
+00:05 +125 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/search_screen_test.dart: GH97-AC17: the note says why the filters are off
+00:05 +126 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH69-AC9 a search hides checked links from the delete
+00:06 +127 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC23 a note on one highlight, and a delete of another
+00:06 +128 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC23 a note on one highlight, and a delete of another
+00:06 +129 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: Delete account opens the deletion page of the server in the browser
+00:06 +130 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC22 a highlight over 2,000 characters changes nothing
+00:06 +131 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC13 settings show the MCP switch, the set-up line, and the sign-in of the mcp profile
+00:06 +132 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH82-AC9 the reader writes with times and shows no tombstone
+00:06 +133 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH82-AC9 the reader writes with times and shows no tombstone
+00:06 +134 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH71-AC9 settings show the backup: switch, interval, place, and the last result
+00:06 +135 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC25 the reader opens at once and then asks the server for the text
+00:06 +136 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH71-AC16 GH71-AC19 GH71-AC20 "Choose folder…" sets the place, Cancel changes nothing, and "Use iCloud Drive" sets it back
+00:06 +137 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC26 a link with no article says so and shows the rest
+00:06 +138 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH71-AC7 GH71-AC9 with iCloud Drive off, "Back up now" shows the reason
+00:06 +139 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC27 an old server says that it has no text
+00:06 +140 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH72-AC11 GH72-AC12 "Restore…" lists the backups, shows the plan, and restores
+00:07 +141 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH72-AC11 GH72-AC12 "Restore…" lists the backups, shows the plan, and restores
+00:07 +142 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH72-AC11 GH72-AC12 "Restore…" lists the backups, shows the plan, and restores
+00:07 +143 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH72-AC11 GH72-AC12 "Restore…" lists the backups, shows the plan, and restores
+00:07 +144 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC30 a second open uses the memory cache, and no text is asked again
+00:07 +145 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/reader_view_test.dart: GH-73 step 3: the article text from the server GH73-AC30 a second open uses the memory cache, and no text is asked again
+00:07 +146 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH71-AC9 an app with no backup shows no backup section
+00:07 +147 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC4 sign out goes back to the sign-in screen and keeps the links
+00:07 +148 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC11 a vault error in a sync shows on the status line, and a later good sync replaces it
+00:07 +149 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH30-AC11 a timer sync that fails on the vault shows it
+00:07 +150 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH60-AC7 the app follows the system brightness
+00:07 +151 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH60-AC8 the root of the app is ShadApp with the Atode themes
+00:07 +152 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH60-AC8 no file of lib imports a Material or Cupertino library
+00:07 +153 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH60-AC9 each icon button keeps its tooltip text as its semantic label
+00:08 +154 ~23: /Users/hdb/Developer/nakamadevs/atode/.worktrees/GH-108-large-lists/apps/desktop/test/screens_test.dart: GH60-AC4 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:08 +155 ~23: All tests passed!
+desktop exit=0

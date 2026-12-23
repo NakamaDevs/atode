@@ -13,6 +13,7 @@ notarized**. `docs/desktop.md` tells you how to open it.
 | Check | Result | File |
 |---|---|---|
 | `mise run desktop:check` (analyze and widget tests): 155 passed, 23 skipped | Passed | `desktop-check-output.txt` |
+| `mise run desktop:check` again on `f7a4be87`, with the #95, #102, #111 changes: 155 passed, 23 skipped | Passed | `desktop-check-output-f7a4be87.txt` |
 | Profile build, 150,000 links: load 14 ms (before 1,415 ms); 20 far jumps end (before: no end, 11.7 GiB) | Measured | `list-profile-macos.txt` |
 | Update from the released 0.3.0 with 142,000 links: all links, the unsent changes, and the sync position stay; the bundled `atode` syncs and serves MCP | Passed | `upgrade-output.txt` |
 | A local build of `b6ea3bdf` and its self-check in an empty folder | Passed | `local-build-output.txt` |
