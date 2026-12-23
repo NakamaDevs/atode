@@ -15,6 +15,7 @@ import '../desktop_controller.dart';
 import '../mcp_control.dart';
 import 'reader_view.dart';
 import 'search_filters.dart';
+import 'sessions_view.dart';
 
 /// The Atode desktop app: sign-in, the link list with details, save, and
 /// settings. It draws with shad and the Atode themes, and it follows the
@@ -424,6 +425,13 @@ class _LinksScreenState extends State<LinksScreen> {
               onPressed: _save,
             ),
             _IconAction(
+              buttonKey: const Key('open-sessions'),
+              label: 'Sessions',
+              icon: const Icon(LucideIcons.layers),
+              onPressed: () =>
+                  showSessions(context, controller, widget.openUrl),
+            ),
+            _IconAction(
               buttonKey: const Key('sync-now'),
               label: 'Sync now',
               icon: controller.syncing
@@ -608,6 +616,8 @@ class _LinksScreenState extends State<LinksScreen> {
           controller: controller,
           onDelete: () => _askDelete([link.normalizedUrl]),
           onSelected: _listFocus.requestFocus,
+          onSession: (tag) =>
+              showSession(context, controller, widget.openUrl, tag),
         );
       },
     );
@@ -657,6 +667,8 @@ class LinkTile extends StatefulWidget {
     required this.controller,
     this.onDelete,
     this.onSelected,
+    this.onActivate,
+    this.onSession,
   });
 
   final Link link;
@@ -669,7 +681,15 @@ class LinkTile extends StatefulWidget {
   final VoidCallback? onSelected;
 
   /// Asks to delete the link. An archived link only shows it (GH69-AC9).
+  /// With null, an archived link has a label in place of its check box.
   final VoidCallback? onDelete;
+
+  /// Runs on a click in place of the selection (GH126-AC2).
+  final VoidCallback? onActivate;
+
+  /// Opens the session of the link. With null, the row does not name it
+  /// (GH126-AC3).
+  final void Function(String tag)? onSession;
 
   @override
   State<LinkTile> createState() => _LinkTileState();
@@ -679,7 +699,10 @@ class _LinkTileState extends State<LinkTile> {
   var _hovered = false;
   var _focused = false;
 
-  void _select() => widget.controller.select(widget.link);
+  void _select() => switch (widget.onActivate) {
+    null => widget.controller.select(widget.link),
+    final activate => activate(),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -724,7 +747,7 @@ class _LinkTileState extends State<LinkTile> {
               padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
               child: Row(
                 children: [
-                  if (link.isArchived) ...[
+                  if (link.isArchived && widget.onDelete != null) ...[
                     Semantics(
                       label:
                           'Select ${link.title.isEmpty ? link.url : link.title}',
@@ -774,6 +797,18 @@ class _LinkTileState extends State<LinkTile> {
                       ],
                     ),
                   ),
+                  if ((sessionTagOf(link), widget.onSession) case (
+                    final tag?,
+                    final open?,
+                  )) ...[
+                    const SizedBox(width: 8),
+                    SessionLabel(tag: tag, onPressed: () => open(tag)),
+                  ],
+                  if (link.isArchived && widget.onDelete == null)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 8, right: 8),
+                      child: ShadBadge.secondary(child: Text('Archived')),
+                    ),
                   if (!link.isArchived)
                     link.isRead
                         ? _IconAction(

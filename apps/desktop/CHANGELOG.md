@@ -8,6 +8,14 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- "Sessions" lists the sessions that "Save all tabs" of the extension saved,
+  newest first, with the date and the number of links (#126). A session
+  shows its links. "Open all", "Archive all", "Rename", and "Remove session"
+  change the full session, and the sync sends each change. The view also
+  works with no network.
+- A row in the list shows the session of the link. A click on the label
+  opens that session (#126).
+
 ## [0.12.0] - 2026-12-26
 
 - The shared shad theme now reads its corner radius from the same design

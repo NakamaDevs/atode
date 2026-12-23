@@ -20,6 +20,7 @@ import 'package:flutter/foundation.dart';
 import 'mcp_control.dart';
 import 'reader.dart';
 import 'search.dart';
+import 'sessions.dart';
 
 export 'search.dart' show DesktopSearch, LinkFilter;
 import 'backup.dart';
@@ -144,6 +145,15 @@ final class DesktopController extends ChangeNotifier {
   /// Why the list comes from the local copy for a search that needs the
   /// server, or null (GH97-AC17).
   String? searchNote;
+
+  /// The Sessions view (GH-126).
+  late final sessions = DesktopSessions(
+    service,
+    changed: () async {
+      _scheduler.changed();
+      await refresh();
+    },
+  );
 
   /// The normalized URLs that the server does not have yet.
   Set<String> unsynced = const {};
@@ -730,6 +740,7 @@ final class DesktopController extends ChangeNotifier {
     // The list waits for the end of a scroll. The rest shows now.
     if (window.scrolling) notifyListeners();
     await window.show(snapshot, another: another, at: anchor);
+    await sessions.refresh();
   }
 
   /// Signs in in the browser (GH30-AC4). Returns whether it worked.

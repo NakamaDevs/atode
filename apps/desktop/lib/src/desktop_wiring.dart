@@ -54,6 +54,23 @@ Future<void> openInBrowser(
   await run(Platform.isMacOS ? 'open' : 'xdg-open', [url]);
 }
 
+/// Opens links in the browser one after the other, so the tabs of a session
+/// keep their order (GH126-AC2).
+final class BrowserQueue {
+  BrowserQueue({this._open = openInBrowser});
+
+  final Future<void> Function(String url) _open;
+  Future<void> _last = Future.value();
+
+  /// Ends when every link so far is open.
+  Future<void> get idle => _last;
+
+  /// Opens [url] after the earlier links. A link that does not open does
+  /// not stop the next one.
+  void open(String url) =>
+      _last = _last.then((_) => _open(url)).catchError((Object _) {});
+}
+
 /// Shows the folder picker of macOS with [prompt], and gives the POSIX
 /// path of the chosen folder, or null when the person cancels. It runs
 /// only when the person selects "Open a backup folder…" (GH-72) or

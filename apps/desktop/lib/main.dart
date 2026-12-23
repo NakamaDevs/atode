@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:atode_theme/atode_theme.dart';
@@ -18,12 +17,7 @@ Future<void> main(List<String> arguments) async {
     executable: Platform.resolvedExecutable,
     operatingSystem: Platform.operatingSystem,
   );
-  runApp(
-    AtodeDesktopApp(
-      controller: controller,
-      openUrl: (url) => unawaited(openInBrowser(url)),
-    ),
-  );
+  runApp(AtodeDesktopApp(controller: controller, openUrl: BrowserQueue().open));
   if (wantsSelfCheck(arguments, Platform.environment)) {
     // GH30-AC16: the window is up. Check the profile and the bundled
     // binary, and end.

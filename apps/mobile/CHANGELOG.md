@@ -8,6 +8,9 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The shared packages can list the sessions of a local copy (#126). This app
+  does not use it yet, so nothing changes for the user.
+
 ## [0.8.0] - 2026-12-26
 
 - The shared shad theme now checks its navigation colors and sizes against

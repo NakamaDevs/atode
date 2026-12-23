@@ -187,6 +187,46 @@ void main() {
     },
   );
 
+  // GH-126: the session label, the list of sessions, and one session.
+  Future<void> withSessions(TestApp app) async {
+    await signedInWithLinks(app);
+    for (final (i, (url, _)) in _links.indexed) {
+      if (i == 3) continue;
+      await app.service.setTags(url, [
+        i == 0 ? 'session:Desktop research' : 'session:2026-12-19-143205',
+      ]);
+    }
+    await app.service.archive(_links[2].$1);
+  }
+
+  screen(
+    'desktop-session-label',
+    arrange: withSessions,
+    act: (tester, app) => app.controller.syncNow(),
+  );
+
+  screen(
+    'desktop-sessions',
+    arrange: withSessions,
+    act: (tester, app) async {
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('open-sessions')));
+    },
+  );
+
+  screen(
+    'desktop-session',
+    arrange: withSessions,
+    act: (tester, app) async {
+      await app.controller.syncNow();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('open-sessions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2026-12-19-143205'));
+    },
+  );
+
   screen(
     'desktop-save',
     arrange: signedInWithLinks,
