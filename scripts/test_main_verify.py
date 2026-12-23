@@ -57,7 +57,7 @@ class WorkflowTest(unittest.TestCase):
             "uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1",
             "fetch-depth: 0",
             "persist-credentials: false",
-            "uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0",
+            "uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1",
             "version: 2026.7.17",
             "install_args: actionlint gitleaks python shellcheck http:dart",
             'echo "CHROME_EXECUTABLE=$chrome" >> "$GITHUB_ENV"',

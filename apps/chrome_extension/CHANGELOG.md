@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- The tests use `test` 1.34.0 (#128). The extension code does not change.
+
 ## [0.15.0] - 2026-12-23
 
 - "Search" next to the search field runs the search, as Enter does (#103).
