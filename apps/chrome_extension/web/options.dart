@@ -1,6 +1,7 @@
 /// The Atode options page, compiled with dart2js to options.dart.js.
 library;
 
+import 'package:atode_chrome_extension/src/chrome_api.dart';
 import 'package:atode_chrome_extension/src/chrome_options_backend.dart';
 import 'package:atode_chrome_extension/src/options_controller.dart';
 import 'package:atode_chrome_extension/src/options_view.dart';
@@ -26,7 +27,10 @@ void main() {
 
 void _start() {
   runApp(
-    OptionsView(OptionsController(ChromeOptionsBackend())),
+    OptionsView(
+      OptionsController(ChromeOptionsBackend()),
+      identity: chromeIdentity(),
+    ),
     attachTo: '#app',
   );
 }

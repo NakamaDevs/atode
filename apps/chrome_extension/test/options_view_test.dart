@@ -56,7 +56,10 @@ void main() {
     final controller = OptionsController(backend);
     await controller.start();
     final response = await renderComponent(
-      OptionsView(controller),
+      OptionsView(
+        controller,
+        identity: const ExtensionIdentity(name: 'Atode', title: 'Atode'),
+      ),
       standalone: true,
     );
     return utf8.decode(response.body);

@@ -13,7 +13,7 @@ directory.
 
 | Component | Tag | Version files | Assets the workflow builds |
 |---|---|---|---|
-| `chrome-extension` | `chrome-extension-v<version>` | `apps/chrome_extension/pubspec.yaml`, `apps/chrome_extension/web/manifest.json` | `atode-chrome-extension-<version>.zip` (unpacked install, keeps the manifest `key`), `atode-chrome-extension-<version>-store.zip` (Chrome Web Store upload, no `key`), `SHA256SUMS` for both (#84) |
+| `chrome-extension` | `chrome-extension-v<version>` | `apps/chrome_extension/pubspec.yaml`, `apps/chrome_extension/web/manifest.json` | `atode-chrome-extension-<version>.zip` (unpacked install, keeps the manifest `key`), `atode-chrome-extension-<version>-store.zip` (Chrome Web Store upload, no `key`), `SHA256SUMS` for both (#84). Both ZIPs have the name "Atode" and the default icon. Only a local build is "Atode Dev" (#131) |
 | `server` | `server-v<version>` | `packages/atode_server/pubspec.yaml` | none: `mise run deploy` builds the image |
 | `cli` | `cli-v<version>` | `packages/atode_cli/pubspec.yaml` | `atode-cli-<version>-linux-x64.tar.gz`, `atode-cli-<version>-linux-arm64.tar.gz`, `atode-cli-<version>-macos-arm64.tar.gz`, `SHA256SUMS` |
 | `mcp` | `mcp-v<version>` | `packages/atode_mcp/pubspec.yaml` | the `cli` archives of the same commit: the local MCP server is `atode mcp serve` in the `atode` binary |

@@ -118,7 +118,8 @@ The dashboard keeps the traces in memory. They are gone after
 ## Use the extension with the stack
 
 1. Run `mise run extension:build`. Load `apps/chrome_extension/build` as an
-   unpacked extension.
+   unpacked extension. Its name is "Atode Dev" and its icon is orange, so you
+   can tell it from the Chrome Web Store install (#131).
 2. Open the extension options.
 3. Set the server URL to the `Server and web app` URL from
    `mise run dev:status`.

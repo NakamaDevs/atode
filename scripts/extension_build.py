@@ -19,6 +19,7 @@ import struct
 import subprocess
 import sys
 import zipfile
+from collections.abc import Callable
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -27,6 +28,12 @@ APP = ROOT / "apps" / "chrome_extension"
 # The development build reports errors to `sentry local` (GH-36). It goes to
 # its own directory, so the release zip never holds it.
 DEV_BUILD = ROOT / "build" / "extension-dev"
+# A local build has its own name, title, and icons, so it differs from the
+# Store install (GH-131). web/ holds the default ones. The GitHub ZIP and the
+# Store ZIP get the default ones again.
+DEV_SUFFIX = " Dev"
+DEFAULT_ICONS = APP / "web" / "icons"
+DEV_ICONS = APP / "icon" / "dev"
 # Text that only the sentry local reporter puts in compiled code (GH36-AC7).
 REPORTER_MARKERS = ("api/0/envelope", "atode@127.0.0.1")
 # `identity` opens the sign-in window of the server (#53).
@@ -141,6 +148,82 @@ def check_icons(build: Path, manifest: dict) -> list[str]:
     return errors
 
 
+def icon_files(folder: Path) -> dict[str, bytes]:
+    """The icon PNGs in [folder], by their path in a build."""
+    return {f"icons/atode-{size}.png": (folder / f"atode-{size}.png").read_bytes() for size in ICON_SIZES}
+
+
+def dev_manifest(manifest: dict) -> dict:
+    """[manifest] with the name and the title of a local build (GH131-AC3)."""
+    action = {**manifest["action"], "default_title": manifest["action"]["default_title"] + DEV_SUFFIX}
+    return {**manifest, "name": manifest["name"] + DEV_SUFFIX, "action": action}
+
+
+def manifest_bytes(manifest: dict) -> bytes:
+    return (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
+
+
+def write_dev_identity(build: Path) -> None:
+    """Give [build] the dev name, title, and icons (GH131-AC3).
+
+    The paths of the icons do not change, only their bytes.
+    """
+    path = build / "manifest.json"
+    path.write_bytes(manifest_bytes(dev_manifest(json.loads(path.read_text(encoding="utf-8")))))
+    for name, data in icon_files(DEV_ICONS).items():
+        (build / name).write_bytes(data)
+
+
+def release_manifest(manifest: dict) -> dict:
+    """[manifest] of a local build with the default name and title (GH131-AC4b)."""
+    action = manifest["action"]
+    action = {**action, "default_title": action["default_title"].removesuffix(DEV_SUFFIX)}
+    return {**manifest, "name": manifest["name"].removesuffix(DEV_SUFFIX), "action": action}
+
+
+def release_entry(name: str, data: bytes) -> bytes:
+    """The bytes that the GitHub ZIP holds for the file [name] of a local build."""
+    if name == "manifest.json":
+        return manifest_bytes(release_manifest(json.loads(data)))
+    return icon_files(DEFAULT_ICONS).get(name, data)
+
+
+def _identity_errors(files: dict[str, bytes], wanted: dict, icons: Path, look: str, criterion: str) -> list[str]:
+    """The differences of [files] from the manifest [wanted] and the PNGs in [icons]."""
+    manifest = json.loads(files["manifest.json"])
+    errors: list[str] = []
+    if manifest.get("key") != wanted["key"]:
+        errors.append(f"The manifest key is not the key of web/manifest.json ({criterion}).")
+    if manifest.get("name") != wanted["name"]:
+        errors.append(f"name is {manifest.get('name')!r}, not {wanted['name']!r} ({criterion}).")
+    title, wanted_title = manifest.get("action", {}).get("default_title"), wanted["action"]["default_title"]
+    if title != wanted_title:
+        errors.append(f"action.default_title is {title!r}, not {wanted_title!r} ({criterion}).")
+    for name, data in icon_files(icons).items():
+        if files.get(name) != data:
+            errors.append(f"{name} is not the {look} icon ({criterion}).")
+    return errors
+
+
+def _web_manifest() -> dict:
+    return json.loads((APP / "web" / "manifest.json").read_text(encoding="utf-8"))
+
+
+def check_identity(build: Path) -> list[str]:
+    """The problems of the dev identity of the local [build] (GH131-AC3)."""
+    names = ["manifest.json", *icon_files(DEV_ICONS)]
+    files = {name: (build / name).read_bytes() for name in names if (build / name).is_file()}
+    return _identity_errors(files, dev_manifest(_web_manifest()), DEV_ICONS, "dev", "GH131-AC3")
+
+
+def check_github_zip(archive: Path) -> list[str]:
+    """The problems of the default identity of the GitHub ZIP [archive] (GH131-AC4b, AC5)."""
+    with zipfile.ZipFile(archive) as zipped:
+        files = {name: zipped.read(name) for name in zipped.namelist()}
+    errors = _identity_errors(files, _web_manifest(), DEFAULT_ICONS, "default", "GH131-AC4b")
+    return [f"{archive.name}: {error}" for error in errors]
+
+
 def sentry_port(environment: dict[str, str]) -> int:
     """The `sentry local` port of a development build, from the environment."""
     raw = environment.get("ATODE_SENTRY_LOCAL_PORT", "8969")
@@ -224,16 +307,22 @@ def check_build(build: Path, version: str, dev: bool = False) -> list[str]:
     return errors
 
 
-def write_zip(build: Path, archive: Path) -> None:
-    """Zip [build] with its files at the root. Same input, same bytes."""
+def write_zip(build: Path, archive: Path, entry: Callable[[str, bytes], bytes] | None = None) -> None:
+    """Zip [build] with its files at the root. Same input, same bytes.
+
+    [entry] gives the bytes of each file. The default is release_entry(), for
+    the GitHub ZIP.
+    """
+    entry = entry or release_entry
     archive.parent.mkdir(parents=True, exist_ok=True)
     files = sorted(p for p in build.rglob("*") if p.is_file())
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
         for path in files:
-            info = zipfile.ZipInfo(path.relative_to(build).as_posix(), _ZIP_TIME)
+            name = path.relative_to(build).as_posix()
+            info = zipfile.ZipInfo(name, _ZIP_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            out.writestr(info, path.read_bytes())
+            out.writestr(info, entry(name, path.read_bytes()))
 
 
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
@@ -251,6 +340,7 @@ def copy_theme(build: Path, root: Path = ROOT) -> None:
 def build_extension(app: Path = APP, build: Path | None = None, port: int | None = None) -> Path:
     """Compile the Dart entry points and copy the static web files.
 
+    The build has the dev name, title, and icons (GH131-AC3).
     With [port], a development build for `sentry local` (GH36-AC6).
     """
     web = app / "web"
@@ -262,6 +352,7 @@ def build_extension(app: Path = APP, build: Path | None = None, port: int | None
             shutil.copy2(path, build / path.name)
         elif path.is_dir():
             shutil.copytree(path, build / path.name)
+    write_dev_identity(build)
     copy_theme(build)
     for entry in _ENTRY_POINTS:
         output = build / f"{entry}.js"
@@ -296,6 +387,8 @@ def main(argv: list[str]) -> int:
             return 1
         build = build_extension(build=DEV_BUILD, port=port)
     errors = check_build(build, version, dev=dev)
+    if (build / "manifest.json").is_file():
+        errors.extend(check_identity(build))
     for error in errors:
         print(error, file=sys.stderr)
     if errors:
@@ -303,6 +396,12 @@ def main(argv: list[str]) -> int:
     if argv == ["zip"]:
         archive = ROOT / "build" / f"atode-chrome-extension-{version}.zip"
         write_zip(build, archive)
+        errors = check_github_zip(archive)
+        if errors:
+            # Leave no ZIP that failed its check.
+            archive.unlink()
+            print(*errors, sep="\n", file=sys.stderr)
+            return 1
         print(archive.relative_to(ROOT))
     else:
         print(f"{build.relative_to(ROOT)}: version {version}, checks passed.")

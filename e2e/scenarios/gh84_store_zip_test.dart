@@ -459,6 +459,9 @@ void ac12() {
     expect(store.extensionId, isNot(unpackedId));
     expect(github.manifest.containsKey('key'), isTrue);
     expect(store.manifest.containsKey('key'), isFalse);
+    // GH131-AC4, AC4b: the two release ZIPs have the default name.
+    expect(github.manifest['name'], 'Atode');
+    expect(store.manifest['name'], 'Atode');
   });
 
   test('the GitHub build sends its waiting saves after a sign-in', () async {

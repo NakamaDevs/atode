@@ -187,7 +187,7 @@ class CheckTest(ReleaseCase):
         self.assertEqual(self.release.check(), [])
 
     def test_gh127_ac2_the_manifest_must_be_the_one_of_the_tag(self) -> None:
-        self.release.zip(good_files({**MANIFEST, "name": "Other"}))
+        self.release.zip(good_files({**MANIFEST, "description": "Other"}))
         self.assertFlags(self.release.check(), "differs from")
 
     def test_gh127_ac2_a_permission_needs_a_static_call(self) -> None:

@@ -6,6 +6,7 @@ import contextlib
 import hashlib
 import io
 import json
+import shutil
 import struct
 import tempfile
 import xml.etree.ElementTree as ET
@@ -28,7 +29,7 @@ MANIFEST = {
     "permissions": ["storage", "alarms", "contextMenus", "tabs", "identity"],
     "background": {"service_worker": "background.dart.js"},
     "icons": ICONS,
-    "action": {"default_popup": "index.html", "default_icon": ICONS},
+    "action": {"default_title": "Atode", "default_popup": "index.html", "default_icon": ICONS},
 }
 
 
@@ -302,28 +303,48 @@ class IconBuildTest(unittest.TestCase):
 
 class IconSourceTest(unittest.TestCase):
     svg = APP / "icon" / "atode.svg"
+    dev_svg = APP / "icon" / "atode-dev.svg"
 
-    def shapes(self) -> list[ET.Element]:
-        root = ET.parse(self.svg).getroot()
-        return [e for e in root.iter() if e is not root]
+    def shapes(self, svg: Path | None = None) -> list[ET.Element]:
+        root = ET.parse(svg or self.svg).getroot()
+        return [e for e in root.iter() if e is not root and isinstance(e.tag, str)]
 
-    def test_m6_ac1_the_svg_is_the_only_source_and_has_only_solid_shapes(self) -> None:
+    def test_m6_ac1_the_svgs_are_the_only_sources_and_have_only_solid_shapes(self) -> None:
         sources = [p for p in APP.rglob("*.svg") if "build" not in p.relative_to(APP).parts]
-        self.assertEqual(sources, [self.svg])
-        root = ET.parse(self.svg).getroot()
-        self.assertEqual(root.get("viewBox"), "0 0 128 128")
-        for shape in self.shapes():
-            self.assertIn(shape.tag.split("}")[-1], {"rect", "path"})
-            self.assertRegex(shape.get("fill", ""), r"^#[0-9A-Fa-f]{6}$")
+        self.assertEqual(sorted(sources), sorted([self.svg, self.dev_svg]))
+        for svg in (self.svg, self.dev_svg):
+            self.assertEqual(ET.parse(svg).getroot().get("viewBox"), "0 0 128 128")
+            for shape in self.shapes(svg):
+                self.assertIn(shape.tag.split("}")[-1], {"rect", "path"})
+                self.assertRegex(shape.get("fill", ""), r"^#[0-9A-Fa-f]{6}$")
 
-    def test_m6_ac3_each_png_has_its_size_and_is_rgba(self) -> None:
-        for size in SIZES:
-            path = APP / "web" / "icons" / f"atode-{size}.png"
-            self.assertEqual(eb.png_info(path.read_bytes()), (size, size, 6), path.name)
+    def test_m6_ac3_and_GH131_AC2_each_png_has_its_size_and_is_rgba(self) -> None:
+        for folder in (APP / "web" / "icons", APP / "icon" / "dev"):
+            for size in SIZES:
+                path = folder / f"atode-{size}.png"
+                with self.subTest(path=path):
+                    self.assertEqual(eb.png_info(path.read_bytes()), (size, size, 6))
 
-    def test_m6_ac3_the_recorded_hash_matches_the_svg(self) -> None:
-        recorded = (APP / "icon" / "atode.svg.sha256").read_text(encoding="utf-8").split()[0]
-        self.assertEqual(recorded, hashlib.sha256(self.svg.read_bytes()).hexdigest(), "Run mise run icons:build.")
+    def test_m6_ac3_and_GH131_AC2_the_recorded_hash_matches_each_svg(self) -> None:
+        for svg in (self.svg, self.dev_svg):
+            with self.subTest(svg=svg.name):
+                recorded = Path(f"{svg}.sha256").read_text(encoding="utf-8").split()
+                self.assertEqual(
+                    recorded,
+                    [hashlib.sha256(svg.read_bytes()).hexdigest(), svg.name],
+                    "Run mise run icons:build.",
+                )
+
+    def test_GH131_AC1_the_dev_icon_is_the_ribbon_on_another_color_with_a_mark(self) -> None:
+        tile, ribbon = self.shapes()
+        dev_tile, dev_ribbon, *mark = self.shapes(self.dev_svg)
+        self.assertEqual(dev_ribbon.attrib, ribbon.attrib)
+        self.assertNotEqual(dev_tile.get("fill"), tile.get("fill"))
+        self.assertEqual(len(mark), 1)
+        self.assertGreaterEqual(eb.contrast(dev_ribbon.get("fill"), dev_tile.get("fill")), 3.0)
+        self.assertGreaterEqual(eb.contrast(mark[0].get("fill"), dev_tile.get("fill")), 3.0)
+        self.assertGreaterEqual(eb.contrast(dev_tile.get("fill"), "#FFFFFF"), 4.5)
+        self.assertGreaterEqual(eb.contrast(dev_tile.get("fill"), "#35363A"), 2.0)
 
     def test_m6_ac5_the_icon_contrasts_on_light_and_dark_toolbars(self) -> None:
         shapes = self.shapes()
@@ -342,6 +363,154 @@ class IconSourceTest(unittest.TestCase):
     def test_png_info_refuses_other_data(self) -> None:
         self.assertIsNone(eb.png_info(b"GIF89a"))
         self.assertEqual(eb.png_info(png(3, 2, 2)), (3, 2, 2))
+
+
+def icon_bytes(folder: Path) -> dict[str, bytes]:
+    return {f"atode-{size}.png": (folder / f"atode-{size}.png").read_bytes() for size in SIZES}
+
+
+class DevIdentityTest(unittest.TestCase):
+    """GH131-AC3: each local build has the dev name, title, and icons."""
+
+    def build(self, root: Path, port: int | None = None) -> Path:
+        # The compiler has its own checks. Here only the static files matter.
+        with mock.patch.object(eb.subprocess, "run"):
+            return eb.build_extension(build=root / "build", port=port)
+
+    def test_GH131_AC3_both_builds_have_the_dev_identity_and_the_key(self) -> None:
+        source = json.loads((APP / "web" / "manifest.json").read_text(encoding="utf-8"))
+        for port in (None, 8969):
+            with self.subTest(port=port), tempfile.TemporaryDirectory() as tmp:
+                build = self.build(Path(tmp), port)
+                manifest = json.loads((build / "manifest.json").read_text(encoding="utf-8"))
+                self.assertEqual(manifest["name"], "Atode Dev")
+                self.assertEqual(manifest["action"]["default_title"], "Atode Dev")
+                self.assertEqual(manifest["key"], source["key"])
+                self.assertEqual(manifest["icons"], ICONS)
+                self.assertEqual(icon_bytes(build / "icons"), icon_bytes(APP / "icon" / "dev"))
+                self.assertEqual(eb.check_identity(build), [])
+
+    def test_GH131_AC3_only_the_name_and_the_title_change_in_the_manifest(self) -> None:
+        source = json.loads((APP / "web" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual((source["name"], source["action"]["default_title"]), ("Atode", "Atode"))
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = json.loads((self.build(Path(tmp)) / "manifest.json").read_text(encoding="utf-8"))
+        manifest["name"] = source["name"]
+        manifest["action"]["default_title"] = source["action"]["default_title"]
+        self.assertEqual(manifest, source)
+
+    def test_GH131_AC2_the_two_icon_sets_differ_at_each_size(self) -> None:
+        default, dev = icon_bytes(APP / "web" / "icons"), icon_bytes(APP / "icon" / "dev")
+        for name in default:
+            self.assertNotEqual(default[name], dev[name], name)
+
+    def test_GH131_AC3_a_build_with_the_default_identity_fails_the_check(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            build = self.build(Path(tmp))
+            (build / "manifest.json").write_bytes((APP / "web" / "manifest.json").read_bytes())
+            (build / "icons" / "atode-16.png").write_bytes((APP / "web" / "icons" / "atode-16.png").read_bytes())
+            errors = eb.check_identity(build)
+        for text in ("name is 'Atode'", "default_title is 'Atode'", "icons/atode-16.png"):
+            self.assertTrue(any(text in e for e in errors), (text, errors))
+        self.assertEqual(len(errors), 3, errors)
+
+    def test_GH131_AC3_a_build_without_the_key_fails_the_check(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            build = self.build(Path(tmp))
+            manifest = json.loads((build / "manifest.json").read_text(encoding="utf-8"))
+            del manifest["key"]
+            (build / "manifest.json").write_text(json.dumps(manifest))
+            errors = eb.check_identity(build)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("key", errors[0])
+
+
+class GitHubZipTest(unittest.TestCase):
+    """GH131-AC4b, AC5: the GitHub release ZIP has the default identity and the key."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        with mock.patch.object(eb.subprocess, "run"):
+            self.build = eb.build_extension(build=self.root / "build")
+        self.archive = self.root / "github.zip"
+
+    def files(self) -> dict[str, bytes]:
+        with zipfile.ZipFile(self.archive) as archive:
+            return {name: archive.read(name) for name in archive.namelist()}
+
+    def rewrite(self, changes: dict[str, bytes]) -> list[str]:
+        files = {**self.files(), **changes}
+        with zipfile.ZipFile(self.archive, "w") as archive:
+            for name, data in files.items():
+                archive.writestr(name, data)
+        return eb.check_github_zip(self.archive)
+
+    def test_GH131_AC4b_the_manifest_is_the_default_one_with_the_key(self) -> None:
+        eb.write_zip(self.build, self.archive)
+        manifest = json.loads(self.files()["manifest.json"])
+        self.assertEqual(manifest, json.loads((APP / "web" / "manifest.json").read_text(encoding="utf-8")))
+        self.assertEqual((manifest["name"], manifest["action"]["default_title"]), ("Atode", "Atode"))
+        self.assertIn("key", manifest)
+
+    def test_GH131_AC4b_the_icons_are_the_default_ones_byte_for_byte(self) -> None:
+        eb.write_zip(self.build, self.archive)
+        files = self.files()
+        for name, data in icon_bytes(APP / "web" / "icons").items():
+            self.assertEqual(files[f"icons/{name}"], data, name)
+        self.assertEqual(eb.check_github_zip(self.archive), [])
+
+    def test_GH131_AC4b_the_local_build_keeps_the_dev_identity(self) -> None:
+        eb.write_zip(self.build, self.archive)
+        self.assertEqual(eb.check_identity(self.build), [])
+
+    def test_GH131_AC5_a_dev_manifest_fails_the_check(self) -> None:
+        eb.write_zip(self.build, self.archive)
+        errors = self.rewrite({"manifest.json": (self.build / "manifest.json").read_bytes()})
+        self.assertEqual(len(errors), 2, errors)
+        self.assertIn("name is 'Atode Dev'", errors[0])
+        self.assertIn("default_title is 'Atode Dev'", errors[1])
+
+    def test_GH131_AC5_a_dev_icon_fails_the_check_at_each_size(self) -> None:
+        for name, data in icon_bytes(APP / "icon" / "dev").items():
+            with self.subTest(name=name):
+                eb.write_zip(self.build, self.archive)
+                errors = self.rewrite({f"icons/{name}": data})
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(f"icons/{name} is not the default icon", errors[0])
+
+    def test_GH131_AC4b_a_zip_without_the_key_fails_the_check(self) -> None:
+        eb.write_zip(self.build, self.archive)
+        manifest = json.loads(self.files()["manifest.json"])
+        del manifest["key"]
+        errors = self.rewrite({"manifest.json": json.dumps(manifest).encode()})
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("key", errors[0])
+
+    def test_GH131_AC5_the_zip_step_fails_and_leaves_no_zip(self) -> None:
+        version = eb.pubspec_version((APP / "pubspec.yaml").read_text(encoding="utf-8"))
+        app = self.root / "app"
+        shutil.copytree(APP / "web", app / "web")
+        shutil.copytree(APP / "icon", app / "icon")
+        shutil.copy2(APP / "pubspec.yaml", app / "pubspec.yaml")
+        shutil.copytree(self.build, app / "build")
+        archive = self.root / "build" / f"atode-chrome-extension-{version}.zip"
+        err, out = io.StringIO(), io.StringIO()
+        with (
+            mock.patch.object(eb, "APP", app),
+            mock.patch.object(eb, "ROOT", self.root),
+            mock.patch.object(eb, "check_build", return_value=[]),
+            contextlib.redirect_stderr(err),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(eb.main(["zip"]), 0, err.getvalue())
+            self.assertTrue(archive.is_file())
+            with mock.patch.object(eb, "release_entry", lambda name, data: data):
+                self.assertEqual(eb.main(["zip"]), 1)
+        self.assertIn("name is 'Atode Dev'", err.getvalue())
+        self.assertIn("icons/atode-16.png is not the default icon", err.getvalue())
+        self.assertFalse(archive.exists())
 
 
 class DevBuildTest(unittest.TestCase):

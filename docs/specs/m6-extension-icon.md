@@ -7,6 +7,9 @@ Atode has no icon, so Chrome shows a grey letter in the toolbar and a grey
 puzzle piece next to "Save to Atode" in the context menu. M6 adds an original
 icon, one SVG source, and PNGs generated from it.
 
+Since #131, a local build has a second icon, `atode-dev.svg`, at the same
+paths. See [gh-131-dev-extension-icon.md](gh-131-dev-extension-icon.md).
+
 Each criterion names its proof. A test proves a criterion when its name starts
 with the criterion ID. The local E2E (`mise run e2e`) and the agent-desktop
 v1.3.1 acceptance (`mise run acceptance:desktop`) run locally only, not in

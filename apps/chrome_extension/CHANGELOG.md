@@ -8,6 +8,11 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- A local build (`mise run extension:build` or `extension:build:dev`) has the
+  name and the tooltip "Atode Dev", an orange icon, and "Dev" next to the
+  heading of the popup and the options page (#131). The GitHub release ZIP and
+  the Chrome Web Store ZIP keep the name and the tooltip "Atode" and the teal
+  icon.
 - The tests use `test` 1.34.0 (#128). The extension code does not change.
 
 ## [0.15.0] - 2026-12-23

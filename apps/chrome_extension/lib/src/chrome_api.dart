@@ -20,6 +20,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:atode_local/atode_local.dart';
 
+import 'extension_identity.dart';
 import 'session_service.dart';
 import 'tab_saver.dart';
 
@@ -61,6 +62,9 @@ external JSPromise<JSAny?> _setTitle(JSAny? details);
 
 @JS('chrome.action.setPopup')
 external JSPromise<JSAny?> _setPopup(JSAny? details);
+
+@JS('chrome.runtime.getManifest')
+external JSObject _getManifest();
 
 @JS('chrome.tabs.query')
 external JSPromise<JSAny?> _tabsQuery(JSAny? query);
@@ -325,12 +329,15 @@ final class ChromeTabs implements BrowserTabs {
   Future<void> warn(String? message) async {
     final badge = dartToJs({'text': message == null ? '' : '!'});
     await _setBadgeText(badge).toDart;
-    final title = dartToJs({
-      'title': message == null ? 'Atode' : 'Atode: $message',
-    });
+    final title = dartToJs({'title': chromeIdentity().tooltip(message)});
     await _setTitle(title).toDart;
   }
 }
+
+/// The name and the tooltip of this build, from its manifest (GH-131).
+ExtensionIdentity chromeIdentity() => ExtensionIdentity.fromManifest(
+  (jsToDart(_getManifest())! as Map).cast<String, Object?>(),
+);
 
 @JS('JSON.stringify')
 external String _stringify(JSAny? value);

@@ -1,15 +1,18 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import 'extension_identity.dart';
 import 'options_controller.dart';
+import 'page_heading.dart';
 import 'tab_options.dart';
 import 'tab_options_view.dart';
 
 /// The options page, rendered from [OptionsController.state].
 class OptionsView extends StatefulComponent {
-  const OptionsView(this.controller, {super.key});
+  const OptionsView(this.controller, {required this.identity, super.key});
 
   final OptionsController controller;
+  final ExtensionIdentity identity;
 
   @override
   State<OptionsView> createState() => _OptionsViewState();
@@ -41,7 +44,7 @@ class _OptionsViewState extends State<OptionsView> {
     final controller = component.controller;
     final state = controller.state;
     return div(classes: 'options', [
-      h1([Component.text('Atode sync')]),
+      PageHeading('Atode sync', component.identity),
       p([
         Component.text(
           'Links you save here go to your Atode server, and links saved '

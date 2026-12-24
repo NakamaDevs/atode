@@ -9,6 +9,8 @@
 `mise run extension:build` first). The Store ZIP is the same build without
 the manifest `key`: the Store gives the item its own key and ID. The GitHub
 release ZIP keeps the key, for a stable ID when it is loaded unpacked.
+The local build has the name "Atode Dev" and the dev icons. The two ZIPs have
+the default name, title, and icons of apps/chrome_extension/web/ (#131).
 
 `verify` is a dry run. It reads the ZIP and changes nothing. It fails closed:
 each problem is printed, and the exit code is 1.
@@ -30,6 +32,8 @@ import extension_build as eb
 ROOT = eb.ROOT
 REASONS_FILE = eb.APP / "store" / "permissions.json"
 STORE_DIR = ROOT / "build" / "store"
+
+STORE_NAME = "Atode"
 
 # Manifest keys that give the extension more reach than its single purpose.
 REFUSED_KEYS = (
@@ -65,8 +69,18 @@ CSP_SAFE = re.compile(r"^'(self|none|wasm-unsafe-eval)'$")
 
 
 def store_manifest(manifest: dict) -> dict:
-    """[manifest] without `key`. The Store assigns its own key and ID."""
-    return {k: v for k, v in manifest.items() if k != "key"}
+    """The manifest of the GitHub ZIP without `key` (GH131-AC4).
+
+    The Store assigns its own key and ID.
+    """
+    return {k: v for k, v in eb.release_manifest(manifest).items() if k != "key"}
+
+
+def store_entry(name: str, data: bytes) -> bytes:
+    """The bytes that the Store ZIP holds for the file [name] of a local build."""
+    if name == "manifest.json":
+        return eb.manifest_bytes(store_manifest(json.loads(data)))
+    return eb.release_entry(name, data)
 
 
 def store_zip_name(version: str) -> str:
@@ -74,20 +88,8 @@ def store_zip_name(version: str) -> str:
 
 
 def write_store_zip(build: Path, archive: Path) -> None:
-    """Zip [build] like the GitHub ZIP, with the store manifest. Same input, same bytes."""
-    archive.parent.mkdir(parents=True, exist_ok=True)
-    files = sorted(p for p in build.rglob("*") if p.is_file())
-    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as out:
-        for path in files:
-            name = path.relative_to(build).as_posix()
-            data = path.read_bytes()
-            if name == "manifest.json":
-                manifest = store_manifest(json.loads(data))
-                data = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
-            info = zipfile.ZipInfo(name, eb._ZIP_TIME)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            out.writestr(info, data)
+    """Zip [build] like the GitHub ZIP, without the manifest `key`. Same input, same bytes."""
+    eb.write_zip(build, archive, store_entry)
 
 
 def sha256sums(paths: list[Path]) -> str:
@@ -164,6 +166,17 @@ def _check_manifest(manifest: dict, version: str, reasons: dict) -> list[str]:
             "The manifest has a key: this is the unpacked GitHub ZIP, not a Store ZIP. "
             "Run `mise run extension:store-zip`."
         )
+    if manifest.get("name") != STORE_NAME:
+        errors.append(
+            f"The manifest name is {manifest.get('name')!r}, not {STORE_NAME!r}: only a local build has "
+            "another name. Run `mise run extension:store-zip`."
+        )
+    title = manifest.get("action", {}).get("default_title", "")
+    if title.endswith(eb.DEV_SUFFIX):
+        errors.append(
+            f"action.default_title is {title!r}, the title of a local build. "
+            "Run `mise run extension:store-zip`."
+        )
     for key in REFUSED_KEYS:
         if key in manifest:
             errors.append(f"{key} must not be set: it is not part of the single purpose.")
@@ -237,7 +250,10 @@ def verify_zip(archive: Path, version: str, reasons: dict) -> list[str]:
     except json.JSONDecodeError as error:
         return errors + [f"manifest.json is not JSON: {error}"]
     errors.extend(_check_manifest(manifest, version, reasons))
+    dev_icons = set(eb.icon_files(eb.DEV_ICONS).values())
     for name in sorted(entries):
+        if entries[name] in dev_icons:
+            errors.append(f"{name} is the dev icon of a local build. Run `mise run extension:store-zip`.")
         problems = _check_entry(name)
         errors.extend(problems)
         if problems:
@@ -248,7 +264,10 @@ def verify_zip(archive: Path, version: str, reasons: dict) -> list[str]:
 
 
 def same_build(github_zip: Path, store_zip: Path) -> list[str]:
-    """Problems when the two ZIPs do not hold one build: only manifest.json may differ."""
+    """Problems when the two ZIPs do not hold one build.
+
+    Only the `key` of the manifest may differ.
+    """
     if not github_zip.is_file():
         return [f"{github_zip.name} does not exist. Run `mise run extension:zip` first."]
     with zipfile.ZipFile(github_zip) as github, zipfile.ZipFile(store_zip) as store:
@@ -256,11 +275,13 @@ def same_build(github_zip: Path, store_zip: Path) -> list[str]:
         errors = [f"{name} is only in {github_zip.name}." for name in sorted(github_names - store_names)]
         errors += [f"{name} is only in {store_zip.name}." for name in sorted(store_names - github_names)]
         for name in sorted(github_names & store_names):
-            if name != "manifest.json" and github.read(name) != store.read(name):
+            if name == "manifest.json":
+                manifest = json.loads(github.read(name))
+                manifest.pop("key", None)
+                if manifest != json.loads(store.read(name)):
+                    errors.append("The two manifests differ in more than the key.")
+            elif github.read(name) != store.read(name):
                 errors.append(f"{name} differs between {github_zip.name} and {store_zip.name}: two builds.")
-        if "manifest.json" in github_names & store_names:
-            if store_manifest(json.loads(github.read("manifest.json"))) != json.loads(store.read("manifest.json")):
-                errors.append("The two manifests differ in more than the key.")
     return errors
 
 

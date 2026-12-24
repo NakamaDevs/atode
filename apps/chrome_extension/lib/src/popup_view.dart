@@ -1,6 +1,8 @@
 import 'package:jaspr/jaspr.dart';
 import 'package:jaspr/dom.dart';
 
+import 'extension_identity.dart';
+import 'page_heading.dart';
 import 'popup_controller.dart';
 import 'popup_header.dart';
 import 'save_page_button.dart';
@@ -10,9 +12,10 @@ import 'sessions_view.dart';
 
 /// The popup, rendered from [PopupController.state].
 class PopupView extends StatefulComponent {
-  const PopupView(this.controller, {super.key});
+  const PopupView(this.controller, {required this.identity, super.key});
 
   final PopupController controller;
+  final ExtensionIdentity identity;
 
   @override
   State<PopupView> createState() => _PopupViewState();
@@ -38,7 +41,7 @@ class _PopupViewState extends State<PopupView> {
     final state = component.controller.state;
     return div(classes: 'popup', [
       PopupHeader(component.controller),
-      h1([Component.text('Atode')]),
+      PageHeading('Atode', component.identity),
       if (state.notice != null)
         p(
           classes: 'notice',

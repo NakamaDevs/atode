@@ -81,7 +81,7 @@ description = "Check a release locally, then start and watch release.yml: mise r
 run = "python scripts/release.py dispatch"
 
 [tasks."icons:build"]
-description = "Render the extension icon PNGs from apps/chrome_extension/icon/atode.svg with resvg"
+description = "Render the extension icon PNGs from atode.svg and atode-dev.svg in apps/chrome_extension/icon/ with resvg"
 run = "scripts/icons.sh"
 
 [tasks."web:build"]
@@ -110,7 +110,7 @@ description = "Compile the admin app into build/admin/ (#13)"
 run = "scripts/admin-build.sh"
 
 [tasks."extension:build"]
-description = "Compile the extension into apps/chrome_extension/build/ and check it"
+description = "Compile the local extension \"Atode Dev\" into apps/chrome_extension/build/ and check it (#131)"
 run = "python scripts/extension_build.py build"
 
 [tasks."extension:build:dev"]
@@ -118,7 +118,7 @@ description = "Compile a development extension that reports errors to sentry loc
 run = "python scripts/extension_build.py build-dev"
 
 [tasks."extension:zip"]
-description = "Build the extension and zip it to build/atode-chrome-extension-<version>.zip"
+description = "Build the extension and zip it with the default name and icons to build/atode-chrome-extension-<version>.zip (#131)"
 depends = ["extension:build"]
 run = "python scripts/extension_build.py zip"
 

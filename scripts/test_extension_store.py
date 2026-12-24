@@ -21,8 +21,17 @@ REASONS = {
     "network": {"https://atode.nakamadevs.com/": "The default Atode server."},
     "literals": {"http://www.w3.org/2000/svg": "An XML namespace, not a request."},
 }
-# A store build keeps the `key` of the unpacked build out of the ZIP.
-UNPACKED = {**MANIFEST, "key": "MIIBIjANBgkq"}
+# A store build keeps the `key` of the local build out of the ZIP.
+# The local build also has the dev name and title (GH131-AC3).
+UNPACKED = {
+    **MANIFEST,
+    "key": "MIIBIjANBgkq",
+    "name": "Atode Dev",
+    "action": {**MANIFEST["action"], "default_title": "Atode Dev"},
+}
+ICON_NAMES = sorted(MANIFEST["icons"].values())
+DEFAULT_ICONS = eb.APP / "web"
+DEV_ICONS = eb.APP / "icon" / "dev"
 
 
 def make_zip(root: Path, files: dict[str, bytes | str], name: str = "atode-chrome-extension-0.1.0-store.zip") -> Path:
@@ -44,9 +53,15 @@ class StoreManifestTest(unittest.TestCase):
         manifest = es.store_manifest(UNPACKED)
         self.assertNotIn("key", manifest)
         self.assertIn("key", UNPACKED, "store_manifest must not change its input")
+        self.assertEqual(UNPACKED["action"]["default_title"], "Atode Dev")
 
     def test_GH84_AC1_the_store_manifest_keeps_every_other_field(self) -> None:
         self.assertEqual(es.store_manifest(UNPACKED), MANIFEST)
+
+    def test_GH131_AC4_the_store_manifest_has_the_default_name_and_title(self) -> None:
+        manifest = es.store_manifest(UNPACKED)
+        self.assertEqual(manifest["name"], "Atode")
+        self.assertEqual(manifest["action"]["default_title"], "Atode")
 
 
 class WriteStoreZipTest(unittest.TestCase):
@@ -65,7 +80,7 @@ class WriteStoreZipTest(unittest.TestCase):
             self.assertNotIn("key", manifest)
             self.assertEqual(json.loads((build / "manifest.json").read_text())["key"], "MIIBIjANBgkq")
 
-    def test_GH84_AC1_only_the_manifest_differs_from_the_github_zip(self) -> None:
+    def test_GH84_AC1_and_GH131_AC7_only_the_manifest_key_differs_from_the_github_zip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             build = make_build(root, manifest=UNPACKED)
@@ -75,7 +90,22 @@ class WriteStoreZipTest(unittest.TestCase):
             with zipfile.ZipFile(github) as g, zipfile.ZipFile(store) as s:
                 self.assertEqual(g.namelist(), s.namelist())
                 changed = [n for n in g.namelist() if g.read(n) != s.read(n)]
+                manifest = json.loads(g.read("manifest.json"))
+                store_manifest = json.loads(s.read("manifest.json"))
         self.assertEqual(changed, ["manifest.json"])
+        self.assertEqual(manifest.pop("key"), UNPACKED["key"])
+        self.assertEqual(manifest, store_manifest)
+
+    def test_GH131_AC4_the_store_zip_has_the_default_icons(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            build = make_build(root, manifest=UNPACKED)
+            for name in ICON_NAMES:
+                (build / name).write_bytes((DEV_ICONS / Path(name).name).read_bytes())
+            es.write_store_zip(build, root / "store.zip")
+            with zipfile.ZipFile(root / "store.zip") as archive:
+                for name in ICON_NAMES:
+                    self.assertEqual(archive.read(name), (DEFAULT_ICONS / name).read_bytes(), name)
 
     def test_GH84_AC2_sums_name_each_file_with_its_sha256(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -148,6 +178,23 @@ class VerifyZipTest(unittest.TestCase):
 
     def test_GH84_AC3_the_unpacked_github_zip_is_not_a_store_zip(self) -> None:
         self.assertFlags(self.verify(good_files(UNPACKED)), "unpacked")
+
+    def test_GH131_AC5_a_dev_name_is_refused(self) -> None:
+        self.assertFlags(self.verify(good_files({**MANIFEST, "name": "Atode Dev"})), "name is 'Atode Dev'")
+
+    def test_GH131_AC5_a_dev_title_is_refused(self) -> None:
+        manifest = {**MANIFEST, "action": UNPACKED["action"]}
+        self.assertFlags(self.verify(good_files(manifest)), "default_title is 'Atode Dev'")
+
+    def test_GH131_AC5_a_dev_icon_is_refused_at_each_size(self) -> None:
+        for name in ICON_NAMES:
+            with self.subTest(name=name):
+                files = {**good_files(), name: (DEV_ICONS / Path(name).name).read_bytes()}
+                self.assertFlags(self.verify(files), f"{name} is the dev icon")
+
+    def test_GH131_AC5_the_title_of_an_older_store_zip_passes(self) -> None:
+        manifest = {**MANIFEST, "action": {**MANIFEST["action"], "default_title": "Save to Atode"}}
+        self.assertEqual(self.verify(good_files(manifest)), [])
 
     def test_GH84_AC3_update_url_is_refused(self) -> None:
         manifest = {**MANIFEST, "update_url": "https://example.com/updates.xml"}
@@ -347,6 +394,28 @@ class ReleaseSumsTest(unittest.TestCase):
         errors = es.make_store_zip(self.build, self.out, "0.1.0", REASONS, github_zip=self.github)
         self.assertTrue(any("popup.dart.js" in e for e in errors), errors)
         self.assertEqual(sorted(p.name for p in self.out.glob("*")), [])
+
+    def test_GH131_AC7_a_store_zip_with_another_icon_is_not_the_same_build(self) -> None:
+        store = self.root / "store.zip"
+        es.write_store_zip(self.build, store)
+        self.assertEqual(es.same_build(self.github, store), [])
+        with zipfile.ZipFile(store) as archive:
+            files = {name: archive.read(name) for name in archive.namelist()}
+        make_zip(self.root, {**files, ICON_NAMES[0]: b"other"}, name="store.zip")
+        errors = es.same_build(self.github, store)
+        self.assertTrue(any(ICON_NAMES[0] in e for e in errors), errors)
+
+    def test_GH131_AC5_a_github_zip_with_the_dev_identity_is_not_the_same_build(self) -> None:
+        store = self.root / "store.zip"
+        es.write_store_zip(self.build, store)
+        with zipfile.ZipFile(self.github) as archive:
+            files = {name: archive.read(name) for name in archive.namelist()}
+        files["manifest.json"] = json.dumps(UNPACKED).encode()
+        files[ICON_NAMES[0]] = (DEV_ICONS / Path(ICON_NAMES[0]).name).read_bytes()
+        errors = es.same_build(make_zip(self.root, files, name="dev.zip"), store)
+        self.assertEqual(len(errors), 2, errors)
+        self.assertTrue(any(ICON_NAMES[0] in e for e in errors), errors)
+        self.assertTrue(any("manifests differ" in e for e in errors), errors)
 
     def test_GH84_AC2_a_missing_github_zip_fails_and_writes_nothing(self) -> None:
         self.github.unlink()
