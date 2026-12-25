@@ -135,8 +135,9 @@ void main() {
         document.body.innerText,
         ...[...document.querySelectorAll('input')]
           .filter((i) => i.type !== 'password')
-          // A placeholder shows only in an empty field.
-          .map((i) => i.value || i.placeholder),
+          // Keep checking values even in a closed panel. A placeholder
+          // can appear only in a visible, empty field.
+          .map((i) => i.value || (i.checkVisibility() ? i.placeholder : '')),
       ].filter(Boolean).join('\\n')''');
       final findings = shot.checkText(text);
       if (findings.isNotEmpty) {
