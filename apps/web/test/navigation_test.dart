@@ -87,6 +87,7 @@ void main() {
     expect(api.calls, [
       'me',
       'findLinks(100, null)',
+      'me',
       'listClients',
       'listBackupReports',
     ]);
@@ -202,6 +203,26 @@ void main() {
         expect(app.login, isEmpty);
       },
     );
+  }
+
+  for (final page in [
+    '/#settings',
+    '/#sessions',
+    '/#archive',
+    '/?state=read',
+  ]) {
+    test('GH133-AC9 guard a new page after an account switch $page', () async {
+      await app.start(search: filtered);
+      api.calls.clear();
+      api.owner = 'another reader';
+      await app.visit(page);
+      expect(api.calls, ['me']);
+      expect(app.phase, Phase.signedOut);
+      expect(app.clients, isEmpty);
+      expect(app.sessions.open, isFalse);
+      expect(app.login, isEmpty);
+      expect(app.results, isNull);
+    });
   }
 
   test('GH133-AC9 a changed account cannot see a cached search', () async {
