@@ -15,6 +15,7 @@ DARK = Path("design/tokens/navigation.dark.elyx")
 CACHE = Path("tools/design/navigation.json")
 CSS = Path("packages/atode_web_theme/atode.css")
 DART = Path("packages/atode_theme/lib/navigation_tokens.dart")
+WEB = Path("apps/web/lib/src/navigation_breakpoint.dart")
 
 
 class NavigationTokensTest(unittest.TestCase):
@@ -46,6 +47,11 @@ class NavigationTokensTest(unittest.TestCase):
                 self.assertIn(f"--nav-{name}: {color};", css)
                 self.assertIn(f"Color(0xff{color[1:]})", dart)
 
+    def test_browser_breakpoint_matches_the_export_before_css_loads(self):
+        wide = json.loads((ROOT / CACHE).read_text())["sizes"]["wide"]
+        self.assertTrue((ROOT / WEB).is_file(), "Generate the browser breakpoint from the design.")
+        self.assertIn(f"const narrowNavigationQuery = '(width < {wide}px)';", (ROOT / WEB).read_text())
+
     def test_app_and_design_references_resolve_offline(self):
         data = json.loads((ROOT / CACHE).read_text())
         names = data["sizes"].keys() | data["light"].keys()
@@ -70,7 +76,7 @@ class NavigationTokensTest(unittest.TestCase):
     def test_drift_fails_without_touching_the_files(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
-            for path in (SCRIPT, INPUT, DARK, CSS, DART, CACHE):
+            for path in (SCRIPT, INPUT, DARK, CSS, DART, WEB, CACHE):
                 (root / path).parent.mkdir(exist_ok=True, parents=True)
                 shutil.copyfile(ROOT / path, root / path)
             self.assertEqual(self.check(root).returncode, 0)
@@ -78,6 +84,7 @@ class NavigationTokensTest(unittest.TestCase):
                 (INPUT, "800px", "812px"), (DARK, "#", "#0"),
                 (CSS, "--nav-wide: 800px", "--nav-wide: 750px"),
                 (DART, "wide = 800.0", "wide = 780.0"),
+                (WEB, "width < 800px", "width < 790px"),
                 (CACHE, '"wide": 800', '"wide": 860'),
             ]:
                 with self.subTest(path=str(path)):

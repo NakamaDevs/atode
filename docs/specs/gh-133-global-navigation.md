@@ -255,6 +255,12 @@ Scenario: GH133-AC4 Ignore an unusable preference
 ```
 
 ```gherkin
+Scenario: GH133-AC5 Reload on a phone before the stylesheet is ready
+  Given a 390 CSS pixel viewport and a delayed navigation stylesheet
+  When the reader reloads Settings
+  Then the menu button appears without horizontal scrolling
+  And the layout still changes at the shared width
+
 Scenario: GH133-AC5 Resize with an open drawer
   Given a reader chose the sidebar on a wide screen
   When the viewport shrinks below 800 CSS pixels and the reader opens the menu

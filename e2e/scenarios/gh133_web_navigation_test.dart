@@ -263,6 +263,43 @@ void main() {
         await at('#settings', 'Settings');
       });
 
+      test('GH133-AC5 phone reload before the stylesheet is ready', () async {
+        await page.click(settings);
+        await at('#settings', 'Settings');
+        await size(390);
+        await see(menu);
+        // WebKit can run a deferred script before CSS variables resolve.
+        // Hide only the breakpoint until the new document has loaded.
+        await page.evaluateOnNewDocument('''() => {
+          document.addEventListener('readystatechange', () => {
+            if (document.readyState === 'interactive') {
+              document.documentElement.style.setProperty('--nav-wide', 'initial');
+            }
+          });
+        }''');
+        await page.reload(wait: Until.networkIdle);
+        await at('#settings', 'Settings');
+        final delayed = await page.evaluate<String>('''() => {
+          const root = document.documentElement;
+          const width = getComputedStyle(root).getPropertyValue('--nav-wide');
+          root.style.removeProperty('--nav-wide');
+          return width.trim();
+        }''');
+        expect(delayed, isEmpty);
+        await see(menu);
+        expect(
+          await page.evaluate<int>(
+            '() => document.documentElement.scrollWidth',
+          ),
+          390,
+        );
+        await size(800);
+        await see('[data-layout="tabs"]');
+        await size(799);
+        await see(menu);
+        await at('#settings', 'Settings');
+      });
+
       test('GH133-AC6 Escape, backdrop and reopen link details', () async {
         await page.click('#preview-0');
         await focus('#close-reader');
