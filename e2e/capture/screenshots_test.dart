@@ -129,6 +129,12 @@ void main() {
       final shot = shotFor(file);
       await page.bringToFront();
       await page.evaluate<void>('() => document.activeElement?.blur()');
+      if (shot.surface == Surface.web) {
+        // Chrome paints a sticky bar at the current scroll offset even in
+        // a full-page image. Settings actions can leave it over a section.
+        await page.evaluate<void>('() => window.scrollTo(0, 0)');
+        expect(await page.evaluate<num>('() => window.scrollY'), 0);
+      }
       // No button under the pointer, so none shows as pressed.
       await page.mouse.move(const Point(0, 0));
       final text = await page.evaluate<String>('''() => [
