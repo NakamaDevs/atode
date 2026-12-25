@@ -20,46 +20,48 @@ without Atode. See [the self-hosting guide](docs/self-hosting.md),
 ## Screenshots
 
 <!-- generated:screenshots:start -->
-These images show the Chrome extension 0.13.0, the web app 0.6.0, the
-admin app 0.2.0, the desktop app 0.11.0, and the mobile app 0.7.4 (not released yet),
-with the server 0.15.0 (with changes after the release). A script makes them from synthetic data: the
-accounts, the links, and the tokens are not real. Headless Chrome makes
-the browser images. Widget tests draw the desktop and mobile images from
-the code of the apps, so they have no window frame and no status bar.
-[The gallery](docs/screenshots/README.md) has every screen and state, in the
-light and the dark color scheme.
+The screenshots use synthetic accounts, links and tokens.
+The first images show the Chrome extension 0.15.0 (with changes after the release).
+For the web app 0.7.0 (with changes after the release),
+we captured Saved links after sign-in.
+The accounts view shows the admin app 0.2.0 (with changes after the release).
+Headless Chrome captured these screens with the server 0.16.1.
+Widget tests drew the desktop app 0.12.0 (not released yet)
+and the mobile app 0.8.0 (not released yet).
+Those images omit the window frame and status bar.
+[The gallery](docs/screenshots/README.md) includes light and dark screens.
 
 ![The popup of the Chrome extension, with saved links](docs/screenshots/extension-popup-links.png)
 
-The popup of the Chrome extension, with saved links. Chrome extension 0.13.0.
+The popup of the Chrome extension, with saved links. Chrome extension 0.15.0 (with changes after the release).
 
 ![The popup of the Chrome extension, in the dark color scheme](docs/screenshots/extension-popup-links-dark.png)
 
-The popup of the Chrome extension, in the dark color scheme. Chrome extension 0.13.0.
+The popup of the Chrome extension, in the dark color scheme. Chrome extension 0.15.0 (with changes after the release).
 
-![The web app, with the devices and the saved links of an account](docs/screenshots/web-signed-in-light.png)
+![The signed-in web app with saved links](docs/screenshots/web-signed-in-light.png)
 
-The web app, with the devices and the saved links of an account. Web app 0.6.0.
+The signed-in web app with saved links. Web app 0.7.0 (with changes after the release).
 
 ![The admin site in the dark color scheme, with synthetic accounts](docs/screenshots/admin-accounts-dark.png)
 
-The admin site in the dark color scheme, with synthetic accounts. Admin app 0.2.0.
+The admin site in the dark color scheme, with synthetic accounts. Admin app 0.2.0 (with changes after the release).
 
 ![The desktop app on macOS, with a search and the details of a link](docs/screenshots/desktop-details-light.png)
 
-The desktop app on macOS, with a search and the details of a link. Desktop app 0.11.0.
+The desktop app on macOS, with a search and the details of a link. Desktop app 0.12.0 (not released yet).
 
 ![The desktop app in the dark color scheme, with saved links](docs/screenshots/desktop-links-dark.png)
 
-The desktop app in the dark color scheme, with saved links. Desktop app 0.11.0.
+The desktop app in the dark color scheme, with saved links. Desktop app 0.12.0 (not released yet).
 
 ![The mobile app for iOS and Android, with saved links](docs/screenshots/mobile-links-light.png)
 
-The mobile app for iOS and Android, with saved links. Mobile app 0.7.4 (not released yet).
+The mobile app for iOS and Android, with saved links. Mobile app 0.8.0 (not released yet).
 
 ![The sync screen of the mobile app, in the dark color scheme](docs/screenshots/mobile-sync-connected-dark.png)
 
-The sync screen of the mobile app, in the dark color scheme. Mobile app 0.7.4 (not released yet).
+The sync screen of the mobile app, in the dark color scheme. Mobile app 0.8.0 (not released yet).
 <!-- generated:screenshots:end -->
 
 ## Architecture
@@ -101,7 +103,7 @@ flowchart LR
 ```
 
 - **Chrome extension** (`apps/chrome_extension`): Saves a link on the server, and lists and searches the links of the server. It keeps no link library.
-- **Web app** (`apps/web`): Shows the newest links of an account, deletes archived links, and manages its devices and tokens.
+- **Web app** (`apps/web`): Opens Saved links first and separates Sessions from account controls in Settings.
 - **exe.dev proxy** (`docs/deployment.md`): The HTTPS proxy of the exe.dev VM. It forwards each request to port 8080 of the server.
 - **Atode server** (`packages/atode_server`): A Serverpod server. It serves the API and the web app files on one port.
 - **Postgres** (`deploy/compose.yaml`): Holds the links, accounts, clients, token hashes, and web sessions.
@@ -288,6 +290,10 @@ the status of each issue. [docs/project-board.md](docs/project-board.md) says
 how it is set up and how to keep it current.
 
 Run `mise run git-hooks:install` once, then `mise run verify` before you push.
+
+Use the [design guide](design/README.md) to edit navigation in Elyx.
+The web and Flutter themes share the same [design tokens](design/tokens/navigation.elyx).
+Only the design tools need pnpm. The apps use the generated CSS and Dart files.
 
 Write each acceptance criterion as a Gherkin scenario in [docs/specs](docs/specs/).
 See the [format and examples](docs/plans/2026-12-07-chrome-extension.md#spec-first).

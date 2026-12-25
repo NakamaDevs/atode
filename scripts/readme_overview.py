@@ -326,7 +326,7 @@ GALLERY_STATES = ("with changes after the release", "not released yet")
 SHOWN = [
     ("extension-popup-links.png", "Chrome extension", "The popup of the Chrome extension, with saved links"),
     ("extension-popup-links-dark.png", "Chrome extension", "The popup of the Chrome extension, in the dark color scheme"),
-    ("web-signed-in-light.png", "Web app", "The web app, with the devices and the saved links of an account"),
+    ("web-signed-in-light.png", "Web app", "The signed-in web app with saved links"),
     ("admin-accounts-dark.png", "Admin app", "The admin site in the dark color scheme, with synthetic accounts"),
     ("desktop-details-light.png", "Desktop app", "The desktop app on macOS, with a search and the details of a link"),
     ("desktop-links-dark.png", "Desktop app", "The desktop app in the dark color scheme, with saved links"),
@@ -360,14 +360,16 @@ def gallery_versions(root: Path) -> dict[str, str]:
 def screenshots_block(root: Path) -> str:
     versions = gallery_versions(root)
     out = [
-        f"These images show the Chrome extension {versions['Chrome extension']}, the web app {versions['Web app']}, the",
-        f"admin app {versions['Admin app']}, the desktop app {versions['Desktop app']}, and the mobile app {versions['Mobile app']},",
-        f"with the server {versions['Server']}. A script makes them from synthetic data: the",
-        "accounts, the links, and the tokens are not real. Headless Chrome makes",
-        "the browser images. Widget tests draw the desktop and mobile images from",
-        "the code of the apps, so they have no window frame and no status bar.",
-        f"[The gallery]({GALLERY}/README.md) has every screen and state, in the",
-        "light and the dark color scheme.",
+        "The screenshots use synthetic accounts, links and tokens.",
+        f"The first images show the Chrome extension {versions['Chrome extension']}.",
+        f"For the web app {versions['Web app']},",
+        "we captured Saved links after sign-in.",
+        f"The accounts view shows the admin app {versions['Admin app']}.",
+        f"Headless Chrome captured these screens with the server {versions['Server']}.",
+        f"Widget tests drew the desktop app {versions['Desktop app']}",
+        f"and the mobile app {versions['Mobile app']}.",
+        "Those images omit the window frame and status bar.",
+        f"[The gallery]({GALLERY}/README.md) includes light and dark screens.",
     ]
     for file, component, caption in SHOWN:
         if not (root / GALLERY / file).is_file():

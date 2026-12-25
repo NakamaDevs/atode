@@ -210,6 +210,12 @@ class ScreenshotsBlockTest(RepositoryCopy):
         block = overview.screenshots_block(self.root)
         self.assertIn("the Chrome extension 9.9.9-test-", block)
 
+    def test_gh133_ac1_the_home_caption_matches_the_gallery(self) -> None:
+        image = "web-signed-in-light.png"
+        caption = next(text for file, _, text in overview.SHOWN if file == image)
+        gallery = (self.root / overview.GALLERY / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"![{caption}]({image})", gallery.splitlines())
+
     def test_gh46_ac17_each_shown_image_is_in_the_gallery(self) -> None:
         for file, component, _ in overview.SHOWN:
             self.assertTrue((ROOT / overview.GALLERY / file).is_file(), file)

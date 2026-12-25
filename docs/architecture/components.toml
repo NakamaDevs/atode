@@ -18,7 +18,7 @@ what = "Saves a link on the server, and lists and searches the links of the serv
 
 [components.web-app]
 file = "apps/web"
-what = "Shows the newest links of an account, deletes archived links, and manages its devices and tokens"
+what = "Opens Saved links first and separates Sessions from account controls in Settings"
 
 [components.exe-proxy]
 file = "docs/deployment.md"
