@@ -167,6 +167,7 @@ void main() {
           await page.type('[data-test="client-label"]', 'E2E laptop');
           await click(page, '[data-action="add-client"]');
           await page.waitForSelector('[data-test="token-panel"]');
+          await expectWebFocus(page, '[data-test="token-panel"] h2');
           expect(
             await text(page, '[data-test="token-panel"]'),
             contains('You will not see this token again.'),
@@ -200,6 +201,7 @@ void main() {
 
           await click(page, '[data-action="close-token"]');
           await page.waitForSelector('[data-test="token-panel"]', hidden: true);
+          await expectWebFocus(page, '#client-label');
           expect(await page.content, isNot(contains(first)));
 
           // GH71-AC14: the device reports two backups with its token. The
@@ -244,11 +246,14 @@ void main() {
           await click(page, '$laptop [data-action="rotate"]');
           await click(page, '$laptop [data-action="confirm"]');
           await page.waitForSelector('[data-test="token-panel"]');
+          await expectWebFocus(page, '[data-test="token-panel"] h2');
           final second = (await text(page, '[data-test="token"]')).trim();
           expect(second, isNot(first));
           expect(await statusOf(first), HttpStatus.unauthorized);
           expect(await statusOf(second), HttpStatus.ok);
           await click(page, '[data-action="close-token"]');
+
+          await expectWebFocus(page, '$laptop [data-action="rotate"]');
 
           // M10-AC12: revoke. The new token stops working too.
           await click(page, '$laptop [data-action="revoke"]');

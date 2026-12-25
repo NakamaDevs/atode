@@ -103,6 +103,9 @@ Keep `BrowserViewport` and `AppController._restorePlace` responsible for the acc
 Keep its account check, page cache and row offset intact when navigating.
 Ignore another reader's saved position, focus and return address. Keep layout independent of the account.
 Clear private state on sign-out or a 401. Recheck access before showing a restored private page.
+Read `account.me` before using cached results. Discard them if the returned name changes.
+The current account response has no stable ID. Two identical display names cannot prove the same identity.
+Keep cached records in memory. Never use a name to authorize a server operation.
 
 Keep one saved record per normalized URL. A [session](gh-109-tab-sessions.md) is a `session:<name>` tag.
 One URL can appear in several groups and once in Saved links.
@@ -285,6 +288,13 @@ Scenario: GH133-AC8 Protect account actions
   And canceling or leaving makes no change
   And history cannot replay a pending action
   And recovery stays inactive
+
+Scenario: GH133-AC8 Return focus from a confirmation
+  Given the reader uses the keyboard to request a sensitive action
+  When the app asks for confirmation
+  Then Cancel has focus and a warning explains the action
+  And canceling returns focus to the original action
+  And a new device token takes focus at the panel heading
 ```
 
 ```gherkin
@@ -293,6 +303,12 @@ Scenario: GH133-AC9 Keep protected routes separate
   When the browser presents a private destination or a sensitive fragment
   Then the existing access and one-use address rules take priority
   And private content and credentials stay out of navigation history
+
+Scenario: GH133-AC9 Check access on a cached return
+  Given the reader leaves a filtered list for Settings
+  When Back would reuse its cached rows after the session expires
+  Then the sign-in page replaces the private controls and clears the cached list
+  And a passkey sign-in rechecks the latest address
 
 Scenario: GH133-AC9 Remove callback parameters without another history entry
   Given a return address includes signin, github and a session tag

@@ -27,6 +27,13 @@ void focusElement(String id, {bool stay = true}) {
   node?.focus(web.FocusOptions(preventScroll: stay));
 }
 
+/// Return to a visible control after Jaspr replaces an inline editor.
+/// Callers use fixed selectors or row numbers, never account data.
+void focusAfterPaint(String selector) => afterPaint(() {
+  final target = web.document.querySelector(selector) as web.HTMLElement?;
+  if (target != null && target.getClientRects().length > 0) target.focus();
+});
+
 /// The list offset is in rows, so returning at a new width keeps the item.
 typedef _Place = ({String query, bool list, String focus, num y, num? row});
 

@@ -16,6 +16,7 @@ import 'package:atode_e2e/atode_server_harness.dart';
 import 'package:atode_e2e/extension_harness.dart';
 import 'package:atode_e2e/stub_github.dart';
 import 'package:path/path.dart' as p;
+import 'package:atode_e2e/web_navigation.dart';
 import 'package:puppeteer/puppeteer.dart';
 import 'package:test/test.dart';
 
@@ -243,6 +244,7 @@ void main() {
             contains('This cannot be undone.'),
           ),
         );
+        await expectWebFocus(page, '[data-action="cancel-delete"]');
         await screenshot(page, 'gh69-delete-one-question.png');
         await page.click('[data-action="cancel-delete"]');
         await page.waitForSelector(
@@ -250,6 +252,7 @@ void main() {
           hidden: true,
         );
         expect(deleteCalls, isEmpty);
+        await expectWebFocus(page, first);
         await page.click(first);
         await page.click('[data-action="confirm-delete"]');
         await page.waitForFunction(

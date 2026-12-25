@@ -232,7 +232,9 @@ class AppController {
     returnToLinks: () => unawaited(visit(linksAddress)),
     invalidateLinks: _invalidateLinks,
     go: (address) {
-      if (!_superseded) go?.call(address);
+      if (_superseded) return;
+      _remember(address);
+      go?.call(address);
     },
   );
 
@@ -259,11 +261,14 @@ class AppController {
   Future<void> visit(String address) {
     if (phase != Phase.signedIn) return Future.value();
     (push ?? go)?.call(address);
+    _remember(address);
+    return showAddress(_queryString, _fragment);
+  }
+
+  void _remember(String address) {
     final hash = address.indexOf('#');
-    return showAddress(
-      address.substring(1, hash < 0 ? null : hash),
-      hash < 0 ? '' : address.substring(hash),
-    );
+    _queryString = address.substring(1, hash < 0 ? null : hash);
+    _fragment = hash < 0 ? '' : address.substring(hash);
   }
 
   /// Look at the entire address, including query-only traversals. Wait for
@@ -273,7 +278,16 @@ class AppController {
     String fragment, {
     String? returnQuery,
   }) async {
-    if (phase != Phase.signedIn && phase != Phase.loading) return;
+    // A passkey prompt can outlive the page that opened it. Only remember
+    // the public address while signed out. The access check still runs first.
+    if (phase != Phase.signedIn &&
+        phase != Phase.signedOut &&
+        phase != Phase.loading) {
+      return;
+    }
+    _queryString = search;
+    _fragment = fragment;
+    if (phase == Phase.signedOut) return;
     final request = ++_request;
     final idle = _idle;
     if (idle != null) await idle.future;
@@ -304,8 +318,6 @@ class AppController {
       if (previous.address('/') != linksAddress) _resetResults();
       search = previous;
     }
-    _queryString = query;
-    _fragment = fragment;
     _cancelActions();
     sessions.reset();
     _resetArchive();
@@ -344,6 +356,9 @@ class AppController {
     final changed = next.address('/') != linksAddress;
     search = next;
     if (changed || next.isEmpty) _resetResults();
+    // Every fresh read checks the cookie. A cached return has no such read.
+    final cached = next.isEmpty ? _mainReady : results != null;
+    if (cached && await _api.me() != login) throw const SessionEnded();
     if (next.isEmpty) {
       if (!_mainReady && !await _restorePlace()) await _firstLinks();
       _mainReady = true;
@@ -735,7 +750,9 @@ class AppController {
     await _run(() async {
       await _findFirstPage(next);
       if (!_superseded) {
-        (push ?? go)?.call(next.address('/'));
+        final address = next.address('/');
+        (push ?? go)?.call(address);
+        _remember(address);
         search = next;
       }
     });
@@ -761,6 +778,7 @@ class AppController {
   /// (GH99-AC8).
   Future<void> clearSearch() async {
     (push ?? go)?.call('/');
+    _remember('/');
     search = const WebSearch();
     _resetResults();
     await _run(_firstLinks);

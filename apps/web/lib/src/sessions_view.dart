@@ -2,6 +2,7 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import 'app_controller.dart';
+import 'browser_navigation.dart';
 import 'navigation_icons.dart';
 import 'navigation_link.dart';
 import 'sessions_controller.dart';
@@ -112,8 +113,12 @@ class _SessionsViewState extends State<SessionsView> {
     _button('rename-session', 'Rename', () {
       _name = row.name;
       _c.startRename(row.tag);
+      focusAfterPaint('[data-test="session-name"]');
     }),
-    _button('remove-session', 'Remove session', () => _c.askRemove(row.tag)),
+    _button('remove-session', 'Remove session', () {
+      _c.askRemove(row.tag);
+      focusAfterPaint('[data-action="cancel-session"]');
+    }),
   ];
 
   /// The rename field or the question of [row], when one is open.
@@ -133,7 +138,10 @@ class _SessionsViewState extends State<SessionsView> {
         _button('save-session-name', 'Save', () {
           _c.rename(_name);
         }),
-        _button('cancel-session', 'Cancel', _c.cancel),
+        _button('cancel-session', 'Cancel', () {
+          _c.cancel();
+          focusAfterPaint('[data-action="rename-session"]');
+        }),
       ]),
     if (_c.removing == row.tag)
       div(
@@ -151,7 +159,10 @@ class _SessionsViewState extends State<SessionsView> {
             _button('confirm-remove-session', 'Remove session', () {
               _c.confirmRemove();
             }),
-            _button('cancel-session', 'Cancel', _c.cancel),
+            _button('cancel-session', 'Cancel', () {
+              _c.cancel();
+              focusAfterPaint('[data-action="remove-session"]');
+            }),
           ]),
         ],
       ),

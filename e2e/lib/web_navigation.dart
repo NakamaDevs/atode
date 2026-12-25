@@ -1,5 +1,14 @@
 import 'package:puppeteer/puppeteer.dart';
 
+/// Wait through the frame that follows keyboard or mouse activation.
+Future<void> expectWebFocus(Page page, String selector) async {
+  await page.waitForFunction(
+    '(s) => document.activeElement.matches(s)',
+    args: [selector],
+    timeout: const Duration(seconds: 4),
+  );
+}
+
 /// Follow the same site links as a signed-in reader (GH-133).
 Future<void> openWebSettings(Page page) => _open(page, 'settings');
 

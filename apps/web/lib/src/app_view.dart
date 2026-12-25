@@ -70,6 +70,10 @@ class _AppViewState extends State<AppView> {
   AppController get _c => component.controller;
   BrowserNavigation get _nav => component.navigation;
   bool _menuOpen = false;
+  String _tokenOrigin = '#client-label';
+  String _archiveOrigin = '[data-action="delete-selected"]';
+  bool _tokenVisible = false;
+  bool _codeVisible = false;
   (LinkRow, int)? _preview;
   void _update(void Function() edit) => setState(edit);
 
@@ -83,6 +87,15 @@ class _AppViewState extends State<AppView> {
       if (_c.phase == Phase.signedOut) _leave();
       setState(() {});
       component.navigation.rendered();
+      if (_c.busy) return;
+      if (_c.shownToken != null && !_tokenVisible) {
+        focusAfterPaint('[data-test="token-panel"] h2');
+      }
+      if (_c.shownRecoveryCode != null && !_codeVisible) {
+        focusAfterPaint('[data-test="recovery-panel"] h2');
+      }
+      _tokenVisible = _c.shownToken != null;
+      _codeVisible = _c.shownRecoveryCode != null;
     };
     _c.viewport?.listen(_c.moved);
     _c.start(
@@ -427,7 +440,10 @@ class _AppViewState extends State<AppView> {
     classes: 'token-panel',
     attributes: {'data-test': 'recovery-panel', 'role': 'alert'},
     [
-      h2([Component.text('Your recovery code')]),
+      h2(
+        attributes: {'tabindex': '-1'},
+        [Component.text('Your recovery code')],
+      ),
       p(classes: 'warning', [
         Component.text('You will not see this code again.'),
         Component.text(
@@ -445,7 +461,10 @@ class _AppViewState extends State<AppView> {
           _c.recoveryCopied ? 'Copied' : 'Copy',
           _c.copyRecoveryCode,
         ),
-        _button('close-recovery-code', 'I saved it', _c.closeRecoveryCode),
+        _button('close-recovery-code', 'I saved it', () {
+          _c.closeRecoveryCode();
+          focusAfterPaint('#heading');
+        }),
       ]),
     ],
   );
@@ -461,7 +480,7 @@ class _AppViewState extends State<AppView> {
           [Component.text('No passkeys yet. You sign in with GitHub.')],
         )
       else
-        ul([for (final row in _c.passkeys) _passkey(row)]),
+        ul([for (final (i, row) in _c.passkeys.indexed) _passkey(row, i)]),
       div(classes: 'actions sign-in-actions', [
         _button('add-passkey', 'Add a passkey', _c.addPasskey),
         if (_c.passkeys.isNotEmpty)
@@ -485,10 +504,18 @@ class _AppViewState extends State<AppView> {
     ],
   );
 
-  Component _passkey(PasskeyRow row) {
+  Component _passkey(PasskeyRow row, int index) {
+    final id = 'passkey-$index';
     final renaming = _c.renaming == row.id;
     final deleting = _c.deleting == row.id;
+    void cancel() {
+      _c.cancelPasskey();
+      final action = renaming ? 'rename-passkey' : 'delete-passkey';
+      focusAfterPaint('#$id [data-action="$action"]');
+    }
+
     return li(
+      id: id,
       classes: 'client',
       attributes: {'data-test': 'passkey', 'data-label': row.label},
       [
@@ -518,23 +545,26 @@ class _AppViewState extends State<AppView> {
               'Save',
               () => _c.renamePasskey(_passkeyLabel),
             ),
-            _button('cancel-passkey', 'Cancel', _c.cancelPasskey),
+            _button('cancel-passkey', 'Cancel', cancel),
           ] else if (deleting) ...[
-            span([Component.text('This passkey stops working at once.')]),
+            span(
+              attributes: {'role': 'alert'},
+              [Component.text('This passkey stops working at once.')],
+            ),
             _button('confirm-delete-passkey', 'Delete now', () {
               _c.confirmDeletePasskey();
             }),
-            _button('cancel-passkey', 'Cancel', _c.cancelPasskey),
+            _button('cancel-passkey', 'Cancel', cancel),
           ] else ...[
             _button('rename-passkey', 'Rename', () {
               _passkeyLabel = row.label;
               _c.startRename(row.id);
+              focusAfterPaint('[data-test="passkey-label"]');
             }),
-            _button(
-              'delete-passkey',
-              'Delete',
-              () => _c.askDeletePasskey(row.id),
-            ),
+            _button('delete-passkey', 'Delete', () {
+              _c.askDeletePasskey(row.id);
+              focusAfterPaint('[data-action="cancel-passkey"]');
+            }),
           ],
         ]),
       ],
@@ -545,7 +575,10 @@ class _AppViewState extends State<AppView> {
     classes: 'token-panel',
     attributes: {'data-test': 'token-panel', 'role': 'alert'},
     [
-      h2([Component.text('Token for ${_c.shownTokenLabel}')]),
+      h2(
+        attributes: {'tabindex': '-1'},
+        [Component.text('Token for ${_c.shownTokenLabel}')],
+      ),
       p(classes: 'warning', [
         Component.text('You will not see this token again.'),
         Component.text(' Copy it into the client now.'),
@@ -556,7 +589,10 @@ class _AppViewState extends State<AppView> {
       ),
       div(classes: 'actions', [
         _button('copy', _c.copied ? 'Copied' : 'Copy', _c.copyToken),
-        _button('close-token', 'Done', _c.closeToken),
+        _button('close-token', 'Done', () {
+          _c.closeToken();
+          focusAfterPaint(_tokenOrigin);
+        }),
       ]),
     ],
   );
@@ -569,12 +605,13 @@ class _AppViewState extends State<AppView> {
       if (_c.clients.isEmpty)
         p([Component.text('No devices yet.')])
       else
-        ul([for (final row in _c.clients) _client(row)]),
+        ul([for (final (i, row) in _c.clients.indexed) _client(row, i)]),
       form(
         classes: 'add-client',
         events: {
           'submit': (event) {
             event.preventDefault();
+            _tokenOrigin = '#client-label';
             _c.addClient(_label);
           },
         },
@@ -634,10 +671,17 @@ class _AppViewState extends State<AppView> {
     );
   }
 
-  Component _client(ClientRow row) {
+  Component _client(ClientRow row, int index) {
+    final id = 'device-$index';
+    void ask(ClientAction action) {
+      _c.ask(row.id, action);
+      focusAfterPaint('[data-action="cancel"]');
+    }
+
     final confirming = _c.confirming;
     final asking = confirming != null && confirming.id == row.id;
     return li(
+      id: id,
       classes: row.revoked ? 'client revoked' : 'client',
       attributes: {'data-test': 'client', 'data-label': row.label},
       [
@@ -659,33 +703,42 @@ class _AppViewState extends State<AppView> {
         if (!row.revoked)
           div(classes: 'actions', [
             if (asking) ...[
-              span([
-                Component.text(
-                  confirming.action == ClientAction.rotate
-                      ? 'The old token stops working at once.'
-                      : 'This device stops syncing at once.',
-                ),
-              ]),
+              span(
+                attributes: {'role': 'alert'},
+                [
+                  Component.text(
+                    confirming.action == ClientAction.rotate
+                        ? 'The old token stops working at once.'
+                        : 'This device stops syncing at once.',
+                  ),
+                ],
+              ),
               _button(
                 'confirm',
                 confirming.action == ClientAction.rotate
                     ? 'Rotate now'
                     : 'Revoke now',
-                _c.confirm,
+                () {
+                  if (confirming.action == ClientAction.rotate) {
+                    _tokenOrigin = '#$id [data-action="rotate"]';
+                  }
+                  _c.confirm();
+                },
               ),
-              _button('cancel', 'Cancel', _c.cancel),
+              _button('cancel', 'Cancel', () {
+                _c.cancel();
+                focusAfterPaint(
+                  '#$id [data-action="${confirming.action.name}"]',
+                );
+              }),
             ] else ...[
               if (row.canRotate)
                 _button(
                   'rotate',
                   'Rotate token',
-                  () => _c.ask(row.id, ClientAction.rotate),
+                  () => ask(ClientAction.rotate),
                 ),
-              _button(
-                'revoke',
-                'Revoke',
-                () => _c.ask(row.id, ClientAction.revoke),
-              ),
+              _button('revoke', 'Revoke', () => ask(ClientAction.revoke)),
             ],
           ]),
       ],
@@ -1052,7 +1105,10 @@ class _AppViewState extends State<AppView> {
                 _button('confirm-delete', 'Delete', () {
                   _c.confirmDelete();
                 }),
-                _button('cancel-delete', 'Cancel', _c.cancelDelete),
+                _button('cancel-delete', 'Cancel', () {
+                  _c.cancelDelete();
+                  focusAfterPaint(_archiveOrigin);
+                }),
               ]),
             ],
           ),
@@ -1077,7 +1133,11 @@ class _AppViewState extends State<AppView> {
               type: ButtonType.button,
               disabled: _c.busy || _c.selected.isEmpty,
               attributes: {'data-action': 'delete-selected'},
-              onClick: _c.askDeleteSelected,
+              onClick: () {
+                _archiveOrigin = '[data-action="delete-selected"]';
+                _c.askDeleteSelected();
+                focusAfterPaint('[data-action="cancel-delete"]');
+              },
               [
                 Component.text(
                   'Delete selected (${groupedNumber(_c.selected.length)})',
@@ -1086,8 +1146,9 @@ class _AppViewState extends State<AppView> {
             ),
           ]),
           ul([
-            for (final row in rows)
+            for (final (i, row) in rows.indexed)
               li(
+                id: 'archive-$i',
                 classes: 'link archived',
                 attributes: {'data-test': 'archived-link', 'data-url': row.url},
                 [
@@ -1109,11 +1170,11 @@ class _AppViewState extends State<AppView> {
                   ),
                   span(classes: 'site', [Component.text(row.site)]),
                   span(classes: 'saved', [Component.text(row.saved)]),
-                  _button(
-                    'delete-one',
-                    'Delete',
-                    () => _c.askDeleteOne(row.key),
-                  ),
+                  _button('delete-one', 'Delete', () {
+                    _archiveOrigin = '#archive-$i [data-action="delete-one"]';
+                    _c.askDeleteOne(row.key);
+                    focusAfterPaint('[data-action="cancel-delete"]');
+                  }),
                 ],
               ),
           ]),

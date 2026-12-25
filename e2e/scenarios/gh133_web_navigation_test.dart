@@ -9,6 +9,7 @@ import 'package:atode_e2e/atode_server_harness.dart';
 import 'package:atode_e2e/extension_harness.dart';
 import 'package:atode_e2e/stub_github.dart';
 import 'package:path/path.dart' as p;
+import 'package:atode_e2e/web_navigation.dart';
 import 'package:puppeteer/puppeteer.dart';
 import 'package:test/test.dart';
 
@@ -100,13 +101,7 @@ void main() {
         expect(await page.title, 'Atode');
       }
 
-      Future<void> focus(String selector) async {
-        await page.waitForFunction(
-          '(s) => document.activeElement.matches(s)',
-          args: [selector],
-          timeout: short,
-        );
-      }
+      Future<void> focus(String selector) => expectWebFocus(page, selector);
 
       Future<void> size(int width) =>
           page.setViewport(DeviceViewport(width: width, height: 844));
@@ -318,7 +313,7 @@ void main() {
           if (target != cancel) await page.focus(cancel);
           await page.keyboard.press(Key.enter);
           await focus(trigger);
-          expect(await page.$(cancel), isEmpty);
+          expect(await page.$$(cancel), isEmpty);
         }
 
         await page.click(settings);

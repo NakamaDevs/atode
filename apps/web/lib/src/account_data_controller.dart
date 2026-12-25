@@ -147,6 +147,7 @@ class AccountDataController {
   }
 
   void _signedOut() {
+    forget?.call();
     phase = DataPhase.signedOut;
     name = '';
     freshSignIn = false;
