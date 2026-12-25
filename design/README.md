@@ -14,10 +14,12 @@ The app owns behavior, accessible names, security checks and responsive layout.
 
 1. Change [navigation.elyx](tokens/navigation.elyx) in the tokens folder. Set sizes in pixels and colors in opaque sRGB.
 2. Use [the dark variant](tokens/navigation.dark.elyx) only for colors that differ. The other values inherit the base.
-3. Run the following from the repository root. Use Node 24 and pnpm 10.22.0.
+3. From the repository root, use Node 24 and pnpm 10.22.0.
+   If mise manages pnpm, select that version for this command only.
+   If your active pnpm already matches, omit `mise exec pnpm@10.22.0 --`.
 
 ```sh
-pnpm --dir tools/design install --frozen-lockfile --ignore-scripts
+mise exec pnpm@10.22.0 -- pnpm --dir tools/design install --frozen-lockfile --ignore-scripts
 mise run design:sync
 mise run design:check
 mise run design:render
@@ -32,6 +34,7 @@ mise run design:render
 
 The [official CLI](https://elyx.design/docs/ai/elyx-cli) validates imports and evaluates the appearance variants locally.
 The pinned, development-only CLI includes the native renderer for the host. Its launcher also depends on TypeScript.
+The design workspace keeps its lockfile and dependency directory under `tools/design`.
 The repository uses pnpm's seven-day release delay. No app loads the CLI, an agent, a model or an external font.
 
 ## What stays in sync

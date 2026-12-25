@@ -21,7 +21,7 @@ Adapt the arrangement to available space and keep each platform's native inputs.
 Use local site markers. Never fetch favicons for a private reading list.
 
 Edit navigation dimensions and colors in [the Elyx project](../../design/README.md).
-Install the pinned CLI with `pnpm --dir tools/design install --frozen-lockfile --ignore-scripts`.
+Use the [pnpm setup](../../design/README.md#edit-once) to install the pinned CLI under `tools/design`.
 Run `mise run design:sync` to export both appearances and update the shared CSS and Flutter constants.
 Review the design and its generated changes together. Run `mise run design:check` to compare the export and validate the boards.
 The ordinary script tests check the source fingerprint and both outputs offline.
