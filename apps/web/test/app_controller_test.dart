@@ -458,21 +458,23 @@ void main() {
 
     test('GH69-AC18: reads only the first page, and more on request', () async {
       await openArchive(1001);
-      expect(api.calls, ['archivedPage(null, 500)']);
+      expect(api.calls, ['me', 'archivedPage(null, 500)']);
       expect(controller.archived, hasLength(500));
       expect(controller.archived!.first.title, 'a0');
       expect(controller.moreArchived, isTrue);
       await controller.showMoreArchived();
       await controller.showMoreArchived();
       expect(api.calls, [
+        'me',
         'archivedPage(null, 500)',
         'archivedPage(a499, 500)',
         'archivedPage(a999, 500)',
       ]);
       expect(controller.archived, hasLength(1001));
       expect(controller.moreArchived, isFalse);
+      final calls = api.calls.length;
       await controller.showMoreArchived();
-      expect(api.calls, hasLength(3));
+      expect(api.calls, hasLength(calls));
     });
 
     test('GH69-AC18: a delete of the whole page reads the next one', () async {
@@ -493,7 +495,7 @@ void main() {
       await openArchive(3);
       controller.askDeleteOne('https://example.com/a1');
       expect(controller.deleteQuestion, 'Delete 1 archived link?');
-      expect(api.calls, ['archivedPage(null, 500)']);
+      expect(api.calls, ['me', 'archivedPage(null, 500)']);
       await controller.confirmDelete();
       expect(api.calls, contains('deleteArchivedLinks(1)'));
       expect([for (final r in controller.archived!) r.title], ['a0', 'a2']);
@@ -505,7 +507,7 @@ void main() {
       controller.askDeleteOne('https://example.com/a1');
       controller.cancelDelete();
       expect(controller.deleteQuestion, isNull);
-      expect(api.calls, ['archivedPage(null, 500)']);
+      expect(api.calls, ['me', 'archivedPage(null, 500)']);
       expect(controller.archived, hasLength(3));
     });
 

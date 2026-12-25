@@ -310,6 +310,7 @@ class AppController {
   Future<void> _showPage(
     String query,
     String fragment, {
+    bool loginChecked = false,
     String? returnQuery,
   }) async {
     if (fragment.isNotEmpty && returnQuery != null) {
@@ -330,6 +331,10 @@ class AppController {
     loadFailed = false;
     _changed();
     try {
+      // Another tab can replace the cookie. Check before using either the
+      // previous reader's cache or a new response under their name.
+      if (!loginChecked && await _api.me() != login) throw const SessionEnded();
+      if (_superseded) return;
       switch (destination) {
         case Destination.settings:
           await _reload();
@@ -356,9 +361,6 @@ class AppController {
     final changed = next.address('/') != linksAddress;
     search = next;
     if (changed || next.isEmpty) _resetResults();
-    // Every fresh read checks the cookie. A cached return has no such read.
-    final cached = next.isEmpty ? _mainReady : results != null;
-    if (cached && await _api.me() != login) throw const SessionEnded();
     if (next.isEmpty) {
       if (!_mainReady && !await _restorePlace()) await _firstLinks();
       _mainReady = true;
@@ -815,6 +817,7 @@ class AppController {
     await _showPage(
       _queryString,
       _fragment,
+      loginChecked: true,
       returnQuery: returnSearch?.call(login),
     );
   }

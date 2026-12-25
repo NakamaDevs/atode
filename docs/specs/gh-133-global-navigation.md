@@ -103,7 +103,8 @@ Keep `BrowserViewport` and `AppController._restorePlace` responsible for the acc
 Keep its account check, page cache and row offset intact when navigating.
 Ignore another reader's saved position, focus and return address. Keep layout independent of the account.
 Clear private state on sign-out or a 401. Recheck access before showing a restored private page.
-Read `account.me` before using cached results. Discard them if the returned name changes.
+Check `account.me` at startup and before loading a new destination.
+If the name changes, clear the old view before loading any destination.
 The current account response has no stable ID. Two identical display names cannot prove the same identity.
 Keep cached records in memory. Never use a name to authorize a server operation.
 
@@ -309,6 +310,13 @@ Scenario: GH133-AC9 Check access on a cached return
   When Back would reuse its cached rows after the session expires
   Then the sign-in page replaces the private controls and clears the cached list
   And a passkey sign-in rechecks the latest address
+
+Scenario: GH133-AC9 Check the reader before changing pages
+  Given a reader opened a filtered list
+  And another tab signed in a reader with a different name
+  When the first tab opens Settings, Sessions, the archive or another search address
+  Then the app clears the old view and asks the reader to sign in
+  And it keeps the new reader's data out of the old view
 
 Scenario: GH133-AC9 Remove callback parameters without another history entry
   Given a return address includes signin, github and a session tag
