@@ -1,0 +1,11 @@
+{
+  "name": "atode-design",
+  "private": true,
+  "packageManager": "pnpm@10.22.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@elyx-design/cli": "1.0.1"
+  }
+}

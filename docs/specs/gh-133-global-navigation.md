@@ -20,9 +20,11 @@ Use the same names, icons, selection treatment, row hierarchy and order everywhe
 Adapt the arrangement to available space and keep each platform's native inputs.
 Use local site markers. Never fetch favicons for a private reading list.
 
-Keep navigation dimensions and light and dark colors in `tools/design_tokens/navigation.json`.
-Run `python scripts/design_tokens.py --write` to update the shared CSS and Flutter constants.
-Run `python scripts/design_tokens.py --check` to detect drift. The script tests also run this check.
+Edit navigation dimensions and colors in [the Elyx project](../../design/README.md).
+Install the pinned CLI with `pnpm --dir tools/design install --frozen-lockfile --ignore-scripts`.
+Run `mise run design:sync` to export both appearances and update the shared CSS and Flutter constants.
+Review the design and its generated changes together. Run `mise run design:check` to compare the export and validate the boards.
+The ordinary script tests check the source fingerprint and both outputs offline.
 Keep the shadcn base in its existing packages. Generate only the shared additions.
 The web app, admin and extension already load the same CSS. Desktop and mobile share the Flutter package.
 No app reads design files, generates UI from prompts or contacts a model at runtime.
@@ -322,7 +324,7 @@ Scenario: GH133-AC15 Share the approved design without a runtime generator
   Given web, extension and Flutter builds use their existing shadcn themes
   When the navigation token check runs
   Then CSS and Dart have the same dimensions and both color sets
-  And a changed output fails the check until the developer regenerates it
+  And a changed design token or output fails the check until the developer regenerates it
   And the application can render all destinations without a model service
 ```
 
