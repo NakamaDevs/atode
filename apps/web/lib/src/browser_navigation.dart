@@ -27,6 +27,9 @@ void focusElement(String id, {bool stay = true}) {
   node?.focus(web.FocusOptions(preventScroll: stay));
 }
 
+/// The list offset is in rows, so returning at a new width keeps the item.
+typedef _Place = ({String query, bool list, String focus, num y, num? row});
+
 /// A browser can refuse access to both storage areas. Keep the current
 /// layout and Back/Forward positions in memory in that case.
 final class BrowserNavigation {
@@ -46,7 +49,7 @@ final class BrowserNavigation {
   int _revision = 0;
   bool _restore = false;
   bool _leaving = false;
-  final _places = <String, dynamic>{};
+  final _places = <String, _Place>{};
 
   /// Called before an internal move, a traversal or a change of account.
   void Function()? beforeMove;
@@ -122,6 +125,13 @@ final class BrowserNavigation {
     clearPrivateState();
   }
 
+  String get _stateId {
+    final state = _history.state;
+    return state != null && state.isA<JSString>()
+        ? (state as JSString).toDart
+        : '';
+  }
+
   // The History API sees only an opaque identifier. The small, bounded map
   // is per tab and uses the same account check as atode.list.v1.
   String? returnSearch(String owner) {
@@ -138,8 +148,24 @@ final class BrowserNavigation {
               'login': final String login,
               'places': final Map<String, dynamic> places,
             }
-            when login == owner) {
-          _places.addAll(places);
+            when login == owner && places.length <= 40) {
+          for (final entry in places.entries) {
+            if (entry.value case {
+              'query': final String query,
+              'list': final bool list,
+              'focus': final String focus,
+              'y': final num y,
+              'row': final num? row,
+            }) {
+              _places[entry.key] = (
+                query: query,
+                list: list,
+                focus: focus,
+                y: y,
+                row: row,
+              );
+            }
+          }
         } else if (value != null) {
           clearPrivateState();
         }
@@ -147,16 +173,10 @@ final class BrowserNavigation {
         // No saved page to restore.
       }
     }
-    final state = _history.state;
-    _id = state != null && state.isA<JSString>()
-        ? (state as JSString).toDart
-        : '';
+    _id = _stateId;
     if (!_places.containsKey(_id)) _newEntry();
     _restore = _places.containsKey(_id);
-    return switch (_places[_id]) {
-      {'query': final String query} => query,
-      _ => null,
-    };
+    return _places[_id]?.query;
   }
 
   void _newEntry({String? push}) {
@@ -172,13 +192,21 @@ final class BrowserNavigation {
     if (_id.isEmpty || _app.phase != Phase.signedIn || _leaving) return;
     _app.keepPlace();
     final focused = web.document.activeElement;
-    final inDrawer = focused?.closest('#drawer') != null;
+    final isList =
+        _app.destination == Destination.links && _app.archived == null;
+    final at = isList ? _app.viewport?.measure() : null;
     _places.remove(_id);
-    _places[_id] = {
-      'query': _app.linksAddress.substring(1),
-      'focus': inDrawer ? 'menu-trigger' : focused?.id ?? '',
-      'y': _window.scrollY,
-    };
+    _places[_id] = (
+      query: _app.linksAddress.substring(1),
+      list: isList,
+      focus: focused?.closest('#drawer') != null
+          ? 'menu-trigger'
+          : focused?.closest('#reader')?.getAttribute('data-return') ??
+                focused?.id ??
+                '',
+      y: _window.scrollY,
+      row: at != null && at.row > 0 && at.top > 0 ? at.top / at.row : null,
+    );
     if (_places.length > 40) _places.remove(_places.keys.first);
     // In-document navigation needs no writes to browser storage.
     // A real page departure is the only time another document needs the map.
@@ -186,7 +214,19 @@ final class BrowserNavigation {
     try {
       _window.sessionStorage.setItem(
         _entriesStorage,
-        jsonEncode({'login': _owner, 'places': _places}),
+        jsonEncode({
+          'login': _owner,
+          'places': {
+            for (final MapEntry(key: id, value: place) in _places.entries)
+              id: {
+                'query': place.query,
+                'list': place.list,
+                'focus': place.focus,
+                'y': place.y,
+                'row': place.row,
+              },
+          },
+        }),
       );
     } catch (_) {
       // Full or unavailable.
@@ -200,6 +240,21 @@ final class BrowserNavigation {
         address) {
       _capture();
       _newEntry(push: address);
+      if (address == _app.linksAddress &&
+          (_app.destination != Destination.links || _app.archived != null)) {
+        final saved = _places.values
+            .where((p) => p.list && p.query == address.substring(1))
+            .lastOrNull;
+        if (saved != null) {
+          _places[_id] = (
+            query: saved.query,
+            list: true,
+            focus: 'heading',
+            y: saved.y,
+            row: saved.row,
+          );
+        }
+      }
     }
     beforeMove?.call();
     _last = _address;
@@ -218,14 +273,23 @@ final class BrowserNavigation {
   }
 
   void _traverse() {
-    if (_last == _address || _window.location.pathname != '/') return;
+    if (_window.location.pathname != '/' ||
+        (_last == _address && _stateId == _id)) {
+      return;
+    }
     _last = _address;
     _revision++;
     _capture();
     beforeMove?.call();
-    if (_app.phase == Phase.signedIn) returnSearch(_app.login);
+    final previous = _app.phase == Phase.signedIn
+        ? returnSearch(_app.login)
+        : null;
     _restore = true;
-    _app.showAddress(_window.location.search, _window.location.hash);
+    _app.showAddress(
+      _window.location.search,
+      _window.location.hash,
+      returnQuery: previous,
+    );
   }
 
   /// The controller schedules its virtual list measurement after this frame.
@@ -238,17 +302,17 @@ final class BrowserNavigation {
     _restore = false;
     final ticket = ++_revision;
     final place = _places[_id];
-    final y = switch (place) {
-      {'y': final num y} => y,
-      _ => 0,
-    };
-    var focus = switch (place) {
-      {'focus': final String id} when id.isNotEmpty => id,
-      _ => 'heading',
-    };
+    var focus = place != null && place.focus.isNotEmpty
+        ? place.focus
+        : 'heading';
     afterPaint(() {
       if (ticket != _revision) return;
-      _window.scrollTo(0.toJS, y);
+      final at = _app.viewport?.measure();
+      if (place?.row case final row? when at != null) {
+        _app.viewport?.scrollBy(row * at.row - at.top);
+      } else {
+        _window.scrollTo(0.toJS, place?.y ?? 0);
+      }
       if (narrow && focus.startsWith('nav-')) focus = 'menu-trigger';
       if (!narrow && focus == 'menu-trigger') {
         focus = 'nav-${_app.destination.name}';

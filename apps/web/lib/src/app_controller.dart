@@ -230,10 +230,7 @@ class AppController {
     changed: _changed,
     visit: visit,
     returnToLinks: () => unawaited(visit(linksAddress)),
-    invalidateLinks: () {
-      _mainReady = false;
-      results = null;
-    },
+    invalidateLinks: _invalidateLinks,
     go: (address) {
       if (!_superseded) go?.call(address);
     },
@@ -271,13 +268,17 @@ class AppController {
 
   /// Look at the entire address, including query-only traversals. Wait for
   /// any write to finish. Only the last request can change the address.
-  Future<void> showAddress(String search, String fragment) async {
+  Future<void> showAddress(
+    String search,
+    String fragment, {
+    String? returnQuery,
+  }) async {
     if (phase != Phase.signedIn && phase != Phase.loading) return;
     final request = ++_request;
     final idle = _idle;
     if (idle != null) await idle.future;
     if (request != _request || phase != Phase.signedIn) return;
-    await _run(() => _showPage(search, fragment));
+    await _run(() => _showPage(search, fragment, returnQuery: returnQuery));
   }
 
   Future<void> retryPage() => showAddress(_queryString, _fragment);
@@ -292,7 +293,17 @@ class AppController {
     copied = false;
   }
 
-  Future<void> _showPage(String query, String fragment) async {
+  Future<void> _showPage(
+    String query,
+    String fragment, {
+    String? returnQuery,
+  }) async {
+    if (fragment.isNotEmpty && returnQuery != null) {
+      // A history jump can skip the last Saved links page entirely.
+      final previous = WebSearch.parse(returnQuery).search;
+      if (previous.address('/') != linksAddress) _resetResults();
+      search = previous;
+    }
     _queryString = query;
     _fragment = fragment;
     _cancelActions();
@@ -755,6 +766,11 @@ class AppController {
     await _run(_firstLinks);
   }
 
+  void _invalidateLinks() {
+    _mainReady = false;
+    _resetResults();
+  }
+
   void _resetResults() {
     results = null;
     moreResults = false;
@@ -767,6 +783,7 @@ class AppController {
   Future<void> _findFirstPage(WebSearch next) async {
     final query = next.toLinkQuery();
     final page = await _api.findLinks(query, searchPageSize);
+    if (_superseded) return;
     results = [for (final s in page.states) LinkRow(s.link)];
     _query = query;
     _findCursor = page.cursor;
@@ -777,11 +794,11 @@ class AppController {
     login = await _api.me();
     phase = Phase.signedIn;
     notice = null;
-    final previous = returnSearch?.call(login);
-    if (_fragment.isNotEmpty && previous != null) {
-      search = WebSearch.parse(previous).search;
-    }
-    await _showPage(_queryString, _fragment);
+    await _showPage(
+      _queryString,
+      _fragment,
+      returnQuery: returnSearch?.call(login),
+    );
   }
 
   /// Signs in with a passkey (GH53-AC14).
@@ -1069,6 +1086,8 @@ class AppController {
             : keys.length;
         final asked = keys.sublist(start, end).toSet();
         await _api.deleteArchivedLinks(asked.toList());
+        // Keep completed batches out of both cached views even if a later one fails.
+        _invalidateLinks();
         // A key that the server skipped is no longer archived or no longer
         // there, so it leaves the view too.
         archived = [

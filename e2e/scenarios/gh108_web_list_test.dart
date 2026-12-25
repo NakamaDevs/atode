@@ -168,6 +168,17 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 300));
         print('reload at link 3,000: ${watch.elapsed}');
         expect(await place(), before);
+
+        // GH133-AC3: switching pages must not forget a long reading list.
+        await page.click('#nav-settings');
+        await page.waitForSelector('[data-test="settings"]');
+        await page.click('#nav-links');
+        await page.waitForSelector('[data-window="links"]');
+        await page.waitForFunction(
+          '() => document.querySelector("main[aria-busy=false] #link-3000")',
+          timeout: const Duration(seconds: 4),
+        );
+        expect(await place(), before);
         expect(
           (await page.$$('[data-window="links"] li')).length,
           lessThanOrEqualTo(100),

@@ -216,6 +216,32 @@ void main() {
         },
       );
 
+      test(
+        'GH133-AC3 a history jump restores that entry return address',
+        () async {
+          await page.goto(server.url + search, wait: Until.networkIdle);
+          await page.click(settings);
+          await at('#settings', 'Settings');
+          await page.click(links);
+          await at(search, 'Saved links');
+          await page.click('[data-action="clear-search"]');
+          await at('', 'Saved links');
+          await page.click(sessions);
+          await at('#sessions', 'Sessions');
+          await page.evaluate<void>('() => history.go(-3)');
+          await at('#settings', 'Settings');
+          await page.click(links);
+          await at(search, 'Saved links');
+          await page.click('#preview-0');
+          await focus('#close-reader');
+          await page.click('#related-1');
+          await at(maps, 'Maps + cafés');
+          await page.evaluate<void>('() => history.back()');
+          await at(search, 'Saved links');
+          await focus('#preview-0');
+        },
+      );
+
       test('GH133-AC4, AC5 layout is local and an open drawer survives resizing safely', () async {
         await see(settings);
         await page.click(settings);

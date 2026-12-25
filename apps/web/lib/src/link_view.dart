@@ -141,7 +141,10 @@ extension _LinkView on _AppViewState {
     id: 'reader',
     classes: 'reader',
     open: _preview != null,
-    attributes: {'aria-labelledby': 'preview-title'},
+    attributes: {
+      'aria-labelledby': 'preview-title',
+      if (_preview case (_, final index)) 'data-return': 'preview-$index',
+    },
     events: _modalEvents('reader', _closePreview),
     [
       if (_preview case (final row, _))

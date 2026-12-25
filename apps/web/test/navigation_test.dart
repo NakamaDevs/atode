@@ -31,6 +31,20 @@ final class _Account extends FakeApi {
   }
 
   Completer<void>? pause;
+  Completer<void>? pauseSearch;
+
+  @override
+  Future<LinkStatePage> findLinks(
+    LinkQuery query,
+    int limit, {
+    String? cursor,
+  }) async {
+    final gate = pauseSearch;
+    pauseSearch = null;
+    if (gate != null) await gate.future;
+    final answer = await super.findLinks(query, limit, cursor: cursor);
+    return query.text == 'nothing' ? LinkStatePage(states: []) : answer;
+  }
 
   @override
   Future<List<LinkSession>> listSessions(int limit) async {
@@ -184,4 +198,35 @@ void main() {
     expect(pushed, ['/$filtered', '/$alphaQuery#sessions', '/#settings']);
     expect(addresses, ['/#sessions']);
   });
+  test(
+    'GH133-AC3 a delayed new search cannot change the previous result',
+    () async {
+      await app.start(search: filtered);
+      final gate = api.pauseSearch = Completer<void>();
+      final slow = app.find(const WebSearch(text: 'nothing'));
+      final settings = app.visit('/#settings');
+      gate.complete();
+      await Future.wait([slow, settings]);
+      expect(app.linksAddress, '/$filtered');
+      await app.visit(app.linksAddress);
+      expect(app.results!.single.title, 'Coastal stations');
+    },
+  );
+
+  test(
+    'GH133-AC8 deleted items cannot return through a cached filter',
+    () async {
+      api.archived = [...api.links];
+      await app.start(search: '?state=archived');
+      expect(app.results, hasLength(1));
+      await app.openArchive();
+      app.askDeleteOne(api.links.single.normalizedUrl);
+      await app.confirmDelete();
+      expect(api.archived, isEmpty);
+      api.links = [];
+      await app.visit(app.linksAddress);
+      expect(app.search.state, SearchState.archived);
+      expect(app.results, isEmpty);
+    },
+  );
 }
