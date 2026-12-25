@@ -3,16 +3,30 @@ The text that each image in this directory shows, read from the page when
 
 ## extension-popup-empty.png
 
-Atode
+Not signed in
+Options
+Atode Dev
+Save all tabs
+Sessions
+Open Atode
+Search
 
 Sync is off. Set up sync
 
 No links saved yet.
+Session name (optional)
 Search your links
 
 ## extension-popup-links.png
 
-Atode
+Signed in with an API token
+Options
+Sign out
+Atode Dev
+Save all tabs
+Sessions
+Open Atode
+Search
 Night trains across Europe: a route map
 travel.example.net
 Open
@@ -38,11 +52,19 @@ www.example.org
 Open
 Mark read
 Archive
+Session name (optional)
 Search your links
 
 ## extension-popup-sync-waits.png
 
-Atode
+Signed in with an API token
+Options
+Sign out
+Atode Dev
+Save all tabs
+Sessions
+Open Atode
+Search
 
 The server did not answer. These are the last links shown. 1 save waits for the server.
 
@@ -75,13 +97,22 @@ www.example.org
 Open
 Mark read
 Archive
+Session name (optional)
 Search your links
 
 ## extension-popup-account-full.png
 
-Atode
+Signed in with an API token
+Options
+Sign out
+Atode Dev
 
 The account holds at most 6 links. It has 6, and this call adds 1. Nothing was stored.
+
+Save all tabs
+Sessions
+Open Atode
+Search
 
 1 save waits for the server.
 
@@ -114,11 +145,19 @@ blog.example.com
 Open
 Mark read
 Archive
+Session name (optional)
 Search your links
 
 ## extension-popup-links-dark.png
 
-Atode
+Signed in with an API token
+Options
+Sign out
+Atode Dev
+Save all tabs
+Sessions
+Open Atode
+Search
 Night trains across Europe: a route map
 travel.example.net
 Open
@@ -144,98 +183,137 @@ www.example.org
 Open
 Mark read
 Archive
+Session name (optional)
 Search your links
 
 ## extension-options-first-run.png
 
-Atode sync
+Atode sync Dev
 
-Links you save here go to your Atode server, and links saved elsewhere come back. Without a server, links stay in this browser.
+Links you save here go to your Atode server, and links saved elsewhere come back. Before you sign in, a save waits in this browser.
 
 Server URL
 Sign in
 
 Sign in opens a window of your Atode server. You sign in there with a passkey or with GitHub.
 
-Use a token instead
-API token
-Save
-Turn off sync
+Tabs
+A click on the Atode button saves all tabs of the window
+Keep the tabs open after "Save all tabs"
+Also close pinned tabs after "Save all tabs"
 
-For a token: make one for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
+Right-click the Atode button to save one tab, to save all tabs, or to open Atode. To see or change the keyboard shortcuts, open chrome://extensions/shortcuts.
+
+Use an API token instead
 https://atode.nakamadevs.com/
+on
+on
+on
 
 ## extension-options-token-refused.png
 
-Atode sync
+Atode sync Dev
 
-Links you save here go to your Atode server, and links saved elsewhere come back. Without a server, links stay in this browser.
+Links you save here go to your Atode server, and links saved elsewhere come back. Before you sign in, a save waits in this browser.
 
 Server URL
 Sign in
+Sign out
+Delete account
 
 Sign in opens a window of your Atode server. You sign in there with a passkey or with GitHub.
-
-Use a token instead
-API token
-
-This browser is signed in. Leave the token empty to keep the sign-in. Paste a new token to change it.
-
-Save
-Turn off sync
 
 The server refused the token.
 
-For a token: make one for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
+Tabs
+A click on the Atode button saves all tabs of the window
+Keep the tabs open after "Save all tabs"
+Also close pinned tabs after "Save all tabs"
+
+Right-click the Atode button to save one tab, to save all tabs, or to open Atode. To see or change the keyboard shortcuts, open chrome://extensions/shortcuts.
+
+Use an API token instead
+API token
+
+This browser is signed in. Leave the token empty to keep the sign-in. Paste a new token to change it.
+
+Save
+
+Make a token for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
 https://atode.example.com/
+on
+on
+on
 
 ## extension-options-connected.png
 
-Atode sync
+Atode sync Dev
 
-Links you save here go to your Atode server, and links saved elsewhere come back. Without a server, links stay in this browser.
+Links you save here go to your Atode server, and links saved elsewhere come back. Before you sign in, a save waits in this browser.
 
 Server URL
 Sign in
+Sign out
+Delete account
 
 Sign in opens a window of your Atode server. You sign in there with a passkey or with GitHub.
 
-Use a token instead
+Connected.
+
+Tabs
+A click on the Atode button saves all tabs of the window
+Keep the tabs open after "Save all tabs"
+Also close pinned tabs after "Save all tabs"
+
+Right-click the Atode button to save one tab, to save all tabs, or to open Atode. To see or change the keyboard shortcuts, open chrome://extensions/shortcuts.
+
+Use an API token instead
 API token
 
 This browser is signed in. Leave the token empty to keep the sign-in. Paste a new token to change it.
 
 Save
-Turn off sync
 
-Connected.
-
-For a token: make one for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
+Make a token for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
 https://atode.example.com/
+on
+on
+on
 
 ## extension-options-connected-dark.png
 
-Atode sync
+Atode sync Dev
 
-Links you save here go to your Atode server, and links saved elsewhere come back. Without a server, links stay in this browser.
+Links you save here go to your Atode server, and links saved elsewhere come back. Before you sign in, a save waits in this browser.
 
 Server URL
 Sign in
+Sign out
+Delete account
 
 Sign in opens a window of your Atode server. You sign in there with a passkey or with GitHub.
 
-Use a token instead
+Connected.
+
+Tabs
+A click on the Atode button saves all tabs of the window
+Keep the tabs open after "Save all tabs"
+Also close pinned tabs after "Save all tabs"
+
+Right-click the Atode button to save one tab, to save all tabs, or to open Atode. To see or change the keyboard shortcuts, open chrome://extensions/shortcuts.
+
+Use an API token instead
 API token
 
 This browser is signed in. Leave the token empty to keep the sign-in. Paste a new token to change it.
 
 Save
-Turn off sync
 
-Connected.
-
-For a token: make one for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
+Make a token for this browser in the Atode web app. It works one time: the extension trades it for a sign-in that stays in this Chrome profile only. Use https for a server that is not on this computer.
 https://atode.example.com/
+on
+on
+on
 
 ## web-signed-out-light.png
 
@@ -271,115 +349,123 @@ Lost your passkey? Use your recovery code or your email.
 
 ## web-signed-in-light.png
 
+Skip to content
 Atode
+Saved links
+Sessions
+Settings
+D
 demo
-Sign out
-Sign-in
-
-No passkeys yet. You sign in with GitHub.
-
-Add a passkey
-Recovery email
-
-This server sends no email.
-
-Devices
-Migrated clientAdded 2026-12-15 · last used 2026-12-15
-Rotate token
-Revoke
-Old phoneAdded 2026-12-15 · last used never · revoked
-New device
-Add device
-Backups
-
-No device reported a backup yet.
+Saved links
+6
 
 Saved links
-Archived links
+
+Search saved links
+Filters
+All
+Unread
+Read
+Archived
+Newest first
+S
 Why the sky is dark at night
 science.example.net
-2026-12-15
-unread
+Unread
+Dec 25
+T
 Night trains across Europe: a route map
 travel.example.net
-2026-12-15
-unread
+Unread
+Dec 25
+B
 How a sourdough starter works
 bakery.example.org
-2026-12-15
-read
+Read
+Dec 25
+E
 A field guide to tide pools
 www.example.com
-2026-12-15
-unread
+Unread
+Dec 25
+B
 Twelve rules for readable code
 blog.example.com
-2026-11-21
-unread
+Unread
+Nov 21
+E
 The history of the pencil
 www.example.org
-2026-11-14
-archived
-Work laptop
+Archived
+Nov 14
+Search saved links
 
 ## web-signed-in-dark.png
 
+Skip to content
 Atode
+Saved links
+Sessions
+Settings
+D
 demo
-Sign out
-Sign-in
-
-No passkeys yet. You sign in with GitHub.
-
-Add a passkey
-Recovery email
-
-This server sends no email.
-
-Devices
-Migrated clientAdded 2026-12-15 · last used 2026-12-15
-Rotate token
-Revoke
-Old phoneAdded 2026-12-15 · last used never · revoked
-New device
-Add device
-Backups
-
-No device reported a backup yet.
+Saved links
+6
 
 Saved links
-Archived links
+
+Search saved links
+Filters
+All
+Unread
+Read
+Archived
+Newest first
+S
 Why the sky is dark at night
 science.example.net
-2026-12-15
-unread
+Unread
+Dec 25
+T
 Night trains across Europe: a route map
 travel.example.net
-2026-12-15
-unread
+Unread
+Dec 25
+B
 How a sourdough starter works
 bakery.example.org
-2026-12-15
-read
+Read
+Dec 25
+E
 A field guide to tide pools
 www.example.com
-2026-12-15
-unread
+Unread
+Dec 25
+B
 Twelve rules for readable code
 blog.example.com
-2026-11-21
-unread
+Unread
+Nov 21
+E
 The history of the pencil
 www.example.org
-2026-11-14
-archived
-Work laptop
+Archived
+Nov 14
+Search saved links
 
 ## web-add-device-light.png
 
+Skip to content
 Atode
+Saved links
+Sessions
+Settings
+D
 demo
-Sign out
+Settings
+
+Settings
+
 Token for Work laptop
 
 You will not see this token again. Copy it into the client now.
@@ -387,6 +473,12 @@ You will not see this token again. Copy it into the client now.
 atode_<placeholder>
 Copy
 Done
+Navigation
+
+Choose the layout for wide screens on this device.
+
+Top tabs
+Left sidebar
 Sign-in
 
 No passkeys yet. You sign in with GitHub.
@@ -397,11 +489,11 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-15 · last used 2026-12-15
+Migrated clientAdded 2026-12-25 · last used 2026-12-25
 Rotate token
 Revoke
-Old phoneAdded 2026-12-15 · last used never · revoked
-Work laptopAdded 2026-12-15 · last used never
+Old phoneAdded 2026-12-25 · last used never · revoked
+Work laptopAdded 2026-12-25 · last used never
 Rotate token
 Revoke
 New device
@@ -410,39 +502,26 @@ Backups
 
 No device reported a backup yet.
 
-Saved links
-Archived links
-Why the sky is dark at night
-science.example.net
-2026-12-15
-unread
-Night trains across Europe: a route map
-travel.example.net
-2026-12-15
-unread
-How a sourdough starter works
-bakery.example.org
-2026-12-15
-read
-A field guide to tide pools
-www.example.com
-2026-12-15
-unread
-Twelve rules for readable code
-blog.example.com
-2026-11-21
-unread
-The history of the pencil
-www.example.org
-2026-11-14
-archived
+Account data
+
+Download a backup, or delete your account
+
+Sign out
 Work laptop
 
 ## web-add-device-dark.png
 
+Skip to content
 Atode
+Saved links
+Sessions
+Settings
+D
 demo
-Sign out
+Settings
+
+Settings
+
 Token for Work laptop
 
 You will not see this token again. Copy it into the client now.
@@ -450,6 +529,12 @@ You will not see this token again. Copy it into the client now.
 atode_<placeholder>
 Copy
 Done
+Navigation
+
+Choose the layout for wide screens on this device.
+
+Top tabs
+Left sidebar
 Sign-in
 
 No passkeys yet. You sign in with GitHub.
@@ -460,11 +545,11 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-15 · last used 2026-12-15
+Migrated clientAdded 2026-12-25 · last used 2026-12-25
 Rotate token
 Revoke
-Old phoneAdded 2026-12-15 · last used never · revoked
-Work laptopAdded 2026-12-15 · last used never
+Old phoneAdded 2026-12-25 · last used never · revoked
+Work laptopAdded 2026-12-25 · last used never
 Rotate token
 Revoke
 New device
@@ -473,39 +558,32 @@ Backups
 
 No device reported a backup yet.
 
-Saved links
-Archived links
-Why the sky is dark at night
-science.example.net
-2026-12-15
-unread
-Night trains across Europe: a route map
-travel.example.net
-2026-12-15
-unread
-How a sourdough starter works
-bakery.example.org
-2026-12-15
-read
-A field guide to tide pools
-www.example.com
-2026-12-15
-unread
-Twelve rules for readable code
-blog.example.com
-2026-11-21
-unread
-The history of the pencil
-www.example.org
-2026-11-14
-archived
+Account data
+
+Download a backup, or delete your account
+
+Sign out
 Work laptop
 
 ## web-revoke-confirm-light.png
 
+Skip to content
 Atode
+Saved links
+Sessions
+Settings
+D
 demo
-Sign out
+Settings
+
+Settings
+
+Navigation
+
+Choose the layout for wide screens on this device.
+
+Top tabs
+Left sidebar
 Sign-in
 
 No passkeys yet. You sign in with GitHub.
@@ -516,11 +594,11 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-15 · last used 2026-12-15
+Migrated clientAdded 2026-12-25 · last used 2026-12-25
 Rotate token
 Revoke
-Old phoneAdded 2026-12-15 · last used never · revoked
-Work laptopAdded 2026-12-15 · last used never
+Old phoneAdded 2026-12-25 · last used never · revoked
+Work laptopAdded 2026-12-25 · last used never
 This device stops syncing at once.
 Revoke now
 Cancel
@@ -530,42 +608,34 @@ Backups
 
 No device reported a backup yet.
 
-Saved links
-Archived links
-Why the sky is dark at night
-science.example.net
-2026-12-15
-unread
-Night trains across Europe: a route map
-travel.example.net
-2026-12-15
-unread
-How a sourdough starter works
-bakery.example.org
-2026-12-15
-read
-A field guide to tide pools
-www.example.com
-2026-12-15
-unread
-Twelve rules for readable code
-blog.example.com
-2026-11-21
-unread
-The history of the pencil
-www.example.org
-2026-11-14
-archived
+Account data
+
+Download a backup, or delete your account
+
+Sign out
 Work laptop
 
 ## web-error-light.png
 
+Skip to content
 Atode
+Saved links
+Sessions
+Settings
+D
 demo
-Sign out
+Settings
+
+Settings
 
 Give the client a name, for example "Work laptop".
 
+Navigation
+
+Choose the layout for wide screens on this device.
+
+Top tabs
+Left sidebar
 Sign-in
 
 No passkeys yet. You sign in with GitHub.
@@ -576,11 +646,11 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-15 · last used 2026-12-15
+Migrated clientAdded 2026-12-25 · last used 2026-12-25
 Rotate token
 Revoke
-Old phoneAdded 2026-12-15 · last used never · revoked
-Work laptopAdded 2026-12-15 · last used never
+Old phoneAdded 2026-12-25 · last used never · revoked
+Work laptopAdded 2026-12-25 · last used never
 Rotate token
 Revoke
 New device
@@ -589,32 +659,11 @@ Backups
 
 No device reported a backup yet.
 
-Saved links
-Archived links
-Why the sky is dark at night
-science.example.net
-2026-12-15
-unread
-Night trains across Europe: a route map
-travel.example.net
-2026-12-15
-unread
-How a sourdough starter works
-bakery.example.org
-2026-12-15
-read
-A field guide to tide pools
-www.example.com
-2026-12-15
-unread
-Twelve rules for readable code
-blog.example.com
-2026-11-21
-unread
-The history of the pencil
-www.example.org
-2026-11-14
-archived
+Account data
+
+Download a backup, or delete your account
+
+Sign out
 
 ## admin-accounts-light.png
 
@@ -623,7 +672,7 @@ demo
 Sign out
 Accounts
 GitHub login	Created	Links	Devices	
-demo	2026-12-15	6	2	Devices
+demo	2026-12-25	6	2	Devices
 Invites
 
 An invite link lets one new person make an account with a passkey.
@@ -641,7 +690,7 @@ demo
 Sign out
 Accounts
 GitHub login	Created	Links	Devices	
-demo	2026-12-15	6	2	Devices
+demo	2026-12-25	6	2	Devices
 Invites
 
 An invite link lets one new person make an account with a passkey.
@@ -671,6 +720,8 @@ Allow with a passkey
 
 Sign in with GitHub
 
+Have an invite? Make an account
+
 Deny
 
 ## sign-in-page-dark.png
@@ -691,6 +742,8 @@ Only continue if you started this sign-in on your own computer.
 Allow with a passkey
 
 Sign in with GitHub
+
+Have an invite? Make an account
 
 Deny
 
@@ -717,7 +770,8 @@ Use a token instead
 ## desktop-links-light.png
 
 Atode
-Search titles and URLs
+Search titles, URLs, notes, highlights, and articles
+Filters
 Unread
 Read
 Archived
@@ -735,7 +789,8 @@ https://atode.example/
 ## desktop-links-dark.png
 
 Atode
-Search titles and URLs
+Search titles, URLs, notes, highlights, and articles
+Filters
 Unread
 Read
 Archived
@@ -754,6 +809,7 @@ https://atode.example/
 
 Atode
 offline
+Filters
 Unread
 Read
 Archived
@@ -774,6 +830,7 @@ https://atode.example/
 
 Atode
 offline
+Filters
 Unread
 Read
 Archived
@@ -793,7 +850,8 @@ https://atode.example/
 ## desktop-save-light.png
 
 Atode
-Search titles and URLs
+Search titles, URLs, notes, highlights, and articles
+Filters
 Unread
 Read
 Archived
@@ -816,7 +874,8 @@ https://atode.example/
 ## desktop-save-dark.png
 
 Atode
-Search titles and URLs
+Search titles, URLs, notes, highlights, and articles
+Filters
 Unread
 Read
 Archived
@@ -850,6 +909,9 @@ Add the server to Claude Code with this line:
 claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve
 The MCP server is not signed in.
 Sign in the MCP server
+Delete account
+Delete account deletes the account and all its data on this server. The page opens in the browser. It offers a backup first, and asks you to confirm.
+Delete account…
 
 ## desktop-settings-dark.png
 
@@ -865,6 +927,9 @@ Add the server to Claude Code with this line:
 claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve
 The MCP server is not signed in.
 Sign in the MCP server
+Delete account
+Delete account deletes the account and all its data on this server. The page opens in the browser. It offers a backup first, and asks you to confirm.
+Delete account…
 
 ## mobile-empty-light.png
 
@@ -932,7 +997,9 @@ Save
 
 Sync
 Connected to atode.example.com with a saved token.
-Disconnect
+Sign out
+Delete account deletes the account and all its data on this server. The page opens in the browser. It offers a backup first, and asks you to confirm.
+Delete account…
 Server URL
 https://atode.example.com
 Token
@@ -943,7 +1010,9 @@ Connected.
 
 Sync
 Connected to atode.example.com with a saved token.
-Disconnect
+Sign out
+Delete account deletes the account and all its data on this server. The page opens in the browser. It offers a backup first, and asks you to confirm.
+Delete account…
 Server URL
 https://atode.example.com
 Token

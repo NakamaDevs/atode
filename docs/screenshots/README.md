@@ -25,15 +25,15 @@ gives the version in its pubspec and its state: `released`, `with changes
 after the release`, or `not released yet` (#90).
 
 <!-- made-from:start -->
-Made on 2026-12-15 from commit `43e376e9`:
+Made on 2026-12-25 from commit `1a95d65e`:
 
-- Chrome extension 0.13.0, released
-- Web app 0.6.0, released
-- Admin app 0.2.0, released
-- Server 0.15.0, with changes after the release
-- Desktop app 0.11.0, released
-- Mobile app 0.7.4, not released yet
-- Chrome/159.0.8154.59
+- Chrome extension 0.15.0, with changes after the release
+- Web app 0.7.0, with changes after the release
+- Admin app 0.2.0, with changes after the release
+- Server 0.16.1, released
+- Desktop app 0.12.0, not released yet
+- Mobile app 0.8.0, not released yet
+- Chrome/159.0.8154.113
 - Flutter 3.50.2
 <!-- made-from:end -->
 
@@ -127,15 +127,15 @@ The web app after a GitHub account that is not invited tried to sign in.
 
 ### `web-signed-in-light.png`
 
-![The web app with devices and saved links, one device revoked](web-signed-in-light.png)
+![The signed-in web app with saved links](web-signed-in-light.png)
 
-The web app with devices and saved links, one device revoked.
+The signed-in web app with saved links.
 
 ### `web-signed-in-dark.png`
 
-![The web app with devices and saved links, in the dark color scheme](web-signed-in-dark.png)
+![The signed-in web app with saved links, in the dark color scheme](web-signed-in-dark.png)
 
-The web app with devices and saved links, in the dark color scheme.
+The signed-in web app with saved links, in the dark color scheme.
 
 ### `web-add-device-light.png`
 
