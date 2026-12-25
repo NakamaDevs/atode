@@ -305,7 +305,11 @@ void main() {
       await capture(options, file);
     }
 
-    await ExtensionHarness.openTokenSection(options);
+    // Saving a tab put the anchor in front. Chrome waits for a frame
+    // before the click on the collapsed section can finish.
+    await options.bringToFront();
+    await ExtensionHarness.openTokenSection(options)
+        .timeout(const Duration(seconds: 15));
     await fill(options, '[data-test="server-url"]', proxy.url);
     await fill(
       options,
