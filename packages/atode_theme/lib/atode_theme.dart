@@ -9,6 +9,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shad/shad.dart';
 
+import 'navigation_tokens.dart';
+
+export 'navigation_tokens.dart';
+
 ShadThemeData _theme(Brightness brightness) => ShadThemeData(
   brightness: brightness,
   colorScheme: switch (brightness) {
@@ -19,7 +23,7 @@ ShadThemeData _theme(Brightness brightness) => ShadThemeData(
       ShadAccentScheme.cyanDark,
     ),
   },
-  radius: BorderRadius.circular(5.8),
+  radius: BorderRadius.circular(AtodeNavigationTokens.radius),
   textTheme: ShadTextTheme.fromGoogleFont(GoogleFonts.inter),
   style: ShadStyleTokens.luma,
 );

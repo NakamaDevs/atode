@@ -1,0 +1,18 @@
+import "./navigation.elyx" as base
+
+@context(appearance=dark)
+file {}
+
+export night = tokens : base.nav {
+  page: #09090B,
+  ink: #FAFAFA,
+  primary: #005F78,
+  surface: #191C21,
+  strip: #20242B,
+  subtle: #A9B2BE,
+  active: #7EDCEF,
+  selected: #143C47,
+  line: #303640,
+  danger: #FF9494,
+  chip: #252A32
+}

@@ -68,6 +68,18 @@ run = "dart format --output=none --set-exit-if-changed $(sed -n '/^workspace:/,/
 description = "Analyze the whole workspace; infos fail too"
 run = "dart analyze --fatal-infos"
 
+[tasks."design:sync"]
+description = "Validate Elyx and generate shared CSS and Flutter navigation tokens"
+run = "python scripts/design_tokens.py --write"
+
+[tasks."design:render"]
+description = "Check the design and render light and dark boards to build/design"
+run = "python scripts/design_tokens.py --render"
+
+[tasks."design:check"]
+description = "Validate Elyx boards and compare the official export with both themes"
+run = "python scripts/design_tokens.py --verify"
+
 [tasks."scripts:test"]
 description = "Run the tests of the repository's Python scripts, 4 modules at a time (ATODE_SCRIPTS_TEST_JOBS; GH-91)"
 run = "python scripts/script_tests.py"

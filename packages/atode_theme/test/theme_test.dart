@@ -68,6 +68,19 @@ void main() {
     return printed;
   }
 
+  test('GH133-AC15 the design tokens match the active shad theme', () {
+    for (final theme in [atodeLightTheme, atodeDarkTheme]) {
+      final tokens = AtodeNavigationTokens(theme.brightness);
+      expect(tokens.page, theme.colorScheme.background);
+      expect(tokens.ink, theme.colorScheme.foreground);
+      expect(tokens.primary, theme.colorScheme.primary);
+      expect(theme.radius, BorderRadius.circular(AtodeNavigationTokens.radius));
+      expect(tokens.active, isNot(equals(tokens.selected)));
+    }
+    expect(AtodeNavigationTokens.wide, 800);
+    expect(AtodeNavigationTokens.target, greaterThanOrEqualTo(44));
+  });
+
   test('GH60-AC2 the light theme is the theme of the owner', () {
     final expected = ShadThemeData(
       brightness: Brightness.light,

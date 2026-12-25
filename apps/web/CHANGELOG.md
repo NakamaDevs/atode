@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The shared shadcn stylesheet gets navigation colors and sizes from the
+  editable design (#133).
 - A YouTube page is one link when only `si`, `pp`, `feature`, or
   `ab_channel` differs, or `ybp` on a plan page such as `/premium/student`
   (#102). `ybp` stays on `/premium`, where it can select the plan.

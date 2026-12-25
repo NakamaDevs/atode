@@ -1,0 +1,43 @@
+# Atode design
+
+Open the repository root in [Elyx](https://elyx.design/docs/get-started/what-is-elyx).
+[elyx.json](../elyx.json) points to the design files, the existing bookmark and the bundled Inter fonts.
+Use [navigation.elyx](navigation.elyx) to compare the two wide layouts, Settings, the drawer, the popup reference and token samples.
+Use [components.elyx](components.elyx) to adjust the reusable layers.
+The popup is a design direction. The boards use synthetic content and omit some secondary controls.
+The app owns behavior, accessible names, security checks and responsive layout.
+
+## Edit once
+
+1. Change [navigation.elyx](tokens/navigation.elyx) in the tokens folder. Set sizes in pixels and colors in opaque sRGB.
+2. Use [the dark variant](tokens/navigation.dark.elyx) only for colors that differ. The other values inherit the base.
+3. Run the following from the repository root. Use Node 24 and pnpm 10.22.0.
+
+```sh
+pnpm --dir tools/design install --frozen-lockfile --ignore-scripts
+mise run design:sync
+mise run design:check
+mise run design:render
+```
+
+4. Inspect `build/design/navigation-light.png` and `build/design/navigation-dark.png`. Compare the changed controls with the running app.
+5. Review and commit the source and generated changes together. Keep generated images in `build/` unless you need release evidence.
+
+The [official CLI](https://elyx.design/docs/ai/elyx-cli) validates imports and evaluates the appearance variants locally.
+The pinned, development-only CLI includes the native renderer for the host. Its launcher also depends on TypeScript.
+The repository uses pnpm's seven-day release delay. No app loads the CLI, an agent, a model or an external font.
+
+## What stays in sync
+
+| File | Purpose |
+| --- | --- |
+| [Token snapshot](../tools/design/navigation.json) | Resolved values and source checksums. No local paths. |
+| [Shared stylesheet](../packages/atode_web_theme/atode.css) | The generated section provides `--nav-*` variables for the web app, admin and Chrome extension. |
+| [Flutter tokens](../packages/atode_theme/lib/navigation_tokens.dart) | Use `AtodeNavigationTokens.wide` for sizes and `AtodeNavigationTokens(brightness).active` for colors. |
+
+Both themes keep the shadcn base. The web theme tests and Flutter tests check base colors and the radius.
+Changing these values requires agreement with the base theme.
+`python scripts/design_tokens.py --check` verifies the snapshot and generated files offline during the script tests.
+`mise run design:check` also evaluates the live design with Elyx. Run it after editing a board.
+Regeneration runs from design to code. Source edits belong in Elyx. A layout edit cannot change application logic.
+See [the navigation spec](../docs/specs/gh-133-global-navigation.md) for the browser and keyboard checks.

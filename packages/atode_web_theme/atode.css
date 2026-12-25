@@ -311,3 +311,62 @@ th {
 tbody tr:hover {
   background: color-mix(in srgb, var(--muted) 50%, transparent);
 }
+
+/* Begin generated navigation tokens. Run mise run design:sync. */
+:root {
+  --nav-bar: 64px;
+  --nav-compact-bar: 60px;
+  --nav-compact-row: 88px;
+  --nav-compact-tile: 35px;
+  --nav-content: 970px;
+  --nav-drawer: 318px;
+  --nav-icon: 19px;
+  --nav-phone-gutter: 20px;
+  --nav-radius: 5.8px;
+  --nav-rail-max: 252px;
+  --nav-rail-min: 205px;
+  --nav-row: 77px;
+  --nav-tab: 48px;
+  --nav-tab-radius: 15px;
+  --nav-target: 44px;
+  --nav-tile: 40px;
+  --nav-wide: 800px;
+  --nav-active: #006b82;
+  --nav-amber: #bc6b16;
+  --nav-blue: #2482b7;
+  --nav-brand: #0e7f76;
+  --nav-brown: #a1694a;
+  --nav-chip: #f1f3f6;
+  --nav-danger: #ba2527;
+  --nav-green: #568b38;
+  --nav-indigo: #616acc;
+  --nav-ink: #09090b;
+  --nav-line: #e2e6eb;
+  --nav-on-primary: #ecfeff;
+  --nav-page: #ffffff;
+  --nav-primary: #007595;
+  --nav-rose: #bc5071;
+  --nav-selected: #def3f7;
+  --nav-strip: #e9edf1;
+  --nav-subtle: #59636f;
+  --nav-surface: #f6f7f9;
+  --nav-teal: #248369;
+  --nav-violet: #8c54c3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --nav-active: #7edcef;
+    --nav-chip: #252a32;
+    --nav-danger: #ff9494;
+    --nav-ink: #fafafa;
+    --nav-line: #303640;
+    --nav-page: #09090b;
+    --nav-primary: #005f78;
+    --nav-selected: #143c47;
+    --nav-strip: #20242b;
+    --nav-subtle: #a9b2be;
+    --nav-surface: #191c21;
+  }
+}
+/* End generated navigation tokens. */

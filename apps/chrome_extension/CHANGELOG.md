@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- The shared stylesheet includes the same navigation tokens as the web app
+  (#133). The popup keeps its save actions.
 - A local build (`mise run extension:build` or `extension:build:dev`) has the
   name and the tooltip "Atode Dev", an orange icon, and "Dev" next to the
   heading of the popup and the options page (#131). The GitHub release ZIP and

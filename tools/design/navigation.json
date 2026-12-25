@@ -1,0 +1,61 @@
+{
+  "dark": {
+    "active": "#7edcef",
+    "chip": "#252a32",
+    "danger": "#ff9494",
+    "ink": "#fafafa",
+    "line": "#303640",
+    "page": "#09090b",
+    "primary": "#005f78",
+    "selected": "#143c47",
+    "strip": "#20242b",
+    "subtle": "#a9b2be",
+    "surface": "#191c21"
+  },
+  "light": {
+    "active": "#006b82",
+    "amber": "#bc6b16",
+    "blue": "#2482b7",
+    "brand": "#0e7f76",
+    "brown": "#a1694a",
+    "chip": "#f1f3f6",
+    "danger": "#ba2527",
+    "green": "#568b38",
+    "indigo": "#616acc",
+    "ink": "#09090b",
+    "line": "#e2e6eb",
+    "on-primary": "#ecfeff",
+    "page": "#ffffff",
+    "primary": "#007595",
+    "rose": "#bc5071",
+    "selected": "#def3f7",
+    "strip": "#e9edf1",
+    "subtle": "#59636f",
+    "surface": "#f6f7f9",
+    "teal": "#248369",
+    "violet": "#8c54c3"
+  },
+  "sizes": {
+    "bar": 64,
+    "compact-bar": 60,
+    "compact-row": 88,
+    "compact-tile": 35,
+    "content": 970,
+    "drawer": 318,
+    "icon": 19,
+    "phone-gutter": 20,
+    "radius": 5.8,
+    "rail-max": 252,
+    "rail-min": 205,
+    "row": 77,
+    "tab": 48,
+    "tab-radius": 15,
+    "target": 44,
+    "tile": 40,
+    "wide": 800
+  },
+  "sources": {
+    "navigation.dark.elyx": "4c1cbf6559ab53e0ea013a836d288295b022ac486296d2b55abd4e4bf317eb52",
+    "navigation.elyx": "bb9f1a040d4a0745abfc0b0e1d7221721dd925c41c201ad1b82486caa0ad9a06"
+  }
+}

@@ -33,8 +33,14 @@ class NavigationTokensTest(unittest.TestCase):
         dart = (ROOT / DART).read_text()
         for name, value in data["sizes"].items():
             self.assertIn(f"--nav-{name}: {value}px;", css)
-            self.assertIn(f"= {value}.0;", dart)
+            first, *rest = name.split("-")
+            member = first + "".join(word.title() for word in rest)
+            self.assertIn(f"static const {member} = {float(value)};", dart)
+        self.assertEqual(data["sizes"]["radius"], 5.8)
+        self.assertIn(f'--radius: {data["sizes"]["radius"]}px;', css)
         for mode in ("light", "dark"):
+            for token, base in (("page", "background"), ("ink", "foreground"), ("primary", "primary")):
+                self.assertIn(f"--{base}: {data[mode][token]};", css)
             for name, color in data[mode].items():
                 self.assertIn(f"--nav-{name}: {color};", css)
                 self.assertIn(f"Color(0xff{color[1:]})", dart)

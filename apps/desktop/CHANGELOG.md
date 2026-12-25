@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The shared shad theme now reads its corner radius from the same design
+  file as the web app (#133).
 - A backup writes the links in parts (#94). With 150,000 links the app uses
   at most about 280 MiB during a backup. Before, it used 2,028 MiB, and it
   kept 1,278 MiB after it. The backup files do not change.

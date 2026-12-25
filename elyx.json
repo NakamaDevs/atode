@@ -1,0 +1,5 @@
+{
+  "assets": { "include": ["apps/chrome_extension/icon", "design/assets"] },
+  "fonts": { "include": ["packages/atode_theme/fonts"] },
+  "files": { "include": ["design"] }
+}

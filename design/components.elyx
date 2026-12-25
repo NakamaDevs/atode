@@ -1,0 +1,133 @@
+import "./tokens/navigation.elyx" as T
+import "apps/chrome_extension/icon/atode.svg" as bookmark
+import "./assets/links.svg" as linksIcon
+import "./assets/sessions.svg" as sessionsIcon
+import "./assets/settings.svg" as settingsIcon
+import "./assets/menu.svg" as menuIcon
+import "./assets/search.svg" as searchIcon
+import "./assets/filter.svg" as filterIcon
+import "./assets/forward.svg" as forwardIcon
+import "./assets/key.svg" as keyIcon
+
+export brand = frame {
+  width: 110px, height: 34px,
+  children: [mark, word],
+  mark = asset {left: 0px, top: 0px, width: 34px, height: 34px, contents: bookmark},
+  word = text {left: 43px, top: 4px, contents: "Atode", font-style: "SemiBold", font-size: 21, letter-spacing: -3%, fill: T.nav.ink}
+}
+
+export avatar = frame {
+  left: 132px, width: 32px, height: 32px, fill: T.nav.page, corner-radius: 16px,
+  border: {width: 1px, color: T.nav.line},
+  children: initials,
+  initials = text {left: 0px, top: 0px, width: 100%, height: 100%, align: .center, vertical-align: .center, contents: "DR", font-style: "SemiBold", font-size: 12, fill: T.nav.active}
+}
+
+export destination = frame {
+  top: 64px, width: 180px, height: T.nav.tab, corner-radius: 12px,
+  layout: {stack: {align-items: .center, item-gap: 11px}}, padding: [0px, 16px],
+  children: [glyph, label],
+  glyph = asset {width: T.nav.icon, height: T.nav.icon, contents: linksIcon, fill: T.nav.subtle},
+  label = text {contents: "Saved links", font-style: "Medium", font-size: 14, fill: T.nav.subtle}
+}
+
+export sessions = frame : destination {
+  left: 200px,
+  glyph {contents: sessionsIcon},
+  label {contents: "Sessions"}
+}
+
+export settings = frame : destination {
+  left: 400px,
+  glyph {contents: settingsIcon},
+  label {contents: "Settings"}
+}
+
+export tabs = frame {
+  top: 138px, width: 1024px, height: T.nav.bar, fill: T.nav.strip,
+  children: [logo, saved, groups, preferences, user],
+  logo = frame : brand {left: 30px, top: 15px},
+  saved = frame : destination {
+    left: 176px, bottom: 0px, width: 164px, fill: T.nav.page,
+    corner-radius: [T.nav.tab-radius, T.nav.tab-radius, 0px, 0px], padding-left: 30px,
+    glyph {fill: T.nav.active},
+    label {fill: T.nav.active, font-style: "SemiBold"}
+  },
+  groups = frame : sessions {left: 363px, bottom: 0px},
+  preferences = frame : settings {left: 525px, bottom: 0px},
+  user = frame : avatar {right: 32px, top: 16px}
+}
+
+export sidebar = frame {
+  top: 240px, width: T.nav.rail-min, height: 660px, fill: T.nav.surface,
+  children: [sideLogo, sideLinks, sideSessions, sideSettings, sideAvatar, reader],
+  sideLogo = frame : brand {left: 26px, top: 26px},
+  sideLinks = frame : destination {left: 12px, top: 96px},
+  sideSessions = frame : sessions {
+    left: 12px, top: 149px, fill: T.nav.selected,
+    glyph {fill: T.nav.active},
+    label {fill: T.nav.active, font-style: "SemiBold"}
+  },
+  sideSettings = frame : settings {left: 12px, top: 202px},
+  sideAvatar = frame : avatar {left: 28px, bottom: 24px},
+  reader = text {left: 70px, bottom: 32px, contents: "Demo reader", font-size: 13, font-style: "Medium", fill: T.nav.ink}
+}
+
+export phoneBar = frame {
+  top: 240px, left: 248px, width: 390px, height: T.nav.compact-bar, fill: T.nav.surface,
+  children: [hamburger, phoneLogo, phoneAvatar],
+  hamburger = asset {left: 21px, top: 19px, width: 22px, height: 22px, contents: menuIcon, fill: T.nav.ink},
+  phoneLogo = frame : brand {top: 13px, left: 60px},
+  phoneAvatar = frame : avatar {right: T.nav.phone-gutter, top: 14px}
+}
+
+export search = frame {
+  top: 340px, left: 248px, width: 718px, height: T.nav.tab, fill: T.nav.surface,
+  corner-radius: 12px, border: {color: T.nav.line, width: 1px},
+  children: [glass, hint],
+  glass = asset {left: 16px, top: 14px, width: T.nav.icon, height: T.nav.icon, contents: searchIcon, fill: T.nav.subtle},
+  hint = text {left: 46px, top: 14px, contents: "Search saved links", font-size: 15, fill: T.nav.subtle}
+}
+
+export filterButton = frame {
+  top: 403px, left: 248px, width: 102px, height: T.nav.tab, fill: T.nav.page,
+  corner-radius: 12px, border: {color: T.nav.line, width: 1px},
+  children: [controls, filterLabel],
+  controls = asset {left: 16px, top: 14px, width: T.nav.icon, height: T.nav.icon, contents: filterIcon, fill: T.nav.ink},
+  filterLabel = text {left: 45px, top: 15px, contents: "Filters", font-style: "Medium", font-size: 14, fill: T.nav.ink}
+}
+
+export story = frame {
+  top: 480px, left: 248px, width: 832px, height: T.nav.row, fill: T.nav.page,
+  children: [tile, initial, title, site, state, date, forward, rule],
+  tile = shape {type: .rect, left: 7px, top: 18px, width: T.nav.tile, height: T.nav.tile, corner-radius: 12px, fill: T.nav.violet, opacity: 0.14},
+  initial = text {left: 7px, top: 18px, width: T.nav.tile, height: T.nav.tile, align: .center, vertical-align: .center, font-style: "Medium", font-size: 18, contents: "T", fill: T.nav.violet},
+  title = text {left: 63px, top: 17px, font-size: 15, font-style: "SemiBold", contents: "A field guide to city typography", fill: T.nav.ink},
+  site = text {left: 63px, top: 41px, font-size: 13, contents: "typecase.example    /    Field notes", fill: T.nav.subtle},
+  state = text {right: 146px, top: 30px, font-size: 12, font-style: "Medium", contents: "•   Unread", fill: T.nav.active},
+  date = text {right: 43px, top: 30px, font-size: 13, contents: "Dec 24", fill: T.nav.subtle},
+  forward = asset {right: 8px, top: 30px, width: 16px, height: 16px, contents: forwardIcon, fill: T.nav.subtle},
+  rule = shape {type: .rect, left: 0px, bottom: 0px, width: 100%, height: 1px, fill: T.nav.line}
+}
+
+export sessionRow = frame {
+  top: 580px, left: 248px, width: 718px, height: 96px, fill: T.nav.page,
+  children: [card3, card2, card1, stack, groupName, detail, arrow, bottomRule],
+  card3 = frame {left: 42px, top: 28px, width: T.nav.tile, height: T.nav.tile, corner-radius: 12px, fill: T.nav.chip, border: {width: 2px, color: T.nav.page}},
+  card2 = frame : card3 {left: 23px, fill: T.nav.strip},
+  card1 = frame : card3 {left: 4px, fill: T.nav.selected},
+  stack = asset {left: 14px, top: 38px, width: 20px, height: 20px, contents: sessionsIcon, fill: T.nav.active},
+  groupName = text {left: 104px, top: 25px, font-size: 17, font-style: "SemiBold", contents: "Field notes", fill: T.nav.ink},
+  detail = text {left: 104px, top: 51px, font-size: 13, contents: "4 tabs · Dec 24", fill: T.nav.subtle},
+  arrow = asset {right: 8px, top: 40px, width: 16px, height: 16px, contents: forwardIcon, fill: T.nav.subtle},
+  bottomRule = shape {type: .rect, left: 0px, bottom: 0px, width: 100%, height: 1px, fill: T.nav.line}
+}
+
+export section = frame {
+  left: 248px, top: 710px, width: 350px, height: 102px, fill: T.nav.page,
+  children: [separator, symbol, name, hint],
+  separator = shape {type: .rect, left: 0px, top: 0px, width: 100%, height: 1px, fill: T.nav.line},
+  symbol = asset {left: 0px, top: 19px, width: T.nav.icon, height: T.nav.icon, contents: keyIcon, fill: T.nav.active},
+  name = text {left: 29px, top: 18px, font-style: "SemiBold", font-size: 17, contents: "Sign-in", fill: T.nav.ink},
+  hint = text {left: 0px, top: 55px, font-size: 14, contents: "Demo passkey", fill: T.nav.subtle}
+}
