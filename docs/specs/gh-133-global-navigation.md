@@ -1,0 +1,397 @@
+# GH-133. Open saved links first
+
+[Issue #133](https://github.com/NakamaDevs/atode/issues/133) · Web implementation · Shared design
+
+A reader signs in to find a saved page or reopen a group of tabs.
+Show **Saved links** first. Keep **Sessions** and **Settings** one choice away.
+Keep account management out of the reading list.
+
+Offer a left sidebar and a top strip of three fixed, Chrome-like tabs.
+Both use the same three links in the same order. The strip has no close or new-tab buttons.
+**Use top tabs by default.** Keep the sidebar as a local preference.
+Use a hamburger button and a dismissible vertical drawer below **800 CSS pixels**.
+The design review used synthetic records. The app keeps the current security checks and save operations.
+
+## One design across surfaces
+
+Use the [shadcn web theme](gh-65-shadcn-web-look.md) and its [Flutter counterpart](gh-60-shad-ui.md).
+Keep zinc, the cyan accent, bundled Inter, Luma controls and the 5.8 px base radius.
+Use the same names, icons, selection treatment, row hierarchy and order everywhere.
+Adapt the arrangement to available space and keep each platform's native inputs.
+Use local site markers. Never fetch favicons for a private reading list.
+
+Keep navigation dimensions and light and dark colors in `tools/design_tokens/navigation.json`.
+Run `python scripts/design_tokens.py --write` to update the shared CSS and Flutter constants.
+Run `python scripts/design_tokens.py --check` to detect drift. The script tests also run this check.
+Keep the shadcn base in its existing packages. Generate only the shared additions.
+The web app, admin and extension already load the same CSS. Desktop and mobile share the Flutter package.
+No app reads design files, generates UI from prompts or contacts a model at runtime.
+
+Use local, deterministic components for every user-facing surface. Keep A2UI for design experiments.
+Jaspr owns the web markup. Flutter uses shad widgets. Chrome uses compact web controls.
+Keep all prototype controls, fixtures and renderer dependencies outside the shipped app.
+
+## What the comparison showed
+
+Chrome opened the unchanged Jaspr entry with the same 14 synthetic links and three groups.
+The first link started below both initial viewports. Account controls occupied the available space.
+The prototype puts each account section in Settings.
+
+| CSS viewport | Original first row | Top tabs | Left sidebar | Drawer |
+| --- | --- | --- | --- | --- |
+| 1440 × 900 | y = 927, zero rows | 7 rows, 970 px | 8 rows, 970 px | — |
+| 1280 × 800 | — | 6 rows, 970 px | 6 rows, 937 px | — |
+| 1024 × 768 | — | 5 rows, 934 px | 6 rows, 729 px | — |
+| 800 × 850 | — | 6 rows, 730 px | 7 rows, 525 px | — |
+| 799 × 850 | — | — | — | 6 rows, 729 px |
+| 390 × 844 | y = 1253, zero rows | — | — | 6 rows, 350 px |
+
+Each prototype cell gives complete rows before scrolling and list width. The count excludes the review controls.
+At 1440 × 900, the first row starts at y = 284 with tabs or 226 with the sidebar.
+At 390 × 844, it starts at y = 246. Both themes gave the same counts.
+
+Tabs leave 205 extra pixels for titles at 800 and 1024 pixels. The sidebar often shows one more row.
+Three destinations fit on one line at 800 pixels. At 799 pixels, the drawer preserves the list width.
+At 200% browser zoom, the viewport measured 720 CSS pixels. The drawer replaced the sidebar without losing filters.
+These are layout observations. A reader study could change the default or the breakpoint.
+
+## Baseline at `dcb07e169791629437cd141abf863fbdf40e3ec5`
+
+| Surface | Source and consequence |
+| --- | --- |
+| Web entry | [main.dart](../../apps/web/web/main.dart) starts Jaspr 0.23.5 with a same-origin client. It listens for fragment and visibility changes. Its navigation callback uses `replaceState`. Simply adding links would lose history entries. |
+| Home | [AppView](../../apps/web/lib/src/app_view.dart) renders passkeys, recovery email, devices and backups before Saved links. It puts account data last. The Sessions button lives inside Saved links. |
+| State | [AppController](../../apps/web/lib/src/app_controller.dart) checks the account before loading private data. Its reload also reads settings. Moving markup alone would retain those requests. Keep the check. Load secondary data on demand in the production slice. |
+| Links | [WebSearch](../../apps/web/lib/src/search.dart) parses search parameters. [BrowserViewport](../../apps/web/lib/src/browser_viewport.dart) stores the list position per tab. [LinkPager](../../apps/web/lib/src/link_pager.dart) bounds the rendered rows. |
+| Sessions | [SessionsController](../../apps/web/lib/src/sessions_controller.dart) reads up to 500 groups and pages a selected tag. It refreshes the list on return unless an edit or confirmation needs protection. |
+| Security | [AppView](../../apps/web/lib/src/app_view.dart) asks before passkey deletion, device revocation and token rotation. [AccountDataController](../../apps/web/lib/src/account_data_controller.dart) handles a separate export and deletion page. |
+| Chrome | [SessionService](../../apps/chrome_extension/lib/src/session_service.dart) builds the Save All address. It checks completion, the URL before the fragment and the exact page title `Atode` before closing eligible tabs. |
+
+## Web behavior
+
+Use a single main landmark. Keep a skip link, a named navigation landmark and one current link.
+Use ordinary anchors with real addresses and `aria-current="page"` in both wide layouts.
+The top strip changes page, so it follows link keyboard behavior. Reserve Tab and Enter for normal browsing.
+Keep the document title `Atode`. Use the visible heading and a polite status for orientation.
+Hide the wide navigation when the drawer replaces it.
+Put the layout preference in Settings. Keep comparison controls out of the product.
+
+| Address or action | Result |
+| --- | --- |
+| `/` | Check sign-in. Show Saved links, newest first. Put search, filters and Archived links here. |
+| `/?q=field&state=unread&tag=design` | Restore the applied search. Preserve repeated tags and all [GH-99](gh-99-web-search.md) fields. A session tag without the fragment remains a link filter. |
+| `/#sessions` | List saved sessions. Keep All sessions, Rename and Remove session within Sessions. |
+| `/?tag=session%3AField+notes#sessions` | Select the first session tag after decoding once. Show its individual links. Preserve the extension's address on load. |
+| `/#settings` | Show sign-in methods, recovery email, devices, backup reports and the account data entry. Keep sign-out accessible. |
+| New destination, open session, submit search or clear filters | Push one entry for each changed location. Keep edits local until submission. Do not push during typing, layout changes or restoration. |
+| Back, Forward or a changed fragment | Resolve the whole address once. Handle both `popstate` and `hashchange`. Ignore duplicate notifications and stale requests. Restore the entry's filters, list position and initiating focus where possible. |
+| Reload or direct entry | Reconstruct from the URL after the access check. A new tab has no previous search. Keep the last Links return address separate from session tags. |
+| Renamed, removed or unavailable session | Replace a renamed detail with its encoded address. Replace a missing detail with the list and explain why. Never delete its links. |
+| Invalid value, unavailable storage or missing target | Use existing search validation. Fall back to the default layout in memory. Focus the destination heading when the old control no longer exists. |
+
+Compare the full URL, including the query. A second group can keep the same `#sessions` fragment.
+[Chrome's tab adapter](../../apps/chrome_extension/lib/src/chrome_api.dart) calls `chrome.tabs.update` on the matching tab.
+A changed query loads a new document. If only the fragment changes, the adapter also requests a reload.
+Read the complete URL at startup and on traversal. Never depend on `hashchange` alone.
+
+Keep `q`, `state`, every `tag`, `highlights`, `article`, `source`, `from`, `to`, `attr` and `value` separate from layout.
+Persist only an allowlisted presentation preference across visits. Never store credentials, account data or confirmation state in navigation.
+Use per-entry state for return position and focus. Scope any retained list state to the signed-in account.
+Keep `BrowserViewport` and `AppController._restorePlace` responsible for the account-scoped `atode.list.v1` entry.
+Keep its account check, page cache and row offset intact when navigating.
+Ignore another reader's saved position, focus and return address. Keep layout independent of the account.
+Clear private state on sign-out or a 401. Recheck access before showing a restored private page.
+
+Keep one saved record per normalized URL. A [session](gh-109-tab-sessions.md) is a `session:<name>` tag.
+One URL can appear in several groups and once in Saved links.
+Save All still adds the tag to an existing link. Preserve its read state, archive, title, other tags and attributes.
+Keep archived links available under the existing filters. Retain archive selection, confirmation and pagination.
+
+### Size and focus
+
+Start the drawer below **800 CSS pixels**. Test both sides of the boundary, phone landscape and zoom.
+At wider sizes, keep the navigation visible while the reader scrolls.
+Restore the chosen wide layout after resizing. Do not save the drawer as a preference.
+Keep one active navigation set in the accessibility tree.
+Let Tab and Shift+Tab follow document order. Enter activates the focused destination.
+Offer a skip link. Keep search, list actions and the layout preference reachable by keyboard.
+
+Open the vertical drawer with a named button. Expose its expanded state and controlled element.
+Focus the current link. Contain focus and prevent background interaction.
+Close with Escape, the close button, the backdrop or a selection.
+Dismissal returns focus to the trigger. Selection focuses the destination heading.
+If a resize hides a focused control, move focus to its visible equivalent.
+Keep a visible focus indicator and allow long names to wrap. Respect reduced motion.
+
+| State | Reader experience |
+| --- | --- |
+| Loading or signed out | Wait for the existing access decision. Show no private navigation or data before it. Keep the existing sign-in choices. |
+| Ready, empty or filtered | Show individual links, a first-save hint or a clear-filter action. Distinguish an empty library from zero matches. |
+| Loading failed | Keep the destination and valid filters. Offer retry where the operation is safe. Never show stale private rows after a 401. |
+| Renaming or confirming | Keep the draft through a layout switch. Cancel or dismiss without writing. Discard pending actions on navigation. Never restore them through history. |
+| Completed | Announce the outcome. Keep the reader on the relevant list or detail. Restore focus to a control that still exists. |
+
+### Sign-in and Settings
+
+Keep [the server's existing page paths](../../packages/atode_server/lib/src/web/web_files.dart).
+Handle `/invite`, `/recover`, `/verify-email`, `/recover-email` and `/delete-account` before global fragments.
+Keep the one-use cleanup of `signin`, `github` and sensitive fragments. Never copy these into return addresses.
+Retain same-origin checks, existing cookie handling, account restrictions and POST sign-out.
+Keep the one-time recovery panel visible through loading failures. Keep device tokens transient and clear them on dismissal.
+Preserve the server's refusal to delete the last passkey without linked GitHub.
+Only eligible devices can rotate a token. Keep the original warning and explicit confirmation for each action.
+Preserve the unavailable-email state. Opening Settings must never start recovery.
+Keep export, recent sign-in and the typed account name on the separate deletion path.
+Use synthetic data for the review. Run mutation tests only on isolated accounts.
+
+### Web implementation order
+
+1. Add the failing web tests to the application. Run the real entry against an isolated account fixture.
+2. Keep the access check ahead of the shell. Move the existing view sections intact before changing their loading order.
+3. Give one controller ownership of URL parsing, history, focus and the current destination.
+   Keep link paging, group paging, archive selection and confirmation logic in their existing controllers.
+4. Fetch Settings data only when needed. Cancel or ignore late results after route changes and account resets.
+   Keep visibility refresh for Sessions. Protect in-progress edits while a refresh runs.
+5. Repeat the browser matrix with the real controller. Test signed-out, expired-session, disabled-email and recovery paths separately.
+   To roll back the shell, restore the existing view and ignore the local preference. Keep saved records unchanged.
+
+### Renderer experiment
+
+Compare the deterministic Jaspr client with the [official Flutter renderer](https://a2ui.org/concepts/sdks/#renderer-sdk).
+Feed both the same local navigation and link fixtures. Permit only three destination events.
+Keep navigation decisions, permissions and Settings actions in the host. Reject unknown components, functions and events.
+Record which widgets use the protocol and which the host renders.
+Label any fallback explicitly. A successful build alone cannot prove rendering.
+
+The coding tool used ChatGPT sign-in during the experiment. This affects development only.
+The web app depends on Jaspr, the client and the core package. It needs no model service.
+Use no agent transport, paid API or application API key. Keep the experiment outside production packages.
+
+**Keep Jaspr for web navigation.** The [official SDK list](https://a2ui.org/concepts/sdks/#renderer-sdk) identifies a Flutter renderer.
+This review found no official Jaspr renderer there.
+The deterministic Jaspr reference builds ordinary links and uses the existing `WebSearch` parser.
+It reads validated labels. Invalid navigation input produces a visible local fallback notice.
+
+The Flutter Web build used [a2ui_flutter 0.7.0](https://pub.dev/packages/a2ui_flutter/versions/0.7.0)
+and [a2ui_core 0.11.0](https://pub.dev/packages/a2ui_core/versions/0.11.0) with Flutter 3.50.2.
+Its real `A2uiSurface` displayed the JSON buttons horizontally and vertically.
+The host selected the orientation, dispatched the three events and managed history, focus and the drawer.
+Flutter rejected unreviewed input without substituting buttons. The host rendered the sample pages.
+Only the Jaspr reference offers interactive Settings confirmations.
+
+Both hosts loaded the same fixture in Chrome. A fresh visit transferred about 1.25 MB for Jaspr and 10.34 MB for Flutter.
+These uncompressed response totals include fonts and, for Flutter, CanvasKit. They cannot isolate the cost of A2UI.
+Native links already support addresses, normal keyboard behavior and a current-page indicator.
+Adding a second renderer and a validation layer gives little benefit for three fixed destinations.
+
+## Web acceptance
+
+```gherkin
+Scenario: GH133-AC1 Open the library first
+  Given the reader has a valid session and saved links
+  When the reader opens the root address
+  Then Saved links and a saved item appear in the first viewport
+  And the main content has no account management panels
+  And the navigation marks only Saved links as current
+```
+
+```gherkin
+Scenario: GH133-AC2 Open a saved group from Chrome
+  Given Save All generated an encoded session address
+  When the reader opens or refreshes that address
+  Then Sessions shows that group and its links
+  And the page keeps the title Atode and the original query
+  And a tag without the sessions fragment still filters Saved links
+
+Scenario: GH133-AC2 Receive a second session in the same browser tab
+  Given the open tab shows /?tag=session%3AField+notes#sessions
+  When Chrome sends /?tag=session%3AMaps+%2B+caf%C3%A9s#sessions to that tab
+  Then the same tab shows Maps + cafés and its four links
+  And Back and Forward each restore the right group even without a hash change
+  And reloading keeps the selected group and the title Atode
+```
+
+```gherkin
+Scenario: GH133-AC3 Recover the exact search
+  Given the reader applied a search with multiple filters
+  When the reader opens Sessions and Settings and uses Back and Forward
+  Then each history step shows its own destination and filters
+  And returning to Saved links restores the applied search and focus
+  And a refresh keeps the address meaningful
+
+Scenario: GH133-AC3 Follow a result directly into its group
+  Given the address is /?q=stations&state=unread
+  When the reader opens Alpha & Beta from that result and then opens Settings
+  Then one Back returns to /?tag=session%3AAlpha+%26+Beta#sessions
+  And the next Back restores the unread search and the initiating row
+  And Forward visits the group and then Settings
+  And reloading each entry preserves its address and content
+  And the account's saved list position stays intact
+
+Scenario: GH133-AC3 Isolate return state between readers
+  Given a reader opened Settings from a filtered list
+  When another reader opens Settings in the same tab
+  Then Saved links has no return filter or focus from the previous reader
+  And the local wide layout remains available
+```
+
+```gherkin
+Scenario: GH133-AC4 Change the wide layout
+  Given a wide browser has an active search or session
+  When the reader switches between sidebar and top tabs and reloads
+  Then the last wide preference applies without a new history entry
+  And the route and filters stay intact
+
+Scenario: GH133-AC4 Ignore an unusable preference
+  Given the saved preference is invalid or storage refuses access
+  When the reader opens the library
+  Then the default layout works and the reader can still switch layouts
+```
+
+```gherkin
+Scenario: GH133-AC5 Resize with an open drawer
+  Given a reader chose the sidebar on a wide screen
+  When the viewport shrinks below 800 CSS pixels and the reader opens the menu
+  Then the drawer shows the three destinations vertically
+  And widening the viewport closes it and restores the sidebar and visible focus
+```
+
+```gherkin
+Scenario: GH133-AC6 Navigate with a keyboard
+  Given the narrow menu button has focus
+  When the reader presses Enter and moves with Tab and Shift Tab
+  Then focus stays inside the drawer
+  And Escape returns focus to the button
+  And choosing a destination closes the drawer and focuses its heading
+  And the status announces the destination
+```
+
+```gherkin
+Scenario: GH133-AC7 Keep one saved link in two views
+  Given a saved URL belongs to two sessions
+  When the reader opens each session and Saved links
+  Then the same link appears once in each view
+  And renaming or removing a group preserves the link and its other tags
+  And session actions stay out of global navigation
+```
+
+```gherkin
+Scenario: GH133-AC8 Protect account actions
+  Given the reader opens Settings
+  When the reader requests passkey deletion, device revocation or eligible token rotation
+  Then the original warning and separate confirmation appear
+  And canceling or leaving makes no change
+  And history cannot replay a pending action
+  And recovery stays inactive
+```
+
+```gherkin
+Scenario: GH133-AC9 Keep protected routes separate
+  Given the reader has signed out or used a special sign-in path
+  When the browser presents a private destination or a sensitive fragment
+  Then the existing access and one-use address rules take priority
+  And private content and credentials stay out of navigation history
+
+Scenario: GH133-AC9 Remove callback parameters without another history entry
+  Given a return address includes signin, github and a session tag
+  When the app consumes the sign-in results
+  Then replaceState removes both callback parameters and keeps the tag and fragment
+  And Back returns to the page before the callback
+  And Forward opens only the clean address
+```
+
+```gherkin
+Scenario: GH133-AC10 Recover from an empty result or a missing group
+  Given a search has no matches or a group no longer exists
+  When the reader opens its address
+  Then the reader can clear the search or return to all sessions
+  And the page explains the result without losing saved links
+```
+
+```gherkin
+Scenario: GH133-AC11 Compare the same three destinations
+  Given a synthetic navigation surface and saved links
+  When the reviewer selects each destination in Jaspr and Flutter Web
+  Then each working renderer shows the corresponding fixture content
+  And only the three known navigation events can change destinations
+  And the evidence identifies the renderer and any fallback
+```
+
+```gherkin
+Scenario: GH133-AC15 Share the approved design without a runtime generator
+  Given web, extension and Flutter builds use their existing shadcn themes
+  When the navigation token check runs
+  Then CSS and Dart have the same dimensions and both color sets
+  And a changed output fails the check until the developer regenerates it
+  And the application can render all destinations without a model service
+```
+
+## Later slices
+
+Reuse [#126](https://github.com/NakamaDevs/atode/issues/126) for Flutter Sessions across desktop and mobile.
+This review leaves the physical extension checks in [#109](https://github.com/NakamaDevs/atode/issues/109) open.
+It also leaves the production browser check in [#99](https://github.com/NakamaDevs/atode/issues/99) open.
+
+### 1. Flutter desktop
+
+[LinksScreen](../../apps/desktop/lib/src/ui/atode_app.dart) owns search, filters, list and detail panes.
+It pushes Settings with `ShadPageRoute`. Its title bar also offers Save a link and Sync now.
+Use the same three destinations after web review. Add Sessions without replacing the existing local reader.
+Keep Unread, Read and Archived inside Saved links. Keep sync and save actions accessible.
+Measure the remaining width for both panes before adopting a sidebar. Test shrinking and expanding the real window.
+
+```gherkin
+Scenario: GH133-AC12 Keep desktop reader context
+  Given a desktop reader selected a result in a filtered list
+  When the reader opens Sessions and Settings and returns to Saved links
+  Then the query, selection, list position and detail pane remain available
+  And the arrow keys, J, K and Enter still operate on the focused list
+  And opening a session leaves the local saved record intact
+```
+
+### 2. Flutter mobile
+
+[LinksScreen](../../apps/mobile/lib/src/ui/atode_app.dart) pushes `ArchiveScreen` and `SyncScreen`.
+Keep Archive inside Saved links. Keep Sync inside Settings. Add compact navigation with a vertical menu on narrow screens.
+Keep the share inbox, pull-to-sync, offline access and native Back.
+Test phone rotation, large text, TalkBack, VoiceOver and resume after sharing.
+
+```gherkin
+Scenario: GH133-AC13 Keep a shared link available on mobile
+  Given a reader has a local library and a saved group
+  When the reader shares another link while offline and returns to the app
+  Then Saved links shows the new entry
+  And Back dismisses the open menu before leaving the destination
+  And syncing later preserves the group and the shared link
+```
+
+### 3. Chrome extension
+
+[PopupView](../../apps/chrome_extension/lib/src/popup_view.dart) combines Save, Sessions and Search.
+Keep Save, Search and Save all tabs immediately accessible. Use compact controls. Omit the desktop sidebar.
+Route Settings to [Options](../../apps/chrome_extension/lib/src/options_view.dart). Keep account controls out of the save flow.
+Retain the [manifest commands](../../apps/chrome_extension/web/manifest.json) `save-tab`, `save-all-tabs` and `open-atode`.
+Keep context menus, existing completion checks and the encoded destination.
+Keep pinned tabs open by default. Preserve both “Keep the tabs open” and “Also close pinned tabs”.
+
+```gherkin
+Scenario: GH133-AC14 Save a Chrome window without losing a tab
+  Given a Chrome window contains a pinned tab and a previously saved URL
+  When the reader uses Save all tabs in the popup or by shortcut
+  Then the session opens at its encoded address with the title Atode
+  And the main library keeps one record for the previously saved URL
+  And the default behavior keeps pinned tabs and tabs that changed during the save
+  And the extension leaves tabs open if it cannot verify completion
+```
+
+## Evidence required before delivery
+
+Start with the current entry point against synthetic responses. Record the baseline, failing checks and passing candidate separately.
+Compare both wide layouts, phone widths, keyboard focus, real zoom and both system themes.
+Check the accessibility tree separately from spoken screen-reader output.
+Repeat the web contract against the integrated app with isolated authentication and server tests before shipping.
+Run local review, `mise run verify` and the release-specific E2E checks on the delivery revision.
+Later require Flutter widget tests, desktop interaction and Maestro on iOS and Android.
+Verify Chrome toolbar, context menu, shortcuts and Save All on the exact built extension.
+Record the revision, artifact identity, commands, results and gaps for each surface.
+Roll back the web changes together. The design requires no data migration.
