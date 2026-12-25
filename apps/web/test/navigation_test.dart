@@ -7,6 +7,7 @@ import 'package:atode_web/src/search.dart';
 import 'package:test/test.dart';
 
 import 'app_controller_test.dart' show FakeApi;
+import 'passkey_controller_test.dart' show FakePasskeys, FakeAccount;
 
 const alpha = 'session:Alpha & Beta';
 const maps = 'session:Maps + cafés';
@@ -28,6 +29,14 @@ final class _Account extends FakeApi {
         source: 'chromeExtension',
       ),
     ];
+  }
+
+  String owner = 'ada';
+
+  @override
+  Future<String> me() async {
+    await super.me();
+    return owner;
   }
 
   Completer<void>? pause;
@@ -177,6 +186,61 @@ void main() {
     expect(app.login, isEmpty);
     await app.showAddress(alphaQuery, '#sessions');
     expect(app.sessions.open, isFalse);
+  });
+
+  for (final query in ['', filtered]) {
+    test(
+      'GH133-AC9 rechecks access before showing cached links "$query"',
+      () async {
+        await app.start(search: query);
+        await app.visit('/#settings');
+        api.meError = const SessionEnded();
+        await app.showAddress(query, '');
+        expect(app.phase, Phase.signedOut);
+        expect(app.links, isEmpty);
+        expect(app.results, isNull);
+        expect(app.login, isEmpty);
+      },
+    );
+  }
+
+  test('GH133-AC9 a changed account cannot see a cached search', () async {
+    await app.start(search: filtered);
+    await app.visit('/#sessions');
+    api.owner = 'another reader';
+    await app.showAddress(filtered, '');
+    expect(app.phase, Phase.signedOut);
+    expect(app.results, isNull);
+    expect(app.login, isEmpty);
+  });
+
+  test(
+    'GH133-AC9 Back while signed out changes the passkey destination',
+    () async {
+      final guest = FakeAccount();
+      final controller = AppController(guest, passkeys: FakePasskeys(guest));
+      await controller.start(fragment: '#settings');
+      expect(controller.phase, Phase.signedOut);
+      await controller.showAddress(filtered, '');
+      expect(controller.phase, Phase.signedOut);
+      expect(controller.results, isNull);
+      await controller.signInWithPasskey();
+      expect(controller.destination, Destination.links);
+      expect(controller.linksAddress, '/$filtered');
+    },
+  );
+
+  test('GH133-AC3 retry uses the submitted or cleared search', () async {
+    await app.start(search: '?q=first');
+    await app.find(
+      const WebSearch(text: 'stations', state: SearchState.unread),
+    );
+    await app.retryPage();
+    expect(app.linksAddress, '/$filtered');
+    await app.clearSearch();
+    await app.retryPage();
+    expect(app.linksAddress, '/');
+    expect(app.results, isNull);
   });
 
   test('GH133-AC10 invalid percent escapes cannot prevent sign-in', () async {

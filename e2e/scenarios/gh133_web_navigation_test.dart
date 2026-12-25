@@ -305,6 +305,42 @@ void main() {
         );
       });
 
+      test('GH133-AC8 keyboard returns from an unconfirmed action', () async {
+        Future<void> openAndCancel(
+          String action,
+          String target,
+          String cancel,
+        ) async {
+          final trigger = '[data-action="$action"]';
+          await page.focus(trigger);
+          await page.keyboard.press(Key.enter);
+          await focus(target);
+          if (target != cancel) await page.focus(cancel);
+          await page.keyboard.press(Key.enter);
+          await focus(trigger);
+          expect(await page.$(cancel), isEmpty);
+        }
+
+        await page.click(settings);
+        await at('#settings', 'Settings');
+        const cancel = '[data-action="cancel"]';
+        await openAndCancel('rotate', cancel, cancel);
+        await openAndCancel('revoke', cancel, cancel);
+        await page.click(sessions);
+        await at('#sessions', 'Sessions');
+        await page.click('[data-action="open-session"]');
+        await see('[data-test="session-title"]');
+        const back = '[data-action="cancel-session"]';
+        await openAndCancel('remove-session', back, back);
+        await openAndCancel(
+          'rename-session',
+          '[data-test="session-name"]',
+          back,
+        );
+        await page.click(links);
+        await see(row);
+      });
+
       test(
         'GH133-AC8 leaving Settings cancels a device confirmation',
         () async {

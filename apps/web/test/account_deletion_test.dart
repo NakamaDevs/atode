@@ -185,7 +185,8 @@ void main() {
       api.deleteError = const SessionEnded();
       await page.deleteAccount(person);
       expect(page.phase, DataPhase.signedOut);
-      expect(forgotten, 0);
+      // Clear the private navigation cache even if deletion did not run.
+      expect(forgotten, 1);
     });
   });
 
