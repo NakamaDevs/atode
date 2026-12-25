@@ -116,6 +116,8 @@ Keep archived links available under the existing filters. Retain archive selecti
 ### Size and focus
 
 Start the drawer below **800 CSS pixels**. Test both sides of the boundary, phone landscape and zoom.
+Generate the browser media query from the same width as the CSS and Flutter exports.
+Read it at startup. WebKit can run the deferred Jaspr entry before CSS values become available.
 At wider sizes, keep the navigation visible while the reader scrolls.
 Restore the chosen wide layout after resizing. Do not save the drawer as a preference.
 Keep one active navigation set in the accessibility tree.

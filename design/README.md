@@ -40,11 +40,12 @@ The repository uses pnpm's seven-day release delay. No app loads the CLI, an age
 | --- | --- |
 | [Token snapshot](../tools/design/navigation.json) | Resolved values and source checksums. No local paths. |
 | [Shared stylesheet](../packages/atode_web_theme/atode.css) | The generated section provides `--nav-*` variables for the web app, admin and Chrome extension. |
+| [Browser breakpoint](../apps/web/lib/src/navigation_breakpoint.dart) | The web app uses the generated media query before styles load. |
 | [Flutter tokens](../packages/atode_theme/lib/navigation_tokens.dart) | Use `AtodeNavigationTokens.wide` for sizes and `AtodeNavigationTokens(brightness).active` for colors. |
 
 Both themes keep the shadcn base. The web theme tests and Flutter tests check base colors and the radius.
 Changing these values requires agreement with the base theme.
-`python scripts/design_tokens.py --check` verifies the snapshot and generated files offline during the script tests.
+`python scripts/design_tokens.py --check` verifies the snapshot, themes and browser breakpoint offline during the script tests.
 `mise run design:check` also evaluates the live design with Elyx. Run it after editing a board.
 Regeneration runs from design to code. Source edits belong in Elyx. A layout edit cannot change application logic.
 See [the navigation spec](../docs/specs/gh-133-global-navigation.md) for the browser and keyboard checks.

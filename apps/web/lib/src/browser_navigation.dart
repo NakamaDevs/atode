@@ -9,6 +9,7 @@ import 'package:web/web.dart' as web;
 
 import 'app_controller.dart';
 import 'browser_viewport.dart';
+import 'navigation_breakpoint.dart';
 
 const _entriesStorage = 'atode.navigation.entries.v1';
 const _layoutStorage = 'atode.navigation.v1';
@@ -43,9 +44,8 @@ final class BrowserNavigation {
   late final AppController _app;
   final _window = web.window;
   final _history = web.window.history;
-  late final _media = _window.matchMedia(
-    '(width < ${_window.getComputedStyle(web.document.documentElement!).getPropertyValue('--nav-wide').trim()})',
-  );
+  // The first layout must also work before the stylesheet loads.
+  late final _media = _window.matchMedia(narrowNavigationQuery);
   bool get narrow => _media.matches;
   String wide = 'tabs';
   String get layout => narrow ? 'drawer' : wide;
