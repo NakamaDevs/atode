@@ -58,7 +58,7 @@ surface, a viewport width, and one sentence that says what the image shows.
 | `extension-options-connected.png` | The options page after a good connection |
 | `web-signed-out-light.png`, `web-signed-out-dark.png` | The web app with no session |
 | `web-not-invited-light.png` | The web app after a GitHub account that is not invited tried to sign in |
-| `web-signed-in-light.png`, `web-signed-in-dark.png` | The web app with links and devices, one device revoked |
+| `web-signed-in-light.png`, `web-signed-in-dark.png` | The signed-in web app with saved links |
 | `web-add-device-light.png`, `web-add-device-dark.png` | The token of a new device, shown once, with the placeholder token |
 | `web-revoke-confirm-light.png` | The confirmation before a device is revoked |
 | `web-error-light.png` | The message for a device with no name |
@@ -107,7 +107,8 @@ Scenario: GH46-AC4 Accept only synthetic page text
   Then it accepts synthetic text and treats any dot between letters as a host
   And it permits only example.com, example.org, example.net and names under them for hosts and URLs
   And it permits atode.nakamadevs.com only as the default server in extension-options-first-run.png
-  And it rejects IPv4 and IPv6 addresses, single-label URL hosts and localhost
+  And it recognizes the built-in chrome://extensions/shortcuts help address only on Options
+  And it rejects IPv4 and IPv6 addresses, single-label network hosts and localhost
   And it rejects any atode_ token except the placeholder and strings of 32 or more token characters
 ```
 

@@ -3,6 +3,8 @@
 /// `test/screenshots_test.dart` fails when the files and the list differ.
 library;
 
+import 'screenshot_text.dart';
+
 /// A UI surface and the width of its images in CSS pixels, or in logical
 /// pixels for a Flutter app.
 enum Surface {
@@ -46,6 +48,16 @@ final class Shot {
 
   /// Hosts that this image may show although they are not placeholders.
   final Set<String> allowedHosts;
+
+  /// Options explains where to configure shortcuts. This exact Chrome page
+  /// is internal. Keep checking other URLs, including single-label hosts.
+  List<String> checkText(String text) {
+    final help = RegExp(r'(?<!\S)chrome://extensions/shortcuts(?=\.?(?:\s|$))');
+    return privateText(
+      surface == Surface.options ? text.replaceAll(help, ' ') : text,
+      allowedHosts: allowedHosts,
+    );
+  }
 }
 
 const shots = [

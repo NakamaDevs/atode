@@ -108,6 +108,21 @@ void main() {
       expect(privateText('docs.example.org and example.net'), isEmpty);
     });
 
+    test('only Options may show the exact Chrome shortcut hint', () {
+      const hint = 'Open chrome://extensions/shortcuts.';
+      final options = shots.firstWhere((s) => s.surface == Surface.options);
+      expect(options.checkText(hint), isEmpty);
+      expect(shots.first.checkText(hint), isNotEmpty);
+      for (final text in [
+        'https://extensions/shortcuts.',
+        'chrome://extensions/shortcuts?name=value',
+        'chrome://extensions/another',
+        '$hint https://local-server/',
+      ]) {
+        expect(options.checkText(text), isNotEmpty, reason: text);
+      }
+    });
+
     test('refuses a host that is not a placeholder', () {
       expect(privateText('github.com'), hasLength(1));
       expect(privateText('see https://news.ycombinator.com/item'), [
@@ -192,10 +207,7 @@ void main() {
     test('passes the text check', () {
       for (final shot in shots) {
         expect(
-          privateText(
-            fromRecorded(sections[shot.file]!),
-            allowedHosts: shot.allowedHosts,
-          ),
+          shot.checkText(fromRecorded(sections[shot.file]!)),
           isEmpty,
           reason: shot.file,
         );

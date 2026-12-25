@@ -138,7 +138,7 @@ void main() {
           // A placeholder shows only in an empty field.
           .map((i) => i.value || i.placeholder),
       ].filter(Boolean).join('\\n')''');
-      final findings = privateText(text, allowedHosts: shot.allowedHosts);
+      final findings = shot.checkText(text);
       if (findings.isNotEmpty) {
         fail('$file would show ${findings.join(', ')}. No image written.');
       }
@@ -596,7 +596,7 @@ void main() {
         fail('The Flutter capture did not write ${shot.file} and its text.');
       }
       final text = record.readAsStringSync().trim();
-      final findings = privateText(text, allowedHosts: shot.allowedHosts);
+      final findings = shot.checkText(text);
       if (findings.isNotEmpty) {
         fail('${shot.file} would show ${findings.join(', ')}. Not taken.');
       }
