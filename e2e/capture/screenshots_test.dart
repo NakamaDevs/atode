@@ -128,13 +128,17 @@ void main() {
     Future<void> capture(Page page, String file) async {
       final shot = shotFor(file);
       await page.bringToFront();
-      await page.evaluate<void>('() => document.activeElement?.blur()');
-      if (shot.surface == Surface.web) {
-        // Chrome paints a sticky bar at the current scroll offset even in
-        // a full-page image. Settings actions can leave it over a section.
-        await page.evaluate<void>('() => window.scrollTo(0, 0)');
-        expect(await page.evaluate<num>('() => window.scrollY'), 0);
-      }
+      // Let the page place focus on its next frame first. Chrome paints
+      // sticky navigation at the scroll offset even in a full-page image.
+      final top = await page.evaluate<num>('''async () => {
+        const paint = () => new Promise(requestAnimationFrame);
+        await paint();
+        document.activeElement?.blur();
+        window.scrollTo({top: 0, behavior: 'instant'});
+        await paint();
+        return window.scrollY;
+      }''');
+      expect(top, 0, reason: file);
       // No button under the pointer, so none shows as pressed.
       await page.mouse.move(const Point(0, 0));
       final text = await page.evaluate<String>('''() => [
