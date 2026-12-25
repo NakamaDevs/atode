@@ -99,7 +99,7 @@ def render(data):
     folder = ROOT / "build/design"
     folder.mkdir(parents=True, exist_ok=True)
     for mode in ("light", "dark"):
-        for board in ("navigation", "library", "groups", "preferences", "drawer", "popup", "palette"):
+        for board in ("navigation", "library", "phone", "groups", "preferences", "drawer", "popup", "palette"):
             ref = [] if board == "navigation" else ["--ref", board]
             subprocess.run([
                 ELYX, "render", "design/navigation.elyx", "--no-annotations", *ref,
@@ -123,7 +123,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--write", action="store_true", help="Evaluate Elyx and refresh both themes.")
-    action.add_argument("--render", action="store_true", help="Check and render both boards under build/design.")
+    action.add_argument("--render", action="store_true", help="Check and render all boards under build/design.")
     action.add_argument("--verify", action="store_true", help="Validate boards and compare the live export.")
     action.add_argument("--check", action="store_true", help="Check saved sources and outputs offline.")
     args = parser.parse_args()

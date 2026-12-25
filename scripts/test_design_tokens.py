@@ -1,6 +1,7 @@
 """GH133-AC15. The shared design must stay verifiable without Node or Elyx."""
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -44,6 +45,27 @@ class NavigationTokensTest(unittest.TestCase):
             for name, color in data[mode].items():
                 self.assertIn(f"--nav-{name}: {color};", css)
                 self.assertIn(f"Color(0xff{color[1:]})", dart)
+
+    def test_app_and_design_references_resolve_offline(self):
+        data = json.loads((ROOT / CACHE).read_text())
+        names = data["sizes"].keys() | data["light"].keys()
+        # A missing CSS variable otherwise drops the declaration silently.
+        for source in [
+            *sorted((ROOT / "apps").glob("*/web/*.css")),
+            ROOT / "apps/web/lib/src/browser_navigation.dart",
+            ROOT / "tools/design/viewer/viewer.css",
+            *sorted((ROOT / "design").glob("*.elyx")),
+        ]:
+            used = set(re.findall(r"(?:--nav-|\bT\.nav\.)([a-z][a-z-]*)", source.read_text(encoding="utf-8")))
+            self.assertFalse(used - names, f"{source.name} has unknown tokens {sorted(used - names)}")
+
+    def test_viewer_offers_the_wide_and_phone_boards(self):
+        boards = (ROOT / "design/navigation.elyx").read_text(encoding="utf-8")
+        viewer = (ROOT / "tools/design/viewer/index.html").read_text(encoding="utf-8")
+        for ref in ("library", "phone", "groups", "drawer", "preferences", "popup", "palette"):
+            with self.subTest(ref=ref):
+                self.assertIn(ref, re.findall(r"export (\w+) = frame", boards))
+                self.assertIn(ref, re.findall(r'<option value="(\w+)">', viewer))
 
     def test_drift_fails_without_touching_the_files(self):
         with TemporaryDirectory() as temp:

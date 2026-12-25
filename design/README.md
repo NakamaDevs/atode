@@ -2,9 +2,12 @@
 
 Open the repository root in [Elyx](https://elyx.design/docs/get-started/what-is-elyx).
 [elyx.json](../elyx.json) points to the design files, the existing bookmark and the bundled Inter fonts.
-Use [navigation.elyx](navigation.elyx) to compare the two wide layouts, Settings, the drawer, the popup reference and token samples.
+Use [navigation.elyx](navigation.elyx) to compare the signed-in screens and token samples.
+The wide boards show Saved links with tabs and Sessions with a sidebar at 1024 × 660.
+The phone boards show the list and menu at 390 × 844. Settings includes the entire page.
 Use [components.elyx](components.elyx) to adjust the reusable layers.
-The popup is a design direction. The boards use synthetic content and omit some secondary controls.
+The compact popup is a proposal. These boards use synthetic content.
+Compare rendered text and shadows in the target client. Font rasterization can differ.
 The app owns behavior, accessible names, security checks and responsive layout.
 
 ## Edit once

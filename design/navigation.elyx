@@ -6,118 +6,265 @@ import "./assets/devices.svg" as devicesIcon
 import "./assets/backup.svg" as backupIcon
 import "./assets/data.svg" as dataIcon
 import "./assets/settings.svg" as settingsIcon
+import "./assets/tabs.svg" as tabsIcon
+import "./assets/sidebar.svg" as sidebarIcon
+import "./assets/archive.svg" as archiveIcon
 
-// Saved links with the default top strip.
+// The wide references use a 1024 × 660 CSS pixel viewport.
 export library = frame {
-  left: 0px, top: 0px, width: 1024px, height: 660px, fill: T.nav.page,
-  children: [bar, heading, query, filters, active, all, choices, order, separator, first, second, third, fourth],
+  left: 0px, top: 0px, width: 1024px, height: 660px, overflow: .clip, fill: T.nav.page,
+  children: [bar, heading, count, query, filters, active, all, choices, order, archive, separator, first, second, third, fourth, fifth],
   bar = frame : C.tabs {left: 0px, top: 0px},
-  heading = text {left: 96px, top: 106px, font-size: 30, font-style: "SemiBold", letter-spacing: -4%, contents: "Saved links", fill: T.nav.ink},
-  query = frame : C.search {left: 96px, top: 166px},
-  filters = frame : C.filterButton {right: 96px, top: 166px},
-  active = frame {left: 96px, top: 232px, width: 46px, height: 36px, corner-radius: 18px, fill: T.nav.selected},
-  all = text {left: 111px, top: 242px, font-size: 13, font-style: "SemiBold", contents: "All", fill: T.nav.active},
-  choices = text {left: 160px, top: 242px, font-size: 13, font-style: "Medium", contents: "Unread         Read         Archived", fill: T.nav.subtle},
-  order = text {right: 100px, top: 242px, font-size: 13, contents: "Newest first", fill: T.nav.subtle},
-  separator = shape {type: .rect, left: 96px, top: 281px, width: 832px, height: 1px, fill: T.nav.line},
-  first = frame : C.story {left: 96px, top: 282px},
+  heading = text {left: 45px, top: 106px, font-size: 26, font-style: "SemiBold", letter-spacing: -4%, contents: "Saved links", fill: T.nav.ink},
+  count = frame : C.count {left: 190px, top: 110px},
+  query = frame : C.search {left: 45px, top: 161px},
+  filters = frame : C.filterButton {right: 45px, top: 161px},
+  active = frame {left: 45px, top: 227px, width: 46px, height: 36px, corner-radius: 18px, fill: T.nav.selected},
+  all = text {left: 60px, top: 237px, font-size: 13, font-style: "SemiBold", contents: "All", fill: T.nav.active},
+  choices = text {left: 109px, top: 237px, font-size: 13, font-style: "Medium", contents: "Unread         Read         Archived", fill: T.nav.subtle},
+  order = text {right: 95px, top: 237px, font-size: 13, contents: "Newest first", fill: T.nav.subtle},
+  archive = asset {right: 58px, top: 236px, width: T.nav.icon, height: T.nav.icon, contents: archiveIcon, fill: T.nav.subtle},
+  separator = shape {type: .rect, left: 45px, top: 276px, width: 934px, height: 1px, fill: T.nav.line},
+  first = frame : C.story {left: 45px, top: 277px},
   second = frame : C.story {
-    left: 96px, top: 359px,
-    tile {fill: T.nav.blue},
-    initial {contents: "T", fill: T.nav.blue},
+    left: 45px, top: 354px,
+    tile {fill: T.nav.green},
+    initial {contents: "T", fill: [T.nav.green, {color: T.nav.ink, opacity: 0.24}]},
     title {contents: "How to read a tide table"},
-    site {contents: "tideline.example    /    Field notes"}
+    site {contents: "tideline.example"},
+    divider {left: 173px},
+    groupIcon {left: 186px},
+    sessionName {left: 205px, contents: "Field notes"}
   },
   third = frame : C.story {
-    left: 96px, top: 436px,
-    tile {fill: T.nav.amber},
-    initial {contents: "G", fill: T.nav.amber},
+    left: 45px, top: 431px,
+    tile {fill: T.nav.brown},
+    initial {contents: "G", fill: [T.nav.brown, {color: T.nav.ink, opacity: 0.24}]},
     title {contents: "Building a color system for maps"},
-    site {contents: "gridline.example    /    Studio references"},
-    state {contents: "✓   Read", fill: T.nav.subtle},
+    site {contents: "gridline.example"},
+    divider {left: 174px},
+    groupIcon {left: 187px},
+    sessionName {left: 206px, contents: "Studio references  +1"},
+    state {contents: "✓  Read", fill: T.nav.subtle},
     date {contents: "Dec 23"}
   },
   fourth = frame : C.story {
-    left: 96px, top: 513px,
-    tile {fill: T.nav.teal},
-    initial {contents: "W", fill: T.nav.teal},
+    left: 45px, top: 508px,
+    tile {fill: T.nav.blue},
+    initial {contents: "W", fill: [T.nav.blue, {color: T.nav.ink, opacity: 0.24}]},
     title {contents: "The small stations along the coast"},
-    site {contents: "waypoint.example    /    Maps + cafés"},
+    site {contents: "waypoint.example"},
+    divider {left: 184px},
+    groupIcon {left: 197px},
+    sessionName {left: 216px, contents: "Maps + cafés"},
     date {contents: "Dec 23"}
+  },
+  fifth = frame : C.story {
+    left: 45px, top: 585px,
+    tile {fill: T.nav.indigo},
+    initial {contents: "F", fill: [T.nav.indigo, {color: T.nav.ink, opacity: 0.24}]},
+    title {contents: "The bookbinder’s notebook"},
+    site {contents: "folio.example"},
+    divider {left: 152px},
+    groupIcon {left: 165px},
+    sessionName {left: 184px, contents: "Studio references"},
+    state {contents: "✓  Read", fill: T.nav.subtle},
+    date {contents: "Dec 22"}
   }
 }
 
-// The same destinations in the optional sidebar.
+// The optional wide sidebar keeps Sessions in the middle.
 export groups = frame {
-  left: 0px, top: 726px, width: 1024px, height: 660px, fill: T.nav.page,
-  children: [rail, heading, explanation, line, notes, studio, maps],
+  left: 0px, top: 726px, width: 1024px, height: 660px, overflow: .clip, fill: T.nav.page,
+  children: [rail, heading, count, explanation, line, notes, studio, maps, help],
   rail = frame : C.sidebar {left: 0px, top: 0px},
-  heading = text {left: 256px, top: 48px, font-size: 30, font-style: "SemiBold", letter-spacing: -4%, contents: "Sessions", fill: T.nav.ink},
-  explanation = text {left: 256px, top: 99px, font-size: 14, contents: "Tabs saved together. Each page also stays in Saved links.", fill: T.nav.subtle},
-  line = shape {type: .rect, left: 256px, top: 144px, width: 718px, height: 1px, fill: T.nav.line},
-  notes = frame : C.sessionRow {left: 256px, top: 145px},
+  heading = text {left: 250px, top: 48px, font-size: 26, font-style: "SemiBold", letter-spacing: -4%, contents: "Sessions", fill: T.nav.ink},
+  count = frame : C.count {left: 368px, top: 52px, width: 26px, label {contents: "3"}},
+  explanation = text {left: 250px, top: 95px, font-size: 14, contents: "Tabs saved together. Each page also stays in Saved links.", fill: T.nav.subtle},
+  line = shape {type: .rect, left: 250px, top: 139px, width: 729px, height: 1px, fill: T.nav.line},
+  notes = frame : C.sessionRow {left: 250px, top: 140px},
   studio = frame : C.sessionRow {
-    left: 256px, top: 241px,
-    groupName {contents: "Studio references"},
-    detail {contents: "4 tabs · Dec 24"}
+    left: 250px, top: 227px,
+    groupName {contents: "Studio references"}
   },
   maps = frame : C.sessionRow {
-    left: 256px, top: 337px,
+    left: 250px, top: 314px,
     groupName {contents: "Maps + cafés"},
-    detail {contents: "4 tabs · Dec 23"}
+    detail {contents: "4 tabs · 2026-12-23 13:00"}
+  },
+  help = text {left: 250px, top: 424px, font-size: 14, contents: "To open all tabs of a session in a new window, choose \"Sessions\" in the Atode extension.", fill: T.nav.subtle}
+}
+
+// The compact menu opens over the current page.
+export drawer = frame {
+  left: 1534px, top: 0px, width: 390px, height: 844px, overflow: .clip, fill: T.nav.page,
+  children: [bar, intro, notes, studio, maps, shade, menu, close],
+  intro = text {left: 20px, top: 128px, width: 350px, font-size: 14, contents: "Tabs saved together. Each page also stays in Saved links.", fill: T.nav.subtle},
+  notes = frame : C.sessionRow {left: 20px, top: 195px, width: 350px, height: 79px},
+  studio = frame : notes {top: 274px},
+  maps = frame : notes {top: 353px},
+  bar = frame : C.phoneBar {left: 0px, top: 0px},
+  shade = frame {left: 0px, top: 0px, width: 100%, height: 100%, fill: T.nav.ink, opacity: 0.42},
+  menu = frame : C.sidebar {
+    left: 0px, top: 0px, width: T.nav.drawer, height: 100%,
+    sideLogo {left: 24px, top: 19px},
+    sideLinks {width: 286px, top: 80px},
+    sideSessions {width: 286px, top: 133px},
+    sideSettings {width: 286px, top: 186px},
+    divider {bottom: 76px},
+    sideAvatar {bottom: 26px},
+    reader {bottom: 34px, contents: "Demo reader"},
+    switcher {display: .none},
+    edge {display: .none}
+  },
+  close = asset {left: 270px, top: 26px, width: 20px, height: 20px, contents: closeIcon, fill: T.nav.subtle}
+}
+
+export phone = frame {
+  left: 1088px, top: 0px, width: 390px, height: 844px, overflow: .clip, fill: T.nav.page,
+  children: [bar, heading, count, query, filters, active, all, choices, archive, separator, first, second, third, fourth, fifth, sixth, seventh],
+  bar = frame : C.phoneBar {left: 0px, top: 0px},
+  heading = text {left: T.nav.phone-gutter, top: 86px, font-size: 26, font-style: "SemiBold", letter-spacing: -4%, contents: "Saved links", fill: T.nav.ink},
+  count = frame : C.count {left: 165px, top: 90px},
+  query = frame : C.search {
+    left: T.nav.phone-gutter, top: 136px, width: 257px,
+    glass {left: 12px}, hint {left: 38px, font-size: 16}
+  },
+  filters = frame : C.filterButton {right: T.nav.phone-gutter, top: 136px, width: 85px, controls {left: 12px}, filterLabel {left: 34px, font-size: 13}},
+  active = frame {left: T.nav.phone-gutter, top: 196px, width: 40px, height: 40px, corner-radius: 20px, fill: T.nav.selected},
+  all = text {left: 32px, top: 208px, font-size: 13, font-style: "SemiBold", contents: "All", fill: T.nav.active},
+  choices = text {left: 73px, top: 208px, font-size: 13, font-style: "Medium", contents: "Unread       Read       Archived", fill: T.nav.subtle},
+  archive = asset {right: 32px, top: 207px, width: T.nav.icon, height: T.nav.icon, contents: archiveIcon, fill: T.nav.subtle},
+  separator = shape {type: .rect, left: T.nav.phone-gutter, top: 246px, width: 350px, height: 1px, fill: T.nav.line},
+  first = frame : C.phoneStory {left: T.nav.phone-gutter, top: 247px},
+  second = frame : C.phoneStory {
+    left: T.nav.phone-gutter, top: 335px,
+    tile {fill: T.nav.green},
+    initial {contents: "T", fill: [T.nav.green, {color: T.nav.ink, opacity: 0.24}]},
+    title {contents: "How to read a tide table"},
+    site {contents: "tideline.example"},
+    groupIcon {left: 146px},
+    sessionName {left: 162px, contents: "Field notes"}
+  },
+  third = frame : C.phoneStory {
+    left: T.nav.phone-gutter, top: 423px,
+    tile {fill: T.nav.brown},
+    initial {contents: "G", fill: [T.nav.brown, {color: T.nav.ink, opacity: 0.24}]},
+    title {contents: "Building a color system for maps"},
+    site {contents: "gridline.example"},
+    groupIcon {left: 147px},
+    sessionName {left: 163px, contents: "Studio references  +1"},
+    state {left: 308px, contents: "✓  Read", fill: T.nav.subtle},
+    date {contents: "Dec 23"}
+  },
+  fourth = frame : C.phoneStory {
+    left: T.nav.phone-gutter, top: 511px,
+    tile {fill: T.nav.blue},
+    initial {contents: "W", fill: [T.nav.blue, {color: T.nav.ink, opacity: 0.24}]},
+    title {contents: "The small stations along the coast"},
+    site {contents: "waypoint.example"},
+    groupIcon {left: 155px},
+    sessionName {left: 171px, contents: "Maps + cafés"},
+    date {contents: "Dec 23"}
+  },
+  fifth = frame : C.phoneStory {
+    left: T.nav.phone-gutter, top: 599px,
+    tile {fill: T.nav.indigo},
+    initial {contents: "F", fill: [T.nav.indigo, {color: T.nav.ink, opacity: 0.24}]},
+    title {contents: "The bookbinder’s notebook"},
+    site {contents: "folio.example"},
+    groupIcon {left: 127px},
+    sessionName {left: 143px, contents: "Studio references"},
+    state {left: 308px, contents: "✓  Read", fill: T.nav.subtle},
+    date {contents: "Dec 22"}
+  },
+  sixth = frame : C.phoneStory {
+    left: T.nav.phone-gutter, top: 687px,
+    tile {fill: T.nav.brown},
+    initial {contents: "U", fill: [T.nav.brown, {color: T.nav.ink, opacity: 0.24}]},
+    title {contents: "Drawing the forest floor"},
+    site {contents: "understory.example"},
+    groupIcon {left: 162px},
+    sessionName {left: 178px, contents: "Field notes"},
+    date {contents: "Dec 22"}
+  },
+  seventh = frame : C.phoneStory {
+    left: T.nav.phone-gutter, top: 775px,
+    tile {fill: T.nav.green},
+    initial {contents: "S", fill: [T.nav.green, {color: T.nav.ink, opacity: 0.24}]},
+    title {contents: "A morning in the old market"},
+    site {contents: "sunday.example"},
+    groupIcon {left: 145px},
+    sessionName {left: 161px, contents: "Maps + cafés"},
+    state {left: 308px, contents: "✓  Read", fill: T.nav.subtle},
+    date {contents: "Dec 21"}
   }
 }
 
+// Full scrollable Settings. Synthetic values only.
 export preferences = frame {
-  left: 1088px, top: 0px, width: 390px, height: 844px, fill: T.nav.page,
-  children: [bar, heading, layout, signIn, email, devices, backups, account, logOut],
+  left: 1980px, top: 0px, width: 390px, height: 1538px, fill: T.nav.page,
+  children: [bar, heading, layout, hint, tabs, tabGlyph, side, sideGlyph, signIn, passkeyDate, status, rename, remove, add, code, github, warning, email, devices, tabletDate, rotate, revoke, line, browser, browserDate, method, revokeBrowser, newDevice, laptop, field, register, backups, accountIcon, account, download, logOut],
   bar = frame : C.phoneBar {left: 0px, top: 0px},
   heading = text {left: T.nav.phone-gutter, top: 86px, font-size: 26, font-style: "SemiBold", letter-spacing: -4%, contents: "Settings", fill: T.nav.ink},
   layout = frame : C.section {
-    left: T.nav.phone-gutter, top: 144px,
+    left: T.nav.phone-gutter, top: 136px, height: 170px,
     symbol {contents: settingsIcon},
     name {contents: "Navigation"},
-    hint {contents: "Top tabs     /     Left sidebar"}
+    hint {top: 49px, contents: "Choose the layout for wide screens on this", fill: T.nav.subtle}
   },
-  signIn = frame : C.section {left: T.nav.phone-gutter, top: 246px},
+  hint = text {left: 38px, top: 208px, font-size: 14, contents: "device.", fill: T.nav.subtle},
+  tabs = frame : C.pill {left: 38px, top: 244px, width: 107px, height: T.nav.target, label {contents: "      Top tabs", font-size: 13}},
+  tabGlyph = asset {left: 51px, top: 257px, width: T.nav.icon, height: T.nav.icon, contents: tabsIcon, fill: T.nav.ink},
+  side = frame : C.pill {
+    left: 153px, top: 244px, width: 127px, height: T.nav.target,
+    fill: T.nav.selected, border: {width: 1px, color: T.nav.active},
+    label {contents: "      Left sidebar", font-size: 13, font-style: "SemiBold", fill: T.nav.active}
+  },
+  sideGlyph = asset {left: 166px, top: 257px, width: T.nav.icon, height: T.nav.icon, contents: sidebarIcon, fill: T.nav.active},
+  signIn = frame : C.section {left: T.nav.phone-gutter, top: 324px, height: 367px, hint {top: 69px, font-style: "SemiBold"}},
+  passkeyDate = text {left: 38px, top: 414px, font-size: 14, contents: "Added 2026-11-01 · last used 2026-12-23 ·", fill: T.nav.subtle},
+  status = text {left: 38px, top: 436px, font-size: 14, contents: "synced", fill: T.nav.subtle},
+  rename = frame : C.pill {left: 38px, top: 465px},
+  remove = frame : C.pill {left: 134px, top: 465px, width: 76px, label {contents: "Delete"}},
+  add = frame : C.pill {left: 38px, top: 519px, width: 132px, label {contents: "Add a passkey"}},
+  code = frame : C.pill {left: 38px, top: 563px, width: 215px, label {contents: "Make a new recovery code"}},
+  github = frame : C.pill {left: 38px, top: 607px, width: 161px, label {contents: "Add GitHub sign-in"}},
+  warning = text {left: 38px, top: 653px, font-size: 14, contents: "A new recovery code ends the old one.", fill: T.nav.subtle},
   email = frame : C.section {
-    left: T.nav.phone-gutter, top: 348px,
+    left: T.nav.phone-gutter, top: 710px,
     symbol {contents: mailIcon},
     name {contents: "Recovery email"},
     hint {contents: "This server sends no email."}
   },
   devices = frame : C.section {
-    left: T.nav.phone-gutter, top: 450px,
+    left: T.nav.phone-gutter, top: 820px, height: 409px,
     symbol {contents: devicesIcon},
     name {contents: "Devices"},
-    hint {contents: "Demo tablet · Token"}
+    hint {top: 69px, contents: "Demo tablet", font-style: "SemiBold"}
   },
+  tabletDate = text {left: 38px, top: 910px, font-size: 14, contents: "Added 2026-11-01 · last used 2026-12-23", fill: T.nav.subtle},
+  rotate = frame : C.pill {left: 38px, top: 939px, width: 118px, label {contents: "Rotate token"}},
+  revoke = frame : C.pill {left: 164px, top: 939px, width: 83px, label {contents: "Revoke"}},
+  line = shape {type: .rect, left: 38px, top: 989px, width: 314px, height: 1px, fill: T.nav.line},
+  browser = text {left: 38px, top: 1005px, font-size: 14, font-style: "SemiBold", contents: "Demo browser", fill: T.nav.ink},
+  browserDate = text {left: 38px, top: 1026px, font-size: 14, contents: "Added 2026-11-01 · last used 2026-12-23 ·", fill: T.nav.subtle},
+  method = text {left: 38px, top: 1049px, font-size: 14, contents: "signed in with passkey", fill: T.nav.subtle},
+  revokeBrowser = frame : C.pill {left: 38px, top: 1077px, width: 83px, label {contents: "Revoke"}},
+  newDevice = text {left: 38px, top: 1141px, font-size: 14, font-style: "Medium", contents: "New device", fill: T.nav.ink},
+  laptop = frame {left: 124px, top: 1131px, width: 217px, height: 36px, corner-radius: 18px, fill: T.nav.chip},
+  field = text {left: 140px, top: 1139px, font-size: 16, contents: "Work laptop", fill: T.nav.subtle},
+  register = frame : C.pill {left: 38px, top: 1175px, width: 109px, label {contents: "Add device"}},
   backups = frame : C.section {
-    left: T.nav.phone-gutter, top: 552px,
+    left: T.nav.phone-gutter, top: 1247px,
     symbol {contents: backupIcon},
     name {contents: "Backups"},
-    hint {contents: "No device has reported a backup."}
+    hint {contents: "No device reported a backup yet."}
   },
-  account = frame : C.section {
-    left: T.nav.phone-gutter, top: 654px,
-    symbol {contents: dataIcon},
-    name {contents: "Account data"},
-    hint {contents: "Back up or delete this account"}
-  },
-  logOut = text {left: 20px, bottom: 48px, font-size: 14, font-style: "Medium", contents: "Sign out", fill: T.nav.active}
-}
-
-export drawer = frame {
-  left: 1534px, top: 0px, width: 390px, height: 844px, fill: T.nav.strip,
-  children: [shade, menu, close],
-  shade = frame {left: 0px, top: 0px, width: 100%, height: 100%, fill: T.nav.ink, opacity: 0.4},
-  menu = frame : C.sidebar {
-    left: 0px, top: 0px, width: T.nav.drawer, height: 100%,
-    sideLinks {width: 286px},
-    sideSessions {width: 286px},
-    sideSettings {width: 286px}
-  },
-  close = asset {left: 266px, top: 33px, width: 20px, height: 20px, contents: closeIcon, fill: T.nav.ink}
+  accountIcon = asset {left: 20px, top: 1359px, width: T.nav.icon, height: T.nav.icon, contents: dataIcon, fill: T.nav.active},
+  account = text {left: 50px, top: 1358px, font-size: 17, font-style: "SemiBold", contents: "Account data", fill: T.nav.ink},
+  download = text {left: 20px, top: 1396px, font-size: 14, contents: "Download a backup, or delete your account", underline: .single, fill: T.nav.active},
+  logOut = frame : C.pill {left: T.nav.phone-gutter, top: 1432px, label {contents: "Sign out"}}
 }
 
 // Compact extension reference. The popup preserves its fast save actions.
