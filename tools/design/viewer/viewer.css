@@ -1,0 +1,47 @@
+body { --margin: clamp(20px, 4vw, 70px); }
+header, .controls, [role=group], .values, .values span { display: flex; align-items: center; gap: 10px; }
+header { padding: 0 var(--margin); height: var(--nav-bar); font-size: 20px; letter-spacing: -0.04em; font-weight: 600; border-bottom: 1px solid var(--nav-line); }
+header svg { width: 28px; height: 28px; border-radius: 25%; fill: var(--nav-on-primary); background: var(--nav-brand); }
+header span { font-weight: 400; color: var(--nav-subtle); }
+header a { margin-left: auto; font-size: 13px; color: var(--nav-active); letter-spacing: 0; text-decoration: none; }
+main { display: grid; margin: auto; max-width: 1560px; grid-template-columns: minmax(0, 1.65fr) minmax(390px, 1fr); gap: var(--margin); padding: 40px var(--margin); }
+h1, h2, h3, p { margin: 0; }
+h1, h2 { letter-spacing: -0.04em; font-size: clamp(26px, 2.4vw, 34px); }
+p { margin-top: 6px; color: var(--nav-subtle); text-wrap: pretty; }
+.controls { justify-content: space-between; margin: 24px 0 14px; flex-wrap: wrap; }
+.controls select { min-height: var(--nav-target); font-weight: 500; }
+[role=group] { gap: 2px; border-radius: var(--radius-4xl); padding: 4px; background: var(--nav-chip); }
+[role=group] button { border: none; background: transparent; padding-inline: 14px; color: var(--nav-subtle); }
+[role=group] button[aria-pressed=true] { background: var(--background); box-shadow: 0 1px 3px var(--nav-line); color: var(--nav-active); }
+.canvas { display: grid; padding: clamp(14px, 2vw, 32px); background: var(--nav-surface); border: 1px solid var(--nav-line); border-radius: var(--nav-tab-radius); place-items: center; cursor: zoom-in; }
+.canvas img { max-width: 100%; max-height: 56vh; border-radius: var(--radius-lg); box-shadow: 0 0 0 1px var(--nav-line), var(--shadow-md); }
+.caption { margin-top: 14px; font-size: 13px; }
+details { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--nav-line); overflow-wrap: anywhere; }
+summary { cursor: pointer; font-weight: 500; color: var(--nav-active); }
+pre { padding: 14px; background: var(--nav-surface); border-radius: var(--radius-lg); overflow: auto; }
+#tokens { min-width: 0; scroll-margin-top: 20px; }
+#status { color: var(--nav-active); font-weight: 500; }
+.lookup { position: sticky; top: 0; padding: 18px 0 14px; background: var(--background); }
+.lookup label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.lookup input[type=search] { width: 100%; padding: 0 16px; height: 46px; font-size: 16px; border-radius: var(--radius-2xl); background: var(--nav-surface); border: 1px solid var(--nav-line); }
+.lookup input::placeholder { color: var(--nav-subtle); }
+article { padding: 19px 0; border-top: 1px solid var(--nav-line); }
+article.changed { border-left: 3px solid var(--nav-danger); padding-left: 10px; }
+h3 { font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+.values { flex-wrap: wrap; gap: 8px 22px; margin: 9px 0 12px; }
+.values span { gap: 7px; font-variant-numeric: tabular-nums; font-size: 13px; }
+.values i { width: 24px; height: 24px; border-radius: var(--nav-radius); box-shadow: inset 0 0 0 1px var(--nav-line); }
+.binding { display: grid; grid-template-columns: 55px minmax(0, 1fr); margin-top: 4px; color: var(--nav-subtle); font-size: 13px; }
+.binding code { padding: 0; background: none; font-size: 12px; user-select: all; overflow-wrap: anywhere; color: var(--foreground); }
+@media (min-width: 960px) and (min-height: 800px) {
+  .design:not(:has(details[open])) { position: sticky; top: 28px; align-self: start; }
+}
+@media (max-width: 959px) {
+  main { grid-template-columns: minmax(0, 1fr); gap: 42px; padding-top: 24px; }
+  .controls select { font-size: 16px; }
+}
+@media (max-width: 393px) {
+  .controls select { width: 100%; }
+  .controls { gap: 8px; }
+  .values { gap: 8px; }
+}

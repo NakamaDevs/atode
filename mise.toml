@@ -73,7 +73,7 @@ description = "Validate Elyx and generate shared CSS and Flutter navigation toke
 run = "python scripts/design_tokens.py --write"
 
 [tasks."design:render"]
-description = "Check the design and render light and dark boards to build/design"
+description = "Check Elyx, render both appearances and build the token viewer in build/design"
 run = "python scripts/design_tokens.py --render"
 
 [tasks."design:check"]

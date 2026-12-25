@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
@@ -39,7 +40,7 @@ def export():
             raise ValueError(f"Unexpected token group or context for {name}.")
         if token["type"] == "number" and not context and 0 < value <= 4096:
             # Elyx exports dimensions as single-precision numbers.
-            number = round(value, 3)
+            number = round(float(value), 3)
             data["sizes"][name] = int(number) if number.is_integer() else number
         elif token["type"] == "color" and (rgb := re.fullmatch(r"rgb\((\d+) (\d+) (\d+) / 1\)", value)):
             data["dark" if context else "light"][name] = "#" + bytes(map(int, rgb.groups())).hex()
@@ -93,6 +94,31 @@ def outputs(data):
     yield DART, "\n".join(dart + ["}", ""])
 
 
+def render(data):
+    """Build an offline viewer only after both platform outputs match Elyx."""
+    folder = ROOT / "build/design"
+    folder.mkdir(parents=True, exist_ok=True)
+    for mode in ("light", "dark"):
+        for board in ("navigation", "library", "groups", "preferences", "drawer", "popup", "palette"):
+            ref = [] if board == "navigation" else ["--ref", board]
+            subprocess.run([
+                ELYX, "render", "design/navigation.elyx", "--no-annotations", *ref,
+                "--context", f"appearance={mode}", "--output", folder / f"{board}-{mode}.png",
+            ], cwd=ROOT, check=True)
+    shutil.copyfile(CSS, folder / "atode.css")
+    (folder / "fonts").mkdir(exist_ok=True)
+    for name in ("Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf", "OFL.txt"):
+        shutil.copyfile(ROOT / "packages/atode_theme/fonts" / name, folder / "fonts" / name)
+    for name in ("viewer.js", "viewer.css", "index.html"):
+        shutil.copyfile(ROOT / "tools/design/viewer" / name, folder / name)
+    # A script keeps the viewer usable from file:// without a web server.
+    values = {key: data[key] for key in ("sizes", "light", "dark")}
+    (folder / "tokens.js").write_text(
+        f"const navigationTokens = {json.dumps(values, sort_keys=True)};\n", encoding="utf-8",
+    )
+    print("Open build/design/index.html to inspect the boards and token values.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
@@ -111,13 +137,7 @@ def main():
             elif path.read_text(encoding="utf-8") != expected:
                 raise ValueError(f"Stale design output: {path.relative_to(ROOT)}")
         if args.render:
-            folder = ROOT / "build/design"
-            folder.mkdir(parents=True, exist_ok=True)
-            for mode in ("light", "dark"):
-                subprocess.run([
-                    ELYX, "render", "design/navigation.elyx", "--no-annotations",
-                    "--context", f"appearance={mode}", "--output", folder / f"navigation-{mode}.png",
-                ], cwd=ROOT, check=True)
+            render(data)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         print(f"{error} Check the design and run mise run design:sync.", file=sys.stderr)
         return 1

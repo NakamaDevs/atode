@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atode · Navigation design</title>
+  <link rel="stylesheet" href="atode.css">
+  <link rel="stylesheet" href="viewer.css">
+  <script defer src="tokens.js"></script>
+  <script defer src="viewer.js"></script>
+</head>
+<body>
+  <header>
+    <svg viewBox="8 8 112 112" aria-hidden="true"><path d="M40 24h48v80L64 84l-24 20z"/></svg>
+    Atode <span>Design</span>
+    <a href="#tokens">Browse tokens</a>
+  </header>
+  <main>
+    <section class="design" aria-labelledby="heading">
+      <h1 id="heading">Navigation</h1>
+      <p>Editable Elyx boards for the shared shadcn theme.</p>
+      <div class="controls">
+        <select id="board" aria-label="Design board">
+          <option value="library">Saved links</option>
+          <option value="groups">Sessions</option>
+          <option value="preferences">Settings</option>
+          <option value="drawer">Phone menu</option>
+          <option value="popup">Extension concept</option>
+          <option value="palette">Token samples</option>
+        </select>
+        <div role="group" aria-label="Board appearance">
+          <button type="button" id="light">Light</button>
+          <button type="button" id="dark">Dark</button>
+        </div>
+      </div>
+      <a class="canvas" id="original" href="library-light.png" target="_blank" rel="noopener">
+        <img id="render" alt="Saved links board" src="library-light.png">
+      </a>
+      <p class="caption">Select the board to view it at full size. These images use synthetic data.</p>
+      <details>
+        <summary>Update the design</summary>
+        <p>Edit <code>design/tokens/navigation.elyx</code> or its dark variant. Run these commands from the repository root.</p>
+        <pre>mise run design:sync
+mise run design:render</pre>
+        <p>Refresh this page after each export. The renderer checks the CSS and Flutter outputs first.</p>
+      </details>
+    </section>
+    <section id="tokens" aria-labelledby="tokens-title">
+      <h2 id="tokens-title">Design tokens</h2>
+      <p id="status" role="status">Checking the exported theme…</p>
+      <div class="lookup">
+        <label for="filter">Filter by token name, code or value</label>
+        <input type="search" id="filter" placeholder="Search tokens" autocomplete="off">
+      </div>
+      <p id="empty" hidden>No matching tokens.</p>
+      <div id="rows"></div>
+    </section>
+  </main>
+  <template>
+    <article>
+      <h3></h3>
+      <div class="values"></div>
+      <div class="binding">CSS <code></code></div>
+      <div class="binding">Flutter <code></code></div>
+    </article>
+  </template>
+</body>
+</html>

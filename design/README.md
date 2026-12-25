@@ -20,7 +20,11 @@ mise run design:check
 mise run design:render
 ```
 
-4. Inspect `build/design/navigation-light.png` and `build/design/navigation-dark.png`. Compare the changed controls with the running app.
+4. Open `build/design/index.html` locally. Choose a board and switch between Light and Dark.
+   Search by token, CSS variable, Flutter name or value. Each row shows both appearances or one size.
+   The viewer marks changes to its copy of the current CSS. Rerun the export to check the live sources.
+   Compare the changed controls with the running app. The viewer also links each full-size image.
+   `build/design/navigation-light.png` and `build/design/navigation-dark.png` show the full canvas.
 5. Review and commit the source and generated changes together. Keep generated images in `build/` unless you need release evidence.
 
 The [official CLI](https://elyx.design/docs/ai/elyx-cli) validates imports and evaluates the appearance variants locally.
