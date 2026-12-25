@@ -110,12 +110,12 @@ const shots = [
   Shot(
     'web-signed-in-light.png',
     Surface.web,
-    'The web app with devices and saved links, one device revoked',
+    'The signed-in web app with saved links',
   ),
   Shot(
     'web-signed-in-dark.png',
     Surface.web,
-    'The web app with devices and saved links, in the dark color scheme',
+    'The signed-in web app with saved links, in the dark color scheme',
   ),
   Shot(
     'web-add-device-light.png',

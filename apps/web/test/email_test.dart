@@ -123,7 +123,7 @@ void main() {
     test('GH55-AC17 the account page loads the address', () async {
       account.signedIn = true;
       email.current = (available: true, email: 'a@b.test', pending: 'c@d.test');
-      await app.start();
+      await app.start(fragment: '#settings');
       expect(app.emailAvailable, isTrue);
       expect(app.email, 'a@b.test');
       expect(app.pendingEmail, 'c@d.test');
@@ -131,7 +131,7 @@ void main() {
 
     test('GH55-AC17 save and remove', () async {
       account.signedIn = true;
-      await app.start();
+      await app.start(fragment: '#settings');
       await app.saveEmail('  ');
       expect(app.notice, 'Enter your email address.');
       expect(email.calls, isEmpty);
@@ -204,7 +204,7 @@ void main() {
       expect(passkeys.calls, [
         'register(invite: CODE, name: null, code: null)',
       ]);
-      expect(went.last, '/');
+      expect(went.last, '/#settings');
       expect(app.phase, Phase.signedIn);
       expect(app.notice, contains('remove each passkey and device'));
       expect(app.passkeys, hasLength(1));

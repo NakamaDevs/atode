@@ -115,6 +115,14 @@ void main() {
         final context = await browser.createIncognitoBrowserContext();
         addTearDown(context.close);
         page = await context.newPage();
+        final errors = <String>[];
+        final subscription = page.onError.listen(
+          (error) => errors.add('$error'),
+        );
+        addTearDown(() async {
+          await subscription.cancel();
+          expect(errors, isEmpty, reason: 'The browser raised an exception.');
+        });
         await page.goto(server.url, wait: Until.networkIdle);
         await see('[data-test="sign-in"]');
         expect(await page.$$('nav'), isEmpty);
@@ -232,6 +240,18 @@ void main() {
         await page.reload(wait: Until.networkIdle);
         await see('[data-layout="tabs"]');
         await at('#settings', 'Settings');
+      });
+
+      test('GH133-AC6 Escape, backdrop and reopen link details', () async {
+        await page.click('#preview-0');
+        await focus('#close-reader');
+        await page.keyboard.press(Key.escape);
+        await focus('#preview-0');
+        await page.click('#preview-0');
+        await focus('#close-reader');
+        await page.mouse.click(const Point(5, 5));
+        await focus('#preview-0');
+        expect(await page.$$('dialog[open]'), isEmpty);
       });
 
       test('GH133-AC6 phone keyboard, focus return and announcement', () async {

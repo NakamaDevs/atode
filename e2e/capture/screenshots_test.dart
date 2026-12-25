@@ -21,6 +21,7 @@ import 'package:atode_e2e/screenshot_list.dart';
 import 'package:atode_e2e/screenshot_text.dart';
 import 'package:atode_e2e/stub_github.dart';
 import 'package:atode_e2e/too_many_proxy.dart';
+import 'package:atode_e2e/web_navigation.dart';
 import 'package:path/path.dart' as p;
 import 'package:puppeteer/puppeteer.dart';
 import 'package:test/test.dart';
@@ -471,6 +472,8 @@ void main() {
     await page.waitForSelector('[data-test="link"]');
     expect(await textOf(page, '[data-test="login"]'), 'demo');
 
+    await captureWeb('web-signed-in');
+    await openWebSettings(page);
     const label = '[data-test="client-label"]';
     const panel = '[data-test="token-panel"]';
     String device(String name) => '[data-test="client"][data-label="$name"]';
@@ -484,8 +487,6 @@ void main() {
     await click(page, '${device('Old phone')} [data-action="confirm"]');
     await page.waitForSelector('${device('Old phone')}.revoked');
     await fill(page, label, '');
-    await captureWeb('web-signed-in');
-
     await page.type(label, 'Work laptop');
     await click(page, '[data-action="add-client"]');
     await page.waitForSelector(panel);

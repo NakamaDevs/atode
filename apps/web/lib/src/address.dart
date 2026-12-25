@@ -9,9 +9,16 @@ String? withoutSignIn(String path, String search, String hash) {
   if (query.isEmpty) return null;
   final pairs = query.split('&');
   // `github` is the result of "Add GitHub sign-in" (GH53-AC16).
-  final kept = pairs.where(
-    (pair) => !const {'signin', 'github'}.contains(pair.split('=').first),
-  );
+  final kept = pairs.where((pair) {
+    try {
+      final key = Uri.decodeQueryComponent(pair.split('=').first);
+      return key != 'signin' && key != 'github';
+    } on FormatException {
+      return true;
+    } on ArgumentError {
+      return true;
+    }
+  });
   if (kept.length == pairs.length) return null;
   final rest = kept.join('&');
   return '$path${rest.isEmpty ? '' : '?$rest'}$hash';

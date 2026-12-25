@@ -16,6 +16,7 @@ import 'dart:io';
 
 import 'package:atode_e2e/extension_harness.dart';
 import 'package:atode_e2e/virtual_authenticator.dart';
+import 'package:atode_e2e/web_navigation.dart';
 import 'package:puppeteer/puppeteer.dart';
 import 'package:test/test.dart';
 
@@ -107,6 +108,7 @@ void main() {
     );
 
     // Sign out, then sign in with the passkey.
+    await openWebSettings(person);
     await Future.wait([
       person.waitForNavigation(wait: Until.networkIdle),
       person.click('[data-action="sign-out"]'),

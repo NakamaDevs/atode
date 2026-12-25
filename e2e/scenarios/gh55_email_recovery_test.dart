@@ -14,6 +14,7 @@ import 'package:atode_e2e/extension_harness.dart';
 import 'package:atode_e2e/stub_email.dart';
 import 'package:atode_e2e/stub_github.dart';
 import 'package:atode_e2e/virtual_authenticator.dart';
+import 'package:atode_e2e/web_navigation.dart';
 import 'package:path/path.dart' as p;
 import 'package:puppeteer/puppeteer.dart';
 import 'package:test/test.dart';
@@ -116,6 +117,7 @@ void main() {
           page.waitForNavigation(wait: Until.networkIdle),
           page.click('[data-action="sign-in"]'),
         ]);
+        await openWebSettings(page);
         await page.waitForSelector('[data-test="email"]');
         expect(await text(page, '[data-test="email-address"]'), 'No address.');
         expect(await page.$$('[data-test="passkey"]'), isEmpty);
@@ -140,6 +142,7 @@ void main() {
           'Your recovery email is set.',
         );
         expect(page.url, isNot(contains('#')));
+        await openWebSettings(page);
         expect(await text(page, '[data-test="email-address"]'), address);
         expect(await page.$$('[data-test="email-pending"]'), isEmpty);
         await screenshot(page, 'gh55-web-email-set.png');
@@ -147,6 +150,7 @@ void main() {
         // The check link works one time.
         await page.goto(checkLink, wait: Until.networkIdle);
         await waitForText(page, '[data-test="notice"]', 'does not work');
+        await openWebSettings(page);
         expect(await text(page, '[data-test="email-address"]'), address);
 
         await Future.wait([
@@ -195,8 +199,9 @@ void main() {
         await screenshot(lost, 'gh55-web-recover-email.png');
         await click(lost, '[data-action="recover-by-email"]');
 
-        // Signed in, with the new passkey and the two lists.
-        await lost.waitForSelector('[data-test="links"]');
+        // The recovery warning must lead to both security lists.
+        await lost.waitForSelector('[data-test="settings"]');
+        expect(lost.url, '${server.url}#settings');
         await waitForText(
           lost,
           '[data-test="notice"]',

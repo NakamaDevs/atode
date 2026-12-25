@@ -1,18 +1,29 @@
+import 'dart:js_interop';
+
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
+import 'package:web/web.dart' as web;
 
 import 'package:atode_core/atode_core.dart' show LinkSource;
 
 import 'account_data_controller.dart' show deleteAccountPath;
 import 'app_controller.dart';
+import 'browser_navigation.dart';
+import 'navigation_icons.dart';
+import 'navigation_link.dart';
 import 'search.dart';
+import 'sessions_controller.dart';
 import 'sessions_view.dart';
+
+part 'navigation_view.dart';
+part 'link_view.dart';
 
 /// The web app, rendered from [AppController]. It holds no logic of its
 /// own: every action goes to the controller.
 class AppView extends StatefulComponent {
   const AppView(
-    this.controller, {
+    this.controller,
+    this.navigation, {
     this.signin,
     this.github,
     this.path = '/',
@@ -29,6 +40,7 @@ class AppView extends StatefulComponent {
   final String fragment;
 
   final AppController controller;
+  final BrowserNavigation navigation;
 
   /// The `signin` query parameter of the page address.
   final String? signin;
@@ -56,11 +68,22 @@ class _AppViewState extends State<AppView> {
       _draft = change(_form);
 
   AppController get _c => component.controller;
+  BrowserNavigation get _nav => component.navigation;
+  bool _menuOpen = false;
+  (LinkRow, int)? _preview;
+  void _update(void Function() edit) => setState(edit);
 
   @override
   void initState() {
     super.initState();
-    _c.onChange = () => setState(() {});
+    _nav
+      ..resized = _resize
+      ..beforeMove = _leave;
+    _c.onChange = () {
+      if (_c.phase == Phase.signedOut) _leave();
+      setState(() {});
+      component.navigation.rendered();
+    };
     _c.viewport?.listen(_c.moved);
     _c.start(
       signin: component.signin,
@@ -72,58 +95,32 @@ class _AppViewState extends State<AppView> {
   }
 
   @override
-  Component build(BuildContext context) => div(classes: 'app', [
-    header([
-      h1([Component.text('Atode')]),
-      if (_c.phase == Phase.signedIn)
-        form(
-          action: '/auth/sign-out',
-          method: FormMethod.post,
-          attributes: {'data-test': 'sign-out-form'},
-          [
-            span(
-              attributes: {'data-test': 'login'},
-              [Component.text(_c.login)],
-            ),
-            button(
-              type: ButtonType.submit,
-              attributes: {'data-action': 'sign-out'},
-              [Component.text('Sign out')],
-            ),
-          ],
-        ),
-    ]),
-    if (_c.notice != null)
-      p(
-        classes: 'notice',
-        attributes: {'data-test': 'notice', 'role': 'status'},
-        [Component.text(_c.notice!)],
-      ),
-    // The code shows in every phase: the server made it, and a failed
-    // load after it must not lose it (GH53-AC17).
-    if (_c.shownRecoveryCode != null) _recoveryPanel(),
-    ...switch (_c.phase) {
-      Phase.loading => [
-        p([Component.text('Loading…')]),
-      ],
-      Phase.signedOut => [_signIn()],
-      Phase.invite => [_invite()],
-      Phase.recover => [_recover(), if (_c.emailOffered) _recoverByEmail()],
-      Phase.recoverEmail => [_recoverEmail()],
-      Phase.signedIn when _c.sessions.open => [
-        SessionsView(_c, linkItem: _linkItem),
-      ],
-      Phase.signedIn => [
-        if (_c.shownToken != null) _tokenPanel(),
-        if (_c.passkeysOffered) _passkeys(),
-        if (_c.emailOffered) _emailSection(),
-        _clients(),
-        _backups(),
-        if (_c.archived != null) _archive() else _links(),
-        _accountData(),
-      ],
-    },
-  ]);
+  Component build(BuildContext context) {
+    if (_c.phase == Phase.signedIn) return _shell();
+    return div(classes: 'app', [
+      header([
+        h1([Component.text('Atode')]),
+      ]),
+      if (_c.notice != null) _notice(),
+      if (_c.shownRecoveryCode != null) _recoveryPanel(),
+      ...switch (_c.phase) {
+        Phase.loading => [
+          p([Component.text('Loading…')]),
+        ],
+        Phase.signedOut => [_signIn()],
+        Phase.invite => [_invite()],
+        Phase.recover => [_recover(), if (_c.emailOffered) _recoverByEmail()],
+        Phase.recoverEmail => [_recoverEmail()],
+        Phase.signedIn => const <Component>[],
+      },
+    ]);
+  }
+
+  Component _notice() => p(
+    classes: 'notice',
+    attributes: {'data-test': 'notice', 'role': 'status'},
+    [Component.text(_c.notice!)],
+  );
 
   Component _signIn() => section(
     classes: 'sign-in',
@@ -363,7 +360,7 @@ class _AppViewState extends State<AppView> {
     classes: 'clients',
     attributes: {'data-test': 'email'},
     [
-      h2([Component.text('Recovery email')]),
+      sectionTitle('Recovery email', 'mail'),
       if (!_c.emailAvailable)
         p(
           attributes: {'data-test': 'email-off'},
@@ -457,7 +454,7 @@ class _AppViewState extends State<AppView> {
     classes: 'clients',
     attributes: {'data-test': 'passkeys'},
     [
-      h2([Component.text('Sign-in')]),
+      sectionTitle('Sign-in', 'key'),
       if (_c.passkeys.isEmpty)
         p(
           attributes: {'data-test': 'no-passkeys-yet'},
@@ -568,7 +565,7 @@ class _AppViewState extends State<AppView> {
     classes: 'clients',
     attributes: {'data-test': 'clients'},
     [
-      h2([Component.text('Devices')]),
+      sectionTitle('Devices', 'devices'),
       if (_c.clients.isEmpty)
         p([Component.text('No devices yet.')])
       else
@@ -613,7 +610,7 @@ class _AppViewState extends State<AppView> {
       classes: 'clients',
       attributes: {'data-test': 'backups'},
       [
-        h2([Component.text('Backups')]),
+        sectionTitle('Backups', 'backup'),
         if (backups == null)
           p([Component.text('The server did not give the backup reports.')])
         else if (backups.isEmpty)
@@ -701,20 +698,12 @@ class _AppViewState extends State<AppView> {
       classes: 'links',
       attributes: {'data-test': 'links'},
       [
-        h2([Component.text('Saved links')]),
-        div(classes: 'actions', [
-          _button('open-sessions', 'Sessions', () {
-            _c.sessions.openList();
-          }),
-          _button('open-archive', 'Archived links', () {
-            _c.openArchive();
-          }),
-        ]),
         _searchForm(),
+        _listTools(),
         if (results != null)
           p(
             classes: 'result-count',
-            attributes: {'data-test': 'result-count'},
+            attributes: {'data-test': 'result-count', 'role': 'status'},
             [
               Component.text(switch (results.length) {
                 0 => 'No link matches the search.',
@@ -728,11 +717,17 @@ class _AppViewState extends State<AppView> {
         else if (_c.pager.length == 0)
           p(
             attributes: {'data-test': 'no-links'},
-            [Component.text('No links saved yet.')],
+            [
+              Component.text(
+                'No links saved yet. Save a page from the extension or a connected device.',
+              ),
+            ],
           ),
         if (results == null && _c.pager.length > 0) _window(),
         if (results != null && results.isNotEmpty)
-          ul([for (final row in results) _linkItem(row)]),
+          ul(classes: 'stories', [
+            for (final (i, row) in results.indexed) _linkItem(row, i),
+          ]),
         if (results != null && _c.moreResults)
           _button('more-results', 'Show more', () {
             _c.showMoreResults();
@@ -770,11 +765,12 @@ class _AppViewState extends State<AppView> {
       attributes: {'data-window': 'links', 'data-count': '$count'},
       [
         space('above', first),
-        ul(key: const ValueKey('rows'), [
+        ul(classes: 'stories', key: const ValueKey('rows'), [
           for (var i = first; i < end; i++)
             switch (_c.pager[i]) {
               final link? => _linkItem(
                 LinkRow(link),
+                i,
                 key: ValueKey(link.normalizedUrl),
               ),
               // Its page loads.
@@ -790,23 +786,6 @@ class _AppViewState extends State<AppView> {
       ],
     );
   }
-
-  Component _linkItem(LinkRow row, {Key? key}) => li(
-    key: key,
-    classes: 'link ${row.state}',
-    attributes: {'data-test': 'link', 'data-url': row.url},
-    [
-      a(
-        href: row.url,
-        target: Target.blank,
-        attributes: {'rel': 'noopener noreferrer'},
-        [Component.text(row.title)],
-      ),
-      span(classes: 'site', [Component.text(row.site)]),
-      span(classes: 'saved', [Component.text(row.saved)]),
-      span(classes: 'state', [Component.text(row.state)]),
-    ],
-  );
 
   /// The search field and the filters (GH-99). Search sends the form to
   /// the controller, which runs `account.findLinks`.
@@ -862,6 +841,7 @@ class _AppViewState extends State<AppView> {
     };
     const flags = [('', 'Any'), ('yes', 'Yes'), ('no', 'No')];
     return form(
+      key: ValueKey(_c.linksAddress),
       classes: 'search',
       attributes: {'data-test': 'search', 'role': 'search'},
       events: {
@@ -873,48 +853,29 @@ class _AppViewState extends State<AppView> {
         },
       },
       [
-        div(classes: 'search-row', [
+        div(classes: 'search-box', [
+          icon('search'),
           label(htmlFor: 'search-text', classes: 'hidden', [
-            Component.text('Search'),
+            Component.text('Search saved links'),
           ]),
           textInput(
             'search-text',
             draft.text,
             (v) => _edit((f) => f.copyWith(text: v)),
-            placeholder: 'Search titles, notes, highlights, and articles',
+            placeholder: 'Search saved links',
             type: InputType.search,
-          ),
-          choice(
-            'search-state',
-            draft.state.name,
-            [
-              for (final state in SearchState.values)
-                (
-                  state.name,
-                  switch (state) {
-                    SearchState.all => 'All',
-                    SearchState.unread => 'Unread',
-                    SearchState.read => 'Read',
-                    SearchState.archived => 'Archived',
-                  },
-                ),
-            ],
-            (v) => _edit(
-              (f) => f.copyWith(
-                state: SearchState.values.asNameMap()[v] ?? SearchState.all,
-              ),
-            ),
           ),
           button(
             type: ButtonType.submit,
+            classes: 'submit',
             disabled: _c.busy,
-            attributes: {'data-action': 'search'},
-            [Component.text('Search')],
+            attributes: {
+              'data-action': 'search',
+              'aria-label': 'Search',
+              'title': 'Search',
+            },
+            [icon('arrow')],
           ),
-          _button('clear-search', 'Clear', () {
-            _draft = null;
-            _c.clearSearch();
-          }),
         ]),
         details(
           attributes: {
@@ -922,8 +883,34 @@ class _AppViewState extends State<AppView> {
             if (_hasFilters(draft)) 'open': '',
           },
           [
-            summary([Component.text('Filters')]),
+            summary([icon('filter'), Component.text('Filters')]),
             div(classes: 'filters', [
+              field(
+                'search-state',
+                'Reading state',
+                choice(
+                  'search-state',
+                  draft.state.name,
+                  [
+                    for (final state in SearchState.values)
+                      (
+                        state.name,
+                        switch (state) {
+                          SearchState.all => 'All',
+                          SearchState.unread => 'Unread',
+                          SearchState.read => 'Read',
+                          SearchState.archived => 'Archived',
+                        },
+                      ),
+                  ],
+                  (v) => _edit(
+                    (f) => f.copyWith(
+                      state:
+                          SearchState.values.asNameMap()[v] ?? SearchState.all,
+                    ),
+                  ),
+                ),
+              ),
               field(
                 'search-tags',
                 'Tags',
@@ -1051,7 +1038,6 @@ class _AppViewState extends State<AppView> {
       classes: 'links archive',
       attributes: {'data-test': 'archive'},
       [
-        h2([Component.text('Archived links')]),
         div(classes: 'actions', [
           _button('close-archive', 'Back to saved links', _c.closeArchive),
         ]),
@@ -1151,7 +1137,7 @@ class _AppViewState extends State<AppView> {
   Component _accountData() => section(
     attributes: {'data-test': 'account-data'},
     [
-      h2([Component.text('Your data')]),
+      sectionTitle('Account data', 'data'),
       p([
         a(
           href: deleteAccountPath,

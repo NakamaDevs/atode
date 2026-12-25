@@ -35,6 +35,15 @@ enum Phase { loading, signedOut, signedIn, invite, recover, recoverEmail }
 /// What the user asked to do with a client, before they confirm it.
 enum ClientAction { rotate, revoke }
 
+enum Destination {
+  links('Saved links'),
+  sessions('Sessions'),
+  settings('Settings');
+
+  const Destination(this.label);
+  final String label;
+}
+
 /// A link as the app shows it (M10-AC9).
 class LinkRow {
   LinkRow(LinkData link)
@@ -43,6 +52,13 @@ class LinkRow {
       url = link.url,
       site = Uri.tryParse(link.url)?.host ?? '',
       saved = dateText(link.savedAt),
+      groups = link.tags
+          .where(
+            (tag) =>
+                tag.startsWith(sessionPrefix) &&
+                tag.length > sessionPrefix.length,
+          )
+          .toList(),
       state = link.archivedAt != null
           ? 'archived'
           : link.readAt != null
@@ -54,6 +70,7 @@ class LinkRow {
   final String title;
   final String url;
   final String site;
+  final List<String> groups;
   final String saved;
   final String state;
 }
@@ -177,6 +194,8 @@ class AppController {
     PasskeyApi? passkeys,
     EmailApi? email,
     this.go,
+    this.push,
+    this.returnSearch,
   }) : _passkeys = passkeys, // ignore: prefer_initializing_formals
        _email = email; // ignore: prefer_initializing_formals
 
@@ -209,20 +228,126 @@ class AppController {
       _changed();
     },
     changed: _changed,
-    closed: _moveSoon,
-    go: go,
+    visit: visit,
+    returnToLinks: () => unawaited(visit(linksAddress)),
+    invalidateLinks: () {
+      _mainReady = false;
+      results = null;
+    },
+    go: (address) {
+      if (!_superseded) go?.call(address);
+    },
   );
 
-  /// Shows the page of a new address with no page load: only its fragment
-  /// changed, as "Open Atode" of the extension does (GH-109).
+  /// Navigation leaves the session tag out of the return search.
+  final String? Function(String login)? returnSearch;
+  final void Function(String address)? push;
+  String get linksAddress => search.address('/');
+  Destination destination = Destination.links;
+  String get heading =>
+      sessions.current?.name ??
+      (archived == null ? destination.label : 'Archived links');
+
+  bool _mainReady = false;
+  bool loadingPage = false;
+  bool loadFailed = false;
+  String _queryString = '';
+  String _fragment = '';
+  int _request = 0;
+  int _running = 0;
+  Completer<void>? _idle;
+  bool get _superseded => _running != _request;
+
+  /// A navigation link writes a new entry. Auth and session repairs use go.
+  Future<void> visit(String address) {
+    if (phase != Phase.signedIn) return Future.value();
+    (push ?? go)?.call(address);
+    final hash = address.indexOf('#');
+    return showAddress(
+      address.substring(1, hash < 0 ? null : hash),
+      hash < 0 ? '' : address.substring(hash),
+    );
+  }
+
+  /// Look at the entire address, including query-only traversals. Wait for
+  /// any write to finish. Only the last request can change the address.
   Future<void> showAddress(String search, String fragment) async {
-    if (phase != Phase.signedIn) return;
-    if (fragment == SessionsController.fragment) {
-      await _run(() => sessions.load(search));
-    } else if (sessions.open) {
-      sessions.reset();
-      _changed();
-      _moveSoon();
+    if (phase != Phase.signedIn && phase != Phase.loading) return;
+    final request = ++_request;
+    final idle = _idle;
+    if (idle != null) await idle.future;
+    if (request != _request || phase != Phase.signedIn) return;
+    await _run(() => _showPage(search, fragment));
+  }
+
+  Future<void> retryPage() => showAddress(_queryString, _fragment);
+
+  void _cancelActions() {
+    renaming = null;
+    deleting = null;
+    confirming = null;
+    _toDelete = null;
+    shownToken = null;
+    shownTokenLabel = null;
+    copied = false;
+  }
+
+  Future<void> _showPage(String query, String fragment) async {
+    _queryString = query;
+    _fragment = fragment;
+    _cancelActions();
+    sessions.reset();
+    _resetArchive();
+    destination = switch (fragment) {
+      '#settings' => Destination.settings,
+      SessionsController.fragment => Destination.sessions,
+      _ => Destination.links,
+    };
+    loadingPage = true;
+    loadFailed = false;
+    _changed();
+    try {
+      switch (destination) {
+        case Destination.settings:
+          await _reload();
+        case Destination.sessions:
+          await sessions.load(query);
+        case Destination.links:
+          if (fragment == '#archive') {
+            await _startArchive();
+          } else {
+            await _showLinks(query);
+          }
+      }
+    } catch (_) {
+      loadFailed = true;
+      rethrow;
+    } finally {
+      loadingPage = false;
+    }
+  }
+
+  Future<void> _showLinks(String query) async {
+    final parsed = WebSearch.parse(query);
+    final next = parsed.search;
+    final changed = next.address('/') != linksAddress;
+    search = next;
+    if (changed || next.isEmpty) _resetResults();
+    if (next.isEmpty) {
+      if (!_mainReady && !await _restorePlace()) await _firstLinks();
+      _mainReady = true;
+    } else if (results == null) {
+      try {
+        await _findFirstPage(next);
+      } on FormatException catch (e) {
+        notice = e.message;
+        return;
+      }
+    }
+    if (parsed.ignored.isNotEmpty) {
+      notice =
+          'The address has a value that is not valid, so the search '
+          'ignores it: ${parsed.ignored.join(', ')}.';
     }
   }
 
@@ -308,6 +433,7 @@ class AppController {
       pager.fix(await _api.recentLinks(shownLinks));
     }
     _goal = null;
+    _mainReady = true;
     _place();
   }
 
@@ -334,9 +460,23 @@ class AppController {
   /// The place to go to, in rows, when the page has drawn the list.
   double? _goal;
 
+  bool get _inList =>
+      phase == Phase.signedIn &&
+      destination == Destination.links &&
+      !loadingPage &&
+      results == null &&
+      archived == null &&
+      search.isEmpty;
+
+  /// Save the measured row before replacing the list with a different view.
+  void keepPlace() {
+    _keep?.cancel();
+    if (_inList && _mainReady) _keepPlace();
+  }
+
   /// The person scrolled, or the window has another size.
   Future<void> moved() async {
-    if (phase != Phase.signedIn || results != null || archived != null) return;
+    if (!_inList) return;
     final at = viewport?.measure();
     if (at == null) return;
     if (_goal case final goal?) {
@@ -346,7 +486,7 @@ class AppController {
     }
     if (_place()) _changed();
     _keep?.cancel();
-    _keep = Timer(const Duration(milliseconds: 500), _keepPlace);
+    _keep = Timer(const Duration(milliseconds: 500), keepPlace);
     await loadShown();
   }
 
@@ -367,7 +507,7 @@ class AppController {
         _changed();
         return;
       }
-      if (change == null) return;
+      if (change == null || !_inList) return;
       moreFailed = false;
       _place();
       _changed();
@@ -559,30 +699,11 @@ class AppController {
       _changed();
       return;
     }
-    final shared = WebSearch.parse(search);
+    _queryString = search;
+    _fragment = fragment;
     await _run(clearNotice: false, () async {
       await _load();
-      // The result of the GitHub link stays. A sign-in notice does not:
-      // the person is signed in.
-      notice = github == null ? null : kept;
-      if (fragment == SessionsController.fragment) {
-        return sessions.load(search);
-      }
-      this.search = shared.search;
-      if (!shared.search.isEmpty) {
-        try {
-          await _findFirstPage(shared.search);
-        } on FormatException catch (e) {
-          // An attribute path with an empty key (GH99-AC13).
-          notice = e.message;
-          return;
-        }
-      }
-      if (shared.ignored.isNotEmpty) {
-        notice =
-            'The address has a value that is not valid, so the search '
-            'ignores it: ${shared.ignored.join(', ')}.';
-      }
+      if (github != null && notice == null) notice = kept;
     });
   }
 
@@ -599,10 +720,13 @@ class AppController {
       _changed();
       return;
     }
+    keepPlace();
     await _run(() async {
       await _findFirstPage(next);
-      search = next;
-      go?.call(next.address('/'));
+      if (!_superseded) {
+        (push ?? go)?.call(next.address('/'));
+        search = next;
+      }
     });
   }
 
@@ -625,15 +749,17 @@ class AppController {
   /// Removes the search and each filter, and shows the newest links
   /// (GH99-AC8).
   Future<void> clearSearch() async {
+    (push ?? go)?.call('/');
     search = const WebSearch();
+    _resetResults();
+    await _run(_firstLinks);
+  }
+
+  void _resetResults() {
     results = null;
     moreResults = false;
     _query = null;
     _findCursor = null;
-    go?.call('/');
-    await _run(() async {
-      await _firstLinks();
-    });
   }
 
   /// Reads the first page of [next]. A refusal leaves [results] as they
@@ -650,7 +776,12 @@ class AppController {
   Future<void> _load() async {
     login = await _api.me();
     phase = Phase.signedIn;
-    await _reload();
+    notice = null;
+    final previous = returnSearch?.call(login);
+    if (_fragment.isNotEmpty && previous != null) {
+      search = WebSearch.parse(previous).search;
+    }
+    await _showPage(_queryString, _fragment);
   }
 
   /// Signs in with a passkey (GH53-AC14).
@@ -721,7 +852,8 @@ class AppController {
         );
       }
       _invite = null;
-      go?.call('/');
+      _fragment = '#settings';
+      go?.call('/#settings');
       await _load();
       notice =
           'You are signed in with a new passkey. Check the lists below, and '
@@ -844,14 +976,16 @@ class AppController {
 
   /// Opens the archive view with the first page of [shownLinks] archived
   /// links (GH69-AC6, GH69-AC18). [showMoreArchived] reads the next one.
-  Future<void> openArchive() => _run(() async {
+  Future<void> openArchive() => visit('/#archive');
+
+  Future<void> _startArchive() async {
     archived = const [];
     _archiveCursor = null;
     moreArchived = false;
     selected = {};
     _toDelete = null;
     await _readArchivePage();
-  });
+  }
 
   /// Adds the next page of archived links to the view (GH69-AC18). It
   /// does nothing when the server has no more.
@@ -870,14 +1004,14 @@ class AppController {
   }
 
   /// Closes the archive view.
-  void closeArchive() {
+  void closeArchive() => unawaited(visit(linksAddress));
+
+  void _resetArchive() {
     archived = null;
     _archiveCursor = null;
     moreArchived = false;
     selected = {};
     _toDelete = null;
-    _changed();
-    _moveSoon();
   }
 
   /// Selects the archived link [key], or clears its selection.
@@ -1058,10 +1192,7 @@ class AppController {
   }
 
   Future<void> _reload() async {
-    final (_, all) = await (
-      _restorePlace().then((done) => done ? null : _firstLinks()),
-      _api.listClients(),
-    ).wait;
+    final all = await _api.listClients();
     clients = [for (final client in all) ClientRow(client)];
     await _loadBackups();
     final passkeyApi = _passkeys;
@@ -1091,6 +1222,9 @@ class AppController {
     Future<void> Function() body, {
     bool clearNotice = true,
   }) async {
+    if (busy) return;
+    final idle = _idle = Completer<void>();
+    _running = _request;
     busy = true;
     if (clearNotice) notice = null;
     _changed();
@@ -1104,27 +1238,25 @@ class AppController {
       // The person closed the prompt. Nothing changed.
     } on PasskeyFailed catch (e) {
       notice = e.message;
-    } on ParallelWaitError<
-      (void, List<ClientInfo>?),
-      (AsyncError?, AsyncError?)
-    > catch (e) {
-      final errors = [e.errors.$1?.error, e.errors.$2?.error];
-      if (errors.any((error) => error is SessionEnded)) {
-        _signedOut();
-      } else {
-        notice = 'The server did not answer. Reload the page to try again.';
-      }
     } catch (_) {
       notice = 'The server did not answer. Reload the page to try again.';
     } finally {
       busy = false;
-      _changed();
-      _moveSoon();
+      _idle = null;
+      idle.complete();
+      if (!_superseded || phase != Phase.signedIn) {
+        _changed();
+        _moveSoon();
+      }
     }
   }
 
   void _signedOut() {
     phase = Phase.signedOut;
+    destination = Destination.links;
+    _mainReady = false;
+    loadFailed = false;
+    _cancelActions();
     sessions.reset();
     login = '';
     pager.clear();
@@ -1132,24 +1264,14 @@ class AppController {
     _keep?.cancel();
     viewport?.store(null);
     search = const WebSearch();
-    results = null;
-    moreResults = false;
-    _query = null;
-    _findCursor = null;
-    archived = null;
-    _archiveCursor = null;
-    moreArchived = false;
-    selected = {};
-    _toDelete = null;
+    _resetResults();
+    _resetArchive();
     clients = const [];
     backups = const [];
-    shownToken = null;
-    shownTokenLabel = null;
-    confirming = null;
     passkeys = const [];
     shownRecoveryCode = null;
-    renaming = null;
-    deleting = null;
+    recoveryCopied = false;
+    emailAvailable = false;
     email = null;
     pendingEmail = null;
   }

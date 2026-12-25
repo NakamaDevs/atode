@@ -12,8 +12,8 @@ under the new version. See `docs/releasing.md`.
 
 ### Changed
 
-- The bundled web theme now shares its navigation colors and sizes with the
-  Flutter theme (#133).
+- The bundled web app opens Saved links first and moves account controls
+  to Settings. Its navigation uses the shared shadcn design tokens (#133).
 - `deploy/selfhost/compose.yaml` uses the image of server 0.16.1 (#113).
 - The shared backup package can write a backup in parts (#94). The server
   does not use it, so nothing changes for the user.

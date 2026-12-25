@@ -3,6 +3,19 @@ import 'package:test/test.dart';
 
 void main() {
   group('withoutSignIn', () {
+    test(
+      'GH133-AC9 drops encoded callbacks without losing a malformed filter',
+      () {
+        expect(
+          withoutSignIn(
+            '/',
+            '?q=%FE&sign%69n=failed&github=linked&tag=one&tag=two',
+            '#sessions',
+          ),
+          '/?q=%FE&tag=one&tag=two#sessions',
+        );
+      },
+    );
     test('GH43-AC3: drops the signin query', () {
       expect(withoutSignIn('/', '?signin=failed', ''), '/');
     });

@@ -10,6 +10,7 @@ import 'package:atode_client/atode_client.dart';
 import 'package:atode_e2e/atode_server_harness.dart';
 import 'package:atode_e2e/extension_harness.dart';
 import 'package:atode_e2e/stub_github.dart';
+import 'package:atode_e2e/web_navigation.dart';
 import 'package:path/path.dart' as p;
 import 'package:puppeteer/puppeteer.dart';
 import 'package:test/test.dart';
@@ -149,6 +150,8 @@ void main() {
             await text(page, '[data-test="link"]'),
             allOf(contains('M10 saved page'), contains('example.com')),
           );
+          await screenshot(page, 'm10-signed-in.png');
+          await openWebSettings(page);
           expect(
             await text(page, '[data-test="clients"]'),
             contains('Migrated client'),
@@ -158,7 +161,7 @@ void main() {
             await text(page, '[data-test="backups"]'),
             contains('No device reported a backup yet.'),
           );
-          await screenshot(page, 'm10-signed-in.png');
+          await screenshot(page, 'm10-settings.png');
 
           // M10-AC11: add a client and read its token once.
           await page.type('[data-test="client-label"]', 'E2E laptop');
@@ -297,6 +300,7 @@ void main() {
           expect(await page.$$('[data-test="notice"]'), isEmpty);
 
           // GH43-AC4: signed out, the page shows the failure.
+          await openWebSettings(page);
           await Future.wait([
             page.waitForNavigation(wait: Until.networkIdle),
             page.click('[data-action="sign-out"]'),

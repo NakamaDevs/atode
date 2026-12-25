@@ -17,6 +17,7 @@ import 'package:atode_e2e/atode_server_harness.dart';
 import 'package:atode_e2e/extension_harness.dart';
 import 'package:atode_e2e/stub_github.dart';
 import 'package:atode_e2e/virtual_authenticator.dart';
+import 'package:atode_e2e/web_navigation.dart';
 import 'package:path/path.dart' as p;
 import 'package:puppeteer/puppeteer.dart';
 import 'package:test/test.dart';
@@ -214,6 +215,7 @@ void main() {
       await person.waitForSelector('[data-test="links"]');
       expect(await text(person, '[data-test="login"]'), personName);
       expect(await person.$$('[data-test="link"]'), isEmpty);
+      await openWebSettings(person);
       expect(await person.$$('[data-test="client"]'), isEmpty);
       expect(await person.$$('[data-test="passkey"]'), hasLength(1));
       expect(await passkeyCount(person), 1);
@@ -253,7 +255,10 @@ void main() {
       await click(person, '[data-action="sign-in-passkey"]');
       await person.waitForSelector('[data-test="links"]');
       expect(await text(person, '[data-test="login"]'), personName);
+      await openWebSettings(person);
       expect(await person.$$('[data-test="client"]'), isEmpty);
+
+      await openSavedLinks(person);
 
       // Nothing in the storage, and no readable cookie (M10-AC14).
       final stored = await person.evaluate<List<dynamic>>(
@@ -314,6 +319,7 @@ void main() {
         return (await person.$$('[data-test="link"][data-url="$savedUrl"]'))
             .isNotEmpty;
       }, reason: 'The web app never listed $savedUrl.');
+      await openWebSettings(person);
       final devices = await text(person, '[data-test="clients"]');
       expect(devices, contains('Chrome on '));
       expect(devices, contains('signed in with passkey'));
@@ -327,10 +333,11 @@ void main() {
       await options.waitForSelector('[data-action="sign-in"]');
       await ExtensionHarness.eventually(() async {
         await person.reload(wait: Until.networkIdle);
-        await person.waitForSelector('[data-test="links"]');
+        await person.waitForSelector('[data-test="settings"]');
         return (await person.$$('[data-test="client"].revoked')).length == 1;
       }, reason: 'The web app never showed the device as revoked.');
       expect(await person.$$('[data-test="client"]'), hasLength(1));
+      await openSavedLinks(person);
       await options.close();
     });
 
@@ -479,6 +486,7 @@ void main() {
           ),
           hasLength(1),
         );
+        await openWebSettings(person);
         const device = '[data-test="client"]:not(.revoked)';
         expect(await person.$$(device), hasLength(1));
         expect(await text(person, device), startsWith('atode '));
@@ -491,7 +499,7 @@ void main() {
         expect(outCode, 0, reason: outErr);
         expect(outText, contains('the server ended the sign-in'));
         await person.reload(wait: Until.networkIdle);
-        await person.waitForSelector('[data-test="links"]');
+        await person.waitForSelector('[data-test="settings"]');
         expect(await person.$$(device), isEmpty);
         final (whoCode, _, _) = await finish(await atode(['whoami']));
         expect(whoCode, 2);

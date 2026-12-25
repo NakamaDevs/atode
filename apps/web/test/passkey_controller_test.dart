@@ -171,6 +171,7 @@ void main() {
       expect(controller.phase, Phase.signedIn);
       expect(controller.login, 'Ada');
       expect(controller.notice, isNull);
+      await controller.showAddress('', '#settings');
       expect(controller.hasGitHub, isFalse);
     });
 
@@ -218,6 +219,8 @@ void main() {
       expect(controller.phase, Phase.signedIn);
       expect(controller.shownRecoveryCode, 'CODE-0');
       expect(addresses.last, '/');
+      await controller.showAddress('', '#settings');
+      expect(controller.shownRecoveryCode, 'CODE-0');
       expect(controller.passkeys.single.label, 'Passkey');
 
       await controller.copyRecoveryCode();
@@ -281,7 +284,7 @@ void main() {
 
     test('a signed-in person makes a new code', () async {
       account.signedIn = true;
-      await controller.start();
+      await controller.start(fragment: '#settings');
       await controller.newRecoveryCode();
       expect(controller.shownRecoveryCode, 'CODE-0');
     });
@@ -299,7 +302,7 @@ void main() {
           synced: true,
         ),
       ];
-      await controller.start();
+      await controller.start(fragment: '#settings');
     });
 
     test('shows each passkey with its dates and where it is', () {
@@ -359,6 +362,7 @@ void main() {
       passkeys.gitHub = true;
       await controller.start(github: 'linked');
       expect(controller.notice, 'GitHub sign-in is added to this account.');
+      await controller.showAddress('', '#settings');
       expect(controller.hasGitHub, isTrue);
     });
 
@@ -387,7 +391,7 @@ void main() {
             createdAt: DateTime.utc(2026, 12, 1, 12),
           ),
         ];
-      await controller.start();
+      await controller.start(fragment: '#settings');
       expect(controller.clients.first.signIn, 'passkey');
       expect(controller.clients.first.canRotate, isFalse);
       expect(controller.clients.last.signIn, 'token');

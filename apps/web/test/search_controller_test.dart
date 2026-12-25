@@ -147,7 +147,7 @@ void main() {
     );
   });
 
-  test('GH99-AC9: a search replaces the address', () async {
+  test('GH99-AC9: a search updates the address', () async {
     await controller.start();
     api.found = [<String>[]];
     await controller.find(

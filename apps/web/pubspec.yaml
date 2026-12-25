@@ -11,6 +11,7 @@ dependencies:
   atode_client: any
   atode_core: any
   jaspr: 0.23.5
+  web: 1.1.1
 
 dev_dependencies:
   lints: 6.1.0

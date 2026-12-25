@@ -171,4 +171,17 @@ void main() {
     expect(app.search.state, SearchState.read);
     expect(app.notice, contains('ignores'));
   });
+  test('GH133-AC9 only user choices push. Repairs replace the entry', () async {
+    final pushed = <String>[];
+    final controller = AppController(api, go: addresses.add, push: pushed.add);
+    await controller.start();
+    await controller.find(
+      const WebSearch(text: 'stations', state: SearchState.unread),
+    );
+    await controller.sessions.openSession(alpha);
+    await controller.visit('/#settings');
+    await controller.showAddress('?tag=session%3Agone', '#sessions');
+    expect(pushed, ['/$filtered', '/$alphaQuery#sessions', '/#settings']);
+    expect(addresses, ['/#sessions']);
+  });
 }

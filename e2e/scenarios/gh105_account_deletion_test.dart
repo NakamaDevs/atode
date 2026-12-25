@@ -14,6 +14,7 @@ import 'package:atode_e2e/atode_server_harness.dart';
 import 'package:atode_e2e/extension_harness.dart';
 import 'package:atode_e2e/stub_github.dart';
 import 'package:atode_e2e/virtual_authenticator.dart';
+import 'package:atode_e2e/web_navigation.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:puppeteer/puppeteer.dart';
@@ -152,6 +153,7 @@ void main() {
 
         // A device with two links, made on the account page.
         await page.goto(server.url, wait: Until.networkIdle);
+        await openWebSettings(page);
         await page.waitForSelector('[data-test="client-label"]');
         await page.type('[data-test="client-label"]', 'E2E laptop');
         await click(page, '[data-action="add-client"]');
@@ -287,6 +289,7 @@ void main() {
         await click(page, '[data-action="accept-invite"]');
         await click(page, '[data-action="close-recovery-code"]');
         final others = await count('account') - 1;
+        await openWebSettings(page);
         await follow(page, '[data-action="sign-out"]');
 
         await page.goto(pageUrl(), wait: Until.networkIdle);

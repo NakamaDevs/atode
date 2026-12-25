@@ -2,6 +2,8 @@ import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
 import 'app_controller.dart';
+import 'navigation_icons.dart';
+import 'navigation_link.dart';
 import 'sessions_controller.dart';
 
 /// The Sessions page (GH-109 part 2), rendered from
@@ -12,7 +14,7 @@ class SessionsView extends StatefulComponent {
   final AppController controller;
 
   /// Renders one link as the saved links do.
-  final Component Function(LinkRow row) linkItem;
+  final Component Function(LinkRow row, int index) linkItem;
 
   @override
   State<SessionsView> createState() => _SessionsViewState();
@@ -31,9 +33,10 @@ class _SessionsViewState extends State<SessionsView> {
       attributes: {'data-test': 'sessions'},
       [
         if (current == null) ...[
-          h2([Component.text('Sessions')]),
-          div(classes: 'actions', [
-            _button('close-sessions', 'Back to saved links', _c.close),
+          p(classes: 'intro', [
+            Component.text(
+              'Tabs saved together. Each page also stays in Saved links.',
+            ),
           ]),
           if (_c.rows.isEmpty)
             p(
@@ -46,25 +49,20 @@ class _SessionsViewState extends State<SessionsView> {
               ],
             )
           else
-            ul([for (final row in _c.rows) _session(row)]),
+            ul(classes: 'groups', [
+              for (final (i, row) in _c.rows.indexed) _session(row, i),
+            ]),
           if (_c.rows.length == shownSessions)
             p([Component.text('Showing the newest $shownSessions sessions.')]),
         ] else ...[
-          h2(
-            attributes: {'data-test': 'session-title'},
-            [Component.text(current.name)],
-          ),
-          p(classes: 'saved', [
+          p(classes: 'intro', [
             Component.text('${current.countText}, saved ${current.saved}'),
           ]),
-          div(classes: 'actions', [
-            _button('all-sessions', 'All sessions', () {
-              _c.openList();
-            }),
-            ..._actions(current),
-          ]),
+          div(classes: 'actions session-actions', _actions(current)),
           ..._edit(current),
-          ul([for (final row in _c.links) component.linkItem(row)]),
+          ul(classes: 'stories', [
+            for (final (i, row) in _c.links.indexed) component.linkItem(row, i),
+          ]),
           if (_c.more)
             _button('more-session-links', 'Show more', () {
               _c.showMore();
@@ -80,24 +78,33 @@ class _SessionsViewState extends State<SessionsView> {
     );
   }
 
-  Component _session(SessionRow row) => li(
+  Component _session(SessionRow row, int index) => li(
     classes: 'session',
     attributes: {'data-test': 'session', 'data-tag': row.tag},
     [
-      button(
-        type: ButtonType.button,
-        classes: 'session-name',
-        disabled: component.controller.busy,
+      navigationLink(
+        component.controller,
+        'session-$index',
+        SessionsController.address(row.tag),
+        [
+          span(
+            classes: 'stack',
+            attributes: {'aria-hidden': 'true'},
+            [
+              span(classes: 'stack-card', [icon('sessions')]),
+            ],
+          ),
+          span(classes: 'story-copy', [
+            span(classes: 'story-title', [Component.text(row.name)]),
+            span(classes: 'meta', [
+              Component.text('${row.countText} · ${row.saved}'),
+            ]),
+          ]),
+          icon('forward'),
+        ],
+        classes: 'group',
         attributes: {'data-action': 'open-session'},
-        onClick: () {
-          _c.openSession(row.tag);
-        },
-        [Component.text(row.name)],
       ),
-      span(classes: 'saved', [Component.text(row.saved)]),
-      span(classes: 'state', [Component.text(row.countText)]),
-      ..._actions(row),
-      ..._edit(row),
     ],
   );
 

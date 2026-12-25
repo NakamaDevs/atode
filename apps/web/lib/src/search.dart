@@ -146,18 +146,23 @@ final class WebSearch {
   static ({WebSearch search, List<String> ignored}) parse(String search) {
     final query = search.startsWith('?') ? search.substring(1) : search;
     final values = <String, List<String>>{};
+    final ignored = <String>[];
     for (final pair in query.split('&')) {
       if (pair.isEmpty) continue;
       final at = pair.indexOf('=');
-      final key = Uri.decodeQueryComponent(
-        at < 0 ? pair : pair.substring(0, at),
-      );
-      final value = at < 0
-          ? ''
-          : Uri.decodeQueryComponent(pair.substring(at + 1));
-      values.putIfAbsent(key, () => []).add(value);
+      var key = 'parameter';
+      try {
+        key = Uri.decodeQueryComponent(at < 0 ? pair : pair.substring(0, at));
+        final value = at < 0
+            ? ''
+            : Uri.decodeQueryComponent(pair.substring(at + 1));
+        values.putIfAbsent(key, () => []).add(value);
+      } on FormatException {
+        ignored.add(key);
+      } on ArgumentError {
+        ignored.add(key);
+      }
     }
-    final ignored = <String>[];
     String? one(String key) => values[key]?.first;
     T? valid<T>(String key, T? Function(String value) read) {
       final value = one(key);

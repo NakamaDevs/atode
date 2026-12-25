@@ -224,7 +224,9 @@ void main() {
       expect(controller.phase, Phase.signedIn);
       expect(controller.login, 'ada');
       expect(controller.notice, isNull);
-      expect(api.calls, containsAll(['findLinks(100, null)', 'listClients']));
+      expect(api.calls, ['me', 'findLinks(100, null)']);
+      await controller.showAddress('', '#settings');
+      expect(api.calls, contains('listClients'));
       expect(
         [for (final l in controller.links) l.state],
         ['unread', 'read', 'archived', 'unread'],
@@ -242,7 +244,7 @@ void main() {
       _client(_id1, 'Laptop', used: DateTime.utc(2026, 12, 5, 12)),
       _client(_id2, 'Phone', revoked: DateTime.utc(2026, 12, 6)),
     ];
-    await controller.start();
+    await controller.start(fragment: '#settings');
     final [laptop, phone] = controller.clients;
     expect(laptop.label, 'Laptop');
     expect(laptop.created, dateText(DateTime.utc(2026, 12, 1, 12)));
@@ -254,7 +256,7 @@ void main() {
 
   group('M10-AC11: add a client', () {
     test('shows the token once, copies it, and forgets it', () async {
-      await controller.start();
+      await controller.start(fragment: '#settings');
       await controller.addClient('  Work laptop ');
       expect(api.calls, contains('createClient(Work laptop)'));
       expect(controller.shownToken, 'atode_new0');
@@ -269,14 +271,14 @@ void main() {
     });
 
     test('an empty label is refused before the call', () async {
-      await controller.start();
+      await controller.start(fragment: '#settings');
       await controller.addClient('   ');
       expect(api.calls.where((c) => c.startsWith('createClient')), isEmpty);
       expect(controller.notice, contains('name'));
     });
 
     test('a refusal from the server shows its message', () async {
-      await controller.start();
+      await controller.start(fragment: '#settings');
       api.nextError = const ApiRefused('A label needs 1 to 60 characters.');
       await controller.addClient('x' * 100);
       expect(controller.notice, 'A label needs 1 to 60 characters.');
@@ -289,7 +291,7 @@ void main() {
         api,
         copyText: (_) async => throw StateError('no'),
       );
-      await controller.start();
+      await controller.start(fragment: '#settings');
       await controller.addClient('Laptop');
       await controller.copyToken();
       expect(controller.copied, isFalse);
@@ -301,7 +303,7 @@ void main() {
     setUp(() => api.clients = [_client(_id1, 'Laptop')]);
 
     test('rotate shows the new token once', () async {
-      await controller.start();
+      await controller.start(fragment: '#settings');
       controller.ask(_id1, ClientAction.rotate);
       expect(controller.confirming, (id: _id1, action: ClientAction.rotate));
       expect(api.calls.where((c) => c.startsWith('rotate')), isEmpty);
@@ -312,7 +314,7 @@ void main() {
     });
 
     test('revoke shows the client as revoked', () async {
-      await controller.start();
+      await controller.start(fragment: '#settings');
       controller.ask(_id1, ClientAction.revoke);
       await controller.confirm();
       expect(api.calls, contains('revokeClient($_id1)'));
@@ -321,7 +323,7 @@ void main() {
     });
 
     test('cancel calls nothing', () async {
-      await controller.start();
+      await controller.start(fragment: '#settings');
       controller.ask(_id1, ClientAction.revoke);
       controller.cancel();
       await controller.confirm();
@@ -362,7 +364,7 @@ void main() {
           ),
           report('Old Mac', linkCount: 1),
         ];
-        await controller.start();
+        await controller.start(fragment: '#settings');
         expect(api.calls, contains('listBackupReports'));
         final [desktop, phone, old] = controller.backups!;
         expect(desktop.label, 'Desktop on macOS');
@@ -376,7 +378,7 @@ void main() {
     );
 
     test('no report gives an empty list', () async {
-      await controller.start();
+      await controller.start(fragment: '#settings');
       expect(controller.backups, isEmpty);
     });
 
@@ -384,6 +386,7 @@ void main() {
       api.links = [_link('unread')];
       api.backupsError = Exception('no such method');
       await controller.start();
+      await controller.showAddress('', '#settings');
       expect(controller.phase, Phase.signedIn);
       expect(controller.links, hasLength(1));
       expect(controller.backups, isNull);
@@ -392,7 +395,7 @@ void main() {
 
     test('a 401 while it loads shows the sign-in view', () async {
       api.backupsError = const SessionEnded();
-      await controller.start();
+      await controller.start(fragment: '#settings');
       expect(controller.phase, Phase.signedOut);
     });
 
@@ -411,7 +414,7 @@ void main() {
   group('M10-AC13: failures', () {
     test('a 401 during a call shows the sign-in view', () async {
       api.clients = [_client(_id1, 'Laptop')];
-      await controller.start();
+      await controller.start(fragment: '#settings');
       await controller.addClient('Phone');
       api.nextError = const SessionEnded();
       controller.ask(_id1, ClientAction.rotate);
@@ -429,7 +432,7 @@ void main() {
 
     test('another failure shows a message and keeps the page', () async {
       api.clients = [_client(_id1, 'Laptop')];
-      await controller.start();
+      await controller.start(fragment: '#settings');
       api.nextError = Exception('network');
       await controller.addClient('Phone');
       expect(controller.phase, Phase.signedIn);

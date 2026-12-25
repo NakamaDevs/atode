@@ -12,35 +12,16 @@ import 'package:atode_web/src/account_data_view.dart';
 import 'package:atode_web/src/address.dart';
 import 'package:atode_web/src/app_controller.dart';
 import 'package:atode_web/src/app_view.dart';
+import 'package:atode_web/src/browser_navigation.dart';
 import 'package:atode_web/src/browser_passkeys.dart';
 import 'package:atode_web/src/browser_viewport.dart';
 import 'package:atode_web/src/email_api.dart';
 import 'package:atode_web/src/passkey_api.dart';
 import 'package:jaspr/client.dart';
+import 'package:web/web.dart' as web;
 
 @JS('navigator.clipboard.writeText')
 external JSPromise<JSAny?> _writeText(String text);
-
-@JS('location.origin')
-external String get _origin;
-
-@JS('location.search')
-external String get _search;
-
-@JS('location.pathname')
-external String get _path;
-
-@JS('location.hash')
-external String get _hash;
-
-@JS('history.replaceState')
-external void _replaceState(JSAny? data, String unused, String url);
-
-@JS('addEventListener')
-external void _listen(String event, JSFunction listener);
-
-@JS('document.visibilityState')
-external String get _visibility;
 
 // GH-36: a development build (`-DATODE_SENTRY_LOCAL=true`) reports
 // uncaught errors to `sentry local` on 127.0.0.1. A release build has the
@@ -62,17 +43,16 @@ void main() {
 void _start() {
   // Same origin as the page, so the browser sends the session cookie and
   // the Origin header that the account endpoint checks.
-  final client = Client('$_origin/');
-  final query = Uri.splitQueryString(
-    _search.startsWith('?') ? _search.substring(1) : _search,
-  );
-  final signin = query['signin'];
-  final github = query['github'];
-  final path = _path;
-  final fragment = _hash;
+  final location = web.window.location;
+  final client = Client('${location.origin}/');
+  final query = web.URLSearchParams(location.search.toJS);
+  final signin = query.get('signin');
+  final github = query.get('github');
+  final path = location.pathname;
+  final fragment = location.hash;
   // Read the sign-in result once, then drop it from the address (#43).
-  final clean = withoutSignIn(path, _search, fragment);
-  if (clean != null) _replaceState(null, '', clean);
+  final clean = withoutSignIn(path, location.search, fragment);
+  if (clean != null) web.window.history.replaceState(null, '', clean);
   final passkeys = ServerPasskeyApi(
     client,
     PasskeyFlow(const BrowserAuthenticator(), postJson),
@@ -83,7 +63,7 @@ void _start() {
         AccountDataController(
           ServerAccountDataApi(client),
           passkeys,
-          forget: () => BrowserViewport().store(null),
+          forget: BrowserNavigation.clearPrivateState,
         ),
         signin: signin,
       ),
@@ -91,40 +71,29 @@ void _start() {
     );
     return;
   }
+  final navigation = BrowserNavigation();
   final controller = AppController(
     ServerAccountApi(client),
     viewport: BrowserViewport(),
     copyText: (text) => _writeText(text).toDart,
     passkeys: passkeys,
     email: ServerEmailApi(postJson),
-    // Replaces the address, so the code of an invite link is not in
-    // the address bar or the history (GH53-AC11).
-    go: (to) => _replaceState(null, '', to),
+    go: navigation.replace,
+    push: navigation.push,
+    returnSearch: navigation.returnSearch,
   );
-  // The extension can change only the fragment, or save a session while
-  // the page is hidden (GH-109).
-  _listen(
-    'hashchange',
-    (() {
-      controller.showAddress(_search, _hash);
-    }).toJS,
-  );
-  _listen(
-    'visibilitychange',
-    (() {
-      if (_visibility == 'visible') controller.sessions.refresh();
-    }).toJS,
-  );
+  navigation.listen(controller);
   runApp(
     AppView(
       controller,
+      navigation,
       signin: signin,
       github: github,
       path: path,
       fragment: fragment,
       // The search of a shared address (GH99-AC10). The sign-in
       // parameters are not part of a search.
-      search: _search,
+      search: location.search,
     ),
     attachTo: '#app',
   );

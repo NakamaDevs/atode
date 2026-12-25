@@ -39,7 +39,9 @@ final class SessionsController {
     required this._run,
     required this._notify,
     required this._changed,
-    required this._closed,
+    required this._visit,
+    required this._returnToLinks,
+    required this._invalidateLinks,
     required this._go,
   });
 
@@ -50,8 +52,10 @@ final class SessionsController {
   final void Function(String notice) _notify;
   final void Function() _changed;
 
-  /// Puts the main list at its place again.
-  final void Function() _closed;
+  /// User choices add history. A correction to the current group replaces it.
+  final Future<void> Function(String address) _visit;
+  final void Function() _returnToLinks;
+  final void Function() _invalidateLinks;
   final void Function(String path)? _go;
 
   static const fragment = '#sessions';
@@ -88,16 +92,9 @@ final class SessionsController {
     await (tag == null ? _loadList() : _loadSession(tag));
   }
 
-  Future<void> openList() => _run(() async {
-    await _loadList();
-    open = true;
-    _go?.call('/$fragment');
-  });
+  Future<void> openList() => _visit('/$fragment');
 
-  Future<void> openSession(String tag) => _run(() async {
-    _go?.call(_address(tag));
-    await _loadSession(tag);
-  });
+  Future<void> openSession(String tag) => _visit(address(tag));
 
   /// Adds the next page of the links of [current].
   Future<void> showMore() async {
@@ -130,10 +127,11 @@ final class SessionsController {
     if ('$sessionPrefix$trimmed' == tag) return cancel();
     await _run(() async {
       await _api.renameSession(tag, trimmed);
+      _invalidateLinks();
       renaming = null;
       if (current == null) return _loadList();
       final next = '$sessionPrefix$trimmed';
-      _go?.call(_address(next));
+      _go?.call(address(next));
       await _loadSession(next);
     });
   }
@@ -151,6 +149,7 @@ final class SessionsController {
     removing = null;
     await _run(() async {
       final count = await _api.removeSession(tag);
+      _invalidateLinks();
       _go?.call('/$fragment');
       await _loadList();
       _notify(
@@ -169,12 +168,7 @@ final class SessionsController {
   }
 
   /// Goes back to the saved links.
-  void close() {
-    reset();
-    _go?.call('/');
-    _changed();
-    _closed();
-  }
+  void close() => _returnToLinks();
 
   /// Forgets the page, as after a sign-out.
   void reset() {
@@ -228,6 +222,7 @@ final class SessionsController {
     more = page.cursor != null;
   }
 
-  static String _address(String tag) =>
+  /// The extension and the website use the same encoded address.
+  static String address(String tag) =>
       '${WebSearch(tags: [tag]).address('/')}$fragment';
 }
