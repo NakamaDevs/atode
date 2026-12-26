@@ -8,12 +8,13 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
 - The shared shad theme now checks its navigation colors and sizes against
   the web design (#133).
 - The shared link store can search the titles and URLs with no decode of
   each link (#95). This app does not use it yet, so nothing changes for the
   user.
-
 - A save with no connection clears nothing on a link that the server
   already has (#111). The app merges its local copy with the same rule as
   server 0.16.1.
