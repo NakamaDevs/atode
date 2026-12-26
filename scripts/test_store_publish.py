@@ -495,10 +495,15 @@ class WorkflowTest(unittest.TestCase):
         self.assertEqual(self.text.count('--ref "$GITHUB_REF"'), 2)
         self.assertEqual(re.findall(r"runs-on: (\S+)", self.text), ["ubuntu-latest"] * 2)
 
+    def test_gh127_the_deployment_links_to_the_store_listing(self) -> None:
+        url = f"https://chromewebstore.google.com/detail/atode/{sp.ITEM_ID}"
+        self.assertIn(f"      name: chrome-web-store\n      url: {url}\n", self.publish)
+
     def test_gh127_ac5_only_the_publish_job_has_the_environment_and_the_token(self) -> None:
         self.assertRegex(self.text, r"(?m)^permissions:\n  contents: read\n")
         self.assertIn("    needs: check\n", self.publish)
-        self.assertIn("    environment: chrome-web-store\n", self.publish)
+        self.assertIn("    environment:\n      name: chrome-web-store\n", self.publish)
+        self.assertNotIn("environment:", self.check)
         self.assertIn("    permissions:\n      contents: read\n      id-token: write\n", self.publish)
         self.assertEqual(re.findall(r"[\w-]+: write", self.text), ["id-token: write"])
         for word in ("environment:", "secrets.", "id-token"):

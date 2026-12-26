@@ -72,7 +72,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # The owner approves this job. Only this job can sign in to Google.
-    environment: chrome-web-store
+    # The deployment links to the public Store listing.
+    environment:
+      name: chrome-web-store
+      url: https://chromewebstore.google.com/detail/atode/demonegdocanclehldpdkjjfacaddibe
     permissions:
       contents: read
       id-token: write

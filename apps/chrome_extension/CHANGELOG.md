@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- A Store publish run links its `chrome-web-store` deployment to the public
+  Chrome Web Store listing (#127). The extension code does not change.
 - The shared stylesheet includes the same navigation tokens as the web app
   (#133). The popup keeps its save actions.
 - A local build (`mise run extension:build` or `extension:build:dev`) has the
