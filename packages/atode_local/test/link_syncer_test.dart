@@ -1675,6 +1675,78 @@ void main() {
     });
   });
 
+  group('GH126-AC2: change many links', () {
+    late FakeStorageArea linksArea;
+    late StorageAreaLinkStore local;
+    late LinkSyncer changing;
+
+    setUp(() async {
+      linksArea = FakeStorageArea();
+      local = StorageAreaLinkStore(linksArea);
+      changing = LinkSyncer(
+        store: local,
+        settings: StorageAreaSyncSettings(area),
+        state: SyncStateStore(area),
+        open: (settings) => (backend: server, close: () {}),
+        clock: () => at(5),
+        syncDelay: Duration.zero,
+      );
+      for (final path in ['a', 'b', 'c']) {
+        await local.save(link(path).copyWith(tags: ['x', 'session:Old', 'y']));
+      }
+      linksArea.writes = 0;
+      area.writes = 0;
+    });
+
+    test('one write of the queue and one of the store', () async {
+      final count = await changing.changeAll([
+        for (final path in ['a', 'b', 'gone']) link(path).normalizedUrl,
+      ], (link, at) => replaceTag(link, 'session:Old', 'session:New'));
+
+      expect(count, 2);
+      expect(linksArea.writes, 1);
+      expect(area.writes, 1);
+      for (final path in ['a', 'b']) {
+        final key = link(path).normalizedUrl;
+        expect((await local.find(key))!.tags, ['x', 'session:New', 'y']);
+        expect(
+          (await state()).changes[key],
+          PendingChange(tagsChangedAt: at(5)),
+        );
+      }
+      expect((await local.find(link('c').normalizedUrl))!.tags, [
+        'x',
+        'session:Old',
+        'y',
+      ]);
+    });
+
+    test('a change that changes nothing writes nothing', () async {
+      final count = await changing.changeAll([
+        link('a').normalizedUrl,
+      ], (link, at) => link);
+      expect(count, 0);
+      expect(linksArea.writes, 0);
+      expect(area.writes, 0);
+    });
+
+    test('an earlier change of another field stays in the queue', () async {
+      final key = link('a').normalizedUrl;
+      final before = (await local.find(key))!;
+      await changing.recordChange(
+        before,
+        before.copyWith(favorite: true),
+        at(2),
+        sync: false,
+      );
+      await changing.changeAll([key], (link, at) => link.archive(at));
+      expect(
+        (await state()).changes[key],
+        PendingChange(favoriteChangedAt: at(2), archivedChangedAt: at(5)),
+      );
+    });
+  });
+
   group('GH69-AC1 and AC2: delete archived links', () {
     test('deletes only archived links, with one store write', () async {
       final linksArea = FakeStorageArea();

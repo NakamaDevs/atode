@@ -453,13 +453,7 @@ final class LinkSyncer {
     DateTime at, {
     bool sync = true,
   }) async {
-    final utc = at.toUtc();
-    final change = PendingChange(
-      readChangedAt: before.readAt == after.readAt ? null : utc,
-      archivedChangedAt: before.archivedAt == after.archivedAt ? null : utc,
-      tagsChangedAt: _sameTags(before.tags, after.tags) ? null : utc,
-      favoriteChangedAt: before.favorite == after.favorite ? null : utc,
-    );
+    final change = _changedFields(before, after, at.toUtc());
     if (change == const PendingChange()) return;
     await _record(after.normalizedUrl, change, sync: sync);
   }
@@ -524,6 +518,66 @@ final class LinkSyncer {
     if (deleted.isNotEmpty) unawaited(_syncSoon());
     return deleted.length;
   }
+
+  /// Changes the links of [normalizedUrls] and starts a sync that it does
+  /// not wait for (GH126-AC2). A key of no link is skipped, and [change]
+  /// can give the same link back. All changes go into the sync state with
+  /// one write, before the store has them, so a stop in between still sends
+  /// them. Returns the count of changed links. Do not call it while holding
+  /// the store lock.
+  Future<int> changeAll(
+    Iterable<String> normalizedUrls,
+    Link Function(Link link, DateTime at) change,
+  ) async {
+    final at = _clock().toUtc();
+    final changed = await _storeLock.run(() async {
+      final stored = await _findAll(normalizedUrls.toSet());
+      final links = <Link>[];
+      final pending = <String, PendingChange>{};
+      for (final before in stored.values) {
+        final after = change(before, at);
+        final fields = _changedFields(before, after, at);
+        if (fields == const PendingChange()) continue;
+        links.add(after);
+        pending[before.normalizedUrl] = fields;
+      }
+      if (links.isEmpty) return 0;
+      await _mutate(
+        (s) async => s.copyWith(
+          unsynced: [
+            for (final key in s.unsynced)
+              if (!pending.containsKey(key)) key,
+          ],
+          changes: {
+            ...s.changes,
+            for (final MapEntry(:key, :value) in pending.entries)
+              key: s.changes[key]?.then(value) ?? value,
+          },
+        ),
+      );
+      final local = store;
+      if (local is BatchLinkStore) {
+        await local.writeAll(put: links);
+      } else {
+        for (final link in links) {
+          await local.update(link);
+        }
+      }
+      return links.length;
+    });
+    if (changed > 0) unawaited(_syncSoon());
+    return changed;
+  }
+
+  /// The fields that differ between [before] and [after], with the time
+  /// [at].
+  static PendingChange _changedFields(Link before, Link after, DateTime at) =>
+      PendingChange(
+        readChangedAt: before.readAt == after.readAt ? null : at,
+        archivedChangedAt: before.archivedAt == after.archivedAt ? null : at,
+        tagsChangedAt: _sameTags(before.tags, after.tags) ? null : at,
+        favoriteChangedAt: before.favorite == after.favorite ? null : at,
+      );
 
   Future<void> _record(
     String key,
