@@ -38,6 +38,7 @@ Non-goals:
   repository. A page does not hold a version that a person must update.
 - "Fix:" marks an entry only when it is under `### Fixed`. The build does not
   guess the type of an entry that has no subsection.
+  "Removed:" and "Security:" work in the same way.
 - The changelog has one group for each component of `releases.toml`.
   `atode_local` is not in that file and has no release, so it is not shown.
 - Changes with no release are shown as "Not released yet", with no date.

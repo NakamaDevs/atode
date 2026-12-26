@@ -1,8 +1,8 @@
 name: Pages
 
-# The site for developers on GitHub Pages: self-hosting, contributing, and
-# the features of each platform. scripts/site-build.sh builds it from files
-# of the repository only. The owner turns Pages on one time, with the source
+# The site for contributors on GitHub Pages: self-hosting, contributing, the
+# docs index, the platforms, and the changelog. scripts/site-build.sh builds
+# it from files of the repository only (#148). The owner turns Pages on one time, with the source
 # "GitHub Actions".
 on:
   push:
@@ -10,8 +10,16 @@ on:
     paths:
       - site/**
       - scripts/site-build.sh
-      - docs/screenshots/desktop-links-light.png
-      - docs/screenshots/mobile-links-light.png
+      - scripts/site_build.py
+      - releases.toml
+      - apps/*/CHANGELOG.md
+      - apps/*/pubspec.yaml
+      - packages/*/CHANGELOG.md
+      - packages/*/pubspec.yaml
+      - packages/atode_theme/fonts/**
+      - apps/chrome_extension/icon/atode.svg
+      - docs/screenshots/web-signed-in-light.png
+      - docs/screenshots/web-signed-in-dark.png
       - .github/workflows/pages.yml
   workflow_dispatch:
 

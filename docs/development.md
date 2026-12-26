@@ -14,9 +14,16 @@ production do not use Aspire. Production stays Docker Compose
 
 ## Before you start
 
-1. Run `mise install`. It installs the pinned Aspire CLI and Node from
+1. Get the code:
+
+   ```sh
+   git clone https://github.com/NakamaDevs/atode
+   cd atode
+   ```
+
+2. Run `mise install`. It installs the pinned Aspire CLI and Node from
    `mise.lock`.
-2. Start Docker (OrbStack or another engine).
+3. Start Docker (OrbStack or another engine).
 
 You do not need a .NET SDK. The Aspire CLI has its own runtime.
 
