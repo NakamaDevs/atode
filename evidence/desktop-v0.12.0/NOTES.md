@@ -16,6 +16,9 @@ notarized**. `docs/desktop.md` tells you how to open it.
 | `mise run desktop:check` again on `f7a4be87`, with the #95, #102, #111 changes: 155 passed, 23 skipped | Passed | `desktop-check-output-f7a4be87.txt` |
 | `mise run desktop:check` again on `dcb07e16` (commit `655da76d`), with the #94 paged backup, the local search, and #131: 157 passed, 23 skipped | Passed | `desktop-check-output-dcb07e16.txt` |
 | `mise run desktop:e2e` on commit `655da76d`: sign-in, save, sync, read, archive, settings, sign-out, and the bundled MCP server, against a local server: 3 passed | Passed | `desktop-e2e-output.txt` |
+| `mise run desktop:check` on `d64e146b`, the commit of the release, with #133: 157 passed, 23 skipped | Passed | `desktop-check-output-d64e146b.txt` |
+| `mise run desktop:e2e` on `d64e146b`: 3 passed. A first run in parallel with `desktop:check` stopped in the build: both wrote `packages/atode_theme/build/`. The second run alone passed | Passed | `desktop-e2e-output-d64e146b.txt` |
+| Release run of `d64e146b` | Passed | https://github.com/NakamaDevs/atode/actions/runs/51918302769 |
 | Profile build, 150,000 links: load 14 ms (before 1,415 ms); 20 far jumps end (before: no end, 11.7 GiB) | Measured | `list-profile-macos.txt` |
 | Update from the released 0.3.0 with 142,000 links: all links, the unsent changes, and the sync position stay; the bundled `atode` syncs and serves MCP | Passed | `upgrade-output.txt` |
 | A local build of `b6ea3bdf` and its self-check in an empty folder | Passed | `local-build-output.txt` |
