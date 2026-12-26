@@ -430,6 +430,34 @@ Retain the [manifest commands](../../apps/chrome_extension/web/manifest.json) `s
 Keep context menus, existing completion checks and the encoded destination.
 Keep pinned tabs open by default. Preserve both “Keep the tabs open” and “Also close pinned tabs”.
 
+[Issue #134](https://github.com/NakamaDevs/atode/issues/134) builds this slice.
+
+| Popup part | Behavior |
+| --- | --- |
+| First line | The Atode mark, “Dev” in a local build, the account name, Open Atode and Sign out. |
+| Destinations | Saved links, Sessions and Settings, in that order, with the icons of the web app. The strip marks the current view. |
+| Save | Save this page, the optional session name and Save all tabs. Both views show them. |
+| Search | Both views show the field and its button. A search shows its result in Saved links. |
+| Saved links | The default view. Each row has a site marker, the title, the host, the reading state and its session. |
+| Sessions | Selecting it reads the sessions. Each row opens its tabs in one window. |
+| Settings | Opens Options, or shows the Options tab that is open. The popup view does not change. |
+
+Settings replaces the “Options” button of [GH110-AC11](gh-110-handoff-sign-up.md). It keeps the action `open-options`.
+Sign out stays in the first line, as GH110-AC11 requires. It is not in the save part.
+The popup keeps no history and no layout preference. Each time it opens, it shows Saved links.
+Show a count only when the popup has the complete list. A page of 50 links with more to load has no count.
+
+Use buttons for the destinations, because no address changes. Mark the current one with `aria-current="page"`.
+Keep the focus on the control that the reader used. A control that waits uses `aria-disabled`,
+because Chrome moves the focus away from a control with `disabled`.
+A sign-out removes its own button, so it moves the focus to Saved links.
+
+Options has the heading Settings and the same sections, controls and order as before.
+It has no destination strip: a tab with Options is not the popup.
+Take each color from `atode.css`. Both pages follow the system theme.
+The extension cannot import an app, so it holds its own copy of the icon paths and the site markers.
+A script test compares the copy with the web app.
+
 ```gherkin
 Scenario: GH133-AC14 Save a Chrome window without losing a tab
   Given a Chrome window contains a pinned tab and a previously saved URL
@@ -438,6 +466,39 @@ Scenario: GH133-AC14 Save a Chrome window without losing a tab
   And the main library keeps one record for the previously saved URL
   And the default behavior keeps pinned tabs and tabs that changed during the save
   And the extension leaves tabs open if it cannot verify completion
+```
+
+```gherkin
+Scenario: GH134-AC1 Use the three destinations in the popup
+  Given the popup shows Saved links
+  When the reader selects Sessions
+  Then the popup lists the sessions and marks only Sessions as current
+  And Save this page, Save all tabs and Search stay one click away
+  And Settings opens Options without a change of the current view
+
+Scenario: GH134-AC2 Search from Sessions
+  Given the popup shows Sessions
+  When the reader submits a search
+  Then the popup shows the result and marks only Saved links as current
+
+Scenario: GH134-AC3 Save all tabs from Sessions
+  Given the popup shows Sessions
+  When a save of all tabs ends
+  Then the popup reads the sessions again and keeps the message of the save
+  And a failed read shows Try again and does not repeat by itself
+
+Scenario: GH134-AC4 Use the popup with a keyboard
+  Given the popup is open
+  When the reader moves with Tab and Shift Tab
+  Then the focus follows the document order with a visible indicator
+  And Enter on a destination, a save or a search keeps the focus on that control
+
+Scenario: GH134-AC5 Follow the system theme
+  Given the built popup and Options
+  When the system theme is light or dark
+  Then both pages use the shared colors of that theme
+  And their text has a contrast of at least 4.5 to 1
+  And neither page scrolls sideways
 ```
 
 ## Evidence required before delivery
