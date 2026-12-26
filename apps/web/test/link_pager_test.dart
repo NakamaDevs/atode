@@ -1,4 +1,7 @@
 // The main list by page, its window of rows, and its place (GH-108).
+@TestOn('vm')
+library;
+
 import 'dart:convert';
 
 import 'package:atode_client/atode_client.dart';

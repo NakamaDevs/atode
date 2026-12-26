@@ -14,6 +14,9 @@ under the new version. See `docs/releasing.md`.
 - A YouTube page is one link when only `si`, `pp`, `feature`, or
   `ab_channel` differs, or `ybp` on a plan page such as `/premium/student`
   (#102). `ybp` stays on `/premium`, where it can select the plan.
+- A contract test compares the destinations, labels, order and selected
+  state with the saved navigation iteration. Nothing changes for the user
+  (#143).
 
 ## [0.7.0] - 2026-12-19
 

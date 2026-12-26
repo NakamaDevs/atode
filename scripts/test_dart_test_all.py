@@ -657,6 +657,12 @@ class SelectionTest(unittest.TestCase):
         selected, _ = runner.select_members(members, dependencies, ["design/iterations/navigation/surface.json"])
         self.assertIn("apps/chrome_extension", selected)
 
+    def test_gh143_a_new_navigation_iteration_runs_the_web_tests(self) -> None:
+        members = runner.workspace_members((ROOT / "pubspec.yaml").read_text(encoding="utf-8"))
+        dependencies = runner.member_dependencies(ROOT, members)
+        selected, _ = runner.select_members(members, dependencies, ["design/iterations/navigation/surface.json"])
+        self.assertIn("apps/web", selected)
+
     def test_gh92_ac15_a_test_that_reads_the_root_needs_listed_outside_inputs(self) -> None:
         members = runner.workspace_members((ROOT / "pubspec.yaml").read_text(encoding="utf-8"))
         readers = []

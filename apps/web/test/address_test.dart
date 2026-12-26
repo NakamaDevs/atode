@@ -1,3 +1,6 @@
+@TestOn('vm')
+library;
+
 import 'package:atode_web/src/address.dart';
 import 'package:test/test.dart';
 

@@ -1,3 +1,6 @@
+@TestOn('vm')
+library;
+
 import 'package:atode_web/src/account_api.dart';
 import 'package:atode_web/src/passkey_api.dart';
 import 'package:test/test.dart';

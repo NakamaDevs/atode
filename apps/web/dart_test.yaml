@@ -1,0 +1,3 @@
+# The navigation contract test renders the real app, so it needs a browser
+# (#143). The other test files need only the VM and have @TestOn('vm').
+platforms: [vm, chrome]
