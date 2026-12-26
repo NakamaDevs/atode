@@ -27,6 +27,7 @@ The Genkan site (Linear NAK-1479) embeds the bundle from a pinned release ZIP.
    The real app has the base `/`, so its addresses do not change.
 6. **A Content Security Policy in `index.html` blocks the network.** It has `default-src 'none'` and
    `connect-src 'none'`, and permits only files of the same origin. The build checks the policy too.
+   It also refuses a script that has a network call or names another host.
 7. **The demo opens no page by itself.** The titles link to `.example` addresses, as in the real app.
    A click opens a new tab for a page that does not exist. The banner says that the pages are not real.
 8. **The release of `web` attaches the bundle.** `releases.toml` names the task and the files.

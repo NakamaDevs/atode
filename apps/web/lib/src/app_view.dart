@@ -18,6 +18,14 @@ import 'sessions_view.dart';
 part 'navigation_view.dart';
 part 'link_view.dart';
 
+/// What the demo adds to the views (GH-147). The real app has none of it:
+/// the real web app does not change links (GH-99).
+typedef DemoParts = ({
+  Component banner,
+  Component saveForm,
+  Component Function(LinkRow row, int index) rowActions,
+});
+
 /// The web app, rendered from [AppController]. It holds no logic of its
 /// own: every action goes to the controller.
 class AppView extends StatefulComponent {
@@ -29,6 +37,7 @@ class AppView extends StatefulComponent {
     this.path = '/',
     this.fragment = '',
     this.search = '',
+    this.demo,
     super.key,
   });
 
@@ -47,6 +56,9 @@ class AppView extends StatefulComponent {
 
   /// The query part of the page address, with its search (GH99-AC10).
   final String search;
+
+  /// Null in the real app (GH-147).
+  final DemoParts? demo;
 
   @override
   State<AppView> createState() => _AppViewState();
@@ -751,6 +763,7 @@ class _AppViewState extends State<AppView> {
       classes: 'links',
       attributes: {'data-test': 'links'},
       [
+        if (component.demo case final demo?) demo.saveForm,
         _searchForm(),
         _listTools(),
         if (results != null)

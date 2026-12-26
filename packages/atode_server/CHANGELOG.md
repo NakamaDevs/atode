@@ -12,6 +12,9 @@ under the new version. See `docs/releasing.md`.
 
 ### Changed
 
+- The source of the bundled web app has an optional part for the offline
+  demo (#147). The server image does not contain the demo, so nothing changes
+  for the user.
 - The bundled web app opens Saved links first and moves account controls
   to Settings. Its navigation uses the shared shadcn design tokens (#133).
 - `deploy/selfhost/compose.yaml` uses the image of server 0.16.1 (#113).

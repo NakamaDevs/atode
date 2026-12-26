@@ -212,20 +212,23 @@ extension _NavigationView on _AppViewState {
       if (_c.emailOffered) _emailSection(),
       _clients(),
       _backups(),
-      _accountData(),
-      form(
-        action: '/auth/sign-out',
-        method: FormMethod.post,
-        attributes: {'data-test': 'sign-out-form'},
-        events: {'submit': (_) => _nav.forget()},
-        [
-          button(
-            type: ButtonType.submit,
-            attributes: {'data-action': 'sign-out'},
-            [Component.text('Sign out')],
-          ),
-        ],
-      ),
+      // The demo has no account to sign out of or to delete (GH-147).
+      if (component.demo == null) ...[
+        _accountData(),
+        form(
+          action: '/auth/sign-out',
+          method: FormMethod.post,
+          attributes: {'data-test': 'sign-out-form'},
+          events: {'submit': (_) => _nav.forget()},
+          [
+            button(
+              type: ButtonType.submit,
+              attributes: {'data-action': 'sign-out'},
+              [Component.text('Sign out')],
+            ),
+          ],
+        ),
+      ],
     ],
   );
 
@@ -265,6 +268,7 @@ extension _NavigationView on _AppViewState {
         id: 'content',
         attributes: {'aria-busy': '${_c.busy}'},
         [
+          if (component.demo case final demo?) demo.banner,
           if (_c.sessions.current != null)
             navigationLink(
               _c,

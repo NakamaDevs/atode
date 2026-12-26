@@ -1,3 +1,6 @@
+/// The folder of the page at [path], with a slash at the end (GH-147).
+String baseOf(String path) => path.substring(0, path.lastIndexOf('/') + 1);
+
 /// The page address without the `signin` and `github` query parameters that
 /// the server's sign-in callback adds, or null when the address has none
 /// (#43, #53).

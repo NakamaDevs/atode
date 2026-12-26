@@ -241,12 +241,13 @@ final class BrowserNavigation {
   }
 
   void push(String address) {
+    final target = _app.href(address);
     if (_window.location.pathname +
             _window.location.search +
             _window.location.hash !=
-        address) {
+        target) {
       _capture();
-      _newEntry(push: address);
+      _newEntry(push: target);
       if (address == _app.linksAddress &&
           (_app.destination != Destination.links || _app.archived != null)) {
         final saved = _places.values
@@ -271,7 +272,11 @@ final class BrowserNavigation {
   void replace(String address) {
     // Invite codes, recovery fragments and sign-in callbacks are consumed
     // before an entry is assigned. Session repairs retain the same entry.
-    _history.replaceState(_id.isEmpty ? null : _id.toJS, '', address);
+    _history.replaceState(
+      _id.isEmpty ? null : _id.toJS,
+      '',
+      _app.href(address),
+    );
     _last = _address;
     if (_app.phase == Phase.signedIn) {
       _places.remove(_id);
@@ -280,7 +285,7 @@ final class BrowserNavigation {
   }
 
   void _traverse() {
-    if (_window.location.pathname != '/' ||
+    if (_window.location.pathname != _app.base ||
         (_last == _address && _stateId == _id)) {
       return;
     }

@@ -196,6 +196,7 @@ class AppController {
     this.go,
     this.push,
     this.returnSearch,
+    this.base = '/',
   }) : _passkeys = passkeys, // ignore: prefer_initializing_formals
        _email = email; // ignore: prefer_initializing_formals
 
@@ -237,6 +238,14 @@ class AppController {
       go?.call(address);
     },
   );
+
+  /// The path of the app, with a slash at the end. Only the demo has
+  /// another one than `/` (GH-147).
+  final String base;
+
+  /// The path of the page for [address], such as `/#sessions`. The
+  /// controller knows only addresses that start at `/`.
+  String href(String address) => '$base${address.substring(1)}';
 
   /// Navigation leaves the session tag out of the return search.
   final String? Function(String login)? returnSearch;
@@ -294,6 +303,29 @@ class AppController {
     if (request != _request || phase != Phase.signedIn) return;
     await _run(() => _showPage(search, fragment, returnQuery: returnQuery));
   }
+
+  /// Runs [write], then reads the page again in its place. [done] gives the
+  /// notice. Only the demo changes links in the web app (GH-147).
+  Future<void> change(void Function() write, {String? Function()? done}) =>
+      _run(() async {
+        write();
+        _mainReady = false;
+        switch (destination) {
+          case Destination.settings:
+            await _reload();
+          case Destination.sessions:
+            _invalidateLinks();
+            await sessions.load(_queryString);
+          case Destination.links when archived != null:
+            _invalidateLinks();
+            await _startArchive();
+          case Destination.links when results != null:
+            await _findFirstPage(search);
+          case Destination.links:
+            await _firstLinks();
+        }
+        notice = done?.call() ?? notice;
+      });
 
   Future<void> retryPage() => showAddress(_queryString, _fragment);
 

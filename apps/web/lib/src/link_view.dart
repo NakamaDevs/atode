@@ -114,6 +114,7 @@ extension _LinkView on _AppViewState {
           attributes: {'title': row.saved},
           [Component.text(_shortDate(row.saved))],
         ),
+        if (component.demo case final demo?) demo.rowActions(row, index),
         _utility(
           'preview-$index',
           'Details for ${row.title}',

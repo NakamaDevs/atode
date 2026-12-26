@@ -8,6 +8,9 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- A release has an offline demo of the web app, `atode-web-demo-<version>.zip`,
+  with a `SHA256SUMS` file. The demo has sample links, keeps the changes in the
+  browser, and makes no network call. The app itself does not change (#147).
 - Open Saved links first. Switch between Saved links, Sessions and Settings
   with top tabs, a sidebar or the phone menu. Keep your search as you
   navigate. The web and Flutter themes share the design tokens (#133).

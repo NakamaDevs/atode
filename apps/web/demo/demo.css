@@ -1,0 +1,31 @@
+/* The parts that only the demo has (GH-147). The colors come from atode.css,
+ * and the rows from styles.css. */
+
+.demo-banner { display: flex; align-items: center; gap: 12px 20px; margin-bottom: 28px; padding: 14px 18px; border: 1px solid var(--nav-line); border-radius: var(--radius-2xl); background: var(--nav-surface); font-size: 14px; line-height: 1.5; }
+.demo-banner p { flex: 1; }
+.demo-banner button { flex: none; }
+
+.demo-save { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-bottom: 20px; }
+
+.demo-actions { display: flex; gap: 6px; }
+.demo-actions button { min-height: 30px; padding: 0 11px; font-size: 12px; }
+
+/* Every row has the same height, so the saved-link window stays correct. */
+@media (min-width: 1000px) {
+  .story { grid-template-columns: auto minmax(0, 1fr) 88px 64px 168px var(--nav-target); }
+  .demo-actions { justify-content: flex-end; }
+}
+@media (min-width: 650px) and (max-width: 999px) {
+  .stories li { height: calc(var(--nav-row) + 42px); }
+  .story { grid-template-rows: auto auto; row-gap: 7px; align-content: center; }
+  .story .demo-actions { grid-area: 2 / 2 / 3 / -1; }
+}
+@media (max-width: 649px) {
+  .demo-banner { flex-wrap: wrap; margin-bottom: 22px; padding: 12px 14px; font-size: 13px; }
+  .demo-banner p { flex-basis: 100%; }
+  .demo-save { grid-template-columns: minmax(0, 1fr); }
+  .demo-save .field input { font-size: 16px; }
+  .stories li { height: calc(var(--nav-compact-row) + 40px); }
+  .story { grid-template-rows: repeat(2, 1fr) 40px; }
+  .story .demo-actions { grid-area: 3 / 2 / 4 / -1; align-self: start; }
+}

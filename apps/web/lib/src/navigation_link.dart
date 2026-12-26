@@ -16,7 +16,7 @@ Component navigationLink(
   Map<String, String>? attributes,
 }) => a(
   id: id,
-  href: address,
+  href: controller.href(address),
   classes: classes,
   attributes: attributes,
   events: {
