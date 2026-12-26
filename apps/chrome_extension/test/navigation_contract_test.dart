@@ -13,12 +13,8 @@ import 'package:test/test.dart';
 
 import 'popup_controller_test.dart' show FakeBackend;
 
-/// The iteration that the owner chose. #143 saves it.
+/// The iteration that the owner chose (#143).
 final saved = File('../../design/iterations/navigation/surface.json');
-
-/// A copy of `docs/research/gh-133/fixture.json` of the review branch. The
-/// test uses it only while [saved] does not exist. Remove it after #143.
-final copy = File('test/fixtures/navigation_surface.json');
 
 typedef Destination = ({String event, String label});
 
@@ -29,10 +25,8 @@ const events = {
   'open-options': 'settings',
 };
 
-/// The destinations of the A2UI messages in [json], in the order of the row.
-/// The file is the list of messages, or an object with it in `surface`.
-List<Destination> destinationsOf(Object? json) {
-  final messages = (json is Map ? json['surface'] : json)! as List;
+/// The destinations of the A2UI [messages], in the order of the row.
+List<Destination> destinationsOf(List<Object?> messages) {
   final components = {
     for (final message in messages.cast<Map<String, Object?>>())
       if (message['updateComponents'] case {
@@ -87,8 +81,8 @@ List<Destination> destinationsOf(Object? json) {
 void main() {
   setUpAll(Jaspr.initializeApp);
 
-  Object? iteration() =>
-      jsonDecode((saved.existsSync() ? saved : copy).readAsStringSync());
+  List<Object?> iteration() =>
+      jsonDecode(saved.readAsStringSync()) as List<Object?>;
 
   Future<({List<Destination> all, List<String> current})> popup(
     PopupPage page,
@@ -138,8 +132,7 @@ void main() {
     };
     for (final MapEntry(key: name, value: change) in changes.entries) {
       test(name, () async {
-        final json = iteration();
-        final messages = (json is Map ? json['surface'] : json)! as List;
+        final messages = iteration();
         for (final message in messages.cast<Map<String, Object?>>()) {
           if (message['updateComponents'] case {
             'components': final List<Object?> all,
@@ -147,7 +140,7 @@ void main() {
             change(all);
           }
         }
-        final changed = destinationsOf(json);
+        final changed = destinationsOf(messages);
         expect((await popup(PopupPage.links)).all, isNot(changed));
       });
     }

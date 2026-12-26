@@ -20,6 +20,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   icons, site markers, reading states, sessions, and counts (#134). The
   options page has the heading "Atode settings".
 - The popup keeps the keyboard focus on the control that you used (#134).
+- The navigation contract test reads only the saved iteration in `design/`
+  (#143). Nothing changes for the user.
 - A local build (`mise run extension:build` or `extension:build:dev`) has the
   name and the tooltip "Atode Dev", an orange icon, and "Dev" next to the
   heading of the popup and the options page (#131). The GitHub release ZIP and
