@@ -405,6 +405,98 @@ Scenario: GH133-AC12 Keep desktop reader context
   And opening a session leaves the local saved record intact
 ```
 
+[Issue #135](https://github.com/NakamaDevs/atode/issues/135) builds this slice.
+
+| Desktop part | Behavior |
+| --- | --- |
+| Destinations | Saved links, Sessions and Settings, in that order, with the icons of the web app. |
+| Actions | Save a link and Sync now stay in the bar on each destination. |
+| Saved links | The default. It keeps its state while another destination shows. It holds Unread, Read and Archived, the search, the list, the details and the reader. |
+| Sessions | The list from [#126](gh-126-app-sessions-view.md). An open session shows inside this destination, with the navigation in view. |
+| Back from a session | Returns to the place that opened it: the list of sessions, or Saved links after a click on a session label. |
+| Settings | The sections as before, and the choice between Top tabs and Left sidebar. |
+| Row | Site marker, title, host, session, state, date and the read and archive buttons. The details pane shows the full URL. |
+| Count | The number next to the heading. It stays hidden while the server has more results. |
+
+The app has no address and no history. The sync, the search and the local store do not change.
+
+**Width.** The list and the details pane share the width that the navigation leaves, in the ratio 3:2.
+The sidebar takes 18% of the window, from 205 to 252 pixels.
+Use it only when at least 800 pixels stay for the two panes. Then no pane is narrower than with tabs at 800 pixels.
+Below that width, the top tabs replace the sidebar. The app keeps the choice and restores the sidebar in a wider window.
+Below 800 pixels, a menu button opens the drawer.
+
+| Window width | Navigation with the sidebar choice | Width for the panes | List | Details |
+| --- | --- | --- | --- | --- |
+| 1440 | Sidebar, 252 | 1188 | 713 | 475 |
+| 1200 | Sidebar, 216 | 984 | 590 | 394 |
+| 1005 | Sidebar, 205 | 800 | 480 | 320 |
+| 1004 | Top tabs | 1004 | 602 | 402 |
+| 800 | Top tabs | 800 | 480 | 320 |
+| 799 | Drawer | 799 | 479 | 320 |
+
+In a list narrower than 560 pixels, a row hides the state text and the date. The dot or the icon of the state stays.
+
+```gherkin
+Scenario: GH135-AC1 Show the three destinations
+  Given a signed-in desktop reader
+  When the reader selects each destination
+  Then the app shows its content and marks only that destination as selected
+  And Save a link and Sync now stay available
+```
+
+```gherkin
+Scenario: GH135-AC2 Match the saved iteration
+  Given the saved navigation iteration
+  When the contract test compares it with the tabs, the sidebar and the drawer
+  Then the destinations, the labels, the order and the selected state match
+  And the app does not read the iteration at runtime
+```
+
+```gherkin
+Scenario: GH135-AC3 Keep room for both panes
+  Given the reader chose the left sidebar and selected a link
+  When the window shrinks and grows
+  Then the sidebar shows only when 800 pixels stay for the list and the details
+  And the top tabs replace it in a narrower window
+  And the drawer replaces the tabs below 800 pixels
+  And the list keeps its place, the query and the selection
+```
+
+```gherkin
+Scenario: GH135-AC4 Keep the layout choice
+  Given the reader chose the left sidebar in Settings
+  When the app starts again
+  Then the sidebar shows
+  And a stored value that is not valid gives the top tabs
+```
+
+```gherkin
+Scenario: GH135-AC5 Use the drawer with the keyboard
+  Given a window narrower than 800 pixels
+  When the reader opens the menu
+  Then the drawer shows the three destinations
+  And Escape closes it and returns the focus to the menu button
+  And a selection closes it and shows the destination
+  And a wider window closes it
+```
+
+```gherkin
+Scenario: GH135-AC6 Open a session from Saved links
+  Given a link in the list has a session label
+  When the reader selects the label
+  Then Sessions is the selected destination and shows the links of that session
+  And Back returns to Saved links with the same list
+```
+
+```gherkin
+Scenario: GH135-AC7 Recognize a link in its row
+  Given the list shows links from different sites
+  When the reader looks at a row
+  Then it shows the site marker, the host, the session, the state and the date
+  And one site has the same marker in Saved links and in a session
+```
+
 ### 2. Flutter mobile
 
 [LinksScreen](../../apps/mobile/lib/src/ui/atode_app.dart) pushes `ArchiveScreen` and `SyncScreen`.
