@@ -14,6 +14,8 @@ notarized**. `docs/desktop.md` tells you how to open it.
 |---|---|---|
 | `mise run desktop:check` (analyze and widget tests): 155 passed, 23 skipped | Passed | `desktop-check-output.txt` |
 | `mise run desktop:check` again on `f7a4be87`, with the #95, #102, #111 changes: 155 passed, 23 skipped | Passed | `desktop-check-output-f7a4be87.txt` |
+| `mise run desktop:check` again on `dcb07e16` (commit `655da76d`), with the #94 paged backup, the local search, and #131: 157 passed, 23 skipped | Passed | `desktop-check-output-dcb07e16.txt` |
+| `mise run desktop:e2e` on commit `655da76d`: sign-in, save, sync, read, archive, settings, sign-out, and the bundled MCP server, against a local server: 3 passed | Passed | `desktop-e2e-output.txt` |
 | Profile build, 150,000 links: load 14 ms (before 1,415 ms); 20 far jumps end (before: no end, 11.7 GiB) | Measured | `list-profile-macos.txt` |
 | Update from the released 0.3.0 with 142,000 links: all links, the unsent changes, and the sync position stay; the bundled `atode` syncs and serves MCP | Passed | `upgrade-output.txt` |
 | A local build of `b6ea3bdf` and its self-check in an empty folder | Passed | `local-build-output.txt` |
@@ -44,7 +46,7 @@ Known limits:
 
 ### Not checked
 
-- `mise run desktop:e2e` on this version.
+- The update from 0.3.0 on `dcb07e16`. The update test ran on `b6ea3bdf`, before the #94 paged backup and the #111 merge rule.
 - The search against the production server, with a real account.
 - The Keychain question of macOS after the update. The code of the
   Keychain item did not change since 0.3.0, but each build has another

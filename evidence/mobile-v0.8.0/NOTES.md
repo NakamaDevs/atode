@@ -9,6 +9,7 @@ once in a large library, and it keeps its place. The spec is
 |---|---|---|
 | `mise run mobile:check` (analyze, widget tests, Pigeon output): 120 passed, 8 skipped | Passed | `mobile-check-output.txt` |
 | `mise run mobile:check` again on `f7a4be87`, with the #95, #102, #111 changes: 120 passed, 8 skipped | Passed | `mobile-check-output-f7a4be87.txt` |
+| `mise run mobile:check` again on `dcb07e16` (commit `655da76d`): 120 passed, 8 skipped. The first run in parallel with `desktop:check` stopped before the tests: Flutter could not write `build/unit_test_assets/packages/material_ui/shaders/ink_sparkle.frag`. The second run alone passed | Passed | `mobile-check-output-dcb07e16.txt` |
 | Profile build on the Android emulator, 150,000 links: load 18 ms (before 2,115 ms); 20 far jumps end (before: no end after 100 s, 1.6 GiB) | Measured | `list-profile-android.txt` |
 
 Known limits:
