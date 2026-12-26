@@ -18,7 +18,7 @@ directory.
 | `cli` | `cli-v<version>` | `packages/atode_cli/pubspec.yaml` | `atode-cli-<version>-linux-x64.tar.gz`, `atode-cli-<version>-linux-arm64.tar.gz`, `atode-cli-<version>-macos-arm64.tar.gz`, `SHA256SUMS` |
 | `mcp` | `mcp-v<version>` | `packages/atode_mcp/pubspec.yaml` | the `cli` archives of the same commit: the local MCP server is `atode mcp serve` in the `atode` binary |
 | `alfred` | `alfred-v<version>` | `apps/alfred_workflow/workflow.json` (and the same version in `apps/alfred_workflow/info.plist`) | `Atode-<version>.alfredworkflow`, `SHA256SUMS` |
-| `web` | `web-v<version>` | `apps/web/pubspec.yaml` | none: the server image holds the built app, so `mise run deploy` ships it |
+| `web` | `web-v<version>` | `apps/web/pubspec.yaml` | `atode-web-demo-<version>.zip` (the offline demo, for a static site), `SHA256SUMS` (#147). The server image holds the real app, so `mise run deploy` ships it |
 | `admin` | `admin-v<version>` | `apps/admin/pubspec.yaml` | none: the server image holds the built app on the admin port, so `mise run deploy` ships it |
 
 A release does not send the Store ZIP of `chrome-extension` to the Chrome

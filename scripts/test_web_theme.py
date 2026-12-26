@@ -64,6 +64,7 @@ PAGES = {
 }
 APP_SHEETS = [
     ROOT / "apps" / "web" / "web" / "styles.css",
+    ROOT / "apps" / "web" / "demo" / "demo.css",
     ROOT / "apps" / "admin" / "web" / "styles.css",
     ROOT / "apps" / "chrome_extension" / "web" / "popup.css",
     ROOT / "apps" / "chrome_extension" / "web" / "options.css",

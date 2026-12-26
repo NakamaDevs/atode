@@ -100,6 +100,10 @@ run = "scripts/icons.sh"
 description = "Compile the web app into build/web/ (M10)"
 run = "scripts/web-build.sh"
 
+[tasks."web:demo"]
+description = "Build the offline demo of the web app into build/web-demo/: the site, its ZIP, and SHA256SUMS (#147)"
+run = "python scripts/web_demo.py"
+
 [tasks.sentry-local]
 description = "Start sentry local on 127.0.0.1:8969 with telemetry and update checks off; events print in the terminal (#36; not in verify)"
 run = "python scripts/sentry_local.py serve"

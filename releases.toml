@@ -34,7 +34,11 @@ title = "Atode web app"
 directory = "apps/web"
 version_files = ["apps/web/pubspec.yaml"]
 tag_prefix = "web-v"
-watch = ["apps/web", "packages/atode_client", "packages/atode_core", "scripts/web-build.sh", "packages/atode_web_theme", "packages/atode_theme/fonts", "scripts/web-theme-copy.sh"]
+watch = ["apps/web", "packages/atode_client", "packages/atode_core", "scripts/web-build.sh", "packages/atode_web_theme", "packages/atode_theme/fonts", "scripts/web-theme-copy.sh", "scripts/web_demo.py"]
+# The server image ships the app. The release attaches only the offline demo,
+# which the Genkan site pins by its SHA-256 (#147).
+build = "web:demo"
+assets = ["build/web-demo/atode-web-demo-*.zip", "build/web-demo/SHA256SUMS"]
 
 # The admin app ships in the server image, on the admin port (#13).
 [components.admin]
