@@ -475,31 +475,41 @@ Scenario: GH134-AC1 Use the three destinations in the popup
   Then the popup lists the sessions and marks only Sessions as current
   And Save this page, Save all tabs and Search stay one click away
   And Settings opens Options without a change of the current view
+```
 
+```gherkin
 Scenario: GH134-AC2 Search from Sessions
   Given the popup shows Sessions
   When the reader submits a search
   Then the popup shows the result and marks only Saved links as current
+```
 
+```gherkin
 Scenario: GH134-AC3 Save all tabs from Sessions
   Given the popup shows Sessions
   When a save of all tabs ends
   Then the popup reads the sessions again and keeps the message of the save
   And a failed read shows Try again and does not repeat by itself
+```
 
+```gherkin
 Scenario: GH134-AC4 Use the popup with a keyboard
   Given the popup is open
   When the reader moves with Tab and Shift Tab
   Then the focus follows the document order with a visible indicator
   And Enter on a destination, a save or a search keeps the focus on that control
+```
 
+```gherkin
 Scenario: GH134-AC5 Follow the system theme
   Given the built popup and Options
   When the system theme is light or dark
   Then both pages use the shared colors of that theme
   And their text has a contrast of at least 4.5 to 1
   And neither page scrolls sideways
+```
 
+```gherkin
 Scenario: GH134-AC6 Match the saved navigation iteration
   Given the saved iteration in design/iterations/navigation/surface.json
   When the extension tests read it offline
