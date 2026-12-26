@@ -127,8 +127,8 @@ class _Empty extends StatelessWidget {
   );
 }
 
-/// The sessions of the local copy, newest first (GH126-AC1).
-class SessionsScreen extends StatefulWidget {
+/// [SessionsView] as a page of its own, with a "Back" button.
+class SessionsScreen extends StatelessWidget {
   const SessionsScreen({
     super.key,
     required this.controller,
@@ -139,10 +139,38 @@ class SessionsScreen extends StatefulWidget {
   final void Function(String url) openUrl;
 
   @override
-  State<SessionsScreen> createState() => _SessionsScreenState();
+  Widget build(BuildContext context) => _Page(
+    title: 'Sessions',
+    backKey: const Key('sessions-back'),
+    child: SessionsView(
+      controller: controller,
+      onOpen: (tag) => showSession(context, controller, openUrl, tag),
+    ),
+  );
 }
 
-class _SessionsScreenState extends State<SessionsScreen> {
+/// The sessions of the local copy, newest first (GH126-AC1).
+///
+/// It has no title and no "Back" button, so a navigation can hold it as one
+/// of its destinations (GH-133). It reads the sessions while it is in the
+/// tree.
+class SessionsView extends StatefulWidget {
+  const SessionsView({
+    super.key,
+    required this.controller,
+    required this.onOpen,
+  });
+
+  final DesktopController controller;
+
+  /// Opens the session with this tag.
+  final void Function(String tag) onOpen;
+
+  @override
+  State<SessionsView> createState() => _SessionsViewState();
+}
+
+class _SessionsViewState extends State<SessionsView> {
   late final DesktopSessions _sessions = widget.controller.sessions;
 
   @override
@@ -161,59 +189,50 @@ class _SessionsScreenState extends State<SessionsScreen> {
       time.toLocal().toIso8601String().substring(0, 16).replaceFirst('T', ' ');
 
   @override
-  Widget build(BuildContext context) => _Page(
-    title: 'Sessions',
-    backKey: const Key('sessions-back'),
-    child: ListenableBuilder(
-      listenable: _sessions,
-      builder: (context, _) {
-        final theme = ShadTheme.of(context);
-        final rows = _sessions.rows;
-        if (rows == null) return const SizedBox.shrink();
-        if (rows.isEmpty) {
-          return const _Empty(
-            'No sessions yet. "Save all tabs" in the Atode extension saves '
-            'the tabs of a window as a session.',
-          );
-        }
-        return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          itemCount: rows.length,
-          itemBuilder: (context, index) {
-            final session = rows[index];
-            return ShadButton.ghost(
-              key: const ValueKey('session-row'),
-              height: 56,
-              mainAxisAlignment: MainAxisAlignment.start,
-              expands: true,
-              onPressed: () => showSession(
-                context,
-                widget.controller,
-                widget.openUrl,
-                session.tag,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    session.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    '${_links(session.links)} · ${_day(session.savedAt)}',
-                    style: theme.textTheme.muted.copyWith(
-                      color: theme.colorScheme.mutedForeground,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _sessions,
+    builder: (context, _) {
+      final theme = ShadTheme.of(context);
+      final rows = _sessions.rows;
+      if (rows == null) return const SizedBox.shrink();
+      if (rows.isEmpty) {
+        return const _Empty(
+          'No sessions yet. "Save all tabs" in the Atode extension saves '
+          'the tabs of a window as a session.',
         );
-      },
-    ),
+      }
+      return ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        itemCount: rows.length,
+        itemBuilder: (context, index) {
+          final session = rows[index];
+          return ShadButton.ghost(
+            key: const ValueKey('session-row'),
+            height: 56,
+            mainAxisAlignment: MainAxisAlignment.start,
+            expands: true,
+            onPressed: () => widget.onOpen(session.tag),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  session.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  '${_links(session.links)} · ${_day(session.savedAt)}',
+                  style: theme.textTheme.muted.copyWith(
+                    color: theme.colorScheme.mutedForeground,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
   );
 }
 

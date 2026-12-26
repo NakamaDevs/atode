@@ -4,6 +4,7 @@ library;
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_desktop/src/desktop_wiring.dart';
 import 'package:atode_desktop/src/ui/atode_app.dart';
+import 'package:atode_desktop/src/ui/sessions_view.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:atode_theme/anchored_list.dart';
 import 'package:atode_theme/atode_theme.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shad/shad.dart';
 
 import 'support.dart';
 
@@ -361,5 +363,20 @@ void main() {
     ['a', 'b', 'c'].forEach(browser.open);
     await browser.idle;
     expect(calls, ['a', 'b', 'c']);
+  });
+
+  testWidgets('GH126-AC1 the list needs no page of its own, so that a '
+      'navigation can hold it', (tester) async {
+    final app = TestApp();
+    await app.signInBefore();
+    await app.controller.load();
+    await tester.pumpWidget(
+      ShadApp(
+        home: SessionsView(controller: app.controller, onOpen: (_) {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No sessions yet.'), findsOneWidget);
+    expect(find.byKey(const Key('sessions-back')), findsNothing);
   });
 }
