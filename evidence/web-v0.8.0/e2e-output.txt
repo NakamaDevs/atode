@@ -1,0 +1,120 @@
+Atode web E2E, local server and headless Chrome, synthetic data (web 0.8.0)
+date:   2026-12-26T22:55:12Z
+base:   fcca74b25ce29ed8f434cb7b6228c572ece74874 plus the version bump of this release
+dart:   Dart SDK version: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64"
+chrome: Google Chrome 159.0.8154.113 
+
+00:00 +0: loading scenarios/gh133_web_navigation_test.dart
+00:00 +0: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation (setUpAll)
+00:14 +0: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation GH133-AC1, AC7 saved links come first and stay in both groups
+00:16 +1: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation GH133-AC2, AC9 incoming queries and callback cleanup
+00:21 +2: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation GH133-AC3 back and forward restore the filter and focused row
+00:25 +3: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation GH133-AC3 a history jump restores that entry return address
+00:28 +4: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation GH133-AC4, AC5 layout is local and an open drawer survives resizing safely
+00:32 +5: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation GH133-AC5 phone reload before the stylesheet is ready
+00:35 +6: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation GH133-AC6 Escape, backdrop and reopen link details
+00:37 +7: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation GH133-AC6 phone keyboard, focus return and announcement
+00:39 +8: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation GH133-AC8 keyboard returns from an unconfirmed action
+00:41 +9: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation GH133-AC8 leaving Settings cancels a device confirmation
+00:43 +10: scenarios/gh133_web_navigation_test.dart: GH-133 web navigation (tearDownAll)
+00:44 +10: loading scenarios/gh147_web_demo_test.dart
+00:44 +10: scenarios/gh147_web_demo_test.dart: GH-147 web demo (setUpAll)
+00:44 +10: scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC1a no request leaves the bundle
+00:49 +10 -1: scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC1a no request leaves the bundle [E]
+  TimeoutException: waiting for selector "[data-test="result-count"]" failed: timeout 4000ms exceeded
+  
+00:49 +10 -1: scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC2a the sample links show with the new navigation
+00:50 +11 -1: scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC2b a phone has the drawer and no overflow
+00:51 +12 -1: scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC3a a saved link stays after a reload
+00:53 +13 -1: scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC3b read and archived stay after a reload
+00:54 +14 -1: scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC3c a session keeps its new name
+00:56 +15 -1: scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC3d a reset shows the sample links again
+00:58 +16 -1: scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC3e a refused storage does not stop the demo
+00:59 +17 -1: scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC4a every address stays under the base path
+01:02 +18 -1: scenarios/gh147_web_demo_test.dart: GH-147 web demo (tearDownAll)
+01:02 +18 -1: loading scenarios/m10_web_app_test.dart
+01:02 +18 -1: scenarios/m10_web_app_test.dart: M10 web app (setUpAll)
+01:12 +18 -1: scenarios/m10_web_app_test.dart: M10 web app M10-AC18: sign in, see links, add, rotate, revoke, sign out
+01:16 +19 -1: scenarios/m10_web_app_test.dart: M10 web app GH43-AC3 and AC4: a stale callback leaves no signin query
+01:20 +20 -1: scenarios/m10_web_app_test.dart: M10 web app (tearDownAll)
+01:20 +20 -1: loading scenarios/gh109_web_sessions_test.dart
+01:21 +20 -1: scenarios/gh109_web_sessions_test.dart: GH-109 web sessions (setUpAll)
+01:30 +20 -1: scenarios/gh109_web_sessions_test.dart: GH-109 web sessions GH109-AC22 to AC24: list, open, rename, and remove a session
+01:34 +21 -1: scenarios/gh109_web_sessions_test.dart: GH-109 web sessions (tearDownAll)
+01:34 +21 -1: loading scenarios/gh105_account_deletion_test.dart
+01:35 +21 -1: scenarios/gh105_account_deletion_test.dart: GH105 account deletion (setUpAll)
+01:44 +21 -1: scenarios/gh105_account_deletion_test.dart: GH105 account deletion a person with GitHub signs in, comes back, downloads a backup, and deletes the account
+01:52 +22 -1: scenarios/gh105_account_deletion_test.dart: GH105 account deletion GH105-AC4: another return address goes to the account page
+01:53 +23 -1: scenarios/gh105_account_deletion_test.dart: GH105 account deletion a person with a passkey signs in on the page and deletes the account
+01:58 +24 -1: scenarios/gh105_account_deletion_test.dart: GH105 account deletion (tearDownAll)
+01:58 +24 -1: loading scenarios/gh108_web_list_test.dart
+01:58 +24 -1: scenarios/gh108_web_list_test.dart: GH-108 web list (setUpAll)
+02:08 +24 -1: scenarios/gh108_web_list_test.dart: GH-108 web list GH108-AC12, AC13: the list loads pages, keeps a window of rows, and restores its place
+a fast scroll to 800 links: {rows: 50, empty: 0, frames: 908, waits: 0, seconds: 15.1328, count: 800, median: 16.69999999999891, p95: 16.700000000000728, max: 16.80000000000109, elements: 588, callMedian: 495, callMax: 657}
+a scroll at the speed of the pages to 3,200 links: {rows: 50, empty: 0, frames: 686, waits: 384, seconds: 11.433, count: 3200, median: 16.700000000000728, p95: 16.700000000000728, max: 16.80000000000291, elements: 708, callMedian: 463, callMax: 657}
+reload at link 3,000: 0:00:01.795950
+02:53 +25 -1: scenarios/gh108_web_list_test.dart: GH-108 web list (tearDownAll)
+02:53 +25 -1: loading scenarios/gh99_web_search_test.dart
+02:53 +25 -1: scenarios/gh99_web_search_test.dart: GH-99 web search (setUpAll)
+03:04 +25 -1: scenarios/gh99_web_search_test.dart: GH-99 web search GH99-AC15 and AC16: search and filter in Chrome with 150000 links on the server
+text search "zephyr": 0:00:00.107073
+text, tag, and attribute: 0:00:00.084105
+text search "synthetic" (each link): 0:00:00.897508
+the plan of a word of each link, after the step:
+Limit (actual rows=51 loops=1)
+  ->  Sort (actual rows=51 loops=1)
+        Sort Key: link."savedAt" DESC, ((link."normalizedUrl")::text) COLLATE "C"
+        Sort Method: top-N heapsort  Memory: 30kB
+        ->  Nested Loop (actual rows=149970 loops=1)
+              ->  HashAggregate (actual rows=149970 loops=1)
+                    Group Key: found.id
+                    Batches: 5  Memory Usage: 10305kB  Disk Usage: 1672kB
+                    ->  Append (actual rows=149970 loops=1)
+                          ->  Bitmap Heap Scan on link found (actual rows=149970 loops=1)
+                                Recheck Cond: (atode_link_search(title, url, tags, "customAttributes") @@ '''synthetic'':*'::tsquery)
+                                Heap Blocks: exact=21429
+                                ->  Bitmap Index Scan on link_search_idx (actual rows=150000 loops=1)
+                                      Index Cond: (atode_link_search(title, url, tags, "customAttributes") @@ '''synthetic'':*'::tsquery)
+                          ->  Bitmap Heap Scan on article (actual rows=0 loops=1)
+                                Recheck Cond: (to_tsvector('simple'::regconfig, "left"(markdown, 100000)) @@ '''synthetic'':*'::tsquery)
+                                ->  Bitmap Index Scan on article_search_idx (actual rows=0 loops=1)
+                                      Index Cond: (to_tsvector('simple'::regconfig, "left"(markdown, 100000)) @@ '''synthetic'':*'::tsquery)
+              ->  Index Scan using link_pkey on link (actual rows=1 loops=149970)
+                    Index Cond: (id = found.id)
+                    Filter: ("deletedAt" IS NULL)
+Planning Time: 1.257 ms
+Execution Time: 444.430 ms
+"Show more": 0:00:00.850772
+open the address of a search: 0:00:01.877950
+filter state: read: 0:00:00.134100
+  state: read: No link matches the search.
+filter has highlights: 0:00:00.480905
+  has highlights: 50 links match so far.
+filter has article text: 0:00:00.065956
+  has article text: No link matches the search.
+filter source: 0:00:00.518416
+  source: 50 links match so far.
+filter saved from 2020-02-01 on: 0:00:00.383604
+  saved from 2020-02-01 on: 50 links match so far.
+filter attribute author Ada: 0:00:00.065192
+
+GH-99 step times with 150000 links:
+  text search "zephyr": 107 ms
+  text, tag, and attribute: 84 ms
+  text search "synthetic" (each link): 897 ms
+  "Show more": 850 ms
+  open the address of a search: 1877 ms
+  filter state: read: 134 ms
+  filter has highlights: 480 ms
+  filter has article text: 65 ms
+  filter source: 518 ms
+  filter saved from 2020-02-01 on: 383 ms
+  filter attribute author Ada: 65 ms
+03:28 +26 -1: scenarios/gh99_web_search_test.dart: GH-99 web search (tearDownAll)
+03:28 +26 -1: Some tests failed.
+
+Failing tests:
+  scenarios/gh147_web_demo_test.dart: GH-147 web demo GH147-AC1a no request leaves the bundle
+
+Consider enabling the flag chain-stack-traces to receive more detailed exceptions.
+For example, 'dart test --chain-stack-traces'.

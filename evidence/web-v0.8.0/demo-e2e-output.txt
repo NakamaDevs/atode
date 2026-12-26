@@ -1,0 +1,19 @@
+Atode web demo E2E, headless Chrome, no server (web 0.8.0)
+date:   2026-12-26T23:10:34Z
+base:   fcca74b25ce29ed8f434cb7b6228c572ece74874 plus the version bump of this release
+zip sha256: fcb14c1cc01b34ae95f13253c2a0cafd0013cda18cf4b325fce7d385cb956f27  atode-web-demo-0.8.0.zip
+
+00:00 +0: loading scenarios/gh147_web_demo_test.dart
+00:00 +0: GH-147 web demo (setUpAll)
+00:00 +0: GH-147 web demo GH147-AC1a no request leaves the bundle
+00:01 +1: GH-147 web demo GH147-AC2a the sample links show with the new navigation
+00:02 +2: GH-147 web demo GH147-AC2b a phone has the drawer and no overflow
+00:03 +3: GH-147 web demo GH147-AC3a a saved link stays after a reload
+00:05 +4: GH-147 web demo GH147-AC3b read and archived stay after a reload
+00:06 +5: GH-147 web demo GH147-AC3c a session keeps its new name
+00:08 +6: GH-147 web demo GH147-AC3d a reset shows the sample links again
+00:10 +7: GH-147 web demo GH147-AC3e a refused storage does not stop the demo
+00:11 +8: GH-147 web demo GH147-AC4a every address stays under the base path
+00:14 +9: GH-147 web demo (tearDownAll)
+00:14 +9: All tests passed!
+exit 0
