@@ -890,52 +890,97 @@ Use a token instead
 ## desktop-links-light.png
 
 Atode
+Saved links
+Sessions
+Settings
+Saved links
+4
 Search titles, URLs, notes, highlights, and articles
 Filters
 Unread
 Read
 Archived
+Newest first
 Dart on the desktop
-https://example.com/dart-on-the-desktop
+Dec 12
+E
+Unread
+example.com
 A reading list that stays
-https://example.com/reading-list
+Dec 12
+E
+Unread
+example.com
 Offline first, sync later
-https://example.net/offline-first
+Dec 12
+E
+Unread
+example.net
 Flutter on Linux
-https://example.org/flutter-on-linux
+Dec 12
+E
+Unread
+example.org
 Synced.
 https://atode.example/
 
 ## desktop-links-dark.png
 
 Atode
+Saved links
+Sessions
+Settings
+Saved links
+4
 Search titles, URLs, notes, highlights, and articles
 Filters
 Unread
 Read
 Archived
+Newest first
 Dart on the desktop
-https://example.com/dart-on-the-desktop
+Dec 12
+E
+Unread
+example.com
 A reading list that stays
-https://example.com/reading-list
+Dec 12
+E
+Unread
+example.com
 Offline first, sync later
-https://example.net/offline-first
+Dec 12
+E
+Unread
+example.net
 Flutter on Linux
-https://example.org/flutter-on-linux
+Dec 12
+E
+Unread
+example.org
 Synced.
 https://atode.example/
 
 ## desktop-details-light.png
 
 Atode
+Saved links
+Sessions
+Settings
+Saved links
+1
 offline
 Filters
 Unread
 Read
 Archived
+Newest first
 Offline first, sync later
 Offline first, sync later
-https://example.net/offline-first
+Dec 12
+E
+Unread
+example.net
 https://example.net/offline-first
 Saved 2026-12-12 03:00
 Synced
@@ -949,14 +994,23 @@ https://atode.example/
 ## desktop-details-dark.png
 
 Atode
+Saved links
+Sessions
+Settings
+Saved links
+1
 offline
 Filters
 Unread
 Read
 Archived
+Newest first
 Offline first, sync later
 Offline first, sync later
-https://example.net/offline-first
+Dec 12
+E
+Unread
+example.net
 https://example.net/offline-first
 Saved 2026-12-12 03:00
 Synced
@@ -970,54 +1024,98 @@ https://atode.example/
 ## desktop-save-light.png
 
 Atode
+Saved links
+Sessions
+Settings
+Saved links
+4
 Search titles, URLs, notes, highlights, and articles
 Filters
 Unread
 Read
 Archived
+Newest first
 Dart on the desktop
-https://example.com/dart-on-the-desktop
-A reading list that stays
-https://example.com/reading-list
-Offline first, sync later
-https://example.net/offline-first
-Flutter on Linux
+Dec 12
+E
+Unread
+example.com
 Save a link
-https://example.org/flutter-on-linux
+A reading list that stays
 URL
+Dec 12
+E
+Unread
+example.com
 https://example.org/a-new-link
+Offline first, sync later
+Dec 12
+E
 Cancel
 Save
+Unread
+example.net
+Flutter on Linux
+Dec 12
+E
+Unread
+example.org
 Synced.
 https://atode.example/
 
 ## desktop-save-dark.png
 
 Atode
+Saved links
+Sessions
+Settings
+Saved links
+4
 Search titles, URLs, notes, highlights, and articles
 Filters
 Unread
 Read
 Archived
+Newest first
 Dart on the desktop
-https://example.com/dart-on-the-desktop
-A reading list that stays
-https://example.com/reading-list
-Offline first, sync later
-https://example.net/offline-first
-Flutter on Linux
+Dec 12
+E
+Unread
+example.com
 Save a link
-https://example.org/flutter-on-linux
+A reading list that stays
 URL
+Dec 12
+E
+Unread
+example.com
 https://example.org/a-new-link
+Offline first, sync later
+Dec 12
+E
 Cancel
 Save
+Unread
+example.net
+Flutter on Linux
+Dec 12
+E
+Unread
+example.org
 Synced.
 https://atode.example/
 
 ## desktop-settings-light.png
 
+Atode
+Saved links
+Sessions
 Settings
+Settings
+Navigation
+Choose the layout for wide windows on this computer. A window with no room for the sidebar shows the tabs.
+Top tabs
+Left sidebar
 Account
 Server
 https://atode.example/
@@ -1029,13 +1127,23 @@ Add the server to Claude Code with this line:
 claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve
 The MCP server is not signed in.
 Sign in the MCP server
+Synced.
+https://atode.example/
 Delete account
 Delete account deletes the account and all its data on this server. The page opens in the browser. It offers a backup first, and asks you to confirm.
 Delete account…
 
 ## desktop-settings-dark.png
 
+Atode
+Saved links
+Sessions
 Settings
+Settings
+Navigation
+Choose the layout for wide windows on this computer. A window with no room for the sidebar shows the tabs.
+Top tabs
+Left sidebar
 Account
 Server
 https://atode.example/
@@ -1047,6 +1155,8 @@ Add the server to Claude Code with this line:
 claude mcp add atode -- "/Applications/Atode.app/Contents/Resources/bin/atode" mcp serve
 The MCP server is not signed in.
 Sign in the MCP server
+Synced.
+https://atode.example/
 Delete account
 Delete account deletes the account and all its data on this server. The page opens in the browser. It offers a backup first, and asks you to confirm.
 Delete account…
