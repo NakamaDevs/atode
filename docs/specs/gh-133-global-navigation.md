@@ -517,6 +517,127 @@ Scenario: GH133-AC13 Keep a shared link available on mobile
   And syncing later preserves the group and the shared link
 ```
 
+[Issue #136](https://github.com/NakamaDevs/atode/issues/136) builds this slice.
+
+| Mobile part | Behavior |
+| --- | --- |
+| Destinations | Saved links, Sessions and Settings, in that order, with the icons of the web app. |
+| Narrow screen | A bar with a menu button. The button opens the vertical menu from the left. |
+| Wide screen | Top tabs from 800 pixels, for example on a tablet or a large phone in landscape. |
+| Saved links | The default. It keeps its place and its filter while another destination shows. |
+| Archive | A view inside Saved links, with the navigation in view. Back returns to the list. |
+| Sessions | The list from [#126](gh-126-app-sessions-view.md). An open session shows inside this destination. |
+| Settings | It has one section, Sync, with the sign-in and the connection as before. |
+| Row | Site marker, title, host, session, state and date, as on the phone width of the web app. |
+| Status lines | The result of the last share and the sync line show below each destination. |
+
+**Width.** The limit of 800 pixels applies to the width divided by the text size of the system.
+So a screen of 900 pixels with text of 200% gets the menu, as the web app does at 200% zoom.
+Mobile has no left sidebar and no layout choice. A phone in landscape is too low for a sidebar.
+A rotation keeps the destination, the open session and the place in the list. A wider screen closes the open menu.
+
+**Back.** This applies to the Back of Android and to the swipe from the left edge on iOS:
+
+1. Back closes the open menu, and the destination stays.
+2. Back in a session returns to the place that opened it: the list of sessions, or Saved links after a tap on a session label.
+3. Back in the archive returns to Saved links.
+4. Back in Sessions or Settings returns to Saved links.
+5. Back in Saved links leaves the app on Android. On iOS it does nothing.
+
+**A share.** A share does not change the destination, so it cannot remove text that the person types in Settings.
+The status line shows the result. The new link is in Saved links.
+
+**Swipe on a row in a session.** A row in a session has the same swipe actions as a row in Saved links
+([#121](gh-121-swipe-link-actions.md)). The same row must not act differently in two places.
+On iOS, the first 20 pixels from the left edge belong to Back, also on an open row. A swipe to the right that
+starts there goes back and opens no buttons. A swipe that starts farther to the right shows the browsers.
+Saved links has no Back on iOS, so a swipe can start at the edge there. A row in the archive has no swipe.
+On Android the system takes its Back swipe before the app gets it.
+
+**Limits.** The app has no text search, so the bar has no search field. It shows the reading state but cannot change it.
+With text larger than 130%, a row hides the state text and the date. The dot or the icon of the state stays.
+
+```gherkin
+Scenario: GH136-AC1 Show the three destinations
+  Given the mobile app on a narrow screen
+  When the person opens the menu and selects each destination
+  Then the menu closes and the app shows the content of that destination
+  And the menu marks only that destination as selected
+```
+
+```gherkin
+Scenario: GH136-AC2 Match the saved iteration
+  Given the saved navigation iteration
+  When the contract test compares it with the menu and the tabs
+  Then the destinations, the labels, the order and the selected state match
+  And the app does not read the iteration at runtime
+```
+
+```gherkin
+Scenario: GH136-AC3 Close the menu first with Back
+  Given the menu is open in Sessions or Settings
+  When the person goes back two times
+  Then the first Back closes the menu and keeps the destination
+  And the second Back shows Saved links
+```
+
+```gherkin
+Scenario: GH136-AC4 Go back from a session and from the archive
+  Given a session that the person opened from its label or from the list of sessions
+  When the person goes back
+  Then the app shows the place that opened the session
+  And Back in the archive shows Saved links
+```
+
+```gherkin
+Scenario: GH136-AC5 Keep the place after a visit to another destination
+  Given a filtered list in Saved links with a place that is not the top
+  When the person opens Sessions and Settings and returns to Saved links
+  Then the filter and the place in the list are the same
+```
+
+```gherkin
+Scenario: GH136-AC6 Rotate the phone
+  Given a phone with an open session, or with the menu open
+  When the person rotates the phone and rotates it back
+  Then the session, the destination and the place in the list stay
+  And a screen of 800 pixels or more shows the tabs and closes the menu
+```
+
+```gherkin
+Scenario: GH136-AC7 Use large text
+  Given a system text size of 200% or 300%
+  When the person opens each destination, a session and the archive in portrait and in landscape
+  Then no part of the app overflows
+  And the menu shows each full label
+```
+
+```gherkin
+Scenario: GH136-AC8 Use a screen reader
+  Given TalkBack or VoiceOver
+  When the person moves through the bar, the menu and a row
+  Then each button has a name, and the selected destination says that it is selected
+  And the open menu hides the content behind it
+  And a row says its title, its host and its state, and its session is a button of its own
+```
+
+```gherkin
+Scenario: GH136-AC9 Swipe a row in a session
+  Given an open session on iOS
+  When the person swipes a row to the right from the left edge
+  Then the app goes back and shows no buttons
+  And a swipe that starts away from the edge shows the browsers
+  And a swipe to the left shows Share and Copy link
+```
+
+```gherkin
+Scenario: GH136-AC10 Recognize a link in its row
+  Given links from different sites
+  When the person looks at a row
+  Then it shows the site marker, the host, the session, the state and the date
+  And one site has the same marker in Saved links, in a session and in the archive
+```
+
 ### 3. Chrome extension
 
 [PopupView](../../apps/chrome_extension/lib/src/popup_view.dart) combines Save, Sessions and Search.

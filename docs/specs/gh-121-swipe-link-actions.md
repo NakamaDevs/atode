@@ -18,6 +18,9 @@ History:
 - 2026-12-26: the change moved onto the Sessions view and the session label
   of [#126](https://github.com/NakamaDevs/atode/issues/126). Decisions 9 and
   10, GH121-AC8, and GH121-AC9 are new.
+- 2026-12-26: [#136](https://github.com/NakamaDevs/atode/issues/136) adds the
+  swipe to the rows in a session. See "Swipe on a row in a session" in
+  [gh-133-global-navigation.md](gh-133-global-navigation.md#2-flutter-mobile).
 
 ## Goal
 
@@ -44,8 +47,7 @@ Not in scope:
 
 - A swipe action that archives or deletes a link (#69 owns those).
 - A setting to change the default browser in Atode.
-- A swipe on a row in a session of #126 or in the archive. A tap on a row
-  in a session still opens the default browser.
+- A swipe on a row in the archive.
 - Dia. It has no iOS or Android app.
 - An in-app browser.
 
