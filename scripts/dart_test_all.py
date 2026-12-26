@@ -66,6 +66,8 @@ SHARED_NAMES = ("dart_test.yaml", "analysis_options.yaml")
 # path that ends in "/" is a directory.
 OUTSIDE_INPUTS: dict[str, tuple[str, ...]] = {
     "e2e": ("docs/screenshots/", "README.md"),
+    # The contract test of the popup reads the saved iteration (GH-134).
+    "apps/chrome_extension": ("design/iterations/navigation/",),
 }
 RUN_DATABASE = re.compile(r"atode_test_([0-9]+)_[0-9a-f]{8}(?:_migration)?")
 

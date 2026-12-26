@@ -1,0 +1,293 @@
+{
+  "surface": [
+    {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "navigation",
+        "catalogId": "https://example.invalid/atode/navigation.json"
+      }
+    },
+    {
+      "version": "1.0",
+      "updateComponents": {
+        "surfaceId": "navigation",
+        "components": [
+          {
+            "id": "root",
+            "component": "Row",
+            "children": [
+              "links",
+              "sessions",
+              "settings"
+            ]
+          },
+          {
+            "id": "links",
+            "component": "Button",
+            "child": "linksLabel",
+            "action": {
+              "event": {
+                "name": "links"
+              }
+            }
+          },
+          {
+            "id": "linksLabel",
+            "component": "Text",
+            "text": "Saved links"
+          },
+          {
+            "id": "sessions",
+            "component": "Button",
+            "child": "sessionsLabel",
+            "action": {
+              "event": {
+                "name": "sessions"
+              }
+            }
+          },
+          {
+            "id": "sessionsLabel",
+            "component": "Text",
+            "text": "Sessions"
+          },
+          {
+            "id": "settings",
+            "component": "Button",
+            "child": "settingsLabel",
+            "action": {
+              "event": {
+                "name": "settings"
+              }
+            }
+          },
+          {
+            "id": "settingsLabel",
+            "component": "Text",
+            "text": "Settings"
+          }
+        ]
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "atlas",
+      "title": "A field guide to city typography",
+      "url": "https://typecase.example/atlas",
+      "state": "unread",
+      "tags": [
+        "design",
+        "session:Field notes",
+        "session:Studio references"
+      ],
+      "saved": "2026-12-24T13:00:00Z",
+      "source": "chromeExtension",
+      "article": true,
+      "highlights": true,
+      "excerpt": "Lettering collected on walks through the city. Look for painted numbers, tiled signs and names set into stone."
+    },
+    {
+      "id": "tides",
+      "title": "How to read a tide table",
+      "url": "https://tideline.example/tides",
+      "state": "unread",
+      "tags": [
+        "coast",
+        "session:Field notes"
+      ],
+      "saved": "2026-12-24T10:00:00Z",
+      "source": "chromeExtension",
+      "article": false,
+      "highlights": false,
+      "excerpt": "Read the tide times from left to right. The curve between peaks shows how quickly the shoreline changes."
+    },
+    {
+      "id": "color",
+      "title": "Building a color system for maps",
+      "url": "https://gridline.example/color",
+      "state": "read",
+      "tags": [
+        "design",
+        "session:Studio references",
+        "session:Maps + cafés"
+      ],
+      "saved": "2026-12-23T13:00:00Z",
+      "source": "chromeExtension",
+      "article": true,
+      "highlights": false,
+      "excerpt": "A study of color contrast, route hierarchy and labels for crowded maps."
+    },
+    {
+      "id": "station",
+      "title": "The small stations along the coast",
+      "url": "https://waypoint.example/station",
+      "state": "unread",
+      "tags": [
+        "travel",
+        "session:Maps + cafés"
+      ],
+      "saved": "2026-12-23T10:00:00Z",
+      "source": "chromeExtension",
+      "article": true,
+      "highlights": false,
+      "excerpt": "A short walk from each platform leads to a different view of the water."
+    },
+    {
+      "id": "book",
+      "title": "The bookbinder’s notebook",
+      "url": "https://folio.example/book",
+      "state": "read",
+      "tags": [
+        "design",
+        "session:Studio references"
+      ],
+      "saved": "2026-12-22T13:00:00Z",
+      "source": "chromeExtension",
+      "article": false,
+      "highlights": true,
+      "excerpt": "Notes on cloth covers, stitching and paper grain, with a simple folded binding."
+    },
+    {
+      "id": "forest",
+      "title": "Drawing the forest floor",
+      "url": "https://understory.example/forest",
+      "state": "unread",
+      "tags": [
+        "nature",
+        "session:Field notes"
+      ],
+      "saved": "2026-12-22T10:00:00Z",
+      "source": "chromeExtension",
+      "article": true,
+      "highlights": false,
+      "excerpt": "Moss, ferns and the space between tree roots offer a useful scale for a field sketch."
+    },
+    {
+      "id": "street",
+      "title": "A morning in the old market",
+      "url": "https://sunday.example/street",
+      "state": "read",
+      "tags": [
+        "travel",
+        "session:Maps + cafés"
+      ],
+      "saved": "2026-12-21T13:00:00Z",
+      "source": "chromeExtension",
+      "article": true,
+      "highlights": false,
+      "excerpt": "A route through the fruit stalls, bakeries and small courtyards near the market."
+    },
+    {
+      "id": "lens",
+      "title": "Working with the light you have",
+      "url": "https://aperture.example/lens",
+      "state": "unread",
+      "tags": [
+        "photo",
+        "session:Studio references"
+      ],
+      "saved": "2026-12-21T10:00:00Z",
+      "source": "chromeExtension",
+      "article": false,
+      "highlights": false,
+      "excerpt": "Watch the shadows at the edge of the frame before choosing an exposure."
+    },
+    {
+      "id": "birds",
+      "title": "Birdsong at first light",
+      "url": "https://understory.example/birds",
+      "state": "read",
+      "tags": [
+        "nature",
+        "session:Field notes"
+      ],
+      "saved": "2026-12-20T13:00:00Z",
+      "source": "chromeExtension",
+      "article": true,
+      "highlights": true,
+      "excerpt": "A guide to the order in which familiar birds join the dawn chorus."
+    },
+    {
+      "id": "bench",
+      "title": "Designing a better park bench",
+      "url": "https://gridline.example/bench",
+      "state": "unread",
+      "tags": [
+        "design"
+      ],
+      "saved": "2026-12-20T10:00:00Z",
+      "source": "manual",
+      "article": true,
+      "highlights": false,
+      "excerpt": "What people need from a park bench changes throughout the day."
+    },
+    {
+      "id": "beans",
+      "title": "Coffee notes from the highlands",
+      "url": "https://sunday.example/beans",
+      "state": "archived",
+      "tags": [
+        "travel",
+        "session:Maps + cafés"
+      ],
+      "saved": "2026-12-19T13:00:00Z",
+      "source": "chromeExtension",
+      "article": false,
+      "highlights": false,
+      "excerpt": "A notebook from a small coffee roaster and the farms that supply it."
+    },
+    {
+      "id": "print",
+      "title": "Photogravure, from plate to print",
+      "url": "https://folio.example/print",
+      "state": "archived",
+      "tags": [
+        "photo"
+      ],
+      "saved": "2026-12-19T10:00:00Z",
+      "source": "manual",
+      "article": true,
+      "highlights": false,
+      "excerpt": "An illustrated account of the long process behind a single ink print."
+    },
+    {
+      "id": "signals",
+      "title": "Wayfinding in a changing city",
+      "url": "https://typecase.example/signals",
+      "state": "read",
+      "tags": [
+        "design"
+      ],
+      "saved": "2026-12-18T13:00:00Z",
+      "source": "manual",
+      "article": true,
+      "highlights": true,
+      "excerpt": "An archive of street signs from city neighborhoods in transition."
+    },
+    {
+      "id": "cloud",
+      "title": "The cloud collector’s handbook",
+      "url": "https://tideline.example/cloud",
+      "state": "unread",
+      "tags": [
+        "coast"
+      ],
+      "saved": "2026-12-18T10:00:00Z",
+      "source": "manual",
+      "article": false,
+      "highlights": false,
+      "excerpt": "How wind and terrain change the clouds above a narrow stretch of coast."
+    }
+  ],
+  "account": {
+    "scope": "sample-reader-a",
+    "name": "Demo reader",
+    "passkey": "Demo passkey",
+    "devices": [
+      "Demo tablet",
+      "Demo browser"
+    ],
+    "emailAvailable": false
+  }
+}

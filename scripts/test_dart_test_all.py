@@ -651,6 +651,12 @@ class SelectionTest(unittest.TestCase):
             "packages/atode_core", "packages/atode_sync", "packages/atode_client", "packages/atode_mcp", "apps/web",
         ])
 
+    def test_gh134_ac6_a_new_navigation_iteration_runs_the_extension_tests(self) -> None:
+        members = runner.workspace_members((ROOT / "pubspec.yaml").read_text(encoding="utf-8"))
+        dependencies = runner.member_dependencies(ROOT, members)
+        selected, _ = runner.select_members(members, dependencies, ["design/iterations/navigation/surface.json"])
+        self.assertIn("apps/chrome_extension", selected)
+
     def test_gh92_ac15_a_test_that_reads_the_root_needs_listed_outside_inputs(self) -> None:
         members = runner.workspace_members((ROOT / "pubspec.yaml").read_text(encoding="utf-8"))
         readers = []

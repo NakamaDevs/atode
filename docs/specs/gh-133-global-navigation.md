@@ -499,6 +499,14 @@ Scenario: GH134-AC5 Follow the system theme
   Then both pages use the shared colors of that theme
   And their text has a contrast of at least 4.5 to 1
   And neither page scrolls sideways
+
+Scenario: GH134-AC6 Match the saved navigation iteration
+  Given the saved iteration in design/iterations/navigation/surface.json
+  When the extension tests read it offline
+  Then the popup has the same destinations, labels and order
+  And each popup view selects only its own destination
+  And a changed iteration fails the test
+  And the extension does not read the file at runtime
 ```
 
 ## Evidence required before delivery
