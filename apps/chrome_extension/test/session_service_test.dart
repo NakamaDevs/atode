@@ -636,4 +636,73 @@ void main() {
     });
     expect(await commands.handle({'type': 'saveSession'}), contains('error'));
   });
+
+  group('GH133-AC14: a window with a pinned tab, a saved URL, and a tab that '
+      'changes', () {
+    late LinkState before;
+    late Map<String, Future<void> Function()> routes;
+
+    setUp(() {
+      final links = LinkService(
+        settings: store,
+        open: (_) => (links: remote, close: () {}),
+        area: FakeStorageArea(),
+      );
+      final saver = TabSaver(links.save, badge);
+      final toolbar = ToolbarActions(
+        options: options,
+        saver: saver,
+        sessions: service,
+        showPopup: (_) async {},
+      );
+      final commands = WorkerCommands(links, saver, sessions: service);
+      before = LinkState.created(
+        Link.capture(
+          url: 'https://example.com/2',
+          title: 'My title',
+          savedAt: DateTime.utc(2026, 12),
+          source: LinkSource.chromeExtension,
+        ),
+      );
+      remote.states[before.key] = before;
+      tabs.tabs = [
+        tab(1, 'https://example.com/1', pinned: true),
+        tab(2, 'https://example.com/2'),
+        tab(3, 'https://example.com/3'),
+      ];
+      // The third tab goes to another page while the save runs.
+      remote.afterSave = () => tabs.tabs = [
+        ...tabs.tabs.take(2),
+        tab(3, 'https://example.com/moved'),
+      ];
+      routes = {
+        'the popup': () =>
+            commands.handle({'type': 'saveSession', 'windowId': 1, 'name': ''}),
+        'the shortcut': () =>
+            toolbar.run(ToolbarActions.saveAllTabs, tabs.tabs.first),
+      };
+    });
+
+    for (final route in ['the popup', 'the shortcut']) {
+      test('$route opens the session and closes only the safe tab', () async {
+        await routes[route]!();
+        const name = 'session:2026-12-19-143205';
+        expect(tabs.events, [opened(name), 'wait 99', 'close 2']);
+        expect([for (final tab in tabs.tabs) tab.id], [1, 3]);
+        expect(remote.states, hasLength(3));
+        final link = stored('https://example.com/2').link;
+        expect(link.title, 'My title');
+        expect(link.savedAt, before.link.savedAt);
+        expect(link.tags, [name]);
+      });
+
+      test('$route closes no tab when the web app does not load', () async {
+        tabs.appLoads = false;
+        await routes[route]!();
+        expect(tabs.events, isNot(contains(startsWith('close'))));
+        expect(tabs.tabs, hasLength(3));
+        expect(remote.states, hasLength(3));
+      });
+    }
+  });
 }

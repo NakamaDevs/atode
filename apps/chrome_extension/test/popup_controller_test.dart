@@ -492,4 +492,73 @@ void main() {
       expect(shown.hasMore, isFalse);
     });
   });
+
+  group('GH134 destinations', () {
+    test('GH134-AC1: the popup starts in Saved links, and a change of the '
+        'view asks the worker nothing', () async {
+      final backend = FakeBackend();
+      final controller = PopupController(backend);
+      await controller.start();
+      expect(controller.page, PopupPage.links);
+      final sent = backend.sent.length;
+      var changes = 0;
+      controller
+        ..onChange = (() => changes++)
+        ..show(PopupPage.sessions);
+      expect(controller.page, PopupPage.sessions);
+      expect(changes, 1);
+      expect(backend.sent, hasLength(sent));
+    });
+
+    test('GH134-AC1: Settings opens Options and keeps the view', () async {
+      final backend = FakeBackend();
+      final controller = PopupController(backend)..show(PopupPage.sessions);
+      await controller.options();
+      expect(backend.optionsOpened, 1);
+      expect(controller.page, PopupPage.sessions);
+    });
+
+    test('GH134-AC2: a search shows Saved links, and an empty field does '
+        'not', () async {
+      final backend = FakeBackend()..states = [state('a'), state('b')];
+      final controller = PopupController(backend);
+      await controller.start();
+      controller.show(PopupPage.sessions);
+      await controller.search('Page a');
+      expect(controller.page, PopupPage.links);
+      expect(controller.state.rows, hasLength(1));
+
+      controller.show(PopupPage.sessions);
+      await controller.typed('');
+      expect(controller.page, PopupPage.sessions);
+      expect(controller.state.rows, hasLength(2));
+    });
+
+    test('a sign-out shows Saved links', () async {
+      final controller = PopupController(FakeBackend());
+      await controller.start();
+      controller.show(PopupPage.sessions);
+      await controller.signOut();
+      expect(controller.page, PopupPage.links);
+    });
+
+    test('the count shows only for a complete list', () async {
+      final backend = FakeBackend()..states = many(3);
+      final controller = PopupController(backend);
+      expect(controller.state.count, isNull);
+      await controller.start();
+      expect(controller.state.count, 3);
+      backend.fromCache = true;
+      await controller.refresh();
+      expect(controller.state.count, isNull);
+      backend
+        ..fromCache = false
+        ..states = many(51);
+      await controller.refresh();
+      expect(controller.state.count, isNull);
+      backend.sendError = StateError('gone');
+      await controller.refresh();
+      expect(controller.state.count, isNull);
+    });
+  });
 }

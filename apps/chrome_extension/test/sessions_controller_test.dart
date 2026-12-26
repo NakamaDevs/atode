@@ -173,4 +173,80 @@ void main() {
     expect(controller.state.notice, 'The extension did not answer.');
     expect(controller.state.busy, isFalse);
   });
+
+  group('GH134-AC3: the view Sessions is open', () {
+    const list = {
+      'sessions': [
+        {'tag': 'session:A', 'count': 2},
+      ],
+      'complete': true,
+      'error': null,
+    };
+    late _TypeBackend worker;
+    late bool shown;
+
+    setUp(() {
+      shown = true;
+      worker = _TypeBackend({
+        'saveSession': result(saved: 2, closed: 2),
+        'sessions': list,
+      });
+      controller = SessionsController(worker, listShown: () => shown);
+    });
+
+    test('a save reads the list again and keeps its message', () async {
+      await controller.save(name: 'A');
+      expect(worker.types, ['saveSession', 'sessions']);
+      expect(controller.state.sessions, hasLength(1));
+      expect(controller.state.notice, 'Saved 2 tabs as "A". Closed 2 tabs.');
+      expect(controller.state.savedTag, 'session:A');
+      expect(controller.listComplete, isTrue);
+    });
+
+    test('a save in Saved links does not read the list', () async {
+      shown = false;
+      await controller.save(name: 'A');
+      expect(worker.types, ['saveSession']);
+    });
+
+    test('Sessions selected during a save reads the list after it', () async {
+      shown = false;
+      final saved = controller.save(name: 'A');
+      shown = true;
+      await controller.load();
+      await saved;
+      expect(worker.types, ['saveSession', 'sessions']);
+      expect(controller.state.sessions, hasLength(1));
+    });
+
+    test('a failed read does not repeat by itself', () async {
+      worker.replies['sessions'] = {'error': 'The server did not answer.'};
+      await controller.load();
+      expect(worker.types, ['sessions']);
+      expect(controller.state.sessions, isNull);
+      expect(controller.state.notice, 'The server did not answer.');
+      expect(controller.listComplete, isFalse);
+    });
+
+    test('a read of the list keeps the typed session name', () async {
+      controller.typed('Taxes');
+      await controller.load();
+      expect(controller.state.name, 'Taxes');
+    });
+  });
+}
+
+/// Answers each message by its type.
+final class _TypeBackend extends FakeBackend {
+  _TypeBackend(this.replies);
+
+  final Map<String, Map<String, Object?>> replies;
+
+  List<Object?> get types => [for (final message in sent) message['type']];
+
+  @override
+  Future<Map<String, Object?>> send(Map<String, Object?> message) async {
+    sent.add(message);
+    return replies[message['type']]!;
+  }
 }

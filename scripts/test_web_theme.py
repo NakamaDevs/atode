@@ -157,6 +157,26 @@ class WebThemeTest(unittest.TestCase):
         self.assertIn('href="/atode.css"', source)
         self.assertLess(source.index('href="/atode.css"'), source.index('href="/oauth/page.css"'))
 
+    def test_GH134_the_extension_has_the_icons_and_site_markers_of_the_web_app(self) -> None:
+        web, extension = (
+            (ROOT / "apps" / app / "lib" / "src" / "navigation_icons.dart").read_text() for app in ("web", "chrome_extension")
+        )
+
+        def lines(source: str) -> dict[str, str]:
+            return dict(re.findall(r"^  '([\w-]+)':\s*'([^']+)',$", source, re.M))
+
+        def function(source: str, name: str) -> str:
+            start = source.index(f"Component {name}(")
+            return source[start : source.index(";\n", source.index("return" if name == "siteMark" else "=>", start))]
+
+        shared = lines(extension)
+        # Only the extension has a button that marks a link unread.
+        self.assertIsNotNone(shared.pop("unread", None))
+        self.assertGreaterEqual(shared.keys(), {"links", "sessions", "settings"})
+        self.assertLessEqual(shared.items(), lines(web).items())
+        for name in ("icon", "siteMark"):
+            self.assertEqual(function(extension, name), function(web, name), name)
+
 
 if __name__ == "__main__":
     unittest.main()

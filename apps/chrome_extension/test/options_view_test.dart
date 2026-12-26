@@ -99,4 +99,12 @@ void main() {
     final html = await render(_Backend(stored: stored, name: 'Ada'));
     expect('data-action="sign-out"'.allMatches(html), hasLength(1));
   });
+
+  test('GH134-AC1: the page has the name of its destination', () async {
+    final html = await render(_Backend());
+    expect(html, matches(RegExp(r'<h1>\s*Atode settings')));
+    for (final title in ['Sync', 'Tabs']) {
+      expect(html, matches(RegExp('</svg>\\s*$title\\s*</h2>')));
+    }
+  });
 }
