@@ -3,13 +3,15 @@ The text that each image in this directory shows, read from the page when
 
 ## extension-popup-empty.png
 
-Not signed in
-Options
 Atode Dev
-Save all tabs
+Not signed in
+Saved links
 Sessions
-Open Atode
+Settings
+Save all tabs
 Search
+Saved links
+0
 
 Sync is off. Set up sync
 
@@ -19,176 +21,163 @@ Search your links
 
 ## extension-popup-links.png
 
-Signed in with an API token
-Options
-Sign out
 Atode Dev
-Save all tabs
+Signed in with an API token
+Sign out
+Saved links
 Sessions
-Open Atode
+Settings
+Save all tabs
 Search
+Saved links
+5
+T
 Night trains across Europe: a route map
 travel.example.net
-Open
-Mark read
-Archive
+Unread
+B
 How a sourdough starter works
 bakery.example.org
-Open
-Mark unread
-Archive
+Read
+E
 A field guide to tide pools
 www.example.com
-Open
-Mark read
-Archive
+Unread
+B
 Twelve rules for readable code
 blog.example.com
-Open
-Mark read
-Archive
+Unread
+E
 The history of the pencil
 www.example.org
-Open
-Mark read
-Archive
+Unread
 Session name (optional)
 Search your links
 
 ## extension-popup-sync-waits.png
 
-Signed in with an API token
-Options
-Sign out
 Atode Dev
-Save all tabs
+Signed in with an API token
+Sign out
+Saved links
 Sessions
-Open Atode
+Settings
+Save all tabs
 Search
+Saved links
 
 The server did not answer. These are the last links shown. 1 save waits for the server.
 
+S
 Why the sky is dark at night
 science.example.net
-Open
 Waits for the server
+T
 Night trains across Europe: a route map
 travel.example.net
-Open
-Mark read
-Archive
+Unread
+B
 How a sourdough starter works
 bakery.example.org
-Open
-Mark unread
-Archive
+Read
+E
 A field guide to tide pools
 www.example.com
-Open
-Mark read
-Archive
+Unread
+B
 Twelve rules for readable code
 blog.example.com
-Open
-Mark read
-Archive
+Unread
+E
 The history of the pencil
 www.example.org
-Open
-Mark read
-Archive
+Unread
 Session name (optional)
 Search your links
 
 ## extension-popup-account-full.png
 
-Signed in with an API token
-Options
-Sign out
 Atode Dev
+Signed in with an API token
+Sign out
+Saved links
+Sessions
+Settings
 
 The account holds at most 6 links. It has 6, and this call adds 1. Nothing was stored.
 
 Save all tabs
-Sessions
-Open Atode
 Search
+Saved links
 
 1 save waits for the server.
 
+E
 A beginner's guide to bird songs
 www.example.com
-Open
 Waits for the server
+S
 Why the sky is dark at night
 science.example.net
-Open
-Mark read
-Archive
+Unread
+T
 Night trains across Europe: a route map
 travel.example.net
-Open
-Mark read
-Archive
+Unread
+B
 How a sourdough starter works
 bakery.example.org
-Open
-Mark unread
-Archive
+Read
+E
 A field guide to tide pools
 www.example.com
-Open
-Mark read
-Archive
+Unread
+B
 Twelve rules for readable code
 blog.example.com
-Open
-Mark read
-Archive
+Unread
 Session name (optional)
 Search your links
 
 ## extension-popup-links-dark.png
 
-Signed in with an API token
-Options
-Sign out
 Atode Dev
-Save all tabs
+Signed in with an API token
+Sign out
+Saved links
 Sessions
-Open Atode
+Settings
+Save all tabs
 Search
+Saved links
+5
+T
 Night trains across Europe: a route map
 travel.example.net
-Open
-Mark read
-Archive
+Unread
+B
 How a sourdough starter works
 bakery.example.org
-Open
-Mark unread
-Archive
+Read
+E
 A field guide to tide pools
 www.example.com
-Open
-Mark read
-Archive
+Unread
+B
 Twelve rules for readable code
 blog.example.com
-Open
-Mark read
-Archive
+Unread
+E
 The history of the pencil
 www.example.org
-Open
-Mark read
-Archive
+Unread
 Session name (optional)
 Search your links
 
 ## extension-options-first-run.png
 
-Atode sync Dev
+Atode settings Dev
+Sync
 
 Links you save here go to your Atode server, and links saved elsewhere come back. Before you sign in, a save waits in this browser.
 
@@ -212,7 +201,8 @@ on
 
 ## extension-options-token-refused.png
 
-Atode sync Dev
+Atode settings Dev
+Sync
 
 Links you save here go to your Atode server, and links saved elsewhere come back. Before you sign in, a save waits in this browser.
 
@@ -247,7 +237,8 @@ on
 
 ## extension-options-connected.png
 
-Atode sync Dev
+Atode settings Dev
+Sync
 
 Links you save here go to your Atode server, and links saved elsewhere come back. Before you sign in, a save waits in this browser.
 
@@ -282,7 +273,8 @@ on
 
 ## extension-options-connected-dark.png
 
-Atode sync Dev
+Atode settings Dev
+Sync
 
 Links you save here go to your Atode server, and links saved elsewhere come back. Before you sign in, a save waits in this browser.
 
@@ -372,22 +364,22 @@ S
 Why the sky is dark at night
 science.example.net
 Unread
-Dec 25
+Dec 26
 T
 Night trains across Europe: a route map
 travel.example.net
 Unread
-Dec 25
+Dec 26
 B
 How a sourdough starter works
 bakery.example.org
 Read
-Dec 25
+Dec 26
 E
 A field guide to tide pools
 www.example.com
 Unread
-Dec 25
+Dec 26
 B
 Twelve rules for readable code
 blog.example.com
@@ -425,22 +417,22 @@ S
 Why the sky is dark at night
 science.example.net
 Unread
-Dec 25
+Dec 26
 T
 Night trains across Europe: a route map
 travel.example.net
 Unread
-Dec 25
+Dec 26
 B
 How a sourdough starter works
 bakery.example.org
 Read
-Dec 25
+Dec 26
 E
 A field guide to tide pools
 www.example.com
 Unread
-Dec 25
+Dec 26
 B
 Twelve rules for readable code
 blog.example.com
@@ -489,11 +481,11 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-25 · last used 2026-12-25
+Migrated clientAdded 2026-12-26 · last used 2026-12-26
 Rotate token
 Revoke
-Old phoneAdded 2026-12-25 · last used never · revoked
-Work laptopAdded 2026-12-25 · last used never
+Old phoneAdded 2026-12-26 · last used never · revoked
+Work laptopAdded 2026-12-26 · last used never
 Rotate token
 Revoke
 New device
@@ -545,11 +537,11 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-25 · last used 2026-12-25
+Migrated clientAdded 2026-12-26 · last used 2026-12-26
 Rotate token
 Revoke
-Old phoneAdded 2026-12-25 · last used never · revoked
-Work laptopAdded 2026-12-25 · last used never
+Old phoneAdded 2026-12-26 · last used never · revoked
+Work laptopAdded 2026-12-26 · last used never
 Rotate token
 Revoke
 New device
@@ -594,11 +586,11 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-25 · last used 2026-12-25
+Migrated clientAdded 2026-12-26 · last used 2026-12-26
 Rotate token
 Revoke
-Old phoneAdded 2026-12-25 · last used never · revoked
-Work laptopAdded 2026-12-25 · last used never
+Old phoneAdded 2026-12-26 · last used never · revoked
+Work laptopAdded 2026-12-26 · last used never
 This device stops syncing at once.
 Revoke now
 Cancel
@@ -646,11 +638,11 @@ Recovery email
 This server sends no email.
 
 Devices
-Migrated clientAdded 2026-12-25 · last used 2026-12-25
+Migrated clientAdded 2026-12-26 · last used 2026-12-26
 Rotate token
 Revoke
-Old phoneAdded 2026-12-25 · last used never · revoked
-Work laptopAdded 2026-12-25 · last used never
+Old phoneAdded 2026-12-26 · last used never · revoked
+Work laptopAdded 2026-12-26 · last used never
 Rotate token
 Revoke
 New device
@@ -800,7 +792,7 @@ demo
 Sign out
 Accounts
 GitHub login	Created	Links	Devices	
-demo	2026-12-25	6	2	Devices
+demo	2026-12-26	6	2	Devices
 Invites
 
 An invite link lets one new person make an account with a passkey.
@@ -818,7 +810,7 @@ demo
 Sign out
 Accounts
 GitHub login	Created	Links	Devices	
-demo	2026-12-25	6	2	Devices
+demo	2026-12-26	6	2	Devices
 Invites
 
 An invite link lets one new person make an account with a passkey.

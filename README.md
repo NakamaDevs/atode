@@ -26,8 +26,8 @@ For the web app 0.7.0 (with changes after the release),
 we captured Saved links after sign-in.
 The accounts view shows the admin app 0.2.0 (with changes after the release).
 Headless Chrome captured these screens with the server 0.16.1.
-Widget tests drew the desktop app 0.12.0 (not released yet)
-and the mobile app 0.8.0 (not released yet).
+Widget tests drew the desktop app 0.12.0
+and the mobile app 0.8.0.
 Those images omit the window frame and status bar.
 [The gallery](docs/screenshots/README.md) includes light and dark screens.
 
@@ -49,19 +49,19 @@ The admin site in the dark color scheme, with synthetic accounts. Admin app 0.2.
 
 ![The desktop app on macOS, with a search and the details of a link](docs/screenshots/desktop-details-light.png)
 
-The desktop app on macOS, with a search and the details of a link. Desktop app 0.12.0 (not released yet).
+The desktop app on macOS, with a search and the details of a link. Desktop app 0.12.0.
 
 ![The desktop app in the dark color scheme, with saved links](docs/screenshots/desktop-links-dark.png)
 
-The desktop app in the dark color scheme, with saved links. Desktop app 0.12.0 (not released yet).
+The desktop app in the dark color scheme, with saved links. Desktop app 0.12.0.
 
 ![The mobile app for iOS and Android, with saved links](docs/screenshots/mobile-links-light.png)
 
-The mobile app for iOS and Android, with saved links. Mobile app 0.8.0 (not released yet).
+The mobile app for iOS and Android, with saved links. Mobile app 0.8.0.
 
 ![The sync screen of the mobile app, in the dark color scheme](docs/screenshots/mobile-sync-connected-dark.png)
 
-The sync screen of the mobile app, in the dark color scheme. Mobile app 0.8.0 (not released yet).
+The sync screen of the mobile app, in the dark color scheme. Mobile app 0.8.0.
 <!-- generated:screenshots:end -->
 
 ## Architecture
