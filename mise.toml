@@ -383,3 +383,67 @@ run = "scripts/proxy-post-probe.sh"
 [tasks."oauth:app"]
 description = "Print the values for a named OAuth app and open the registration form"
 run = "scripts/oauth-app.sh"
+
+# The checks of this repository. `mise run checks` runs all steps, and each step also runs alone.
+# Koba shows each step with its code, its log, and its time.
+[tasks.checks]
+description = "Run every check of this repository, one by one"
+run = [
+  "mise run checks:setup",
+  "mise run checks:governance",
+  "mise run checks:secrets",
+  "mise run checks:actions",
+  "mise run checks:lint",
+  "mise run checks:format",
+  "mise run checks:analyze",
+  "mise run checks:test",
+  "mise run checks:release",
+]
+
+[tasks."checks:setup"]
+description = "Get the packages and start the database"
+run = [
+  "mise run dart:get",
+  "mise run server:db:up",
+]
+
+[tasks."checks:governance"]
+description = "Test the governance scripts"
+run = "mise run governance:test"
+
+[tasks."checks:secrets"]
+description = "Look for secrets in the Git history"
+run = "mise run security:secrets"
+
+[tasks."checks:actions"]
+description = "Check the GitHub workflows"
+run = "actionlint"
+
+[tasks."checks:lint"]
+description = "Check the scripts and the Gherkin files"
+run = [
+  "mise run lint:shell",
+  "mise run lint:gherkin",
+]
+
+[tasks."checks:format"]
+description = "Check the format"
+run = "mise run dart:format"
+
+[tasks."checks:analyze"]
+description = "Analyze the code"
+run = [
+  "mise run dart:analyze",
+  "mise run flutter:analyze",
+]
+
+[tasks."checks:test"]
+description = "Run the tests"
+run = [
+  "mise run dart:test",
+  "mise run scripts:test",
+]
+
+[tasks."checks:release"]
+description = "Check the release files"
+run = "mise run release:check"
