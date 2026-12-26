@@ -150,6 +150,11 @@ const shots = [
     'The message for a new device with no name',
   ),
   Shot(
+    'web-demo-light.png',
+    Surface.web,
+    'The offline demo of the web app, with its banner and its sample links',
+  ),
+  Shot(
     'admin-accounts-light.png',
     Surface.admin,
     'The admin site with the accounts, the invites, and the devices',

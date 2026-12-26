@@ -32,6 +32,7 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 mise run extension:build
 mise run web:build
+mise run web:demo
 mise run admin:build
 mise run server:db:up
 

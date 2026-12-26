@@ -15,6 +15,7 @@ chrome=${CHROME_EXECUTABLE:-"/Applications/Google Chrome.app/Contents/MacOS/Goog
 # with its SHA256SUMS: GH84-AC10 loads the exact Store ZIP.
 mise run extension:release
 mise run web:build
+mise run web:demo
 mise run admin:build
 mise run server:db:up
 {

@@ -15,6 +15,7 @@ import 'dart:io';
 import 'package:atode_client/atode_client.dart';
 import 'package:atode_core/atode_core.dart';
 import 'package:atode_e2e/atode_server_harness.dart';
+import 'package:atode_e2e/demo_site.dart';
 import 'package:atode_e2e/extension_harness.dart';
 import 'package:atode_e2e/released_version.dart';
 import 'package:atode_e2e/screenshot_list.dart';
@@ -531,6 +532,13 @@ void main() {
     await click(page, '[data-action="add-client"]');
     await waitForText(page, '[data-test="notice"]', 'Give the client a name');
     await captureWeb('web-error');
+
+    // The offline demo has no Atode server (GH-147).
+    final demo = await DemoSite.start(root);
+    addTearDown(demo.close);
+    await page.goto(demo.url, wait: Until.networkIdle);
+    await page.waitForSelector('[data-test="link"]');
+    await captureWeb('web-demo');
 
     // --- The admin site (GH-65) -------------------------------------------
 

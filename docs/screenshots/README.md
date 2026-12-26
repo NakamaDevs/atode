@@ -161,6 +161,12 @@ The confirmation before a device is revoked.
 
 The message for a new device with no name.
 
+### `web-demo-light.png`
+
+![The offline demo of the web app, with its banner and its sample links](web-demo-light.png)
+
+The offline demo of the web app, with its banner and its sample links.
+
 ## Admin site
 
 Width: 1000 CSS pixels.

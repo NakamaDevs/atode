@@ -73,6 +73,10 @@ signs in, sees a saved link, adds a device, copies its token, rotates and
 revokes the token, checks that the old tokens get 401, and signs out. It saves three screenshots
 to `build/evidence/`, with the token blurred. A deployed run skips it.
 
+The web demo check (`scenarios/gh147_web_demo_test.dart`) needs
+`mise run web:demo` first, and no Atode server. It serves the bundle under
+`/projects/atode/demo/` and fails when the browser asks for a file outside it.
+
 `mise run e2e:deployed` runs the same checks against the deployed server
 (`https://atode.nakamadevs.com`, #31; ssh to the VM `atode-hdd.exe.xyz`).
 It runs in a test account, never in the account of a person (GH-61): an app
