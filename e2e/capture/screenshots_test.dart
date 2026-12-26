@@ -190,10 +190,21 @@ void main() {
       );
     }
 
+    /// The window of a capture is low, so a sticky header can cover the
+    /// control. The click uses the height of a real popup.
     Future<void> click(Page page, String selector) async {
       await page.bringToFront();
       await page.waitForSelector(selector, visible: true);
+      final view = page.viewport!;
+      await page.setViewport(
+        DeviceViewport(
+          width: view.width,
+          height: 600,
+          deviceScaleFactor: view.deviceScaleFactor,
+        ),
+      );
       await page.click(selector);
+      await page.setViewport(view);
     }
 
     /// A click in a tab that is not in front never ends in headless Chrome.
