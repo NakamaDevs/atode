@@ -65,8 +65,7 @@ void main() {
   }
 
   Future<void> save(WidgetTester tester, String url, String token) async {
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     await tester.enterText(find.byKey(const ValueKey('server-url')), url);
     await tester.enterText(find.byKey(const ValueKey('token')), token);
     await tester.tap(find.byKey(const ValueKey('save-sync')));
@@ -235,8 +234,7 @@ void main() {
     secrets.values[SettingsCredentialStore.accessKey] = '{"for":"x"}';
     server.put(LinkState.created(_remote('kept', 'Synthetic kept')));
     await start(tester, controller());
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     expect(find.text('Sign out'), findsOneWidget);
     expect(find.text('Disconnect'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('sign-out')));
@@ -249,16 +247,14 @@ void main() {
     // One line tells the state, and no second message repeats it
     // (GH22-AC19).
     expect(find.text('Sync is off.'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('sync-back')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'links');
     expect(find.text('Synthetic kept'), findsOneWidget);
     expect(find.textContaining('Synced at'), findsNothing);
   });
 
   testWidgets('GH22-AC19 the first line says that sync is off', (tester) async {
     await start(tester, controller());
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     final line = find.byKey(const ValueKey('connection'));
     expect(tester.widget<Text>(line).data, 'Sync is off.');
     expect(
@@ -273,8 +269,7 @@ void main() {
   ) async {
     connected();
     await start(tester, controller());
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('connection'))).data,
       'Connected to localhost:8080 with a saved token.',

@@ -618,7 +618,8 @@ Scenario: GH136-AC8 Use a screen reader
   When the person moves through the bar, the menu and a row
   Then each button has a name, and the selected destination says that it is selected
   And the open menu hides the content behind it
-  And a row says its title, its host and its state, and its session is a button of its own
+  And a row says its title first, then its host and its state
+  And its session is a button of its own
 ```
 
 ```gherkin

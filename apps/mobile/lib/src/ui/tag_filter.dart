@@ -85,7 +85,7 @@ class TagFilterBar extends StatelessWidget {
     return ColoredBox(
       color: ShadTheme.of(context).colorScheme.muted,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+        padding: const EdgeInsets.fromLTRB(pageInset, 0, 10, 0),
         child: Row(
           children: [
             Expanded(

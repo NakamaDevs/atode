@@ -290,6 +290,10 @@ Proof: E2E output and the release job.
 The mobile app has two screens: the saved links and the sync settings. The
 release is `mobile-v0.4.0`.
 
+The navigation of [#136](gh-133-global-navigation.md) replaces the button
+"Sync settings" and the sync screen. Settings holds the sync now, and a row
+also reads its state after the host.
+
 Decisions for the mobile screens:
 
 - Each key of the tests stays: `open-sync`, `links`, `link-row`, `status`,

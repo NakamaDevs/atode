@@ -8,7 +8,7 @@ import 'package:atode_core/atode_core.dart';
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_mobile/src/mobile_controller.dart';
 import 'package:atode_mobile/src/ui/atode_app.dart';
-import 'package:atode_mobile/src/ui/sessions_screen.dart';
+import 'package:atode_mobile/src/ui/sessions_view.dart';
 import 'package:atode_sync/atode_sync.dart';
 import 'package:atode_theme/anchored_list.dart';
 import 'package:flutter/rendering.dart';
@@ -84,7 +84,7 @@ void main() {
   }
 
   Future<void> openSession(WidgetTester tester, String name) async {
-    await tap(tester, 'open-sessions');
+    await goTo(tester, 'sessions');
     await tester.tap(find.text(name));
     await tester.pumpAndSettle();
   }
@@ -106,7 +106,7 @@ void main() {
       saved('c', minutes: 9, tags: ['session:New'], archived: true),
       saved('d', minutes: 20),
     ]);
-    await tap(tester, 'open-sessions');
+    await goTo(tester, 'sessions');
     final rows = find.byKey(const ValueKey('session-row'));
     expect(rows, findsNWidgets(2));
     Finder row(int i, String text) =>
@@ -117,7 +117,7 @@ void main() {
     expect(row(1, 'Old'), findsOneWidget);
     expect(row(1, '1 link · ${local(day)}'), findsOneWidget);
 
-    await tap(tester, 'sessions-back');
+    await goTo(tester, 'links');
     expect(find.byKey(const ValueKey('links')), findsOneWidget);
   });
 
@@ -125,7 +125,7 @@ void main() {
     tester,
   ) async {
     await show(tester, [saved('a')]);
-    await tap(tester, 'open-sessions');
+    await goTo(tester, 'sessions');
     expect(find.textContaining('No sessions yet.'), findsOneWidget);
   });
 
@@ -133,7 +133,7 @@ void main() {
     tester,
   ) async {
     await show(tester, [saved('a')]);
-    await tap(tester, 'open-sessions');
+    await goTo(tester, 'sessions');
     server.put(saved('b', tags: ['session:Fresh']));
     final sync = controller.sync();
     await settleSync(tester);
@@ -357,7 +357,7 @@ void main() {
     await settleSync(tester);
     expect(serverTags('a'), ['x', 'y']);
     expect(find.textContaining('No sessions yet.'), findsOneWidget);
-    await tap(tester, 'sessions-back');
+    await goTo(tester, 'links');
     expect(find.text('Title a'), findsOneWidget);
   });
 
@@ -405,7 +405,10 @@ void main() {
     final name = tester.renderObject<RenderParagraph>(
       find.descendant(
         of: find.byKey(const ValueKey('session-label')),
-        matching: find.byType(RichText),
+        matching: find.descendant(
+          of: find.text('2026-12-14-080200'),
+          matching: find.byType(RichText),
+        ),
       ),
     );
     expect(name.didExceedMaxLines, isFalse);

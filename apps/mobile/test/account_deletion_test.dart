@@ -38,8 +38,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
   }
 
   const button = ValueKey('delete-account');

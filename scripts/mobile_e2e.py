@@ -107,7 +107,7 @@ def app_labels() -> list[str]:
 
 
 def rows(labels: list[str]) -> list[str]:
-    # A row of the list reads "<title>\n<host>".
+    # A row of the list reads "<title>\n<host>\n<state>".
     return [label for label in labels if "\n" in label]
 
 
@@ -215,7 +215,7 @@ def main() -> int:
         share(f"Synthetic: cold {run_id} {base}/cold")
         # The first start of a new install on a cold emulator can be slow.
         labels = wait_for("the cold share", lambda: (l := app_labels()) and "Saved" in l and l, timeout=90)
-        check(rows(labels) == [f"Synthetic: cold {run_id}\natode-e2e.example"], "one row, for the cold share")
+        check(rows(labels) == [f"Synthetic: cold {run_id}\natode-e2e.example\nUnread"], "one row, for the cold share")
         check(log_count("share: cold start") == 1, "MainActivity took the share at start once")
         screenshot("mobile-cold")
 
@@ -223,7 +223,7 @@ def main() -> int:
         share(f"Synthetic: warm {run_id} {base}/warm")
         labels = wait_for("the warm share", lambda: (l := app_labels()) and len(rows(l)) == 2 and l)
         check("Saved" in labels and "Already saved" not in labels, 'the status is "Saved"')
-        check(rows(labels)[0] == f"Synthetic: warm {run_id}\natode-e2e.example", "the warm share is the newest row")
+        check(rows(labels)[0] == f"Synthetic: warm {run_id}\natode-e2e.example\nUnread", "the warm share is the newest row")
         check(log_count("share: onNewIntent") == 1, "the share came through onNewIntent once")
         check(log_count("share: cold start") == 1, "no second cold start")
         screenshot("mobile-warm")
@@ -284,7 +284,7 @@ def main() -> int:
         tap_center(target)
         labels = wait_for("the Chrome share", lambda: (l := app_labels()) and len(rows(l)) == 3 and l)
         check("Saved" in labels, 'the status is "Saved"')
-        check(rows(labels)[0] == f"Synthetic: Chrome share {run_id}\nlocalhost", "the page is the newest row")
+        check(rows(labels)[0] == f"Synthetic: Chrome share {run_id}\nlocalhost\nUnread", "the page is the newest row")
         check(adb("shell", "settings", "get", "global", "airplane_mode_on").strip() == "1",
               "the emulator was still in airplane mode")
         screenshot("mobile-chrome-saved")

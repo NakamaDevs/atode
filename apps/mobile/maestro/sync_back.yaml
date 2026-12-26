@@ -1,13 +1,10 @@
-# Go back from the sync screen to the list. On Android the first "Back" can
-# close the keyboard, so the flow taps it again when the list is not there.
+# Go from Settings or the archive to Saved links with the menu (GH-136). The
+# menu stays in reach while the keyboard shows. Only Saved links has the
+# filter button.
 appId: com.nakamadevs.atode
 ---
-- tapOn: "Back"
-- runFlow:
-    when:
-      notVisible: "Sync settings"
-    commands:
-      - tapOn: "Back"
+- tapOn: "Open menu"
+- tapOn: "Saved links"
 - extendedWaitUntil:
-    visible: "Sync settings"
+    visible: "Filter by tag"
     timeout: 10000

@@ -148,7 +148,7 @@ void main() {
     testWidgets('a tap on the host line opens the URL', (tester) async {
       final launcher = FakeLauncher();
       await start(tester, launcher);
-      await tester.tap(find.text('example.com').first);
+      await tester.tapAt(tester.getCenter(find.text('example.com').first));
       await tester.pumpAndSettle();
       expect(launcher.opened, hasLength(1));
     });

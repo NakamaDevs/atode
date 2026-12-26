@@ -236,8 +236,7 @@ void main() {
       answerPendingShare(tester, null);
       await pumpApp(tester, AtodeMobileApp(controller: controller()));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('open-sync')));
-      await tester.pumpAndSettle();
+      await goTo(tester, 'settings');
     }
 
     testWidgets('shows passkey, GitHub, and token, in this order', (

@@ -1,22 +1,25 @@
 import 'dart:async';
 
 import 'package:atode_client/atode_client.dart' show accountDeletionPage;
+import 'package:atode_theme/navigation_tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
 import '../link_opener.dart' show LinkLauncher;
 import '../mobile_controller.dart';
+import '../navigation.dart';
 import 'parts.dart';
 
-/// Sign in with a passkey on iOS (GH22-AC11), or paste a server URL and a
+/// Settings. Its section Sync has the sign-in with a passkey on iOS
+/// (GH22-AC11). There the person can also paste a server URL and a
 /// token, check the connection, or sign out (GH20-AC1 to GH20-AC3,
 /// GH20-AC6).
 ///
 /// The token field is a password field, and it is empty after Save. The
 /// screen never shows the saved token.
-class SyncScreen extends StatefulWidget {
-  const SyncScreen({
+class SettingsView extends StatefulWidget {
+  const SettingsView({
     super.key,
     required this.controller,
     this.defaultServerUrl = productionServerUrl,
@@ -37,10 +40,10 @@ class SyncScreen extends StatefulWidget {
   static const productionServerUrl = 'https://atode.nakamadevs.com/';
 
   @override
-  State<SyncScreen> createState() => _SyncScreenState();
+  State<SettingsView> createState() => _SettingsViewState();
 }
 
-class _SyncScreenState extends State<SyncScreen> {
+class _SettingsViewState extends State<SettingsView> {
   final _url = TextEditingController();
   final _token = TextEditingController();
   final _urlFocus = FocusNode();
@@ -144,22 +147,43 @@ class _SyncScreenState extends State<SyncScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => EdgeSwipeBack(
-    child: AppScreen(
-      title: 'Sync',
-      leading: IconAction(
-        buttonKey: const ValueKey('sync-back'),
-        label: 'Back',
-        icon: const Icon(LucideIcons.arrowLeft),
-        onPressed: () => Navigator.of(context).maybePop(),
-      ),
-      body: ListenableBuilder(
-        listenable: widget.controller,
-        builder: (context, _) {
-          final serverUrl = widget.controller.serverUrl;
-          return ListView(
-            padding: const EdgeInsets.all(16),
+  Widget build(BuildContext context) => DestinationView(
+    title: Destination.settings.label,
+    body: ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final serverUrl = widget.controller.serverUrl;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            pageInset,
+            4,
+            pageInset,
+            pageInset,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Row(
+                children: [
+                  Icon(
+                    LucideIcons.refreshCw,
+                    size: AtodeNavigationTokens.icon,
+                    color: tokensOf(context).active,
+                  ),
+                  const SizedBox(width: 11),
+                  Flexible(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        'Sync',
+                        style: ShadTheme.of(context).textTheme.large
+                            .copyWith(fontSize: 17),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
               Text(
                 widget.controller.connection,
                 key: const ValueKey('connection'),
@@ -168,11 +192,12 @@ class _SyncScreenState extends State<SyncScreen> {
               if (serverUrl != null)
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: ShadButton.outline(
+                  child: _ActionButton(
+                    variant: ShadButtonVariant.outline,
                     key: const ValueKey('sign-out'),
                     enabled: !_busy,
                     onPressed: _signOut,
-                    child: const Text('Sign out'),
+                    label: 'Sign out',
                   ),
                 ),
               if (serverUrl != null && widget.openLink != null) ...[
@@ -185,11 +210,12 @@ class _SyncScreenState extends State<SyncScreen> {
                 const SizedBox(height: 4),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: ShadButton.destructive(
+                  child: _ActionButton(
+                    variant: ShadButtonVariant.destructive,
                     key: const ValueKey('delete-account'),
                     enabled: !_busy,
                     onPressed: () => _deleteAccount(serverUrl),
-                    child: const Text('Delete account…'),
+                    label: 'Delete account…',
                   ),
                 ),
               ],
@@ -209,24 +235,25 @@ class _SyncScreenState extends State<SyncScreen> {
                 const SizedBox(height: 16),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: ShadButton(
+                  child: _ActionButton(
                     key: const ValueKey('passkey-sign-in'),
                     enabled: !_busy,
                     onPressed: _passkey,
-                    leading: const Icon(LucideIcons.keyRound),
-                    child: const Text('Sign in with a passkey'),
+                    icon: LucideIcons.keyRound,
+                    label: 'Sign in with a passkey',
                   ),
                 ),
                 if (_github) ...[
                   const SizedBox(height: 12),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: ShadButton.outline(
+                    child: _ActionButton(
+                      variant: ShadButtonVariant.outline,
                       key: const ValueKey('github-sign-in'),
                       enabled: !_busy,
                       onPressed: _gitHub,
-                      leading: const Icon(LucideIcons.logIn),
-                      child: const Text('Sign in with GitHub'),
+                      icon: LucideIcons.logIn,
+                      label: 'Sign in with GitHub',
                     ),
                   ),
                 ],
@@ -249,21 +276,89 @@ class _SyncScreenState extends State<SyncScreen> {
               const SizedBox(height: 16),
               Align(
                 alignment: Alignment.centerLeft,
-                child: ShadButton(
+                child: _ActionButton(
                   key: const ValueKey('save-sync'),
                   enabled: !_busy,
                   onPressed: _save,
-                  child: const Text('Save'),
+                  label: 'Save',
                 ),
               ),
               if (_message case final message?) ...[
                 const SizedBox(height: 16),
-                Text(message, key: const ValueKey('sync-message')),
+                _Message(message),
               ],
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     ),
   );
+}
+
+/// A button that grows with a label of more than one line (GH136-AC7).
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    super.key,
+    this.variant = ShadButtonVariant.primary,
+    required this.enabled,
+    required this.onPressed,
+    required this.label,
+    this.icon,
+  });
+
+  final ShadButtonVariant variant;
+  final bool enabled;
+  final VoidCallback onPressed;
+  final String label;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => ShadButton.raw(
+    variant: variant,
+    enabled: enabled,
+    onPressed: onPressed,
+    // The height comes from the label and the padding.
+    height: 0,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    leading: icon == null ? null : Icon(icon),
+    child: Flexible(child: Text(label)),
+  );
+}
+
+/// The result of the last action. It scrolls into view, because it can be
+/// below the edge of the screen.
+class _Message extends StatefulWidget {
+  const _Message(this.text);
+
+  final String text;
+
+  @override
+  State<_Message> createState() => _MessageState();
+}
+
+class _MessageState extends State<_Message> {
+  @override
+  void initState() {
+    super.initState();
+    _show();
+  }
+
+  @override
+  void didUpdateWidget(_Message old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) _show();
+  }
+
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    Scrollable.ensureVisible(
+      context,
+      duration: const Duration(milliseconds: 200),
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  });
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(widget.text, key: const ValueKey('sync-message'));
 }

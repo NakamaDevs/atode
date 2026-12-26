@@ -1,7 +1,8 @@
 # GH20-AC6: remove the token at the end of the run.
 appId: com.nakamadevs.atode
 ---
-- tapOn: "Sync settings"
+- tapOn: "Open menu"
+- tapOn: "Settings"
 - tapOn: "Sign out"
 - extendedWaitUntil:
     visible: "Sync is off."

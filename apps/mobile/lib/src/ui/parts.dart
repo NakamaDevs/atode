@@ -1,12 +1,41 @@
 import 'package:atode_core/atode_core.dart';
+import 'package:atode_theme/navigation_tokens.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
 /// The style of text that is less important than the text near it.
 TextStyle mutedStyle(ShadThemeData theme) =>
     theme.textTheme.muted.copyWith(color: theme.colorScheme.mutedForeground);
+
+/// The space between the edge of the screen and the content.
+const pageInset = AtodeNavigationTokens.phoneGutter;
+
+/// The colors and sizes that the apps share with the web app (GH-133).
+AtodeNavigationTokens tokensOf(BuildContext context) =>
+    AtodeNavigationTokens(ShadTheme.of(context).brightness);
+
+/// The style of the title of a row, as on the phone width of the web app.
+TextStyle rowTitleStyle(ShadThemeData theme) => theme.textTheme.small.copyWith(
+  fontSize: 14,
+  height: 1.32,
+  fontWeight: FontWeight.w600,
+  color: theme.colorScheme.foreground,
+);
+
+/// The style of the line below the title of a row.
+TextStyle rowMetaStyle(ShadThemeData theme) =>
+    mutedStyle(theme).copyWith(fontSize: 12, height: 1.4);
+
+/// The day of [time] on this phone, such as "Dec 24".
+String shortDate(DateTime time) {
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final day = time.toLocal();
+  return '${months[day.month - 1]} ${day.day}';
+}
 
 /// The title of a link in at most two lines, and its host.
 class LinkText extends StatelessWidget {
@@ -38,14 +67,14 @@ class _TwoTexts extends StatelessWidget {
       children: [
         Text(
           title,
-          style: theme.textTheme.p.copyWith(fontWeight: FontWeight.w500),
+          style: rowTitleStyle(theme),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 5),
         Text(
           host,
-          style: mutedStyle(theme),
+          style: rowMetaStyle(theme),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -84,90 +113,109 @@ class SeparatedRow extends StatelessWidget {
     decoration: BoxDecoration(
       border: first
           ? null
-          : Border(
-              top: BorderSide(color: ShadTheme.of(context).colorScheme.border),
-            ),
+          : Border(top: BorderSide(color: tokensOf(context).line)),
     ),
     child: Padding(padding: const EdgeInsets.only(top: 1), child: child),
   );
 }
 
-/// One screen: the bar at the top, the body, and an optional part at the
-/// bottom. It keeps clear of the system bars and of the keyboard.
-class AppScreen extends StatelessWidget {
-  const AppScreen({
+/// Whether the screen is low, as a phone in landscape. The parts above a
+/// list then take less room.
+bool isLow(BuildContext context) => MediaQuery.sizeOf(context).height < 500;
+
+/// One view below the navigation: the heading with its actions, the body,
+/// and an optional part at the bottom.
+class DestinationView extends StatelessWidget {
+  const DestinationView({
     super.key,
     required this.title,
     required this.body,
+    this.count,
     this.leading,
     this.actions = const [],
     this.bottom,
   });
 
   final String title;
+
+  /// The number of items, or null when the view has no list.
+  final int? count;
   final Widget body;
   final Widget? leading;
   final List<Widget> actions;
   final Widget? bottom;
 
+  /// [value] with a comma between each three digits.
+  static String grouped(int value) =>
+      '$value'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
+
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      // The icons of the status bar must stand out against the page.
-      value: SystemUiOverlayStyle(
-        statusBarColor: const Color(0x00000000),
-        statusBarBrightness: dark ? Brightness.dark : Brightness.light,
-        statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-      ),
-      child: ColoredBox(
-        color: theme.colorScheme.background,
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
+    final tokens = tokensOf(context);
+    final low = isLow(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            leading == null ? pageInset : 10,
+            low ? 6 : 18,
+            10,
+            low ? 6 : 12,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          // The heading is large already. With the largest text of the
+          // system it would fill the screen of a phone.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.4,
+            child: Row(
+              children: [
+                if (leading case final leading?) ...[
+                  leading,
+                  const SizedBox(width: 6),
+                ],
+                Expanded(
                   child: Row(
                     children: [
-                      if (leading case final leading?) ...[
-                        leading,
-                        const SizedBox(width: 8),
-                      ],
-                      Expanded(
+                      Flexible(
                         child: Semantics(
                           header: true,
                           child: Text(
                             title,
-                            style: theme.textTheme.h4,
-                            maxLines: 1,
+                            key: const ValueKey('heading'),
+                            maxLines: low ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.h3.copyWith(
+                              fontSize: 26,
+                              height: 1.2,
+                              letterSpacing: -1,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
-                      ...actions,
+                      if (count case final count?) ...[
+                        const SizedBox(width: 13),
+                        ShadBadge.secondary(
+                          backgroundColor: tokens.chip,
+                          foregroundColor: tokens.subtle,
+                          child: Text(
+                            grouped(count),
+                            key: const ValueKey('count'),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-              ),
-              Expanded(
-                child: SafeArea(
-                  top: false,
-                  bottom: bottom == null,
-                  child: body,
-                ),
-              ),
-              ?bottom,
-            ],
+                ...actions,
+              ],
+            ),
           ),
         ),
-      ),
+        Expanded(child: body),
+        ?bottom,
+      ],
     );
   }
 }
@@ -181,7 +229,11 @@ class IconAction extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.size = AtodeNavigationTokens.target,
   });
+
+  /// The width and the height of the button.
+  final double size;
 
   final Key buttonKey;
   final String label;
@@ -190,6 +242,16 @@ class IconAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ShadTooltip(
+    // By default a tap shows the tooltip too, and it stays over the page.
+    hoverStrategies: const ShadHoverStrategies(
+      hover: {ShadHoverStrategy.onLongPressStart},
+      unhover: {
+        ShadHoverStrategy.onLongPressUp,
+        ShadHoverStrategy.onLongPressEnd,
+        ShadHoverStrategy.onLongPressCancel,
+        ShadHoverStrategy.onTapOutside,
+      },
+    ),
     builder: (context) => Text(label),
     // The label is here and not in `semanticLabel` of the button: that
     // parameter gives a node with the label and no tap action, so a
@@ -203,8 +265,13 @@ class IconAction extends StatelessWidget {
       child: ExcludeSemantics(
         child: ShadIconButton.ghost(
           key: buttonKey,
+          width: size,
+          height: size,
           icon: icon,
           onPressed: onPressed,
+          // Without a callback, the button does not report a long press,
+          // and the tooltip does not show.
+          onLongPress: () {},
         ),
       ),
     ),
@@ -274,7 +341,7 @@ class ErrorLine extends StatelessWidget {
 /// On iOS, a swipe from the left edge goes back, as it did with the
 /// Material page route. The page of shad has no such gesture.
 class EdgeSwipeBack extends StatefulWidget {
-  const EdgeSwipeBack({super.key, required this.child});
+  const EdgeSwipeBack({super.key, required this.child, this.enabled = true});
 
   /// The width of the edge that takes the swipe.
   static const edge = 20.0;
@@ -283,6 +350,9 @@ class EdgeSwipeBack extends StatefulWidget {
   static const distance = 60.0;
 
   final Widget child;
+
+  /// Whether the view has a Back. Without one, [child] gets each swipe.
+  final bool enabled;
 
   @override
   State<EdgeSwipeBack> createState() => _EdgeSwipeBackState();
@@ -297,23 +367,24 @@ class _EdgeSwipeBackState extends State<EdgeSwipeBack> {
     return Stack(
       children: [
         widget.child,
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: EdgeSwipeBack.edge,
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            excludeFromSemantics: true,
-            onHorizontalDragStart: (_) => _moved = 0,
-            onHorizontalDragUpdate: (details) => _moved += details.delta.dx,
-            onHorizontalDragEnd: (_) {
-              if (_moved >= EdgeSwipeBack.distance) {
-                Navigator.of(context).maybePop();
-              }
-            },
+        if (widget.enabled)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: EdgeSwipeBack.edge,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              onHorizontalDragStart: (_) => _moved = 0,
+              onHorizontalDragUpdate: (details) => _moved += details.delta.dx,
+              onHorizontalDragEnd: (_) {
+                if (_moved >= EdgeSwipeBack.distance) {
+                  Navigator.of(context).maybePop();
+                }
+              },
+            ),
           ),
-        ),
       ],
     );
   }

@@ -145,3 +145,32 @@ Future<void> settleFonts(WidgetTester tester) async {
     await tester.pumpAndSettle();
   }
 }
+
+/// Taps the widget with the key [key].
+Future<void> tapKey(WidgetTester tester, String key) async {
+  await tester.tap(find.byKey(ValueKey(key)));
+  await tester.pumpAndSettle();
+}
+
+/// Selects a destination, `links`, `sessions`, or `settings`: from the menu
+/// on a narrow screen, else from the tabs (GH-136).
+Future<void> goTo(WidgetTester tester, String destination) async {
+  if (find.byKey(const ValueKey('open-menu')).evaluate().isNotEmpty) {
+    await tapKey(tester, 'open-menu');
+  }
+  await tapKey(tester, 'open-$destination');
+}
+
+/// Sets the size of the screen in logical pixels, as a rotation does.
+Future<void> resize(WidgetTester tester, Size size) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.reset);
+  await tester.pumpAndSettle();
+}
+
+/// The Back of Android.
+Future<void> systemBack(WidgetTester tester) async {
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+}

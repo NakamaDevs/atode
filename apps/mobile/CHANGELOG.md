@@ -8,6 +8,18 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The app has three destinations: Saved links, Sessions, and Settings
+  (#136). On a phone, a menu button opens a menu with the three. From 800
+  pixels, they are tabs at the top. Archived links are inside Saved links,
+  and the sync is inside Settings. Back closes the menu first. A share, a
+  rotation, and another destination keep the place in the list.
+- A row shows a marker of the site, the state (unread, read, or archived),
+  and the date (#136). With large text, the row grows and the menu wraps
+  its labels.
+- A link in a session has the same swipe actions as in Saved links (#136).
+  On iOS, a swipe from the left edge goes back.
+- A tap on an icon button no longer leaves its tooltip on the screen
+  (#136). A long press shows the tooltip.
 - "Sessions" lists the sessions that "Save all tabs" of the extension saved,
   newest first, with the date and the number of links (#126). A session
   shows its links. "Archive all", "Rename", and "Remove session" change the

@@ -1,9 +1,10 @@
-# GH20-AC7: open the sync screen, enter the server URL and the token, and
+# GH20-AC7: open Settings from the menu, enter the server URL and the token, and
 # wait for the result. The token comes from the environment variable
 # MAESTRO_ATODE_TOKEN, never from a command-line argument.
 appId: com.nakamadevs.atode
 ---
-- tapOn: "Sync settings"
+- tapOn: "Open menu"
+- tapOn: "Settings"
 # A tap in the middle of the field puts the cursor inside a long URL, such
 # as the default https://atode.nakamadevs.com/, and eraseText deletes only
 # the text before the cursor. The second tap lands after the short rest.

@@ -1,5 +1,5 @@
 import 'package:atode_mobile/src/ui/atode_app.dart';
-import 'package:atode_mobile/src/ui/sync_screen.dart';
+import 'package:atode_mobile/src/ui/settings_view.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,8 +9,7 @@ void main() {
   Future<String> urlField(WidgetTester tester, AtodeMobileApp app) async {
     answerPendingShare(tester, null);
     await pumpApp(tester, app);
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     return tester
         .widget<EditableText>(
           find.descendant(
@@ -28,7 +27,7 @@ void main() {
       tester,
       AtodeMobileApp(controller: controllerFor(memoryArea())),
     );
-    expect(url, SyncScreen.productionServerUrl);
+    expect(url, SettingsView.productionServerUrl);
     expect(url, 'https://atode.nakamadevs.com/');
   });
 

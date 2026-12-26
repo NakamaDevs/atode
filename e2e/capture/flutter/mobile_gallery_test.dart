@@ -121,16 +121,12 @@ void main() {
     },
   );
 
-  screen(
-    'mobile-sync',
-    act: (tester) => tester.tap(find.byKey(const ValueKey('open-sync'))),
-  );
+  screen('mobile-sync', act: (tester) => goTo(tester, 'settings'));
 
   screen(
     'mobile-sync-connected',
     act: (tester) async {
-      await tester.tap(find.byKey(const ValueKey('open-sync')));
-      await tester.pumpAndSettle();
+      await goTo(tester, 'settings');
       await tester.enterText(find.byKey(const ValueKey('server-url')), _url);
       await tester.enterText(find.byKey(const ValueKey('token')), _token);
       await tester.tap(find.byKey(const ValueKey('save-sync')));

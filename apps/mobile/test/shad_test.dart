@@ -135,8 +135,7 @@ void main() {
     expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
     expect(find.byKey(const ValueKey('status')), findsOneWidget);
     expectInter();
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     await tester.enterText(find.byKey(const ValueKey('server-url')), 'ftp://x');
     await tester.enterText(find.byKey(const ValueKey('token')), 'synthetic');
     await tester.tap(find.byKey(const ValueKey('save-sync')));
@@ -181,16 +180,19 @@ void main() {
       expect((shown as Text).data, label, reason: key);
     }
 
-    expectButton('open-sync', 'Sync settings');
+    await resize(tester, const Size(390, 844));
+    expectButton('open-menu', 'Open menu');
+    expectButton('open-filter', 'Filter by tag');
+    expectButton('open-archive', 'Archived links');
     // The E2E presses the button through its label.
-    tester.semantics.tap(find.semantics.byLabel('Sync settings'));
+    tester.semantics.tap(find.semantics.byLabel('Archived links'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('server-url')), findsOneWidget);
-    expectButton('sync-back', 'Back');
+    expect(find.text('No archived links.'), findsOneWidget);
+    expectButton('archive-back', 'Back');
     tester.semantics.tap(find.semantics.byLabel('Back'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('server-url')), findsNothing);
-    expect(find.byKey(const ValueKey('open-sync')), findsOneWidget);
+    expect(find.text('No archived links.'), findsNothing);
+    expect(find.byKey(const ValueKey('links')), findsOneWidget);
     handle.dispose();
   });
 
@@ -198,22 +200,21 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     expect(find.byKey(const ValueKey('server-url')), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('server-url')), findsNothing);
   });
 
-  testWidgets('GH60-AC15 a row is one node with the title, a line break, '
-      'and the host', (tester) async {
+  testWidgets('GH60-AC15 a row is one node that starts with the title, a '
+      'line break, and the host', (tester) async {
     final handle = tester.ensureSemantics();
     await start(tester);
     await share(tester, 'row', 'Synthetic row');
     expect(
       tester.getSemantics(find.byKey(const ValueKey('link-row'))),
-      isSemantics(label: 'Synthetic row\natode.example'),
+      isSemantics(label: 'Synthetic row\natode.example\nUnread'),
     );
     handle.dispose();
   });
@@ -221,8 +222,7 @@ void main() {
   testWidgets('GH60-AC15 a tap on the label of a field puts the cursor in '
       'that field', (tester) async {
     await start(tester);
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     FocusNode focusOf(String key) =>
         tester.widget<ShadInput>(find.byKey(ValueKey(key))).focusNode!;
     expect(focusOf('server-url').hasFocus, isFalse);
@@ -238,8 +238,7 @@ void main() {
   testWidgets('GH60-AC15 each field has its name as its label', (tester) async {
     final handle = tester.ensureSemantics();
     await start(tester);
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     for (final (key, label) in [
       ('server-url', 'Server URL'),
       ('token', 'Token'),
@@ -275,10 +274,15 @@ void main() {
     );
     answerPendingShare(tester, null);
     await pumpApp(tester, AtodeMobileApp(controller: controller));
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
-    bool on(String key) =>
-        tester.widget<ShadButton>(find.byKey(ValueKey(key))).enabled;
+    await goTo(tester, 'settings');
+    bool on(String key) => tester
+        .widget<ShadButton>(
+          find.descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byType(ShadButton),
+          ),
+        )
+        .enabled;
     expect(on('save-sync'), isTrue);
     expect(on('sign-out'), isTrue);
     await tester.enterText(
@@ -289,6 +293,8 @@ void main() {
       find.byKey(const ValueKey('token')),
       'synthetic-token-0123456789-abcdefghijklmnop',
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('save-sync')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('save-sync')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -307,8 +313,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await start(tester);
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     // A short swipe, and a swipe that starts off the edge, do nothing.
     await tester.dragFrom(const Offset(5, 300), const Offset(30, 0));
     await tester.pumpAndSettle();
@@ -325,8 +330,7 @@ void main() {
     tester,
   ) async {
     await start(tester);
-    await tester.tap(find.byKey(const ValueKey('open-sync')));
-    await tester.pumpAndSettle();
+    await goTo(tester, 'settings');
     final url = tester.widget<ShadInput>(
       find.byKey(const ValueKey('server-url')),
     );

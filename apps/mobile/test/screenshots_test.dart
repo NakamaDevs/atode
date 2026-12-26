@@ -64,15 +64,18 @@ void main() {
     String name, {
     bool connected = false,
     Map<String, List<String>> tags = const {},
+    Size size = const Size(390, 780),
+    double text = 1,
     Future<void> Function(WidgetTester tester)? act,
   }) {
     for (final brightness in Brightness.values) {
       testWidgets('GH60-AC16 $name, ${brightness.name}', (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         debugDisableShadows = false;
-        tester.view.physicalSize = const Size(780, 1560);
+        tester.view.physicalSize = size * 2;
         tester.view.devicePixelRatio = 2;
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        tester.platformDispatcher.textScaleFactorTestValue = text;
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearAllTestValues);
         await tester.runAsync(_loadFonts);
@@ -175,7 +178,29 @@ void main() {
     'mobile-sessions',
     connected: true,
     tags: tags,
-    act: (tester) => tester.tap(find.byKey(const ValueKey('open-sessions'))),
+    act: (tester) => goTo(tester, 'sessions'),
+  );
+
+  // GH-136: the menu and the archive.
+  screen(
+    'mobile-menu',
+    connected: true,
+    tags: tags,
+    act: (tester) => tester.tap(find.byKey(const ValueKey('open-menu'))),
+  );
+
+  for (final (name, size, text) in [
+    ('mobile-landscape', const Size(780, 390), 1.0),
+    ('mobile-tabs', const Size(844, 390), 1.0),
+    ('mobile-large-text', const Size(390, 780), 2.0),
+  ]) {
+    screen(name, connected: true, tags: tags, size: size, text: text);
+  }
+
+  screen(
+    'mobile-archive',
+    connected: true,
+    act: (tester) => tester.tap(find.byKey(const ValueKey('open-archive'))),
   );
 
   screen(
@@ -183,22 +208,17 @@ void main() {
     connected: true,
     tags: tags,
     act: (tester) async {
-      await tester.tap(find.byKey(const ValueKey('open-sessions')));
-      await tester.pumpAndSettle();
+      await goTo(tester, 'sessions');
       await tester.tap(find.text('Phone research'));
     },
   );
 
-  screen(
-    'mobile-sync',
-    act: (tester) => tester.tap(find.byKey(const ValueKey('open-sync'))),
-  );
+  screen('mobile-sync', act: (tester) => goTo(tester, 'settings'));
 
   screen(
     'mobile-sync-connected',
     act: (tester) async {
-      await tester.tap(find.byKey(const ValueKey('open-sync')));
-      await tester.pumpAndSettle();
+      await goTo(tester, 'settings');
       await tester.enterText(find.byKey(const ValueKey('server-url')), _url);
       await tester.enterText(find.byKey(const ValueKey('token')), _token);
       await tester.tap(find.byKey(const ValueKey('save-sync')));
