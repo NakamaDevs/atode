@@ -15,6 +15,9 @@ History:
   change `http` to `https`.
 - 2026-12-21: the issue and this spec were written after the code. The
   owner then made a rule: no work without an issue and a spec.
+- 2026-12-26: the change moved onto the Sessions view and the session label
+  of [#126](https://github.com/NakamaDevs/atode/issues/126). Decisions 9 and
+  10, GH121-AC8, and GH121-AC9 are new.
 
 ## Goal
 
@@ -41,6 +44,8 @@ Not in scope:
 
 - A swipe action that archives or deletes a link (#69 owns those).
 - A setting to change the default browser in Atode.
+- A swipe on a row in a session of #126 or in the archive. A tap on a row
+  in a session still opens the default browser.
 - Dia. It has no iOS or Android app.
 - An in-app browser.
 
@@ -74,6 +79,11 @@ Not in scope:
 8. **Accessibility.** Every swipe action is also a custom semantics action
    on the row. Each visible button is a semantics button with an
    identifier `swipe-action-<id>`.
+9. **The buttons scroll when they do not fit.** Android can list many
+   browsers. At least 48 px of an open row stay on the screen, so the
+   person can always close it.
+10. **The session label of #126 moves with its row.** A swipe can start on
+    the label. A tap on the label of an open row only closes the row.
 
 ## Acceptance criteria
 
@@ -145,10 +155,30 @@ Scenario: GH121-AC7 A failed open or share shows an error
 
 Proof: unit and widget tests.
 
+```gherkin
+Scenario: GH121-AC8 Each browser can be reached when many are installed
+  Given a phone with more browsers than fit beside the row
+  When the person swipes the row to the right and scrolls the buttons
+  Then the person can tap the last browser
+  And a part of the row stays on the screen to close the buttons
+```
+
+Proof: a widget test with eight browsers on a screen 360 px wide.
+
+```gherkin
+Scenario: GH121-AC9 A row with a session label swipes as the other rows do
+  Given a link row with a session label
+  When the person swipes the row, also from the label
+  Then the buttons show, and a tap on the label only closes the row
+  And a tap on the label of a closed row opens the session
+```
+
+Proof: a widget test.
+
 ## Tests
 
 - Dart unit and widget tests: `apps/mobile/test/swipe_link_actions_test.dart`,
-  with fake link actions. They cover AC1 to AC7.
+  with fake link actions. They cover AC1 to AC9.
 - Swift tests: `ExternalLinksTests` in
   `apps/mobile/ios/RunnerTests/RunnerTests.swift`. They cover the URL forms
   of decision 4, the refusals, and the browser list on the simulator.

@@ -370,6 +370,11 @@ void main() {
       await tester.tap(action('share'));
       await tester.pumpAndSettle();
       expect(actions.shared, [Uri.parse('https://example.com/second')]);
+      // An http link stays http.
+      await swipe(tester, 'Synthetic plain', -300);
+      await tester.tap(action('share'));
+      await tester.pumpAndSettle();
+      expect(actions.shared.last, Uri.parse('http://example.com/plain'));
       expect(opened, isEmpty);
     });
 
@@ -409,6 +414,13 @@ void main() {
       await tester.pump();
       expect(copied, 'https://example.com/first');
       expect(find.text('Link copied'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      // An http link stays http.
+      await swipe(tester, 'Synthetic plain', -300);
+      await tester.tap(action('copy'));
+      await tester.pump();
+      expect(copied, 'http://example.com/plain');
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
     });
@@ -459,6 +471,72 @@ void main() {
       await swipe(tester, 'Synthetic first', -300);
       expect(action('open-in-safari'), findsNothing);
       expect(action('share'), findsNothing);
+    });
+
+    testWidgets('each of eight browsers can be reached on a phone, and the '
+        'row stays in reach', (tester) async {
+      tester.view.physicalSize = const Size(720, 1600);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final actions = FakeLinkActions(
+        installed: [
+          for (var i = 1; i <= 8; i++)
+            WebBrowser(
+              id: 'com.example.b$i',
+              name: 'Browser $i',
+              opensHttp: true,
+            ),
+        ],
+      );
+      await start(tester, actions);
+      await swipe(tester, 'Synthetic first', 340);
+      // A part of the row stays on the screen, so a swipe or a tap on it
+      // closes the buttons.
+      final close = find.byKey(const ValueKey('swipe-close'));
+      expect(tester.getRect(close).left, lessThanOrEqualTo(360 - 48));
+      await tester.drag(
+        action('open-in-com.example.b1'),
+        const Offset(-600, 0),
+      );
+      await tester.pumpAndSettle();
+      final last = action('open-in-com.example.b8');
+      expect(
+        tester.getRect(last).right,
+        lessThanOrEqualTo(tester.getRect(close).left),
+      );
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      expect(actions.openedIn, [
+        ('com.example.b8', Uri.parse('https://example.com/first')),
+      ]);
+    });
+
+    testWidgets('a row with a session label swipes, and the label opens its '
+        'session only when the row is closed', (tester) async {
+      final inSession = _link('in-session').copyWith(tags: ['session:Trip']);
+      files.values[StorageAreaLinkStore.storageKey] = jsonEncode({
+        inSession.normalizedUrl: inSession.toJson(),
+      });
+      final actions = FakeLinkActions();
+      final opened = await start(tester, actions);
+      final label = find.byKey(const ValueKey('session-label'));
+      final archiveAll = find.byKey(const ValueKey('session-archive-all'));
+
+      // A swipe can start on the label.
+      await tester.drag(label, const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      expect(action('share'), findsOneWidget);
+      // A tap on the label of an open row only closes the row.
+      await tester.tap(label, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(action('share'), findsNothing);
+      expect(archiveAll, findsNothing);
+
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(archiveAll, findsOneWidget);
+      expect(opened, isEmpty);
+      expect(actions.openedIn, isEmpty);
     });
 
     testWidgets('a long press and a pull to sync open no buttons', (

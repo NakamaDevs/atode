@@ -47,6 +47,10 @@ class SwipeActions extends StatefulWidget {
   /// The width of one button.
   static const actionWidth = 76.0;
 
+  /// The part of an open row that stays on the screen, so the person can
+  /// tap it or swipe it back. When the buttons need more room, they scroll.
+  static const minRowWidth = 48.0;
+
   final Widget child;
   final List<SwipeAction> startActions;
   final List<SwipeAction> endActions;
@@ -64,9 +68,16 @@ class _SwipeActionsState extends State<SwipeActions>
     vsync: this,
   );
 
-  double get _startWidth =>
-      widget.startActions.length * SwipeActions.actionWidth;
-  double get _endWidth => widget.endActions.length * SwipeActions.actionWidth;
+  /// The width of the row at its last layout.
+  var _rowWidth = 0.0;
+
+  double get _startWidth => _openWidth(widget.startActions);
+  double get _endWidth => _openWidth(widget.endActions);
+
+  double _openWidth(List<SwipeAction> actions) => math.min(
+    actions.length * SwipeActions.actionWidth,
+    math.max(0, _rowWidth - SwipeActions.minRowWidth),
+  );
 
   bool get _isOpen => _slide.value != 0;
 
@@ -186,14 +197,45 @@ class _SwipeActionsState extends State<SwipeActions>
         ),
       );
 
+  /// The buttons of one side. They scroll when they do not all fit.
+  /// [reverse] keeps the last button at the right edge.
+  Widget _buttons(
+    List<SwipeAction> actions,
+    Color background,
+    Color foreground, {
+    bool reverse = false,
+  }) => NotificationListener<ScrollNotification>(
+    // The list and the pull to sync must not read this scroll as theirs.
+    onNotification: (_) => true,
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      reverse: reverse,
+      primary: false,
+      physics: const ClampingScrollPhysics(),
+      child: Row(
+        children: [
+          for (final action in actions) _button(action, background, foreground),
+        ],
+      ),
+    ),
+  );
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      _rowWidth = constraints.maxWidth;
+      return _row(context);
+    },
+  );
+
+  Widget _row(BuildContext context) {
     final colors = ShadTheme.of(context).colorScheme;
     return ClipRect(
       child: AnimatedBuilder(
         animation: _slide,
         builder: (context, child) {
-          final value = _slide.value;
+          // A rotation can make an open row narrower than its buttons.
+          final value = _slide.value.clamp(-_endWidth, _startWidth);
           return Stack(
             // The row keeps the full width of the list.
             fit: StackFit.passthrough,
@@ -205,20 +247,11 @@ class _SwipeActionsState extends State<SwipeActions>
                   left: 0,
                   top: 0,
                   bottom: 0,
-                  width: math.min(value, _startWidth),
-                  child: OverflowBox(
-                    alignment: Alignment.centerLeft,
-                    maxWidth: _startWidth,
-                    child: Row(
-                      children: [
-                        for (final action in widget.startActions)
-                          _button(
-                            action,
-                            colors.primary,
-                            colors.primaryForeground,
-                          ),
-                      ],
-                    ),
+                  width: value,
+                  child: _buttons(
+                    widget.startActions,
+                    colors.primary,
+                    colors.primaryForeground,
                   ),
                 ),
               if (value < 0)
@@ -226,20 +259,12 @@ class _SwipeActionsState extends State<SwipeActions>
                   right: 0,
                   top: 0,
                   bottom: 0,
-                  width: math.min(-value, _endWidth),
-                  child: OverflowBox(
-                    alignment: Alignment.centerRight,
-                    maxWidth: _endWidth,
-                    child: Row(
-                      children: [
-                        for (final action in widget.endActions)
-                          _button(
-                            action,
-                            colors.secondary,
-                            colors.secondaryForeground,
-                          ),
-                      ],
-                    ),
+                  width: -value,
+                  child: _buttons(
+                    widget.endActions,
+                    colors.secondary,
+                    colors.secondaryForeground,
+                    reverse: true,
                   ),
                 ),
               // It takes a hit only on the row, where it is now: the
