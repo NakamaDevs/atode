@@ -1,0 +1,163 @@
+Atode extension E2E, local server and headless Chrome, synthetic data (chrome-extension 0.16.0)
+date:   2026-12-26T23:34:19Z
+base:   83efb5deb7df36085c881e67e61e05055dad5d41 plus the version bump of this release
+dart:   Dart SDK version: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64"
+chrome: Google Chrome 159.0.8154.113 
+
+00:00 +0: loading scenarios/m3_extension_test.dart
+00:00 +0: scenarios/m3_extension_test.dart: (setUpAll)
+00:00 +0: scenarios/m3_extension_test.dart: M3-AC11: Chrome installs the build and its manifest is minimal
+00:00 +1: scenarios/m3_extension_test.dart: M3-AC9: the popup shows the empty state
+00:00 +2: scenarios/m3_extension_test.dart: M3-AC4, M3-AC8, GH77-AC38: a save through the worker with no server waits in the outbox
+00:01 +3: scenarios/m3_extension_test.dart: M3-AC13: two saves of one page leave one popup entry
+00:01 +4: scenarios/m3_extension_test.dart: M3-AC6: a chrome:// tab is refused
+00:01 +5: scenarios/m3_extension_test.dart: M3-AC7: a message wakes a stopped worker with its listeners
+00:01 +6: scenarios/m3_extension_test.dart: M3-AC10, GH77-AC38: a save that waits shows in the popup with "Open" only
+00:01 +7: scenarios/m3_extension_test.dart: (tearDownAll)
+00:01 +7: loading scenarios/gh134_extension_navigation_test.dart
+00:01 +7: scenarios/gh134_extension_navigation_test.dart: (setUpAll)
+00:02 +7: scenarios/gh134_extension_navigation_test.dart: GH134-AC1, AC2: the destinations change the view, and a search shows Saved links
+00:03 +8: scenarios/gh134_extension_navigation_test.dart: the controls for one save, all tabs, and a search show without a scroll
+00:03 +9: scenarios/gh134_extension_navigation_test.dart: GH134-AC4: Tab follows the page, and Enter keeps the focus
+00:04 +10: scenarios/gh134_extension_navigation_test.dart: GH134-AC5: the popup and Options follow the system theme
+00:05 +11: scenarios/gh134_extension_navigation_test.dart: (tearDownAll)
+00:05 +11: loading scenarios/gh101_open_without_save_test.dart
+00:05 +11: scenarios/gh101_open_without_save_test.dart: (setUpAll)
+00:06 +11: scenarios/gh101_open_without_save_test.dart: GH101-AC1, AC2: the panel opens and saves nothing, and "Save this page" saves the page one time
+00:07 +12: scenarios/gh101_open_without_save_test.dart: GH101-AC4: the popup as a page in a tab has no "Save this page"
+00:07 +13: scenarios/gh101_open_without_save_test.dart: (tearDownAll)
+00:07 +13: loading scenarios/gh102_youtube_parameters_test.dart
+00:07 +13: scenarios/gh102_youtube_parameters_test.dart: (setUpAll)
+00:18 +13: scenarios/gh102_youtube_parameters_test.dart: GH102-AC6: three ybp values of one YouTube plan page are one entry
+00:19 +14: scenarios/gh102_youtube_parameters_test.dart: (tearDownAll)
+00:19 +14: loading scenarios/gh103_search_button_test.dart
+00:19 +14: scenarios/gh103_search_button_test.dart: (setUpAll)
+00:30 +14: scenarios/gh103_search_button_test.dart: GH103-AC1, AC2: "Search" shows the matches, and an empty field shows the newest links
+00:31 +15: scenarios/gh103_search_button_test.dart: (tearDownAll)
+00:32 +15: loading scenarios/gh109_tab_sessions_test.dart
+00:32 +15: scenarios/gh109_tab_sessions_test.dart: (setUpAll)
+00:42 +15: scenarios/gh109_tab_sessions_test.dart: GH109-AC12: before the sign-in, nothing is saved and no tab closes
+00:43 +16: scenarios/gh109_tab_sessions_test.dart: GH109-AC1 to AC4: "Save all tabs" saves the pinned and the other tabs with one tag, keeps the data of a link, and with the option closes nothing
+00:44 +17: scenarios/gh109_tab_sessions_test.dart: GH109-AC2, AC6, AC15, AC16: by default the saved tabs close, the session opens in the window, and the pinned tab stays
+00:45 +18: scenarios/gh109_tab_sessions_test.dart: GH109-AC17, AC18: the click option, the menu, and the shortcuts of the built worker save one tab or all tabs
+00:47 +19: scenarios/gh109_tab_sessions_test.dart: GH109-AC25: the tabs stay open when the server has no web app
+00:50 +20: scenarios/gh109_tab_sessions_test.dart: GH109-AC7: with no answer, and with a full account, the tabs that were not saved stay open
+01:01 +21: scenarios/gh109_tab_sessions_test.dart: (tearDownAll)
+01:01 +21: loading scenarios/gh110_sign_up_test.dart
+01:01 +21: scenarios/gh110_sign_up_test.dart: GH110 sign-up (setUpAll)
+01:11 +21: scenarios/gh110_sign_up_test.dart: GH110 sign-up GH110-AC8: the token is in a closed section, which stays open after a refused token
+01:12 +22: scenarios/gh110_sign_up_test.dart: GH110 sign-up GH110-AC9 and AC10: a new person signs up with an invite, and the passkey signs in again
+01:16 +23: scenarios/gh110_sign_up_test.dart: GH110 sign-up GH110-AC6: GitHub makes an account for a listed ID only
+01:18 +24: scenarios/gh110_sign_up_test.dart: GH110 sign-up no URL that the run opened holds an invite or a token
+01:18 +25: scenarios/gh110_sign_up_test.dart: GH110 sign-up (tearDownAll)
+01:18 +25: loading scenarios/gh111_offline_save_test.dart
+01:18 +25: scenarios/gh111_offline_save_test.dart: (setUpAll)
+01:28 +25: scenarios/gh111_offline_save_test.dart: GH111-AC7: a page that the extension saves again with no server keeps each field
+extension: tags [dart, session:work], read 2026-12-26 00:00:00.000Z, archived 2026-12-26 00:00:00.000Z, favorite true, customAttributes {example: {note: synthetic}}
+01:39 +26: scenarios/gh111_offline_save_test.dart: GH111-AC7: a link that the CLI saves again with no server keeps each field
+cli: tags [dart, session:work], read 2026-12-26 00:00:00.000Z, archived 2026-12-26 00:00:00.000Z, favorite true, customAttributes {example: {note: synthetic}}
+01:53 +27: scenarios/gh111_offline_save_test.dart: (tearDownAll)
+01:53 +27: loading scenarios/gh77_extension_on_demand_test.dart
+01:53 +27: scenarios/gh77_extension_on_demand_test.dart: (setUpAll)
+02:03 +27: scenarios/gh77_extension_on_demand_test.dart: GH77-AC42: the first start after the update removes the old library and keeps the change that the old sync did not send
+02:04 +28: scenarios/gh77_extension_on_demand_test.dart: GH77-AC45: the popup lists, searches, saves, and changes a link with 150000 links on the server, and the extension keeps no library
+popup open with 150000 links on the server: 0:00:00.288259
+"More": 0:00:00.239118
+search with one match: 0:00:00.427174
+search with no match: 0:00:00.410062
+one save: 0:00:00.162067
+chrome.storage.local bytes in use: 25299
+chrome.storage.local keys: [atode.recent.v1, atode.settings.v1, atode.store.v2]
+link methods in the server log: {recent, update, search, save}
+02:18 +29: scenarios/gh77_extension_on_demand_test.dart: (tearDownAll)
+02:19 +29: loading scenarios/gh84_store_zip_test.dart
+02:19 +29: scenarios/gh84_store_zip_test.dart: GH84-AC10 (setUpAll)
+02:19 +29: scenarios/gh84_store_zip_test.dart: GH84-AC10 the loaded files are the Store ZIP, with no key
+02:19 +30: scenarios/gh84_store_zip_test.dart: GH84-AC10 the load has a random ID, not the unpacked or a Store ID
+02:19 +31: scenarios/gh84_store_zip_test.dart: GH84-AC10 a click with no server keeps the save in the outbox
+02:19 +32: scenarios/gh84_store_zip_test.dart: GH84-AC10 a second save of the page shows = and keeps one link
+02:20 +33: scenarios/gh84_store_zip_test.dart: GH84-AC10 the waiting saves stay after the service worker restarts
+02:20 +34: scenarios/gh84_store_zip_test.dart: GH84-AC10 (tearDownAll)
+02:20 +34: scenarios/gh84_store_zip_test.dart: GH84-AC11 (setUpAll)
+02:30 +34: scenarios/gh84_store_zip_test.dart: GH84-AC11 a save with no sign-in waits in the outbox
+02:30 +35: scenarios/gh84_store_zip_test.dart: GH84-AC11 a refused sign-in shows an error and keeps the waiting save
+02:32 +36: scenarios/gh84_store_zip_test.dart: GH84-AC11 a closed sign-in window shows an error and keeps the waiting save
+02:32 +37: scenarios/gh84_store_zip_test.dart: GH84-AC11 a sign-in sends the waiting save, and a new save reaches the server
+02:34 +38: scenarios/gh84_store_zip_test.dart: GH84-AC11 a sign-out removes the tokens and keeps the waiting saves
+02:43 +39: scenarios/gh84_store_zip_test.dart: GH84-AC11 (tearDownAll)
+02:43 +39: scenarios/gh84_store_zip_test.dart: GH84-AC12 (setUpAll)
+02:54 +39: scenarios/gh84_store_zip_test.dart: GH84-AC12 both builds run side by side in one profile
+02:54 +40: scenarios/gh84_store_zip_test.dart: GH84-AC12 the GitHub build sends its waiting saves after a sign-in
+02:55 +41: scenarios/gh84_store_zip_test.dart: GH84-AC12 the Store build lists every save of the GitHub build and changes nothing in it
+02:57 +42: scenarios/gh84_store_zip_test.dart: GH84-AC12 (tearDownAll)
+02:57 +42: loading scenarios/gh38_backoff_test.dart
+02:57 +42: scenarios/gh38_backoff_test.dart: (setUpAll)
+03:08 +42: scenarios/gh38_backoff_test.dart: GH38-AC11, GH77-AC39: a saved link waits in the outbox through the proxy 429, and the outbox alarm sends it later
+04:08 +43: scenarios/gh38_backoff_test.dart: (tearDownAll)
+04:09 +43: loading scenarios/gh40_link_quota_test.dart
+04:09 +43: scenarios/gh40_link_quota_test.dart: (setUpAll)
+04:20 +43: scenarios/gh40_link_quota_test.dart: GH40-AC19: the fourth link waits in the extension with the message of the full account, and reaches the server after a delete makes room
+04:21 +44: scenarios/gh40_link_quota_test.dart: (tearDownAll)
+04:21 +44: loading scenarios/gh53_sign_in_test.dart
+04:21 +44: scenarios/gh53_sign_in_test.dart: GH53 sign-in (setUpAll)
+04:31 +44: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC33: a new person opens an invite, makes a passkey, and signs in with it
+04:38 +45: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: the extension signs in with a passkey, saves, syncs, and signs out
+04:41 +46: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: the extension signs in with GitHub
+04:43 +47: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH34-AC3 and GH34-AC18: atode login signs in through the browser, and logout ends the device
+04:59 +48: scenarios/gh53_sign_in_test.dart: GH53 sign-in GH53-AC34: no URL of the run holds a token
+04:59 +49: scenarios/gh53_sign_in_test.dart: GH53 sign-in (tearDownAll)
+05:00 +49: loading scenarios/gh54_device_session_test.dart
+05:00 +49: scenarios/gh54_device_session_test.dart: (setUpAll)
+05:14 +49: scenarios/gh54_device_session_test.dart: the server alone GH54-AC43: rotation, and reuse detection signs the device out
+rotation: the old access token gets 401, the new one 200, and the device has 1 session row
+reuse: the second use of a refresh token got 401, deleted the session row, and revoked the device; its newest tokens get 401
+05:14 +50: scenarios/gh54_device_session_test.dart: the server alone GH54-AC43: the own token of the server is not traded
+own token: device.start answers TokenNotTraded, and the token still works
+05:14 +51: scenarios/gh54_device_session_test.dart: the CLI GH54-AC43: login trades the pasted token, a later command refreshes silently, and 30 idle days sign the profile out
+login: exit 0; the atode_ token row is gone and the device has a session row
+silent refresh: after the access token ran out, "atode sync" exits 0, the refresh hash changed, and there is still 1 row
+idle: after 30 days with no use, "atode whoami" exits 2 with "The server refused the token. Run "atode login"."; the device is not revoked
+05:15 +52: scenarios/gh54_device_session_test.dart: the CLI GH54-AC43: with ATODE_TOKEN there is no trade, and a revoke in the web app ends a device session at once
+ATODE_TOKEN: login and sync exit 0 and make no trade; the atode_ token row stays
+revoke: the web app call answers 200 and deletes the session row; the next "atode whoami" exits 2 with "The server refused the token. Run "atode login"."
+05:16 +53: scenarios/gh54_device_session_test.dart: the extension (setUpAll)
+05:17 +53: scenarios/gh54_device_session_test.dart: the extension GH54-AC44: an installed extension trades its stored token, a save trades a pasted token, the options page shows no token, and a sync after the access token ran out works
+extension migration: an extension with a stored atode_ token synced a saved page; the atode_ token row is gone and the device has a session row
+extension save: "Connected."; the refresh token is in chrome.storage.local and the access token only in chrome.storage.session
+options page: the token field is empty, the page says that the browser is signed in, and a save with the empty field keeps the sign-in
+extension silent refresh: after the access token ran out, a saved page reached the server, and the refresh hash changed
+05:19 +54: scenarios/gh54_device_session_test.dart: the extension (tearDownAll)
+05:19 +54: scenarios/gh54_device_session_test.dart: GH54-AC45: no output of this check holds a token
+no token: the outputs of the programs and the server log (165 lines) hold no token
+05:19 +55: scenarios/gh54_device_session_test.dart: (tearDownAll)
+05:19 +55: loading scenarios/gh55_email_recovery_test.dart
+05:19 +55: scenarios/gh55_email_recovery_test.dart: GH55 recovery by email (setUpAll)
+05:33 +55: scenarios/gh55_email_recovery_test.dart: GH55 recovery by email GH55-AC21: set the address, lose the passkeys, and get back in with the link, one time
+05:44 +56: scenarios/gh55_email_recovery_test.dart: GH55 recovery by email (tearDownAll)
+05:45 +56: loading scenarios/m5_sync_test.dart
+05:45 +56: scenarios/m5_sync_test.dart: (setUpAll)
+05:55 +56: scenarios/m5_sync_test.dart: M5-AC8: the manifest has the options page and no host permissions
+05:55 +57: scenarios/m5_sync_test.dart: M5-AC2, M5-AC6, GH77-AC39: the options page checks the token, stores the settings, and sends the saves that waited
+05:56 +58: scenarios/m5_sync_test.dart: M5-AC9 (1), GH77-AC37: a link saved in the extension is on the server at once
+05:57 +59: scenarios/m5_sync_test.dart: M5-AC9 (2), GH77-AC35: a link saved by another client shows in the popup
+05:57 +60: scenarios/m5_sync_test.dart: M5-AC9 (3), GH77-AC38 to AC40: with the server down a save waits, the popup shows the last links, and the save goes later
+06:06 +61: scenarios/m5_sync_test.dart: M5-AC2: turning sync off removes the settings
+06:07 +62: scenarios/m5_sync_test.dart: (tearDownAll)
+06:07 +62: loading scenarios/m6_icon_test.dart
+06:07 +62: scenarios/m6_icon_test.dart: (setUpAll)
+06:08 +62: scenarios/m6_icon_test.dart: M6-AC6: each icon loads in Chrome with its size
+06:08 +63: scenarios/m6_icon_test.dart: (tearDownAll)
+06:08 +63: loading scenarios/m8_sign_in_test.dart
+06:08 +63: scenarios/m8_sign_in_test.dart: M8 sign-in (setUpAll)
+06:18 +63: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: a user who is not invited gets "not invited"
+06:18 +64: scenarios/m8_sign_in_test.dart: M8 sign-in M8-AC22: the owner signs in and gets the session cookie
+06:18 +65: scenarios/m8_sign_in_test.dart: M8 sign-in (tearDownAll)
+06:19 +65: loading scenarios/m11_sync_changes_test.dart
+06:19 +65: scenarios/m11_sync_changes_test.dart: (setUpAll)
+06:30 +65: scenarios/m11_sync_changes_test.dart: M11-AC20 (1): read and archive in the popup reach the server
+06:31 +66: scenarios/m11_sync_changes_test.dart: M11-AC20 (2), GH77-AC34: a change from another client shows in the popup, and a change in the popup keeps the other fields
+06:31 +67: scenarios/m11_sync_changes_test.dart: M11-AC20 (3), GH-77 decision 31: the worker has no delete
+06:31 +68: scenarios/m11_sync_changes_test.dart: M11-AC20 (4): a delete from another client leaves the popup
+06:32 +69: scenarios/m11_sync_changes_test.dart: M11-AC20 (5): after sign-out and sign-in the deleted link stays deleted, and the extension keeps no link
+06:32 +70: scenarios/m11_sync_changes_test.dart: (tearDownAll)
+06:33 +70: All tests passed!
