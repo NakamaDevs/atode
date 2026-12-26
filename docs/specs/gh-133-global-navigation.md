@@ -192,6 +192,28 @@ These uncompressed response totals include fonts and, for Flutter, CanvasKit. Th
 Native links already support addresses, normal keyboard behavior and a current-page indicator.
 Adding a second renderer and a validation layer gives little benefit for three fixed destinations.
 
+### Prototype iterations and the saved iteration
+
+The owner decided this on 2026-12-26 ([comment on #133](https://github.com/NakamaDevs/atode/issues/133)).
+Use A2UI to make and compare several prototype iterations quickly. Keep each iteration outside the app packages.
+When the owner picks the best iteration, save it in `design/iterations/<surface>/`:
+
+- `surface.json`: the A2UI messages of that iteration, with synthetic data only.
+- `README.md`: the date, the owner's choice and the issue.
+- Screenshots: wide and phone widths, in light and dark.
+
+The apps do not read `surface.json` at runtime. Jaspr (web, extension) and Flutter (desktop, mobile)
+build the saved iteration by hand, with ordinary routes, history, focus and the shared tokens.
+No app ships an A2UI renderer, a model or a prompt.
+
+A contract test in each app reads the saved `surface.json` offline. It checks that the app's
+destinations, labels, order and states match the saved iteration. A new iteration changes the saved
+file first. Then the failing contract tests show each app that must change.
+
+For navigation, the saved iteration is the Jaspr preview of 2026-12-26
+(`docs/research/gh-133/fixture.json` on the review branch). [#143](https://github.com/NakamaDevs/atode/issues/143) saves it. The Flutter A2UI page in that review is an
+experiment and is not a reference.
+
 ## Web acceptance
 
 ```gherkin
