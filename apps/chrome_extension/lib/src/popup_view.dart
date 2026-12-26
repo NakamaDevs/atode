@@ -1,21 +1,33 @@
-import 'package:jaspr/jaspr.dart';
 import 'package:jaspr/dom.dart';
+import 'package:jaspr/jaspr.dart';
 
 import 'extension_identity.dart';
-import 'page_heading.dart';
+import 'links_view.dart';
 import 'popup_controller.dart';
 import 'popup_header.dart';
 import 'save_page_button.dart';
+import 'save_tabs_form.dart';
 import 'search_form.dart';
 import 'sessions_controller.dart';
 import 'sessions_view.dart';
 
 /// The popup, rendered from [PopupController.state].
+///
+/// The save actions and the search stay above the view that the
+/// destinations select (GH134-AC1).
 class PopupView extends StatefulComponent {
-  const PopupView(this.controller, {required this.identity, super.key});
+  const PopupView(
+    this.controller, {
+    required this.identity,
+    this.onFocus,
+    super.key,
+  });
 
   final PopupController controller;
   final ExtensionIdentity identity;
+
+  /// Moves the focus to the control with this action name.
+  final void Function(String action)? onFocus;
 
   @override
   State<PopupView> createState() => _PopupViewState();
@@ -25,119 +37,55 @@ class _PopupViewState extends State<PopupView> {
   late final _sessions = SessionsController(
     component.controller.backend,
     onSaved: component.controller.refresh,
+    listShown: () => component.controller.page == PopupPage.sessions,
   );
 
   @override
   void initState() {
     super.initState();
+    _sessions.onChange = () => setState(() {});
     component.controller
       ..onChange = (() => setState(() {}))
-      ..onSignedOut = _sessions.clear;
-    component.controller.start();
+      ..onSignedOut = () {
+        _sessions.clear();
+        // "Sign out" goes away with the account (GH134-AC4).
+        component.onFocus?.call('links');
+      };
+    // A server rendering ends before an answer could come.
+    if (kIsWeb) component.controller.start();
   }
 
   @override
   Component build(BuildContext context) {
-    final state = component.controller.state;
+    final controller = component.controller;
+    final state = controller.state;
+    final page = controller.page;
+    final count = switch (page) {
+      PopupPage.links => state.count,
+      PopupPage.sessions =>
+        _sessions.listComplete ? _sessions.state.sessions?.length : null,
+    };
     return div(classes: 'popup', [
-      PopupHeader(component.controller),
-      PageHeading('Atode', component.identity),
-      if (state.notice != null)
-        p(
-          classes: 'notice',
-          attributes: {'data-test': 'notice'},
-          [Component.text(state.notice!)],
-        ),
-      SavePageButton(component.controller),
-      // All tabs of the window as a session (GH-109).
-      SessionsView(_sessions),
-      SearchForm(component.controller),
-      if (state.status != null)
-        p(
-          classes: 'sync',
-          attributes: {'data-test': 'sync-status'},
-          [
-            Component.text(state.status!),
-            if (state.syncOff) ...[
-              Component.text(' '),
-              a(
-                href: 'options.html',
-                attributes: {'target': '_blank', 'data-action': 'options'},
-                [Component.text('Set up sync')],
-              ),
-            ],
-          ],
-        ),
-      if (state.loading)
-        p([Component.text('Loading…')])
-      else if (state.rows.isEmpty)
-        p(
-          attributes: {'data-test': 'empty'},
-          [
-            Component.text(
-              state.query.isEmpty ? 'No links saved yet.' : 'No link matches.',
-            ),
-          ],
-        )
-      else ...[
-        ul([for (final row in state.rows) _row(row)]),
-        if (state.hasMore)
-          button(
-            classes: 'more',
-            attributes: {'data-action': 'more'},
-            onClick: component.controller.more,
-            [Component.text('More')],
+      PopupHeader(controller, _sessions, identity: component.identity),
+      main_([
+        SavePageButton(controller),
+        if (state.notice != null)
+          p(
+            classes: 'notice',
+            attributes: {'data-test': 'notice', 'role': 'status'},
+            [Component.text(state.notice!)],
           ),
-      ],
+        SaveTabsForm(_sessions),
+        SearchForm(controller),
+        div(classes: 'headline', [
+          h2([Component.text(page.label)]),
+          if (count != null) span(classes: 'count', [Component.text('$count')]),
+        ]),
+        switch (page) {
+          PopupPage.links => LinksView(controller),
+          PopupPage.sessions => SessionsView(_sessions),
+        },
+      ]),
     ]);
   }
-
-  Component _row(LinkRow row) {
-    final controller = component.controller;
-    return li(
-      classes: [
-        'link',
-        if (row.isRead) 'read',
-        if (row.waiting) 'waiting',
-      ].join(' '),
-      attributes: {
-        'data-test': 'link-row',
-        'data-url': row.url,
-        if (row.waiting) 'data-waiting': 'true',
-      },
-      [
-        div(classes: 'text', [
-          span(classes: 'label', [Component.text(row.label)]),
-          span(classes: 'host', [Component.text(row.host)]),
-        ]),
-        div(classes: 'actions', [
-          _button('open', 'Open', () => controller.open(row)),
-          // A save that waits is not on the server, so it has no change.
-          if (row.waiting)
-            span(classes: 'host', [Component.text('Waits for the server')])
-          else ...[
-            row.isRead
-                ? _button(
-                    'unread',
-                    'Mark unread',
-                    () => controller.toggleRead(row),
-                  )
-                : _button(
-                    'read',
-                    'Mark read',
-                    () => controller.toggleRead(row),
-                  ),
-            _button('archive', 'Archive', () => controller.archive(row)),
-          ],
-        ]),
-      ],
-    );
-  }
-
-  Component _button(String action, String label, void Function() onClick) =>
-      button(
-        attributes: {'data-action': action},
-        onClick: onClick,
-        [Component.text(label)],
-      );
 }

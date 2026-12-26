@@ -1,6 +1,7 @@
-import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import 'action_button.dart';
+import 'navigation_icons.dart';
 import 'popup_controller.dart';
 
 /// "Save this page" of the popup (GH-101). The popup saves the page only
@@ -12,12 +13,12 @@ class SavePageButton extends StatelessComponent {
 
   @override
   Component build(BuildContext context) => controller.canSave
-      ? button(
+      ? actionButton(
+          'save-page',
+          [icon('links'), Component.text('Save this page')],
+          controller.savePage,
+          waits: controller.saving,
           classes: 'primary save-page',
-          attributes: {'data-action': 'save-page'},
-          disabled: controller.saving,
-          onClick: controller.savePage,
-          [Component.text('Save this page')],
         )
       : Component.empty();
 }

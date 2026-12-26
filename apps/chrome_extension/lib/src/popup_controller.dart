@@ -54,6 +54,16 @@ final class LinkRow {
   final bool isRead;
 }
 
+/// The views of the popup. Settings is the options page (GH-134).
+enum PopupPage {
+  links('Saved links'),
+  sessions('Sessions');
+
+  const PopupPage(this.label);
+
+  final String label;
+}
+
 /// What the popup shows.
 final class PopupState {
   const PopupState({
@@ -64,6 +74,7 @@ final class PopupState {
     this.syncOff = false,
     this.hasMore = false,
     this.query = '',
+    this.count,
   });
 
   /// The saves that wait, then the links of the server.
@@ -85,6 +96,9 @@ final class PopupState {
 
   /// The search that the rows answer, or empty for the newest links.
   final String query;
+
+  /// The number of links, or null when the list is not complete (GH-134).
+  final int? count;
 }
 
 /// The popup's behavior, without any rendering. Each list comes from the
@@ -94,6 +108,9 @@ final class PopupController {
 
   final PopupBackend backend;
   PopupState state = const PopupState();
+
+  /// The view that shows. The popup always opens with Saved links.
+  var page = PopupPage.links;
 
   /// Called after every change of [state].
   void Function()? onChange;
@@ -185,14 +202,23 @@ final class PopupController {
     await _load(notice, query: state.query);
   }
 
+  /// Shows the view [next] (GH134-AC1).
+  void show(PopupPage next) {
+    page = next;
+    onChange?.call();
+  }
+
   /// Shows the links that match [query], or the newest links when it has
-  /// no word (GH77-AC36).
-  Future<void> search(String query) => _load(null, query: query.trim());
+  /// no word (GH77-AC36). The result is in Saved links (GH134-AC2).
+  Future<void> search(String query) {
+    show(PopupPage.links);
+    return _load(null, query: query.trim());
+  }
 
   /// The text of the search field changed. An empty field shows the newest
   /// links again, and any other text waits for [search] (GH-103).
   Future<void> typed(String text) async {
-    if (text.trim().isEmpty && _query.isNotEmpty) await search('');
+    if (text.trim().isEmpty && _query.isNotEmpty) await _load(null);
   }
 
   /// Reads the first page of the same list again, after a change that the
@@ -218,6 +244,7 @@ final class PopupController {
     try {
       final reply = await backend.send({'type': 'clearSettings'});
       if (reply['ok'] == true) {
+        page = PopupPage.links;
         onSignedOut?.call();
       } else {
         notice = _errorText(reply);
@@ -286,14 +313,18 @@ final class PopupController {
       final on = reply['on'] != false;
       final next = reply['cursor'];
       _cursor = next is String ? next : null;
+      final rows = [
+        if (cursor != null)
+          ...state.rows
+        else
+          for (final one in waiting) LinkRow(one, waiting: true),
+        for (final one in states('states')) LinkRow(one),
+      ];
       state = PopupState(
-        rows: List.unmodifiable([
-          if (cursor != null)
-            ...state.rows
-          else
-            for (final one in waiting) LinkRow(one, waiting: true),
-          for (final one in states('states')) LinkRow(one),
-        ]),
+        rows: List.unmodifiable(rows),
+        count: _cursor == null && !fromCache && error == null
+            ? rows.length
+            : null,
         notice: notice ?? (error is String ? error : null),
         loading: false,
         status: _status(on: on, waiting: waiting.length, fromCache: fromCache),

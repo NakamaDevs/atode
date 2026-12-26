@@ -1,6 +1,7 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import 'navigation_icons.dart';
 import 'tab_options.dart';
 
 /// The "Tabs" part of the options page (GH-109), rendered from
@@ -28,8 +29,8 @@ class _TabOptionsViewState extends State<TabOptionsView> {
   Component build(BuildContext context) {
     final controller = component.controller;
     final state = controller.state;
-    return div(classes: 'tab-options', [
-      h2([Component.text('Tabs')]),
+    return section(classes: 'tab-options', [
+      sectionTitle('Tabs', 'tabs'),
       if (state != null) ...[
         _check(
           'click-saves-all',

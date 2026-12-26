@@ -84,7 +84,7 @@ def steps(run: Run, state: Path, article: str) -> None:
     run.check("the toolbar menu has Options", options is not None)
     run.ad("click", options)
 
-    page = wait_for(lambda: next((w for w in windows() if w["pid"] == pid and w["title"].startswith("Atode sync")), None))
+    page = wait_for(lambda: next((w for w in windows() if w["pid"] == pid and w["title"].startswith("Atode settings")), None))
     run.check("Options opens the options page", page is not None)
     tree = wait_for(lambda: t if find_field(t := snapshot()["data"]["tree"], "Server URL") else None)
     run.check("the options page has the Server URL field", bool(tree))

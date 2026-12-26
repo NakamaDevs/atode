@@ -1,6 +1,8 @@
 /// The Atode popup, compiled with dart2js to popup.dart.js.
 library;
 
+import 'dart:js_interop';
+
 import 'package:atode_chrome_extension/src/chrome_api.dart';
 import 'package:atode_chrome_extension/src/chrome_popup_backend.dart';
 import 'package:atode_chrome_extension/src/popup_controller.dart';
@@ -17,6 +19,13 @@ const _sentryLocalPort = int.fromEnvironment(
   defaultValue: 8969,
 );
 
+@JS('document.querySelector')
+external _Element? _querySelector(String selector);
+
+extension type _Element(JSObject _) implements JSObject {
+  external void focus();
+}
+
 void main() {
   if (_sentryLocal) {
     runWithSentryLocal('atode_extension_popup', _sentryLocalPort, _start);
@@ -30,6 +39,7 @@ void _start() {
     PopupView(
       PopupController(ChromePopupBackend()),
       identity: chromeIdentity(),
+      onFocus: (action) => _querySelector('[data-action="$action"]')?.focus(),
     ),
     attachTo: '#app',
   );

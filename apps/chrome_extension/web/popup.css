@@ -1,32 +1,86 @@
 /* The layout of the popup. The colors, the font, and the components come
- * from atode.css (GH-65); this file uses only its variables. */
+ * from atode.css (GH-65); this file uses only its variables. The look is
+ * the one of the web app (GH-134) in compact sizes. */
 
 body { width: 360px; font-size: 13px; }
-.popup { padding: 14px; }
-header { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; }
-header .account { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; font-weight: 600; }
-header button { flex-shrink: 0; }
-h1 { font-size: 15px; margin: 0 0 10px; }
-h1 .dev { color: var(--muted-foreground); font-weight: 500; }
-.notice { margin: 0 0 10px; padding: 8px 12px; font-size: 12px; }
-ul { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
-.link { padding: 10px 0; border-top: 1px solid var(--border); }
-.link.read .label { color: var(--muted-foreground); font-weight: 500; }
-.text { display: flex; flex-direction: column; margin-bottom: 6px; }
-.label { font-weight: 600; overflow-wrap: anywhere; }
-.host { color: var(--muted-foreground); font-size: 12px; }
-.actions { display: flex; gap: 4px; flex-wrap: wrap; }
-button { min-height: 1.75rem; padding: 0 0.75rem; font-size: 12px; }
-.sync { margin: 0 0 10px; color: var(--muted-foreground); font-size: 12px; }
-.search { display: flex; gap: 6px; margin: 0 0 10px; }
-.search input { flex: 1; min-width: 0; box-sizing: border-box; }
-.search button { flex-shrink: 0; min-height: 2.25rem; }
-.more { margin-top: 10px; width: 100%; }
-.link.waiting .label { color: var(--muted-foreground); }
-.save-page { width: 100%; margin: 0 0 10px; }
-.sessions { margin: 0 0 10px; }
-.sessions input { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
-.sessions .notice, .sessions .sync { margin: 10px 0 0; }
-.session-list { margin-top: 10px; max-height: 180px; }
-.session { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); }
-.session button { flex-shrink: 0; }
+:is(button, a, input):focus-visible { outline: 2px solid var(--nav-active); outline-offset: 2px; box-shadow: none; }
+button { flex-shrink: 0; min-height: 1.75rem; padding: 0 0.75rem; font-size: 12px; }
+button[aria-disabled=true] { opacity: 0.5; cursor: default; }
+ul { list-style: none; margin: 0; padding: 0; }
+.glyph { width: 16px; height: 16px; flex: none; }
+.popup button:is(.icon-button, .quiet) { border: 0; background: none; color: var(--nav-subtle); }
+.icon-button { width: 28px; height: 28px; padding: 0; border-radius: 50%; }
+.quiet { padding: 0 8px; }
+.popup button:is(.icon-button, .quiet):hover { background: var(--nav-chip); color: var(--nav-ink); }
+
+/* The account and the destinations stay in place while the list scrolls. */
+header { position: sticky; top: 0; z-index: 1; padding: 8px 12px 0; background: var(--nav-strip); }
+.first-line, .line, .search, .headline, .meta, .reading, .membership, .session { display: flex; align-items: center; }
+.first-line { gap: 6px; margin-bottom: 6px; }
+.mark { width: 22px; height: 22px; flex: none; background: var(--nav-brand); color: var(--nav-on-primary); border-radius: 25%; }
+h1 { margin: 0; font-size: 15px; text-wrap: nowrap; }
+h1 .dev { color: var(--nav-subtle); font-weight: 500; }
+.account { flex: 1; min-width: 0; margin-left: 6px; overflow: hidden; text-align: right; text-overflow: ellipsis; text-wrap: nowrap; color: var(--nav-subtle); font-size: 12px; }
+.destinations { display: flex; gap: 2px; }
+.popup .destinations button { flex: 1; height: 36px; gap: 7px; padding: 0 8px; border: 0; border-radius: var(--radius-2xl) var(--radius-2xl) 0 0; background: none; color: var(--nav-subtle); font-size: 13px; }
+.popup .destinations button:hover { background: var(--nav-chip); color: var(--nav-ink); }
+.popup .destinations button[aria-current] { background: var(--background); color: var(--nav-active); font-weight: 600; }
+.destinations button:focus-visible { outline-offset: -3px; }
+
+main { padding: 12px 12px 14px; }
+.save-page { width: 100%; min-height: 2.25rem; margin-bottom: 8px; font-size: 13px; }
+.save-tabs { margin-bottom: 8px; }
+.line { gap: 6px; }
+.line input { flex: 1; min-width: 0; }
+.line button { min-height: 2.25rem; }
+.notice { margin: 0 0 8px; padding: 8px 12px; border: 0; border-radius: var(--radius-lg); background: var(--nav-selected); color: var(--nav-active); font-size: 12px; overflow-wrap: anywhere; }
+.save-tabs :is(.notice, .sync) { margin: 8px 0 0; }
+.save-tabs > button { margin-top: 8px; }
+.sync { margin: 0 0 8px; color: var(--nav-subtle); font-size: 12px; }
+.search { gap: 8px; padding: 0 4px 0 11px; border: 1px solid var(--nav-line); border-radius: var(--radius-2xl); background: var(--nav-surface); color: var(--nav-subtle); }
+.search:focus-within { outline: 2px solid var(--nav-active); outline-offset: 1px; }
+.search input[type=search], .search input[type=search]:focus-visible { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; }
+.search button { border-radius: var(--radius-xl); }
+
+.headline { gap: 8px; margin: 14px 0 8px; }
+h2 { margin: 0; font-size: 15px; }
+.count { padding: 1px 8px; border-radius: 12px; background: var(--nav-chip); color: var(--nav-subtle); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stories, .session-list { border-top: 1px solid var(--nav-line); }
+.link, .session { gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--nav-line); }
+.link { display: grid; grid-template-columns: var(--nav-compact-tile) minmax(0, 1fr) auto; align-items: center; }
+.site-mark, .stack-card { display: flex; align-items: center; justify-content: center; width: var(--nav-compact-tile); height: var(--nav-compact-tile); border-radius: var(--radius-2xl); }
+.site-mark {
+  --wash: color-mix(in srgb, var(--hue) 13%, var(--background));
+  --letter: color-mix(in srgb, var(--hue) 76%, var(--foreground));
+  background: var(--wash);
+  color: var(--letter);
+  font-size: 15px;
+  font-weight: 600;
+}
+.violet { --hue: var(--nav-violet); }
+.blue { --hue: var(--nav-blue); }
+.amber { --hue: var(--nav-amber); }
+.teal { --hue: var(--nav-teal); }
+.rose { --hue: var(--nav-rose); }
+.green { --hue: var(--nav-green); }
+.indigo { --hue: var(--nav-indigo); }
+.brown { --hue: var(--nav-brown); }
+.story-copy { display: grid; gap: 2px; min-width: 0; }
+.story-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; line-height: 1.35; text-decoration: none; }
+a.story-title:hover { color: var(--nav-active); text-decoration: underline; }
+a.story-title:focus-visible { outline-offset: -2px; }
+:is(.read, .waiting) .story-title { color: var(--nav-subtle); }
+.meta { gap: 10px; color: var(--nav-subtle); font-size: 12px; }
+.meta > :not(.site) { flex: none; }
+.site, .membership span { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.reading { gap: 5px; font-size: 11px; font-weight: 500; }
+.reading.unread { color: var(--nav-active); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.membership { gap: 5px; min-width: 0; color: var(--nav-subtle); font-size: 11px; }
+:is(.reading, .membership) .glyph { width: 12px; height: 12px; }
+.row-actions { display: flex; }
+.stack { position: relative; margin: 3px; flex: none; }
+.stack::before { content: ""; position: absolute; inset: 0; transform: rotate(-12deg) translate(-3px, -3px); border-radius: var(--radius-2xl); background: var(--nav-line); }
+.stack-card { position: relative; border: 1px solid var(--background); background: var(--nav-selected); color: var(--nav-active); }
+.session .story-title { flex: 1; }
+.more { width: 100%; margin-top: 10px; }

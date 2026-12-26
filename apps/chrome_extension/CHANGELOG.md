@@ -12,6 +12,14 @@ lines under the new version. See `docs/specs/release-workflow.md`.
   Chrome Web Store listing (#127). The extension code does not change.
 - The shared stylesheet includes the same navigation tokens as the web app
   (#133). The popup keeps its save actions.
+- The popup has the destinations of the web app: Saved links, Sessions, and
+  Settings (#134). Settings opens the options page and replaces the "Options"
+  button. "Save this page", "Save all tabs", and the search show in both
+  views.
+- The popup and the options page have the look of the web app in both themes:
+  icons, site markers, reading states, sessions, and counts (#134). The
+  options page has the heading "Atode settings".
+- The popup keeps the keyboard focus on the control that you used (#134).
 - A local build (`mise run extension:build` or `extension:build:dev`) has the
   name and the tooltip "Atode Dev", an orange icon, and "Dev" next to the
   heading of the popup and the options page (#131). The GitHub release ZIP and

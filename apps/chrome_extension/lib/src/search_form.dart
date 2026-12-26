@@ -1,6 +1,7 @@
 import 'package:jaspr/dom.dart';
 import 'package:jaspr/jaspr.dart';
 
+import 'navigation_icons.dart';
 import 'popup_controller.dart';
 
 /// The search of the server (GH77-AC36). "Search" and Enter both submit
@@ -28,6 +29,7 @@ class _SearchFormState extends State<SearchForm> {
       },
     },
     [
+      icon('search'),
       input<String>(
         type: InputType.search,
         attributes: {

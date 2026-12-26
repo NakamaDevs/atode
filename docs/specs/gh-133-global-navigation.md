@@ -452,7 +452,7 @@ Keep the focus on the control that the reader used. A control that waits uses `a
 because Chrome moves the focus away from a control with `disabled`.
 A sign-out removes its own button, so it moves the focus to Saved links.
 
-Options has the heading Settings and the same sections, controls and order as before.
+Options has the heading “Atode settings” and the same sections, controls and order as before.
 It has no destination strip: a tab with Options is not the popup.
 Take each color from `atode.css`. Both pages follow the system theme.
 The extension cannot import an app, so it holds its own copy of the icon paths and the site markers.

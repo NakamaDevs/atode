@@ -24,12 +24,18 @@ typedef SessionsState = ({
 /// rendering. The worker does the work, so it goes on when Chrome closes
 /// the popup.
 final class SessionsController {
-  SessionsController(this.backend, {this.onSaved});
+  SessionsController(this.backend, {this.onSaved, this.listShown});
 
   final PopupBackend backend;
 
   /// Called after a save, so the popup can read its list again.
   final void Function()? onSaved;
+
+  /// Whether the view with the list of sessions shows (GH-134).
+  final bool Function()? listShown;
+
+  /// Whether the list has every session, with its full count.
+  var listComplete = false;
 
   /// Called after every change of [state].
   void Function()? onChange;
@@ -50,14 +56,24 @@ final class SessionsController {
   /// Removes the data of the account after a sign-out (GH110-AC11).
   void clear() {
     _cleared++;
+    listComplete = false;
     _set(_empty);
   }
 
   static const _noAnswer = 'The extension did not answer.';
 
+  /// The name field has the text [name]. The view shows it already.
+  void typed(String name) => state = (
+    busy: state.busy,
+    name: name,
+    notice: state.notice,
+    sessions: state.sessions,
+    savedTag: state.savedTag,
+  );
+
   /// Saves each tab of the window of the popup. The options say if the
   /// saved tabs close.
-  Future<void> save({required String name}) => _run(name, () async {
+  Future<void> save({required String name}) => _step(name, () async {
     final reply = await backend.send({
       'type': 'saveSession',
       'windowId': await backend.windowId(),
@@ -94,18 +110,25 @@ final class SessionsController {
   });
 
   /// Reads the sessions from the server.
-  Future<void> load() => _run(state.name, () async {
+  Future<void> load() => _load(null);
+
+  /// Reads the sessions, and keeps the message [before] of another step.
+  Future<void> _load(String? before) => _run(state.name, () async {
     final reply = await backend.send({'type': 'sessions'});
     final rows = reply['sessions'];
     if (rows is! List || reply['error'] is String) {
-      return _failed(reply, state.name);
+      return _failed(reply, state.name, before: before);
     }
+    listComplete = reply['complete'] == true;
+    final notice = [
+      ?before,
+      if (!listComplete)
+        'Older sessions can be missing, and a count can be too low.',
+    ].join(' ');
     return (
       busy: false,
       name: state.name,
-      notice: reply['complete'] == true
-          ? null
-          : 'Older sessions can be missing, and a count can be too low.',
+      notice: notice.isEmpty ? null : notice,
       sessions: [
         for (final row in rows)
           if (row case {'tag': final String tag, 'count': final num count})
@@ -116,7 +139,7 @@ final class SessionsController {
   });
 
   /// Opens each link of [row] in a new window.
-  Future<void> open(SessionRow row) => _run(state.name, () async {
+  Future<void> open(SessionRow row) => _step(state.name, () async {
     final reply = await backend.send({'type': 'openSession', 'tag': row.tag});
     if (reply['error'] is String) return _failed(reply, state.name);
     return (
@@ -129,7 +152,7 @@ final class SessionsController {
   });
 
   /// Shows the web app: its sessions page, or the session [tag].
-  Future<void> openWeb({String? tag}) => _run(state.name, () async {
+  Future<void> openWeb({String? tag}) => _step(state.name, () async {
     final reply = await backend.send({'type': 'openWeb', 'tag': ?tag});
     if (reply['error'] is String) return _failed(reply, state.name);
     return (
@@ -140,6 +163,19 @@ final class SessionsController {
       savedTag: state.savedTag,
     );
   });
+
+  /// Runs [step], and then reads the list when its view shows and has no
+  /// list (GH134-AC3). A failed read does not start another one.
+  Future<void> _step(String name, Future<SessionsState> Function() step) async {
+    if (state.busy) return;
+    final cleared = _cleared;
+    await _run(name, step);
+    if (cleared == _cleared &&
+        state.sessions == null &&
+        (listShown?.call() ?? false)) {
+      await _load(state.notice);
+    }
+  }
 
   /// Runs [step] unless one runs already. Never throws: an error shows as
   /// the notice.
@@ -167,10 +203,14 @@ final class SessionsController {
     onChange?.call();
   }
 
-  SessionsState _failed(Map<String, Object?> reply, String name) => (
+  SessionsState _failed(
+    Map<String, Object?> reply,
+    String name, {
+    String? before,
+  }) => (
     busy: false,
     name: name,
-    notice: '${reply['error'] ?? _noAnswer}',
+    notice: [?before, '${reply['error'] ?? _noAnswer}'].join(' '),
     sessions: state.sessions,
     savedTag: state.savedTag,
   );
