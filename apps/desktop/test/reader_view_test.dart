@@ -839,6 +839,7 @@ void main() {
       expect(find.text('The article text did not load.'), findsOneWidget);
       expect(find.text(paragraph), findsNothing);
 
+      await tester.ensureVisible(find.byKey(const Key('reader-article-retry')));
       await tester.tap(find.byKey(const Key('reader-article-retry')));
       await tester.pumpAndSettle();
       expect(find.text(paragraph), findsOneWidget);

@@ -426,14 +426,18 @@ Use it only when at least 800 pixels stay for the two panes. Then no pane is nar
 Below that width, the top tabs replace the sidebar. The app keeps the choice and restores the sidebar in a wider window.
 Below 800 pixels, a menu button opens the drawer.
 
+These are the measured sizes in the macOS window, from `apps/desktop/integration_test/navigation_window_test.dart`:
+
 | Window width | Navigation with the sidebar choice | Width for the panes | List | Details |
 | --- | --- | --- | --- | --- |
-| 1440 | Sidebar, 252 | 1188 | 713 | 475 |
-| 1200 | Sidebar, 216 | 984 | 590 | 394 |
-| 1005 | Sidebar, 205 | 800 | 480 | 320 |
-| 1004 | Top tabs | 1004 | 602 | 402 |
-| 800 | Top tabs | 800 | 480 | 320 |
-| 799 | Drawer | 799 | 479 | 320 |
+| 1440 | Sidebar, 252 | 1188 | 712 | 475 |
+| 1005 | Sidebar, 205 | 800 | 479 | 320 |
+| 1004 | Top tabs | 1004 | 602 | 401 |
+| 800 | Top tabs | 800 | 479 | 320 |
+| 799 | Drawer | 799 | 479 | 319 |
+| 640 | Drawer | 640 | 383 | 256 |
+
+A line of one pixel separates the panes.
 
 In a list narrower than 560 pixels, a row hides the state text and the date. The dot or the icon of the state stays.
 

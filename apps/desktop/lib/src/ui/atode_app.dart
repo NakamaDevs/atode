@@ -10,12 +10,15 @@ import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
 import '../backup.dart';
-import '../clipboard_url.dart';
 import '../desktop_controller.dart';
 import '../mcp_control.dart';
+import '../navigation.dart';
+import 'home_screen.dart';
+import 'parts.dart';
 import 'reader_view.dart';
 import 'search_filters.dart';
 import 'sessions_view.dart';
+import 'site_mark.dart';
 
 /// The Atode desktop app: sign-in, the link list with details, save, and
 /// settings. It draws with shad and the Atode themes, and it follows the
@@ -58,16 +61,12 @@ class AtodeDesktopApp extends StatelessWidget {
             child: SizedBox.square(dimension: 24, child: ShadSpinner()),
           ),
           false => SignInScreen(controller: controller),
-          true => LinksScreen(controller: controller, openUrl: openUrl),
+          true => HomeScreen(controller: controller, openUrl: openUrl),
         },
       ),
     ),
   );
 }
-
-/// The style of text that is less important than the text near it.
-TextStyle _muted(ShadThemeData theme) =>
-    theme.textTheme.muted.copyWith(color: theme.colorScheme.mutedForeground);
 
 /// Tells the controller when the window gets focus (GH30-AC11).
 class _FocusWatcher extends StatefulWidget {
@@ -99,76 +98,6 @@ class _FocusWatcherState extends State<_FocusWatcher> {
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-/// The bar at the top of a screen: an optional button, the title, and the
-/// actions.
-class _TitleBar extends StatelessWidget {
-  const _TitleBar({required this.title, this.leading, this.actions = const []});
-
-  final String title;
-  final Widget? leading;
-  final List<Widget> actions;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-    child: Row(
-      children: [
-        if (leading case final leading?) ...[leading, const SizedBox(width: 8)],
-        Expanded(
-          child: Text(
-            title,
-            style: ShadTheme.of(context).textTheme.h4,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        for (final action in actions) ...[const SizedBox(width: 4), action],
-      ],
-    ),
-  );
-}
-
-/// A button with an icon only. [label] is its tooltip and its semantic
-/// label (GH60-AC9), and [buttonKey] is the key that the tests use.
-class _IconAction extends StatelessWidget {
-  const _IconAction({
-    required this.buttonKey,
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  final Key buttonKey;
-  final String label;
-  final Widget icon;
-
-  /// Null turns the button off.
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => ShadTooltip(
-    builder: (context) => Text(label),
-    // The label is here and not in `semanticLabel` of the button: that
-    // parameter gives a node with the label and no tap action, so a
-    // screen reader could not press the button.
-    child: Semantics(
-      container: true,
-      label: label,
-      button: true,
-      enabled: onPressed != null,
-      onTap: onPressed,
-      child: ExcludeSemantics(
-        child: ShadIconButton.ghost(
-          key: buttonKey,
-          icon: icon,
-          enabled: onPressed != null,
-          onPressed: onPressed,
-        ),
-      ),
-    ),
-  );
 }
 
 /// A text field with its name above it.
@@ -257,7 +186,7 @@ class _SignInScreenState extends State<SignInScreen> {
               const SizedBox(height: 8),
               Text(
                 'Sign in to read and save your links on this computer.',
-                style: _muted(theme),
+                style: mutedText(theme),
               ),
               const SizedBox(height: 24),
               _Field(
@@ -274,7 +203,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 const SizedBox(height: 4),
                 Text(
                   'Your browser opens the sign-in page of the server.',
-                  style: _muted(theme),
+                  style: mutedText(theme),
                 ),
                 const SizedBox(height: 8),
                 ShadButton.ghost(
@@ -325,16 +254,21 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 }
 
-/// The link list, the search field, and the details pane (GH30-AC10).
+/// "Saved links": the link list, the search field, and the details pane
+/// (GH30-AC10).
 class LinksScreen extends StatefulWidget {
   const LinksScreen({
     super.key,
     required this.controller,
     required this.openUrl,
+    required this.onSession,
   });
 
   final DesktopController controller;
   final void Function(String url) openUrl;
+
+  /// Opens the session with this tag (GH126-AC3).
+  final void Function(String tag) onSession;
 
   @override
   State<LinksScreen> createState() => _LinksScreenState();
@@ -358,18 +292,6 @@ class _LinksScreenState extends State<LinksScreen> {
   }
 
   DesktopController get controller => widget.controller;
-
-  Future<void> _save() async {
-    final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
-    if (!mounted) return;
-    await showShadDialog<void>(
-      context: context,
-      builder: (context) => SaveDialog(
-        controller: controller,
-        initialUrl: urlFromClipboard(clipboard?.text) ?? '',
-      ),
-    );
-  }
 
   /// Asks before the archived links of [keys] go, then deletes them
   /// (GH69-AC9).
@@ -402,53 +324,28 @@ class _LinksScreenState extends State<LinksScreen> {
     if (confirmed == true) await controller.deleteArchived(keys);
   }
 
-  void _settings() => Navigator.of(context).push(
-    ShadPageRoute<void>(
-      builder: (context) =>
-          SettingsScreen(controller: controller, openUrl: widget.openUrl),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
+    final tokens = tokensOf(context);
     final selected = controller.selectedLink;
+    final box = ShadBorder.all(
+      color: tokens.line,
+      width: 1,
+      radius: BorderRadius.circular(tileRadius),
+    );
     return Column(
       children: [
-        _TitleBar(
-          title: 'Atode',
-          actions: [
-            _IconAction(
-              buttonKey: const Key('save-link'),
-              label: 'Save a link',
-              icon: const Icon(LucideIcons.plus),
-              onPressed: _save,
-            ),
-            _IconAction(
-              buttonKey: const Key('open-sessions'),
-              label: 'Sessions',
-              icon: const Icon(LucideIcons.layers),
-              onPressed: () =>
-                  showSessions(context, controller, widget.openUrl),
-            ),
-            _IconAction(
-              buttonKey: const Key('sync-now'),
-              label: 'Sync now',
-              icon: controller.syncing
-                  ? const SizedBox.square(dimension: 16, child: ShadSpinner())
-                  : const Icon(LucideIcons.refreshCw),
-              onPressed: controller.syncing ? null : controller.syncNow,
-            ),
-            _IconAction(
-              buttonKey: const Key('open-settings'),
-              label: 'Settings',
-              icon: const Icon(LucideIcons.settings),
-              onPressed: _settings,
-            ),
-          ],
-        ),
+        // The open reader has its own title.
+        if (controller.reader == null)
+          Headline(
+            Destination.links.label,
+            count: controller.hasMore ? null : controller.window.length,
+          )
+        else
+          const SizedBox(height: 16),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.symmetric(horizontal: pageInset),
           child: Row(
             children: [
               Expanded(
@@ -456,52 +353,99 @@ class _LinksScreenState extends State<LinksScreen> {
                   key: const Key('search'),
                   controller: _search,
                   onChanged: controller.setQuery,
+                  constraints: const BoxConstraints(
+                    minHeight: AtodeNavigationTokens.tab,
+                  ),
+                  decoration: ShadDecoration(
+                    color: tokens.surface,
+                    border: box,
+                  ),
                   leading: Icon(
                     LucideIcons.search,
-                    size: 16,
-                    color: theme.colorScheme.mutedForeground,
+                    size: AtodeNavigationTokens.icon,
+                    color: tokens.subtle,
                   ),
                   placeholder: const Text(
                     'Search titles, URLs, notes, highlights, and articles',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 12),
               ShadButton.outline(
                 key: const Key('search-filters'),
+                height: AtodeNavigationTokens.tab,
+                decoration: ShadDecoration(border: box),
                 onPressed: () => setState(() => _filtersOpen = !_filtersOpen),
-                leading: const Icon(LucideIcons.listFilter, size: 16),
+                leading: const Icon(
+                  LucideIcons.listFilter,
+                  size: AtodeNavigationTokens.icon,
+                ),
                 child: Text(
                   controller.search.hasFilters ? 'Filters (on)' : 'Filters',
                 ),
               ),
-              const SizedBox(width: 16),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: pageInset,
+            vertical: 12,
+          ),
+          child: Row(
+            children: [
               ShadTabs<LinkFilter>(
                 value: controller.filter,
                 onChanged: controller.setFilter,
-                tabs: const [
-                  ShadTab(value: LinkFilter.unread, child: Text('Unread')),
-                  ShadTab(value: LinkFilter.read, child: Text('Read')),
-                  ShadTab(value: LinkFilter.archived, child: Text('Archived')),
+                padding: EdgeInsets.zero,
+                decoration: const ShadDecoration(color: Color(0x00000000)),
+                tabs: [
+                  for (final (filter, label) in const [
+                    (LinkFilter.unread, 'Unread'),
+                    (LinkFilter.read, 'Read'),
+                    (LinkFilter.archived, 'Archived'),
+                  ])
+                    ShadTab(
+                      value: filter,
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 15),
+                      foregroundColor: tokens.subtle,
+                      selectedForegroundColor: tokens.active,
+                      selectedBackgroundColor: tokens.selected,
+                      selectedHoverBackgroundColor: tokens.selected,
+                      child: Text(label),
+                    ),
                 ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Newest first',
+                  maxLines: 1,
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: mutedText(theme).copyWith(fontSize: 13),
+                ),
               ),
             ],
           ),
         ),
         if (_filtersOpen)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: const EdgeInsets.fromLTRB(pageInset, 0, pageInset, 12),
             child: SearchFilters(controller: controller),
           ),
         if (controller.searchNote case final note?)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.fromLTRB(pageInset, 0, pageInset, 8),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
                 note,
                 key: const Key('search-note'),
-                style: _muted(theme),
+                style: mutedText(theme),
               ),
             ),
           ),
@@ -530,7 +474,15 @@ class _LinksScreenState extends State<LinksScreen> {
                       const SingleActivator(LogicalKeyboardKey.enter):
                           controller.openReader,
                     },
-                    child: Focus(focusNode: _listFocus, child: _list(context)),
+                    child: Focus(
+                      focusNode: _listFocus,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => _list(
+                          context,
+                          compact: LinkTile.isCompact(constraints.maxWidth),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 if (selected != null) ...[
@@ -550,7 +502,6 @@ class _LinksScreenState extends State<LinksScreen> {
               ],
             ),
           ),
-        _StatusLine(controller: controller),
       ],
     );
   }
@@ -564,7 +515,7 @@ class _LinksScreenState extends State<LinksScreen> {
     source: LinkSource.manual,
   );
 
-  Widget _list(BuildContext context) {
+  Widget _list(BuildContext context, {required bool compact}) {
     final links = controller.window;
     if (links.length == 0) {
       return Center(
@@ -576,7 +527,7 @@ class _LinksScreenState extends State<LinksScreen> {
           (true, LinkFilter.unread) => 'No unread links.',
           (true, LinkFilter.read) => 'No read links.',
           (true, LinkFilter.archived) => 'No archived links.',
-        }, style: _muted(ShadTheme.of(context))),
+        }, style: mutedText(ShadTheme.of(context))),
       );
     }
     final list = AnchoredList(
@@ -592,6 +543,7 @@ class _LinksScreenState extends State<LinksScreen> {
         link: _prototypeLink,
         synced: false,
         selected: false,
+        compact: compact,
         controller: controller,
         onDelete: () {},
       ),
@@ -613,11 +565,11 @@ class _LinksScreenState extends State<LinksScreen> {
           link: link,
           synced: !controller.unsynced.contains(link.normalizedUrl),
           selected: link.normalizedUrl == controller.selected,
+          compact: compact,
           controller: controller,
           onDelete: () => _askDelete([link.normalizedUrl]),
           onSelected: _listFocus.requestFocus,
-          onSession: (tag) =>
-              showSession(context, controller, widget.openUrl, tag),
+          onSession: widget.onSession,
         );
       },
     );
@@ -630,7 +582,7 @@ class _LinksScreenState extends State<LinksScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+          padding: const EdgeInsets.fromLTRB(pageInset, 8, 12, 8),
           child: Row(
             children: [
               ShadCheckbox(
@@ -665,6 +617,7 @@ class LinkTile extends StatefulWidget {
     required this.synced,
     required this.selected,
     required this.controller,
+    this.compact = false,
     this.onDelete,
     this.onSelected,
     this.onActivate,
@@ -674,6 +627,13 @@ class LinkTile extends StatefulWidget {
   final Link link;
   final bool synced;
   final bool selected;
+
+  /// Whether the row hides the text of the state and the date.
+  final bool compact;
+
+  /// Whether a list with [width] shows compact rows.
+  static bool isCompact(double width) => width < 560;
+
   final DesktopController controller;
 
   /// Called after a click selects the link, so the list takes the focus
@@ -707,8 +667,10 @@ class _LinkTileState extends State<LinkTile> {
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
+    final tokens = tokensOf(context);
     final link = widget.link;
     final controller = widget.controller;
+    final host = Uri.tryParse(link.url)?.host ?? '';
     return FocusableActionDetector(
       mouseCursor: SystemMouseCursors.click,
       onShowHoverHighlight: (value) => setState(() => _hovered = value),
@@ -727,121 +689,205 @@ class _LinkTileState extends State<LinkTile> {
           _select();
           widget.onSelected?.call();
         },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: widget.selected
-                  ? theme.colorScheme.accent
-                  : _hovered
-                  ? theme.colorScheme.muted
-                  : null,
-              borderRadius: theme.radius,
-              border: Border.all(
-                color: _focused
-                    ? theme.colorScheme.ring
-                    : const Color(0x00000000),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-              child: Row(
-                children: [
-                  if (link.isArchived && widget.onDelete != null) ...[
-                    Semantics(
-                      label:
-                          'Select ${link.title.isEmpty ? link.url : link.title}',
-                      child: ShadCheckbox(
-                        key: const Key('check'),
-                        value: controller.checked.contains(link.normalizedUrl),
-                        onChanged: (_) => controller.toggleChecked(link),
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: AtodeNavigationTokens.row,
+          ),
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? tokens.selected
+                : _hovered
+                ? tokens.surface
+                : null,
+            border: Border(bottom: BorderSide(color: tokens.line)),
+          ),
+          foregroundDecoration: _focused
+              ? BoxDecoration(
+                  border: Border.all(color: tokens.active, width: 2),
+                )
+              : null,
+          padding: const EdgeInsets.fromLTRB(pageInset, 8, 12, 8),
+          child: Row(
+            children: [
+              if (link.isArchived && widget.onDelete != null) ...[
+                Semantics(
+                  label: 'Select ${link.title.isEmpty ? link.url : link.title}',
+                  child: ShadCheckbox(
+                    key: const Key('check'),
+                    value: controller.checked.contains(link.normalizedUrl),
+                    onChanged: (_) => controller.toggleChecked(link),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              SiteMark(host),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      link.title.isEmpty ? link.url : link.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.small.copyWith(
+                        fontSize: 15,
+                        height: 1.45,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.foreground,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 3),
+                    Row(
                       children: [
-                        Text(
-                          link.title.isEmpty ? link.url : link.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.small.copyWith(
-                            color: widget.selected
-                                ? theme.colorScheme.accentForeground
-                                : theme.colorScheme.foreground,
+                        Flexible(
+                          child: Text(
+                            host,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: mutedText(theme).copyWith(fontSize: 13),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Flexible(
-                              // With no title, the first line is the URL,
-                              // so this line names only its host.
-                              child: Text(
-                                link.title.isEmpty
-                                    ? (Uri.tryParse(link.url)?.host ?? '')
-                                    : link.url,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: _muted(theme),
-                              ),
+                        if ((sessionTagOf(link), widget.onSession) case (
+                          final tag?,
+                          final open?,
+                        ))
+                          Flexible(
+                            child: SessionLabel(
+                              tag: tag,
+                              more: link.tags.where(isSessionTag).length - 1,
+                              onPressed: () => open(tag),
                             ),
-                            if (!widget.synced) ...[
-                              const SizedBox(width: 8),
-                              const _NotSynced(),
-                            ],
-                          ],
-                        ),
+                          ),
+                        if (!widget.synced) ...[
+                          const SizedBox(width: 8),
+                          const _NotSynced(),
+                        ],
                       ],
                     ),
-                  ),
-                  if ((sessionTagOf(link), widget.onSession) case (
-                    final tag?,
-                    final open?,
-                  )) ...[
-                    const SizedBox(width: 8),
-                    SessionLabel(tag: tag, onPressed: () => open(tag)),
                   ],
-                  if (link.isArchived && widget.onDelete == null)
-                    const Padding(
-                      padding: EdgeInsets.only(left: 8, right: 8),
-                      child: ShadBadge.secondary(child: Text('Archived')),
-                    ),
-                  if (!link.isArchived)
-                    link.isRead
-                        ? _IconAction(
-                            buttonKey: const Key('mark-unread'),
-                            label: 'Mark as unread',
-                            icon: const Icon(LucideIcons.mail),
-                            onPressed: () => controller.setRead(link, false),
-                          )
-                        : _IconAction(
-                            buttonKey: const Key('mark-read'),
-                            label: 'Mark as read',
-                            icon: const Icon(LucideIcons.check),
-                            onPressed: () => controller.setRead(link, true),
-                          ),
-                  if (!link.isArchived)
-                    _IconAction(
-                      buttonKey: const Key('archive'),
-                      label: 'Archive',
-                      icon: const Icon(LucideIcons.archive),
-                      onPressed: () => controller.archive(link),
-                    ),
-                  if (link.isArchived && widget.onDelete != null)
-                    _IconAction(
-                      buttonKey: const Key('delete'),
-                      label: 'Delete',
-                      icon: const Icon(LucideIcons.trash2),
-                      onPressed: widget.onDelete,
-                    ),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(width: 12),
+              _ReadingState(link: link, compact: widget.compact),
+              if (!widget.compact)
+                SizedBox(
+                  width: 56,
+                  child: Text(
+                    _shortDate(link.savedAt),
+                    maxLines: 1,
+                    textAlign: TextAlign.end,
+                    style: mutedText(theme).copyWith(fontSize: 13),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              if (!link.isArchived)
+                link.isRead
+                    ? IconAction(
+                        buttonKey: const Key('mark-unread'),
+                        label: 'Mark as unread',
+                        icon: const Icon(LucideIcons.mail),
+                        onPressed: () => controller.setRead(link, false),
+                      )
+                    : IconAction(
+                        buttonKey: const Key('mark-read'),
+                        label: 'Mark as read',
+                        icon: const Icon(LucideIcons.check),
+                        onPressed: () => controller.setRead(link, true),
+                      ),
+              if (!link.isArchived)
+                IconAction(
+                  buttonKey: const Key('archive'),
+                  label: 'Archive',
+                  icon: const Icon(LucideIcons.archive),
+                  onPressed: () => controller.archive(link),
+                ),
+              // The columns stay in line with the rows that have two buttons.
+              if (link.isArchived && widget.onDelete == null)
+                const SizedBox(width: 72),
+              if (link.isArchived && widget.onDelete != null)
+                IconAction(
+                  buttonKey: const Key('delete'),
+                  label: 'Delete',
+                  icon: const Icon(LucideIcons.trash2),
+                  onPressed: widget.onDelete,
+                ),
+            ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The day of [time] on this computer, such as "Dec 24".
+String _shortDate(DateTime time) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final day = time.toLocal();
+  return '${months[day.month - 1]} ${day.day}';
+}
+
+/// Whether the link is unread, read, or archived. A [compact] row shows only
+/// the dot or the icon.
+class _ReadingState extends StatelessWidget {
+  const _ReadingState({required this.link, required this.compact});
+
+  final Link link;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = tokensOf(context);
+    final (name, icon) = link.isArchived
+        ? ('Archived', LucideIcons.archive)
+        : link.isRead
+        ? ('Read', LucideIcons.check)
+        : ('Unread', null);
+    final color = icon == null ? tokens.active : tokens.subtle;
+    final mark = SizedBox.square(
+      key: Key('state-${name.toLowerCase()}'),
+      dimension: 14,
+      child: icon == null
+          ? Center(
+              child: Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+            )
+          : Icon(icon, size: 14, color: color),
+    );
+    if (compact) return Semantics(label: name, child: mark);
+    return SizedBox(
+      width: 80,
+      child: Row(
+        children: [
+          mark,
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ShadTheme.of(context).textTheme.small
+                  .copyWith(fontSize: 12, color: color),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -873,7 +919,7 @@ class LinkDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
-    final facts = _muted(theme);
+    final facts = mutedText(theme);
     String day(DateTime time) => time
         .toLocal()
         .toIso8601String()
@@ -938,15 +984,19 @@ class LinkDetails extends StatelessWidget {
   }
 }
 
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.controller});
+/// The result of the last sync, and the number of changes that wait.
+class StatusLine extends StatelessWidget {
+  const StatusLine({super.key, required this.controller, this.message});
 
   final DesktopController controller;
+
+  /// The error to show in place of the sync result.
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
-    final text = controller.message ?? controller.syncStatus;
+    final text = message ?? controller.syncStatus;
     final waiting = controller.unsynced.length;
     return ColoredBox(
       color: theme.colorScheme.muted,
@@ -963,7 +1013,7 @@ class _StatusLine extends StatelessWidget {
             ),
             Text(
               waiting == 0 ? controller.serverUrl : '$waiting not synced',
-              style: _muted(theme),
+              style: mutedText(theme),
             ),
           ],
         ),
@@ -1050,9 +1100,10 @@ class _SaveDialogState extends State<SaveDialog> {
   );
 }
 
-/// The account, the server, and the local MCP server (GH30-AC13).
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({
+/// "Settings": the navigation, the account, the server, and the local MCP
+/// server (GH30-AC13).
+class SettingsView extends StatefulWidget {
+  const SettingsView({
     super.key,
     required this.controller,
     required this.openUrl,
@@ -1065,10 +1116,10 @@ class SettingsScreen extends StatefulWidget {
   final DesktopController controller;
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  State<SettingsView> createState() => _SettingsViewState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsViewState extends State<SettingsView> {
   DesktopController get controller => widget.controller;
 
   @override
@@ -1078,52 +1129,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: ShadTheme.of(context).colorScheme.background,
-    child: Column(
-      children: [
-        _TitleBar(
-          title: 'Settings',
-          leading: _IconAction(
-            buttonKey: const Key('settings-back'),
-            label: 'Back',
-            icon: const Icon(LucideIcons.arrowLeft),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ),
-        Expanded(
-          child: ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) {
-              final theme = ShadTheme.of(context);
-              final status = controller.mcpStatus;
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                children: [
-                  Text('Account', style: theme.textTheme.large),
-                  const SizedBox(height: 12),
-                  Text('Server', style: theme.textTheme.small),
-                  const SizedBox(height: 4),
-                  Text(controller.serverUrl, style: _muted(theme)),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ShadButton.outline(
-                      onPressed: () {
-                        // The server can be slow to end the session, and
-                        // this screen does not wait for it.
-                        unawaited(controller.signOut());
-                        Navigator.of(context).pop();
-                      },
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final status = controller.mcpStatus;
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Headline(Destination.settings.label),
+          Container(
+            constraints: const BoxConstraints(
+              maxWidth: AtodeNavigationTokens.content,
+            ),
+            padding: const EdgeInsets.fromLTRB(
+              pageInset,
+              0,
+              pageInset,
+              pageInset,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 18,
+              children: [
+                _Section(
+                  title: 'Navigation',
+                  icon: LucideIcons.slidersHorizontal,
+                  children: [
+                    Text(
+                      'Choose the layout for wide windows on this computer. '
+                      'A window with no room for the sidebar shows the tabs.',
+                      style: mutedText(theme),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (layout, icon) in const [
+                          (WideLayout.tabs, LucideIcons.panelTop),
+                          (WideLayout.sidebar, LucideIcons.panelLeft),
+                        ])
+                          _layoutButton(layout, icon),
+                      ],
+                    ),
+                  ],
+                ),
+                _Section(
+                  title: 'Account',
+                  icon: LucideIcons.key,
+                  children: [
+                    Text('Server', style: theme.textTheme.small),
+                    const SizedBox(height: 4),
+                    Text(controller.serverUrl, style: mutedText(theme)),
+                    const SizedBox(height: 12),
+                    ShadButton.outline(
+                      // The server can be slow to end the session, and the
+                      // app does not wait for it.
+                      onPressed: () => unawaited(controller.signOut()),
                       child: const Text('Sign out'),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  Text('Local MCP server', style: theme.textTheme.large),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ShadSwitch(
+                  ],
+                ),
+                _Section(
+                  title: 'Local MCP server',
+                  icon: LucideIcons.monitor,
+                  children: [
+                    ShadSwitch(
                       key: const Key('mcp-switch'),
                       value: controller.mcpEnabled,
                       onChanged: controller.setMcpEnabled,
@@ -1134,96 +1205,153 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         'When this is off, "atode mcp serve" does not start.',
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Add the server to Claude Code with this line:'),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _Selectable(
-                          controller.mcp.setupLine,
-                          style: const TextStyle(fontFamily: 'monospace'),
+                    const SizedBox(height: 16),
+                    const Text('Add the server to Claude Code with this line:'),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _Selectable(
+                            controller.mcp.setupLine,
+                            style: const TextStyle(fontFamily: 'monospace'),
+                          ),
                         ),
-                      ),
-                      _IconAction(
-                        buttonKey: const Key('copy-setup-line'),
-                        label: 'Copy the set-up line',
-                        icon: const Icon(LucideIcons.copy),
-                        onPressed: () => Clipboard.setData(
-                          ClipboardData(text: controller.mcp.setupLine),
+                        IconAction(
+                          buttonKey: const Key('copy-setup-line'),
+                          label: 'Copy the set-up line',
+                          icon: const Icon(LucideIcons.copy),
+                          onPressed: () => Clipboard.setData(
+                            ClipboardData(text: controller.mcp.setupLine),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(switch (status) {
-                    null => 'Checking the MCP server.',
-                    McpStatus(available: false, :final message) =>
-                      message ?? 'The MCP server is not in this build.',
-                    McpStatus(
-                      signedIn: true,
-                      :final serverUrl,
-                      :final message,
-                    ) =>
-                      'The MCP server is signed in on '
-                          '${serverUrl ?? 'its server'}.'
-                          '${message == null ? '' : ' $message'}',
-                    McpStatus() => 'The MCP server is not signed in.',
-                  }),
-                  if (status != null &&
-                      status.available &&
-                      !status.signedIn) ...[
+                      ],
+                    ),
                     const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: ShadButton(
+                    Text(switch (status) {
+                      null => 'Checking the MCP server.',
+                      McpStatus(available: false, :final message) =>
+                        message ?? 'The MCP server is not in this build.',
+                      McpStatus(
+                        signedIn: true,
+                        :final serverUrl,
+                        :final message,
+                      ) =>
+                        'The MCP server is signed in on '
+                            '${serverUrl ?? 'its server'}.'
+                            '${message == null ? '' : ' $message'}',
+                      McpStatus() => 'The MCP server is not signed in.',
+                    }),
+                    if (status != null &&
+                        status.available &&
+                        !status.signedIn) ...[
+                      const SizedBox(height: 8),
+                      ShadButton(
                         enabled: !controller.busy,
                         onPressed: controller.signInMcp,
                         child: const Text('Sign in the MCP server'),
                       ),
-                    ),
+                    ],
                   ],
-                  if (controller.backup case final backup?) ...[
-                    const SizedBox(height: 24),
-                    _BackupSection(controller: controller, backup: backup),
-                  ],
-                  if (controller.message case final message?) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      message,
-                      style: DefaultTextStyle.of(context).style
-                          .copyWith(color: theme.colorScheme.destructive),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  Text('Delete account', style: theme.textTheme.large),
-                  const SizedBox(height: 12),
+                ),
+                if (controller.backup case final backup?)
+                  _BackupSection(controller: controller, backup: backup),
+                if (controller.message case final message?)
                   Text(
-                    'Delete account deletes the account and all its data on '
-                    'this server. The page opens in the browser. It offers a '
-                    'backup first, and asks you to confirm.',
-                    style: _muted(theme),
+                    message,
+                    style: DefaultTextStyle.of(context).style
+                        .copyWith(color: theme.colorScheme.destructive),
                   ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ShadButton.destructive(
+                _Section(
+                  title: 'Delete account',
+                  icon: LucideIcons.trash2,
+                  children: [
+                    Text(
+                      'Delete account deletes the account and all its data on '
+                      'this server. The page opens in the browser. It offers '
+                      'a backup first, and asks you to confirm.',
+                      style: mutedText(theme),
+                    ),
+                    const SizedBox(height: 8),
+                    ShadButton.destructive(
                       key: const Key('delete-account'),
                       onPressed: () => widget.openUrl(
                         '${accountDeletionPage(controller.serverUrl)}',
                       ),
                       child: const Text('Delete account…'),
                     ),
-                  ),
-                ],
-              );
-            },
+                  ],
+                ),
+              ],
+            ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _layoutButton(WideLayout layout, IconData icon) {
+    final tokens = tokensOf(context);
+    final selected = controller.wideLayout == layout;
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        child: ShadButton.outline(
+          key: Key('layout-${layout.name}'),
+          backgroundColor: selected ? tokens.selected : null,
+          hoverBackgroundColor: selected ? tokens.selected : null,
+          foregroundColor: selected ? tokens.active : null,
+          hoverForegroundColor: selected ? tokens.active : null,
+          leading: Icon(icon, size: AtodeNavigationTokens.icon),
+          onPressed: () => controller.setWideLayout(layout),
+          child: Text(layout.label),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
+}
+
+/// One part of Settings: a card with an icon and a title.
+class _Section extends StatelessWidget {
+  const _Section({
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final tokens = tokensOf(context);
+    return ShadCard(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+      radius: BorderRadius.circular(AtodeNavigationTokens.tabRadius),
+      border: ShadBorder.all(color: tokens.line, width: 1),
+      backgroundColor: tokens.page,
+      shadows: const [],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                icon,
+                size: AtodeNavigationTokens.icon,
+                color: tokens.subtle,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(title, style: theme.textTheme.large)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...children,
+        ],
+      ),
+    );
+  }
 }
 
 /// The scheduled backup to iCloud Drive or a chosen folder (GH71-AC9,
@@ -1250,11 +1378,10 @@ class _BackupSection extends StatelessWidget {
         'Last backup: ${_time(at)}, failed: $error'
             '${good == null ? '' : ' Last good backup: ${_time(good)}.'}',
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return _Section(
+      title: 'Backup',
+      icon: LucideIcons.cloudUpload,
       children: [
-        Text('Backup', style: theme.textTheme.large),
-        const SizedBox(height: 12),
         ShadSwitch(
           key: const Key('backup-switch'),
           value: status.enabled,
@@ -1282,9 +1409,9 @@ class _BackupSection extends StatelessWidget {
         Text('Place', style: theme.textTheme.small),
         const SizedBox(height: 4),
         if (place != null)
-          _Selectable(place.path, style: _muted(theme))
+          _Selectable(place.path, style: mutedText(theme))
         else
-          Text('iCloud Drive is off on this Mac.', style: _muted(theme)),
+          Text('iCloud Drive is off on this Mac.', style: mutedText(theme)),
         const SizedBox(height: 8),
         // GH-71 step 1b: any folder, such as one that Google Drive for
         // desktop or iCloud Drive syncs.
@@ -1361,11 +1488,11 @@ class _RestoreSection extends StatelessWidget {
         Text(
           'A restore adds the links of a backup to the account. It never '
           'deletes a link and never makes a second copy of one.',
-          style: _muted(theme),
+          style: mutedText(theme),
         ),
         const SizedBox(height: 12),
         if (view.backups.isEmpty)
-          Text('No backup in the backup place.', style: _muted(theme)),
+          Text('No backup in the backup place.', style: mutedText(theme)),
         for (final backup in view.backups)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
@@ -1389,7 +1516,7 @@ class _RestoreSection extends StatelessWidget {
         ),
         if (view.chosen case final chosen?) ...[
           const SizedBox(height: 12),
-          _Selectable(chosen, style: _muted(theme)),
+          _Selectable(chosen, style: mutedText(theme)),
         ],
         if (view.working) ...[
           const SizedBox(height: 8),

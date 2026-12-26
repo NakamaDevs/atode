@@ -134,7 +134,7 @@ void main() {
         findsOneWidget,
       );
     }
-    await tap(tester, 'sessions-back');
+    await tap(tester, 'open-links');
     expect(find.byKey(const Key('search')), findsOneWidget);
   });
 
@@ -377,6 +377,5 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('No sessions yet.'), findsOneWidget);
-    expect(find.byKey(const Key('sessions-back')), findsNothing);
   });
 }

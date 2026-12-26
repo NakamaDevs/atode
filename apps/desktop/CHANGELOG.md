@@ -8,6 +8,15 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The app has the navigation of the web app: Saved links, Sessions, and
+  Settings (#135). The search, the selected link, its details, and the place
+  in the list stay after a visit to another part. "Save a link" and "Sync
+  now" are in the bar on each part.
+- Settings has a choice between top tabs and a left sidebar (#135). The
+  sidebar shows only when the list and the details have enough room. A
+  window narrower than 800 pixels has a menu button.
+- A row shows a marker for the site, the host, the session, the state, and
+  the date (#135). The details show the full URL.
 - "Sessions" lists the sessions that "Save all tabs" of the extension saved,
   newest first, with the date and the number of links (#126). A session
   shows its links. "Open all", "Archive all", "Rename", and "Remove session"

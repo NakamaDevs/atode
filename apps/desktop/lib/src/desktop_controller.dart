@@ -18,6 +18,7 @@ import 'package:atode_local/atode_local.dart'
 import 'package:flutter/foundation.dart';
 
 import 'mcp_control.dart';
+import 'navigation.dart';
 import 'reader.dart';
 import 'search.dart';
 import 'sessions.dart';
@@ -194,6 +195,15 @@ final class DesktopController extends ChangeNotifier {
 
   /// The reading settings (GH73-AC7).
   ReaderSettings readerSettings = const ReaderSettings();
+
+  /// The navigation of a wide window (GH135-AC4).
+  WideLayout wideLayout = WideLayout.tabs;
+
+  Future<void> setWideLayout(WideLayout layout) async {
+    wideLayout = layout;
+    notifyListeners();
+    await WideLayoutStore(service.settings.area).write(layout);
+  }
 
   /// The open reader, or null (GH73-AC6).
   ReaderContent? reader;
@@ -470,6 +480,7 @@ final class DesktopController extends ChangeNotifier {
     }
     mcpEnabled = await mcp.enabled();
     readerSettings = await ReaderSettingsStore(service.settings.area).read();
+    wideLayout = await WideLayoutStore(service.settings.area).read();
     search = await DesktopSearchStore(service.settings.area).read();
     await refresh();
     if (signedIn == true) _scheduler.start();

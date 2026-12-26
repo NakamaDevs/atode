@@ -500,6 +500,7 @@ void main() {
 
     final toggle = find.byKey(const Key('backup-switch'));
     expect(tester.widget<ShadSwitch>(toggle).value, isFalse);
+    await tester.ensureVisible(toggle);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
     expect(tester.widget<ShadSwitch>(toggle).value, isTrue);
@@ -799,7 +800,6 @@ void main() {
     for (final (key, label) in [
       ('save-link', 'Save a link'),
       ('sync-now', 'Sync now'),
-      ('open-settings', 'Settings'),
       ('mark-read', 'Mark as read'),
       ('archive', 'Archive'),
     ]) {
@@ -831,8 +831,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Copy the set-up line'), findsOneWidget);
     expect(find.byKey(const Key('copy-setup-line')), findsOneWidget);
-    expect(find.byKey(const Key('settings-back')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('settings-back')));
+    await tester.tap(find.byKey(const Key('open-links')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('search')), findsOneWidget);
     handle.dispose();
