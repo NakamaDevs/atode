@@ -52,3 +52,31 @@ Changing these values requires agreement with the base theme.
 `mise run design:check` also evaluates the live design with Elyx. Run it after editing a board.
 Regeneration runs from design to code. Source edits belong in Elyx. A layout edit cannot change application logic.
 See [the navigation spec](../docs/specs/gh-133-global-navigation.md) for the browser and keyboard checks.
+
+## Saved iterations
+
+A2UI is for prototype iterations only. When the owner chooses an iteration, save it in `iterations/<surface>/`.
+The apps build the saved iteration by hand. No app reads it at runtime.
+[iterations/navigation](iterations/navigation/README.md) is the saved navigation.
+
+Each saved iteration has these files:
+
+| File | Content |
+| --- | --- |
+| `surface.json` | The list of A2UI messages. It has synthetic data only. |
+| `README.md` | The date, the choice of the owner and the issue. |
+| `screenshots/` | Wide and phone widths, in light and dark. One small PNG for each view. |
+
+### Replace a saved iteration
+
+1. Get the choice of the owner. Record it in a GitHub issue.
+2. Replace `surface.json` with the A2UI messages of the new iteration. Do not add links, accounts or other fixture data.
+3. Replace the screenshots. Update the date, the choice and the issue in the `README.md` of the iteration.
+   Do not keep the old files. The Git history has them.
+4. Run the contract tests. For the web app, run `dart test test/navigation_contract_test.dart` in `apps/web`.
+   A test fails for each app that does not match the new iteration.
+5. Change each app that fails. Do not change `surface.json` to make a test pass.
+6. Commit the iteration and the app changes together, so that `main` stays green.
+
+A new app adds its own contract test. Add the iteration folder to `OUTSIDE_INPUTS` in `scripts/dart_test_all.py`
+for a member of the Dart workspace. Then a change to the iteration runs the tests of that app.

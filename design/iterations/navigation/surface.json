@@ -1,0 +1,71 @@
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "navigation",
+      "catalogId": "https://example.invalid/atode/navigation.json"
+    }
+  },
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "navigation",
+      "components": [
+        {
+          "id": "root",
+          "component": "Row",
+          "children": [
+            "links",
+            "sessions",
+            "settings"
+          ]
+        },
+        {
+          "id": "links",
+          "component": "Button",
+          "child": "linksLabel",
+          "action": {
+            "event": {
+              "name": "links"
+            }
+          }
+        },
+        {
+          "id": "linksLabel",
+          "component": "Text",
+          "text": "Saved links"
+        },
+        {
+          "id": "sessions",
+          "component": "Button",
+          "child": "sessionsLabel",
+          "action": {
+            "event": {
+              "name": "sessions"
+            }
+          }
+        },
+        {
+          "id": "sessionsLabel",
+          "component": "Text",
+          "text": "Sessions"
+        },
+        {
+          "id": "settings",
+          "component": "Button",
+          "child": "settingsLabel",
+          "action": {
+            "event": {
+              "name": "settings"
+            }
+          }
+        },
+        {
+          "id": "settingsLabel",
+          "component": "Text",
+          "text": "Settings"
+        }
+      ]
+    }
+  }
+]
