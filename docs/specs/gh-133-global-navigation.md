@@ -557,6 +557,14 @@ On Android the system takes its Back swipe before the app gets it.
 **Limits.** The app has no text search, so the bar has no search field. It shows the reading state but cannot change it.
 With text larger than 130%, a row hides the state text and the date. The dot or the icon of the state stays.
 
+**Decisions that the owner can change.** The issue does not settle these three points, so this slice uses these answers:
+
+| Question | Decision | Reason |
+| --- | --- | --- |
+| Does a tablet get the left sidebar and the layout choice? | No. A wide screen always shows the top tabs. | Tabs are the default of each surface, and a phone in landscape is too low for a sidebar. |
+| Does a share open Saved links? | No. The app stays on the current destination and shows the result in the status line. | A change of destination can remove text that the person types in Settings. |
+| Can a person mark a link as read on mobile? | No. A row only shows the state. | This slice changes the navigation and adds no action on a link. |
+
 ```gherkin
 Scenario: GH136-AC1 Show the three destinations
   Given the mobile app on a narrow screen
