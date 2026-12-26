@@ -1164,27 +1164,48 @@ Delete account…
 ## mobile-empty-light.png
 
 Atode
+Saved links
+0
 No saved links yet.
 Share a link to Atode from another app.
 
 ## mobile-empty-dark.png
 
 Atode
+Saved links
+0
 No saved links yet.
 Share a link to Atode from another app.
 
 ## mobile-links-light.png
 
 Atode
+Saved links
+5
+Unread
 A reading list that stays
+E
+Dec 14
 example.com
+Unread
 Offline first, sync later
+E
+Dec 14
 example.net
+Unread
 A share sheet in Flutter
+E
+Dec 14
 example.org
+Unread
 Dart on the phone
+E
+Dec 14
 example.com
+Unread
 Share to Atode
+E
+Dec 13
 example.org
 Saved
 Synced at 03:00.
@@ -1192,21 +1213,40 @@ Synced at 03:00.
 ## mobile-links-dark.png
 
 Atode
+Saved links
+5
+Unread
 A reading list that stays
+E
+Dec 14
 example.com
+Unread
 Offline first, sync later
+E
+Dec 14
 example.net
+Unread
 A share sheet in Flutter
+E
+Dec 14
 example.org
+Unread
 Dart on the phone
+E
+Dec 14
 example.com
+Unread
 Share to Atode
+E
+Dec 13
 example.org
 Saved
 Synced at 03:00.
 
 ## mobile-sync-light.png
 
+Atode
+Settings
 Sync
 Sync is off.
 Server URL
@@ -1216,6 +1256,8 @@ Save
 
 ## mobile-sync-dark.png
 
+Atode
+Settings
 Sync
 Sync is off.
 Server URL
@@ -1225,6 +1267,8 @@ Save
 
 ## mobile-sync-connected-light.png
 
+Atode
+Settings
 Sync
 Connected to atode.example.com with a saved token.
 Sign out
@@ -1235,9 +1279,12 @@ https://atode.example.com
 Token
 Save
 Connected.
+Synced at 03:00.
 
 ## mobile-sync-connected-dark.png
 
+Atode
+Settings
 Sync
 Connected to atode.example.com with a saved token.
 Sign out
@@ -1248,3 +1295,4 @@ https://atode.example.com
 Token
 Save
 Connected.
+Synced at 03:00.
