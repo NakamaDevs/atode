@@ -73,14 +73,22 @@ Read on `main` at `2a8a93a1`.
 13. **The tag filter of mobile reads the local copy**, so it works with no
     network. It takes one or more exact tags, with a comma between them, and
     a link must have each one, as on desktop.
-
-### Open point for the mobile part
-
-"Open all" on a phone is not the same as on a desktop. `LinkHost` opens one
-URL in the default browser, and the app then goes to the background. iOS can
-refuse the next open. The proposal: the button opens the first link, and it
-then says "Open next (2 of 30)" when the person comes back. A test on a real
-phone must confirm the behavior.
+14. **"Open all" on mobile opens one link for each tap** (owner decision,
+    2026-12-26). `LinkHost` opens one URL in the default browser, and the
+    app then goes to the background. iOS can refuse an open from there. So
+    the first tap opens the first link, and the button then says "Open next
+    (2 of 30)". The app takes the links at the first tap, so a sync does not
+    change the order or the count. After the last link, the button says
+    "Open all" again. A link that the system does not open stays the next
+    one, so the person can try again. The app skips a URL that it never
+    opens, and says so.
+15. **The list of the sessions is a widget with no page** in both apps
+    (`SessionsView`). The global navigation of
+    [#133](https://github.com/NakamaDevs/atode/issues/133) can show it as its
+    "Sessions" destination (#135, #136). Until then, a button in the bar at
+    the top opens it as a page.
+16. **A filtered list on mobile starts at its top and stores no place.** The
+    full list comes back at the place that it had.
 
 ## Limits
 
@@ -91,6 +99,8 @@ phone must confirm the behavior.
   removal keeps the old tag. The old session then shows with that link.
 - The tags of a link have one clock. When two devices change the tags of one
   link, the later change wins, as before.
+- "Open next" starts again at the first link when the person leaves the
+  session, or when the system stops the app in the background.
 - The first sync brings the links in pages. The list of sessions is complete
   after the sync.
 
@@ -150,4 +160,7 @@ Proof: `packages/atode_core/test/session_tags_test.dart`,
 `packages/atode_cli/test/sessions_test.dart`, and
 `apps/desktop/test/sessions_test.dart` for the desktop part of AC1 to AC4.
 `e2e/scenarios/gh126_app_sessions_test.dart` is the integration test of AC6
-with a real local server. The mobile part adds its own widget tests.
+with a real local server. `apps/mobile/test/sessions_test.dart` is the mobile
+part of AC1 to AC5, and `packages/atode_local/test/link_syncer_test.dart` has
+the batch change that mobile uses. No automatic test covers the browser of a
+real phone: check "Open next" on an iPhone and on an Android phone.

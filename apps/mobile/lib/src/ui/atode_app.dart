@@ -12,7 +12,9 @@ import '../pigeon/share_api.g.dart';
 import '../share_inbox.dart';
 import 'archive_screen.dart';
 import 'parts.dart';
+import 'sessions_screen.dart';
 import 'sync_screen.dart';
+import 'tag_filter.dart';
 
 /// The app: the saved links, and the result of the last share.
 ///
@@ -159,6 +161,18 @@ class LinksScreen extends StatelessWidget {
       title: 'Atode',
       actions: [
         IconAction(
+          buttonKey: const ValueKey('open-filter'),
+          label: 'Filter by tag',
+          icon: const Icon(LucideIcons.listFilter),
+          onPressed: () => showTagFilter(context, controller),
+        ),
+        IconAction(
+          buttonKey: const ValueKey('open-sessions'),
+          label: 'Sessions',
+          icon: const Icon(LucideIcons.layers),
+          onPressed: () => showSessions(context, controller, openLink),
+        ),
+        IconAction(
           buttonKey: const ValueKey('open-archive'),
           label: 'Archived links',
           icon: const Icon(LucideIcons.archive),
@@ -183,42 +197,69 @@ class LinksScreen extends StatelessWidget {
           ),
         ),
       ],
-      body: PullToSync(
-        onSync: controller.sync,
-        child: links.length == 0
-            ? ListView(
-                key: const ValueKey('links'),
-                physics: _physics,
-                padding: const EdgeInsets.all(24),
-                children: const [
-                  SizedBox(height: 120),
-                  Text('No saved links yet.', textAlign: TextAlign.center),
-                  SizedBox(height: 8),
-                  Text(
-                    'Share a link to Atode from another app.',
-                    textAlign: TextAlign.center,
+      body: _Filtered(
+        controller: controller,
+        child: PullToSync(
+          onSync: controller.sync,
+          child: links.length == 0
+              ? ListView(
+                  key: const ValueKey('links'),
+                  physics: _physics,
+                  padding: const EdgeInsets.all(24),
+                  children: controller.filterTags.isNotEmpty
+                      ? [
+                          const SizedBox(height: 120),
+                          Text(
+                            controller.filterTags.length == 1
+                                ? 'No links with this tag.'
+                                : 'No links with these tags.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ]
+                      : const [
+                          SizedBox(height: 120),
+                          Text(
+                            'No saved links yet.',
+                            textAlign: TextAlign.center,
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            'Share a link to Atode from another app.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                )
+              : AnchoredList(
+                  key: const ValueKey('links'),
+                  changes: controller,
+                  move: () => links.move,
+                  length: () => links.length,
+                  onVisible: links.visible,
+                  onScrolling: (value) => links.scrolling = value,
+                  onSettled: controller.keepPlace,
+                  physics: _physics,
+                  prototype: const RowPrototype(padding: LinkRow.padding),
+                  itemBuilder: (context, i) => SeparatedRow(
+                    first: i == 0,
+                    child: switch (links[i]) {
+                      final link? => LinkRow(
+                        link: link,
+                        openLink: openLink,
+                        trailing: switch (sessionTagOf(link)) {
+                          final tag? => SessionLabel(
+                            tag: tag,
+                            onPressed: () =>
+                                showSession(context, controller, openLink, tag),
+                          ),
+                          null => null,
+                        },
+                      ),
+                      // Its page loads.
+                      null => const SizedBox.expand(),
+                    },
                   ),
-                ],
-              )
-            : AnchoredList(
-                key: const ValueKey('links'),
-                changes: controller,
-                move: () => links.move,
-                length: () => links.length,
-                onVisible: links.visible,
-                onScrolling: (value) => links.scrolling = value,
-                onSettled: controller.keepPlace,
-                physics: _physics,
-                prototype: const RowPrototype(padding: _LinkRow.padding),
-                itemBuilder: (context, i) => SeparatedRow(
-                  first: i == 0,
-                  child: switch (links[i]) {
-                    final link? => _LinkRow(link: link, openLink: openLink),
-                    // Its page loads.
-                    null => const SizedBox.expand(),
-                  },
                 ),
-              ),
+        ),
       ),
       bottom: lines.isEmpty
           ? null
@@ -244,37 +285,70 @@ class LinksScreen extends StatelessWidget {
   }
 }
 
-class _LinkRow extends StatelessWidget {
-  const _LinkRow({required this.link, required this.openLink});
+/// The list, with the active filter above it (GH126-AC5).
+class _Filtered extends StatelessWidget {
+  const _Filtered({required this.controller, required this.child});
+
+  final MobileController controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (controller.filterTags.isNotEmpty)
+        TagFilterBar(controller: controller),
+      Expanded(child: child),
+    ],
+  );
+}
+
+/// Opens [url] in the default browser (GH-85). When the link does not open,
+/// a message says so: a tap never does nothing.
+Future<OpenLinkResult> openLinkOrTell(
+  BuildContext context,
+  String url,
+  LinkLauncher openLink,
+) async {
+  final result = await openSavedLink(url, openLink);
+  if (result == OpenLinkResult.opened || !context.mounted) return result;
+  ShadToaster.maybeOf(context)?.show(
+    ShadToast.destructive(
+      key: const ValueKey('open-link-error'),
+      title: const Text('Could not open the link'),
+      description: Text(switch (result) {
+        OpenLinkResult.notSupported => 'Atode opens only web links.',
+        _ => 'Try again, or check your default browser in Settings.',
+      }),
+    ),
+  );
+  return result;
+}
+
+/// A link in a list. A tap opens it. [trailing] has its own tap.
+class LinkRow extends StatelessWidget {
+  const LinkRow({
+    super.key,
+    required this.link,
+    required this.openLink,
+    this.trailing,
+  });
 
   static const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
 
   final Link link;
   final LinkLauncher openLink;
+  final Widget? trailing;
 
-  /// Opens the link in the default browser (GH-85). When the link does not
-  /// open, a message says so: a tap never does nothing.
-  Future<void> _open(BuildContext context) async {
-    final result = await openSavedLink(link.url, openLink);
-    if (result == OpenLinkResult.opened || !context.mounted) return;
-    ShadToaster.maybeOf(context)?.show(
-      ShadToast.destructive(
-        key: const ValueKey('open-link-error'),
-        title: const Text('Could not open the link'),
-        description: Text(switch (result) {
-          OpenLinkResult.notSupported => 'Atode opens only web links.',
-          _ => 'Try again, or check your default browser in Settings.',
-        }),
-      ),
-    );
-  }
+  Future<void> _open(BuildContext context) =>
+      openLinkOrTell(context, link.url, openLink);
 
   @override
   Widget build(BuildContext context) {
     // One node for the row: it reads the title, a line break, and the
     // host, as the Material list tile did (GH60-AC15). It is a link with a
     // tap action, so a screen reader and the E2E can open it (GH-85).
-    return MergeSemantics(
+    final row = MergeSemantics(
       key: const ValueKey('link-row'),
       child: Semantics(
         link: true,
@@ -293,6 +367,15 @@ class _LinkRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+    final trailing = this.trailing;
+    if (trailing == null) return row;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: row),
+        Center(widthFactor: 1, child: trailing),
+      ],
     );
   }
 }

@@ -247,6 +247,30 @@ class Field extends StatelessWidget {
   );
 }
 
+/// The reason that a dialog did not take a value.
+class ErrorLine extends StatelessWidget {
+  const ErrorLine(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          text,
+          style: theme.textTheme.small.copyWith(
+            color: theme.colorScheme.destructive,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// On iOS, a swipe from the left edge goes back, as it did with the
 /// Material page route. The page of shad has no such gesture.
 class EdgeSwipeBack extends StatefulWidget {

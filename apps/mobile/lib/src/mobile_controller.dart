@@ -20,6 +20,7 @@ import 'github_sign_in.dart';
 import 'passkey_sign_in.dart';
 import 'pigeon/share_api.g.dart';
 import 'server_connection.dart';
+import 'sessions.dart';
 import 'share_text.dart';
 
 /// The state of the app: the saved links, the status line, and sync.
@@ -132,18 +133,57 @@ final class MobileController extends ChangeNotifier {
   /// The archived links, for the archive screen (GH69-AC11).
   late final archive = LinkWindow(onChange: notifyListeners);
 
+  /// The Sessions view (GH-126).
+  late final sessions = MobileSessions(
+    _store,
+    changeLinks: _syncer.changeAll,
+    changed: _show,
+  );
+
+  /// The tags that each link of the main list must have (GH126-AC5). Empty
+  /// shows every link.
+  List<String> filterTags = const [];
+
+  /// Shows only the links with each of [tags] in the main list. With no
+  /// tag, the full list comes back at its stored place.
+  Future<void> filterByTags(Iterable<String> tags) async {
+    filterTags = [
+      for (final tag in tags)
+        if (tag.trim().isNotEmpty) tag.trim(),
+    ];
+    notifyListeners();
+    try {
+      await _showLive(another: true);
+    } on Object {
+      // Keep the list that the screen shows.
+    }
+  }
+
+  /// Reads the main list again. With [another], it goes to the stored place
+  /// of the full list, or to the top of a filtered one.
+  Future<void> _showLive({bool another = false}) async {
+    final tags = filterTags;
+    var links = await _store.snapshot(LinkView.live);
+    for (final tag in tags) {
+      links = await links.matching(TagMatch((other) => other == tag));
+    }
+    final place = another && tags.isEmpty
+        ? await _anchors.read(LinkView.live.name)
+        : null;
+    // The person changed the filter during the search.
+    if (!identical(tags, filterTags)) return;
+    await live.show(links, another: another, at: place);
+  }
+
   /// Reads both lists again. Each one stays at its place (GH108-AC9).
   Future<void> _showLinks({bool first = false}) async {
-    for (final (window, view) in [
-      (live, LinkView.live),
-      (archive, LinkView.archived),
-    ]) {
-      await window.show(
-        await _store.snapshot(view),
-        another: first,
-        at: first ? await _anchors.read(view.name) : null,
-      );
-    }
+    await _showLive(another: first);
+    await archive.show(
+      await _store.snapshot(LinkView.archived),
+      another: first,
+      at: first ? await _anchors.read(LinkView.archived.name) : null,
+    );
+    await sessions.refresh();
     if (checked.isEmpty) return;
     final stored = await _store.findAll(checked);
     checked = {
@@ -153,7 +193,10 @@ final class MobileController extends ChangeNotifier {
   }
 
   /// Stores the place of the main list for the next start (GH108-AC10).
-  Future<void> keepPlace() async => _keepPlace(live, LinkView.live);
+  /// A filtered list has no stored place.
+  Future<void> keepPlace() async {
+    if (filterTags.isEmpty) await _keepPlace(live, LinkView.live);
+  }
 
   /// Stores the place of the archive.
   Future<void> keepArchivePlace() async =>

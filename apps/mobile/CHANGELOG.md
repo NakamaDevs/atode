@@ -8,8 +8,17 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
-- The shared packages can list the sessions of a local copy (#126). This app
-  does not use it yet, so nothing changes for the user.
+- "Sessions" lists the sessions that "Save all tabs" of the extension saved,
+  newest first, with the date and the number of links (#126). A session
+  shows its links. "Archive all", "Rename", and "Remove session" change the
+  full session, and the sync sends each change. The view also works with no
+  network.
+- "Open all" in a session opens the first link. The button then says "Open
+  next (2 of 30)", and each tap opens the next link (#126).
+- A row in the list shows the session of the link. A tap on the label opens
+  that session (#126).
+- "Filter by tag" shows only the links that have each tag of the filter
+  (#126). It reads the local copy, so it works with no network.
 
 ## [0.8.0] - 2026-12-26
 

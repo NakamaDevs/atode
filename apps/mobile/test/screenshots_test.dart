@@ -63,6 +63,7 @@ void main() {
   void screen(
     String name, {
     bool connected = false,
+    Map<String, List<String>> tags = const {},
     Future<void> Function(WidgetTester tester)? act,
   }) {
     for (final brightness in Brightness.values) {
@@ -93,7 +94,7 @@ void main() {
                   title: title,
                   savedAt: DateTime.utc(2026, 12, 14, 8, minute++),
                   source: LinkSource.manual,
-                ),
+                ).copyWith(tags: tags[path]),
               ),
             );
           }
@@ -147,6 +148,44 @@ void main() {
         SharedItem(text: 'Share to Atode $_url/share-to-atode'),
       );
       await settleSync(tester);
+    },
+  );
+
+  // GH-126: the session label, the filter, the sessions, and one session.
+  const tags = {
+    'dart-on-the-phone': ['session:Phone research', 'dart'],
+    'flutter-share-sheet': ['session:Phone research', 'dart'],
+    'offline-first': ['session:2026-12-14-080200'],
+  };
+  screen('mobile-session-label', connected: true, tags: tags);
+
+  screen(
+    'mobile-tag-filter',
+    connected: true,
+    tags: tags,
+    act: (tester) async {
+      await tester.tap(find.byKey(const ValueKey('open-filter')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('filter-tags')), 'dart');
+      await tester.tap(find.byKey(const ValueKey('apply-filter')));
+    },
+  );
+
+  screen(
+    'mobile-sessions',
+    connected: true,
+    tags: tags,
+    act: (tester) => tester.tap(find.byKey(const ValueKey('open-sessions'))),
+  );
+
+  screen(
+    'mobile-session',
+    connected: true,
+    tags: tags,
+    act: (tester) async {
+      await tester.tap(find.byKey(const ValueKey('open-sessions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Phone research'));
     },
   );
 
