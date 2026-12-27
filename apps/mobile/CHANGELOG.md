@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
 - The app has three destinations: Saved links, Sessions, and Settings
   (#136). On a phone, a menu button opens a menu with the three. From 800
   pixels, they are tabs at the top. Archived links are inside Saved links,
