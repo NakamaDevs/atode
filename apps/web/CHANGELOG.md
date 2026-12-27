@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
 - A release has an offline demo of the web app, `atode-web-demo-<version>.zip`,
   with a `SHA256SUMS` file. The demo has sample links, keeps the changes in the
   browser, and makes no network call. The app itself does not change (#147).
