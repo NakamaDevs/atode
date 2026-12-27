@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-27
+
 - A Store publish run links its `chrome-web-store` deployment to the public
   Chrome Web Store listing (#127). The extension code does not change.
 - The shared stylesheet includes the same navigation tokens as the web app
