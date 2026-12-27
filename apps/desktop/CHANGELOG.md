@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-27
+
 - The app has the navigation of the web app: Saved links, Sessions, and
   Settings (#135). The search, the selected link, its details, and the place
   in the list stay after a visit to another part. "Save a link" and "Sync
