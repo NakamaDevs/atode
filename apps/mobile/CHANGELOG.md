@@ -12,6 +12,9 @@ lines under the new version. See `docs/releasing.md`.
   beside TestFlight. The two builds have the same build number.
 - The Fastlane files for the store uploads moved to `fastlane/` in the root
   of the repository (#157). The app does not change.
+- Android: a shared link is no longer lost when Android makes the screen
+  again, or ends the app, before the save (#169). The app keeps the share in
+  a private file until it saves the link. The message "Saved" also stays.
 
 ## [0.9.0] - 2026-12-27
 

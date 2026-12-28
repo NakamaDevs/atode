@@ -58,15 +58,18 @@ Release: `mobile-v0.1.0`, an Android APK. Milestone: Mobile app v1.
 - `MainActivity` (a `FlutterActivity`, `singleTop`) has the `SEND`
   `text/plain` intent filter.
 - In `onCreate`, with no saved state and not launched from the recent
-  apps, it keeps the `ACTION_SEND` item as the pending share.
-- `ShareHost.takePendingShare()` returns the pending share once, then null.
-  After that call, Dart is ready, and `onNewIntent` sends each new share
-  through `ShareReceiver.onShare`. A share that arrives before the first
-  call replaces the pending share.
+  apps, it writes the `ACTION_SEND` item to the inbox folder. `onNewIntent`
+  writes each later share there too. Dart reads the inbox on start and on
+  resume, and deletes each file after the save (#169, see
+  [gh-169-android-lost-share.md](gh-169-android-lost-share.md)).
+- When the phone cannot write the file, the share stays in the memory of the
+  activity. `ShareHost.takePendingShare()` returns it once, then null. After
+  that call, `onNewIntent` sends such a share through
+  `ShareReceiver.onShare`.
 - `configChanges` of the template includes `orientation` and
   `screenSize`, so a rotation does not create the activity again. A
   re-creation for another reason has saved state and does not read the
-  intent again (V2-AC10).
+  intent again (V2-AC10). The share is in the inbox by then.
 
 ## Criteria added by this spec
 

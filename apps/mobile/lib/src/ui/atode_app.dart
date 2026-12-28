@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:atode_theme/anchored_list.dart';
 import 'package:atode_theme/atode_theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
@@ -11,6 +12,7 @@ import '../navigation.dart';
 import '../pigeon/share_api.g.dart';
 import '../share_inbox.dart';
 import 'home_screen.dart';
+import 'kept_status.dart';
 import 'link_row.dart';
 import 'parts.dart';
 import 'settings_view.dart';
@@ -18,9 +20,9 @@ import 'tag_filter.dart';
 
 /// The app: the saved links, and the result of the last share.
 ///
-/// When it starts, it listens for warm shares (V2-AC10), then takes the
-/// share that started it, once (V2-AC9). On iOS it reads the App Group
-/// inbox on start and on resume (V2-AC13). Shares are saved one at a time.
+/// It reads the share inbox on start and on resume (V2-AC9, V2-AC10,
+/// V2-AC13). A share that Android could not write to the inbox comes through
+/// [ShareHost] or [ShareReceiver] (GH-169). Shares are saved one at a time.
 /// It syncs on start and on resume (GH20-AC4).
 class AtodeMobileApp extends StatefulWidget {
   const AtodeMobileApp({
@@ -49,7 +51,7 @@ class AtodeMobileApp extends StatefulWidget {
   /// The platform side. Null uses the real channel.
   final ShareHost? host;
 
-  /// The iOS share inbox, or null when the platform has none.
+  /// The share inbox, or null when the platform has none.
   final ShareInboxReader? inbox;
 
   @override
@@ -121,7 +123,20 @@ class _AtodeMobileAppState extends State<AtodeMobileApp>
   static Future<bool> _openExternal(Uri url) =>
       LinkHost().openExternal(url.toString());
 
-  void _readInbox() => _enqueue(() => widget.inbox!.drain(_controller.receive));
+  static bool get _onAndroid => defaultTargetPlatform == TargetPlatform.android;
+
+  void _readInbox() => _enqueue(() => widget.inbox!.drain(_receive));
+
+  Future<bool> _receive(SharedItem item) async {
+    final handled = await _controller.receive(item);
+    // The file goes away after this call. Before that, the message must be
+    // in the saved state of the activity, which a frame sends (GH169-AC3).
+    // A hidden app has no frames.
+    if (_onAndroid && WidgetsBinding.instance.framesEnabled) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    return handled;
+  }
 
   @override
   void onShare(SharedItem item) => _enqueue(() => _controller.receive(item));
@@ -132,7 +147,13 @@ class _AtodeMobileAppState extends State<AtodeMobileApp>
   }
 
   @override
-  Widget build(BuildContext context) => ShadApp(
+  Widget build(BuildContext context) => RootRestorationScope(
+    // Null turns it off: iOS does not change (GH169-AC6).
+    restorationId: _onAndroid ? 'atode' : null,
+    child: KeptStatus(controller: _controller, child: _app()),
+  );
+
+  Widget _app() => ShadApp(
     title: 'Atode',
     theme: atodeLightTheme,
     darkTheme: atodeDarkTheme,

@@ -21,6 +21,7 @@ import 'passkey_sign_in.dart';
 import 'pigeon/share_api.g.dart';
 import 'server_connection.dart';
 import 'sessions.dart';
+import 'share_inbox.dart';
 import 'share_text.dart';
 
 /// The state of the app: the saved links, the status line, and sync.
@@ -543,9 +544,22 @@ final class MobileController extends ChangeNotifier {
         'could not sync.';
   }
 
+  /// Whether [item] itself saved [url] before: the app ended after the save
+  /// and before the delete of the inbox file (GH-169 spec, decision 6).
+  Future<bool> _savedBy(SharedItem item, String url) async {
+    if (item is! TimedShare) return false;
+    try {
+      final key = normalizeUrl(url);
+      final stored = (await _store.findAll([key]))[key];
+      return stored != null && !stored.savedAt.isBefore(item.at);
+    } on Object {
+      return false;
+    }
+  }
+
   /// Saves the link of a share and sets [status] (V2-AC7).
   ///
-  /// Returns false only when the save failed, so the iOS inbox keeps the
+  /// Returns false only when the save failed, so the inbox keeps the
   /// file for the next try (GH19-AC6).
   Future<bool> receive(SharedItem item) async {
     final found = linkFromShare(item);
@@ -557,7 +571,8 @@ final class MobileController extends ChangeNotifier {
       handled = outcome != SaveOutcome.failed;
       status = switch (outcome) {
         SaveOutcome.created => 'Saved',
-        SaveOutcome.duplicate => 'Already saved',
+        SaveOutcome.duplicate =>
+          await _savedBy(item, found.url) ? 'Saved' : 'Already saved',
         SaveOutcome.refused => 'No link to save',
         SaveOutcome.failed => 'The link was not saved.',
       };

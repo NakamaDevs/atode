@@ -134,6 +134,11 @@ with Pigeon:
 - A `@FlutterApi` `ShareReceiver.onShare(SharedItem)` sends each later share
   from `onNewIntent` (warm start).
 
+Update 2026-12-28 (#169): `MainActivity` now writes each share to an inbox
+file, and Dart reads the inbox on start and on resume. The two calls above
+stay only for a share that the phone cannot write. See
+[gh-169-android-lost-share.md](gh-169-android-lost-share.md).
+
 Pigeon generates both ends. `@HostApi()` is "for procedures that are defined
 on the host platform" and `@FlutterApi()` is "for procedures that are defined
 in Dart" ([pub.dev: pigeon](https://pub.dev/packages/pigeon)). The Kotlin
@@ -299,7 +304,8 @@ flowchart LR
     G -->|Pigeon: inbox path| D
   end
   subgraph Android
-    I[ACTION_SEND] --> M[MainActivity<br/>Kotlin] -->|Pigeon| D
+    I[ACTION_SEND] --> M[MainActivity<br/>Kotlin] -->|JSON file| P[(Private inbox)]
+    P -->|Pigeon: inbox path| D
   end
   D[Dart: LinkSaver] --> L[(Local store)] --> Y[LinkSyncer] -->|token| SV[Atode server]
 ```
@@ -420,7 +426,7 @@ Proof: test and E2E.
 Scenario: V2-AC9 Receive an Android share on startup
   Given the app is stopped
   When ACTION_SEND starts the app with a URL in EXTRA_TEXT
-  Then Dart receives the item from ShareHost.takePendingShare() and saves it once
+  Then Dart reads the item from the inbox and saves it once
 ```
 
 Proof: integration test on the emulator.
@@ -429,7 +435,7 @@ Proof: integration test on the emulator.
 Scenario: V2-AC10 Receive a share while running
   Given the app is running
   When another ACTION_SEND arrives
-  Then Dart receives the item through ShareReceiver.onShare and saves it once
+  Then Dart reads the item from the inbox on resume and saves it once
   And a configuration change such as rotation does not repeat the save
 ```
 

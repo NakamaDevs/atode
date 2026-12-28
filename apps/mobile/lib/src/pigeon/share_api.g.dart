@@ -448,8 +448,9 @@ class AppHost {
   }
 
   /// The inbox folder in the App Group container, where the iOS Share
-  /// Extension writes one JSON file for each share (V2-AC13). Null on
-  /// Android, and null when the App Group container is not available.
+  /// Extension writes one JSON file for each share (V2-AC13). Null when the
+  /// App Group container is not available. On Android, the private folder
+  /// where MainActivity writes the same files (GH-169).
   Future<String?> inboxFolder() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.atode_mobile.AppHost.inboxFolder$pigeonVar_messageChannelSuffix';

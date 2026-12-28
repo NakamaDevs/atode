@@ -129,5 +129,7 @@ Proof:
 - Android can restore the message "Saved" when the person opens the app from
   the recent apps after Android ended the process. Before, the message was
   absent. No link is saved again.
+- If the phone cannot write the inbox file, the share is only in memory. A
+  re-creation or the end of the process can then lose it, as before.
 - If the person deletes the link in the short time between the save and the
   delete of the file, and the process also ends there, the link comes back.

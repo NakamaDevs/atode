@@ -1,4 +1,5 @@
 import 'package:atode_theme/atode_theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'src/link_files.dart';
@@ -22,7 +23,12 @@ Future<void> main() async {
   runApp(
     AtodeMobileApp(
       controller: controller,
-      inbox: inbox == null ? null : ShareInbox(inbox),
+      inbox: switch (inbox) {
+        null => null,
+        final folder when defaultTargetPlatform == TargetPlatform.android =>
+          ShareInbox.android(folder),
+        final folder => ShareInbox(folder),
+      },
     ),
   );
 }

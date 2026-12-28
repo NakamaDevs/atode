@@ -134,13 +134,86 @@ void main() {
     expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
     await settleSync(tester);
   });
+
+  testWidgets('GH169-AC3 the next activity still shows "Saved"', (
+    tester,
+  ) async {
+    answerPendingShare(tester, null);
+    final area = memoryArea();
+    // The saved state of the activity when Dart deletes the inbox file.
+    late TestRestorationData saved;
+    final inbox = _MemoryInbox([
+      SharedItem(text: 'https://example.com/cold', subject: 'Synthetic cold'),
+    ], onDelete: () async => saved = await tester.getRestorationData());
+    await pumpApp(
+      tester,
+      AtodeMobileApp(controller: controllerFor(area), inbox: inbox),
+    );
+    expect(find.text('Saved'), findsOneWidget);
+    await settleSync(tester);
+
+    // Android makes the activity again: a new engine with that state.
+    await tester.pumpWidget(const SizedBox());
+    await tester.restoreFrom(saved);
+    await pumpApp(
+      tester,
+      AtodeMobileApp(
+        key: UniqueKey(),
+        controller: controllerFor(area),
+        inbox: inbox,
+      ),
+    );
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
+    await settleSync(tester);
+  });
+
+  testWidgets('GH169-AC2 a new start without saved state shows no message', (
+    tester,
+  ) async {
+    answerPendingShare(tester, null);
+    final area = memoryArea();
+    await pumpApp(
+      tester,
+      AtodeMobileApp(
+        controller: controllerFor(area),
+        inbox: _MemoryInbox([SharedItem(text: 'https://example.com/a')]),
+      ),
+    );
+    expect(find.text('Saved'), findsOneWidget);
+    await settleSync(tester);
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpApp(tester, AtodeMobileApp(controller: controllerFor(area)));
+    expect(find.text('Saved'), findsNothing);
+    expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
+    await settleSync(tester);
+  });
+
+  testWidgets('GH169-AC6 iOS keeps no message in the restoration data', (
+    tester,
+  ) async {
+    answerPendingShare(tester, null);
+    final inbox = _MemoryInbox([SharedItem(url: 'https://example.com/ios')]);
+    await pumpApp(
+      tester,
+      AtodeMobileApp(controller: controllerFor(memoryArea()), inbox: inbox),
+    );
+    expect(find.text('Saved'), findsOneWidget);
+    expect(tester.binding.restorationManager.debugRootBucketAccessed, isFalse);
+    await settleSync(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }
 
 /// An inbox in memory: each drain hands over the items once.
 final class _MemoryInbox implements ShareInboxReader {
-  _MemoryInbox(this.items);
+  _MemoryInbox(this.items, {this.onDelete});
 
   final List<SharedItem> items;
+
+  /// Called when the app handled an item, where the real inbox deletes its
+  /// file.
+  final Future<void> Function()? onDelete;
   int drains = 0;
 
   @override
@@ -149,7 +222,7 @@ final class _MemoryInbox implements ShareInboxReader {
     final now = [...items];
     items.clear();
     for (final item in now) {
-      await receive(item);
+      if (await receive(item)) await onDelete?.call();
     }
   }
 }

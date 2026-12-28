@@ -41,7 +41,9 @@ release has a simulator build: `atode-mobile-<version>-ios-simulator.zip`.
 
 On Android, in Chrome or another app, open the share menu and choose
 **Atode**. Atode opens, shows **Saved** at the bottom, and puts the link at
-the top of the list.
+the top of the list. Atode writes the share to its private folder before it
+saves the link. If Android stops the app at that moment, the next start
+saves the link.
 
 On iOS, in Safari or another app, open the share sheet and choose
 **Atode**. The share sheet shows **Saved to Atode** and closes. The next

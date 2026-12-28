@@ -474,8 +474,9 @@ protocol AppHost {
   /// The app's private data folder, for the file-backed store.
   func dataFolder() throws -> String
   /// The inbox folder in the App Group container, where the iOS Share
-  /// Extension writes one JSON file for each share (V2-AC13). Null on
-  /// Android, and null when the App Group container is not available.
+  /// Extension writes one JSON file for each share (V2-AC13). Null when the
+  /// App Group container is not available. On Android, the private folder
+  /// where MainActivity writes the same files (GH-169).
   func inboxFolder() throws -> String?
 }
 
@@ -500,8 +501,9 @@ class AppHostSetup {
       dataFolderChannel.setMessageHandler(nil)
     }
     /// The inbox folder in the App Group container, where the iOS Share
-    /// Extension writes one JSON file for each share (V2-AC13). Null on
-    /// Android, and null when the App Group container is not available.
+    /// Extension writes one JSON file for each share (V2-AC13). Null when the
+    /// App Group container is not available. On Android, the private folder
+    /// where MainActivity writes the same files (GH-169).
     let inboxFolderChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.AppHost.inboxFolder\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       inboxFolderChannel.setMessageHandler { _, reply in

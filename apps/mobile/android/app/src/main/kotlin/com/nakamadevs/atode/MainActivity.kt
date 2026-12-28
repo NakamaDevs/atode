@@ -9,33 +9,42 @@ import android.os.Bundle
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import java.io.File
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
  * The one activity of the app. It receives `ACTION_SEND` with plain text
- * and gives each share to Dart through Pigeon (V2 spec, decision 5):
- * the share that started it through [takePendingShare] (V2-AC9), and each
- * later share through [ShareReceiver.onShare] (V2-AC10).
+ * and writes each share to the [ShareInbox], where Dart reads it on start
+ * (V2-AC9) and on resume (V2-AC10). The file stays until Dart saved the
+ * link, also when Android makes the activity again (GH-169).
+ *
+ * When the phone cannot write the file, the share goes to Dart through
+ * Pigeon: [takePendingShare] on start, [ShareReceiver.onShare] later.
  */
 class MainActivity : FlutterActivity(), ShareHost, AppHost, LinkHost {
     private val scope = MainScope()
+    private val inbox by lazy { ShareInbox(File(inboxFolder())) }
     private var receiver: ShareReceiver? = null
+
+    /** A share that is not in the inbox, because the write failed. */
     private var pending: SharedItem? = null
 
     /** True after Dart took the pending share: Dart is ready for more. */
     private var dartReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // A re-creation has saved state: its intent was handled before.
-        // A start from the recent apps repeats an old intent.
+        // A re-creation has saved state: the first activity wrote its share
+        // to the inbox. A start from the recent apps repeats an old intent.
         val fromHistory =
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !fromHistory) {
-            pending = sharedItem(intent)
-            // The log names the path, never the shared text (GH18-AC1).
-            if (pending != null) Log.i(TAG, "share: cold start")
+            sharedItem(intent)?.let {
+                if (!inbox.write(it)) pending = it
+                // The log names the path, never the shared text (GH18-AC1).
+                Log.i(TAG, "share: cold start")
+            }
         }
         super.onCreate(savedInstanceState)
     }
@@ -53,13 +62,15 @@ class MainActivity : FlutterActivity(), ShareHost, AppHost, LinkHost {
         super.onNewIntent(intent)
         setIntent(intent)
         val item = sharedItem(intent) ?: return
+        Log.i(TAG, "share: onNewIntent")
+        // onResume always follows, and Dart reads the inbox on resume.
+        if (inbox.write(item)) return
         val target = receiver
         if (!dartReady || target == null) {
             // Dart has not asked yet: it takes this one when it starts.
             pending = item
             return
         }
-        Log.i(TAG, "share: onNewIntent")
         scope.launch {
             try {
                 target.onShare(item)
@@ -78,8 +89,7 @@ class MainActivity : FlutterActivity(), ShareHost, AppHost, LinkHost {
 
     override fun dataFolder(): String = filesDir.absolutePath
 
-    // Android has no App Group inbox: shares arrive as intents.
-    override fun inboxFolder(): String? = null
+    override fun inboxFolder(): String = File(filesDir, "inbox").path
 
     /** Opens a saved link in the default browser (GH-85). */
     override suspend fun openExternal(url: String): Boolean {

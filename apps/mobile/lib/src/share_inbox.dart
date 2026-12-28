@@ -10,20 +10,36 @@ abstract interface class ShareInboxReader {
   Future<void> drain(Future<bool> Function(SharedItem item) receive);
 }
 
-/// The App Group inbox of the iOS Share Extension (V2-AC13, GH-19 spec).
+/// A share with the time when the other app shared it. A second read of the
+/// same share can then say "Saved" again (GH-169 spec, decision 6).
+final class TimedShare extends SharedItem {
+  TimedShare({super.text, super.url, super.subject, required this.at});
+
+  final DateTime at;
+}
+
+/// The share inbox: the App Group folder of the iOS Share Extension
+/// (V2-AC13, GH-19 spec), or the private folder of MainActivity on Android
+/// (GH-169 spec).
 ///
-/// The extension writes one `<UUID>.json` file for each share. This reader
+/// The platform writes one `<UUID>.json` file for each share. This reader
 /// gives each valid file to the app, then deletes it. A file that is not
 /// valid moves to `rejected/` and is not saved. Names that start with a dot,
 /// such as the extension's `.tmp/` folder, are left alone.
 final class ShareInbox implements ShareInboxReader {
-  ShareInbox(this.folder);
+  ShareInbox(this.folder) : maxBytes = 64 * 1024, _timed = false;
 
-  /// The inbox folder in the App Group container.
+  /// The inbox on Android. It gives each share as a [TimedShare], and it
+  /// accepts the largest text that an intent can hold.
+  ShareInbox.android(this.folder) : maxBytes = 4 * 1024 * 1024, _timed = true;
+
+  /// The folder that the platform writes to.
   final String folder;
 
   /// The largest file that the reader accepts.
-  static const maxBytes = 64 * 1024;
+  final int maxBytes;
+
+  final bool _timed;
 
   static final _name = RegExp(r'^[A-Za-z0-9-]+\.json$');
 
@@ -64,7 +80,7 @@ final class ShareInbox implements ShareInboxReader {
   }
 
   /// The share in [file], or null when the file is not a valid share.
-  static Future<({SharedItem item, String at})?> _read(File file) async {
+  Future<({SharedItem item, String at})?> _read(File file) async {
     try {
       if (await file.length() > maxBytes) return null;
       final json = jsonDecode(await file.readAsString());
@@ -77,7 +93,11 @@ final class ShareInbox implements ShareInboxReader {
         return null;
       }
       if (at is! String) return null;
-      return (item: SharedItem(url: url, text: text, subject: subject), at: at);
+      final time = _timed ? DateTime.tryParse(at) : null;
+      final item = time == null
+          ? SharedItem(url: url, text: text, subject: subject)
+          : TimedShare(url: url, text: text, subject: subject, at: time);
+      return (item: item, at: at);
     } on Object {
       return null;
     }

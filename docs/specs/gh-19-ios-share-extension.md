@@ -58,9 +58,10 @@ the owner's team, which registers the App Group (#21).
    Any other file in `inbox/` moves to `rejected/` and is not saved. The app
    does not look at names that start with a dot.
 5. **The app reads the inbox on start and on resume.** A Pigeon host method
-   `AppHost.inboxFolder()` returns the inbox path, or null on Android and
-   when the container is not available. The app reads the files in order of
-   `at`, then name, in the same serial queue as the Android shares. For each
+   `AppHost.inboxFolder()` returns the inbox path, or null when the container
+   is not available. Since #169, Android has an inbox in its private folder
+   (see [gh-169-android-lost-share.md](gh-169-android-lost-share.md)).
+   The app reads the files in order of `at`, then name, in the same serial queue as the Android shares. For each
    valid file it calls the same `MobileController.receive` as Android, then
    deletes the file. "Already saved" and "No link to save" also delete the
    file. If the save fails ("The link was not saved."), the file stays for
