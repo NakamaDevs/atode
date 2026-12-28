@@ -28,7 +28,7 @@ dependencies:
   # 3.7.0 was published on 2026-11-22. Serverpod already depends on it. A
   # mirror reads its replication state with it before Serverpod starts
   # (GH-86), and the M8 migration test talks to Postgres directly.
-  postgres: 3.7.0
+  postgres: 3.8.0
   # 4.2.0 was published on 2026-12-05, outside the 7-day quarantine.
   serverpod: 4.2.0
 
