@@ -43,6 +43,23 @@ def build_bundle
   sh(script("mobile-bundle.sh"), log: true)
 end
 
+# Archives, signs, and checks the iOS app, gives the .ipa to the block for the
+# upload, and waits until App Store Connect has processed the build.
+def ios_release(internal_only:)
+  config = settings("iOS lanes") { AtodeApple.ios_config(ENV, REPO_ROOT) }
+  version = config[:version]
+  build = sh("python3", script("testflight.py"), "build-number", log: false).strip
+  Dir.mktmpdir("atode-ios") do |work|
+    sh(script("mobile-testflight.sh"), "prepare", version, build)
+    app_store_connect_api_key(**config[:api_key])
+    ipa = build_app(**AtodeApple.ios_build_options(REPO_ROOT, work, config[:api_key], internal_only: internal_only))
+    sh(script("mobile-testflight.sh"), "check-archive", File.join(work, "Atode.xcarchive"), version, build)
+    yield ipa, version
+  end
+  sh("python3", script("testflight.py"), "status", "--app-id", AtodeApple::IOS_APP_STORE_ID,
+     "--version", version, "--build", build)
+end
+
 def with_mounted(dmg)
   Dir.mktmpdir("atode-dmg") do |mount|
     sh("hdiutil", "attach", "-quiet", "-readonly", "-nobrowse", "-mountpoint", mount, dmg)
@@ -110,17 +127,15 @@ platform :ios do
 
   desc "Archive and sign the iOS app, check it, and upload it to TestFlight for internal testing"
   lane :testflight_internal do
-    config = settings("TestFlight lanes") { AtodeApple.ios_config(ENV, REPO_ROOT) }
-    build = sh("python3", script("testflight.py"), "build-number", log: false).strip
-    Dir.mktmpdir("atode-ios") do |work|
-      sh(script("mobile-testflight.sh"), "prepare", config[:version], build)
-      app_store_connect_api_key(**config[:api_key])
-      ipa = build_app(**AtodeApple.ios_build_options(REPO_ROOT, work, config[:api_key]))
-      sh(script("mobile-testflight.sh"), "check-archive", File.join(work, "Atode.xcarchive"), config[:version], build)
-      upload_to_testflight(**AtodeApple.testflight_options(ipa))
+    ios_release(internal_only: true) { |ipa, _| upload_to_testflight(**AtodeApple.testflight_options(ipa)) }
+  end
+
+  # Phase 2 of #159. No mise task and no workflow calls it.
+  desc "Upload a build for the App Store, with no listing change and no submission for review"
+  lane :app_store do
+    ios_release(internal_only: false) do |ipa, version|
+      upload_to_app_store(**AtodeApple.app_store_options(ipa, version))
     end
-    sh("python3", script("testflight.py"), "status", "--app-id", AtodeApple::IOS_APP_STORE_ID,
-       "--version", config[:version], "--build", build)
   end
 end
 
@@ -142,6 +157,13 @@ platform :android do
     config = play_config
     build_bundle
     upload_to_play_store(**AtodePlay.upload_options(config))
+  end
+
+  # Phase 2 of #159. No mise task and no workflow calls it.
+  desc "Copy one internal build to a draft on the production track, with no rollout"
+  lane :production_draft do
+    config = settings("Play lanes") { AtodePlay.promote_config(ENV) }
+    upload_to_play_store(**AtodePlay.promote_options(config))
   end
 end
 

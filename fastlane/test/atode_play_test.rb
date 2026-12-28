@@ -81,6 +81,18 @@ class AtodePlayTest < Minitest::Test
     AtodePlay.config(env("ATODE_ANDROID_BUILD_NUMBER" => "9801"), @root)
   end
 
+  def test_gh159_ac2_the_production_lane_makes_only_a_draft
+    config = AtodePlay.promote_config(env("ATODE_ANDROID_BUILD_NUMBER" => "9801"))
+    options = AtodePlay.promote_options(config)
+    assert_equal ["internal", "production", "draft", 9801],
+                 options.values_at(:track, :track_promote_to, :track_promote_release_status, :version_code)
+    assert_equal true, options[:skip_upload_aab]
+    refute options.key?(:rollout)
+    error = assert_raises(AtodePlay::ConfigError) { AtodePlay.promote_config({}) }
+    assert_includes error.message, "ATODE_PLAY_JSON_KEY_FILE"
+    assert_includes error.message, "ATODE_ANDROID_BUILD_NUMBER"
+  end
+
   def test_gh67_ac4_the_upload_goes_to_the_internal_track_only
     options = AtodePlay.upload_options(AtodePlay.config(env, @root))
     assert_equal "com.nakamadevs.atode", options[:package_name]

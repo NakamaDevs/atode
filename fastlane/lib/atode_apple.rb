@@ -39,7 +39,10 @@ module AtodeApple
 
   # build_app options: archive, then export a signed .ipa. Apple's cloud
   # makes the certificates and profiles, as in GH-21 decision 1.
-  def self.ios_build_options(root, work, api_key)
+  #
+  # A build for internal testing only can never go to App Review, so the
+  # App Store lane needs its own build.
+  def self.ios_build_options(root, work, api_key, internal_only: true)
     ios_archive_options(root, work).merge(
       xcargs: [
         "-allowProvisioningUpdates",
@@ -54,7 +57,7 @@ module AtodeApple
       export_options: {
         method: "app-store-connect",
         destination: "export",
-        testFlightInternalTestingOnly: true,
+        testFlightInternalTestingOnly: internal_only,
         teamID: TEAM,
         signingStyle: "automatic",
         manageAppVersionAndBuildNumber: false,
@@ -88,6 +91,24 @@ module AtodeApple
       skip_waiting_for_build_processing: true,
       distribute_external: false,
       notify_external_testers: false
+    }
+  end
+
+  # Phase 2 of #159. It uploads the build only: the owner writes the listing,
+  # submits it for review, and releases it in App Store Connect.
+  def self.app_store_options(ipa, version)
+    {
+      ipa: ipa,
+      app: IOS_APP_STORE_ID,
+      app_identifier: IOS_PACKAGE,
+      app_version: version,
+      submit_for_review: false,
+      automatic_release: false,
+      skip_metadata: true,
+      skip_screenshots: true,
+      run_precheck_before_submit: false,
+      # No HTML preview to confirm: there is no metadata.
+      force: true
     }
   end
 

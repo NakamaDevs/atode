@@ -62,9 +62,17 @@ class AtodeAppleTest < Minitest::Test
     assert_equal "SZP43QR59Q", export[:teamID]
     assert_includes options[:xcargs], "-allowProvisioningUpdates"
     assert options[:buildlog_path].start_with?("/work"), "the build log must go away with the work folder"
+    store = AtodeApple.ios_build_options(@root, "/work", config[:api_key], internal_only: false)
+    assert_equal false, store[:export_options][:testFlightInternalTestingOnly]
     upload = AtodeApple.testflight_options("/work/Atode.ipa")
     assert_equal false, upload[:distribute_external]
     assert_equal true, upload[:skip_submission]
+  end
+
+  def test_gh159_ac2_the_app_store_lane_submits_and_releases_nothing
+    options = AtodeApple.app_store_options("/work/Atode.ipa", "1.0.0")
+    %i[submit_for_review automatic_release].each { |name| assert_equal false, options[name] }
+    %i[skip_metadata skip_screenshots].each { |name| assert_equal true, options[name] }
   end
 
   def test_gh157_ac5_mac_names_every_missing_setting_and_no_value

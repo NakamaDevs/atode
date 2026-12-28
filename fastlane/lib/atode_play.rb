@@ -54,6 +54,35 @@ module AtodePlay
     }
   end
 
+  # Phase 2 of #159: copies one build of the internal track to a draft on the
+  # production track. The owner starts the rollout in Play Console.
+  def self.promote_config(env)
+    errors = []
+    json_key = file_variable(env, "ATODE_PLAY_JSON_KEY_FILE", "the service account JSON file", errors)
+    build = env["ATODE_ANDROID_BUILD_NUMBER"].to_s
+    errors << "Set ATODE_ANDROID_BUILD_NUMBER to the version code to promote." unless build.match?(/\A[1-9]\d*\z/)
+    raise ConfigError, errors.join("\n") unless errors.empty?
+
+    { json_key: json_key, version_code: build.to_i }
+  end
+
+  def self.promote_options(config)
+    {
+      package_name: PACKAGE,
+      track: TRACK,
+      track_promote_to: "production",
+      track_promote_release_status: "draft",
+      version_code: config[:version_code],
+      json_key: config[:json_key],
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+    }
+  end
+
   def self.file_variable(env, name, what, errors)
     path = env[name].to_s
     if path.empty?

@@ -27,6 +27,8 @@ PROJECT = ROOT / "fastlane"
 INSTALLED = (PROJECT / "vendor" / "bundle").is_dir()
 CREDENTIALS = {
     ("ios", "testflight_internal"): ["ASC_KEY_PATH", "ASC_KEY_ID", "ASC_ISSUER_ID"],
+    ("ios", "app_store"): ["ASC_KEY_PATH", "ASC_KEY_ID", "ASC_ISSUER_ID"],
+    ("android", "production_draft"): ["ATODE_PLAY_JSON_KEY_FILE", "ATODE_ANDROID_BUILD_NUMBER"],
     ("android", "internal"): ["ATODE_PLAY_JSON_KEY_FILE", "ATODE_ANDROID_KEYSTORE", "ATODE_ANDROID_KEYSTORE_PASSWORD"],
     ("mac", "developer_id"): ["ASC_KEY_PATH", "ATODE_DEVELOPER_ID_P12", "ATODE_DEVELOPER_ID_P12_PASSWORD"],
 }
@@ -77,6 +79,13 @@ class FastlaneFilesTest(unittest.TestCase):
         self.assertIn("/vendor/bundle/", (PROJECT / ".gitignore").read_text(encoding="utf-8"))
 
 
+    def test_gh159_ac2_nothing_calls_the_public_store_lanes(self) -> None:
+        files = [ROOT / "mise.toml", *(ROOT / ".github" / "workflows").glob("*.yml"), *(ROOT / "scripts").glob("*.sh")]
+        for path in files:
+            with self.subTest(path.name):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), r"\b(ios app_store|production_draft)\b")
+
+
 class FastlaneToolTest(unittest.TestCase):
     def test_gh157_ac2_redact_removes_each_credential_value(self) -> None:
         env = {"ASC_KEY_ID": "KEY1", "ASC_ISSUER_ID": "KEY1-issuer", "ATODE_ANDROID_KEYSTORE_PASSWORD": "", "HOME": "/h"}
@@ -94,7 +103,7 @@ class FastlaneToolTest(unittest.TestCase):
     @unittest.skipUnless(INSTALLED, "the fastlane gems are not installed")
     def test_gh157_ac2_ac3_ac4_ac5_a_lane_stops_before_the_work_without_credentials(self) -> None:
         for (platform, lane), names in CREDENTIALS.items():
-            with self.subTest(platform), tempfile.TemporaryDirectory() as evidence:
+            with self.subTest(f"{platform} {lane}"), tempfile.TemporaryDirectory() as evidence:
                 env = {**clean_env(), "ATODE_EVIDENCE_DIR": evidence}
                 result = subprocess.run(
                     [sys.executable, str(ROOT / "scripts" / "fastlane.py"), "run", platform, lane],

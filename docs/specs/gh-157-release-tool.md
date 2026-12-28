@@ -71,6 +71,8 @@ All files are in `fastlane/`. The Play files moved there from
 | iOS, no signature | `ios rehearse` | `mobile:testflight:rehearse` | Local check |
 | Android Play, internal track | `android internal` | `mobile:play:internal` | #67 |
 | Android Play, check only | `android validate` | `mobile:play:validate` | #67 |
+| iOS App Store, phase 2 | `ios app_store` | none | #159, not wired |
+| Android Play, production, phase 2 | `android production_draft` | none | #159, not wired |
 | macOS Developer ID | `mac developer_id` | `desktop:notarize` | #158 |
 | macOS, ad hoc signature | `mac rehearse` | `desktop:notarize:rehearse` | Local check |
 
@@ -123,7 +125,7 @@ Scenario: GH157-AC2 Keep credentials out of the repository and the output
   And no credential value is in the output or in build/evidence
 ```
 
-Proof: `scripts/test_fastlane.py` runs the three credential lanes with no
+Proof: `scripts/test_fastlane.py` runs each credential lane with no
 credentials.
 
 ```gherkin
