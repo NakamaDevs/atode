@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-28
+
 - macOS: the app and the `.dmg` are signed with a Developer ID, and Apple
   notarized them (#158). The `xattr` command is not necessary for this
   version. macOS can ask one more time for access to the Keychain items.
