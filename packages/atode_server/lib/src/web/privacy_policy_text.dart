@@ -9,8 +9,8 @@ Effective date: December 28, 2026.
 
 This policy tells you what data Atode keeps about you, why, where, and for
 how long. It covers the Atode server at `https://atode.nakamadevs.com`,
-the web app on that server, the Chrome extension, the iOS and macOS apps,
-the command-line tool (CLI), the MCP tools, and the Alfred workflow.
+the web app on that server, the Chrome extension, the iOS, Android, and
+macOS apps, the command-line tool (CLI), the MCP tools, and the Alfred workflow.
 
 ## Who runs Atode
 
@@ -161,12 +161,18 @@ Atode server. It does not use your Google account.
 
 ## Data of the apps, the CLI, the MCP tools, and Alfred
 
-The iOS app, the macOS app, and the CLI keep a copy of your links on your
-device. They keep the device token in the Keychain of the system, or in
-the Secret Service on Linux. The MCP tools and the Alfred workflow use
+The iOS app, the Android app, the macOS app, and the CLI keep a copy of
+your links on your device. They keep the device token in the Keychain of
+the system, or in the Secret Service on Linux. The Android app keeps it in
+an encrypted store that a key of the Android Keystore protects. The MCP tools and the Alfred workflow use
 the CLI and its copy. These apps send your links only to the server that
 you sign in to. They have no analytics and no crash reports. The apps
 use the Inter font from their own files and download no fonts.
+
+If the backup of your Android device is on, Android can put the copy of
+your links in that backup. It can also copy the links to a new device when
+you move your data. The device token is not part of either one, so you sign
+in again on the new device.
 
 ## Service providers
 

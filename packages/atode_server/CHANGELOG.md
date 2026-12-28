@@ -17,6 +17,9 @@ under the new version. See `docs/releasing.md`.
   popup asks for the active tab when it opens, each read sends the version of
   the extension, and a sign-in that is not finished stays in the browser for
   a short time.
+- The privacy policy names the Android app (#132): the copy of the links on
+  the device, the encrypted store of the device token, and the backup of the
+  device, which can hold the links and not the token.
 
 ## [0.17.0] - 2026-12-28
 
