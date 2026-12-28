@@ -37,10 +37,19 @@ class SignedArchiveInventoryTest(unittest.TestCase):
         text = (ROOT / "scripts" / "mobile-testflight.sh").read_text(encoding="utf-8")
         inventory = text.index('scripts/mobile-ios-crypto-inventory.sh "$archive"')
         guard = text.index("package:cupertino_http/src/cupertino_client.dart")
-        upload = text.index("xcodebuild -exportArchive")
-        self.assertLess(text.index("archive -quiet"), inventory)
+        self.assertLess(text.index("check_archive() {"), inventory)
         self.assertLess(inventory, guard)
-        self.assertLess(guard, upload)
+        self.assertLess(guard, text.index("\n}\n", inventory))
+        # The call, after the archive and before the upload.
+        call = text.index("\ncheck_archive\n")
+        self.assertLess(text.index("archive -quiet"), call)
+        self.assertLess(call, text.index("xcodebuild -exportArchive"))
+
+    def test_gh157_ac3_the_lane_checks_the_archive_before_the_upload(self) -> None:
+        text = (ROOT / "fastlane" / "Fastfile").read_text(encoding="utf-8")
+        check = text.index('"check-archive"')
+        self.assertLess(text.index("ipa = build_app("), check)
+        self.assertLess(check, text.index("yield ipa, version"))
 
 
 if __name__ == "__main__":
