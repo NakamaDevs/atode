@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-28
+
 - The options page names the data that goes to the server, above "Sign in",
   and links to the privacy policy (#132).
 - A new sign-in or token needs an `https` server (#132). Plain `http` works
