@@ -34,13 +34,14 @@ security policy that allows remote or eval code.
 
 ## Data that leaves the browser
 
-Data leaves the browser only after the person chooses "Sign in", or saves
-an API token, on the options page. The popup links there with "Set up sync"
-and "Settings". Above "Sign in", the options page names this data and links
-to the privacy policy (GH132-AC1). A new sign-in needs an `https` server;
-plain `http` is only for a server on the same computer (GH132-AC2). It goes only to the server on the options page. The default is
-`https://atode.nakamadevs.com/`. With no sign-in and
-no token, Atode sends nothing.
+Data leaves the browser only after the person chooses "Sign in", or
+saves an API token, on the options page. The popup links there with "Set
+up sync" and "Settings". Above "Sign in", the options page names this
+data and links to the privacy policy (GH132-AC1). A new sign-in needs an
+`https` server; plain `http` is only for a server on the same computer
+(GH132-AC2). The data goes only to the server on the options page. The
+default is `https://atode.nakamadevs.com/`. With no sign-in and no
+token, Atode sends nothing.
 
 | Data | When | Source |
 |---|---|---|
@@ -57,17 +58,16 @@ no token, Atode sends nothing.
 Atode reads from the browser only the address and title of the tab that
 the person saves, or the address of the link that the person
 right-clicks. When the popup opens, it asks Chrome if there is an active
-tab to save, and sends nothing of it (#101). When the person saves all tabs, with the popup, the
-button, its menu, or a shortcut, Atode reads the address and title of
-each tab of that window. It sends only the `http` and `https` tabs. Before
-it closes them, it reads the address, title, and load state of the tab
-that shows the session, and sends nothing of it. Then it reads the tabs of
-that window again, to close only a tab that still shows the saved address.
-When the person chooses "Open
-Atode" or "Open session", Atode asks Chrome for the open tabs of the Atode
-server, to show that tab, and sends nothing of it. It reads no tabs at
-other times.
-It does not read page content or history.
+tab to save, and sends nothing of it (#101). When the person saves all
+tabs, with the popup, the button, its menu, or a shortcut, Atode reads
+the address and title of each tab of that window. It sends only the
+`http` and `https` tabs. Before it closes them, it reads the address,
+title, and load state of the tab that shows the session, and sends
+nothing of it. Then it reads the tabs of that window again, to close
+only a tab that still shows the saved address. When the person chooses
+"Open Atode" or "Open session", Atode asks Chrome for the open tabs of
+the Atode server, to show that tab, and sends nothing of it. It reads no
+tabs at other times. It does not read page content or history.
 
 ## Data kept in the browser
 
@@ -101,8 +101,9 @@ keeps the saves that wait.
 | User activity | No | Atode records no clicks, keys, or scrolls. |
 | Website content | Yes | The Store names "hyperlinks" here. Atode saves the address and the title of a page or a link. No page text. |
 
-The five boxes with "Yes" are the boxes of the live listing, read for 0.15.0
-on 2026-12-24 and for 0.16.0 on 2026-12-28 (GH132-AC4). The words of the Store for each box are on the
+The five boxes with "Yes" are the boxes of the live listing, read for
+0.15.0 on 2026-12-24 and for 0.16.0 on 2026-12-28 (GH132-AC4). The words
+of the Store for each box are on the
 [privacy page of the listing](https://chromewebstore.google.com/detail/atode/demonegdocanclehldpdkjjfacaddibe/privacy).
 
 The owner checks the boxes that the final policy text supports. If the
@@ -137,5 +138,5 @@ the Limited Use statement word for word (GH84-AC8):
   asks for the active tab when it opens (GH132-AC4). The corrected text needs
   a server deploy.
 - 0.16.0 does not have the text above "Sign in" and the `https` rule. They
-  need a new extension version.
+  need 0.17.0.
 - A test must compare these data items with the privacy policy (GH84-AC8).

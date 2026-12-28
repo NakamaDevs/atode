@@ -37,9 +37,9 @@ the sign-in, a save waits in the browser.
 3. Click "Save this page" again. Atode does not add a second copy.
 4. Right-click a link on a page and choose "Save to Atode". The popup
    shows that link as a save that waits.
-5. In the popup, choose the title of a link. The page opens in a new tab. A
-   save that waits shows "Waits for the server" and has no buttons. "Mark read" and "Archive" show
-   after the sign-in.
+5. In the popup, choose the title of a link. The page opens in a new
+   tab. A save that waits shows "Waits for the server" and has no
+   buttons. "Mark read" and "Archive" show after the sign-in.
 
 No data leaves the browser in these steps.
 

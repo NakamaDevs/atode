@@ -34,8 +34,8 @@ and choose "Save this page", or right-click a page or a link and choose
   and so does each tab that was not saved. If the web app does not open,
   no tab closes. Options change what closes, and can make a click on the
   button save all tabs. "Sessions" in the popup lists your sessions and
-  opens one again in a new window. Sessions need a sign-in and a connection. "Open Atode" shows your links
-  in the Atode web app.
+  opens one again in a new window. Sessions need a sign-in and a
+  connection. "Open Atode" shows your links in the Atode web app.
 - Keyboard shortcuts save this tab or all tabs. You can change them in
   Chrome.
 - Atode does not save the same page twice. It ignores tracking parameters
@@ -89,7 +89,7 @@ Atode is open source: https://github.com/NakamaDevs/atode
   sentence about "Delete account". On 2026-12-24 its one image showed the
   popup of an older version, with no "Save this page". The image was not
   looked at again.
-- The sentence about https (#132) is true only for the version after 0.16.0.
+- The sentence about https (#132) is true only from 0.17.0 on.
   Paste the text when that version is live, or leave that sentence out.
 - The "Sign in" of the Store build does not work with the files in
   `deploy/selfhost/`: they allow only the ID of the GitHub build. A token

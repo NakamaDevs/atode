@@ -94,12 +94,12 @@ The web app keeps no data in the local storage of the browser.
 
 The extension sends data only after you connect it to a server on its
 options page: with "Sign in", or with an API token that you paste under
-"Use an API token instead". After the sign-in, or when
-you save a token, the extension calls the server to check it, and sends
-the saves that wait. The extension sends data only to the server on the
-options page. With no sign-in and no token, it sends
-nothing to a server. Each call gives the server the IP address of your
-computer. See [Network addresses](#network-addresses).
+"Use an API token instead". After the sign-in, or when you save a token,
+the extension calls the server to check it, and sends the saves that
+wait. The extension sends data only to the server on the options page.
+With no sign-in and no token, it sends nothing to a server. Each call
+gives the server the IP address of your computer. See [Network
+addresses](#network-addresses).
 
 | Item | Data | Where |
 |---|---|---|
