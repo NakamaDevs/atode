@@ -9,37 +9,37 @@ importers:
   .:
     devDependencies:
       '@elyx-design/cli':
-        specifier: 1.0.1
-        version: 1.0.1
+        specifier: 1.0.2
+        version: 1.0.2
 
 packages:
 
-  '@elyx-design/cli-darwin-arm64@1.0.1':
-    resolution: {integrity: sha512-N6AtBbxsIbw4EYtCz4VgDOH13XDjkHB6AFvvxijtyCf2eox4ML44K13FGg86YJpHviysrmGR7pvAtGMTJTixqg==}
+  '@elyx-design/cli-darwin-arm64@1.0.2':
+    resolution: {integrity: sha512-AbkOq8eIV1EF2NAHGfkIfNsLnMCm+ycv3lnVaK9JrWGGxAWT6uEZEzy5zcyQ8MhGGUPSHm2QoeNTfyHGozHCKg==}
     cpu: [arm64]
     os: [darwin]
     hasBin: true
 
-  '@elyx-design/cli-linux-arm64@1.0.1':
-    resolution: {integrity: sha512-sgUMULIhvJ2KCAO1fjyD5nEwrTVxV6JaFqMlhnR0Qh+GOeQREFiCmvtV/iSO9+cId5021DoVd+2D/NSDQDjYrQ==}
+  '@elyx-design/cli-linux-arm64@1.0.2':
+    resolution: {integrity: sha512-Mx7A6V7A4xrxUcUh/VA4AJRcu1CHPSj7NYDP03nz/NcQ15tGdp841zUDLHes+kut4NU6SaPMDFHx4xYjeQfw2A==}
     cpu: [arm64]
     os: [linux]
     hasBin: true
 
-  '@elyx-design/cli-linux-x64@1.0.1':
-    resolution: {integrity: sha512-z4IZml7UMZ9NmEdD8NR4WsASbPr40dNMYBeC2vDEDVfQRcCOuaMv+O+d/nJ5q2oENxIIxYDR0/MuE/CiiWpkkg==}
+  '@elyx-design/cli-linux-x64@1.0.2':
+    resolution: {integrity: sha512-C0tjzZhbEWNo7RmFPp3Il/H6Of0aVmVERh+u5ILTV258fBZIlR+o1lSGF7xj/R9pMs6VZhvGu5rZoRLhXZoBBg==}
     cpu: [x64]
     os: [linux]
     hasBin: true
 
-  '@elyx-design/cli-win32-x64@1.0.1':
-    resolution: {integrity: sha512-vtovCm7O+HivDXwL6FUIjDuZ8rZgggLevXvkg8N1beODGPR5494kuTSwY7VIyfxJSZ9l75M+BkM41B5Bsfw8fA==}
+  '@elyx-design/cli-win32-x64@1.0.2':
+    resolution: {integrity: sha512-qkDMFRYiiHkA6gpXuKXtmXlh3qLvH6c+o9Yiv73JJ5OkoXqrONDK5LSSkDMhdkVGc8057FmNufMSV091R2VaZg==}
     cpu: [x64]
     os: [win32]
     hasBin: true
 
-  '@elyx-design/cli@1.0.1':
-    resolution: {integrity: sha512-26FzfuCWsJdbd+yRTTLiLwKOf9FY0+GA05rE/XBynsULrbUKiHJ7DjCnhaxnpGZqhJJDdkUD0TD9tjGsYxu1jg==}
+  '@elyx-design/cli@1.0.2':
+    resolution: {integrity: sha512-pOXFxMJU7xQhMoxSfWaugAj1FhVesXpdtkDFi6jy/MBZeI3sJ5NMCOUxg0mHbAdE4vNyMzN0+fgSTg3VkZmyeg==}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -176,26 +176,26 @@ packages:
 
 snapshots:
 
-  '@elyx-design/cli-darwin-arm64@1.0.1':
+  '@elyx-design/cli-darwin-arm64@1.0.2':
     optional: true
 
-  '@elyx-design/cli-linux-arm64@1.0.1':
+  '@elyx-design/cli-linux-arm64@1.0.2':
     optional: true
 
-  '@elyx-design/cli-linux-x64@1.0.1':
+  '@elyx-design/cli-linux-x64@1.0.2':
     optional: true
 
-  '@elyx-design/cli-win32-x64@1.0.1':
+  '@elyx-design/cli-win32-x64@1.0.2':
     optional: true
 
-  '@elyx-design/cli@1.0.1':
+  '@elyx-design/cli@1.0.2':
     dependencies:
       typescript: 7.1.0-beta
     optionalDependencies:
-      '@elyx-design/cli-darwin-arm64': 1.0.1
-      '@elyx-design/cli-linux-arm64': 1.0.1
-      '@elyx-design/cli-linux-x64': 1.0.1
-      '@elyx-design/cli-win32-x64': 1.0.1
+      '@elyx-design/cli-darwin-arm64': 1.0.2
+      '@elyx-design/cli-linux-arm64': 1.0.2
+      '@elyx-design/cli-linux-x64': 1.0.2
+      '@elyx-design/cli-win32-x64': 1.0.2
 
   '@typescript/typescript-aix-ppc64@7.1.0-beta':
     optional: true

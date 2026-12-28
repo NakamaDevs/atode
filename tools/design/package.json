@@ -6,6 +6,6 @@
     "node": ">=24"
   },
   "devDependencies": {
-    "@elyx-design/cli": "1.0.1"
+    "@elyx-design/cli": "1.0.2"
   }
 }
