@@ -15,9 +15,10 @@ Windows is not supported in v0.3. It is the milestone `Desktop app v2`.
 1. Download `Atode-<version>-macos-arm64.dmg` from the `desktop-v<version>`
    release. It is for Apple Silicon only.
 2. Open the `.dmg`, and drag `Atode` to `Applications`.
-3. The app is **not signed with a Developer ID and not notarized**. So
-   Gatekeeper blocks the downloaded copy. Remove the quarantine mark one
-   time, then open the app:
+3. Open the app. Each release after 0.13.1 is signed with a Developer ID,
+   and Apple notarized it (#158). Version 0.13.1 and earlier are not signed,
+   so Gatekeeper blocks the downloaded copy. For those versions, remove the
+   quarantine mark one time, then open the app:
 
    ```sh
    xattr -dr com.apple.quarantine /Applications/Atode.app
@@ -34,8 +35,9 @@ the sign-in is the login Keychain item with the service
 `dev.nakamadevs.atode` and the account `desktop`, and that does not
 change.
 
-The app has no Developer ID signature, so macOS can ask for your login
-password once for each Keychain item that a new build reads. Atode asks
+Version 0.13.1 and earlier have no Developer ID signature, so macOS can ask
+for your login password once for each Keychain item that a new build reads.
+It can ask one more time at the update to the first signed version. Atode asks
 for the `desktop` item. The bundled `atode` (the MCP server) can ask for
 the `mcp` item, also when an MCP client starts it. Enter the password and
 choose **Always Allow** each time. If you choose **Deny**, or the app shows
@@ -334,40 +336,20 @@ The release workflow runs both package tasks: the Linux one on
 `ubuntu-latest`, the macOS one on the `xcode-27` image with Xcode 27.2
 (#68).
 
-## Sign the macOS app (owner step)
+## Sign the macOS app
 
-Signing needs your Apple Developer Program membership. Nothing in the
-repository holds a certificate or a key. When you are ready:
-
-1. In the Apple Developer site, make a **Developer ID Application**
-   certificate. Export it with its private key from Keychain Access as a
-   `.p12` file with a password.
-2. In App Store Connect, make an API key for notarization (Users and
-   Access, Integrations, Team Keys, role Developer). Keep the `.p8` file,
-   the key ID, and the issuer ID.
-3. Add these secrets to the repository (Settings, Secrets and variables,
-   Actions): `APPLE_DEVELOPER_ID_P12` (the `.p12` as base64),
-   `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_TEAM_ID`,
-   `APPLE_NOTARY_KEY_P8` (the `.p8` as base64), `APPLE_NOTARY_KEY_ID`,
-   and `APPLE_NOTARY_ISSUER_ID`.
-4. Tell the agents that the secrets are there. Then the macOS job can sign
-   the bundled binary and the app with the hardened runtime, notarize the
-   `.dmg` with `xcrun notarytool submit --wait`, staple it with
-   `xcrun stapler staple`, and check it with `spctl -a -vv`. The same
-   secrets then sign the CLI and the Alfred binary.
-
-To sign one build by hand on your Mac, with the certificate in your
-login Keychain:
+The `notarize` job of the release workflow signs the `.dmg` of the `macos`
+job, notarizes it, and staples it. The job needs two secrets from the owner.
+The secret names and the owner steps are in
+[gh-158-macos-developer-id.md](specs/gh-158-macos-developer-id.md).
 
 ```sh
-codesign --force --options runtime --timestamp \
-  --sign "Developer ID Application: <name> (<team id>)" \
-  Atode.app/Contents/Resources/bin/atode
-codesign --force --options runtime --timestamp \
-  --sign "Developer ID Application: <name> (<team id>)" Atode.app
-hdiutil create -volname Atode -srcfolder Atode.app -format UDZO Atode.dmg
-xcrun notarytool submit Atode.dmg --key AuthKey_<key id>.p8 \
-  --key-id <key id> --issuer <issuer id> --wait
-xcrun stapler staple Atode.dmg
-spctl -a -vv Atode.app
+mise run fastlane:install             # once
+mise run desktop:package:macos        # the .dmg with an ad hoc signature
+mise run desktop:notarize:rehearse    # the release signing order, ad hoc, no credential
+mise run desktop:notarize             # Developer ID and notarization; needs the credentials
 ```
+
+Do not sign the bundled `atode` binary by hand with only
+`--options runtime`. It needs `fastlane/atode-cli.entitlements`, or macOS
+stops it at the start.

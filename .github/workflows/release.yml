@@ -260,6 +260,78 @@ jobs:
           if [ -n "${ASC_KEY_DIR:-}" ]; then
             rm -rf "$ASC_KEY_DIR"
           fi
+
+  # The desktop release (#158) signs the .dmg of the macos job with the
+  # Developer ID, notarizes it with fastlane, and staples it. It is a separate
+  # job, so the build job never sees a credential. Publish takes the .dmg of
+  # this job only, so a failure here publishes no unsigned app.
+  notarize:
+    name: Sign and notarize the macOS app
+    needs: [prepare, verify, macos]
+    if: ${{ !cancelled() && inputs.component == 'desktop' && needs.verify.result == 'success' && needs.macos.result == 'success' }}
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      ATODE_XCODE_VERSION: "27.2"
+      ATODE_XCODE_BUILD: 27B52
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check the Xcode
+        run: /usr/bin/python3 scripts/xcode_check.py
+      - name: Check that the secrets exist
+        env:
+          APPLE_DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
+          APPLE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: scripts/release-credentials.sh check macos
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: python
+      # The gems compile native code, so they install before a credential is
+      # on the disk.
+      - name: Install fastlane
+        run: |
+          mise trust fastlane/mise.toml
+          mise run fastlane:install
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets-macos
+          path: build/desktop
+      - name: Write the credentials
+        env:
+          APPLE_DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
+          APPLE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: scripts/release-credentials.sh write macos
+      - name: Sign, notarize, and staple
+        env:
+          ATODE_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: mise run desktop:notarize
+      - name: Delete the credentials
+        if: always()
+        run: scripts/release-credentials.sh delete
+      # Publish attaches both files to the release.
+      - name: Put the evidence next to the .dmg
+        run: cp build/evidence/desktop-gatekeeper-output.txt build/desktop/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets-macos-signed
+          path: |
+            build/desktop/Atode-*-macos-arm64.dmg
+            build/desktop/desktop-gatekeeper-output.txt
+          if-no-files-found: error
+
   # The public server image (GH86-AC12), so any Docker or Dokploy host can
   # run a server or a mirror (docs/mirror.md). It pushes before publish tags
   # the release, so the notes name the digest; a failed push stops the
@@ -316,11 +388,11 @@ jobs:
 
   publish:
     name: Tag and publish
-    needs: [prepare, verify, macos, testflight, image]
+    needs: [prepare, verify, macos, testflight, notarize, image]
     # A skipped job in `needs` skips this job too, so the rule is explicit:
-    # verify passed, the macOS build passed or the component has none, and
-    # the TestFlight upload passed or the component is not mobile.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') && (needs.testflight.result == 'success' || needs.testflight.result == 'skipped') && (needs.image.result == 'success' || needs.image.result == 'skipped') }}
+    # verify passed, and each build, store, signing, and image job passed or
+    # the component does not have it.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') && (needs.testflight.result == 'success' || needs.testflight.result == 'skipped') && (needs.notarize.result == 'success' || needs.notarize.result == 'skipped') && (needs.image.result == 'success' || needs.image.result == 'skipped') }}
     runs-on: ubuntu-latest
     # The only job that writes: it pushes the changelog commit to main, pushes
     # the tag, and creates the release.
@@ -343,9 +415,15 @@ jobs:
           name: release-assets
           path: build/release-assets
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: needs.prepare.outputs.macos_build != ''
+        if: needs.prepare.outputs.macos_build != '' && inputs.component != 'desktop'
         with:
           name: release-assets-macos
+          path: build/release-assets
+      # GH158-AC2: the desktop release takes the signed .dmg, never the other.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.component == 'desktop'
+        with:
+          name: release-assets-macos-signed
           path: build/release-assets
       # The Linux build wrote SHA256SUMS before the macOS archive was there.
       - name: Write SHA256SUMS for every archive

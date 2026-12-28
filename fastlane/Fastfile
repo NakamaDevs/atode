@@ -12,7 +12,8 @@
 #   ATODE_ANDROID_KEYSTORE_PASSWORD           its password
 # Optional: ATODE_ANDROID_BUILD_NUMBER (the version code),
 # ATODE_PLAY_RELEASE_STATUS (draft, the default, or completed), and
-# ATODE_MACOS_APP (another built Atode.app).
+# ATODE_MACOS_DMG (another built .dmg).
+require "digest"
 require "fileutils"
 require "securerandom"
 require "tmpdir"
@@ -42,11 +43,23 @@ def build_bundle
   sh(script("mobile-bundle.sh"), log: true)
 end
 
-# Signs a copy of the app, checks it, and writes the disk image.
-def sign_and_package(app, version, out, identity:, keychain: nil)
+def with_mounted(dmg)
+  Dir.mktmpdir("atode-dmg") do |mount|
+    sh("hdiutil", "attach", "-quiet", "-readonly", "-nobrowse", "-mountpoint", mount, dmg)
+    begin
+      yield File.join(mount, "Atode.app")
+    ensure
+      sh("hdiutil", "detach", "-quiet", mount)
+    end
+  end
+end
+
+# Copies the app out of the built .dmg, signs and checks the copy, and writes
+# a new .dmg into `out`.
+def sign_and_package(dmg, version, out, identity:, keychain: nil)
   Dir.mktmpdir("atode-mac") do |work|
     copy = File.join(work, "Atode.app")
-    sh("ditto", app, copy)
+    with_mounted(dmg) { |app| sh("ditto", app, copy) }
     built = sh("/usr/libexec/PlistBuddy", "-c", "Print CFBundleShortVersionString",
                File.join(copy, "Contents/Info.plist"), log: false).strip
     UI.user_error!("The app is #{built}, not #{version}.") unless built == version
@@ -61,7 +74,27 @@ def sign_and_package(app, version, out, identity:, keychain: nil)
     sh("python3", script("desktop_package.py"), "macos", "--app", copy,
        "--version", version, "--out", out, log: false)
   end
-  File.join(out, "Atode-#{version}-macos-arm64.dmg")
+  File.join(out, AtodeApple.mac_dmg(version))
+end
+
+# What Gatekeeper and the stapler say, for the release evidence (GH158-AC3).
+def gatekeeper_evidence(dmg)
+  folder = ENV["ATODE_EVIDENCE_DIR"] || File.join(REPO_ROOT, "build/evidence")
+  FileUtils.mkdir_p(folder)
+  File.open(File.join(folder, "desktop-gatekeeper-output.txt"), "w") do |file|
+    check = lambda do |*command|
+      file.puts("$ #{command.map { |part| part.start_with?("/") ? File.basename(part) : part }.join(" ")}")
+      file.puts(sh(*command))
+      file.flush
+    end
+    file.puts("#{File.basename(dmg)} sha256 #{Digest::SHA256.file(dmg).hexdigest}")
+    check.call("xcrun", "stapler", "validate", dmg)
+    check.call("spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "--verbose=2", dmg)
+    with_mounted(dmg) do |app|
+      check.call("codesign", "--display", "--verbose=2", app)
+      check.call("spctl", "--assess", "--type", "execute", "--verbose=2", app)
+    end
+  end
 end
 
 platform :ios do
@@ -113,13 +146,13 @@ platform :android do
 end
 
 platform :mac do
-  desc "Sign the built Atode.app ad hoc in the release order and package it, with no Apple credential and no upload"
+  desc "Sign the app of the built .dmg ad hoc in the release order and package it, with no Apple credential and no upload"
   lane :rehearse do
-    config = settings("macOS lanes") { AtodeApple.mac_app(ENV, REPO_ROOT) }
-    sign_and_package(config[:app], config[:version], File.join(REPO_ROOT, "build/fastlane/mac"), identity: "-")
+    config = settings("macOS lanes") { AtodeApple.mac_input(ENV, REPO_ROOT) }
+    sign_and_package(config[:dmg], config[:version], File.join(REPO_ROOT, "build/fastlane/mac"), identity: "-")
   end
 
-  desc "Sign the built Atode.app and its .dmg with the Developer ID, notarize the .dmg, and staple it"
+  desc "Sign the app and the .dmg with the Developer ID, notarize the .dmg, and staple it"
   lane :developer_id do
     config = settings("macOS lanes") { AtodeApple.mac_config(ENV, REPO_ROOT) }
     Dir.mktmpdir("atode-keychain") do |work|
@@ -136,12 +169,11 @@ platform :mac do
           UI.user_error!("ATODE_DEVELOPER_ID_P12 gave no valid #{AtodeApple::MAC_IDENTITY} identity of the team #{AtodeApple::TEAM}.")
         end
 
-        dmg = sign_and_package(config[:app], config[:version], File.join(REPO_ROOT, "build/desktop"),
+        dmg = sign_and_package(config[:dmg], config[:version], File.join(REPO_ROOT, "build/desktop"),
                                identity: AtodeApple::MAC_IDENTITY, keychain: keychain)
         sh("codesign", "--force", "--timestamp", "--keychain", keychain, "--sign", AtodeApple::MAC_IDENTITY, dmg)
         notarize(package: dmg, api_key: app_store_connect_api_key(**config[:api_key]), print_log: true)
-        sh("xcrun", "stapler", "validate", dmg)
-        sh("spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "--verbose=2", dmg)
+        gatekeeper_evidence(dmg)
       ensure
         delete_keychain(keychain_path: keychain) if File.exist?(keychain)
       end

@@ -148,8 +148,8 @@ the verify job fails at once, and no verify runs.
    than 27, or an image less than 7 days old (#68). Each job checks again,
    because it can get a different image. The macOS build runs beside Verify.
    The owner's rule (#34): a macOS job runs only in this workflow, which
-   starts by hand on `main`, and never for a pull request. The binary is
-   not signed with a Developer ID; that is an owner step.
+   starts by hand on `main`, and never for a pull request. The `cli` and
+   `mcp` binaries are not signed with a Developer ID.
 5. **Upload to TestFlight** (read only): only for `mobile`, after Verify
    and the macOS build pass (#21). `mise run mobile:testflight` archives
    the iOS app and uploads it to TestFlight for internal testing only.
@@ -161,7 +161,11 @@ the verify job fails at once, and no verify runs.
    larger number. The job then waits until App Store Connect has processed
    the build, and prints its TestFlight state and its beta groups. Nothing
    submits to App Review.
-6. **Publish** (`contents: write`): when the component has a macOS build,
+6. **Sign and notarize the macOS app** (read only): only for `desktop`, after
+   Verify and the macOS build pass (#158). `mise run desktop:notarize` signs
+   the `.dmg` of the macOS build, notarizes it, and staples it. Publish takes
+   only this `.dmg`.
+7. **Publish** (`contents: write`): when the component has a macOS build,
    it first writes `SHA256SUMS` again, with one line for every archive. Then
    it moves the `Unreleased` lines under `## [<version>] - <today>`,
    commits that, and pushes it to `main`. When
@@ -172,8 +176,7 @@ the verify job fails at once, and no verify runs.
    commit, and the run URL. The assets are the evidence files (not
    `NOTES.md`) and the built files.
 
-A failure in prepare, the image check, verify, the macOS build, or the
-TestFlight upload publishes nothing. When the upload passed and a later job failed, re-run
+A failure in one of these jobs publishes nothing. When the upload passed and a later job failed, re-run
 only the failed jobs, so the same build is not uploaded again. If the
 push to `main` fails three times, or fails for another reason, the workflow
 stops before the tag. Start it again.
@@ -181,6 +184,16 @@ stops before the tag. Start it again.
 When main moved during the run, `main` gets a merge commit with the same
 changelog move. Its second parent is the tagged commit, so the tag is in the
 history of `main`.
+
+### Store secrets
+
+The `notarize` job stops when a secret is missing, and names it. Only the
+owner adds secrets (Settings, Secrets and variables, Actions).
+
+| Component | Secrets | Owner steps |
+|---|---|---|
+| `mobile`, TestFlight | `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8` | [GH-21](specs/gh-21-testflight.md) |
+| `desktop`, macOS | The three above, `APPLE_DEVELOPER_ID_P12`, `APPLE_DEVELOPER_ID_P12_PASSWORD` | [GH-158](specs/gh-158-macos-developer-id.md#owner-steps) |
 
 ### When publish fails after the push to main
 

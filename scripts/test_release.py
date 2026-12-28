@@ -934,11 +934,11 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertRegex(self.release, r"(?m)^permissions:\n  contents: read\n")
         runs_on = re.findall(r"runs-on: (\S+)", self.release)
         self.assertTrue(runs_on)
-        # GH50-AC3, GH21-AC1, GH124-AC2: only the xcode, macos, and testflight
-        # jobs leave ubuntu-latest. GH68-AC1: they use the Xcode 27 image.
+        # GH50-AC3, GH21-AC1, GH124-AC2, GH158-AC1: only the xcode, macos,
+        # testflight, and notarize jobs leave ubuntu-latest. GH68-AC1: they use the Xcode 27 image.
         self.assertEqual(
             sorted(runs_on),
-            ["ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "xcode-27", "xcode-27", "xcode-27"],
+            ["ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "xcode-27", "xcode-27", "xcode-27", "xcode-27"],
         )
         self.assertNotIn("macos-latest", self.release)
         writes = re.findall(r"contents: write", self.release)
@@ -1030,7 +1030,7 @@ class WorkflowFileTest(unittest.TestCase):
 
     def test_gh86_ac12_publish_waits_for_the_image_and_names_its_digest(self) -> None:
         publish = self.job("publish")
-        self.assertIn("needs: [prepare, verify, macos, testflight, image]", publish)
+        self.assertIn("needs: [prepare, verify, macos, testflight, notarize, image]", publish)
         self.assertIn("(needs.image.result == 'success' || needs.image.result == 'skipped')", publish)
         notes = publish[publish.index("Name the server image in the notes"):publish.index("Create the GitHub release")]
         self.assertIn("if: needs.image.outputs.digest != ''", notes)
@@ -1082,7 +1082,7 @@ class WorkflowFileTest(unittest.TestCase):
         )
 
     def test_gh68_ac2_the_macos_jobs_select_and_check_the_pinned_xcode(self) -> None:
-        for name in ("xcode", "macos", "testflight"):
+        for name in ("xcode", "macos", "testflight", "notarize"):
             with self.subTest(name):
                 job = self.job(name)
                 self.assertIn("runs-on: xcode-27", job)
@@ -1100,12 +1100,13 @@ class WorkflowFileTest(unittest.TestCase):
 
     def test_gh50_ac3_publish_waits_for_the_macos_job(self) -> None:
         publish = self.job("publish")
-        self.assertIn("needs: [prepare, verify, macos, testflight, image]", publish)
+        self.assertIn("needs: [prepare, verify, macos, testflight, notarize, image]", publish)
         # A skipped job in `needs` skips the job, so publish states its rule.
         self.assertIn(
             "if: ${{ !cancelled() && needs.verify.result == 'success' && "
             "(needs.macos.result == 'success' || needs.macos.result == 'skipped') && "
             "(needs.testflight.result == 'success' || needs.testflight.result == 'skipped') && "
+            "(needs.notarize.result == 'success' || needs.notarize.result == 'skipped') && "
             "(needs.image.result == 'success' || needs.image.result == 'skipped') }}",
             publish,
         )
@@ -1155,7 +1156,48 @@ class WorkflowFileTest(unittest.TestCase):
         # Nothing in the workflow prints a secret.
         self.assertNotRegex(self.release, r"(echo|printf|cat)[^\n]*secrets\.")
 
-    def test_gh21_ac1_only_the_testflight_job_reads_secrets(self) -> None:
+    def test_gh158_ac1_the_notarize_job_signs_only_the_desktop_release(self) -> None:
+        job = self.job("notarize")
+        self.assertIn("needs: [prepare, verify, macos]", job)
+        self.assertIn(
+            "if: ${{ !cancelled() && inputs.component == 'desktop' && needs.verify.result == 'success' && "
+            "needs.macos.result == 'success' }}",
+            job,
+        )
+        self.assertNotIn("contents: write", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertIn("run: mise run desktop:notarize", job)
+        self.check_credentials(job, "macos", "mise run desktop:notarize")
+
+    def test_gh158_ac2_publish_takes_only_the_signed_dmg(self) -> None:
+        publish = self.job("publish")
+        unsigned = publish[:publish.index("name: release-assets-macos\n")].rsplit("- uses:", 1)[1]
+        self.assertIn("if: needs.prepare.outputs.macos_build != '' && inputs.component != 'desktop'", unsigned)
+        signed = publish[:publish.index("name: release-assets-macos-signed\n")].rsplit("- uses:", 1)[1]
+        self.assertIn("if: inputs.component == 'desktop'", signed)
+        self.assertIn("build/desktop/desktop-gatekeeper-output.txt", self.job("notarize"))
+
+    def check_credentials(self, job: str, kind: str, lane: str) -> None:
+        """The order that keeps the secrets of a store job safe."""
+        order = [f"release-credentials.sh check {kind}", "mise run fastlane:install",
+                 f"release-credentials.sh write {kind}", lane, "release-credentials.sh delete"]
+        places = [job.index(part) for part in order]
+        self.assertEqual(places, sorted(places))
+        delete = job[:places[-1]].rsplit("- name:", 1)[1]
+        self.assertIn("if: always()", delete)
+        for line in job.splitlines():
+            if "secrets." in line:
+                self.assertRegex(line, r"^\s+[A-Z0-9_]+: \$\{\{ secrets\.[A-Z0-9_]+ \}\}$")
+        # Both steps get each secret that the script asks for.
+        script = (ROOT / "scripts" / "release-credentials.sh").read_text(encoding="utf-8")
+        names = re.search(rf'{kind}\) echo "([^"]+)"', script)
+        self.assertIsNotNone(names)
+        for name in names.group(1).split():
+            self.assertEqual(job.count(f"          {name}: ${{{{ secrets.{name} }}}}\n"), 2, name)
+        install = job[job.index("- name: Install fastlane"):places[1]]
+        self.assertNotIn("secrets.", install)
+
+    def test_gh21_ac1_only_the_store_jobs_read_secrets(self) -> None:
         for name in ("prepare", "verify", "macos", "publish"):
             with self.subTest(name):
                 self.assertNotIn("secrets.", self.job(name))

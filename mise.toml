@@ -221,11 +221,11 @@ description = "Archive the iOS app with fastlane, with no signature and no uploa
 run = "python scripts/fastlane.py run ios rehearse"
 
 [tasks."desktop:notarize"]
-description = "Sign the app of desktop:package:macos with the Developer ID, then notarize and staple the .dmg in build/desktop/; needs ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID, ATODE_DEVELOPER_ID_P12 and ATODE_DEVELOPER_ID_P12_PASSWORD (#157, #158)"
+description = "Sign the .dmg of desktop:package:macos and its app with the Developer ID, then notarize and staple it; the notarize job of the release workflow runs it; needs ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID, ATODE_DEVELOPER_ID_P12 and ATODE_DEVELOPER_ID_P12_PASSWORD (#157, #158)"
 run = "python scripts/fastlane.py run mac developer_id"
 
 [tasks."desktop:notarize:rehearse"]
-description = "Sign the app of desktop:package:macos ad hoc in the release order, with the hardened runtime, into build/fastlane/mac/; no credential and no upload (#157)"
+description = "Sign the .dmg of desktop:package:macos ad hoc in the release order, with the hardened runtime, into build/fastlane/mac/; no credential and no upload (#157)"
 run = "python scripts/fastlane.py run mac rehearse"
 
 [tasks."mobile:package"]

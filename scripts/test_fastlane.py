@@ -95,7 +95,7 @@ class FastlaneToolTest(unittest.TestCase):
     def test_gh157_ac2_ac3_ac4_ac5_a_lane_stops_before_the_work_without_credentials(self) -> None:
         for (platform, lane), names in CREDENTIALS.items():
             with self.subTest(platform), tempfile.TemporaryDirectory() as evidence:
-                env = {**clean_env(), "ATODE_EVIDENCE_DIR": evidence, "ATODE_MACOS_APP": evidence}
+                env = {**clean_env(), "ATODE_EVIDENCE_DIR": evidence}
                 result = subprocess.run(
                     [sys.executable, str(ROOT / "scripts" / "fastlane.py"), "run", platform, lane],
                     env=env, capture_output=True, text=True, timeout=300)

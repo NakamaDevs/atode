@@ -22,7 +22,7 @@ class AtodeAppleTest < Minitest::Test
       "ASC_KEY_PATH" => @key, "ASC_KEY_ID" => "KEYID12345", "ASC_ISSUER_ID" => "issuer-not-real",
       "GITHUB_RUN_NUMBER" => "98", "GITHUB_RUN_ATTEMPT" => "1",
       "ATODE_DEVELOPER_ID_P12" => @p12, "ATODE_DEVELOPER_ID_P12_PASSWORD" => SECRET,
-      "ATODE_MACOS_APP" => @app
+      "ATODE_MACOS_DMG" => write("built.dmg")
     }
   end
 
@@ -71,8 +71,9 @@ class AtodeAppleTest < Minitest::Test
     names = %w[ASC_KEY_PATH ASC_KEY_ID ASC_ISSUER_ID ATODE_DEVELOPER_ID_P12 ATODE_DEVELOPER_ID_P12_PASSWORD]
     message = refusal(:mac_config, names.to_h { |name| [name, ""] })
     names.each { |name| assert_includes message, name }
-    assert_includes refusal(:mac_config, "ATODE_MACOS_APP" => "/nowhere/Atode.app"), "desktop:package:macos"
+    assert_includes refusal(:mac_config, "ATODE_MACOS_DMG" => "/nowhere/Atode.dmg"), "desktop:package:macos"
     assert_equal "0.13.1", AtodeApple.mac_config(@env, @root)[:version]
+    assert_includes refusal(:mac_config, "ATODE_MACOS_DMG" => nil), "desktop:package:macos"
   end
 
   def test_gh157_ac5_the_inner_code_is_signed_before_the_app

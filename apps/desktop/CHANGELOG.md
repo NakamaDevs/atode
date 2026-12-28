@@ -8,6 +8,10 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- macOS: the app and the `.dmg` are signed with a Developer ID, and Apple
+  notarized them (#158). The `xattr` command is not necessary for this
+  version. macOS can ask one more time for access to the Keychain items.
+
 ## [0.13.1] - 2026-12-28
 
 - The reader takes the keyboard focus when it opens, also after a search

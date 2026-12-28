@@ -9,7 +9,6 @@ module AtodeApple
   IOS_PACKAGE = "com.nakamadevs.atode".freeze
   IOS_APP_STORE_ID = "6847145624".freeze
   MAC_IDENTITY = "Developer ID Application".freeze
-  MAC_APP = "apps/desktop/build/macos/Build/Products/Release/Atode.app".freeze
   MAC_CLI = "Contents/Resources/bin/atode".freeze
 
   class ConfigError < StandardError; end
@@ -99,17 +98,23 @@ module AtodeApple
     password = text_variable(env, "ATODE_DEVELOPER_ID_P12_PASSWORD", errors)
     raise ConfigError, errors.join("\n") unless errors.empty?
 
-    mac_app(env, root).merge(api_key: key, p12: p12, p12_password: password)
+    mac_input(env, root).merge(api_key: key, p12: p12, p12_password: password)
   end
 
-  def self.mac_app(env, root)
-    app = env["ATODE_MACOS_APP"].to_s
-    app = File.join(root, MAC_APP) if app.empty?
-    unless File.directory?(app)
-      raise ConfigError, "There is no built Atode.app. Run mise run desktop:package:macos, or set ATODE_MACOS_APP."
+  # The .dmg of the build, with the ad hoc signed app.
+  def self.mac_input(env, root)
+    version = version(root, "apps/desktop")
+    dmg = env["ATODE_MACOS_DMG"].to_s
+    dmg = File.join(root, "build/desktop", mac_dmg(version)) if dmg.empty?
+    unless File.file?(dmg)
+      raise ConfigError, "There is no built .dmg. Run mise run desktop:package:macos, or set ATODE_MACOS_DMG."
     end
 
-    { app: app, version: version(root, "apps/desktop") }
+    { dmg: dmg, version: version }
+  end
+
+  def self.mac_dmg(version)
+    "Atode-#{version}-macos-arm64.dmg"
   end
 
   # Every code object of the app, from the inside to the outside: Apple

@@ -291,7 +291,7 @@ Scenario: GH30-AC18 Produce the macOS installer
   And signing uses Developer ID and the hardened runtime for both the app and binary
   And the signed build includes notarization and stapling
   And spctl -a -vv accepts the signed app
-  And without those secrets the build is unsigned and the release notes say so
+  And without those secrets the release fails and names them (since #158)
 ```
 
 Proof: task output and `spctl` output.
