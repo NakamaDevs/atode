@@ -37,8 +37,8 @@ the sign-in, a save waits in the browser.
 3. Click "Save this page" again. Atode does not add a second copy.
 4. Right-click a link on a page and choose "Save to Atode". The popup
    shows that link as a save that waits.
-5. In the popup, choose "Open" on a link. A save that waits shows "Waits
-   for the server" and no other button. "Mark read" and "Archive" show
+5. In the popup, choose the title of a link. The page opens in a new tab. A
+   save that waits shows "Waits for the server" and has no buttons. "Mark read" and "Archive" show
    after the sign-in.
 
 No data leaves the browser in these steps.
@@ -52,7 +52,9 @@ hold a one-time invite link for a test account.
    device saves the passkey. Save the recovery code that the page shows.
 2. In the Atode popup, choose "Set up sync". The options page opens in a
    tab.
-3. Keep the server URL `https://atode.nakamadevs.com/`.
+3. Keep the server URL `https://atode.nakamadevs.com/`. The text above "Sign
+   in" names the data that goes to this server, and links to the privacy
+   policy.
 4. Choose "Sign in". A sign-in window opens on the Atode server. Sign in
    with the passkey of step 1.
 5. The window closes. The options page shows "Signed in as" with the

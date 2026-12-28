@@ -14,7 +14,7 @@ submitted.
 | Language | English |
 | Website | https://atode.nakamadevs.com/ |
 | Support | https://github.com/NakamaDevs/atode/issues |
-| Privacy policy | https://atode.nakamadevs.com/privacy (GH84-AC8; not live yet) |
+| Privacy policy | https://atode.nakamadevs.com/privacy (live, checked on 2026-12-28) |
 
 The short description is the `description` of
 `apps/chrome_extension/web/manifest.json`. A test keeps them equal.
@@ -22,8 +22,8 @@ The short description is the `description` of
 ## Detailed description
 
 Atode saves the page you are on to a reading list. Click the Atode button
-and "Save this page", or right-click a page or a link and choose "Save to Atode". You can also
-save all tabs of a window as a session.
+and choose "Save this page", or right-click a page or a link and choose
+"Save to Atode". You can also save all tabs of a window as a session.
 
 - A save happens only when you ask. Atode keeps the address, the title,
   and the save time of each page that you save. It does not read the page
@@ -33,8 +33,8 @@ save all tabs of a window as a session.
   in the Atode web app and closes the saved tabs. Pinned tabs stay open,
   and so does each tab that was not saved. If the web app does not open,
   no tab closes. Options change what closes, and can make a click on the
-  button save all tabs. "Sessions" opens a session again in a new window.
-  Sessions need a sign-in and a connection. "Open Atode" shows your links
+  button save all tabs. "Sessions" in the popup lists your sessions and
+  opens one again in a new window. Sessions need a sign-in and a connection. "Open Atode" shows your links
   in the Atode web app.
 - Keyboard shortcuts save this tab or all tabs. You can change them in
   Chrome.
@@ -56,7 +56,8 @@ save all tabs of a window as a session.
   in with a passkey or with GitHub. "Delete account" on the options page
   opens the page of the server that deletes the account and its data.
 - You can use the default server, https://atode.nakamadevs.com/, or set
-  the address of an Atode server that you run yourself.
+  the address of an Atode server that you run yourself. That server needs
+  https, unless it runs on the same computer.
 
 Atode is open source: https://github.com/NakamaDevs/atode
 
@@ -76,12 +77,23 @@ Atode is open source: https://github.com/NakamaDevs/atode
 | A save waits with no connection or before sign-in | `lib/src/link_service.dart` (`Outbox`), `lib/src/popup_view.dart` ("Waits for the server") |
 | Sign-in path | `lib/src/popup_view.dart` ("Set up sync"), `lib/src/options_view.dart` ("Sign in"), `lib/src/sign_in_commands.dart` |
 | Invite, passkey, GitHub | `docs/passkeys.md`, `docs/client-sign-in.md` |
-| Server of your choice | `lib/src/options_controller.dart` (`defaultServerUrl`) |
+| Server of your choice, with https | `lib/src/options_controller.dart` (`defaultServerUrl`), `lib/src/server_url.dart` (`parseNewServerUrl`), GH132-AC2 |
 
 ## Open items
 
 - The owner confirms the category.
-- The privacy policy URL works only after GH84-AC8 is deployed.
+- **The live listing of 0.16.0 has the text of 0.14.0** (read on 2026-12-28,
+  #132). It says "Click the Atode button" to save. Since 0.15.0 a click
+  opens the popup and saves nothing. The owner pastes the "Detailed
+  description" of this file into the dashboard. The live text also has no
+  sentence about "Delete account". On 2026-12-24 its one image showed the
+  popup of an older version, with no "Save this page". The image was not
+  looked at again.
+- The sentence about https (#132) is true only for the version after 0.16.0.
+  Paste the text when that version is live, or leave that sentence out.
+- The "Sign in" of the Store build does not work with the files in
+  `deploy/selfhost/`: they allow only the ID of the GitHub build. A token
+  works.
 - Store images come from GH84-AC6 (blocked by #87).
 - The claims about sessions, shortcuts (#109), and the account deletion
   (#105) are new in 0.14.0. Check them against the released 0.14.0 Store

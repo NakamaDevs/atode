@@ -8,7 +8,7 @@
     "tabs": "When you open the popup, Atode checks that there is an active tab to save. When you save one tab with \"Save this page\", the menu of the toolbar button, or a shortcut, Atode reads the URL and title of that tab. When you save all tabs the same way, Atode reads the URL and title of each tab of that window, to save them as one session and to close only the saved tabs. When you choose \"Open Atode\" or \"Open session\", Atode looks for an open tab of your Atode server to show it. Before it closes saved tabs, Atode reads the address, title, and load state of the tab that shows the session, so no tab closes when that page did not open. Atode reads no tabs at other times, and it reads no page content."
   },
   "network": {
-    "https://atode.nakamadevs.com/": "The default Atode server. The extension calls it only after you choose \"Sign in\" on the options page, to sign in, to send the links that you save, and to read your list. Before you sign in, a save sends nothing. You can set a different server on the options page."
+    "https://atode.nakamadevs.com/": "The default Atode server. The extension calls it only after you choose \"Sign in\" or save an API token on the options page, to sign in, to send the links that you save, and to read your list. Before you sign in, a save sends nothing. You can set a different server on the options page. That page also has a link to the privacy policy on this server."
   },
   "literals": {
     "http://www.w3.org/1998/Math/MathML": "An XML namespace in the dart2js DOM runtime. It is not a request.",

@@ -357,9 +357,32 @@ class ListingTest(unittest.TestCase):
                 with self.subTest(file=name, phrase=phrase):
                     self.assertNotIn(phrase, flat)
 
+    def test_GH132_AC4_the_data_use_answers_are_the_boxes_of_the_live_listing(self) -> None:
+        # The listing of 0.15.0 on 2026-12-24, and of 0.16.0 on 2026-12-28.
+        # The Store names "IP address" under Location and "hyperlinks" under
+        # Website content.
+        live = {
+            "Personally identifiable information",
+            "Authentication information",
+            "Location",
+            "Web history",
+            "Website content",
+        }
+        practices = (self.STORE / "privacy-practices.md").read_text()
+        table = practices.split("## Data-use boxes")[1].split("\n## ")[0]
+        rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in table.splitlines() if line.startswith("| ")]
+        self.assertEqual({row[0] for row in rows if row[1] == "Yes"}, live)
+
     def test_GH132_AC4_the_policy_names_the_tab_read_of_the_popup(self) -> None:
         policy = " ".join((eb.ROOT / "docs" / "privacy-policy.md").read_text().split())
         self.assertIn("When you open the popup, it asks Chrome for the active tab", policy)
+
+    def test_GH132_AC4_the_policy_and_the_practices_name_the_version_and_the_pending_sign_in(self) -> None:
+        for path in (eb.ROOT / "docs" / "privacy-policy.md", self.STORE / "privacy-practices.md"):
+            text = path.read_text()
+            with self.subTest(path=path.name):
+                self.assertIn("The version of the extension", text)
+                self.assertIn("sign-in that is not finished", text)
 
     def test_GH84_AC9_the_store_files_name_only_real_ui_labels(self) -> None:
         for path in sorted(self.STORE.glob("*")):
