@@ -102,6 +102,48 @@ void main() {
       expect(changes, isEmpty);
     });
 
+    test('GH132-AC2: a new token for an http server on another computer '
+        'stores nothing', () async {
+      final reply = await commands.handle({
+        'type': 'saveSettings',
+        'serverUrl': 'http://192.0.2.10:8190/',
+        'token': token,
+      });
+      expect(reply['error'], contains('Use https'));
+      expect(await StorageAreaSyncSettings(area).read(), isNull);
+      expect(changes, isEmpty);
+    });
+
+    test('GH132-AC3: a stored http sign-in stays and is checked', () async {
+      final store = StorageAreaSyncSettings(area);
+      await store.write(
+        SyncSettings.parse(serverUrl: 'http://192.0.2.10:8190/', token: token),
+      );
+      expect(
+        await commands.handle({
+          'type': 'saveSettings',
+          'serverUrl': 'http://192.0.2.10:8190/',
+        }),
+        {'check': 'connected'},
+      );
+      expect((await store.read())!.token, token);
+    });
+
+    test('GH132-AC3: a refused new token for the stored http server keeps '
+        'the old one', () async {
+      final store = StorageAreaSyncSettings(area);
+      const url = 'http://192.0.2.10:8190/';
+      await store.write(SyncSettings.parse(serverUrl: url, token: token));
+      final reply = await commands.handle({
+        'type': 'saveSettings',
+        'serverUrl': url,
+        'token': 'b-token-that-has-thirty-two-char',
+      });
+      expect(reply['error'], contains('Use https'));
+      expect((await store.read())!.token, token);
+      expect(changes, isEmpty);
+    });
+
     test('clearSettings removes the settings', () async {
       await commands.handle({
         'type': 'saveSettings',

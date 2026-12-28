@@ -1,6 +1,7 @@
 import 'package:atode_local/atode_local.dart';
 
 import 'server_check.dart';
+import 'server_url.dart';
 
 /// The worker's side of the options page (M5-AC2).
 ///
@@ -43,7 +44,10 @@ final class SettingsCommands {
         }
         return {'check': (await check(stored)).name};
       }
-      settings = SyncSettings.parse(serverUrl: serverUrl, token: token);
+      settings = SyncSettings.parse(
+        serverUrl: parseNewServerUrl(serverUrl),
+        token: token,
+      );
     } on FormatException catch (error) {
       return {'error': error.message};
     }

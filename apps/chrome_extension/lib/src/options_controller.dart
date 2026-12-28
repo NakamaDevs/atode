@@ -1,6 +1,8 @@
 import 'package:atode_client/atode_client.dart' show accountDeletionPage;
 import 'package:atode_local/atode_local.dart';
 
+import 'server_url.dart';
+
 /// What the options page needs from the browser.
 abstract interface class OptionsBackend {
   /// The stored settings, read directly from storage.
@@ -143,7 +145,7 @@ final class OptionsController {
   Future<void> signIn(String serverUrl) async {
     final String url;
     try {
-      url = SyncSettings.parseServerUrl(serverUrl);
+      url = parseNewServerUrl(serverUrl);
     } on FormatException catch (error) {
       _set(_with(serverUrl, '', error.message));
       return;
@@ -219,7 +221,10 @@ final class OptionsController {
     try {
       url = keep
           ? SyncSettings.parseServerUrl(serverUrl)
-          : SyncSettings.parse(serverUrl: serverUrl, token: token).serverUrl;
+          : SyncSettings.parse(
+              serverUrl: parseNewServerUrl(serverUrl),
+              token: token,
+            ).serverUrl;
       if (keep && url != _stored) {
         throw const FormatException(
           'Paste a token from the Atode web app for the new server.',

@@ -5,6 +5,7 @@ import 'package:atode_client/atode_client.dart';
 import 'package:atode_local/atode_local.dart';
 
 import 'server_check.dart';
+import 'server_url.dart';
 
 /// The worker's side of "Sign in" on the options page (GH53-AC31, AC32).
 ///
@@ -67,7 +68,7 @@ final class SignInCommands {
     }
     final String url;
     try {
-      url = SyncSettings.parseServerUrl(serverUrl);
+      url = parseNewServerUrl(serverUrl);
     } on FormatException catch (error) {
       return {'error': error.message};
     }

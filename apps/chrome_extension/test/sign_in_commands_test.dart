@@ -125,6 +125,34 @@ void main() {
       expect(await local.get(SignInCommands.installationKey), id);
     });
 
+    test('GH132-AC2: refuses plain http to another computer', () async {
+      final reply = await begin(serverUrl: 'http://192.0.2.10:8190/');
+      expect(reply.keys, ['error']);
+      expect(reply['error'], contains('Use https'));
+      expect(await session.get(SignInCommands.pendingEntry), isNull);
+      expect((await begin(serverUrl: 'http://localhost:8080/')).keys, ['url']);
+    });
+
+    test('GH132-AC2: the sign-in page keeps the port and the path of the '
+        'server', () async {
+      final reply = await begin(serverUrl: 'https://home.example:8443/atode');
+      expect(
+        reply['url'],
+        startsWith('https://home.example:8443/atode/oauth/authorize?'),
+      );
+    });
+
+    test('GH132-AC3: a refused sign-in keeps the stored http '
+        'sign-in', () async {
+      final store = StorageAreaSyncSettings(local);
+      const url = 'http://192.0.2.10:8190/';
+      await store.write(SyncSettings.parse(serverUrl: url, token: refresh));
+      expect((await begin(serverUrl: url)).keys, ['error']);
+      expect((await store.read())!.token, refresh);
+      expect(changes, isEmpty);
+      expect(posts, isEmpty);
+    });
+
     test('refuses a bad server URL and a redirect that is not of an '
         'extension', () async {
       expect((await begin(serverUrl: 'ftp://x'))['error'], isNotNull);

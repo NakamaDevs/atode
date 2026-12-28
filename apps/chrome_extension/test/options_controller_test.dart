@@ -346,6 +346,82 @@ void main() {
     });
   });
 
+  group('GH132: plain http', () {
+    const remote = 'http://192.0.2.10:8190/';
+
+    test('GH132-AC2: "Sign in" and a new token send nothing to an http '
+        'server on another computer', () async {
+      await controller.start();
+      await controller.signIn(remote);
+      expect(controller.state.notice, contains('Use https'));
+      await controller.save(remote, token);
+      expect(controller.state.notice, contains('Use https'));
+      expect(backend.sent, isEmpty);
+      expect(backend.launched, isEmpty);
+    });
+
+    test('GH132-AC3: a stored http sign-in stays', () async {
+      backend.stored = SyncSettings.parse(serverUrl: remote, token: token);
+      await controller.start();
+      expect(controller.state.signedIn, isTrue);
+      await controller.save(remote, '');
+      expect(backend.sent.single, {
+        'type': 'saveSettings',
+        'serverUrl': remote,
+      });
+      expect(controller.state.notice, 'Connected.');
+      expect(controller.state.signedIn, isTrue);
+    });
+
+    test('GH132-AC3: "Sign in again" and a new token for a stored http '
+        'server send nothing, and the sign-in and its name stay', () async {
+      backend
+        ..stored = SyncSettings.parse(serverUrl: remote, token: token)
+        ..replies['account'] = {'name': 'Ada', 'label': 'Chrome on macOS'};
+      await controller.start();
+      backend.sent.clear();
+      for (final step in [
+        () => controller.signIn(remote),
+        () => controller.save(remote, token),
+      ]) {
+        await step();
+        expect(controller.state.notice, contains('Use https'));
+        expect(controller.state.signedIn, isTrue);
+        expect(
+          controller.state.signedInText,
+          'Signed in as Ada (Chrome on macOS)',
+        );
+      }
+      expect(backend.sent, isEmpty);
+      expect(backend.launched, isEmpty);
+    });
+
+    test(
+      'GH132-AC5: opening the page with a sign-in changes nothing',
+      () async {
+        backend.stored = SyncSettings.parse(serverUrl: remote, token: token);
+        await controller.start();
+        expect(controller.state.serverUrl, remote);
+        expect(controller.state.notice, isNull);
+        expect(backend.sent, isEmpty);
+      },
+    );
+
+    test('GH132-AC2: a server on this computer, or with a port and a path, '
+        'gets the sign-in request', () async {
+      backend.replies['beginSignIn'] = {'error': 'stop'};
+      for (final (raw, url) in [
+        ('http://localhost:8190', 'http://localhost:8190/'),
+        ('http://[::1]:8190/atode', 'http://[::1]:8190/atode/'),
+        ('https://home.example:8443/atode', 'https://home.example:8443/atode/'),
+      ]) {
+        backend.sent.clear();
+        await controller.signIn(raw);
+        expect(backend.sent.single['serverUrl'], url, reason: raw);
+      }
+    });
+  });
+
   group('the account deletion page', () {
     test('is the /delete-account page of the server once signed in', () {
       const state = OptionsState(

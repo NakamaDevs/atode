@@ -7,6 +7,7 @@ export 'src/old_library.dart';
 export 'src/options_controller.dart';
 export 'src/popup_controller.dart';
 export 'src/server_check.dart';
+export 'src/server_url.dart';
 export 'src/session_service.dart';
 export 'src/sessions_controller.dart';
 export 'src/settings_commands.dart';

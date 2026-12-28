@@ -8,6 +8,10 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- A new sign-in or token needs an `https` server (#132). Plain `http` works
+  only for a server on the same computer, as in the CLI. A browser that is
+  signed in to an `http` server stays signed in.
+
 ## [0.16.0] - 2026-12-27
 
 - A Store publish run links its `chrome-web-store` deployment to the public
