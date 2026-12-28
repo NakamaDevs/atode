@@ -45,8 +45,8 @@ and choose "Save this page", or right-click a page or a link and choose
   searches the titles and addresses on the server. You can open a link,
   mark it read or unread, and archive it. These changes need a
   connection.
-- A save never gets lost. With no connection, or before you sign in, the
-  save waits in the browser. The popup shows it as "Waits for the
+- When you save one page or link with no connection, or before you sign
+  in, the save waits in the browser. The popup shows it as "Waits for the
   server". Atode sends it after you sign in, or when the connection
   comes back.
 - To sign in, choose "Set up sync" in the popup, then "Sign in" on the
