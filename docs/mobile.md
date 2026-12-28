@@ -149,7 +149,8 @@ share sheet is proven in `mobile:e2e:ios`. It writes
 
 ## Upload to Play internal testing
 
-The owner runs this on a Mac. It needs the Play app record of
+Each mobile release uploads to the internal track in the `play` job of the
+release workflow. The steps below do the same from a Mac. It needs the Play app record of
 `com.nakamadevs.atode`, a service account with release access to it, and the
 upload keystore. The full design is in
 [specs/gh-67-play-internal-testing.md](specs/gh-67-play-internal-testing.md).

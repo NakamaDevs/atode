@@ -938,7 +938,7 @@ class WorkflowFileTest(unittest.TestCase):
         # testflight, and notarize jobs leave ubuntu-latest. GH68-AC1: they use the Xcode 27 image.
         self.assertEqual(
             sorted(runs_on),
-            ["ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "xcode-27", "xcode-27", "xcode-27", "xcode-27"],
+            ["ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "ubuntu-latest", "xcode-27", "xcode-27", "xcode-27", "xcode-27"],
         )
         self.assertNotIn("macos-latest", self.release)
         writes = re.findall(r"contents: write", self.release)
@@ -1030,7 +1030,7 @@ class WorkflowFileTest(unittest.TestCase):
 
     def test_gh86_ac12_publish_waits_for_the_image_and_names_its_digest(self) -> None:
         publish = self.job("publish")
-        self.assertIn("needs: [prepare, verify, macos, testflight, notarize, image]", publish)
+        self.assertIn("needs: [prepare, verify, macos, testflight, play, notarize, image]", publish)
         self.assertIn("(needs.image.result == 'success' || needs.image.result == 'skipped')", publish)
         notes = publish[publish.index("Name the server image in the notes"):publish.index("Create the GitHub release")]
         self.assertIn("if: needs.image.outputs.digest != ''", notes)
@@ -1100,12 +1100,13 @@ class WorkflowFileTest(unittest.TestCase):
 
     def test_gh50_ac3_publish_waits_for_the_macos_job(self) -> None:
         publish = self.job("publish")
-        self.assertIn("needs: [prepare, verify, macos, testflight, notarize, image]", publish)
+        self.assertIn("needs: [prepare, verify, macos, testflight, play, notarize, image]", publish)
         # A skipped job in `needs` skips the job, so publish states its rule.
         self.assertIn(
             "if: ${{ !cancelled() && needs.verify.result == 'success' && "
             "(needs.macos.result == 'success' || needs.macos.result == 'skipped') && "
             "(needs.testflight.result == 'success' || needs.testflight.result == 'skipped') && "
+            "(needs.play.result == 'success' || needs.play.result == 'skipped') && "
             "(needs.notarize.result == 'success' || needs.notarize.result == 'skipped') && "
             "(needs.image.result == 'success' || needs.image.result == 'skipped') }}",
             publish,
@@ -1168,6 +1169,20 @@ class WorkflowFileTest(unittest.TestCase):
         self.assertIn("persist-credentials: false", job)
         self.assertIn("run: mise run desktop:notarize", job)
         self.check_credentials(job, "macos", "mise run desktop:notarize")
+
+    def test_gh67_ac5_each_mobile_release_uploads_to_the_play_internal_track(self) -> None:
+        job = self.job("play")
+        self.assertIn("needs: [prepare, verify, macos]", job)
+        self.assertIn(
+            "if: ${{ !cancelled() && inputs.component == 'mobile' && needs.verify.result == 'success' && "
+            "needs.macos.result == 'success' }}",
+            job,
+        )
+        self.assertNotIn("contents: write", job)
+        self.assertIn("persist-credentials: false", job)
+        self.assertIn("ATODE_ANDROID_BUILD_NUMBER=$(python scripts/testflight.py build-number)", job)
+        self.assertIn("ATODE_PLAY_RELEASE_STATUS: ${{ vars.ATODE_PLAY_RELEASE_STATUS }}", job)
+        self.check_credentials(job, "android", "mise run mobile:play:internal")
 
     def test_gh158_ac2_publish_takes_only_the_signed_dmg(self) -> None:
         publish = self.job("publish")

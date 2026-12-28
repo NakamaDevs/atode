@@ -48,7 +48,10 @@ else
 fi
 
 export FLUTTER_SUPPRESS_ANALYTICS=true
+(cd "$app" && mise install --quiet http:flutter)
+# Only Flutter: see the note in mobile-check.sh.
 export MISE_EXEC_AUTO_INSTALL=false
+(cd "$app" && mise exec -- flutter pub get --enforce-lockfile --suppress-analytics)
 (cd "$app" && mise exec -- flutter build appbundle --release \
   --build-name "$version" --build-number "$build_number" --suppress-analytics)
 

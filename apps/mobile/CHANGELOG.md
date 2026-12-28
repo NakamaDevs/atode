@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- Each release also goes to the Google Play internal testing track (#67),
+  beside TestFlight. The two builds have the same build number.
 - The Fastlane files for the store uploads moved to `fastlane/` in the root
   of the repository (#157). The app does not change.
 

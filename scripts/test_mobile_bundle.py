@@ -82,6 +82,9 @@ class MobileBundleTest(unittest.TestCase):
         out = self.repo / "build" / "mobile" / "atode-mobile-0.7.4.aab"
         self.assertTrue(out.is_file())
         self.assertIn("flutter build appbundle --release --build-name 0.7.4 --build-number 704", self.calls())
+        # The play job starts from a fresh checkout (GH67-AC5).
+        self.assertLess(self.calls().index("install --quiet http:flutter"), self.calls().index("pub get --enforce-lockfile"))
+        self.assertLess(self.calls().index("pub get --enforce-lockfile"), self.calls().index("flutter build appbundle"))
         self.assertIn(f"keytool -printcert -jarfile {self.repo}/apps/mobile/build/app/outputs/bundle/release/app-release.aab", self.calls())
         self.assertIn("atode-mobile-0.7.4.aab", (self.repo / "build" / "mobile" / "SHA256SUMS.aab").read_text())
 

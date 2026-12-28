@@ -261,6 +261,61 @@ jobs:
             rm -rf "$ASC_KEY_DIR"
           fi
 
+  # The mobile release (#67) uploads a new App Bundle to the Play internal
+  # testing track with fastlane, beside the TestFlight job. The upload key
+  # signs it, and mobile-bundle.sh checks the certificate. Publish waits for
+  # this job too, so a failed upload gives no tag.
+  play:
+    name: Upload to Play internal testing
+    needs: [prepare, verify, macos]
+    if: ${{ !cancelled() && inputs.component == 'mobile' && needs.verify.result == 'success' && needs.macos.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check that the secrets exist
+        env:
+          ANDROID_UPLOAD_KEYSTORE_P12: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_P12 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: scripts/release-credentials.sh check android
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          version: 2026.7.17
+          cache: false
+          install_args: python
+      # The gems compile native code, so they install before a credential is
+      # on the disk.
+      - name: Install fastlane
+        run: |
+          mise trust fastlane/mise.toml
+          mise run fastlane:install
+      - name: Trust the mobile app's Flutter pin
+        run: |
+          mise trust apps/mobile/mise.toml
+          java -version
+      - name: Write the credentials
+        env:
+          ANDROID_UPLOAD_KEYSTORE_P12: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_P12 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: scripts/release-credentials.sh write android
+      # The version code has the scheme of the iOS build number (GH21-AC4).
+      # The variable is empty until the owner sets it: then it is a draft.
+      - name: Upload to Play
+        env:
+          ATODE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ATODE_PLAY_RELEASE_STATUS: ${{ vars.ATODE_PLAY_RELEASE_STATUS }}
+        run: |
+          ATODE_ANDROID_BUILD_NUMBER=$(python scripts/testflight.py build-number)
+          export ATODE_ANDROID_BUILD_NUMBER
+          mise run mobile:play:internal
+      - name: Delete the credentials
+        if: always()
+        run: scripts/release-credentials.sh delete
+
   # The desktop release (#158) signs the .dmg of the macos job with the
   # Developer ID, notarizes it with fastlane, and staples it. It is a separate
   # job, so the build job never sees a credential. Publish takes the .dmg of
@@ -388,11 +443,11 @@ jobs:
 
   publish:
     name: Tag and publish
-    needs: [prepare, verify, macos, testflight, notarize, image]
+    needs: [prepare, verify, macos, testflight, play, notarize, image]
     # A skipped job in `needs` skips this job too, so the rule is explicit:
     # verify passed, and each build, store, signing, and image job passed or
     # the component does not have it.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') && (needs.testflight.result == 'success' || needs.testflight.result == 'skipped') && (needs.notarize.result == 'success' || needs.notarize.result == 'skipped') && (needs.image.result == 'success' || needs.image.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'skipped') && (needs.testflight.result == 'success' || needs.testflight.result == 'skipped') && (needs.play.result == 'success' || needs.play.result == 'skipped') && (needs.notarize.result == 'success' || needs.notarize.result == 'skipped') && (needs.image.result == 'success' || needs.image.result == 'skipped') }}
     runs-on: ubuntu-latest
     # The only job that writes: it pushes the changelog commit to main, pushes
     # the tag, and creates the release.

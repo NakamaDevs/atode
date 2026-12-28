@@ -15,7 +15,7 @@ Android half). The iOS half is [gh-21-testflight.md](gh-21-testflight.md).
 | Upload key | PKCS12, alias `upload`, RSA 4096, `CN=Atode, O=NakamaDevs`, SHA-256 `46:36:AB:C9:01:A8:76:AE:91:5D:93:28:A8:C2:1F:8A:88:79:72:5C:7A:B2:53:F5:64:A7:7B:2E:01:83:B8:4A` | [gh-22-mobile-sign-in.md](gh-22-mobile-sign-in.md#configuration). The keystore is only in the 1Password vault `prj_nakamadevs_homelab` |
 | Release signing today | The debug key of the build machine | `build.gradle.kts`, `scripts/mobile-build.sh` |
 | Release asset today | An APK on the GitHub release. No App Bundle | `releases.toml`, `release.yml` |
-| Play upload today | None. `release.yml` has no Play job | `release.yml` |
+| Play upload today | The `play` job of `release.yml` (added 2026-12-28). No upload ran yet | `release.yml` |
 | Play internal testing release | None. No evidence folder, release note, or issue comment records one | `evidence/`, #21, #67 |
 
 The repository does not record these. The owner decides them:
@@ -67,6 +67,16 @@ The repository does not record these. The owner decides them:
    owner rolls it out in Play Console, or a later upload uses `completed`.
 9. **No Fastlane telemetry.** The `Fastfile` turns off the usage report
    and the update check.
+10. **A `play` job in `release.yml` (owner, 2026-12-28).** It runs for each
+    `mobile` release, beside `testflight`, after `verify` and `macos`. It
+    builds the App Bundle again, because the `verify` job has no secret.
+    `publish` waits for it.
+11. **A missing secret fails the job.** One line names each missing secret.
+    Then `publish` does not run. So **no mobile release is possible until the
+    owner adds the three secrets**. The TestFlight upload runs beside this
+    job, so TestFlight can get a build of a release that has no tag.
+12. **The release status comes from the repository variable**
+    `ATODE_PLAY_RELEASE_STATUS`. With no variable, it is `draft`.
 
 ## Criteria
 
@@ -123,10 +133,40 @@ Scenario: GH67-AC5 Upload each mobile release to the Play internal testing track
   Given the owner items below exist as repository secrets
   When the release workflow runs for the mobile component
   Then a play job runs the internal lane, and the publish job waits for it
+  And the version code is the run number times 100 plus the attempt
+  And a missing secret fails the job with one line that names it
   And no secret is in the repository, the log, or the release notes
 ```
 
-Proof: one release run and a Play Console screenshot. Not started.
+Proof: `scripts/test_release.py` and `scripts/test_release_credentials.py`.
+A debug-signed App Bundle, built on 2026-12-28 with `--build-number 9801`,
+has `versionCode` 9801. One release run and a Play Console screenshot wait
+for the owner steps.
+
+## Owner steps
+
+1. In Play Console, make the app `com.nakamadevs.atode`, and add the internal
+   testing track with its testers.
+2. Upload the first App Bundle by hand. Play cannot take the first upload of a
+   new app from the API. On the Mac, set `ATODE_ANDROID_KEYSTORE` and
+   `ATODE_ANDROID_KEYSTORE_PASSWORD`, and run `mise run mobile:bundle`. Then
+   upload `build/mobile/atode-mobile-<version>.aab` to the internal track.
+3. In Google Cloud, make a service account with a JSON key, and enable the
+   Google Play Android Developer API. In Play Console, Users and permissions,
+   invite the service account. Give it only the permission to release Atode
+   to testing tracks.
+4. In the repository, open Settings, Secrets and variables, Actions. Add:
+
+   | Secret | Value |
+   |---|---|
+   | `ANDROID_UPLOAD_KEYSTORE_P12` | The output of `base64 -i <upload keystore>` |
+   | `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | The password of the upload keystore |
+   | `PLAY_SERVICE_ACCOUNT_JSON` | The full text of the JSON key file |
+
+5. When Play accepts a release that is not a draft, add the repository
+   variable `ATODE_PLAY_RELEASE_STATUS` with the value `completed`. Before
+   that, roll out each draft in Play Console.
+6. Delete the key files from the disk.
 
 ## What needs the owner
 

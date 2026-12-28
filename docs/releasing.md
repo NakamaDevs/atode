@@ -161,11 +161,17 @@ the verify job fails at once, and no verify runs.
    larger number. The job then waits until App Store Connect has processed
    the build, and prints its TestFlight state and its beta groups. Nothing
    submits to App Review.
-6. **Sign and notarize the macOS app** (read only): only for `desktop`, after
+6. **Upload to Play internal testing** (read only): only for `mobile`, beside
+   the TestFlight job (#67). `mise run mobile:play:internal` builds an App
+   Bundle with the upload key and uploads it to the internal track. The
+   version code is the build number of the TestFlight upload. The release is
+   a draft until the repository variable `ATODE_PLAY_RELEASE_STATUS` is
+   `completed`.
+7. **Sign and notarize the macOS app** (read only): only for `desktop`, after
    Verify and the macOS build pass (#158). `mise run desktop:notarize` signs
    the `.dmg` of the macOS build, notarizes it, and staples it. Publish takes
    only this `.dmg`.
-7. **Publish** (`contents: write`): when the component has a macOS build,
+8. **Publish** (`contents: write`): when the component has a macOS build,
    it first writes `SHA256SUMS` again, with one line for every archive. Then
    it moves the `Unreleased` lines under `## [<version>] - <today>`,
    commits that, and pushes it to `main`. When
@@ -187,12 +193,13 @@ history of `main`.
 
 ### Store secrets
 
-The `notarize` job stops when a secret is missing, and names it. Only the
+The `play` and `notarize` jobs stop when a secret is missing, and name it. Only the
 owner adds secrets (Settings, Secrets and variables, Actions).
 
 | Component | Secrets | Owner steps |
 |---|---|---|
 | `mobile`, TestFlight | `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_P8` | [GH-21](specs/gh-21-testflight.md) |
+| `mobile`, Play | `ANDROID_UPLOAD_KEYSTORE_P12`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON` | [GH-67](specs/gh-67-play-internal-testing.md#owner-steps) |
 | `desktop`, macOS | The three above, `APPLE_DEVELOPER_ID_P12`, `APPLE_DEVELOPER_ID_P12_PASSWORD` | [GH-158](specs/gh-158-macos-developer-id.md#owner-steps) |
 
 ### When publish fails after the push to main
