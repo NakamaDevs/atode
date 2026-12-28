@@ -10,6 +10,13 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- The privacy policy names more of what the Chrome extension does (#132): the
+  popup asks for the active tab when it opens, each read sends the version of
+  the extension, and a sign-in that is not finished stays in the browser for
+  a short time.
+
 ## [0.17.0] - 2026-12-28
 
 ### Changed

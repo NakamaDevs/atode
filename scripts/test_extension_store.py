@@ -357,6 +357,10 @@ class ListingTest(unittest.TestCase):
                 with self.subTest(file=name, phrase=phrase):
                     self.assertNotIn(phrase, flat)
 
+    def test_GH132_AC4_the_policy_names_the_tab_read_of_the_popup(self) -> None:
+        policy = " ".join((eb.ROOT / "docs" / "privacy-policy.md").read_text().split())
+        self.assertIn("When you open the popup, it asks Chrome for the active tab", policy)
+
     def test_GH84_AC9_the_store_files_name_only_real_ui_labels(self) -> None:
         for path in sorted(self.STORE.glob("*")):
             with self.subTest(path=path.name):

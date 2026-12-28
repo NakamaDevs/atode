@@ -31,8 +31,9 @@ server. This policy does not cover their server. Ask that operator.
   Of the Atode apps, only two send the text of a page to the server: the
   GoodLinks import of the CLI, and a restore from a backup folder with
   the CLI or the macOS app. See [Data on the server](#data-on-the-server).
-- The Chrome extension reads your open tabs only when you ask it to: to
-  save one tab, to save all tabs of a window, or to open Atode. See
+- The Chrome extension reads your open tabs only when you use it: to open
+  the popup, to save one tab, to save all tabs of a window, or to open
+  Atode or a session. See
   [Data of the Chrome extension](#data-of-the-chrome-extension).
 - Atode uses your data only to run the service: to give you your reading
   list, to sign you in, and to protect your account and the server, for
@@ -98,9 +99,10 @@ The web app keeps no data in the local storage of the browser.
 
 The extension sends data only after you connect it to a server on its
 options page: with "Sign in", or with an API token that you paste under
-"Use an API token instead". When you save a token, the extension makes
-one call to the server to check it. The extension sends data only to the
-server on the options page. With no sign-in and no token, it sends
+"Use an API token instead". After the sign-in, or when
+you save a token, the extension calls the server to check it, and sends
+the saves that wait. The extension sends data only to the server on the
+options page. With no sign-in and no token, it sends
 nothing to a server. Each call gives the server the IP address of your
 computer. See [Network addresses](#network-addresses).
 
@@ -113,9 +115,11 @@ computer. See [Network addresses](#network-addresses).
 | `search-words` | The words that you type in the search field of the popup | Sent to the server |
 | `device-label` | A device label, such as "Chrome on macOS", and a random installation ID | Sent to the server at sign-in |
 | `sign-in-request` | The sign-in request: a PKCE challenge, a state value, and the return address of the extension | Sent to the server at sign-in |
+| `extension-version` | The version of the extension, such as `chrome-extension/0.16.0`. The server can refuse a version that is too old | Sent to the server each time the extension reads your links |
 | `device-tokens` | The access and refresh tokens of the device | Sent to the server with each call |
 | `outbox` | The saves that wait for the server: address, title, and save time | In the browser, until the server has them |
 | `recent-cache` | A copy of the first page of the popup, at most 50 links | In the browser, until sign-out |
+| `pending-sign-in` | A sign-in that is not finished: its request, its one-time secret, and the device label | In the browser, until the sign-in ends or Chrome closes |
 | `account-settings` | The server address, the account name, and the device label | In the browser, until sign-out |
 | `installation-id` | A random installation ID | In the browser, until you remove the extension |
 | `stored-tokens` | The refresh token and the access token | In the browser, until sign-out |
@@ -125,6 +129,8 @@ The extension asks Chrome for the `tabs` permission. Chrome shows it as
 "Read your browsing history". The extension reads tabs only at these
 times, and it reads no page content:
 
+- When you open the popup, it asks Chrome for the active tab, to know if
+  there is a page to save. It keeps and sends nothing of that tab.
 - When you save one tab, it reads the address and the title of that tab.
   When you right-click a link, it reads the address of that link.
 - When you choose "Save all tabs", with the popup, the button, its menu,
@@ -133,7 +139,9 @@ times, and it reads no page content:
 - After that save, it opens the session in the Atode web app. Before it
   closes the saved tabs, it reads the address, the title, and the load
   state of the tab that shows the session, so that no tab closes when the
-  web app did not open. It sends nothing of that tab.
+  web app did not open. It sends nothing of that tab. Then it reads the
+  tabs of that window again, so that it closes only a tab that still
+  shows the saved address.
 - When you choose "Open Atode" or "Open session", it looks for an open
   tab of your Atode server, to show that tab. It sends nothing of it.
 
