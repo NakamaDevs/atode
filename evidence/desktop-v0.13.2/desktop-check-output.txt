@@ -1,0 +1,366 @@
+Output of mise run desktop:check, with the version bump of this release.
+
+[desktop:check] $ scripts/desktop-check.sh
+Desktop app ID: com.nakamadevs.atode.desktop.
+Resolving dependencies...
+Downloading packages...
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  http 1.6.0 (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+14 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Resolving dependencies...
+Downloading packages...
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  http 1.6.0 (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+14 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing atode_theme...                                        
+No issues found! (ran in 2.7s)
+Formatted 5 files (0 changed) in 0.02 seconds.
+00:00 +0: loading packages/atode_theme/test/theme_test.dart
+00:00 +0: packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +1: packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +2: packages/atode_theme/test/theme_test.dart: GH60-AC2 the light theme is the theme of the owner
+00:00 +3: packages/atode_theme/test/anchored_list_test.dart: GH108-AC9 new rows above do not move the visible rows
+00:00 +4: packages/atode_theme/test/anchored_list_test.dart: GH108-AC9 new rows above do not move the visible rows
+00:00 +5: packages/atode_theme/test/anchored_list_test.dart: GH108-AC9 new rows above do not move the visible rows
+00:00 +6: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +7: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +8: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +9: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +10: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +11: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +12: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:01 +13: packages/atode_theme/test/theme_test.dart: GH60-AC5 no request starts, also for a weight that is not in the package
+00:01 +14: packages/atode_theme/test/theme_test.dart: GH60-AC6 the license of Inter is an asset and a license entry
+00:01 +15: All tests passed!
+Flutter 3.50.2 • channel stable • git@github.com:flutter/flutter.git
+Framework • revision 7ba05ddf9b (3 weeks ago) • 2026-12-04 15:16:04 -0800
+Engine • hash 30b324ad2b91dcbebcffcb12b29235730e06170e (revision 243fd89367) (25 days ago) • 2026-12-02 22:13:26.000Z
+Tools • Dart 3.14.2 • DevTools 2.61.0
+Resolving dependencies...
+Downloading packages...
+! atode_backup 0.0.0 from path ../../packages/atode_backup (overridden)
+! atode_cli 0.9.0 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_mcp 0.5.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  dart_mcp 0.6.0-beta.0 (0.6.0-beta.1 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+  vector_math 2.4.3 (2.4.4 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+17 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Resolving dependencies...
+Downloading packages...
+! atode_backup 0.0.0 from path ../../packages/atode_backup (overridden)
+! atode_cli 0.9.0 from path ../../packages/atode_cli (overridden)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_mcp 0.5.0 from path ../../packages/atode_mcp (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  dart_mcp 0.6.0-beta.0 (0.6.0-beta.1 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+  vector_math 2.4.3 (2.4.4 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+17 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing desktop...                                            
+No issues found! (ran in 5.3s)
+Formatted 50 files (0 changed) in 0.23 seconds.
+00:00 +0: loading apps/desktop/test/reader_view_test.dart
+00:00 +0: apps/desktop/test/reader_test.dart: GH73-AC1: the GoodLinks facts summary, author, word count, and reading time
+00:00 +1: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +2: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +3: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +4: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +5: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +6: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +7: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +8: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +9: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +10: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +11: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +12: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +13: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +14: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +15: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +16: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +17: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +18: apps/desktop/test/profile_store_test.dart: GH30-AC7 the app keeps its links in the files of the desktop profile, the store that GH34-AC9 checks with the LinkStore contract
+00:00 +19: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +20: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +21: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +22: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +23: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +24: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +25: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +26: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +27: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +28: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:00 +29: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +30: apps/desktop/test/reader_view_test.dart: GH73-AC4 GH73-AC6 the reader shows the facts, the highlights, and the article as plain blocks
+00:01 +31: apps/desktop/test/navigation_contract_test.dart: GH135-AC2 sidebar: the destinations, the labels, the order, and the selected state match the saved iteration
+00:01 +32: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +33: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +34: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +35: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +36: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +37: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +38: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +39: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +39: apps/desktop/test/backup_test.dart: GH-71 step 1b: a folder that the person chooses GH71-AC16 evidence: the schedule writes the due backup in the chosen folder, and the check of GH71-AC3 passes
+GH71-AC16 evidence: ~/Google Drive/My Drive/Atode Backups/atode-backup-20261214T210000Z-desktop-macos with 2 links, check passed
+00:01 +40: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +41: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +42: apps/desktop/test/reader_view_test.dart: GH73-AC5 with no article text, the reader says so and shows the facts
+00:01 +43: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:01 +44: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:01 +45: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:01 +46: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:01 +47: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:01 +48: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:01 +49: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:01 +50: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:01 +51: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:01 +52: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:01 +53: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +54: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +55: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +56: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +57: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +58: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +59: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +60: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +61: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +62: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +63: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +64: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +65: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +66: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +67: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +68: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +69: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +70: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +71: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +72: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +73: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +74: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +75: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +76: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +77: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +78: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +79: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +80: apps/desktop/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +81: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC10 Down, j, and k move the selection, and Return opens the reader
+00:03 +82: apps/desktop/test/sessions_test.dart: GH126-AC1 with no session, the view says how to make one
+00:03 +83: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC11 a key in the search field of the list does not move the selection
+00:03 +84: apps/desktop/test/sessions_test.dart: GH126-AC1 an open view shows a session that a sync brings
+00:03 +85: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC12 Command-= makes the text larger, and Escape closes the reader
+00:03 +86: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC12 Command-= makes the text larger, and Escape closes the reader
+00:03 +87: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC12 Command-= makes the text larger, and Escape closes the reader
+00:03 +88: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC12 Command-= makes the text larger, and Escape closes the reader
+00:03 +89: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC12 Command-= makes the text larger, and Escape closes the reader
+00:03 +90: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC12 Command-= makes the text larger, and Escape closes the reader
+00:03 +91: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC12 Command-= makes the text larger, and Escape closes the reader
+00:03 +92: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC12 Command-= makes the text larger, and Escape closes the reader
+00:03 +93: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC12 Command-= makes the text larger, and Escape closes the reader
+00:03 +94: apps/desktop/test/reader_view_test.dart: step 2: the keyboard GH73-AC12 Command-= makes the text larger, and Escape closes the reader
+00:03 +95: apps/desktop/test/sessions_test.dart: GH126-AC2 a session shows its links, and a click opens one
+00:03 +96: apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:03 +97: apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:03 +98: apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:03 +99: apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:03 +100: apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:03 +101: apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:03 +102: apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:03 +103: apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:03 +104: apps/desktop/test/reader_view_test.dart: step 2: search in the text GH73-AC13 Command-F, a search, and the next and previous match
+00:04 +105: apps/desktop/test/sessions_test.dart: GH126-AC2 a large session loads in pages
+00:04 +106: apps/desktop/test/sessions_test.dart: GH126-AC2 a large session loads in pages
+00:04 +107: apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC15 a note goes into the atode namespace only
+00:04 +107: apps/desktop/test/icloud_evidence_test.dart: GH71-AC10: a scheduled backup in iCloud Drive is complete
+  Skip: Set ATODE_GH71_EVIDENCE to run it.
+00:04 +107 ~1: apps/desktop/test/reader_view_test.dart: GH-73 step 4a: the note and the tags GH73-AC15 a note goes into the atode namespace only
+00:04 +108 ~1: apps/desktop/test/sessions_test.dart: GH126-AC2 "Open all" opens each link in the order of the list
+00:04 +109 ~1: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:05 +110 ~1: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:05 +111 ~1: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:05 +112 ~1: apps/desktop/test/screens_test.dart: GH30-AC4 a fresh install shows sign-in, and sign-in shows the list
+00:05 +113 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:05 +114 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:05 +115 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:05 +116 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:06 +117 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:06 +118 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:06 +119 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:06 +120 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:06 +121 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:06 +122 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:06 +123 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:06 +124 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:06 +125 ~1: apps/desktop/test/large_list_test.dart: GH108-AC1 a jump to the end builds only the rows near it
+00:06 +126 ~1: apps/desktop/test/screens_test.dart: GH30-AC8 with no network, a saved URL shows at once as not synced, and syncs when the network returns
+00:06 +127 ~1: apps/desktop/test/screens_test.dart: GH30-AC8 with no network, a saved URL shows at once as not synced, and syncs when the network returns
+00:06 +128 ~1: apps/desktop/test/screens_test.dart: GH30-AC8 with no network, a saved URL shows at once as not synced, and syncs when the network returns
+00:07 +129 ~1: apps/desktop/test/sessions_test.dart: GH126-AC2 "Remove session" asks, and the links stay
+00:07 +130 ~1: apps/desktop/test/sessions_test.dart: GH126-AC2 "Remove session" asks, and the links stay
+00:07 +131 ~1: apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC23 a note on one highlight, and a delete of another
+00:07 +132 ~1: apps/desktop/test/screens_test.dart: GH30-AC9 clipboard text with no URL leaves the field empty
+00:07 +133 ~1: apps/desktop/test/sessions_test.dart: GH126-AC3 a click on the label opens the session
+00:07 +134 ~1: apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC22 a highlight over 2,000 characters changes nothing
+00:07 +135 ~1: apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC22 a highlight over 2,000 characters changes nothing
+00:07 +136 ~1: apps/desktop/test/reader_view_test.dart: GH-73 step 4b: highlights GH73-AC22 a highlight over 2,000 characters changes nothing
+00:07 +137 ~1: apps/desktop/test/sessions_test.dart: GH126-AC4 the main list shows links with and without a session
+00:07 +138 ~1: apps/desktop/test/screens_test.dart: GH30-AC10 search shows the matches of every word
+00:07 +139 ~1: apps/desktop/test/screens_test.dart: GH30-AC10 search shows the matches of every word
+00:07 +140 ~1: apps/desktop/test/screens_test.dart: GH30-AC10 search shows the matches of every word
+00:07 +141 ~1: apps/desktop/test/reader_view_test.dart: GH82-AC9 the reader writes with times and shows no tombstone
+00:07 +142 ~1: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +143 ~1: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +144 ~1: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +145 ~1: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +146 ~1: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +147 ~1: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~1: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~2: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~3: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~4: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~5: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~6: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~7: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~8: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~9: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~10: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~11: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~12: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~13: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~14: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~15: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~16: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~17: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~18: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~19: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~20: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~21: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~22: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~23: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~24: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~25: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~26: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~27: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~28: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +148 ~29: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +149 ~29: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +150 ~29: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:08 +151 ~29: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:09 +152 ~29: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:09 +153 ~29: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:09 +154 ~29: apps/desktop/test/search_screen_test.dart: GH97-AC15: the filter panel asks link.find with the tags
+00:09 +155 ~29: apps/desktop/test/reader_focus_test.dart: GH151-AC1 GH151-AC2 the reader that "Read" opens has the focus, and Escape returns it to the row
+00:09 +156 ~29: apps/desktop/test/reader_focus_test.dart: GH151-AC1 GH151-AC2 the reader that "Read" opens has the focus, and Escape returns it to the row
+00:09 +157 ~29: apps/desktop/test/search_screen_test.dart: GH97-AC15: a date that is not valid shows an error
+00:09 +158 ~29: apps/desktop/test/screens_test.dart: GH30-AC13 settings show the MCP switch, the set-up line, and the sign-in of the mcp profile
+00:09 +159 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:09 +160 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:09 +161 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +162 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +163 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +164 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +165 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +166 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +167 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +168 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +169 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +170 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +171 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +172 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:10 +173 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +174 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +175 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +176 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +177 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +178 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +179 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +180 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +181 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +182 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +183 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +184 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +185 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:11 +186 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:12 +187 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:12 +188 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the query, the selection, the place, the details, and the keys stay after a trip to Sessions and Settings
+00:12 +189 ~29: apps/desktop/test/navigation_test.dart: GH133-AC12 the open reader and its keys stay after a trip to Settings
+00:12 +190 ~29: apps/desktop/test/navigation_test.dart: GH135-AC1 each destination shows its content, and the actions stay
+00:13 +191 ~29: apps/desktop/test/navigation_test.dart: GH135-AC1 the count is the number of links of the list, and it stays hidden while the server has more
+00:14 +192 ~29: apps/desktop/test/navigation_test.dart: GH135-AC3 the sidebar leaves at least 800 pixels for the panes
+00:14 +193 ~29: apps/desktop/test/navigation_test.dart: GH135-AC3 a window that shrinks and grows keeps the list, the query, and the selection
+00:14 +194 ~29: apps/desktop/test/navigation_test.dart: GH135-AC4 the choice of the sidebar stays after a start
+00:15 +195 ~29: apps/desktop/test/navigation_test.dart: GH135-AC4 a stored value that is not valid gives the tabs
+00:15 +196 ~29: apps/desktop/test/navigation_test.dart: GH135-AC5 the drawer works with the keyboard
+00:15 +197 ~29: apps/desktop/test/navigation_test.dart: GH135-AC6 a session label opens the session in Sessions, and Back returns to the same list
+00:16 +198 ~29: apps/desktop/test/navigation_test.dart: GH135-AC7 a row shows the marker, the host, the session, the state, and the date
+00:16 +199 ~29: apps/desktop/test/navigation_test.dart: GH135-AC7 the marker has the color that the web app gives
+00:16 +200 ~29: All tests passed!

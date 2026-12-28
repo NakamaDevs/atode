@@ -1,0 +1,118 @@
+Output of mise run desktop:notarize:rehearse: ad hoc signature, no Developer ID, no notarization, no upload.
+
+[12:18:04]: fastlane 2.243.0 (Ruby 4.0.10, bundler)
+[12:18:05]: ---------------------------
+[12:18:05]: --- Step: opt_out_usage ---
+[12:18:05]: ---------------------------
+[12:18:05]: Disabled upload of used actions
+[12:18:05]: Driving the lane 'mac rehearse' 🚀
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: Step: hdiutil attach -quiet -readonly -nobrowse -mountpoint <tmp>/atode-dmg20261228-66714-lu68wz build/desktop/Atode-0.13.2-macos-arm64.dmg
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: $ hdiutil attach -quiet -readonly -nobrowse -mountpoint <tmp>/atode-dmg20261228-66714-lu68wz build/desktop/Atode-0.13.2-macos-arm64.dmg
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: Step: ditto <tmp>/atode-dmg20261228-66714-lu68wz/Atode.app <tmp>/atode-mac20261228-66714-sh5syk/Atode.app
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: $ ditto <tmp>/atode-dmg20261228-66714-lu68wz/Atode.app <tmp>/atode-mac20261228-66714-sh5syk/Atode.app
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: Step: hdiutil detach -quiet <tmp>/atode-dmg20261228-66714-lu68wz
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: $ hdiutil detach -quiet <tmp>/atode-dmg20261228-66714-lu68wz
+[12:18:05]: ---------------------------
+[12:18:05]: --- Step: shell command ---
+[12:18:05]: ---------------------------
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: Step: codesign --force --options runtime --timestamp\=none --sign - <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/App.framework
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: $ codesign --force --options runtime --timestamp\=none --sign - <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/App.framework
+[12:18:05]: ▸ <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/App.framework: replacing existing signature
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: Step: codesign --force --options runtime --timestamp\=none --sign - <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/FlutterMacOS.framework
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: $ codesign --force --options runtime --timestamp\=none --sign - <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/FlutterMacOS.framework
+[12:18:05]: ▸ <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/FlutterMacOS.framework: replacing existing signature
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: Step: codesign --force --options runtime --timestamp\=none --sign - <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/objective_c.framework
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: $ codesign --force --options runtime --timestamp\=none --sign - <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/objective_c.framework
+[12:18:05]: ▸ <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/objective_c.framework: replacing existing signature
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: Step: codesign --force --options runtime --timestamp\=none --entitlements fastlane/atode-cli.entitlements --sign - <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Resources/bin/atode
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: $ codesign --force --options runtime --timestamp\=none --entitlements fastlane/atode-cli.entitlements --sign - <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Resources/bin/atode
+[12:18:05]: ▸ <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Resources/bin/atode: replacing existing signature
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: Step: codesign --force --options runtime --timestamp\=none --entitlements apps/desktop/macos/Runner/Release.entitlements --sign - <tmp>/atode-mac20261228-66714-sh5syk/Atode.app
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: $ codesign --force --options runtime --timestamp\=none --entitlements apps/desktop/macos/Runner/Release.entitlements --sign - <tmp>/atode-mac20261228-66714-sh5syk/Atode.app
+[12:18:05]: ▸ <tmp>/atode-mac20261228-66714-sh5syk/Atode.app: replacing existing signature
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: Step: codesign --verify --deep --strict --verbose\=2 <tmp>/atode-mac20261228-66714-sh5syk/Atode.app
+[12:18:05]: --------------------------------------------------------------------
+[12:18:05]: $ codesign --verify --deep --strict --verbose\=2 <tmp>/atode-mac20261228-66714-sh5syk/Atode.app
+[12:18:06]: ▸ --prepared:<tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/objective_c.framework/Versions/Current/.
+[12:18:06]: ▸ --validated:<tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/objective_c.framework/Versions/Current/.
+[12:18:06]: ▸ --prepared:<tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/App.framework/Versions/Current/.
+[12:18:06]: ▸ --validated:<tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/App.framework/Versions/Current/.
+[12:18:06]: ▸ --prepared:<tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/FlutterMacOS.framework/Versions/Current/.
+[12:18:06]: ▸ --validated:<tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Frameworks/FlutterMacOS.framework/Versions/Current/.
+[12:18:06]: ▸ <tmp>/atode-mac20261228-66714-sh5syk/Atode.app: valid on disk
+[12:18:06]: ▸ <tmp>/atode-mac20261228-66714-sh5syk/Atode.app: satisfies its Designated Requirement
+[12:18:06]: --------------------------------------------------------------------
+[12:18:06]: Step: <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Resources/bin/atode --version
+[12:18:06]: --------------------------------------------------------------------
+[12:18:06]: $ <tmp>/atode-mac20261228-66714-sh5syk/Atode.app/Contents/Resources/bin/atode --version
+[12:18:06]: ▸ atode 0.9.0
+[12:18:06]: ---------------------------
+[12:18:06]: --- Step: shell command ---
+[12:18:06]: ---------------------------
+
++---------------------------------------------+
+|              fastlane summary               |
++------+------------------------+-------------+
+| Step | Action                 | Time (in s) |
++------+------------------------+-------------+
+| 1    | opt_out_usage          | 0           |
+| 2    | hdiutil attach -quiet  | 0           |
+|      | -readonly -nobrowse    |             |
+|      | -mountpoint /var/fo    |             |
+| 3    | ditto                  | 0           |
+|      | <tmp>                  |             |
+|      |                       |             |
+|      |        atode-          |             |
+| 4    | hdiutil detach -quiet  | 0           |
+|      | <tmp>                  |             |
+|      | 1cn2w19p0rmdkn85cr     |             |
+| 5    | shell command          | 0           |
+| 6    | codesign --force       | 0           |
+|      | --options runtime      |             |
+|      | --timestamp\=none      |             |
+|      | --sign -               |             |
+| 7    | codesign --force       | 0           |
+|      | --options runtime      |             |
+|      | --timestamp\=none      |             |
+|      | --sign -               |             |
+| 8    | codesign --force       | 0           |
+|      | --options runtime      |             |
+|      | --timestamp\=none      |             |
+|      | --sign -               |             |
+| 9    | codesign --force       | 0           |
+|      | --options runtime      |             |
+|      | --timestamp\=none      |             |
+|      | --entitl               |             |
+| 10   | codesign --force       | 0           |
+|      | --options runtime      |             |
+|      | --timestamp\=none      |             |
+|      | --entitl               |             |
+| 11   | codesign --verify      | 0           |
+|      | --deep --strict        |             |
+|      | --verbose\=2           |             |
+|      | <tmp>                  |             |
+| 12   | <tmp>                  | 0           |
+|      |                       |             |
+|      |        atode-mac202    |             |
+| 13   | shell command          | 5           |
++------+------------------------+-------------+
+
+[12:18:11]: fastlane.tools finished successfully 🎉
+exit: 0
