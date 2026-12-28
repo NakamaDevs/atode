@@ -4,6 +4,11 @@ Date: 2026-12-28. Both runs used the same script and Maestro flows, from
 commit `2aae9468`. Each run used a new Android 15 emulator and a new install.
 All links are synthetic.
 
+The branch got a new base after the runs, so `2aae9468` is not in its
+history. The same change is in the commit "docs(mobile): give each criterion
+of the lost share spec its own block". The rebase did not change the mobile
+app, the script, or the flows.
+
 | APK | Commit | Command options | Output |
 |---|---|---|---|
 | Old code | `b359dbe9` | `--label before --timing-only --runs 6` | [old-code-output.txt](old-code-output.txt) |
