@@ -21,7 +21,7 @@ dependencies:
   crypto: 3.0.8
   # The same beta that atode_mcp pins. It was published on 2026-11-18. See
   # docs/research/2026-12-09-mcp-client-spike.md.
-  dart_mcp: 0.6.0-beta.0
+  dart_mcp: 0.6.0-beta.1
   # 4.0.0 was published on 2025-02-19. It checks the ES256 and RS256
   # signatures of passkeys in pure Dart (GH-53).
   pointycastle: 4.0.0

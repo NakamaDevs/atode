@@ -12,7 +12,7 @@ dependencies:
   async: 2.13.1
   # A beta: the first version with the 2026-07-28 revision of MCP. See
   # docs/research/2026-12-09-mcp-client-spike.md.
-  dart_mcp: 0.6.0-beta.0
+  dart_mcp: 0.6.0-beta.1
   stream_channel: 2.1.4
 
 dev_dependencies:

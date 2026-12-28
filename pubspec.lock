@@ -165,10 +165,10 @@ packages:
     dependency: transitive
     description:
       name: dart_mcp
-      sha256: "5f6d8abf8547aa1ee20bce2f62ac3dc6b322cc007f73b250527e4fe152f307b1"
+      sha256: "5271859517c2a5742bf1823129d2c5962b03cc24f173d19525ffd4ef743da66f"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.0-beta.0"
+    version: "0.6.0-beta.1"
   ffi:
     dependency: transitive
     description:
