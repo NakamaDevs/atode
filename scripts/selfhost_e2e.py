@@ -1,4 +1,4 @@
-"""The GH-113 self-hosting E2E: GH113-AC3 to AC8. Run `mise run e2e:selfhost`.
+"""The GH-113 self-hosting E2E: GH113-AC3 to AC8, and GH168-AC1 to AC3. Run `mise run e2e:selfhost`.
 
 It runs the shell blocks of docs/self-hosting.md that have an `e2e:` marker,
 in new empty folders, with the released images. It needs Docker, Chrome, and
@@ -39,7 +39,11 @@ EVIDENCE = ROOT / "build" / "evidence" / "gh113-selfhost-e2e-output.txt"
 REMOTE = "https://raw.githubusercontent.com/NakamaDevs/atode/main/"
 # caddy:2.10-alpine (v2.10.2), built 2026-02-11.
 CADDY = "caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
-EXTENSION = "hcmmleoimidfhekojfiemiehkocohfod"
+# The ZIP of the GitHub release, and the Chrome Web Store item (#168).
+EXTENSIONS = {
+    "GitHub": "hcmmleoimidfhekojfiemiehkocohfod",
+    "Chrome Web Store": "demonegdocanclehldpdkjjfacaddibe",
+}
 LINK = "https://example.com/gh113"
 lock = threading.Lock()
 lines: list[str] = []
@@ -110,8 +114,9 @@ class Flow:
         with settings.open("a") as file:
             file.write(f"ATODE_PORT={self.port}\n")
 
-    def sign_up(self, origin: str, rules: str = "") -> str:
-        """Makes an account with the invite, and returns its token."""
+    def sign_up(self, origin: str, rules: str = "", extensions: dict[str, str] | None = None) -> str:
+        """Makes an account with the invite, and returns its token. Then it
+        completes the sign-in of each of the [extensions]."""
         invite = self.step("invite").strip()
         self.secrets += [invite, invite.partition("#")[2]]
         self.check("the invite link has the public address", re.fullmatch(re.escape(origin) + r"/invite#[\w-]{43}", invite) is not None)
@@ -120,6 +125,8 @@ class Flow:
         extra = {"ATODE_INVITE": invite, "ATODE_TOKEN_FILE": str(file)}
         if rules:
             extra["ATODE_HOST_RULES"] = rules
+        if extensions:
+            extra["ATODE_SIGN_IN_EXTENSIONS"] = json.dumps(extensions)
         for line in self.run(["dart", "run", "bin/selfhost_sign_up.dart"], env=extra, cwd=ROOT / "e2e").splitlines():
             if line.startswith("PASS"):
                 self.say(line)
@@ -170,12 +177,13 @@ class Flow:
 def local(flow: Flow) -> None:
     flow.download()
     flow.step("start")
-    token = flow.sign_up(f"http://localhost:{flow.port}")
+    token = flow.sign_up(f"http://localhost:{flow.port}", extensions=EXTENSIONS)
     flow.step("save", env={"ATODE_TOKEN": token})
     links = sorted(flow.listed(token))
     flow.check("GH113-AC4 the token lists both saved links", links == ["https://example.com/", LINK])
-    flow.check("GH113-AC7 the sign-in page opens for the released extension", flow.authorize(EXTENSION) == 200)
-    flow.check("GH113-AC7 another extension ID is refused", flow.authorize("a" * 32) == 400)
+    for build, extension in EXTENSIONS.items():
+        flow.check(f"GH113-AC7 the sign-in page opens for the {build} build", flow.authorize(extension) == 200)
+    flow.check("GH168-AC3 another extension ID is refused", flow.authorize("a" * 32) == 400)
     flow.step("backup")
     dump = flow.folder / "atode.dump"
     flow.check(f"the backup is private and has {dump.stat().st_size} bytes", dump.stat().st_mode & 0o77 == 0)
@@ -215,6 +223,7 @@ def main() -> int:
     say(f"commit: {git.stdout.strip()}")
     say(f"files:  {REMOTE if remote else 'this checkout'}")
     say("differences from the guide: another port; Caddy in a container with its own certificate")
+    say("limit: the sign-in requests use the ID of the Chrome Web Store item; the Store build itself is not loaded (#168)")
     host = subprocess.run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], capture_output=True, text=True, check=True).stdout.strip()
     failed = False
     with tempfile.TemporaryDirectory(prefix="atode-gh113-") as name:

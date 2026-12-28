@@ -100,7 +100,8 @@ Scenario: GH113-AC6 The setup works with HTTPS behind a reverse proxy
 ```gherkin
 Scenario: GH113-AC7 The Chrome extension can sign in on another host name
   Given a self-hosted server
-  When the sign-in page opens for the extension ID of the release ZIP
+  When the sign-in page opens for the extension ID of the release ZIP, or of
+  the Chrome Web Store (#168)
   Then the server shows the sign-in page
   And it refuses another extension ID
 ```

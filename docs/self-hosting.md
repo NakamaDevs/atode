@@ -78,10 +78,15 @@ server, for example `https://atode.example.com/`. On the same computer,
 | Client | On your server |
 |---|---|
 | Web app | Open the address of the server. |
-| Chrome extension | "Sign in" works with the ZIP of the [GitHub release](https://github.com/NakamaDevs/atode/releases). The server accepts only the ID of that build. An extension with another ID needs a token. |
+| Chrome extension | "Sign in" works with the version from the [Chrome Web Store](https://chromewebstore.google.com/detail/atode/demonegdocanclehldpdkjjfacaddibe) and with the ZIP of the [GitHub release](https://github.com/NakamaDevs/atode/releases). The server accepts only these two IDs. An extension with another ID needs a token. |
 | CLI and local MCP server | `atode login --server <address>`. See [the CLI guide](cli.md). |
 | Desktop app | Enter the address, then select "Sign in". See [the desktop guide](desktop.md). |
 | Mobile app | Needs `https`. Paste a token. Passkey sign-in in the iOS app does not work, because the app is tied to the host name of NakamaDevs. |
+
+If you started your server before December 28, 2026, its `compose.yaml` can
+refuse "Sign in" of the Chrome Web Store version. Download the new
+`compose.yaml` and start again, as in [step 8](#8-update). Your settings and
+your data stay. A token works with no update.
 
 To make a token, open the account page in the web app, enter a name for the
 client, and add it. The page shows the token one time.

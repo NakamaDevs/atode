@@ -78,12 +78,14 @@ class SelfhostComposeTest(unittest.TestCase):
             for value in ("nakamadevs.com", "exe.xyz", "exedev", "303818", "SZP43QR59Q", "hectorddmx"):
                 self.assertNotIn(value, text, name)
 
-    def test_GH113_AC1_the_extension_id_is_the_one_of_the_manifest(self) -> None:
+    def test_GH168_the_extension_ids_are_the_ones_of_the_main_server(self) -> None:
         main = (ROOT / "deploy" / "compose.yaml").read_text(encoding="utf-8")
-        extension = self.services["server"]["environment"]["ATODE_EXTENSION_IDS"]
+        ids = self.services["server"]["environment"]["ATODE_EXTENSION_IDS"]
         line = next(line for line in main.splitlines() if "ATODE_EXTENSION_IDS:" in line and not line.lstrip().startswith("#"))
-        # The manifest ID is the first ID of the main server (#84).
-        self.assertEqual(line.split(":", 1)[1].strip().split(",")[0], extension)
+        # First the manifest ID of the GitHub ZIP, then the Chrome Web Store
+        # item (#84). test_deploy_files.py checks both IDs.
+        self.assertEqual(line.split(":", 1)[1].strip(), ids)
+        self.assertEqual(len(ids.split(",")), 2)
 
     def test_GH113_AC2_a_missing_password_stops_compose(self) -> None:
         result = compose_config()
@@ -102,6 +104,13 @@ class SelfhostComposeTest(unittest.TestCase):
 
 
 class SelfhostGuideTest(unittest.TestCase):
+    def test_GH168_the_guide_names_both_builds_and_the_update(self) -> None:
+        text = " ".join(GUIDE.read_text(encoding="utf-8").split())
+        row = next(x for x in GUIDE.read_text(encoding="utf-8").splitlines() if x.startswith("| Chrome extension |"))
+        self.assertIn("Chrome Web Store", row)
+        self.assertIn("GitHub release", row)
+        self.assertIn("If you started your server before", text)
+
     def test_GH113_AC9_the_site_and_the_docs_link_to_the_guide(self) -> None:
         self.assertTrue(GUIDE.is_file())
         site = (ROOT / "site" / "index.html").read_text(encoding="utf-8")

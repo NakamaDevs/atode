@@ -23,6 +23,12 @@ under the new version. See `docs/releasing.md`.
 - The privacy policy says that the backup of an iPhone or iPad can hold the
   copy of the links (#132).
 
+### Fixed
+
+- `deploy/selfhost/compose.yaml` also allows the ID of the Chrome Web Store
+  version, so its "Sign in" works on a self-hosted server (#168). On an
+  existing server, download the new file and start again.
+
 ## [0.17.0] - 2026-12-28
 
 ### Changed

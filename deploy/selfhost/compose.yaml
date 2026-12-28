@@ -44,8 +44,9 @@ services:
       SERVERPOD_API_SERVER_PUBLIC_PORT: ${ATODE_PUBLIC_PORT:-${ATODE_PORT:-8080}}
       # The admin site is not published here.
       SERVERPOD_WEB_SERVER_PUBLIC_HOST: ${ATODE_PUBLIC_HOST:-localhost}
-      # The Chrome extension of the release ZIP. The ID is public.
-      ATODE_EXTENSION_IDS: hcmmleoimidfhekojfiemiehkocohfod
+      # The Chrome extension: first the ZIP of the GitHub release, then the
+      # Chrome Web Store. "Sign in" works for these IDs only. They are public.
+      ATODE_EXTENSION_IDS: hcmmleoimidfhekojfiemiehkocohfod,demonegdocanclehldpdkjjfacaddibe
       # The proxy reaches the server through the Docker network, whose
       # address can be in any private range. Only this host reaches the
       # port, so X-Forwarded-For from these ranges comes from your proxy.

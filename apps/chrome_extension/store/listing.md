@@ -21,45 +21,50 @@ The short description is the `description` of
 
 ## Detailed description
 
-Atode saves the page you are on to a reading list. Click the Atode button
-and choose "Save this page", or right-click a page or a link and choose
-"Save to Atode". You can also save all tabs of a window as a session.
+Paste the text in the block with no change. Each paragraph is one line.
 
-- A save happens only when you ask. Atode keeps the address, the title,
-  and the save time of each page that you save. It does not read the page
-  content or your history.
-- "Save all tabs" saves each web tab of the window, pinned tabs too, as
-  one session. You can type a name for it. Then Atode shows the session
-  in the Atode web app and closes the saved tabs. Pinned tabs stay open,
-  and so does each tab that was not saved. If the web app does not open,
-  no tab closes. Options change what closes, and can make a click on the
-  button save all tabs. "Sessions" in the popup lists your sessions and
-  opens one again in a new window. Sessions need a sign-in and a
-  connection. "Open Atode" shows your links in the Atode web app.
-- Keyboard shortcuts save this tab or all tabs. You can change them in
-  Chrome.
-- Atode does not save the same page twice. It ignores tracking parameters
-  in the address when it compares pages.
-- Sign in to your Atode account to see your links. The popup lists them
-  from the server, 50 at a time, with a "More" button. The search field
-  searches the titles and addresses on the server. You can open a link,
-  mark it read or unread, and archive it. These changes need a
-  connection.
-- When you save one page or link with no connection, or before you sign
-  in, the save waits in the browser. The popup shows it as "Waits for the
-  server". Atode sends it after you sign in, or when the connection
-  comes back.
-- To sign in, choose "Set up sync" in the popup, then "Sign in" on the
-  options page. Your links are then also in the Atode web app and on
-  your other devices.
-- An Atode account needs an invite from the owner of the server. You sign
-  in with a passkey or with GitHub. "Delete account" on the options page
-  opens the page of the server that deletes the account and its data.
-- You can use the default server, https://atode.nakamadevs.com/, or set
-  the address of an Atode server that you run yourself. That server needs
-  https, unless it runs on the same computer.
+```text
+Save the page you are on and read it later. Atode keeps your reading list in one place: in Chrome, in the Atode web app, and on your other devices.
 
-Atode is open source: https://github.com/NakamaDevs/atode
+SAVE A PAGE
+• Click the Atode button and choose "Save this page".
+• Or right-click a page or a link and choose "Save to Atode".
+• Or use a keyboard shortcut. You can change the shortcuts in Chrome.
+• Atode does not save the same page twice. It ignores tracking parameters when it compares addresses.
+• With no connection, or before you sign in, the save of a page or link waits in the browser. Atode sends it later.
+
+SAVE ALL YOUR TABS
+• "Save all tabs" saves each web tab of the window as one session. You can give it a name.
+• Atode shows the session in the web app, and then closes the saved tabs. Pinned tabs stay open. If the web app does not open, no tab closes.
+• Choose "Sessions" to open all the tabs again in a new window.
+• In "Settings", you can choose to keep the tabs open.
+• Sessions, your list, and the search need a sign-in and a connection.
+
+FIND IT AGAIN
+• See your saved links in the popup, and search their titles and addresses.
+• Open a link, mark it read or unread, or archive it.
+• Choose "Open Atode" to open the web app.
+
+YOUR DATA
+• Atode saves a page only when you ask. It keeps the address, the title, and the time. It does not read the content of the page or your browsing history.
+• Your links go only to the server that you choose. Before you sign in, the settings page lists what Atode sends.
+• You can delete your account and its data. After you sign in, "Delete account" on the settings page opens the page for this.
+• Privacy policy: https://atode.nakamadevs.com/privacy
+
+CREATE AN ACCOUNT
+Right now, the default server at https://atode.nakamadevs.com/ is invite-only. You need an invite to make an account. Then choose "Set up sync" in the popup and "Sign in", with a passkey or with GitHub.
+
+With no invite, you can run your own server.
+
+RUN YOUR OWN SERVER
+Atode is open source. You can keep your links on a server that you run yourself with Docker.
+1. Follow the guide: https://github.com/NakamaDevs/atode/blob/main/docs/self-hosting.md
+2. In the popup, choose "Settings" and enter the address of your server. It needs https, unless it runs on the same computer.
+3. Choose "Sign in" with a passkey, or paste an API token of your server.
+
+SOURCE CODE AND HELP
+https://github.com/NakamaDevs/atode
+```
 
 ## Images
 
@@ -85,19 +90,27 @@ image 2 the option "Keep the tabs open" is on, so the popup shows the result.
 
 | Claim | Source |
 |---|---|
-| "Save this page" and menu item save | `apps/chrome_extension/lib/src/save_page_button.dart`, `apps/chrome_extension/web/background.dart`, `lib/src/chrome_api.dart` (`contexts: page, link`) |
-| Address, title, and save time only | `lib/src/tab_saver.dart`, `packages/atode_client/lib/src/link_mapping.dart`; no `scripting` permission, no content script |
-| All tabs of a window, close, sessions | `lib/src/session_service.dart`, `lib/src/sessions_view.dart`, `lib/src/tab_options.dart` |
-| No tab closes when the web app does not open | `lib/src/session_service.dart` (`webAppLoaded`), GH109-AC25 |
+| "Save this page" and "Save to Atode" | `lib/src/save_page_button.dart`, `web/background.dart`, `lib/src/chrome_api.dart` (`contexts: page, link`) |
 | Keyboard shortcuts | `commands` in `web/manifest.json` |
-| The page that deletes the account | `lib/src/options_view.dart` ("Delete account"), `docs/specs/gh-105-account-deletion.md` |
 | No duplicate save, tracking parameters ignored | `packages/atode_core/lib/src/normalize_url.dart` |
-| Popup lists from the server, 50 at a time, "More", search | `lib/src/popup_view.dart`, `lib/src/popup_controller.dart`, `lib/src/link_service.dart` (`pageSize`) |
-| Open, read, unread, archive; changes need a connection | `lib/src/popup_view.dart` |
-| A save waits with no connection or before sign-in | `lib/src/link_service.dart` (`Outbox`), `lib/src/popup_view.dart` ("Waits for the server") |
-| Sign-in path | `lib/src/popup_view.dart` ("Set up sync"), `lib/src/options_view.dart` ("Sign in"), `lib/src/sign_in_commands.dart` |
-| Invite, passkey, GitHub | `docs/passkeys.md`, `docs/client-sign-in.md` |
-| Server of your choice, with https | `lib/src/options_controller.dart` (`defaultServerUrl`), `lib/src/server_url.dart` (`parseNewServerUrl`), GH132-AC2 |
+| A save waits with no connection or before sign-in | `lib/src/link_service.dart` (`Outbox`), `lib/src/links_view.dart` ("Waits for the server") |
+| All tabs of a window as one session, with a name; the web app opens, then the saved tabs close; pinned tabs stay | `lib/src/session_service.dart` (`save`), `lib/src/tab_options.dart` |
+| No tab closes when the web app does not open | `lib/src/session_service.dart` (`webAppLoaded`), GH109-AC25 |
+| "Sessions" opens the tabs in a new window | `lib/src/sessions_view.dart`, `lib/src/session_service.dart` (`open`) |
+| "Settings" can keep the tabs open | `lib/src/tab_options_view.dart` ("Keep the tabs open after "Save all tabs"") |
+| Sessions, the list, and the search need a sign-in and a connection | `lib/src/session_service.dart`, `lib/src/link_service.dart` |
+| Links in the popup, search in titles and addresses | `lib/src/popup_view.dart`, `lib/src/link_service.dart` |
+| Open, read, unread, archive | `lib/src/links_view.dart` |
+| "Open Atode" opens the web app, at its Sessions page | `lib/src/popup_header.dart`, `lib/src/session_service.dart` (`openWeb`) |
+| Address, title, and time only; no content, no history | `lib/src/tab_saver.dart`, `packages/atode_client/lib/src/link_mapping.dart`; no `scripting` or `history` permission, no content script |
+| The links go to the server that the person chooses | `lib/src/options_controller.dart` (`defaultServerUrl`), `lib/src/link_service.dart` |
+| The settings page lists what Atode sends | `lib/src/options_view.dart` (`_Disclosure`), GH132-AC1 |
+| "Delete account" after a sign-in | `lib/src/options_controller.dart` (`accountDeletionUrl`), `docs/specs/gh-105-account-deletion.md` |
+| Invite, "Set up sync", "Sign in", passkey, GitHub | `lib/src/links_view.dart`, `lib/src/options_view.dart`, `docs/passkeys.md`, `docs/client-sign-in.md` |
+| Your own server with Docker; "Sign in" with a passkey, or a token | `docs/self-hosting.md`, `deploy/selfhost/compose.yaml` (#168) |
+| The address needs https, except on the same computer | `lib/src/server_url.dart` (`parseNewServerUrl`), GH132-AC2 |
+
+Paths that start with `lib/` or `web/` are in `apps/chrome_extension/`.
 
 ## Open items
 
@@ -109,11 +122,12 @@ image 2 the option "Keep the tabs open" is on, so the popup shows the result.
   sentence about "Delete account". On 2026-12-24 its one image showed the
   popup of an older version, with no "Save this page". The image was not
   looked at again.
-- The sentence about https (#132) is true only from 0.17.0 on.
-  Paste the text when that version is live, or leave that sentence out.
-- The "Sign in" of the Store build does not work with the files in
-  `deploy/selfhost/`: they allow only the ID of the GitHub build. A token
-  works.
+- The sentence about https, and the one about the list on the settings page,
+  are true only from 0.17.0 on (#132). Paste the text when that version is
+  live, or leave the two sentences out. A saved draft is not public.
+- "Sign in" of the Store build on a self-hosted server needs the
+  `deploy/selfhost/compose.yaml` of #168 on `main`. The owner of an existing
+  server downloads it and starts again. A token works with each version.
 - The owner looks at the new images and uploads them (GH84-AC6).
 - The claims about sessions, shortcuts (#109), and the account deletion
   (#105) are new in 0.14.0. Check them against the released 0.14.0 Store
