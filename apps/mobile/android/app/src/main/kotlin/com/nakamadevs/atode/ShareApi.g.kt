@@ -464,6 +464,10 @@ class ShareReceiver(private val binaryMessenger: BinaryMessenger, private val me
       ShareApiPigeonCodec()
     }
   }
+  /**
+   * Gives [item] to Dart. An item with no data tells Dart to read the inbox
+   * (GH-169).
+   */
   suspend fun onShare(itemArg: SharedItem)
 {
     val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""

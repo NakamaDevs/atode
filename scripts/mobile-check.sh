@@ -84,19 +84,22 @@ for rule in 'android:fullBackupContent="@xml/backup_rules"' \
     exit 1
   fi
 done
-for prefs in FlutterSecureStorage.xml FlutterSecureKeyStorage.xml; do
-  exclude="<exclude domain=\"sharedpref\" path=\"$prefs\"/>"
+# GH-169: they also leave out the share inbox.
+for exclude in \
+  '<exclude domain="sharedpref" path="FlutterSecureStorage.xml"/>' \
+  '<exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml"/>' \
+  '<exclude domain="file" path="inbox"/>'; do
   for file in "$res/backup_rules.xml" "$res/data_extraction_rules.xml"; do
     want=1
     case "$file" in *data_extraction*) want=2 ;; esac
     found=$(grep -F -c "$exclude" "$file" || true)
     if [ "$found" -ne "$want" ]; then
-      echo "mobile-check.sh: $file must exclude $prefs ($want times)." >&2
+      echo "mobile-check.sh: $file must have $exclude ($want times)." >&2
       exit 1
     fi
   done
 done
-echo "Android backup: the secure store is excluded."
+echo "Android backup: the secure store and the share inbox are excluded."
 mise exec -- dart format --output=none --set-exit-if-changed lib test integration_test pigeons
 flutter test --suppress-analytics
 

@@ -39,6 +39,8 @@ abstract class ShareHost {
 /// Each later share while the app runs (warm start, V2-AC10).
 @FlutterApi()
 abstract class ShareReceiver {
+  /// Gives [item] to Dart. An item with no data tells Dart to read the inbox
+  /// (GH-169).
   void onShare(SharedItem item);
 }
 

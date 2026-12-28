@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Backup and device transfer on Android 12 and later (GH20-AC8). The
-     same rule as backup_rules.xml: the secure store stays out. -->
+     same rule as backup_rules.xml: the secure store stays out. The
+     share inbox stays out too: it can hold a full shared text (GH-169). -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="FlutterSecureStorage.xml"/>
         <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml"/>
+        <exclude domain="file" path="inbox"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="FlutterSecureStorage.xml"/>
         <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml"/>
+        <exclude domain="file" path="inbox"/>
     </device-transfer>
 </data-extraction-rules>

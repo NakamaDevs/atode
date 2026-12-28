@@ -17,8 +17,9 @@ import kotlinx.coroutines.launch
 /**
  * The one activity of the app. It receives `ACTION_SEND` with plain text
  * and writes each share to the [ShareInbox], where Dart reads it on start
- * (V2-AC9) and on resume (V2-AC10). The file stays until Dart saved the
- * link, also when Android makes the activity again (GH-169).
+ * (V2-AC9), on resume, and after [onNewIntent] (V2-AC10). The file stays
+ * until Dart saved the link, also when Android makes the activity again
+ * (GH-169).
  *
  * When the phone cannot write the file, the share goes to Dart through
  * Pigeon: [takePendingShare] on start, [ShareReceiver.onShare] later.
@@ -63,17 +64,19 @@ class MainActivity : FlutterActivity(), ShareHost, AppHost, LinkHost {
         setIntent(intent)
         val item = sharedItem(intent) ?: return
         Log.i(TAG, "share: onNewIntent")
-        // onResume always follows, and Dart reads the inbox on resume.
-        if (inbox.write(item)) return
+        val written = inbox.write(item)
         val target = receiver
         if (!dartReady || target == null) {
-            // Dart has not asked yet: it takes this one when it starts.
-            pending = item
+            // Dart has not asked yet: it reads the inbox when it starts.
+            if (!written) pending = item
             return
         }
         scope.launch {
             try {
-                target.onShare(item)
+                // An item with no data tells Dart to read the inbox. In
+                // split screen, Flutter reports a resume only when the
+                // window also has the focus.
+                target.onShare(if (written) SharedItem() else item)
             } catch (error: FlutterError) {
                 // Dart shows its own errors; nothing to add here.
             }

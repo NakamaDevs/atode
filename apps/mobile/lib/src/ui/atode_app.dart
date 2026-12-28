@@ -139,7 +139,11 @@ class _AtodeMobileAppState extends State<AtodeMobileApp>
   }
 
   @override
-  void onShare(SharedItem item) => _enqueue(() => _controller.receive(item));
+  void onShare(SharedItem item) {
+    // An item with no data says that a new share is in the inbox (GH-169).
+    if (widget.inbox != null && item == SharedItem()) return _readInbox();
+    _enqueue(() => _controller.receive(item));
+  }
 
   void _enqueue(Future<void> Function() step) {
     _queue = _queue.then((_) => step()).catchError((Object _) {});

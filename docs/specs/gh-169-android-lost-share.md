@@ -31,9 +31,12 @@ its own engine.
 3. **The rules for an old intent do not change.** An activity with a saved
    state, or a start from the recent apps, does not read its intent. This is
    now safe: the first activity wrote the share to the inbox.
-4. **`onNewIntent` needs no signal to Dart.** Android always calls
-   `onResume` after `onNewIntent`, and Dart reads the inbox on each resume.
-   If Dart is not ready, it reads the inbox when it starts.
+4. **`onNewIntent` tells Dart to read the inbox.** Dart also reads it on
+   resume, but that is not sufficient. In split screen, Flutter reports
+   `resumed` only when the window also has the focus. The signal is
+   `ShareReceiver.onShare` with an item that has no data, so the Swift code
+   needs no new call. If Dart is not ready, it reads the inbox when it
+   starts. Two reads of the inbox do not save a share two times.
 5. **A share that Dart reads two times gives one link.** This occurs when
    the activity or the process ends after the save and before the delete.
    The store has one link for each normalized URL, so the second read adds
@@ -41,8 +44,10 @@ its own engine.
 6. **The second read says "Saved", not "Already saved".** The inbox file has
    the time of the share. If the stored link has a `savedAt` at or after
    that time, this share, or one that waited with it, saved the link.
-7. **Flutter state restoration keeps the message.** The status line goes to
-   the saved state of the activity. On Android, Dart deletes the inbox file
+7. **Flutter state restoration keeps the message for one minute.** The
+   status line and its time go to the saved state of the activity. A new
+   activity drops a message that is older than one minute, because it is
+   about an old share. On Android, Dart deletes the inbox file
    only after the frame that sends the message to the saved state. So a
    re-creation finds the file, the message, or both.
 8. **The old path stays for a failed write.** If the phone cannot write the
@@ -53,10 +58,14 @@ its own engine.
    never writes a larger file. On Android, a person can share a long text
    with a link in it, and version 0.9.0 saves that link. Android itself
    limits an intent to about 1 MB.
-10. **iOS does not change.** The App Group inbox, its size limit, its
+10. **Android backup and device transfer leave out the inbox.** A file can
+    hold the full shared text, not only the link. It stays until a save is
+    successful. A file that Dart cannot read stays in `inbox/rejected/`.
+11. **iOS does not change.** The App Group inbox, its size limit, its
     messages, and the Swift code stay. State restoration and the wait for
-    the frame are only for Android. The Pigeon calls stay. Only the comment
-    of `inboxFolder` changes, and the generated Swift file repeats it.
+    the frame are only for Android. The Pigeon calls stay. Only the comments
+    of `inboxFolder` and `onShare` change, and the generated Swift file
+    repeats them.
 
 Rejected designs:
 
@@ -108,8 +117,9 @@ Proof:
   `share_inbox_test.dart` and `share_screen_test.dart`.
 - On an emulator, for the Kotlin code and the activity: `recreate-check.sh`
   of #166 for each time in the table of the issue, `mise run mobile:e2e`, a
-  forced stop right after a share, and AC4 with a second share during the
-  start.
+  forced stop right after a share, AC4 with a second share during the
+  start, and a share from another app in split screen while Atode is visible
+  with no focus.
 
 ## The end of the process
 
@@ -126,9 +136,6 @@ Proof:
   the activity again with the same intent and no saved state. Atode then
   writes the share again. The list still has one link, and the message can
   be "Already saved".
-- Android can restore the message "Saved" when the person opens the app from
-  the recent apps after Android ended the process. Before, the message was
-  absent. No link is saved again.
 - If the phone cannot write the inbox file, the share is only in memory. A
   re-creation or the end of the process can then lose it, as before.
 - If the person deletes the link in the short time between the save and the

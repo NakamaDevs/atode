@@ -135,9 +135,9 @@ void main() {
     await settleSync(tester);
   });
 
-  testWidgets('GH169-AC3 the next activity still shows "Saved"', (
-    tester,
-  ) async {
+  // Saves a share, then makes the activity again [later] with its state.
+  Future<void> makeAgain(WidgetTester tester, Duration later) async {
+    final start = DateTime.utc(2026, 12, 13, 9);
     answerPendingShare(tester, null);
     final area = memoryArea();
     // The saved state of the activity when Dart deletes the inbox file.
@@ -159,10 +159,41 @@ void main() {
       tester,
       AtodeMobileApp(
         key: UniqueKey(),
-        controller: controllerFor(area),
+        controller: controllerFor(area, clock: () => start.add(later)),
         inbox: inbox,
       ),
     );
+    expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
+    await settleSync(tester);
+  }
+
+  testWidgets('GH169-AC3 the next activity still shows "Saved"', (
+    tester,
+  ) async {
+    await makeAgain(tester, const Duration(seconds: 5));
+    expect(find.text('Saved'), findsOneWidget);
+  });
+
+  testWidgets('GH169-AC3 a start hours later shows no old message', (
+    tester,
+  ) async {
+    await makeAgain(tester, const Duration(hours: 2));
+    expect(find.text('Saved'), findsNothing);
+  });
+
+  testWidgets('GH169-AC4 a signal reads the inbox with no resume', (
+    tester,
+  ) async {
+    answerPendingShare(tester, null);
+    final inbox = _MemoryInbox([]);
+    await pumpApp(
+      tester,
+      AtodeMobileApp(controller: controllerFor(memoryArea()), inbox: inbox),
+    );
+    // In split screen, the app gets the share but not the focus.
+    inbox.items.add(SharedItem(text: 'https://example.com/split'));
+    await sendShare(tester, SharedItem());
+    await tester.pumpAndSettle();
     expect(find.text('Saved'), findsOneWidget);
     expect(find.byKey(const ValueKey('link-row')), findsOneWidget);
     await settleSync(tester);

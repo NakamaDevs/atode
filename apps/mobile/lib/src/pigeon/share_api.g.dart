@@ -374,6 +374,8 @@ class ShareHost {
 abstract class ShareReceiver {
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
+  /// Gives [item] to Dart. An item with no data tells Dart to read the inbox
+  /// (GH-169).
   void onShare(SharedItem item);
 
   static void setUp(

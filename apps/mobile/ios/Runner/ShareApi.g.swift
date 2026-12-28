@@ -434,6 +434,8 @@ class ShareHostSetup {
 ///
 /// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
 protocol ShareReceiverProtocol {
+  /// Gives [item] to Dart. An item with no data tells Dart to read the inbox
+  /// (GH-169).
   @MainActor func onShare(item itemArg: SharedItem) async throws
 }
 class ShareReceiver: ShareReceiverProtocol {
@@ -446,6 +448,8 @@ class ShareReceiver: ShareReceiverProtocol {
   var codec: ShareApiPigeonCodec {
     return ShareApiPigeonCodec.shared
   }
+  /// Gives [item] to Dart. An item with no data tells Dart to read the inbox
+  /// (GH-169).
   @MainActor func onShare(item itemArg: SharedItem) async throws {
     return try await withCheckedThrowingContinuation { continuation in
       let channelName: String = "dev.flutter.pigeon.atode_mobile.ShareReceiver.onShare\(messageChannelSuffix)"

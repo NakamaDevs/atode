@@ -23,10 +23,11 @@ MobileController controllerFor(
   StorageArea? secrets,
   FakeServer? server,
   CheckServer? check,
+  DateTime Function()? clock,
 }) => MobileController.open(
   area,
   secrets: secrets ?? FakeStorageArea(),
-  clock: () => DateTime.utc(2026, 12, 13, 9),
+  clock: clock ?? () => DateTime.utc(2026, 12, 13, 9),
   open: (_) => (backend: server ?? FakeServer(), close: () {}),
   check: check ?? (_) async => ServerCheck.connected,
 );

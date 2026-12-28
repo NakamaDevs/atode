@@ -238,6 +238,21 @@ final class MobileController extends ChangeNotifier {
   /// The result of the last share, or null before the first one.
   String? status;
 
+  /// When the app set [status].
+  DateTime? statusAt;
+
+  /// How long a new activity can show the message of the one before it.
+  static const statusAge = Duration(minutes: 1);
+
+  /// Takes [text] from the saved state of the activity, unless it is about
+  /// an old share (GH169-AC3).
+  void restoreStatus(String? text, DateTime? at) {
+    if (text == null || at == null) return;
+    if (_clock().difference(at).abs() > statusAge) return;
+    status = text;
+    statusAt = at;
+  }
+
   /// The server URL of the saved settings, or null when sync is off. The
   /// token never leaves the secure store.
   String? serverUrl;
@@ -577,6 +592,7 @@ final class MobileController extends ChangeNotifier {
         SaveOutcome.failed => 'The link was not saved.',
       };
     }
+    statusAt = _clock();
     try {
       await _showLinks();
     } on Object {

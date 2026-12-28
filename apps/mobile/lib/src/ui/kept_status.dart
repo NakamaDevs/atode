@@ -20,6 +20,7 @@ class KeptStatus extends StatefulWidget {
 
 class _KeptStatusState extends State<KeptStatus> with RestorationMixin {
   final _status = RestorableStringN(null);
+  final _at = RestorableDateTimeN(null);
 
   @override
   String get restorationId => 'status';
@@ -33,20 +34,24 @@ class _KeptStatusState extends State<KeptStatus> with RestorationMixin {
   @override
   void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
     registerForRestoration(_status, 'message');
+    registerForRestoration(_at, 'at');
     // A share that is newer than the saved state has the newer message.
     if (widget.controller.status == null) {
-      widget.controller.status = _status.value;
-    } else {
-      _keep();
+      widget.controller.restoreStatus(_status.value, _at.value);
     }
+    _keep();
   }
 
-  void _keep() => _status.value = widget.controller.status;
+  void _keep() {
+    _status.value = widget.controller.status;
+    _at.value = widget.controller.statusAt;
+  }
 
   @override
   void dispose() {
     widget.controller.removeListener(_keep);
     _status.dispose();
+    _at.dispose();
     super.dispose();
   }
 
