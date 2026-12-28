@@ -174,6 +174,12 @@ copy of your links in that backup. The system can also copy the links to a
 new device when you move your data. The device token does not go to the new
 device, so you sign in again there.
 
+When you share to Atode on Android, the app keeps the full shared text and
+its subject in its private folder until it has processed the share. If the
+save fails, they stay there until a later save works, or until you clear
+the data of the app or remove it. A file that the app cannot read also
+stays there. Android backup and device transfer leave out this folder.
+
 ## Service providers
 
 Atode shares your data only with these service providers, to run the

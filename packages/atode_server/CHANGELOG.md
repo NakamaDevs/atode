@@ -15,6 +15,9 @@ under the new version. See `docs/releasing.md`.
 - `deploy/selfhost/compose.yaml` uses the image of server 0.17.1 (#113).
 - The self-hosting guide says that you make a token in "Settings", as in the
   web app since server 0.17.0 (#113, #133).
+- The privacy policy says that the Android app keeps the shared text and its
+  subject in a private folder until it has processed the share, and that
+  Android backup and device transfer leave out this folder (#169).
 
 ## [0.17.1] - 2026-12-28
 
