@@ -20,62 +20,15 @@ import 'package:test/test.dart';
 
 import 'package:atode_e2e/atode_server_harness.dart';
 import 'package:atode_e2e/extension_harness.dart';
+import 'package:atode_e2e/store_zip.dart';
 import 'package:atode_e2e/stub_github.dart';
 import 'package:puppeteer/puppeteer.dart';
 
 final root = p.normalize(p.join(Directory.current.path, '..'));
-final storeDir = p.join(root, 'build', 'store');
 final evidence = p.join(root, 'build', 'evidence', 'gh84-store-zip.txt');
 
 /// The ID of the unpacked GitHub build, fixed by its manifest key.
 const unpackedId = 'hcmmleoimidfhekojfiemiehkocohfod';
-
-String pubspecVersion() {
-  final pubspec = File(p.join(root, 'apps', 'chrome_extension', 'pubspec.yaml'))
-      .readAsStringSync();
-  return RegExp(
-    r'^version:\s*(\S+)\s*$',
-    multiLine: true,
-  ).firstMatch(pubspec)!.group(1)!;
-}
-
-/// The Store ZIP of this version, after its line in SHA256SUMS matches.
-File checkedStoreZip(String version) => checkedZip(
-  File(p.join(storeDir, 'atode-chrome-extension-$version-store.zip')),
-);
-
-/// The GitHub ZIP of this version, after its line in SHA256SUMS matches.
-File checkedGitHubZip(String version) => checkedZip(
-  File(p.join(root, 'build', 'atode-chrome-extension-$version.zip')),
-);
-
-/// [zip], after its line in build/store/SHA256SUMS matches.
-File checkedZip(File zip) {
-  final name = p.basename(zip.path);
-  final sums = File(p.join(storeDir, 'SHA256SUMS'));
-  if (!zip.existsSync() || !sums.existsSync()) {
-    throw StateError(
-      '${zip.path} or its SHA256SUMS is missing. Run mise run extension:release first.',
-    );
-  }
-  final line = sums.readAsLinesSync().firstWhere(
-    (line) => line.endsWith('  $name'),
-    orElse: () => throw StateError('SHA256SUMS has no line for $name.'),
-  );
-  final actual = sha256.convert(zip.readAsBytesSync()).toString();
-  if (line.split('  ').first != actual) {
-    throw StateError('$name does not match its SHA-256 in SHA256SUMS.');
-  }
-  return zip;
-}
-
-/// Unpacks [zip] to a new temporary folder.
-Future<Directory> unpack(File zip) async {
-  final folder = Directory.systemTemp.createTempSync('atode-store-zip-');
-  final unzip = await Process.run('unzip', ['-q', zip.path, '-d', folder.path]);
-  if (unzip.exitCode != 0) throw StateError('unzip failed: ${unzip.stderr}');
-  return folder;
-}
 
 /// A deployed server cannot use the stub GitHub (GH53).
 final deployedRun = Platform.environment['ATODE_E2E_SERVER_URL'] != null;

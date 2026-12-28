@@ -61,6 +61,26 @@ and choose "Save this page", or right-click a page or a link and choose
 
 Atode is open source: https://github.com/NakamaDevs/atode
 
+## Images
+
+The files are in `apps/chrome_extension/store/images/`. Upload the
+screenshots in this order. `mise run extension:store-images` makes them
+again from the Store ZIP, with synthetic data (GH84-AC6). Look at each image
+before an upload. The popup shows 1.3 times larger than in Chrome.
+
+| # | File | Headline | Size | Source of the claim |
+|---|---|---|---|---|
+| 1 | `screenshot-1-save-this-page.png` | Save the page you are on and read it later | 1280x800 | The manifest description |
+| 2 | `screenshot-2-save-all-tabs.png` | Save all tabs of a window as one session | 1280x800 | `lib/src/session_service.dart` |
+| 3 | `screenshot-3-sessions.png` | Open a session again in a new window | 1280x800 | `lib/src/session_service.dart` (`open`) |
+| 4 | `screenshot-4-data.png` | See what Atode sends before you sign in | 1280x800 | `lib/src/options_view.dart` (GH132-AC1, from 0.17.0 on) |
+| 5 | `screenshot-5-dark.png` | Light or dark, like your system | 1280x800 | `packages/atode_web_theme/atode.css` (`prefers-color-scheme`) |
+| Small promo tile | `promo-small-440x280.png` | Read it later | 440x280 | The manifest description |
+| Marquee promo tile | `promo-marquee-1400x560.png` | Save the page you are on and read it later | 1400x560 | The manifest description |
+
+Image 4 shows a text that 0.16.0 does not have. Upload it with 0.17.0. In
+image 2 the option "Keep the tabs open" is on, so the popup shows the result.
+
 ## Source of each claim
 
 | Claim | Source |
@@ -94,7 +114,7 @@ Atode is open source: https://github.com/NakamaDevs/atode
 - The "Sign in" of the Store build does not work with the files in
   `deploy/selfhost/`: they allow only the ID of the GitHub build. A token
   works.
-- Store images come from GH84-AC6 (blocked by #87).
+- The owner looks at the new images and uploads them (GH84-AC6).
 - The claims about sessions, shortcuts (#109), and the account deletion
   (#105) are new in 0.14.0. Check them against the released 0.14.0 Store
   ZIP. "Delete account" needs a server with the page `/delete-account`.

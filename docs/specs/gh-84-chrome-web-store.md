@@ -285,11 +285,15 @@ Scenario: GH84-AC6 Make the store images from synthetic data
   Then it writes 1 to 5 PNG screenshots of 1280x800
   And a 128x128 store icon with 96x96 art and transparent padding
   And a 440x280 small promo tile
+  And a 1400x560 marquee promo tile
+  And no screenshot or tile has an alpha channel or the name of a local build
   And no image shows a real account, email, token, or real saved link
 ```
 
-Proof: the capture test checks sizes; a person looks at every image before
-commit. Gate: now.
+Proof: `mise run extension:store-images` (`e2e/capture/store_images_test.dart`)
+and `e2e/test/store_images_test.dart` check the sizes and the text; a person
+looks at every image before commit. The command does not make the store icon.
+Gate: now.
 
 ```gherkin
 Scenario: GH84-AC7 Disclose the data use that the code has

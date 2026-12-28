@@ -13,6 +13,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 - A new sign-in or token needs an `https` server (#132). Plain `http` works
   only for a server on the same computer, as in the CLI. A browser that is
   signed in to an `http` server stays signed in.
+- `mise run extension:store-images` makes the Chrome Web Store screenshots and
+  promo tiles from the Store ZIP (#84, #132). The extension code does not
+  change.
 
 ## [0.16.0] - 2026-12-27
 

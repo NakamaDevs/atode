@@ -385,7 +385,7 @@ class ListingTest(unittest.TestCase):
                 self.assertIn("sign-in that is not finished", text)
 
     def test_GH84_AC9_the_store_files_name_only_real_ui_labels(self) -> None:
-        for path in sorted(self.STORE.glob("*")):
+        for path in sorted(path for path in self.STORE.glob("*") if path.is_file()):
             with self.subTest(path=path.name):
                 self.assertNotIn("Connect to Atode", path.read_text())
 
