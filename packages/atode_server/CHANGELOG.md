@@ -20,6 +20,8 @@ under the new version. See `docs/releasing.md`.
 - The privacy policy names the Android app (#132): the copy of the links on
   the device, the encrypted store of the device token, and the backup of the
   device, which can hold the links and not the token.
+- The privacy policy says that the backup of an iPhone or iPad can hold the
+  copy of the links (#132).
 
 ## [0.17.0] - 2026-12-28
 

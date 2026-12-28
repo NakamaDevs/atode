@@ -169,10 +169,10 @@ the CLI and its copy. These apps send your links only to the server that
 you sign in to. They have no analytics and no crash reports. The apps
 use the Inter font from their own files and download no fonts.
 
-If the backup of your Android device is on, Android can put the copy of
-your links in that backup. It can also copy the links to a new device when
-you move your data. The device token is not part of either one, so you sign
-in again on the new device.
+If the backup of your phone or tablet is on, Android or iOS can put the
+copy of your links in that backup. The system can also copy the links to a
+new device when you move your data. The device token does not go to the new
+device, so you sign in again there.
 
 ## Service providers
 
