@@ -1,0 +1,15 @@
+
+View build details: docker-desktop://dashboard/build/orbstack/orbstack/qhzgy2yf097hpy0nu8rvl3atf
+Built atode-server:0.17.0-669298bed868
+Image ID: sha256:fe80e5629d49dc764cf69271424baa6ecd02731ef36f5fdf036359909fc688d3
+Uploading 0.17.0-669298bed868 to atode-hdd.exe.xyz
+Backup written: /home/exedev/atode/shared/backups/before-0.17.0-669298bed868.dump
+ Container atode-postgres-1  Running
+ Container atode-server-1  Recreate
+ Container atode-server-1  Recreated
+ Container atode-postgres-1  Waiting
+ Container atode-postgres-1  Healthy
+ Container atode-server-1  Starting
+ Container atode-server-1  Started
+Installed 0.17.0-669298bed868 (sha256:fc4df58deed0c06fb055ab920d79b2f785cde7a6f9c443917742cc5315169bd5).
+Deployed 0.17.0-669298bed868 to https://atode.nakamadevs.com (image sha256:fc4df58deed0c06fb055ab920d79b2f785cde7a6f9c443917742cc5315169bd5, GitHub deployment 8898063738).
