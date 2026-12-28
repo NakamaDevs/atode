@@ -5,7 +5,7 @@
 /// The text of docs/privacy-policy.md (GH84-AC8).
 const privacyPolicyMarkdown = r'''# Atode privacy policy
 
-Effective date: December 18, 2026.
+Effective date: December 28, 2026.
 
 This policy tells you what data Atode keeps about you, why, where, and for
 how long. It covers the Atode server at `https://atode.nakamadevs.com`,

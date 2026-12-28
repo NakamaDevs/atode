@@ -134,9 +134,9 @@ Nickel). The fix follows the stricter page.
    Store tells developers not to put user data in a query ([S8], Purple
    Copper). A fragment (`#`) would not reach the server. This needs a change
    of the web app too.
-4. **The effective date of the privacy policy.** It is still December 18,
-   2026. This branch changes the text and not the date. A new date must be in
-   the policy before the server deploy.
+4. **The effective date of the privacy policy.** Server 0.17.1 sets it to
+   December 28, 2026, the planned day of the deploy. If the deploy is on
+   another day, change the date first.
 
 ## Path, in priority order
 

@@ -51,7 +51,7 @@ void main() {
     test('the page has a title, the effective date, and no review marks', () {
       expect(privacyPageHtml, startsWith('<!doctype html>'));
       expect(privacyPageHtml, contains('<title>Atode privacy policy</title>'));
-      expect(privacyPageHtml, contains('Effective date: December 18, 2026.'));
+      expect(privacyPageHtml, contains('Effective date: December 28, 2026.'));
       for (final mark in ['DRAFT', 'REVIEW', 'Open for review']) {
         expect(privacyPageHtml, isNot(contains(mark)), reason: mark);
       }

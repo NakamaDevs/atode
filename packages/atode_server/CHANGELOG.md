@@ -12,6 +12,7 @@ under the new version. See `docs/releasing.md`.
 
 ### Changed
 
+- The privacy policy has the effective date December 28, 2026 (#132).
 - The privacy policy names more of what the Chrome extension does (#132): the
   popup asks for the active tab when it opens, each read sends the version of
   the extension, and a sign-in that is not finished stays in the browser for
