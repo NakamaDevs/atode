@@ -8,6 +8,9 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- `mise run extension:video-states` captures the real states of the extension
+  for the product video (#170). The extension code does not change.
+
 ## [0.17.0] - 2026-12-28
 
 - The options page names the data that goes to the server, above "Sign in",

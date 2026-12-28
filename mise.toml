@@ -156,6 +156,10 @@ run = "python scripts/extension_store.py verify"
 description = "Make the Chrome Web Store screenshots and promo tiles in apps/chrome_extension/store/images/ again from the Store ZIP and synthetic data; uploads nothing (not in verify or CI; #84, #132)"
 run = "scripts/store-images.sh"
 
+[tasks."extension:video-states"]
+description = "Capture the real states for the product video into ATODE_VIDEO_OUT from the Store ZIP and synthetic data; uploads nothing (not in verify or CI; #170)"
+run = "scripts/video-states.sh"
+
 [tasks."cli:build"]
 description = "Compile the atode CLI for Linux x64 and arm64 into build/cli/ archives, and for this Mac when it is one (#34)"
 run = "scripts/cli-build.sh"
