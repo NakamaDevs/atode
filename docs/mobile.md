@@ -111,6 +111,7 @@ in `apps/mobile/mise.toml`. The root `mise run verify` does not need it.
 | `mise run mobile:pigeon` | Write the Pigeon output of `apps/mobile/pigeons/share.dart` again |
 | `mise run mobile:package` | Build `build/mobile/atode-mobile-<version>.apk` and `SHA256SUMS` |
 | `mise run mobile:e2e` | The emulator E2E: cold and warm shares, and a share from Chrome with no network |
+| `mise run mobile:e2e:share` | The Android share E2E with Maestro: one save for each share, also when Android makes the screen again directly after the share |
 | `mise run mobile:package:ios` | Build `build/mobile/atode-mobile-<version>-ios-simulator.zip` (needs Xcode) |
 | `mise run mobile:test:ios` | The Swift tests of the iOS host (`ios/RunnerTests`), in the Runner app on the simulator |
 | `mise run mobile:e2e:ios` | The simulator E2E: the Pigeon integration test, a new install, a share from Safari with Maestro, the inbox on start and on resume, one save for each page, and the links after a new start |
@@ -121,6 +122,20 @@ in `apps/mobile/mise.toml`. The root `mise run verify` does not need it.
 is connected, it starts the emulator with no window and stops it at the
 end. It writes `build/evidence/mobile-e2e-output.txt` and the screenshots in
 `build/evidence/mobile/`.
+
+`mobile:e2e:share` needs the Android SDK with the image
+`system-images;android-35;google_apis_playstore;arm64-v8a`. It creates a new
+emulator, starts it with no window, and deletes it at the end. It does not
+use an emulator that already runs. The script sends each share with `adb`,
+and Maestro checks the screen. The timing case runs 6 times (set `--runs`
+for more). It writes `build/evidence/mobile-share-<label>-output.txt` and the
+screenshots in `build/evidence/mobile-share-<label>/`. To see that the test
+finds the fault, build the APK of `b359dbe9` in another worktree. Then the
+script must fail:
+
+```sh
+mise run mobile:e2e:share --apk <old.apk> --label before --timing-only
+```
 
 `mobile:e2e:ios` needs Xcode with the iOS 27.2 simulator `iPhone 18 Pro`
 (set `ATODE_IOS_DEVICE` and `ATODE_IOS_RUNTIME` for another one). It

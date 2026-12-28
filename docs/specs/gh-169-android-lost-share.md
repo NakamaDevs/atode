@@ -115,7 +115,12 @@ Proof:
 
 - Dart tests on the computer for the read, the delete, the message, and iOS:
   `share_inbox_test.dart` and `share_screen_test.dart`.
-- On an emulator, for the Kotlin code and the activity: `recreate-check.sh`
+- `mise run mobile:e2e:share` on a new emulator, with Maestro. It covers a
+  share to the closed and the open app, two shares directly after each
+  other, a new start, an old message, and the timing case. The timing case
+  must lose the link on `b359dbe9` and save each link on the fix, in at least
+  6 runs each. If it does not fail on the old code, it proves nothing.
+- On an emulator, also: `recreate-check.sh`
   of #166 for each time in the table of the issue, `mise run mobile:e2e`, a
   forced stop right after a share, AC4 with a second share during the
   start, and a share from another app in split screen while Atode is visible

@@ -260,6 +260,10 @@ run = "mise --cd apps/mobile install --quiet http:maestro && python scripts/mobi
 description = "GH20-AC7: sync the app with a local server on the Android emulator or the iOS simulator, headless; run with android or ios; writes build/evidence/mobile-sync-<platform>-output.txt and screenshots (#20; local only, needs Docker)"
 run = "mise run server:db:up && mise --cd apps/mobile install --quiet http:maestro && python scripts/mobile_sync_e2e.py"
 
+[tasks."mobile:e2e:share"]
+description = "GH169-AC1 to AC5 on a new headless Android emulator: Maestro checks that each shared link is saved one time, also when Android makes the activity again 0.1 to 0.3 s after the share; writes build/evidence/mobile-share-<label>-output.txt and screenshots (#169; local only)"
+run = "mise --cd apps/mobile install --quiet http:maestro && python scripts/mobile_share_e2e.py"
+
 [tasks."mobile:e2e"]
 description = "GH18-AC1 to AC3 on the emulator: install the release APK, send cold and warm ACTION_SEND intents, and share a page from Chrome offline; writes build/evidence/mobile-e2e-output.txt and screenshots (#18; local only)"
 run = "python scripts/mobile_e2e.py"
