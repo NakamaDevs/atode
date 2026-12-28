@@ -1,0 +1,28 @@
+Starting a new emulator, emulator-5600, headless ...
+Atode Android share E2E (#169)
+date:     2026-12-28T22:56:18Z
+checks:   commit 2aae9468153dbbae8baff12a6cd19d4b733e1101
+label:    before
+apk:      old.apk, sha256 abdbdbc2b20c563b8678bb7fb725ee9e1bb205be9824e4f384634e74250c3ae2
+emulator: new atode-share-e2e, Android 15
+
+  ok: a new install starts, and Maestro sees the app
+GH169-AC1, GH169-AC3: Android makes the activity again after a share
+  screenshot: build/evidence/mobile-share-before/timing-1.png
+  run 1: 0.1 s, activity created 2 times: lost
+  run 2: 0.2 s, no re-creation: it does not count
+  screenshot: build/evidence/mobile-share-before/timing-3.png
+  run 3: 0.2 s, activity created 2 times: lost
+  screenshot: build/evidence/mobile-share-before/timing-4.png
+  run 4: 0.3 s, activity created 2 times: lost
+  screenshot: build/evidence/mobile-share-before/timing-5.png
+  run 5: 0.1 s, activity created 2 times: lost
+  screenshot: build/evidence/mobile-share-before/timing-6.png
+  run 6: 0.2 s, activity created 2 times: lost
+  screenshot: build/evidence/mobile-share-before/timing-7.png
+  run 7: 0.3 s, activity created 2 times: lost
+GH169-AC2: a stop and a new start after the timing runs
+  ok: the app shows no old message
+  screenshot: build/evidence/mobile-share-before/5-after-timing.png
+Timing result, 6 runs: saved 0, no message 0, lost 6, not known 0
+FAILED: not each timing run ended as saved.
