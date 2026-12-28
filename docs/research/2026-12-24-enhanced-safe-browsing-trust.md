@@ -15,6 +15,15 @@ Publication work: [#84](https://github.com/NakamaDevs/atode/issues/84).
 - The public listing shows 0.16.0, "Updated December 28, 2026". Its text
   still says "Click the Atode button" to save. The five data-use boxes did
   not change.
+- ATODE-MAIN read the owner's dashboard on 2026-12-28. 0.16.0 is "Published -
+  public". The item list and the draft status page show no warning. **Not
+  seen:** the account notifications, the "Published" tab of the status page,
+  and the Official URL field.
+- The publisher display name is an email address. The contact email is
+  verified. The account is a non-trader. The listing shows a full postal
+  address.
+- The public DNS of `nakamadevs.com` has no `google-site-verification` TXT
+  record. The domain can still be verified in another way.
 
 ## Short answer
 
@@ -142,7 +151,7 @@ Nickel). The fix follows the stricter page.
 
 | # | Step | Who |
 |---|---|---|
-| 1 | Read the item status, the notices, and the publisher email for a policy notice. A notice changes this plan | Owner |
+| 1 | Read the account notifications, the "Published" tab of the status page, and the publisher email for a policy notice. A notice changes this plan. The item list and the draft status page show none (2026-12-28) | Owner |
 | 2 | Correct the live listing text and replace the screenshot | Owner |
 | 3 | Set the publisher name. Verify `nakamadevs.com` in Search Console and select it as the Official URL | Owner |
 | 4 | Decide on the address of the listing | Owner |
