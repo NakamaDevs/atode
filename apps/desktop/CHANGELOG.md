@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-28
+
 - The reader takes the keyboard focus when it opens, also after a search
   (#151). Escape and "Back" close it and return the focus to the row of the
   selected link.
