@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-28
+
 ### Changed
 
 - The source of the bundled web app has an optional part for the offline
