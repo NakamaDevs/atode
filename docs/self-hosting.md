@@ -88,7 +88,7 @@ refuse "Sign in" of the Chrome Web Store version. Download the new
 `compose.yaml` and start again, as in [step 8](#8-update). Your settings and
 your data stay. A token works with no update.
 
-To make a token, open the account page in the web app, enter a name for the
+To make a token, open "Settings" in the web app, enter a name for the
 client, and add it. The page shows the token one time.
 
 To save a link with no client, put the token in `ATODE_TOKEN`:

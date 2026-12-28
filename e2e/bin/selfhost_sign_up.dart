@@ -1,5 +1,5 @@
 /// Opens an invite of a self-hosted server in Chrome, makes a passkey with
-/// Chrome's virtual authenticator, makes a token on the account page, and
+/// Chrome's virtual authenticator, makes a token on the Settings page, and
 /// saves and lists a link with it (GH113-AC3, AC4, AC6).
 ///
 /// `scripts/selfhost_e2e.py` runs it. The invite comes in `ATODE_INVITE`,
@@ -16,6 +16,7 @@ import 'dart:math';
 
 import 'package:atode_e2e/extension_harness.dart';
 import 'package:atode_e2e/virtual_authenticator.dart';
+import 'package:atode_e2e/web_navigation.dart';
 import 'package:crypto/crypto.dart';
 import 'package:puppeteer/puppeteer.dart';
 
@@ -67,6 +68,8 @@ Future<void> main() async {
           await passkeyCount(page) == 1,
     );
 
+    await openWebSettings(page);
+    await page.waitForSelector('[data-test="client-label"]', visible: true);
     await page.type('[data-test="client-label"]', 'E2E client');
     await click('[data-action="add-client"]');
     final token = await text('[data-test="token"]');
@@ -104,6 +107,7 @@ Future<void> main() async {
       answer['listed'] == 200 && '${answer['urls']}' == '[$_link]',
     );
     await page.reload(wait: Until.networkIdle);
+    await openSavedLinks(page);
     _check(
       'the web app lists the link',
       (await text('[data-test="link"]')).contains('Self-hosted link'),
