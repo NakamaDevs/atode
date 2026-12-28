@@ -192,6 +192,31 @@ class SiteBuildTest(unittest.TestCase):
             self.assertTrue((ROOT / file).is_file(), file)
             self.assertTrue(any(fnmatch(file, path) for path in paths), file)
 
+    def test_gh148_ac13_who_can_take_part(self) -> None:
+        main = part(self.pages["index.html"], "main")
+        section = re.search(r'<section id="contribute".*?</section>', main, re.S)[0]
+        before, _, steps = section.partition("<ol")
+        self.assertTrue(steps)
+        note = part(before[before.index('<p class="note"'):], "p")
+        self.assertEqual(
+            plain(note),
+            "Only people with access to the repository can open issues and pull requests, or comment. "
+            "You can still read the code, the issues and the board. "
+            "To help, write to us through nakamadevs.com.",
+        )
+        self.assertEqual(LINK.findall(note), [("https://nakamadevs.com/#contact", "nakamadevs.com")])
+        texts = [plain(step) for step in re.findall(r"<li>.*?</li>", steps, re.S)]
+        asks = [text for text in texts if re.search(r"(?i)\bopen an?\b|comment on", text)]
+        self.assertEqual(len(asks), 2)
+        for text in asks:
+            self.assertIn("If you have access", text)
+        self.assertNotIn("your fork", plain(main))
+
+    def test_gh148_ac14_sessions(self) -> None:
+        for name in ("web", "desktop", "mobile"):
+            section = re.search(rf'<section id="{name}".*?</section>', self.pages["platforms/index.html"], re.S)[0]
+            self.assertRegex(part(section, "ul"), r"(?i)\bsessions?\b", name)
+
 
 class ChangelogTest(unittest.TestCase):
     SOURCE = """# Changelog

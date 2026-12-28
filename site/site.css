@@ -49,6 +49,7 @@ main>section:not(.hero,.intro){padding-block:clamp(44px,5.5vw,80px);border-top:1
 .split h2{margin-bottom:16px}
 .split div>p+p{margin-top:14px}
 .split div>p.go{margin-top:30px}
+.note{grid-column:1/-1;max-width:none;margin-top:20px;padding:14px 18px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
 .steps{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 36px;margin-top:20px;counter-reset:step}
 .steps li{counter-increment:step}
 .steps h3::before{content:counter(step) ". "}

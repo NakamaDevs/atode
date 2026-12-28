@@ -41,11 +41,15 @@ Non-goals:
   "Removed:" and "Security:" work in the same way.
 - The changelog has one group for each component of `releases.toml`.
   `atode_local` is not in that file and has no release, so it is not shown.
+- NakamaDevs limits GitHub interaction on its public repositories, with no
+  end date (owner decision, 2026-12-28). Only people with access to the
+  repository can open issues and pull requests, or comment. The home page
+  says this above the contribute steps and gives the contact page instead.
 - Changes with no release are shown as "Not released yet", with no date.
 
 ## Acceptance criteria
 
-`scripts/test_site_build.py` proves AC1 to AC11. A test name contains the
+`scripts/test_site_build.py` proves AC1 to AC11, AC13, and AC14. A test name contains the
 criterion ID.
 
 ```gherkin
@@ -130,6 +134,21 @@ Scenario: GH148-AC11 Deploy when a source of the site changes
   Given pages.yml lists the paths that start a deploy
   When I compare them with the files that the build reads
   Then every file matches a path
+```
+
+```gherkin
+Scenario: GH148-AC13 Say who can take part on GitHub
+  Given only people with access to the repository can open issues and pull requests, or comment
+  When I read the contribute section of the home page
+  Then a note above the steps says so, with no end date, and links to https://nakamadevs.com/#contact
+  And each step that opens an issue or a pull request, or comments, is for people with access
+```
+
+```gherkin
+Scenario: GH148-AC14 Name Sessions for each app that has them
+  Given the web app, the desktop app and the mobile app have a Sessions view
+  When I read the platforms page
+  Then the list of each of these apps names sessions
 ```
 
 ```gherkin
