@@ -8,6 +8,8 @@ lines under the new version. See `docs/specs/release-workflow.md`.
 
 ## [Unreleased]
 
+- The options page names the data that goes to the server, above "Sign in",
+  and links to the privacy policy (#132).
 - A new sign-in or token needs an `https` server (#132). Plain `http` works
   only for a server on the same computer, as in the CLI. A browser that is
   signed in to an `http` server stays signed in.

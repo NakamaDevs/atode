@@ -24,3 +24,7 @@ details[open] > summary::after { content: "−" / ""; }
 .signed-in-as { font-weight: 600; margin: 16px 0 0; }
 .check { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; }
 .check input { width: auto; margin-top: 3px; }
+.disclosure { margin-top: 18px; }
+.disclosure h3 { margin: 0 0 8px; font-size: 14px; }
+.disclosure ul { margin: 8px 0; padding-left: 20px; }
+.disclosure li { margin: 4px 0; }

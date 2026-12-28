@@ -107,4 +107,65 @@ void main() {
       expect(html, matches(RegExp('</svg>\\s*$title\\s*</h2>')));
     }
   });
+
+  /// Checks the disclosure of [html]: its text, and its place above each
+  /// action that starts the transfer.
+  void expectDisclosure(String html) {
+    final start = html.indexOf('data-test="disclosure"');
+    final signIn = html.indexOf('data-action="sign-in"');
+    expect(start, isNonNegative);
+    expect(start, lessThan(signIn));
+    expect(start, lessThan(html.indexOf('data-action="save"')));
+    final text = html
+        .substring(start, signIn)
+        .replaceAll(RegExp('<[^>]+>'), ' ')
+        .replaceAll('&quot;', '"')
+        .replaceAll(RegExp(r'\s+'), ' ');
+    for (final item in [
+      'address, title, and save time',
+      'saves that wait in this browser',
+      'When you save all tabs',
+      'session name',
+      'When you open a session',
+      'words that you search for',
+      'read and archive changes',
+      'device name',
+      'installation ID',
+      'version of this extension',
+      'IP address',
+      'does not read the content of a page or your browsing history',
+      'you agree',
+      'For another server, ask its operator',
+    ]) {
+      expect(text, contains(item), reason: item);
+    }
+    expect(
+      html.substring(start, signIn),
+      contains('href="https://atode.nakamadevs.com/privacy"'),
+    );
+  }
+
+  test('GH132-AC1: the data that goes to the server is named above '
+      '"Sign in" and the token', () async {
+    expectDisclosure(await render(_Backend()));
+  });
+
+  test('GH132-AC5: a person who is signed in sees the same text and stays '
+      'signed in', () async {
+    for (final url in ['https://atode.example/', 'http://192.0.2.10:8190/']) {
+      final html = await render(
+        _Backend(
+          stored: SyncSettings.parse(
+            serverUrl: url,
+            token: 'a-token-that-has-thirty-two-char',
+          ),
+          name: 'Ada',
+        ),
+      );
+      expectDisclosure(html);
+      expect(html, contains('Signed in as Ada (Chrome on macOS)'));
+      expect(html, contains('value="$url"'));
+      expect(html, contains('data-action="sign-out"'));
+    }
+  });
 }

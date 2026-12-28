@@ -67,6 +67,7 @@ class _OptionsViewState extends State<OptionsView> {
           },
           onInput: (value) => _serverUrl = value,
         ),
+        const _Disclosure(),
         // "Sign in" is the first action, and the token the second
         // (GH53-AC31).
         if (state.signedInText != null)
@@ -182,4 +183,60 @@ class _OptionsViewState extends State<OptionsView> {
       ]),
     ]);
   }
+}
+
+/// The data that goes to the server, above each action that starts it
+/// (GH132-AC1). The Chrome Web Store asks for this text in the product, not
+/// only in the privacy policy. It must agree with `docs/privacy-policy.md`.
+class _Disclosure extends StatelessComponent {
+  const _Disclosure();
+
+  static const _items = [
+    'The address, title, and save time of each page or link that you save. '
+        'The saves that wait in this browser go too.',
+    'When you save all tabs: the address, title, and save time of each web '
+        'tab of that window, and the session name. When you open a session: '
+        'its name.',
+    'The words that you search for, and your read and archive changes.',
+    'A device name, such as "Chrome on macOS", a random installation ID, '
+        'the version of this extension, and the sign-in of this browser.',
+  ];
+
+  @override
+  Component build(BuildContext context) => div(
+    classes: 'disclosure',
+    attributes: {'data-test': 'disclosure'},
+    [
+      h3([Component.text('What Atode sends to this server')]),
+      p([
+        Component.text(
+          'When you sign in, and after that, Atode sends this data to the '
+          'server above. It uses the data to keep your reading list and to '
+          'show it on your devices.',
+        ),
+      ]),
+      ul([
+        for (final item in _items) li([Component.text(item)]),
+      ]),
+      p([
+        Component.text(
+          'The server also gets your IP address. Atode does not read the '
+          'content of a page or your browsing history. When you choose "Sign '
+          'in", or save an API token, you agree to this use. ',
+        ),
+        a(
+          href: OptionsController.privacyPolicyUrl,
+          target: Target.blank,
+          attributes: {
+            'rel': 'noopener noreferrer',
+            'data-test': 'privacy-policy',
+          },
+          [Component.text('Privacy policy')],
+        ),
+        Component.text(
+          ' of atode.nakamadevs.com. For another server, ask its operator.',
+        ),
+      ]),
+    ],
+  );
 }

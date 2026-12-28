@@ -105,6 +105,10 @@ final class OptionsController {
   /// A self-hosted user can type another one.
   static const defaultServerUrl = 'https://atode.nakamadevs.com/';
 
+  /// The privacy policy of the extension and of the default server
+  /// (GH132-AC1).
+  static const privacyPolicyUrl = '${defaultServerUrl}privacy';
+
   OptionsState state = const OptionsState(serverUrl: defaultServerUrl);
 
   /// Called after [state] changes.
