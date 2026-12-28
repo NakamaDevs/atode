@@ -16,14 +16,17 @@ Publication work: [#84](https://github.com/NakamaDevs/atode/issues/84).
   still says "Click the Atode button" to save. The five data-use boxes did
   not change.
 - ATODE-MAIN read the owner's dashboard on 2026-12-28. 0.16.0 is "Published -
-  public". The item list and the draft status page show no warning. **Not
-  seen:** the account notifications, the "Published" tab of the status page,
-  and the Official URL field.
-- The publisher display name is an email address. The contact email is
-  verified. The account is a non-trader. The listing shows a full postal
-  address.
-- The public DNS of `nakamadevs.com` has no `google-site-verification` TXT
-  record. The domain can still be verified in another way.
+  public". The item list and the draft status page show no warning. The
+  account notifications page says that there are no notifications. **Not
+  seen:** the "Published" tab of the status page.
+- The dashboard shows the publisher name NakamaDevs. At 15:05 the public
+  listing still showed the old name, which is an email address. The contact
+  email is verified. The account is a non-trader. The listing shows a full
+  postal address.
+- `nakamadevs.com` is verified in Google Search Console, with a TXT record in
+  Cloudflare. **The record must stay.**
+- The Official URL is not selected yet. The owner selects it in the
+  dashboard, as a draft for the submission of 0.17.0.
 
 ## Short answer
 
@@ -151,9 +154,9 @@ Nickel). The fix follows the stricter page.
 
 | # | Step | Who |
 |---|---|---|
-| 1 | Read the account notifications, the "Published" tab of the status page, and the publisher email for a policy notice. A notice changes this plan. The item list and the draft status page show none (2026-12-28) | Owner |
+| 1 | Read the "Published" tab of the status page and the publisher email for a policy notice. A notice changes this plan. The item list, the draft status page, and the account notifications show none (2026-12-28) | Owner |
 | 2 | Correct the live listing text and replace the screenshot | Owner |
-| 3 | Set the publisher name. Verify `nakamadevs.com` in Search Console and select it as the Official URL | Owner |
+| 3 | Select `nakamadevs.com` as the Official URL, for the submission of 0.17.0. The publisher name and the Search Console check are done (2026-12-28) | Owner |
 | 4 | Decide on the address of the listing | Owner |
 | 5 | Record the Chrome version, the protection mode, and the place of the warning | Owner |
 | 6 | Push the branch, deploy the server (policy), and then release the extension | Owner authorizes |
