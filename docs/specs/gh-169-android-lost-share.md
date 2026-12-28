@@ -83,27 +83,37 @@ Scenario: GH169-AC1 Keep a share when Android makes the activity again
   Given a share starts the app
   When Android makes the activity again before Dart takes the share
   Then the link is saved one time
+```
 
+```gherkin
 Scenario: GH169-AC2 Do not save a share two times
   Given Dart took the share
   When Android makes the activity again, or the person opens the app from the recent apps
   Then the link is not saved again
+```
 
+```gherkin
 Scenario: GH169-AC3 Tell the person about the save
   Given a share starts the app
   When Android makes the activity again after the save and before the person can read the message
   Then the app still shows "Saved"
+```
 
+```gherkin
 Scenario: GH169-AC4 Keep a share that comes to a running app
   Given the app runs and Dart is not ready
   When a share comes through onNewIntent and Android makes the activity again
   Then the link is saved one time
+```
 
+```gherkin
 Scenario: GH169-AC5 Keep a share when the process ends
   Given MainActivity wrote the share to the inbox
   When the process ends before Dart saves the link
   Then the next start of the app saves the link one time
+```
 
+```gherkin
 Scenario: GH169-AC6 Do not change iOS
   Given the app runs on iOS
   When it reads the App Group inbox
