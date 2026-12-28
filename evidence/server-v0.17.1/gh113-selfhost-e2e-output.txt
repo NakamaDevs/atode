@@ -1,0 +1,52 @@
+Atode GH-113 self-hosting E2E
+date:   2026-12-28T22:08:39Z
+commit: a0148494481318c860bc92101b3590448095964a
+files:  this checkout
+differences from the guide: another port; Caddy in a container with its own certificate
+limit: the sign-in requests use the ID of the Chrome Web Store item; the Store build itself is not loaded (#168)
+[local] PASS the folder is empty
+[https] PASS the folder is empty
+[https] guide step 'download': exit 0, 0.1 s
+[local] guide step 'download': exit 0, 0.1 s
+[https] PASS the folder has two files
+[local] PASS the folder has two files
+[https] guide step 'https': exit 0, 0.0 s
+[local] guide step 'start': exit 0, 12.8 s
+[local] guide step 'invite': exit 0, 0.2 s
+[local] PASS the invite link has the public address
+[https] guide step 'start': exit 0, 13.2 s
+[https] guide step 'invite': exit 0, 0.2 s
+[https] PASS the invite link has the public address
+[https] PASS the page shows a recovery code
+[https] PASS the new person is signed in with a passkey
+[https] PASS a client saves a link with the token
+[https] PASS a client lists the link
+[https] PASS the web app lists the link
+[https] PASS the server has one account
+[https] PASS GH113-AC6 the link that came through HTTPS is on the server
+[local] PASS the page shows a recovery code
+[local] PASS the new person is signed in with a passkey
+[local] PASS a client saves a link with the token
+[local] PASS a client lists the link
+[local] PASS the web app lists the link
+[local] PASS GH168 the sign-in completes for the ID of the GitHub build, and its token lists the links
+[local] PASS GH168 the sign-in completes for the ID of the Chrome Web Store build, and its token lists the links
+[local] PASS the server has one account
+[local] guide step 'save': exit 0, 0.0 s
+[local] PASS GH113-AC4 the token lists both saved links
+[local] PASS GH113-AC7 the sign-in page opens for the GitHub build
+[local] PASS GH113-AC7 the sign-in page opens for the Chrome Web Store build
+[local] PASS GH168-AC3 another extension ID is refused
+[https] guide step 'remove': exit 0, 1.9 s
+[https] PASS GH113-AC8 no container, volume, or network is left
+[local] guide step 'backup': exit 0, 0.5 s
+[local] PASS the backup is private and has 92183 bytes
+[local] guide step 'remove': exit 0, 1.2 s
+[local] PASS GH113-AC8 no container, volume, or network is left
+[local] guide step 'restore': exit 0, 7.7 s
+[local] guide step 'start': exit 0, 2.6 s
+[local] PASS GH113-AC5 the same token lists the same links after the restore
+[local] PASS GH113-AC5 the passkey is in the restored database
+[local] guide step 'remove': exit 0, 0.7 s
+[local] PASS GH113-AC8 no container, volume, or network is left
+RESULT: PASS

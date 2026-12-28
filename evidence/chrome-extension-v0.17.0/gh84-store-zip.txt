@@ -1,0 +1,6 @@
+GH84-AC10: the exact Store ZIP in a clean profile
+zip:         atode-chrome-extension-0.17.0-store.zip
+sha256:      7eee18f0db7690b605f68473f3853bf96e924c50f083853cf8b94c60a44f36a6 (matches build/store/SHA256SUMS)
+load ID:     hgodoapamjaiblgaphhhcjefeocinlbi (random: from the temporary folder, not a Store ID)
+unpacked ID: hcmmleoimidfhekojfiemiehkocohfod (GitHub ZIP, manifest key)
+Store ID:    unknown until the owner uploads a draft (GH84-AC13)
