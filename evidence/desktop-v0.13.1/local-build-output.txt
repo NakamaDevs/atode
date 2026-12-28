@@ -1,0 +1,15 @@
+Atode desktop 0.13.1, LOCAL BUILD, not the release
+date:    2026-12-28T06:57:11Z
+base:    b4120ca6b6dfc39872b927580b477f08e0ab764d plus the version bump of this release
+xcode:   Xcode 27.2 Build version 27B52, macOS SDK 27.2
+macOS:   27.3 26C62 arm64
+app:     com.nakamadevs.atode.desktop 0.13.1, bundled atode 0.9.0
+signing: ad hoc, no Developer ID, not notarized; codesign --verify: ok
+sha256:  8446439b8581bf1ccde43ff63527703ba7a24a24a999a7037557c82353052659  Atode-0.13.1-macos-arm64.dmg
+
+self-check of the app in the .dmg, with a new empty ATODE_HOME and its own profile names:
+[IMPORTANT:flutter/shell/platform/embedder/embedder_surface_metal_impeller.mm(53)] Using the Impeller rendering backend (MetalSDF).
+self-check: profile read, 0 links, signed in: false
+self-check: <app>/Atode.app/Contents/Resources/bin/atode --version: atode 0.9.0
+self-check: OK
+exit 0
