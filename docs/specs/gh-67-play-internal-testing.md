@@ -45,9 +45,9 @@ The repository does not record these. The owner decides them:
    has. With no value, the version code comes from the version, as in
    `mobile-build.sh`.
 5. **Fastlane uploads (owner's choice, 2026-12-18).** The project lives in
-   `apps/mobile/android`: a `Gemfile` that pins `fastlane` 2.243.0, a
-   `Gemfile.lock`, and `fastlane/Appfile` and `fastlane/Fastfile`. The
-   gems install into `apps/mobile/android/vendor/bundle`, which Git
+   `fastlane/`, with the lanes of the other apps (#157): a `Gemfile` that
+   pins `fastlane` 2.243.0, a `Gemfile.lock`, the `Appfile`, and the
+   `Fastfile`. The gems install into `fastlane/vendor/bundle`, which Git
    ignores. Dependencies with a release less than 7 days old are pinned
    to an older release in the `Gemfile`.
 6. **Three lanes.** `android bundle` runs `scripts/mobile-bundle.sh`, so

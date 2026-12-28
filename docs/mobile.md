@@ -154,8 +154,8 @@ The owner runs this on a Mac. It needs the Play app record of
 upload keystore. The full design is in
 [specs/gh-67-play-internal-testing.md](specs/gh-67-play-internal-testing.md).
 
-1. Install the pinned Fastlane once:
-   `cd apps/mobile/android && bundle config set --local path vendor/bundle && bundle install`.
+1. Install the pinned Fastlane once: `mise run fastlane:install`
+   ([gh-157-release-tool.md](specs/gh-157-release-tool.md)).
 2. Set `ATODE_PLAY_JSON_KEY_FILE`, `ATODE_ANDROID_KEYSTORE`, and
    `ATODE_ANDROID_KEYSTORE_PASSWORD`. Keep the files in a private
    temporary folder, outside the repository.

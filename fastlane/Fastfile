@@ -1,0 +1,150 @@
+# The release lanes of the Atode apps (#157, docs/specs/gh-157-release-tool.md).
+# Run them through the mise tasks or `python scripts/fastlane.py run <platform>
+# <lane>`: that command keeps the output, without the credentials, in
+# build/evidence/.
+#
+# Credentials come only from the environment, and the owner manages them:
+#   ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID   App Store Connect API key (ios, mac)
+#   ATODE_DEVELOPER_ID_P12                    Developer ID certificate file (mac)
+#   ATODE_DEVELOPER_ID_P12_PASSWORD           its password
+#   ATODE_PLAY_JSON_KEY_FILE                  Play service account file (android)
+#   ATODE_ANDROID_KEYSTORE                    upload keystore file
+#   ATODE_ANDROID_KEYSTORE_PASSWORD           its password
+# Optional: ATODE_ANDROID_BUILD_NUMBER (the version code),
+# ATODE_PLAY_RELEASE_STATUS (draft, the default, or completed), and
+# ATODE_MACOS_APP (another built Atode.app).
+require "fileutils"
+require "securerandom"
+require "tmpdir"
+require_relative "lib/atode_apple"
+require_relative "lib/atode_play"
+
+opt_out_usage
+ENV["FASTLANE_SKIP_UPDATE_CHECK"] = "1"
+
+REPO_ROOT = File.expand_path("..", __dir__)
+
+def script(name)
+  File.join(REPO_ROOT, "scripts", name)
+end
+
+def settings(what)
+  yield
+rescue AtodePlay::ConfigError, AtodeApple::ConfigError => e
+  UI.user_error!("The #{what} need these settings:\n#{e.message}")
+end
+
+def play_config
+  settings("Play lanes") { AtodePlay.config(ENV, REPO_ROOT) }
+end
+
+def build_bundle
+  sh(script("mobile-bundle.sh"), log: true)
+end
+
+# Signs a copy of the app, checks it, and writes the disk image.
+def sign_and_package(app, version, out, identity:, keychain: nil)
+  Dir.mktmpdir("atode-mac") do |work|
+    copy = File.join(work, "Atode.app")
+    sh("ditto", app, copy)
+    built = sh("/usr/libexec/PlistBuddy", "-c", "Print CFBundleShortVersionString",
+               File.join(copy, "Contents/Info.plist"), log: false).strip
+    UI.user_error!("The app is #{built}, not #{version}.") unless built == version
+
+    AtodeApple.sign_order(copy).each do |path|
+      sh(*AtodeApple.codesign(path, identity: identity, keychain: keychain,
+                                    entitlements: AtodeApple.entitlements(path, copy, REPO_ROOT)))
+    end
+    sh("codesign", "--verify", "--deep", "--strict", "--verbose=2", copy)
+    sh(File.join(copy, AtodeApple::MAC_CLI), "--version")
+    # The script's own message says "unsigned", so it does not go to the log.
+    sh("python3", script("desktop_package.py"), "macos", "--app", copy,
+       "--version", version, "--out", out, log: false)
+  end
+  File.join(out, "Atode-#{version}-macos-arm64.dmg")
+end
+
+platform :ios do
+  desc "Archive the iOS app with no signature and no upload, to check the build"
+  lane :rehearse do
+    work = File.join(REPO_ROOT, "build/fastlane/ios")
+    FileUtils.rm_rf(work)
+    FileUtils.mkdir_p(work)
+    version = AtodeApple.version(REPO_ROOT, "apps/mobile")
+    sh(script("mobile-testflight.sh"), "prepare", version, "1")
+    build_app(**AtodeApple.ios_archive_options(REPO_ROOT, work), skip_codesigning: true, skip_package_ipa: true)
+  end
+
+  desc "Archive and sign the iOS app, check it, and upload it to TestFlight for internal testing"
+  lane :testflight_internal do
+    config = settings("TestFlight lanes") { AtodeApple.ios_config(ENV, REPO_ROOT) }
+    build = sh("python3", script("testflight.py"), "build-number", log: false).strip
+    Dir.mktmpdir("atode-ios") do |work|
+      sh(script("mobile-testflight.sh"), "prepare", config[:version], build)
+      app_store_connect_api_key(**config[:api_key])
+      ipa = build_app(**AtodeApple.ios_build_options(REPO_ROOT, work, config[:api_key]))
+      sh(script("mobile-testflight.sh"), "check-archive", File.join(work, "Atode.xcarchive"), config[:version], build)
+      upload_to_testflight(**AtodeApple.testflight_options(ipa))
+    end
+    sh("python3", script("testflight.py"), "status", "--app-id", AtodeApple::IOS_APP_STORE_ID,
+       "--version", config[:version], "--build", build)
+  end
+end
+
+platform :android do
+  desc "Build the App Bundle, signed with the upload key"
+  lane :bundle do
+    build_bundle
+  end
+
+  desc "Build, then ask Play to check the upload to the internal track. Play changes nothing"
+  lane :validate do
+    config = play_config
+    build_bundle
+    upload_to_play_store(**AtodePlay.upload_options(config, validate_only: true))
+  end
+
+  desc "Build, then upload the App Bundle to the internal track"
+  lane :internal do
+    config = play_config
+    build_bundle
+    upload_to_play_store(**AtodePlay.upload_options(config))
+  end
+end
+
+platform :mac do
+  desc "Sign the built Atode.app ad hoc in the release order and package it, with no Apple credential and no upload"
+  lane :rehearse do
+    config = settings("macOS lanes") { AtodeApple.mac_app(ENV, REPO_ROOT) }
+    sign_and_package(config[:app], config[:version], File.join(REPO_ROOT, "build/fastlane/mac"), identity: "-")
+  end
+
+  desc "Sign the built Atode.app and its .dmg with the Developer ID, notarize the .dmg, and staple it"
+  lane :developer_id do
+    config = settings("macOS lanes") { AtodeApple.mac_config(ENV, REPO_ROOT) }
+    Dir.mktmpdir("atode-keychain") do |work|
+      keychain = File.join(work, "atode.keychain-db")
+      password = SecureRandom.hex(32)
+      begin
+        create_keychain(path: keychain, password: password, unlock: true, timeout: 3600,
+                        default_keychain: false, add_to_search_list: true, require_create: true)
+        import_certificate(certificate_path: config[:p12], certificate_password: config[:p12_password],
+                           keychain_path: keychain, keychain_password: password, log_output: false)
+        # import_certificate only logs a failed import, so check for the key.
+        found = sh("security", "find-identity", "-v", "-p", "codesigning", keychain, log: false)
+        unless found.include?("#{AtodeApple::MAC_IDENTITY}:") && found.include?("(#{AtodeApple::TEAM})")
+          UI.user_error!("ATODE_DEVELOPER_ID_P12 gave no valid #{AtodeApple::MAC_IDENTITY} identity of the team #{AtodeApple::TEAM}.")
+        end
+
+        dmg = sign_and_package(config[:app], config[:version], File.join(REPO_ROOT, "build/desktop"),
+                               identity: AtodeApple::MAC_IDENTITY, keychain: keychain)
+        sh("codesign", "--force", "--timestamp", "--keychain", keychain, "--sign", AtodeApple::MAC_IDENTITY, dmg)
+        notarize(package: dmg, api_key: app_store_connect_api_key(**config[:api_key]), print_log: true)
+        sh("xcrun", "stapler", "validate", dmg)
+        sh("spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "--verbose=2", dmg)
+      ensure
+        delete_keychain(keychain_path: keychain) if File.exist?(keychain)
+      end
+    end
+  end
+end

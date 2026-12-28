@@ -1,3 +1,0 @@
-# The Play app of Atode (#67). The service account JSON key is not here:
-# the lanes take its path from ATODE_PLAY_JSON_KEY_FILE.
-package_name("com.nakamadevs.atode")

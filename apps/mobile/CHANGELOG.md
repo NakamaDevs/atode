@@ -8,6 +8,9 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The Fastlane files for the store uploads moved to `fastlane/` in the root
+  of the repository (#157). The app does not change.
+
 ## [0.9.0] - 2026-12-27
 
 - The app has three destinations: Saved links, Sessions, and Settings

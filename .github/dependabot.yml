@@ -19,3 +19,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  # Fastlane (#157). Run `mise run fastlane:review` on each lockfile change.
+  - package-ecosystem: bundler
+    directory: /fastlane
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

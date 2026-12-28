@@ -1,0 +1,3 @@
+# The package of the Play and iOS apps. No credential and no Apple ID is
+# here: the lanes take them from the environment (#67, #157).
+package_name("com.nakamadevs.atode")

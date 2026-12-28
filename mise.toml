@@ -194,13 +194,39 @@ run = "scripts/mobile-bundle.sh"
 
 [tasks."mobile:play:validate"]
 description = "Build the App Bundle and ask Play to check an upload to the internal track, with no change in Play; needs ATODE_PLAY_JSON_KEY_FILE, ATODE_ANDROID_KEYSTORE and ATODE_ANDROID_KEYSTORE_PASSWORD (#67)"
-dir = "apps/mobile/android"
-run = "bundle exec fastlane android validate"
+run = "python scripts/fastlane.py run android validate"
 
 [tasks."mobile:play:internal"]
 description = "Build the App Bundle and upload it to the Play internal track with Fastlane; needs ATODE_PLAY_JSON_KEY_FILE, ATODE_ANDROID_KEYSTORE and ATODE_ANDROID_KEYSTORE_PASSWORD (#67)"
-dir = "apps/mobile/android"
-run = "bundle exec fastlane android internal"
+run = "python scripts/fastlane.py run android internal"
+
+[tasks."fastlane:install"]
+description = "Install the Ruby of fastlane/mise.toml and the locked fastlane gems into fastlane/vendor/bundle (#157; not in verify)"
+run = "python scripts/fastlane.py install"
+
+[tasks."fastlane:lanes"]
+description = "List the fastlane lanes; needs no network and no credential (#157)"
+run = "python scripts/fastlane.py lanes"
+
+[tasks."fastlane:review"]
+description = "Check fastlane/Gemfile.lock: checksum and age of each gem on rubygems.org, and OSV advisories (#157; needs the network; not in verify)"
+run = "python scripts/fastlane.py review"
+
+[tasks."mobile:testflight:fastlane"]
+description = "The fastlane form of mobile:testflight, not yet proven by an upload; needs ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID, GITHUB_RUN_NUMBER and GITHUB_RUN_ATTEMPT (#157)"
+run = "python scripts/fastlane.py run ios testflight_internal"
+
+[tasks."mobile:testflight:rehearse"]
+description = "Archive the iOS app with fastlane, with no signature and no upload (#157; local only, needs Xcode)"
+run = "python scripts/fastlane.py run ios rehearse"
+
+[tasks."desktop:notarize"]
+description = "Sign the app of desktop:package:macos with the Developer ID, then notarize and staple the .dmg in build/desktop/; needs ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID, ATODE_DEVELOPER_ID_P12 and ATODE_DEVELOPER_ID_P12_PASSWORD (#157, #158)"
+run = "python scripts/fastlane.py run mac developer_id"
+
+[tasks."desktop:notarize:rehearse"]
+description = "Sign the app of desktop:package:macos ad hoc in the release order, with the hardened runtime, into build/fastlane/mac/; no credential and no upload (#157)"
+run = "python scripts/fastlane.py run mac rehearse"
 
 [tasks."mobile:package"]
 description = "Build the release APK of the mobile app into build/mobile/ (atode-mobile-<version>.apk, SHA256SUMS), signed with the debug key; the release workflow runs it (#18)"

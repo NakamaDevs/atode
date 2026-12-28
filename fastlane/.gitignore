@@ -1,0 +1,5 @@
+# The gems install here, and lane output stays local.
+/vendor/bundle/
+/report.xml
+/README.md
+/test_output/
