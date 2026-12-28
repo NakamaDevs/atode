@@ -284,6 +284,28 @@ class _LinksScreenState extends State<LinksScreen> {
   /// not in it, so a key there types in the field (GH73-AC11).
   final _listFocus = FocusNode(debugLabel: 'link list');
 
+  /// Whether the reader closes in this frame, so the row of the selected link
+  /// takes the focus (GH151-AC2).
+  var _returning = false;
+
+  void _closeReader() {
+    _returning = true;
+    controller.closeReader();
+    // This runs before the callback of the row. So the list keeps the focus
+    // only when the row is far from the screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _returning = false;
+      if (mounted) _listFocus.requestFocus();
+    });
+  }
+
+  /// Moves the selection with a key. The list takes the focus, so no focus
+  /// ring stays on the old row.
+  void _move(VoidCallback select) {
+    _listFocus.requestFocus();
+    select();
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -450,58 +472,72 @@ class _LinksScreenState extends State<LinksScreen> {
             ),
           ),
         const ShadSeparator.horizontal(margin: EdgeInsets.zero),
-        if (controller.reader case final content?)
-          Expanded(
-            child: ReaderView(controller: controller, content: content),
-          )
-        else
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: CallbackShortcuts(
-                    bindings: {
-                      const SingleActivator(LogicalKeyboardKey.arrowDown):
-                          controller.selectNext,
-                      const SingleActivator(LogicalKeyboardKey.keyJ):
-                          controller.selectNext,
-                      const SingleActivator(LogicalKeyboardKey.arrowUp):
-                          controller.selectPrevious,
-                      const SingleActivator(LogicalKeyboardKey.keyK):
-                          controller.selectPrevious,
-                      const SingleActivator(LogicalKeyboardKey.enter):
-                          controller.openReader,
-                    },
-                    child: Focus(
-                      focusNode: _listFocus,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => _list(
-                          context,
-                          compact: LinkTile.isCompact(constraints.maxWidth),
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // The list keeps its place below the reader (GH151-AC2).
+              Kept(
+                shown: controller.reader == null,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: CallbackShortcuts(
+                        bindings: {
+                          const SingleActivator(
+                            LogicalKeyboardKey.arrowDown,
+                          ): () =>
+                              _move(controller.selectNext),
+                          const SingleActivator(LogicalKeyboardKey.keyJ): () =>
+                              _move(controller.selectNext),
+                          const SingleActivator(
+                            LogicalKeyboardKey.arrowUp,
+                          ): () =>
+                              _move(controller.selectPrevious),
+                          const SingleActivator(LogicalKeyboardKey.keyK): () =>
+                              _move(controller.selectPrevious),
+                          const SingleActivator(LogicalKeyboardKey.enter):
+                              controller.openReader,
+                        },
+                        child: Focus(
+                          focusNode: _listFocus,
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => _list(
+                              context,
+                              compact: LinkTile.isCompact(constraints.maxWidth),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                if (selected != null) ...[
-                  const ShadSeparator.vertical(margin: EdgeInsets.zero),
-                  Expanded(
-                    flex: 2,
-                    child: LinkDetails(
-                      link: selected,
-                      synced: !controller.unsynced.contains(
-                        selected.normalizedUrl,
+                    if (selected != null) ...[
+                      const ShadSeparator.vertical(margin: EdgeInsets.zero),
+                      Expanded(
+                        flex: 2,
+                        child: LinkDetails(
+                          link: selected,
+                          synced: !controller.unsynced.contains(
+                            selected.normalizedUrl,
+                          ),
+                          controller: controller,
+                          openUrl: widget.openUrl,
+                        ),
                       ),
-                      controller: controller,
-                      openUrl: widget.openUrl,
-                    ),
-                  ),
-                ],
-              ],
-            ),
+                    ],
+                  ],
+                ),
+              ),
+              if (controller.reader case final content?)
+                ReaderView(
+                  controller: controller,
+                  content: content,
+                  onClose: _closeReader,
+                ),
+            ],
           ),
+        ),
       ],
     );
   }
@@ -568,6 +604,7 @@ class _LinksScreenState extends State<LinksScreen> {
           compact: compact,
           controller: controller,
           onDelete: () => _askDelete([link.normalizedUrl]),
+          takesFocus: _returning && link.normalizedUrl == controller.selected,
           onSelected: _listFocus.requestFocus,
           onSession: widget.onSession,
         );
@@ -618,6 +655,7 @@ class LinkTile extends StatefulWidget {
     required this.selected,
     required this.controller,
     this.compact = false,
+    this.takesFocus = false,
     this.onDelete,
     this.onSelected,
     this.onActivate,
@@ -630,6 +668,9 @@ class LinkTile extends StatefulWidget {
 
   /// Whether the row hides the text of the state and the date.
   final bool compact;
+
+  /// Whether the row asks for the focus now (GH151-AC2).
+  final bool takesFocus;
 
   /// Whether a list with [width] shows compact rows.
   static bool isCompact(double width) => width < 560;
@@ -656,8 +697,32 @@ class LinkTile extends StatefulWidget {
 }
 
 class _LinkTileState extends State<LinkTile> {
+  final _focus = FocusNode(debugLabel: 'link row');
   var _hovered = false;
   var _focused = false;
+
+  @override
+  void didUpdateWidget(LinkTile old) {
+    super.didUpdateWidget(old);
+    if (!widget.takesFocus || old.takesFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focus.requestFocus();
+      // Nothing moves when the full row shows.
+      for (final edge in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(context, alignmentPolicy: edge);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   void _select() => switch (widget.onActivate) {
     null => widget.controller.select(widget.link),
@@ -672,6 +737,7 @@ class _LinkTileState extends State<LinkTile> {
     final controller = widget.controller;
     final host = Uri.tryParse(link.url)?.host ?? '';
     return FocusableActionDetector(
+      focusNode: _focus,
       mouseCursor: SystemMouseCursors.click,
       onShowHoverHighlight: (value) => setState(() => _hovered = value),
       onShowFocusHighlight: (value) => setState(() => _focused = value),

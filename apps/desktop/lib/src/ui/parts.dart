@@ -109,3 +109,21 @@ class Headline extends StatelessWidget {
     );
   }
 }
+
+/// A view that keeps its state while it is not [shown]. Hidden, it takes no
+/// focus, no key, and no pointer.
+class Kept extends StatelessWidget {
+  const Kept({super.key, required this.shown, required this.child});
+
+  final bool shown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Offstage(
+    offstage: !shown,
+    child: TickerMode(
+      enabled: shown,
+      child: ExcludeFocus(excluding: !shown, child: child),
+    ),
+  );
+}

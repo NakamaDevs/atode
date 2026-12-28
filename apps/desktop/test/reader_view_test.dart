@@ -812,6 +812,7 @@ void main() {
         ShadApp(
           home: ReaderView(
             controller: app.controller,
+            onClose: () {},
             content: app.controller.reader!,
           ),
         ),

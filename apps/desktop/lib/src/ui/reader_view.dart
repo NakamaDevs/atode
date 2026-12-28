@@ -16,10 +16,14 @@ class ReaderView extends StatefulWidget {
     super.key,
     required this.controller,
     required this.content,
+    required this.onClose,
   });
 
   final DesktopController controller;
   final ReaderContent content;
+
+  /// Closes the reader: Escape and "Back".
+  final VoidCallback onClose;
 
   @override
   State<ReaderView> createState() => _ReaderViewState();
@@ -53,6 +57,17 @@ class _ReaderViewState extends State<ReaderView> {
   }
 
   DesktopController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // The list goes away in this frame, and its focus goes back to the search
+    // field. So the reader asks for it: autofocus never takes the focus from
+    // another control (GH151-AC1).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
 
   @override
   void dispose() {
@@ -91,8 +106,7 @@ class _ReaderViewState extends State<ReaderView> {
     _scrollToMatch();
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape):
-            controller.closeReader,
+        const SingleActivator(LogicalKeyboardKey.escape): widget.onClose,
         const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
             _searchFocus.requestFocus,
         const SingleActivator(LogicalKeyboardKey.keyG, meta: true):
@@ -108,7 +122,6 @@ class _ReaderViewState extends State<ReaderView> {
       },
       child: Focus(
         focusNode: _focus,
-        autofocus: true,
         child: Column(
           key: const Key('reader'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,7 +167,7 @@ class _ReaderViewState extends State<ReaderView> {
           children: [
             ShadButton.ghost(
               key: const Key('reader-back'),
-              onPressed: controller.closeReader,
+              onPressed: widget.onClose,
               leading: const Icon(LucideIcons.arrowLeft),
               child: const Text('Back'),
             ),

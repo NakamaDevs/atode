@@ -253,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _content() => Stack(
     fit: StackFit.expand,
     children: [
-      _Kept(
+      Kept(
         shown: _shown == Destination.links,
         child: Focus(
           focusNode: _linksFocus,
@@ -267,7 +267,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_shown == Destination.sessions) ...[
         // The list keeps its place below a session that it opened.
         if (_session == null || _sessionFrom == Destination.sessions)
-          _Kept(
+          Kept(
             key: const ValueKey('sessions'),
             shown: _session == null,
             child: SessionsView(
@@ -293,24 +293,6 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_shown == Destination.settings)
         SettingsView(controller: controller, openUrl: widget.openUrl),
     ],
-  );
-}
-
-/// A view that keeps its state while it is not [shown]. Hidden, it takes no
-/// focus, no key, and no pointer.
-class _Kept extends StatelessWidget {
-  const _Kept({super.key, required this.shown, required this.child});
-
-  final bool shown;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Offstage(
-    offstage: !shown,
-    child: TickerMode(
-      enabled: shown,
-      child: ExcludeFocus(excluding: !shown, child: child),
-    ),
   );
 }
 

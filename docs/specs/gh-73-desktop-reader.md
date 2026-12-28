@@ -78,7 +78,7 @@ In the reader:
 
 | Key | Action |
 |---|---|
-| Escape | Close the reader. The link stays selected |
+| Escape | Close the reader. The link stays selected, and its row has the focus ([GH-151](gh-151-desktop-reader-focus.md)) |
 | Command-F | Go to the search field of the text |
 | Return, Command-G | Go to the next match |
 | Shift-Return, Command-Shift-G | Go to the previous match |

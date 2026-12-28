@@ -8,6 +8,12 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- The reader takes the keyboard focus when it opens, also after a search
+  (#151). Escape and "Back" close it and return the focus to the row of the
+  selected link.
+- The list keeps its place while the reader is open (#151). Before, it could
+  go back to the top.
+
 ## [0.13.0] - 2026-12-27
 
 - The app has the navigation of the web app: Saved links, Sessions, and
