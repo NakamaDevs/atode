@@ -14,8 +14,11 @@ lines under the new version. See `docs/releasing.md`.
   of the repository (#157). The app does not change.
 - Android: a shared link is no longer lost when Android makes the screen
   again, or ends the app, before the save (#169). The app keeps the share in
-  a private file until it saves the link. The message "Saved" also stays.
+  a private file until it saves the link. The message "Saved" also stays
+  when Android makes the screen again, if it is not older than one minute.
   Android backup leaves that file out.
+- Android: the app reads a new share immediately when it is already open, for
+  example beside another app in split screen (#169).
 
 ## [0.9.0] - 2026-12-27
 
