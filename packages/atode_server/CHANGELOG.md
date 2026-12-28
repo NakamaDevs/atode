@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-28
+
 ### Changed
 
 - The privacy policy has the effective date December 28, 2026 (#132).
