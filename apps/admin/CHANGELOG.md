@@ -8,6 +8,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 - The shared stylesheet includes navigation tokens for Atode (#133). The
   admin controls keep their current layout.
 - The build refuses a worktree with no `.dart_tool/package_config.json`. Dart
