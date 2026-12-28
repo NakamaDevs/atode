@@ -1,0 +1,10 @@
+# GH169-AC1, GH169-AC4: the shared link shows in one row only. The label of
+# a row is the title, the host and the state, each on a new line.
+appId: com.nakamadevs.atode
+---
+- extendedWaitUntil:
+    visible: '${TITLE}\s[\s\S]*'
+    timeout: 20000
+- assertNotVisible:
+    text: '${TITLE}\s[\s\S]*'
+    index: 1

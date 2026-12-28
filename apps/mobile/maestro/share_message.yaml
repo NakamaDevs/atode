@@ -1,0 +1,7 @@
+# GH169-AC3: the app tells the person that it saved the link.
+appId: com.nakamadevs.atode
+---
+- extendedWaitUntil:
+    visible: "Saved"
+    timeout: 5000
+- assertNotVisible: "Already saved"

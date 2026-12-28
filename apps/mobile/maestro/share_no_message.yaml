@@ -1,0 +1,9 @@
+# GH169-AC3: a new start shows the list and no message about an old share.
+appId: com.nakamadevs.atode
+---
+- extendedWaitUntil:
+    visible: "Open menu"
+    timeout: 30000
+- waitForAnimationToEnd
+- assertNotVisible: "Saved"
+- assertNotVisible: "Already saved"

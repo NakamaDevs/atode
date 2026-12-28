@@ -1,0 +1,10 @@
+# GH-169: the app runs and the newest rows do not have the link, so the link
+# is lost. When this check fails too, the reason is not known, for example
+# a fault of the emulator.
+appId: com.nakamadevs.atode
+---
+- extendedWaitUntil:
+    visible: "Open menu"
+    timeout: 30000
+- waitForAnimationToEnd
+- assertNotVisible: '${TITLE}\s[\s\S]*'

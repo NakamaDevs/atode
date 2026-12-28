@@ -1,0 +1,12 @@
+# GH169-AC2, GH169-AC5: after a new start, the list has the link in one row
+# only. The script checks the links from the newest to the oldest, so each
+# next row is lower in the list.
+appId: com.nakamadevs.atode
+---
+- scrollUntilVisible:
+    element: '${TITLE}\s[\s\S]*'
+    direction: DOWN
+    timeout: 20000
+- assertNotVisible:
+    text: '${TITLE}\s[\s\S]*'
+    index: 1
