@@ -75,7 +75,7 @@ module AtodeApple
       archive_path: File.join(work, "Atode.xcarchive"),
       # The default is ~/Library/Logs/gym, which stays after the job.
       buildlog_path: File.join(work, "logs"),
-      disable_xcpretty: true,
+      xcodebuild_formatter: "",
       suppress_xcode_output: true
     }
   end
