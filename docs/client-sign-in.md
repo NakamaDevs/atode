@@ -229,20 +229,25 @@ A phone app can call the passkey routes directly, with the passkey API of
 the system. The relying party ID is the host of the public origin:
 `atode.nakamadevs.com` in production. The server answers
 `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`
-from `ATODE_IOS_APP_IDS` and `ATODE_ANDROID_APPS`, and takes extra origins
-from `ATODE_PASSKEY_ORIGINS` (the Android key hashes). This path has no
-client yet: #22 builds it, with the two phone steps of the spike.
+from `ATODE_IOS_APP_IDS` and `ATODE_ANDROID_APPS`. The passkey origins of
+the iOS app come from `ATODE_IOS_PASSKEY_ORIGINS`. Those of the Android app
+are the key hashes of the certificates in `ATODE_ANDROID_APPS`. They work
+only for a challenge of that app, not for a page.
+
+The app sends its `client_id`, `atode-ios` or `atode-android`, in both
+calls. It sends no `Origin` header and no cookie. The answer has a device
+session in the body, and sets no cookie (#22).
 
 | Route | Body | Answer |
 |---|---|---|
-| `POST /auth/passkey/options` | `{"purpose":"sign-in"}`, with `"handoff":true` on the sign-in page of a hand-off | `challenge`, `rpId`, `timeout`, `userVerification` |
+| `POST /auth/passkey/options` | `{"purpose":"sign-in"}`, with `"handoff":true` on the sign-in page of a hand-off, or `client_id` in an app | `challenge`, `rpId`, `timeout`, `userVerification` |
 | `POST /auth/passkey/options` | `{"purpose":"register"}` with `invite` and `displayName` (and `"handoff":true` on the sign-in page of a hand-off), or `recoveryCode`, or a web session | the creation options |
 | `POST /auth/passkey/register` | `clientDataJSON`, `attestationObject`, `label`, and `"handoff":true` in a hand-off | `ok`, `newAccount`, and a `recoveryCode` one time. In a hand-off, also `next`, the path of the consent page, and no cookie |
-| `POST /auth/passkey/sign-in` | `id`, `clientDataJSON`, `authenticatorData`, `signature`, `userHandle` | `ok`, and the web session cookie or a hand-off `redirect` |
+| `POST /auth/passkey/sign-in` | `id`, `clientDataJSON`, `authenticatorData`, `signature`, `userHandle`, and in an app `client_id`, `label`, `installation_id` | `ok`, and the web session cookie or a hand-off `redirect`. In an app, the device session |
 
 All binary fields are base64url with no padding. A challenge works one
-time, for 5 minutes. Today these routes sign in the web app (a cookie) or
-finish a hand-off. They do not give a device session directly.
+time, for 5 minutes. A challenge of an app never gives a cookie, and a
+challenge of a page never gives a device session.
 
 ## Rules for every client
 

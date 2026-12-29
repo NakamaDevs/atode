@@ -54,6 +54,7 @@ services:
       ATODE_EXTENSION_IDS: ${ATODE_EXTENSION_IDS:-}
       ATODE_IOS_APP_IDS: ${ATODE_IOS_APP_IDS:-}
       ATODE_IOS_PASSKEY_ORIGINS: ${ATODE_IOS_PASSKEY_ORIGINS:-}
+      ATODE_ANDROID_APPS: ${ATODE_ANDROID_APPS:-}
       # Another public name than atode.nakamadevs.com (GH-86 decision 7).
       SERVERPOD_API_SERVER_PUBLIC_HOST: ${ATODE_PUBLIC_HOST:-atode.nakamadevs.com}
     ports:

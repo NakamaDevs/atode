@@ -102,7 +102,7 @@ case $url in
     printf '%s' "${FAKE_MCP_CODE:-401}"; exit 0 ;;
   */auth/passkey/sign-in)
     case $(cat "${data#@}") in
-      *atode-ios*) echo "curl passkey app" >>"$FAKE_LOG"
+      *atode-ios* | *atode-android*) echo "curl passkey app" >>"$FAKE_LOG"
         printf '' >"$out"; printf '%s' "${FAKE_APP_PASSKEY_CODE:-403}"; exit 0 ;;
     esac
     echo "curl passkey" >>"$FAKE_LOG"
@@ -116,6 +116,15 @@ case $url in
     apple_body='{"webcredentials":{"apps":["SZP43QR59Q.com.nakamadevs.atode"]},"applinks":{"details":[{"appIDs":["SZP43QR59Q.com.nakamadevs.atode"],"components":[{"/":"/app/oauth/ios"}]}]}}'
     printf '%s' "${FAKE_APPLE_BODY-$apple_body}" >"$out"
     printf '%s' "${FAKE_APPLE_CODE:-200} ${FAKE_APPLE_TYPE-application/json}"; exit 0 ;;
+  */.well-known/assetlinks.json)
+    echo "curl assetlinks" >>"$FAKE_LOG"
+    links_body='[{"relation":["delegate_permission/common.handle_all_urls","delegate_permission/common.get_login_creds"],"target":{"namespace":"android_app","package_name":"com.nakamadevs.atode","sha256_cert_fingerprints":["E4:68:B0:D2:0C:50:92:F5:8D:0F:12:E3:AF:1F:4E:0B:F5:E4:05:C7:DA:62:99:82:ED:4C:19:10:7B:B2:45:46","18:09:68:8F:88:17:91:4C:4B:8F:CA:83:08:47:BD:1C:22:82:81:59:F4:5E:00:1A:B8:BE:4D:C5:48:7F:DB:4E","2C:13:2A:BE:A7:AC:49:C6:D5:1F:B8:99:F2:20:FD:FA:FB:8F:99:D0:C3:D4:15:07:27:F6:F4:E0:4F:0F:23:79"]}}]'
+    printf '%s' "${FAKE_LINKS_BODY-$links_body}" >"$out"
+    printf '%s' "${FAKE_LINKS_CODE:-200} application/json"; exit 0 ;;
+  */app/oauth/android\?*)
+    echo "curl android redirect page" >>"$FAKE_LOG"
+    printf '%s' "${FAKE_ANDROID_PAGE_BODY-<h1>Go back to the Atode app</h1>}" >"$out"
+    printf '%s' "${FAKE_ANDROID_PAGE_CODE:-200}"; exit 0 ;;
   */app/oauth/ios\?*)
     echo "curl app redirect page" >>"$FAKE_LOG"
     printf '%s' "${FAKE_APP_PAGE_BODY-<h1>Go back to the Atode app</h1>}" >"$out"
@@ -695,6 +704,29 @@ class SmokeTest(unittest.TestCase):
         self.assertIn("PASS the Apple file names the iOS app for passkeys (200 application/json)", result.stdout)
         self.assertIn("PASS the iOS app gets a passkey challenge (200)", result.stdout)
         self.assertIn("PASS an iOS passkey sign-in with a made-up answer is refused (403)", result.stdout)
+
+    def test_GH22_AC17_the_android_app_routes(self) -> None:
+        result = self.smoke()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for line in (
+            "PASS the Android file names the app with the Play certificates only (200 application/json)",
+            "PASS the Android sign-in page says to go back to the app (200)",
+            "PASS the Android app gets a passkey challenge (200)",
+            "PASS an Android passkey sign-in with a made-up answer is refused (403)",
+        ):
+            self.assertIn(line, result.stdout)
+
+    def test_GH22_AC17_fails_without_the_android_app_routes(self) -> None:
+        upload = '[{"target":{"package_name":"com.nakamadevs.atode","sha256_cert_fingerprints":["46:36"]}}]'
+        for extra, line in (
+            ({"FAKE_LINKS_CODE": "404"}, "FAIL the Android file"),
+            ({"FAKE_LINKS_BODY": upload}, "FAIL the Android file"),
+            ({"FAKE_ANDROID_PAGE_CODE": "404"}, "FAIL the Android sign-in page"),
+            ({"FAKE_ANDROID_PAGE_BODY": "<h1>code=abc</h1>"}, "FAIL the Android sign-in page"),
+        ):
+            result = self.smoke(**extra)
+            self.assertNotEqual(result.returncode, 0, extra)
+            self.assertIn(line, result.stdout, extra)
 
     def test_GH22_AC17_the_ios_hand_off_routes(self) -> None:
         result = self.smoke()

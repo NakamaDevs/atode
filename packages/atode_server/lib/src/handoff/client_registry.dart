@@ -20,8 +20,8 @@ enum RedirectKind {
   /// registry does not check it.
   mcp,
 
-  /// `https://<public host>/app/oauth/ios`, which iOS gives to the app's
-  /// `ASWebAuthenticationSession` (GH22-AC8). Android follows with #67.
+  /// `https://<public host>/app/oauth/ios` or `/app/oauth/android`, which
+  /// the system or the browser gives to our app only (GH22-AC8).
   app,
 }
 
@@ -39,10 +39,14 @@ const _kinds = <ClientKind>[
   (id: 'atode-desktop', redirect: RedirectKind.loopback, name: 'Desktop app'),
   (id: 'atode-mcp-local', redirect: RedirectKind.loopback, name: 'MCP server'),
   (id: 'atode-ios', redirect: RedirectKind.app, name: 'iPhone app'),
+  (id: 'atode-android', redirect: RedirectKind.app, name: 'Android app'),
 ];
 
 /// The redirect path of each app kind (GH22-AC8).
-const appRedirectPaths = {'atode-ios': '/app/oauth/ios'};
+const appRedirectPaths = {
+  'atode-ios': '/app/oauth/ios',
+  'atode-android': '/app/oauth/android',
+};
 
 final _extensionId = RegExp(r'^[a-p]{32}$');
 final _extensionRedirect = RegExp(
@@ -121,7 +125,8 @@ final class ClientRegistry {
       RedirectKind.extension => 'extension ${uri.host.split('.').first}',
       RedirectKind.loopback ||
       RedirectKind.mcp => '${uri.host} port ${uri.port}',
-      RedirectKind.app => 'this iPhone',
+      RedirectKind.app =>
+        kind.id == 'atode-android' ? 'this Android device' : 'this iPhone',
     };
   }
 }

@@ -39,6 +39,15 @@ const verifier = 'v-0123456789-0123456789-0123456789-0123456789';
 
 /// A made-up iOS app origin. GH22-AC1 measures the real one.
 const iosOrigin = 'ios:bundle-id:com.example.atode';
+
+/// The two certificates of the synthetic Android app, and the passkey
+/// origin of the second one (GH22-AC4).
+final androidPrints = [
+  for (final byte in ['AB', 'CD']) List.filled(32, byte).join(':'),
+];
+final androidOrigin =
+    'android:apk-key-hash:'
+    '${base64UrlNoPad(List.filled(32, 0xcd))}';
 const installation = 'install-0123456789';
 
 void main() {
@@ -56,8 +65,11 @@ void main() {
         ...Platform.environment,
         'ATODE_EXTENSION_IDS': extensionId,
         'ATODE_RATE_AUTH_FAILURES': '1000/600',
+        // Each refused sign-in of this file adds to the score of one IP.
+        'ATODE_BOT_BLOCK_SCORE': '100000',
         'ATODE_IOS_APP_IDS': 'ABCDE12345.com.example.atode',
         'ATODE_IOS_PASSKEY_ORIGINS': iosOrigin,
+        'ATODE_ANDROID_APPS': 'com.example.atode=${androidPrints.join('+')}',
       },
       signInConfig: (publicOrigin) => GitHubSignInConfig(
         clientId: StubGitHub.clientId,
@@ -266,6 +278,23 @@ void main() {
       sendOrigin: false,
     );
   }
+
+  /// Signs in from the Android app (GH22-AC4).
+  Future<Reply> androidSignIn(
+    SoftAuthenticator authenticator, {
+    String? origin,
+    String label = 'Android app',
+    List<Cookie> cookies = const [],
+    bool tamper = false,
+  }) => appSignIn(
+    authenticator,
+    origin: origin ?? androidOrigin,
+    optionsClient: 'atode-android',
+    signInClient: 'atode-android',
+    label: label,
+    cookies: cookies,
+    tamper: tamper,
+  );
 
   /// A new account with one passkey, made through an invite.
   Future<({SoftAuthenticator key, Cookie session, String recoveryCode})>
@@ -1417,6 +1446,147 @@ void main() {
       });
     });
 
+    test('GH22-AC3 the challenge of the Android app is bound to it', () async {
+      final options = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'sign-in', 'client_id': 'atode-android'},
+        sendOrigin: false,
+      );
+      expect(options.status, HttpStatus.ok, reason: options.body);
+      final text = jsonOf(options)['challenge']! as String;
+      final row = await withSession(
+        (s) => AuthChallengeRow.db.findFirstRow(
+          s,
+          where: (t) => t.challengeHash.equals(hashToken(text)),
+        ),
+      );
+      expect(row!.clientId, 'atode-android');
+    });
+
+    test('GH22-AC4 the Android app gets a device session in the body, and '
+        'no cookie', () async {
+      final account = await newAccount();
+      final reply = await androidSignIn(account.key);
+      expect(reply.status, HttpStatus.ok, reason: reply.body);
+      final json = jsonOf(reply);
+      expect(json['access_token'], isA<String>());
+      expect(json['refresh_token'], isA<String>());
+      expect(json['account_name'], 'Ada');
+      expect(reply.headers.value('cache-control'), contains('no-store'));
+      expect(reply.headers['set-cookie'], isNull);
+      await withSession((s) async {
+        final client = (await ClientRow.db.find(s)).single;
+        expect(client.kind, 'atode-android');
+        expect(client.label, 'Android app');
+        expect(client.method, 'passkey');
+      });
+    });
+
+    test('GH22-AC6 the Android challenge refuses the origin of the web, of '
+        'iOS, and of another certificate', () async {
+      final account = await newAccount();
+      final other =
+          'android:apk-key-hash:${base64UrlNoPad(List.filled(32, 0xef))}';
+      for (final bad in [origin(), iosOrigin, other, '$androidOrigin=']) {
+        final reply = await androidSignIn(account.key, origin: bad);
+        expect(reply.status, HttpStatus.forbidden, reason: bad);
+        expect(reply.body, isNot(contains('token')), reason: bad);
+        expect(reply.headers['set-cookie'], isNull, reason: bad);
+      }
+    });
+
+    test('GH22-AC6 the Android origin works for no other challenge', () async {
+      final account = await newAccount();
+      final ios = await appSignIn(account.key, origin: androidOrigin);
+      expect(ios.status, HttpStatus.forbidden);
+
+      final options = await send(
+        'POST',
+        '/auth/passkey/options',
+        json: {'purpose': 'sign-in'},
+      );
+      final answer = account.key.get(
+        jsonOf(options)['challenge']! as String,
+        origin: androidOrigin,
+      );
+      final web = await send(
+        'POST',
+        '/auth/passkey/sign-in',
+        json: {
+          'id': base64UrlNoPad(account.key.credentialId),
+          'clientDataJSON': base64UrlNoPad(answer.clientDataJson),
+          'authenticatorData': base64UrlNoPad(answer.authenticatorData),
+          'signature': base64UrlNoPad(answer.signature),
+          'userHandle': base64UrlNoPad(account.key.userHandle),
+        },
+      );
+      expect(web.status, HttpStatus.forbidden);
+      expect(web.headers['set-cookie'], isNull);
+    });
+
+    test('GH22-AC6 the challenge of one app gives no session to the '
+        'other app', () async {
+      final account = await newAccount();
+      final reply = await appSignIn(
+        account.key,
+        origin: androidOrigin,
+        optionsClient: 'atode-android',
+        signInClient: 'atode-ios',
+      );
+      expect(reply.status, HttpStatus.badRequest);
+      expect(reply.body, isNot(contains('token')));
+    });
+
+    test('GH22-AC6 an Android challenge with a web session cookie gets '
+        '400', () async {
+      final account = await newAccount();
+      final reply = await androidSignIn(
+        account.key,
+        cookies: [account.session],
+      );
+      expect(reply.status, HttpStatus.badRequest);
+      expect(reply.body, isNot(contains('token')));
+    });
+
+    test('GH22-AC7 the same Android installation keeps one device row, and '
+        'its older token stops', () async {
+      final account = await newAccount();
+      final first = jsonOf(await androidSignIn(account.key));
+      final again = await androidSignIn(account.key, label: 'Ada tablet');
+      expect(again.status, HttpStatus.ok);
+      await withSession((s) async {
+        final client = (await ClientRow.db.find(s)).single;
+        expect(client.label, 'Ada tablet');
+        final live = await DeviceSessions(s)
+            .authenticate(first['access_token']! as String);
+        expect(live, isNull);
+      });
+    });
+
+    test('GH22-AC1 a refused Android origin is logged after the signature '
+        'checks, with nothing else of the request', () async {
+      final account = await newAccount();
+      final other =
+          'android:apk-key-hash:${base64UrlNoPad(List.filled(32, 0xef))}';
+      final reply = await androidSignIn(account.key, origin: other);
+      expect(reply.status, HttpStatus.forbidden);
+      expect(
+        warnings,
+        contains(
+          'Passkey sign-in of atode-android refused: the signed origin '
+          '"$other" is not a certificate of ATODE_ANDROID_APPS.',
+        ),
+      );
+      final log = warnings.join('\n');
+      expect(log, isNot(contains(base64UrlNoPad(account.key.credentialId))));
+      expect(log, isNot(contains(installation)));
+
+      warnings.clear();
+      await androidSignIn(account.key, origin: other, tamper: true);
+      expect(warnings.join('\n'), isNot(contains(other)));
+    });
+
     test('GH22-AC1 a refused app origin is logged after the signature '
         'checks', () async {
       final account = await newAccount();
@@ -1444,7 +1614,7 @@ void main() {
 
   group('files', () {
     test('GH53-AC18 the Apple file is JSON with status 200 and no '
-        'redirect, and the empty Android file is 404', () async {
+        'redirect, and the Android file too', () async {
       final apple = await send(
         'GET',
         '/.well-known/apple-app-site-association',
@@ -1455,7 +1625,14 @@ void main() {
         'apps': ['ABCDE12345.com.example.atode'],
       });
       final android = await send('GET', '/.well-known/assetlinks.json');
-      expect(android.status, HttpStatus.notFound);
+      expect(android.status, HttpStatus.ok);
+      expect(android.headers.contentType!.mimeType, 'application/json');
+      final link = (jsonDecode(android.body) as List).single as Map;
+      expect(link['target'], {
+        'namespace': 'android_app',
+        'package_name': 'com.example.atode',
+        'sha256_cert_fingerprints': androidPrints,
+      });
     });
 
     test('GH22-AC10 the Apple file keeps webcredentials and has the '
@@ -1483,22 +1660,39 @@ void main() {
       });
     });
 
-    test('GH22-AC9 the iOS redirect page says to go back to the app and '
-        'shows no code or state', () async {
-      final page = await send(
-        'GET',
-        '/app/oauth/ios?code=code-secret-1234567890'
-            '&state=state-secret-1234567890&iss=x',
+    for (final app in ['ios', 'android']) {
+      test('GH22-AC9 the $app redirect page says to go back to the app and '
+          'shows no code or state', () async {
+        final page = await send(
+          'GET',
+          '/app/oauth/$app?code=code-secret-1234567890'
+              '&state=state-secret-1234567890&iss=x',
+        );
+        expect(page.status, HttpStatus.ok);
+        expect(page.headers.contentType!.mimeType, 'text/html');
+        expect(page.headers.value('referrer-policy'), 'no-referrer');
+        expect(page.headers.value('cache-control'), contains('no-store'));
+        expect(page.body, contains('Go back to the Atode app'));
+        expect(page.body, isNot(contains('code-secret')));
+        expect(page.body, isNot(contains('state-secret')));
+      });
+    }
+
+    test('GH22-AC8 the authorize page takes the Android redirect for the '
+        'Android app only', () async {
+      const redirect = 'https://localhost/app/oauth/android';
+      final good = await authorize(
+        clientId: 'atode-android',
+        redirectUri: redirect,
+        label: 'Android app',
       );
-      expect(page.status, HttpStatus.ok);
-      expect(page.headers.contentType!.mimeType, 'text/html');
-      expect(page.headers.value('referrer-policy'), 'no-referrer');
-      expect(page.headers.value('cache-control'), contains('no-store'));
-      expect(page.body, contains('Go back to the Atode app'));
-      expect(page.body, isNot(contains('code-secret')));
-      expect(page.body, isNot(contains('state-secret')));
-      final android = await send('GET', '/app/oauth/android?code=x');
-      expect(android.status, HttpStatus.notFound);
+      expect(good.status, HttpStatus.ok, reason: good.body);
+      final swapped = await authorize(
+        clientId: 'atode-ios',
+        redirectUri: redirect,
+      );
+      expect(swapped.status, HttpStatus.badRequest);
+      expect(swapped.location, isNull);
     });
 
     test('GH22-AC8 the authorize page takes the iOS redirect on the public '

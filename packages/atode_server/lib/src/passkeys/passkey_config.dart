@@ -22,6 +22,10 @@ const iosPasskeyOriginsVariable = 'ATODE_IOS_PASSKEY_ORIGINS';
 /// The client of the iOS app (GH-22).
 const iosClientId = 'atode-ios';
 
+/// The client of the Android app (GH-22). Its passkey origins are the
+/// certificates of [androidAppsVariable].
+const androidClientId = 'atode-android';
+
 /// The environment variable of the Android apps that may use passkeys,
 /// comma separated, each `<package>=<fingerprint>` with the SHA-256
 /// fingerprint of the signing certificate as 64 hexadecimal digits, with
@@ -37,7 +41,10 @@ final class PasskeyConfig {
     required this.relyingParty,
     required this.iosAppIds,
     required this.androidApps,
-    this.appOrigins = const {iosClientId: <String>{}},
+    this.appOrigins = const {
+      iosClientId: <String>{},
+      androidClientId: <String>{},
+    },
   });
 
   final RelyingParty relyingParty;
@@ -223,8 +230,23 @@ PasskeyConfig readPasskeyConfig(
     ),
     iosAppIds: ios,
     androidApps: android,
-    appOrigins: {iosClientId: iosOrigins},
+    appOrigins: {
+      iosClientId: iosOrigins,
+      androidClientId: {
+        for (final app in android) ...app.fingerprints.map(_keyHashOrigin),
+      },
+    },
   );
+}
+
+/// The origin that Android puts in a passkey answer of an app with the
+/// certificate [fingerprint], in colon form (GH22-AC4).
+String _keyHashOrigin(String fingerprint) {
+  final bytes = [
+    for (final byte in fingerprint.split(':')) int.parse(byte, radix: 16),
+  ];
+  return 'android:apk-key-hash:'
+      '${base64Url.encode(bytes).replaceAll('=', '')}';
 }
 
 List<String> _list(String? value) => [

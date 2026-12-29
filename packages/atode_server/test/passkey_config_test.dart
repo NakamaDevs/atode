@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:atode_server/src/handoff/client_registry.dart';
 import 'package:atode_server/src/handoff/handoff.dart';
@@ -151,6 +152,56 @@ void main() {
     });
   });
 
+  group('GH22-AC4 the Android passkey origins', () {
+    // The key hash is the base64url text of the 32 bytes of a fingerprint.
+    final first = List.filled(32, 'AB').join(':');
+    final second = List.filled(32, 'CD').join(':');
+    final origins = {
+      for (final byte in [0xab, 0xcd])
+        'android:apk-key-hash:'
+            '${base64Url.encode(List.filled(32, byte)).replaceAll('=', '')}',
+    };
+
+    test('are empty with no Android app', () {
+      expect(read(const {}).appOrigins['atode-android'], isEmpty);
+    });
+
+    test('are the certificates of ATODE_ANDROID_APPS, for the Android app '
+        'only', () {
+      final config = read({
+        androidAppsVariable: 'com.example.atode=$first+$second',
+      });
+      expect(config.appOrigins['atode-android'], origins);
+      expect(config.appOrigins['atode-ios'], isEmpty);
+      // They do not widen the web list.
+      expect(config.relyingParty.origins, {'https://atode.example'});
+    });
+
+    test('an entry of ATODE_PASSKEY_ORIGINS is not an origin of the '
+        'Android app', () {
+      final config = read({passkeyOriginsVariable: origins.first});
+      expect(config.appOrigins['atode-android'], isEmpty);
+    });
+
+    test('GH22-AC17 the value of deploy/compose.yaml names the three Play '
+        'certificates, and not the upload key', () {
+      final line = File('../../deploy/compose.yaml')
+          .readAsLinesSync()
+          .singleWhere(
+            (line) => line.trim().startsWith('$androidAppsVariable:'),
+          );
+      final value = line.split('$androidAppsVariable:').last.trim();
+      final app = read({androidAppsVariable: value.replaceAll('"', '')})
+          .androidApps
+          .single;
+      expect(app.packageName, 'com.nakamadevs.atode');
+      expect(
+        [for (final print in app.fingerprints) print.substring(0, 11)],
+        ['E4:68:B0:D2', '18:09:68:8F', '2C:13:2A:BE'],
+      );
+    });
+  });
+
   group('GH53-AC18 the app files', () {
     test('are absent with no app', () {
       final config = read(const {});
@@ -243,7 +294,7 @@ void main() {
       );
     });
 
-    test('knows the six client kinds only', () {
+    test('knows the seven client kinds only', () {
       for (final known in [
         'atode-chrome-extension',
         'atode-cli',
@@ -251,6 +302,7 @@ void main() {
         'atode-desktop',
         'atode-mcp-local',
         'atode-ios',
+        'atode-android',
       ]) {
         expect(registry.kind(known), isNotNull, reason: known);
       }
@@ -316,7 +368,6 @@ void main() {
     test('is the app kind, named iPhone app', () {
       expect(ios.redirect, RedirectKind.app);
       expect(ios.name, 'iPhone app');
-      expect(registry.kind('atode-android'), isNull);
     });
 
     test('allows only https://<public host>/app/oauth/ios', () {
@@ -368,6 +419,61 @@ void main() {
       expect(request.kind.id, 'atode-ios');
       expect(request.label, 'iPhone app');
       expect(registry.describe(ios, request.redirectUri), 'this iPhone');
+    });
+  });
+
+  group('GH22-AC8 the redirect of the Android app', () {
+    final registry = ClientRegistry();
+    final android = registry.kind('atode-android')!;
+    const host = 'atode.example';
+
+    test('is the app kind, named Android app', () {
+      expect(android.redirect, RedirectKind.app);
+      expect(android.name, 'Android app');
+    });
+
+    test('allows only https://<public host>/app/oauth/android', () {
+      const good = 'https://$host/app/oauth/android';
+      expect(registry.allows(android, good, appHost: host), isTrue);
+      expect(registry.allows(android, good), isFalse);
+      for (final bad in [
+        'atode://app/oauth/android',
+        'com.nakamadevs.atode:/app/oauth/android',
+        'http://$host/app/oauth/android',
+        'https://other.example/app/oauth/android',
+        'https://$host.evil.example/app/oauth/android',
+        'https://$host:8443/app/oauth/android',
+        '$good?x=1',
+        '$good#x',
+        'https://user@$host/app/oauth/android',
+        '$good/',
+        'https://$host/app/oauth/ios',
+        'https://$host/app/oauth/Android',
+        '$good\nx',
+        'http://127.0.0.1:49152/callback',
+      ]) {
+        expect(
+          registry.allows(android, bad, appHost: host),
+          isFalse,
+          reason: bad,
+        );
+      }
+    });
+
+    test('the authorize query takes it, with Android app as the label', () {
+      final request = readAuthorize(registry, {
+        'client_id': 'atode-android',
+        'redirect_uri': 'https://$host/app/oauth/android',
+        'response_type': 'code',
+        'state': 'state',
+        'code_challenge': 'A' * 43,
+        'code_challenge_method': 'S256',
+      }, appHost: host);
+      expect(request.label, 'Android app');
+      expect(
+        registry.describe(android, request.redirectUri),
+        'this Android device',
+      );
     });
   });
 

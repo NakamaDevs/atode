@@ -70,6 +70,8 @@ OUTSIDE_INPUTS: dict[str, tuple[str, ...]] = {
     "apps/chrome_extension": ("design/iterations/navigation/",),
     # The navigation contract test reads the saved iteration (#143).
     "apps/web": ("design/iterations/navigation/",),
+    # A test reads ATODE_ANDROID_APPS of the production deploy (GH-22).
+    "packages/atode_server": ("deploy/compose.yaml",),
 }
 RUN_DATABASE = re.compile(r"atode_test_([0-9]+)_[0-9a-f]{8}(?:_migration)?")
 

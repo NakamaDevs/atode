@@ -4,6 +4,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../auth/token.dart';
 import '../generated/protocol.dart';
+import 'passkey_config.dart' show androidClientId;
 import 'webauthn.dart';
 
 /// How long a WebAuthn challenge works (GH53-AC9).
@@ -95,7 +96,7 @@ typedef SignedIn = ({
 
 /// The app clients that may sign in with a passkey and get a device
 /// session, with the default label of each (GH-22).
-const appClients = {'atode-ios': 'iPhone app'};
+const appClients = {'atode-ios': 'iPhone app', 'atode-android': 'Android app'};
 
 final _printableOrigin = RegExp(r'^[\x21-\x7e]{1,200}$');
 
@@ -539,7 +540,7 @@ class Passkeys {
     }
     _warn?.call(
       'Passkey sign-in of $clientId refused: the signed origin "$origin" '
-      'is not in ATODE_IOS_PASSKEY_ORIGINS.',
+      '${clientId == androidClientId ? 'is not a certificate of ATODE_ANDROID_APPS' : 'is not in ATODE_IOS_PASSKEY_ORIGINS'}.',
     );
   }
 

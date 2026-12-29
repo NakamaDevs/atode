@@ -268,6 +268,48 @@ code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
 { [ "$code" = 403 ] || refused "$code"; } && ok=yes || ok=no
 check "$ok" "an iOS passkey sign-in with a made-up answer is refused ($code)"
 
+# The Android app (GH22-AC17): the Play certificates and no other, the
+# page of the hand-off redirect, and the app-bound passkey routes.
+links=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code} %{content_type}' \
+  "$url/.well-known/assetlinks.json" || true)
+prints='"E4:68:B0:D2:0C:50:92:F5:8D:0F:12:E3:AF:1F:4E:0B:F5:E4:05:C7:DA:62:99:82:ED:4C:19:10:7B:B2:45:46","18:09:68:8F:88:17:91:4C:4B:8F:CA:83:08:47:BD:1C:22:82:81:59:F4:5E:00:1A:B8:BE:4D:C5:48:7F:DB:4E","2C:13:2A:BE:A7:AC:49:C6:D5:1F:B8:99:F2:20:FD:FA:FB:8F:99:D0:C3:D4:15:07:27:F6:F4:E0:4F:0F:23:79"'
+case "$links" in
+"200 application/json" | "200 application/json;"*) links_ok=yes ;;
+*) links_ok=no ;;
+esac
+if [ "$links_ok" = yes ] &&
+  grep -qF "\"package_name\":\"com.nakamadevs.atode\",\"sha256_cert_fingerprints\":[$prints]" "$work/body"; then
+  check yes "the Android file names the app with the Play certificates only ($links)"
+else
+  check no "the Android file does not name the app with the Play certificates only ($links)"
+fi
+code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' "$url/app/oauth/android?code=smoke-code&state=smoke-state" || true)
+if [ "$code" = 200 ] && grep -q 'Go back to the Atode app' "$work/body" &&
+  ! grep -q 'smoke-code\|smoke-state\|code=' "$work/body"; then
+  check yes "the Android sign-in page says to go back to the app ($code)"
+else
+  check no "the Android sign-in page answered $code, or shows the code"
+fi
+printf '%s' '{"purpose":"sign-in","client_id":"atode-android"}' >"$work/options"
+code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' --header 'Content-Type: application/json' \
+  --data "@$work/options" "$url/auth/passkey/options" || true)
+if [ "$code" = 200 ] && grep -q '"challenge":"' "$work/body"; then
+  check yes "the Android app gets a passkey challenge ($code)"
+elif [ "$code" = 429 ]; then
+  check yes "the passkey options are rate limited, so they are not checked ($code)"
+else
+  check no "the Android app gets no passkey challenge ($code)"
+fi
+printf '%s' '{"id":"AAAAAAAAAAAAAAAAAAAAAA","clientDataJSON":"e30","authenticatorData":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","signature":"AAAA","userHandle":"","client_id":"atode-android","label":"Smoke"}' >"$work/passkey"
+code=$(curl --silent --show-error --max-time 10 --output "$work/body" \
+  --write-out '%{http_code}' --header 'Content-Type: application/json' \
+  --data "@$work/passkey" "$url/auth/passkey/sign-in" || true)
+{ [ "$code" = 403 ] || refused "$code"; } && ok=yes || ok=no
+check "$ok" "an Android passkey sign-in with a made-up answer is refused ($code)"
+
 # The remote MCP endpoint (GH51-AC25). The metadata names this server, and
 # a call with no token gets 401 with the URL of that metadata. The call
 # reaches no tool and stores nothing.

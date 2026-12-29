@@ -10,6 +10,17 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Added
+
+- The Android app can sign in with a passkey and through the hand-off, as
+  the client `atode-android` (#22). Its redirect is
+  `https://<public host>/app/oauth/android` only.
+- `ATODE_ANDROID_APPS` also gives the passkey origins of the Android app.
+  They work only for a challenge of that app. When a passkey signed another
+  origin, the log has that origin (#22).
+- `deploy/compose.yaml` sets `ATODE_ANDROID_APPS` to the three Play app
+  signing certificates, so `/.well-known/assetlinks.json` answers (#22).
+
 ### Changed
 
 - `deploy/selfhost/compose.yaml` uses the image of server 0.17.1 (#113).
