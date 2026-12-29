@@ -37,14 +37,19 @@ module AtodeApple
     { api_key: key, version: version(root, "apps/mobile") }
   end
 
-  # build_app options: archive, then export a signed .ipa. Apple's cloud
-  # makes the certificates and profiles, as in GH-21 decision 1.
+  # build_app options: export a signed .ipa from the archive that
+  # mobile-testflight.sh signed ad hoc. Only the export gets the key: it signs
+  # with the certificate in Apple's cloud, as in GH-21 decision 1. fastlane
+  # gives `xcargs` to an archive too, so the key is in `export_xcargs`.
   #
   # A build for internal testing only can never go to App Review, so the
   # App Store lane needs its own build.
   def self.ios_build_options(root, work, api_key, internal_only: true)
     ios_archive_options(root, work).merge(
-      xcargs: [
+      skip_codesigning: false,
+      skip_package_ipa: false,
+      skip_build_archive: true,
+      export_xcargs: [
         "-allowProvisioningUpdates",
         "-authenticationKeyPath", api_key[:key_filepath].shellescape,
         "-authenticationKeyID", api_key[:key_id].shellescape,
@@ -73,6 +78,9 @@ module AtodeApple
       configuration: "Release",
       destination: "generic/platform=iOS",
       archive_path: File.join(work, "Atode.xcarchive"),
+      # Xcode does not sign: `mobile-testflight.sh sign-archive` does.
+      skip_codesigning: true,
+      skip_package_ipa: true,
       # The default is ~/Library/Logs/gym, which stays after the job.
       buildlog_path: File.join(work, "logs"),
       xcodebuild_formatter: "",

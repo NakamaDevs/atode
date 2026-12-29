@@ -19,10 +19,20 @@ Release: `mobile-v0.5.0`.
 
 ## Decisions
 
-1. **Signing option A (owner's choice).** `xcodebuild` archives and exports
-   with `-allowProvisioningUpdates` and the API key. Apple's cloud makes
-   the certificates and profiles. The runner gets no certificate from us,
-   and this Mac has none.
+1. **Signing option A (owner's choice).** Apple's cloud keeps the
+   distribution certificate and makes the profiles. The runner gets no
+   certificate from us, and this Mac has none.
+   - Only the export gets `-allowProvisioningUpdates` and the API key.
+   - The archive has an ad hoc signature, which needs no certificate.
+     `xcodebuild` archives with `CODE_SIGNING_ALLOWED=NO`, and then
+     `codesign` signs the frameworks, the Share Extension, and the app. Xcode
+     refuses to do this itself: "requires a provisioning profile".
+   - The ad hoc signature carries the entitlements. The log of an export
+     shows that Xcode reads them there. Entitlements are a part of a
+     signature, so an archive with no signature has none to read.
+   - Until mobile 0.9.0, automatic signing used a development certificate for
+     the archive. Release run 52417492303 failed on 2026-12-29 because the
+     account had the maximum number of certificates.
 2. **A `testflight` job in `release.yml`.** It runs only for the `mobile`
    component, on the hosted macOS runner, after `verify` and the `macos`
    job pass. `publish` waits for it. So a failed upload gives no tag, and
@@ -53,7 +63,7 @@ Release: `mobile-v0.5.0`.
 Scenario: GH21-AC1 Upload the mobile release to TestFlight
   Given the release workflow runs for the mobile component
   When the verify job and the macOS job pass
-  Then the testflight job archives the app with the team SZP43QR59Q
+  Then the testflight job archives the app and exports it with the team SZP43QR59Q
   And it uploads the build to App Store Connect with the API key
   And the publish job waits for the testflight job
 ```
@@ -286,3 +296,32 @@ Scenario: GH21-AC18 Print the crypto inventory of the signed archive
 Proof: `scripts/test_mobile_ios_plist.py` (the order of the steps) and the
 log of the release run. The owner asked for this on 2026-12-14, to compare
 the signed build with the record.
+
+```gherkin
+Scenario: GH21-AC19 Archive the app with no certificate
+  Given a runner with an empty keychain
+  When the testflight job archives the app
+  Then xcodebuild archive gets no API key and makes no certificate
+  And the archive has an ad hoc signature with the entitlements of the app and of the Share Extension
+```
+
+Proof: `scripts/test_testflight_signing.py`, the Ruby tests of the lane, and
+a local archive on a Mac with no signing identity:
+`evidence/gh-21-ad-hoc-archive-2026-12-28/`.
+
+```gherkin
+Scenario: GH21-AC20 Check the entitlements before the upload
+  Given the archive of the app
+  When the testflight job exports it with the distribution certificate
+  Then the archive and the exported app have the App Group in the app and in the Share Extension
+  And the archive and the exported app have webcredentials:atode.nakamadevs.com in the app
+  And the exported app has the signature of the team SZP43QR59Q
+  And the upload does not start if one of them is missing
+```
+
+Proof: `scripts/test_testflight_signing.py` with small test bundles, and the
+log of the release run. An upload leaves no app on the disk. So the script
+exports the app to a local file, checks it, and then exports the same
+archive again with the same options for the upload. The fastlane lane uploads
+the file that it checked. Only a release run can prove the export with the
+certificate in Apple's cloud.

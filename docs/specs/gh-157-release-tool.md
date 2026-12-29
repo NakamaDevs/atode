@@ -68,7 +68,7 @@ All files are in `fastlane/`. The Play files moved there from
 |---|---|---|---|
 | iOS TestFlight | none: `scripts/mobile-testflight.sh` | `mobile:testflight` | In `release.yml` since #21 |
 | iOS TestFlight | `ios testflight_internal` | `mobile:testflight:fastlane` | Ready. No upload yet |
-| iOS, no signature | `ios rehearse` | `mobile:testflight:rehearse` | Local check |
+| iOS, ad hoc signature | `ios rehearse` | `mobile:testflight:rehearse` | Local check |
 | Android Play, internal track | `android internal` | `mobile:play:internal` | #67 |
 | Android Play, check only | `android validate` | `mobile:play:validate` | #67 |
 | iOS App Store, phase 2 | `ios app_store` | none | #159, not wired |

@@ -60,7 +60,18 @@ class AtodeAppleTest < Minitest::Test
     assert_equal true, export[:testFlightInternalTestingOnly]
     assert_equal "export", export[:destination]
     assert_equal "SZP43QR59Q", export[:teamID]
-    assert_includes options[:xcargs], "-allowProvisioningUpdates"
+    # GH21-AC19: fastlane gives xcargs to the archive and to the export, and
+    # export_xcargs only to the export. The archive must not get the key.
+    refute options.key?(:xcargs)
+    assert_equal true, options[:skip_build_archive], "the export must use the archive that the script signed"
+    assert_includes options[:export_xcargs], "-allowProvisioningUpdates"
+    assert_includes options[:export_xcargs], "-authenticationKeyID KEYID12345"
+    archive = AtodeApple.ios_archive_options(@root, "/work")
+    assert_equal true, archive[:skip_codesigning]
+    assert_equal true, archive[:skip_package_ipa]
+    assert_equal options[:archive_path], archive[:archive_path]
+    %i[xcargs export_xcargs].each { |name| refute archive.key?(name) }
+    refute options[:skip_package_ipa]
     assert options[:buildlog_path].start_with?("/work"), "the build log must go away with the work folder"
     store = AtodeApple.ios_build_options(@root, "/work", config[:api_key], internal_only: false)
     assert_equal false, store[:export_options][:testFlightInternalTestingOnly]

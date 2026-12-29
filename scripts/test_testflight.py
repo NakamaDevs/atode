@@ -51,6 +51,11 @@ class ExportOptionsTest(unittest.TestCase):
         self.assertEqual(options["signingStyle"], "automatic")
         self.assertIs(options["manageAppVersionAndBuildNumber"], False)
 
+    def test_gh21_ac20_the_local_export_differs_only_in_the_destination(self) -> None:
+        upload = plistlib.loads(testflight.export_options("SZP43QR59Q"))
+        local = plistlib.loads(testflight.export_options("SZP43QR59Q", "export"))
+        self.assertEqual(local, {**upload, "destination": "export"})
+
 
 class XcodeProjectTest(unittest.TestCase):
     def test_gh21_ac1_the_app_and_the_extension_have_the_team(self) -> None:

@@ -9,19 +9,28 @@
 #   ATODE_IOS_TEAM     the Apple team, SZP43QR59Q
 #   GITHUB_RUN_NUMBER, GITHUB_RUN_ATTEMPT   for the build number (GH21-AC4)
 #
-# Signing option A: xcodebuild makes the certificates and the profiles in
-# Apple's cloud with the API key (-allowProvisioningUpdates). This script
-# never prints the key or the IDs.
+# Signing option A: the archive has an ad hoc signature and needs no
+# certificate. The export signs the app with the distribution certificate and
+# the profiles in Apple's cloud, with the API key (-allowProvisioningUpdates).
+# Only the export gets the key: with automatic signing, the archive also used
+# a development certificate from the API, and a new runner has none, until
+# the account had the maximum number (GH21-AC19). This script never prints
+# the key or the IDs.
 #
-# The fastlane lane `ios testflight_internal` (#157) uses two steps of it, and
-# they need no key:
+# The fastlane lane `ios testflight_internal` (#157) uses four steps of it,
+# and they need no key:
 #
 #   mobile-testflight.sh prepare <version> <build>
+#   mobile-testflight.sh sign-archive <Atode.xcarchive>
 #   mobile-testflight.sh check-archive <Atode.xcarchive> <version> <build>
+#   mobile-testflight.sh check-ipa <Atode.ipa> <version> <build>
 set -eu
 cd "$(git rev-parse --show-toplevel)"
 app=apps/mobile
 app_store_id=6847145624
+team=SZP43QR59Q
+group=group.com.nakamadevs.atode
+passkey_domain=webcredentials:atode.nakamadevs.com
 
 # Uses $version and $build.
 prepare() {
@@ -39,13 +48,30 @@ prepare() {
   )
 }
 
-# Uses $archive, $version, and $build.
-check_archive() {
-  # Check the archive before the upload.
+# Sign the archive ad hoc, from the inside to the outside (GH21-AC19). Xcode
+# refuses this signature for a target that has entitlements and no profile, so
+# xcodebuild does not sign. The export reads the entitlements from this
+# signature, and an archive with no signature has none. Uses $archive.
+sign_archive() {
   built=$archive/Products/Applications/Runner.app
   extension=$built/PlugIns/ShareExtension.appex
+  for code in "$built"/Frameworks/*; do
+    codesign --force --sign - --timestamp=none "$code"
+  done
+  codesign --force --sign - --timestamp=none \
+    --entitlements "$app/ios/ShareExtension/ShareExtension.entitlements" "$extension"
+  codesign --force --sign - --timestamp=none \
+    --entitlements "$app/ios/Runner/Runner.entitlements" "$built"
+  codesign --verify --strict --deep "$built"
+}
+
+# Check the app $1 and its extension; $2 names their source in the output.
+# Uses $version and $build.
+check_app() {
+  built=$1
+  extension=$built/PlugIns/ShareExtension.appex
   if [ ! -d "$extension" ]; then
-    echo "mobile-testflight.sh: the archive has no ShareExtension.appex." >&2
+    echo "mobile-testflight.sh: the $2 has no ShareExtension.appex." >&2
     exit 1
   fi
   for bundle in "$built" "$extension"; do
@@ -56,12 +82,49 @@ check_archive() {
       echo "mobile-testflight.sh: $id is $short ($number), not $version ($build)." >&2
       exit 1
     fi
-    if ! codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q 'group.com.nakamadevs.atode'; then
-      echo "mobile-testflight.sh: $id is not signed with the App Group." >&2
+    rights=$(codesign -d --entitlements - --xml "$bundle" 2>/dev/null || true)
+    case $rights in
+      *"<string>$group</string>"*) ;;
+      *)
+        echo "mobile-testflight.sh: $id is not signed with the App Group." >&2
+        exit 1
+        ;;
+    esac
+    echo "$2: $id $short ($number), App Group $group"
+    # The passkey sign-in needs the domain in the app (GH21-AC20).
+    if [ "$bundle" = "$built" ]; then
+      case $rights in
+        *"<string>$passkey_domain</string>"*) echo "$2: $id has $passkey_domain" ;;
+        *)
+          echo "mobile-testflight.sh: $id has no $passkey_domain." >&2
+          exit 1
+          ;;
+      esac
+    fi
+  done
+}
+
+# Check the exported app before the upload (GH21-AC20). Uses $ipa, $version,
+# and $build.
+check_ipa() {
+  opened=$(mktemp -d)
+  ditto -x -k "$ipa" "$opened"
+  check_app "$opened/Payload/Runner.app" "exported app"
+  for bundle in "$built" "$extension"; do
+    id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$bundle/Info.plist")
+    if ! codesign -dvv "$bundle" 2>&1 | grep -q "^TeamIdentifier=$team\$"; then
+      echo "mobile-testflight.sh: $id is not signed by the team $team." >&2
       exit 1
     fi
-    echo "archive: $id $short ($number), App Group group.com.nakamadevs.atode"
+    codesign -dvv "$bundle" 2>&1 | grep -E '^(Authority|TeamIdentifier)=' | sed "s/^/exported app: $id /"
   done
+  rm -rf "$opened"
+}
+
+# Uses $archive, $version, and $build.
+check_archive() {
+  # Check the archive before the export.
+  check_app "$archive/Products/Applications/Runner.app" archive
 
   # The crypto inventory of the signed archive, in the job log (#21). Compare
   # it with the saved output of the unsigned archive: see
@@ -85,9 +148,19 @@ case ${1:-} in
     prepare
     exit 0
     ;;
+  sign-archive)
+    archive=${2:?}
+    sign_archive
+    exit 0
+    ;;
   check-archive)
     archive=${2:?} version=${3:?} build=${4:?}
     check_archive
+    exit 0
+    ;;
+  check-ipa)
+    ipa=${2:?} version=${3:?} build=${4:?}
+    check_ipa
     exit 0
     ;;
   *)
@@ -130,23 +203,31 @@ prepare
 xcodebuild -workspace "$app/ios/Runner.xcworkspace" -scheme Runner \
   -configuration Release -destination generic/platform=iOS \
   -archivePath "$archive" \
-  -allowProvisioningUpdates \
-  -authenticationKeyPath "$ASC_KEY_PATH" \
-  -authenticationKeyID "$ASC_KEY_ID" \
-  -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-  DEVELOPMENT_TEAM="$ATODE_IOS_TEAM" \
+  DEVELOPMENT_TEAM="$ATODE_IOS_TEAM" CODE_SIGNING_ALLOWED=NO \
   archive -quiet
 
+sign_archive
 check_archive
 
-python3 scripts/testflight.py export-options --team "$ATODE_IOS_TEAM" >"$work/ExportOptions.plist"
-xcodebuild -exportArchive -archivePath "$archive" \
-  -exportOptionsPlist "$work/ExportOptions.plist" \
-  -exportPath "$work/export" \
-  -allowProvisioningUpdates \
-  -authenticationKeyPath "$ASC_KEY_PATH" \
-  -authenticationKeyID "$ASC_KEY_ID" \
-  -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+# Sign the app for distribution. $1 is the destination: export writes a local
+# .ipa, and upload sends the app to App Store Connect.
+export_archive() {
+  python3 scripts/testflight.py export-options --team "$ATODE_IOS_TEAM" --destination "$1" >"$work/$1.plist"
+  xcodebuild -exportArchive -archivePath "$archive" \
+    -exportOptionsPlist "$work/$1.plist" \
+    -exportPath "$work/$1" \
+    -allowProvisioningUpdates \
+    -authenticationKeyPath "$ASC_KEY_PATH" \
+    -authenticationKeyID "$ASC_KEY_ID" \
+    -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+}
+
+# An upload leaves no app to check, so the first export stays here. The second
+# one signs the same archive with the same options.
+export_archive export
+ipa=$(find "$work/export" -name '*.ipa')
+check_ipa
+export_archive upload
 echo "Uploaded Atode $version ($build) to App Store Connect."
 
 python3 scripts/testflight.py status --app-id "$app_store_id" --version "$version" --build "$build"

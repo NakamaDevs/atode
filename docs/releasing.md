@@ -153,8 +153,11 @@ the verify job fails at once, and no verify runs.
 5. **Upload to TestFlight** (read only): only for `mobile`, after Verify
    and the macOS build pass (#21). `mise run mobile:testflight` archives
    the iOS app and uploads it to TestFlight for internal testing only.
-   `xcodebuild` makes the certificates and profiles in Apple's cloud with
-   the App Store Connect API key (signing option A). The job writes the key
+   The archive has an ad hoc signature and needs no certificate. Only the
+   export uses the App Store Connect API key: it signs with the distribution
+   certificate and the profiles in Apple's cloud (signing option A). The job
+   checks the App Group, the passkey domain, and the team of the exported app
+   before the upload (GH21-AC19, AC20). The job writes the key
    from the `APP_STORE_CONNECT_KEY_P8` secret to a mode 600 file and
    deletes it in its last step. The build number is
    `GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT`, so each upload has a

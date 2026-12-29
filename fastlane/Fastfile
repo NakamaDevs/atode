@@ -43,6 +43,16 @@ def build_bundle
   sh(script("mobile-bundle.sh"), log: true)
 end
 
+# Archives the iOS app, signs the archive ad hoc, and checks it. No key and no
+# certificate (GH21-AC19).
+def ios_signed_archive(work, version, build)
+  options = AtodeApple.ios_archive_options(REPO_ROOT, work)
+  sh(script("mobile-testflight.sh"), "prepare", version, build)
+  build_app(**options)
+  sh(script("mobile-testflight.sh"), "sign-archive", options[:archive_path])
+  sh(script("mobile-testflight.sh"), "check-archive", options[:archive_path], version, build)
+end
+
 # Archives, signs, and checks the iOS app, gives the .ipa to the block for the
 # upload, and waits until App Store Connect has processed the build.
 def ios_release(internal_only:)
@@ -50,10 +60,10 @@ def ios_release(internal_only:)
   version = config[:version]
   build = sh("python3", script("testflight.py"), "build-number", log: false).strip
   Dir.mktmpdir("atode-ios") do |work|
-    sh(script("mobile-testflight.sh"), "prepare", version, build)
     app_store_connect_api_key(**config[:api_key])
+    ios_signed_archive(work, version, build)
     ipa = build_app(**AtodeApple.ios_build_options(REPO_ROOT, work, config[:api_key], internal_only: internal_only))
-    sh(script("mobile-testflight.sh"), "check-archive", File.join(work, "Atode.xcarchive"), version, build)
+    sh(script("mobile-testflight.sh"), "check-ipa", ipa, version, build)
     yield ipa, version
   end
   sh("python3", script("testflight.py"), "status", "--app-id", AtodeApple::IOS_APP_STORE_ID,
@@ -115,14 +125,13 @@ def gatekeeper_evidence(dmg)
 end
 
 platform :ios do
-  desc "Archive the iOS app with no signature and no upload, to check the build"
+  desc "Archive the iOS app with an ad hoc signature and no upload, and check the archive"
   lane :rehearse do
     work = File.join(REPO_ROOT, "build/fastlane/ios")
     FileUtils.rm_rf(work)
     FileUtils.mkdir_p(work)
     version = AtodeApple.version(REPO_ROOT, "apps/mobile")
-    sh(script("mobile-testflight.sh"), "prepare", version, "1")
-    build_app(**AtodeApple.ios_archive_options(REPO_ROOT, work), skip_codesigning: true, skip_package_ipa: true)
+    ios_signed_archive(work, version, "1")
   end
 
   desc "Archive and sign the iOS app, check it, and upload it to TestFlight for internal testing"

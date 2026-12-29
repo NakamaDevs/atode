@@ -1,7 +1,8 @@
 """TestFlight helpers for the mobile release (#21, docs/specs/gh-21-testflight.md).
 
   testflight.py build-number              GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT
-  testflight.py export-options --team T   the ExportOptions.plist for xcodebuild
+  testflight.py export-options --team T [--destination export|upload]
+                                          the ExportOptions.plist for xcodebuild
   testflight.py status --app-id A --version V --build B
                                           wait for the build in App Store Connect
 
@@ -39,12 +40,13 @@ def build_number(run_number: str, run_attempt: str) -> int:
     return run * 100 + attempt
 
 
-def export_options(team: str) -> bytes:
-    """GH21-AC5: upload for internal TestFlight testing only."""
+def export_options(team: str, destination: str = "upload") -> bytes:
+    """GH21-AC5: for internal TestFlight testing only. `export` writes the same
+    app to a local file, for the check before the upload (GH21-AC20)."""
     return plistlib.dumps(
         {
             "method": "app-store-connect",
-            "destination": "upload",
+            "destination": destination,
             "testFlightInternalTestingOnly": True,
             "teamID": team,
             "signingStyle": "automatic",
@@ -181,6 +183,7 @@ def main(argv: list[str]) -> int:
     commands.add_parser("build-number")
     options = commands.add_parser("export-options")
     options.add_argument("--team", required=True)
+    options.add_argument("--destination", choices=("export", "upload"), default="upload")
     check = commands.add_parser("status")
     check.add_argument("--app-id", required=True)
     check.add_argument("--version", required=True)
@@ -197,7 +200,7 @@ def main(argv: list[str]) -> int:
             return 2
         return 0
     if args.command == "export-options":
-        sys.stdout.buffer.write(export_options(args.team))
+        sys.stdout.buffer.write(export_options(args.team, args.destination))
         return 0
     missing = [name for name in ("ASC_KEY_PATH", "ASC_KEY_ID", "ASC_ISSUER_ID") if not os.environ.get(name)]
     if missing:

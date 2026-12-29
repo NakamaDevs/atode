@@ -48,8 +48,12 @@ class SignedArchiveInventoryTest(unittest.TestCase):
     def test_gh157_ac3_the_lane_checks_the_archive_before_the_upload(self) -> None:
         text = (ROOT / "fastlane" / "Fastfile").read_text(encoding="utf-8")
         check = text.index('"check-archive"')
-        self.assertLess(text.index("ipa = build_app("), check)
-        self.assertLess(check, text.index("yield ipa, version"))
+        # The check is in ios_signed_archive, which the lane calls before the
+        # export and the upload.
+        self.assertLess(text.index("def ios_signed_archive("), check)
+        self.assertLess(check, text.index("def ios_release("))
+        call = text.index("ios_signed_archive(work, version, build)\n    ipa = build_app(")
+        self.assertLess(call, text.index("yield ipa, version"))
 
 
 if __name__ == "__main__":
