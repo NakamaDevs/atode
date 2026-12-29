@@ -215,8 +215,8 @@ GEM
       prism (>= 1.6.0)
       rbs (>= 4.0.0)
       tsort
-    reline (0.7.0)
-      io-console (~> 0.5)
+    reline (0.8.0)
+      io-console (~> 0.9)
     representable (3.4.0)
       declarative (< 0.1.0)
       trailblazer-option (>= 0.1.1, < 0.2.0)
@@ -286,7 +286,7 @@ DEPENDENCIES
   google-cloud-storage (= 1.63.0)
   googleauth (= 1.17.10)
   net-http (= 0.11.0)
-  reline (= 0.7.0)
+  reline (= 0.8.0)
   rexml (= 3.4.7)
   signet (= 0.22.4)
   uri (= 1.1.3)
@@ -378,7 +378,7 @@ CHECKSUMS
   rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
   rbs (4.3.0) sha256=b8d2b93b10b13599251ffc47545773b10856ca42be83b1339c743e28ed4c9ee0
   rdoc (8.1.0) sha256=befc37880a5cfd36dcb176c748b5fd5ee39dd3536a75e81824e4972ce230f60a
-  reline (0.7.0) sha256=5b012d8e55dbf9d450f12bde2cf7d15ff546ae80b3f8f3b30e570d431815583d
+  reline (0.8.0) sha256=20788797551cb692dfb7a6b7e2b7e4de8560f31ba96c13582b359c5851f59837
   representable (3.4.0) sha256=aa6d0ff190f76813ef8f629110333bc4aae68e6b985a0e850d2bc6d7a7f812fe
   retriable (5.0.2) sha256=0296af0a670ad134c6bed6b7c764a1ef8fc145ee3640328c1f7ecbece5dc1449
   rexml (3.4.7) sha256=b54f660eccf6bde386725e01292b2e9552d522a14750021034656444b8f31618
