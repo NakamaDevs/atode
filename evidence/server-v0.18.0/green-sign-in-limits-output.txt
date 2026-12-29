@@ -1,0 +1,185 @@
+Running build hooks...
+Remote MCP: on.
+Recovery email: off. The sender settings are not set.
+WARNING Web app: no index.html in web, so GET / goes on to Serverpod.
+WARNING Admin app: no index.html in admin, so GET / goes on to Serverpod.
+SERVERPOD version: 4.2.0, dart: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64", time: 2026-12-29 01:45:12.774551Z
+runMode: test
+serverId: default
+role: monolith
+loggingMode: normal
+applyMigrations: true
+applyRepairMigration: false
+SERVERPOD initialized, time: 2026-12-29 01:45:12.828372Z
+Applied database migration:
+ - 20261215183000000-link-search
+WARNING: The database does not match the target database:
+ - Table "article" is not like the target database:
+ - Missing Index "article_search_idx".
+ - Table "link" is not like the target database:
+ - Missing Column "customAttributes".
+ - Missing Index "link_custom_attributes_idx".
+ - Missing Index "link_search_idx".
+Hint: Did you forget to run `serverpod generate`, apply the migrations (--apply-migrations), or run a repair migration (--apply-repair-migration)?
+WARNING: Database does not match target state.
+WebServer: Webserver listening on http://localhost:63465
+{"event":"link_count","account":"d67a74b8-10ca-4fe6-aa0c-6b7bbf1bc181","liveLinks":0,"deleted":0,"limit":250000}
+SERVERPOD initiating shutdown, time: 2026-12-29 01:45:14.036045Z
+SERVERPOD shutdown completed, time: 2026-12-29 01:45:14.045227Z
+Remote MCP: on.
+Recovery email: off. The sender settings are not set.
+WARNING Web app: no index.html in web, so GET / goes on to Serverpod.
+WARNING Admin app: no index.html in admin, so GET / goes on to Serverpod.
+SERVERPOD version: 4.2.0, dart: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64", time: 2026-12-29 01:45:14.047195Z
+runMode: test
+serverId: default
+role: monolith
+loggingMode: normal
+applyMigrations: true
+applyRepairMigration: false
+SERVERPOD initialized, time: 2026-12-29 01:45:14.050260Z
+Latest database migration already applied.
+WARNING: The database does not match the target database:
+ - Table "article" is not like the target database:
+ - Missing Index "article_search_idx".
+ - Table "link" is not like the target database:
+ - Missing Column "customAttributes".
+ - Missing Index "link_custom_attributes_idx".
+ - Missing Index "link_search_idx".
+Hint: Did you forget to run `serverpod generate`, apply the migrations (--apply-migrations), or run a repair migration (--apply-repair-migration)?
+WARNING: Database does not match target state.
+WebServer: Webserver listening on http://localhost:63485
+{"event":"link_count","account":"cc822c84-cca1-4576-a09b-43dd277ce49e","liveLinks":0,"deleted":0,"limit":250000}
+SERVERPOD initiating shutdown, time: 2026-12-29 01:45:14.782183Z
+SERVERPOD shutdown completed, time: 2026-12-29 01:45:14.784962Z
+Remote MCP: on.
+Recovery email: off. The sender settings are not set.
+WARNING Web app: no index.html in web, so GET / goes on to Serverpod.
+WARNING Admin app: no index.html in admin, so GET / goes on to Serverpod.
+SERVERPOD version: 4.2.0, dart: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64", time: 2026-12-29 01:45:14.786074Z
+runMode: test
+serverId: default
+role: monolith
+loggingMode: normal
+applyMigrations: true
+applyRepairMigration: false
+SERVERPOD initialized, time: 2026-12-29 01:45:14.789218Z
+Latest database migration already applied.
+WARNING: The database does not match the target database:
+ - Table "article" is not like the target database:
+ - Missing Index "article_search_idx".
+ - Table "link" is not like the target database:
+ - Missing Column "customAttributes".
+ - Missing Index "link_custom_attributes_idx".
+ - Missing Index "link_search_idx".
+Hint: Did you forget to run `serverpod generate`, apply the migrations (--apply-migrations), or run a repair migration (--apply-repair-migration)?
+WARNING: Database does not match target state.
+WebServer: Webserver listening on http://localhost:63504
+{"event":"link_count","account":"eacf58b7-9b85-4fa7-b9ac-f1cf9725e4b0","liveLinks":0,"deleted":0,"limit":250000}
+SERVERPOD initiating shutdown, time: 2026-12-29 01:45:15.555980Z
+SERVERPOD shutdown completed, time: 2026-12-29 01:45:15.558401Z
+Remote MCP: on.
+Recovery email: off. The sender settings are not set.
+WARNING Web app: no index.html in web, so GET / goes on to Serverpod.
+WARNING Admin app: no index.html in admin, so GET / goes on to Serverpod.
+SERVERPOD version: 4.2.0, dart: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64", time: 2026-12-29 01:45:15.559302Z
+runMode: test
+serverId: default
+role: monolith
+loggingMode: normal
+applyMigrations: true
+applyRepairMigration: false
+SERVERPOD initialized, time: 2026-12-29 01:45:15.561264Z
+Latest database migration already applied.
+WARNING: The database does not match the target database:
+ - Table "article" is not like the target database:
+ - Missing Index "article_search_idx".
+ - Table "link" is not like the target database:
+ - Missing Column "customAttributes".
+ - Missing Index "link_custom_attributes_idx".
+ - Missing Index "link_search_idx".
+Hint: Did you forget to run `serverpod generate`, apply the migrations (--apply-migrations), or run a repair migration (--apply-repair-migration)?
+WARNING: Database does not match target state.
+WebServer: Webserver listening on http://localhost:63525
+{"event":"link_count","account":"3ae636bc-7b8a-43ff-9897-74b3334b542f","liveLinks":0,"deleted":0,"limit":250000}
+SERVERPOD initiating shutdown, time: 2026-12-29 01:45:16.334112Z
+SERVERPOD shutdown completed, time: 2026-12-29 01:45:16.339244Z
+Remote MCP: on.
+Recovery email: off. The sender settings are not set.
+WARNING Web app: no index.html in web, so GET / goes on to Serverpod.
+WARNING Admin app: no index.html in admin, so GET / goes on to Serverpod.
+SERVERPOD version: 4.2.0, dart: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64", time: 2026-12-29 01:45:16.341310Z
+runMode: test
+serverId: default
+role: monolith
+loggingMode: normal
+applyMigrations: true
+applyRepairMigration: false
+SERVERPOD initialized, time: 2026-12-29 01:45:16.343449Z
+Latest database migration already applied.
+WARNING: The database does not match the target database:
+ - Table "article" is not like the target database:
+ - Missing Index "article_search_idx".
+ - Table "link" is not like the target database:
+ - Missing Column "customAttributes".
+ - Missing Index "link_custom_attributes_idx".
+ - Missing Index "link_search_idx".
+Hint: Did you forget to run `serverpod generate`, apply the migrations (--apply-migrations), or run a repair migration (--apply-repair-migration)?
+WARNING: Database does not match target state.
+WebServer: Webserver listening on http://localhost:63547
+{"event":"link_count","account":"4f37efb8-3b40-4393-b333-ba0d8aff01bc","liveLinks":0,"deleted":0,"limit":250000}
+SERVERPOD initiating shutdown, time: 2026-12-29 01:45:17.226981Z
+SERVERPOD shutdown completed, time: 2026-12-29 01:45:17.229305Z
+Remote MCP: on.
+Recovery email: off. The sender settings are not set.
+WARNING Web app: no index.html in web, so GET / goes on to Serverpod.
+WARNING Admin app: no index.html in admin, so GET / goes on to Serverpod.
+SERVERPOD version: 4.2.0, dart: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64", time: 2026-12-29 01:45:17.230349Z
+runMode: test
+serverId: default
+role: monolith
+loggingMode: normal
+applyMigrations: true
+applyRepairMigration: false
+SERVERPOD initialized, time: 2026-12-29 01:45:17.234844Z
+Latest database migration already applied.
+WARNING: The database does not match the target database:
+ - Table "article" is not like the target database:
+ - Missing Index "article_search_idx".
+ - Table "link" is not like the target database:
+ - Missing Column "customAttributes".
+ - Missing Index "link_custom_attributes_idx".
+ - Missing Index "link_search_idx".
+Hint: Did you forget to run `serverpod generate`, apply the migrations (--apply-migrations), or run a repair migration (--apply-repair-migration)?
+WARNING: Database does not match target state.
+WebServer: Webserver listening on http://localhost:63565
+{"event":"link_count","account":"e3d34250-b2cf-4ab1-b89e-2b5213e08ab4","liveLinks":0,"deleted":0,"limit":250000}
+SERVERPOD initiating shutdown, time: 2026-12-29 01:45:17.799422Z
+SERVERPOD shutdown completed, time: 2026-12-29 01:45:17.801303Z
+Remote MCP: on.
+Recovery email: off. The sender settings are not set.
+WARNING Web app: no index.html in web, so GET / goes on to Serverpod.
+WARNING Admin app: no index.html in admin, so GET / goes on to Serverpod.
+SERVERPOD version: 4.2.0, dart: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64", time: 2026-12-29 01:45:17.802271Z
+runMode: test
+serverId: default
+role: monolith
+loggingMode: normal
+applyMigrations: true
+applyRepairMigration: false
+SERVERPOD initialized, time: 2026-12-29 01:45:17.804434Z
+Latest database migration already applied.
+WARNING: The database does not match the target database:
+ - Table "article" is not like the target database:
+ - Missing Index "article_search_idx".
+ - Table "link" is not like the target database:
+ - Missing Column "customAttributes".
+ - Missing Index "link_custom_attributes_idx".
+ - Missing Index "link_search_idx".
+Hint: Did you forget to run `serverpod generate`, apply the migrations (--apply-migrations), or run a repair migration (--apply-repair-migration)?
+WARNING: Database does not match target state.
+WebServer: Webserver listening on http://localhost:63583
+{"event":"link_count","account":"95465795-33f9-4f11-8d6d-cb5af6a1dc4f","liveLinks":0,"deleted":0,"limit":250000}
+SERVERPOD initiating shutdown, time: 2026-12-29 01:45:18.706677Z
+SERVERPOD shutdown completed, time: 2026-12-29 01:45:18.708858Z
++7: All tests passed!

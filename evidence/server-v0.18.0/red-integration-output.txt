@@ -1,0 +1,189 @@
+Running build hooks...
+00:00 +0: loading test/integration/passkey_sign_in_test.dart
+00:00 +0: (setUpAll)
+Remote MCP: on.
+Recovery email: off. The sender settings are not set.
+WARNING Web app: no index.html in web, so GET / goes on to Serverpod.
+WARNING Admin app: no index.html in admin, so GET / goes on to Serverpod.
+SERVERPOD version: 4.2.0, dart: 3.14.1 (stable) (Tue Nov 17 00:01:24 2026 -0800) on "macos_arm64", time: 2026-12-28 23:57:38.879431Z
+runMode: test
+serverId: default
+role: monolith
+loggingMode: normal
+applyMigrations: true
+applyRepairMigration: false
+SERVERPOD initialized, time: 2026-12-28 23:57:38.933628Z
+Applied database migration:
+ - 20261215183000000-link-search
+WARNING: The database does not match the target database:
+ - Table "article" is not like the target database:
+ - Missing Index "article_search_idx".
+ - Table "link" is not like the target database:
+ - Missing Column "customAttributes".
+ - Missing Index "link_custom_attributes_idx".
+ - Missing Index "link_search_idx".
+Hint: Did you forget to run `serverpod generate`, apply the migrations (--apply-migrations), or run a repair migration (--apply-repair-migration)?
+WARNING: Database does not match target state.
+WebServer: Webserver listening on http://localhost:62998
+{"event":"link_count","account":"3abec762-798d-4908-a230-96ecfa8b8747","liveLinks":0,"deleted":0,"limit":250000}
+00:01 +0: registration GH53-AC11 an invite makes an account, a passkey, a session, and a recovery code
+00:01 +1: registration GH53-AC11 an invite works one time
+00:01 +2: registration GH53-AC11 an invite that ended, a canceled invite, and an unknown code get the same answer
+00:01 +3: registration GH53-AC9 a registration with no invite, no code, and no session is refused
+00:01 +4: registration GH53-AC36 the made-up answer of the smoke check is refused
+00:01 +5: registration GH53-AC9 a challenge works one time
+00:01 +6: registration GH53-AC15 a signed-in person adds a second passkey
+00:01 +7: registration GH53-AC9 a call from another origin is refused
+00:01 +8: sign-in GH53-AC14 a passkey gives a session cookie and no token
+00:01 +9: sign-in GH53-AC14 a wrong challenge is refused, with one warning that holds no value of the request
+00:01 +10: sign-in GH53-AC14 an unknown passkey is refused like a wrong one
+00:02 +11: sign-in GH53-AC15 a deleted passkey no longer signs in, and the last one stays
+00:02 +12: recovery GH53-AC17 the recovery code adds a passkey one time, and a new code replaces it
+{"event":"bot_score","ip":"::1","score":10,"signals":{"auth_failure":10}}
+00:02 +13: recovery GH53-AC17 the code is read without hyphens and in lower case
+00:02 +14: recovery GH53-AC13 a recovery invite adds a passkey to its account and makes no account
+00:02 +15: hand-off GH53-AC19 an unknown client or a redirect that is not allowed gets an error page and no redirect
+00:02 +16: hand-off GH53-AC20 a request with no PKCE S256, no state, or another response type goes back to the client with an error
+00:02 +17: hand-off GH53-AC21 the page names the client, and the cookie is not a session
+00:02 +18: hand-off GH53-AC22 AC25 a passkey sign-in gives a code, and the code gives a device session
+00:02 +19: hand-off GH53-AC25 the loopback redirect of the CLI works with any port
+00:03 +20: hand-off GH53-AC25 a wrong verifier, redirect, or client ends the code
+00:03 +21: hand-off GH53-AC25 a code older than 60 seconds is refused
+00:03 +22: hand-off GH53-AC26 a second use of a code revokes the device of the first use
+00:03 +23: hand-off GH53-AC27 the same installation signs in again on the same client row
+00:03 +24: hand-off GH22-AC14 the iOS app gets its code on the https redirect and trades it for a device session
+00:03 +25: hand-off GH53-AC24 Deny goes back to the client with access_denied, and the request ends
+00:04 +26: hand-off GH53-AC24 a request older than 10 minutes is refused
+00:04 +27: hand-off GH53-AC24 Deny needs the origin of the server
+00:04 +28: hand-off GH53-AC23 GitHub sign-in needs Allow with the form value, and makes no web session
+00:04 +29: hand-off GH53-AC23 a GitHub account that is not allowed gets access_denied at the client
+00:04 +30: hand-off GH53-AC23 the GitHub start with no pending request does not go to GitHub
+00:04 +31: hand-off GH53-AC28 revoke ends the device, and answers 200 for an unknown token too
+00:04 +32: hand-off GH53-AC29 one address has at most 5 pending requests
+00:04 +33: hand-off GH53-AC30 the metadata names the endpoints and S256
+00:04 +34: GH-110 sign-up in the hand-off GH110-AC2 an invite makes the account, and gives no session and no code
+00:04 +35: GH-110 sign-up in the hand-off GH110-AC3 Allow gives the client a device session of the new account, and the passkey then signs in
+00:04 +36: GH-110 sign-up in the hand-off GH110-AC3 Deny gives access_denied and no device
+00:04 +37: GH-110 sign-up in the hand-off GH110-AC4 an unknown, used, canceled, or ended invite makes no account
+00:04 +38: GH-110 sign-up in the hand-off GH110-AC5 the options need a pending request
+00:05 +39: GH-110 sign-up in the hand-off GH110-AC5 a hand-off challenge with no cookie is refused, and the invite still works
+00:05 +40: GH-110 sign-up in the hand-off GH110-AC5 a hand-off challenge with another request is refused, and the invite still works
+00:05 +41: GH-110 sign-up in the hand-off GH110-AC5 a hand-off challenge with no mark is refused, and the invite still works
+00:05 +42: GH-110 sign-up in the hand-off GH110-AC5 a hand-off challenge with ended is refused, and the invite still works
+00:05 +43: GH-110 sign-up in the hand-off GH110-AC5 a web app challenge does not work in a hand-off
+00:05 +44: GH-22 app sign-in GH22-AC3 an app client binds the challenge, and an unknown client gets no challenge
+00:05 +45: GH-22 app sign-in GH22-AC5 the iOS app gets a device session in the body
+00:05 +46: GH-22 app sign-in GH22-AC6 the web origin with an app-bound challenge gets no session
+00:05 +47: GH-22 app sign-in GH22-AC6 an unbound challenge gives no device session
+00:05 +48: GH-22 app sign-in GH22-AC6 an app-bound challenge with a web session cookie gets 400
+00:05 +49: GH-22 app sign-in GH22-AC6 a browser request, with an Origin header, gets no app challenge and no app session
+00:05 +50: GH-22 app sign-in GH22-AC6 a sign-in without the bound client gets no session
+00:05 +51: GH-22 app sign-in GH22-AC7 the same installation keeps one device row
+00:06 +52: GH-22 app sign-in GH22-AC3 the challenge of the Android app is bound to it
+00:06 +52 -1: GH-22 app sign-in GH22-AC3 the challenge of the Android app is bound to it [E]
+  Expected: <200>
+    Actual: <400>
+  {"error":"unknown_client"}
+  
+  package:matcher                                    expect
+  test/integration/passkey_sign_in_test.dart 1454:7  main.<fn>.<fn>
+  
+00:06 +52 -1: GH-22 app sign-in GH22-AC4 the Android app gets a device session in the body, and no cookie
+00:06 +52 -2: GH-22 app sign-in GH22-AC4 the Android app gets a device session in the body, and no cookie [E]
+  Expected: <200>
+    Actual: <400>
+  {"error":"unknown_client"}
+  
+  package:matcher                                    expect
+  test/integration/passkey_sign_in_test.dart 1469:7  main.<fn>.<fn>
+  
+00:06 +52 -2: GH-22 app sign-in GH22-AC6 the Android challenge refuses the origin of the web, of iOS, and of another certificate
+00:06 +52 -3: GH-22 app sign-in GH22-AC6 the Android challenge refuses the origin of the web, of iOS, and of another certificate [E]
+  Expected: <403>
+    Actual: <400>
+  http://localhost:62996
+  
+  package:matcher                                    expect
+  test/integration/passkey_sign_in_test.dart 1491:9  main.<fn>.<fn>
+  
+00:06 +52 -3: GH-22 app sign-in GH22-AC6 the Android origin works for no other challenge
+00:06 +53 -3: GH-22 app sign-in GH22-AC6 the challenge of one app gives no session to the other app
+00:06 +54 -3: GH-22 app sign-in GH22-AC6 an Android challenge with a web session cookie gets 400
+00:06 +55 -3: GH-22 app sign-in GH22-AC7 the same Android installation keeps one device row, and its older token stops
+00:06 +55 -4: GH-22 app sign-in GH22-AC7 the same Android installation keeps one device row, and its older token stops [E]
+  Expected: <200>
+    Actual: <400>
+  
+  package:matcher                                    expect
+  test/integration/passkey_sign_in_test.dart 1555:7  main.<fn>.<fn>
+  
+00:06 +55 -4: GH-22 app sign-in GH22-AC1 a refused Android origin is logged after the signature checks, with nothing else of the request
+00:06 +55 -5: GH-22 app sign-in GH22-AC1 a refused Android origin is logged after the signature checks, with nothing else of the request [E]
+  Expected: <403>
+    Actual: <400>
+  
+  package:matcher                                    expect
+  test/integration/passkey_sign_in_test.dart 1571:7  main.<fn>.<fn>
+  
+00:06 +55 -5: GH-22 app sign-in GH22-AC1 a refused app origin is logged after the signature checks
+00:06 +56 -5: files GH53-AC18 the Apple file is JSON with status 200 and no redirect, and the Android file too
+00:06 +57 -5: files GH22-AC10 the Apple file keeps webcredentials and has the iOS redirect path only
+00:06 +58 -5: files GH22-AC9 the ios redirect page says to go back to the app and shows no code or state
+00:06 +59 -5: files GH22-AC9 the android redirect page says to go back to the app and shows no code or state
+00:06 +59 -6: files GH22-AC9 the android redirect page says to go back to the app and shows no code or state [E]
+  Expected: <200>
+    Actual: <404>
+  
+  package:matcher                                    expect
+  test/integration/passkey_sign_in_test.dart 1669:9  main.<fn>.<fn>
+  
+00:06 +59 -6: files GH22-AC8 the authorize page takes the Android redirect for the Android app only
+00:06 +59 -7: files GH22-AC8 the authorize page takes the Android redirect for the Android app only [E]
+  Expected: <200>
+    Actual: <400>
+  <!doctype html>
+  <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>This sign-in link is not valid.</title><link rel="stylesheet" href="/atode.css"><link rel="stylesheet" href="/oauth/page.css"></head><body><main><h1>This sign-in link is not valid.</h1><p id="error">Start the sign-in again from the Atode client.</p></main><script src="/oauth/page.js"></script></body></html>
+  
+  
+  package:matcher                                    expect
+  test/integration/passkey_sign_in_test.dart 1687:7  main.<fn>.<fn>
+  
+00:06 +59 -7: files GH22-AC8 the authorize page takes the iOS redirect on the public host and refuses another
+00:06 +60 -7: files the page script and style have the right types
+00:06 +61 -7: GH53-AC30 no table, warning, or redirect holds a secret of the run in clear
+00:06 +62 -7: the daily cleanup deletes the rows of sign-ins that ended a day ago
+00:07 +63 -7: single use and limits GH53-AC11 two registrations that hold a challenge of one invite make one account
+00:07 +64 -7: single use and limits GH53-AC17 two registrations that hold a challenge of one recovery code add one passkey
+00:07 +65 -7: single use and limits GH53-AC9 a registration uses up its challenge
+00:07 +66 -7: single use and limits GH53-AC9 a sign-in answer works one time
+00:07 +67 -7: single use and limits GH53-AC9 a challenge older than 5 minutes is refused
+00:07 +68 -7: single use and limits GH53-AC9 a challenge for registration does not sign in
+00:07 +69 -7: single use and limits GH53-AC7 a passkey with the user handle of another account, or with none, is refused
+00:07 +70 -7: single use and limits GH53-AC6 a credential ID in use is refused, and the invite stays
+00:07 +71 -7: single use and limits GH53-AC8 the counter is stored, and a counter that does not grow is refused with one warning that names the passkey
+00:07 +72 -7: single use and limits GH53-AC15 a challenge of a web session needs that session at the registration too
+00:07 +73 -7: single use and limits GH53-AC24 a passkey answer for a request that was denied gives no code
+00:08 +74 -7: single use and limits GH53-AC24 one request gives one code
+00:08 +75 -7: single use and limits GH53-AC26 a replay of an older code does not end a later sign-in of the same installation
+00:08 +76 -7: single use and limits GH53-AC27 another installation ID, and none, make a new client, and an ID of another account stays apart
+00:08 +77 -7: single use and limits GH53-AC28 revoke takes an access token, and keeps a token that is not of a device session
+00:08 +78 -7: single use and limits GH53-AC29 a new request of the same browser replaces its earlier one, and only a page load starts a request
+00:08 +79 -7: single use and limits GH53-AC5 the registration options ask for a discoverable passkey with user verification, and name the passkeys of the account
+00:08 +80 -7: single use and limits GH53-AC21 the page shows for a browser with a web session too, and gives no code
+00:09 +81 -7: GitHub link GH53-AC16 a passkey account adds GitHub, and GitHub then signs in to the same account
+00:09 +82 -7: GitHub link GH53-AC16 a GitHub account of another Atode account is refused
+00:09 +83 -7: GitHub link GH53-AC16 the link start needs a session
+00:09 +84 -7: (tearDownAll)
+SERVERPOD initiating shutdown, time: 2026-12-28 23:57:48.009505Z
+SERVERPOD shutdown completed, time: 2026-12-28 23:57:48.017707Z
+00:09 +84 -7: Some tests failed.
+
+Failing tests:
+  test/integration/passkey_sign_in_test.dart: GH-22 app sign-in GH22-AC1 a refused Android origin is logged after the signature checks, with nothing else of the request
+  test/integration/passkey_sign_in_test.dart: GH-22 app sign-in GH22-AC3 the challenge of the Android app is bound to it
+  test/integration/passkey_sign_in_test.dart: GH-22 app sign-in GH22-AC4 the Android app gets a device session in the body, and no cookie
+  test/integration/passkey_sign_in_test.dart: GH-22 app sign-in GH22-AC6 the Android challenge refuses the origin of the web, of iOS, and of another certificate
+  ... and 3 more
+
+Consider enabling the flag chain-stack-traces to receive more detailed exceptions.
+For example, 'dart test --chain-stack-traces'.

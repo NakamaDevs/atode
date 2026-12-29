@@ -1,0 +1,40 @@
+Starting the local server and the stub GitHub ...
+Starting a new emulator, emulator-5600, headless ...
+Atode Android sign-in E2E (#22)
+date:     2026-12-29T01:20:12Z
+commit:   eab7819f6ded528432c79e1e066d3609602e1ae5 (with local changes)
+apk:      atode-mobile-sign-in-e2e.apk, App Link host 127.0.0.1, debug key
+emulator: new atode-share-e2e, Android 15
+chrome:   124.0.6367.219
+
+GH22-AC11: no GitHub button without a verified App Link
+  App Link state of 127.0.0.1: none
+  ok: Settings shows the passkey and the token, and no GitHub button
+  screenshot: build/evidence/mobile-sign-in/1-no-github-button.png
+GH22-AC21: a passkey sign-in in a build with a debug key
+  ok: the app says that it needs the app from Google Play, and sync stays off
+  screenshot: build/evidence/mobile-sign-in/2-passkey-message.png
+  ok: Android has the App Link of 127.0.0.1 as verified
+GH22-AC14: the person closes the browser
+  ok: Settings shows the three ways, and the GitHub button opens the page of the server
+  screenshot: build/evidence/mobile-sign-in/3-sign-in-page.png
+  ok: the app shows "You stopped the sign-in." and sync stays off
+  ok: the server has no device of the app
+GH22-AC16: sign in with GitHub
+  ok: the browser shows the page again
+  ok: the redirect came back through the App Link, and the app shows "Signed in with GitHub as atode-e2e-owner"
+  screenshot: build/evidence/mobile-sign-in/4-signed-in.png
+  ok: the device list of the web app has one "Android app"
+  ok: the device session synced a shared link
+  ok: the web app revoked the device
+  ok: the next sync says that the server refused the token
+  screenshot: build/evidence/mobile-sign-in/5-revoked.png
+GH22-AC15: no secret in the Android log
+  ok: the relay saw the state of the run
+  ok: the relay saw the code of the run
+  ok: the relay saw the PKCE verifier of the run
+  ok: the relay saw the token of the run
+  ok: the log has lines of the app and of the browser (5142 lines)
+  ok: no line holds the state, the code, the verifier, or a token
+PASS: all sign-in checks passed.
+The local server stopped and its database was dropped.

@@ -1,0 +1,19 @@
+Starting the emulator Pixel_9_API_35 headless ...
+Atode Android Auth Tab check (#22), one time, by a script that is not in the repository
+commit:   8a3035424c707f73fb948a6e89a978e72cbe1cb7
+emulator: Pixel_9_API_35, Android 15
+chrome:   159.0.8154.112
+App Link state: 1024
+  ok: the App Link is not verified, so only the Auth Tab can show the button
+  ok: the GitHub button shows, and opens the page of the server
+  screenshot: build/evidence/mobile-auth-tab/1-auth-tab.png
+  activity: com.android.chrome/com.google.android.apps.chrome.IntentDispatcher, com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity, com.android.chrome/u0a146
+  ok: a closed Auth Tab shows "You stopped the sign-in."
+  ok: the Auth Tab opens again
+  ok: Chrome refuses the redirect of a host that does not name the app, and the app says why and stores nothing
+  screenshot: build/evidence/mobile-auth-tab/2-refused.png
+  ok: the server has no device of the app
+  seen by the relay: state, code
+  ok: the relay saw the state and the code
+  ok: no line of the Android log holds them
+PASS

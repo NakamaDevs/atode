@@ -1,0 +1,11 @@
+00:00 +0: loading test/passkey_config_test.dart
+00:00 +0 -1: loading test/passkey_config_test.dart [E]
+  Failed to load "test/passkey_config_test.dart": Null check operator used on a null value
+  test/passkey_config_test.dart 425:51           main.<fn>
+  package:test_api                               Declarer.group
+  package:test_core/src/scaffolding.dart 260:13  group
+  test/passkey_config_test.dart 423:3            main
+  
+00:00 +0 -1: Some tests failed.
+Failing tests:
+  test/passkey_config_test.dart: loading test/passkey_config_test.dart

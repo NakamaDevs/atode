@@ -1,0 +1,378 @@
+[mobile:e2e] $ python scripts/mobile_e2e.py
+Building the release APK (mise run mobile:package) ...
+[mobile:package] $ scripts/mobile-build.sh
+Flutter 3.50.2 • channel stable • git@github.com:flutter/flutter.git
+Framework • revision 7ba05ddf9b (3 weeks ago) • 2026-12-04 15:16:04 -0800
+Engine • hash 30b324ad2b91dcbebcffcb12b29235730e06170e (revision 243fd89367) (26 days ago) • 2026-12-02 22:13:26.000Z
+Tools • Dart 3.14.2 • DevTools 2.61.0
+Resolving dependencies...
+Downloading packages...
+  _fe_analyzer_shared 111.0.0 (112.0.0 available)
+  analyzer 14.7.0 (14.8.0 available)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+  cupertino_http 3.2.0 (3.3.0 available)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  native_toolchain_c 0.19.6 (0.19.7 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  pigeon 30.0.4 (31.1.0 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+20 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Resolving dependencies...
+Downloading packages...
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+  http 1.6.0 (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+14 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing atode_theme...                                        
+No issues found! (ran in 2.6s)
+Formatted 5 files (0 changed) in 0.01 seconds.
+00:00 +0: loading packages/atode_theme/test/theme_test.dart
+00:00 +0: packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +1: packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +2: packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +3: packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +4: packages/atode_theme/test/anchored_list_test.dart: GH108-AC10 it opens at its place
+00:00 +5: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +6: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +7: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +8: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +9: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +10: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +11: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:00 +12: packages/atode_theme/test/theme_test.dart: GH60-AC4 each text style of the theme loads Inter from the assets
+00:01 +13: packages/atode_theme/test/theme_test.dart: GH60-AC5 no request starts, also for a weight that is not in the package
+00:01 +14: packages/atode_theme/test/theme_test.dart: GH60-AC6 the license of Inter is an asset and a license entry
+00:01 +15: All tests passed!
+Resolving dependencies...
+Downloading packages...
+  _fe_analyzer_shared 111.0.0 (112.0.0 available)
+  analyzer 14.7.0 (14.8.0 available)
+! atode_client 0.0.0 from path ../../packages/atode_client (overridden)
+! atode_core 0.0.0 from path ../../packages/atode_core (overridden)
+! atode_local 0.0.0 from path ../../packages/atode_local (overridden)
+! atode_local_io 0.0.0 from path ../../packages/atode_local_io (overridden)
+! atode_sync 0.0.0 from path ../../packages/atode_sync (overridden)
+! atode_theme 0.1.0 from path ../../packages/atode_theme (overridden)
+  cupertino_http 3.2.0 (3.3.0 available)
+! cupertino_ui 1.1.7 (overridden) (1.1.8 available)
+! http 1.6.0 (overridden) (1.7.0 available)
+! http_parser 4.1.2 (overridden) (4.1.3 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+! material_ui 1.12.0 (overridden) (1.14.0 available)
+  native_toolchain_c 0.19.6 (0.19.7 available)
+  path_provider 2.1.6 (2.1.7 available)
+! path_provider_android 2.2.23 (overridden) (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  pigeon 30.0.4 (31.1.0 available)
+! slang 4.19.3 (overridden) (4.19.4 available)
+  test_api 0.7.14 (0.7.16 available)
+! two_dimensional_scrollables 0.5.7 (overridden) (0.5.9 available)
+! uuid 4.6.0 (overridden) (4.7.0 available)
+! web 1.1.1 (overridden) (1.1.2 available)
+Got dependencies!
+20 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Analyzing mobile...                                             
+No issues found! (ran in 4.3s)
+Share Extension: one Swift file, 110 lines, no Flutter.
+Android backup: the secure store and the share inbox are excluded.
+Formatted 55 files (0 changed) in 0.15 seconds.
+00:00 +0: loading apps/mobile/test/secure_storage_area_test.dart
+00:00 +0: apps/mobile/test/secure_storage_area_test.dart: V2-AC15 keeps JSON values in the secure store
+00:00 +1: apps/mobile/test/secure_storage_area_test.dart: an unreadable value reads as missing
+00:00 +2: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +3: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +4: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +5: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +6: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +7: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +8: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +9: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +10: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +11: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +12: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +13: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:00 +14: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:01 +15: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:01 +16: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:01 +17: apps/mobile/test/navigation_contract_test.dart: GH136-AC2 tabs: the destinations, the labels, the order, and the selected state match the saved iteration
+00:01 +18: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +19: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +20: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +21: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +22: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +23: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +24: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +25: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:01 +26: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:02 +27: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:02 +28: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:02 +29: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:02 +30: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:02 +31: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:02 +32: apps/mobile/test/sync_test.dart: GH20-AC1 Save stores the settings only in the secure store
+00:02 +33: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +34: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +35: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +36: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +37: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +38: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +39: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +40: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +41: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +42: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +43: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +44: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +45: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +46: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +47: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:02 +48: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:03 +49: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:03 +50: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:03 +51: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:03 +52: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:03 +53: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:03 +54: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:03 +55: apps/mobile/test/sessions_test.dart: GH126-AC1 Sessions lists the name, the date, and the links of each session, newest first
+00:03 +56: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +57: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +58: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +59: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +60: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +61: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +62: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +63: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +64: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +65: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +66: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +67: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +68: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +69: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +70: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +71: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +72: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +73: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:03 +74: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:04 +75: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:04 +76: apps/mobile/test/passkey_sign_in_test.dart: GH22-AC11 the sync screen shows the passkey button above the token on iOS
+00:04 +77: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:04 +78: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:04 +79: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:04 +80: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:04 +81: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:04 +82: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:04 +83: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:05 +84: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:05 +85: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:05 +86: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:05 +87: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:05 +88: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a swipe to the right shows Safari, Chrome, and Brave, Safari first
+00:05 +89: apps/mobile/test/sessions_test.dart: GH126-AC2 "Open all" opens the first link, and then the next one with each tap
+00:05 +90: apps/mobile/test/sessions_test.dart: GH126-AC2 "Open all" opens the first link, and then the next one with each tap
+00:05 +91: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a tap on a browser opens the link of that row in it
+00:05 +92: apps/mobile/test/sync_test.dart: GH22-AC19 the first line names the host of a saved token
+00:05 +93: apps/mobile/test/sessions_test.dart: GH126-AC2 "Open next" keeps its order when a link comes during it
+00:05 +94: apps/mobile/test/sessions_test.dart: GH126-AC2 "Open next" keeps its order when a link comes during it
+00:05 +95: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) with no browser list a swipe to the right shows nothing and the tap still opens the link
+00:05 +96: apps/mobile/test/sessions_test.dart: GH126-AC2 a link that does not open shows a message and stays the next one
+00:05 +97: apps/mobile/test/sessions_test.dart: GH126-AC2 a link that does not open shows a message and stays the next one
+00:05 +98: apps/mobile/test/swipe_link_actions_test.dart: the swipe actions of a saved-link row (GH-121) a browser that does not open shows a message
+00:06 +99: apps/mobile/test/sessions_test.dart: GH126-AC2 a link that the app never opens does not stop the next one
+00:06 +100: apps/mobile/test/sessions_test.dart: GH126-AC2 a link that the app never opens does not stop the next one
+00:06 +101: apps/mobile/test/sessions_test.dart: GH126-AC2 a link that the app never opens does not stop the next one
+00:06 +102: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~1: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~2: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~3: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~4: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~5: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~6: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~7: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~8: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~9: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~10: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~11: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~12: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~13: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~14: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~15: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~16: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~17: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~18: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~19: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~20: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~21: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~22: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~23: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~24: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~25: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +103 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +104 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +105 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +106 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:06 +107 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +108 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +109 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +110 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +111 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +112 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +113 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +114 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +115 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +116 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +117 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +118 ~26: apps/mobile/test/large_list_test.dart: GH108-AC1 a jump to the end of "links" builds only the rows near it
+00:07 +119 ~26: apps/mobile/test/sessions_test.dart: GH126-AC2 a refused name keeps the field open and shows the reason
+00:07 +120 ~26: apps/mobile/test/sessions_test.dart: GH126-AC2 a refused name keeps the field open and shows the reason
+00:07 +121 ~26: apps/mobile/test/sessions_test.dart: GH126-AC2 a refused name keeps the field open and shows the reason
+00:07 +122 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +123 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +124 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +125 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +126 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +127 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +128 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +129 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +130 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +131 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +132 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +133 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +134 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +135 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +136 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +137 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +138 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +139 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +140 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +141 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +142 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +143 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +144 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +145 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +146 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +147 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:08 +148 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:09 +149 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:09 +150 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:09 +151 ~26: apps/mobile/test/navigation_test.dart: GH133-AC13 a link shared with no network shows in Saved links, Back closes the menu first, and a later sync keeps the group and the link
+00:09 +152 ~26: apps/mobile/test/github_sign_in_test.dart: GH22-AC11 the sync screen shows passkey, GitHub, and token, in this order, on iOS
+00:09 +153 ~26: apps/mobile/test/sessions_test.dart: GH126-AC5 the tag filter stays after a sync, and can find nothing
+00:09 +154 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 the menu shows each destination and marks only the selected one
+00:09 +155 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 the menu shows each destination and marks only the selected one
+00:10 +156 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 the menu shows each destination and marks only the selected one
+00:10 +157 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 the menu shows each destination and marks only the selected one
+00:10 +158 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 the menu shows each destination and marks only the selected one
+00:10 +159 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 the menu shows each destination and marks only the selected one
+00:10 +160 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 the menu shows each destination and marks only the selected one
+00:10 +161 ~26: apps/mobile/test/account_deletion_test.dart: a connected phone opens the deletion page of its server
+00:10 +162 ~26: apps/mobile/test/account_deletion_test.dart: a connected phone opens the deletion page of its server
+00:11 +163 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 a tap on an icon button leaves no tooltip over the page, and a long press shows it
+00:11 +164 ~26: apps/mobile/test/share_screen_test.dart: V2-AC9 a cold-start share is taken once and saved once
+00:11 +165 ~26: apps/mobile/test/account_deletion_test.dart: a self-hosted server with a port gets its own page
+00:11 +166 ~26: apps/mobile/test/account_deletion_test.dart: a self-hosted server with a port gets its own page
+00:11 +167 ~26: apps/mobile/test/share_screen_test.dart: V2-AC10 a warm share through ShareReceiver is saved once
+00:11 +168 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 a tap beside the menu closes it
+00:11 +169 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 a tap beside the menu closes it
+00:11 +170 ~26: apps/mobile/test/share_screen_test.dart: V2-AC7 a share with no link shows "No link to save"
+00:11 +171 ~26: apps/mobile/test/navigation_test.dart: GH136-AC3 on Android, Back closes the menu, then shows Saved links, then leaves the app
+00:11 +172 ~26: apps/mobile/test/navigation_test.dart: GH136-AC3 on Android, Back closes the menu, then shows Saved links, then leaves the app
+00:11 +173 ~26: apps/mobile/test/navigation_test.dart: GH136-AC3 on Android, Back closes the menu, then shows Saved links, then leaves the app
+00:12 +174 ~26: apps/mobile/test/navigation_test.dart: GH136-AC3 on Android, Back closes the menu, then shows Saved links, then leaves the app
+00:12 +175 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +176 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +177 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +178 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +179 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +180 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +181 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +182 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +183 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +184 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +185 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +186 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +187 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC11 the list shows live links, the archive screen the archived links
+00:12 +188 ~26: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:12 +189 ~26: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:13 +190 ~26: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:13 +191 ~26: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:13 +192 ~26: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:13 +193 ~26: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a tap on the title opens the URL of that row
+00:13 +194 ~26: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:13 +195 ~26: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:13 +196 ~26: apps/mobile/test/shad_test.dart: GH60-AC13 the screens load Inter from the theme package, and google_fonts reports no font that it could not load
+00:13 +197 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:13 +198 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:13 +199 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:13 +200 ~26: apps/mobile/test/archive_screen_test.dart: GH69-AC12 select all and delete the archived links
+00:13 +201 ~26: apps/mobile/test/navigation_test.dart: GH136-AC5 the filter and the place stay after a visit to the other destinations
+00:13 +202 ~26: apps/mobile/test/navigation_test.dart: GH136-AC5 the filter and the place stay after a visit to the other destinations
+00:13 +203 ~26: apps/mobile/test/navigation_test.dart: GH136-AC5 the filter and the place stay after a visit to the other destinations
+00:14 +204 ~26: apps/mobile/test/navigation_test.dart: GH136-AC5 the filter and the place stay after a visit to the other destinations
+00:14 +205 ~26: apps/mobile/test/navigation_test.dart: GH136-AC5 the filter and the place stay after a visit to the other destinations
+00:14 +206 ~26: apps/mobile/test/navigation_test.dart: GH136-AC5 the filter and the place stay after a visit to the other destinations
+00:14 +207 ~26: apps/mobile/test/open_link_test.dart: the saved-link row (GH-85) a launch failure shows a message
+00:14 +208 ~26: apps/mobile/test/shad_test.dart: GH60-AC15 each field has its name as its label
+00:14 +209 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 the count is the number of links in the list
+00:14 +210 ~26: apps/mobile/test/navigation_test.dart: GH136-AC1 the count is the number of links in the list
+00:14 +211 ~26: apps/mobile/test/shad_test.dart: GH60-AC15 Save and Sign out are off while a check runs
+00:14 +212 ~26: apps/mobile/test/shad_test.dart: GH60-AC15 Save and Sign out are off while a check runs
+00:14 +213 ~26: apps/mobile/test/navigation_test.dart: GH136-AC6 a rotation keeps the session, the destination, and the place
+00:14 +214 ~26: apps/mobile/test/navigation_test.dart: GH136-AC6 a rotation keeps the session, the destination, and the place
+00:14 +215 ~26: apps/mobile/test/navigation_test.dart: GH136-AC6 a rotation keeps the session, the destination, and the place
+00:14 +216 ~26: apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on android
+00:14 +217 ~26: apps/mobile/test/navigation_test.dart: GH136-AC6 a wider screen closes the menu
+00:15 +218 ~26: apps/mobile/test/shad_test.dart: GH60-AC15 a pull down starts a sync, and a short pull does not, on iOS
+00:15 +219 ~26: apps/mobile/test/navigation_test.dart: GH136-AC6 the app keeps clear of the notch in landscape
+00:15 +220 ~26: apps/mobile/test/navigation_test.dart: GH136-AC7 text of 200% fits on 360 × 640
+00:15 +221 ~26: apps/mobile/test/navigation_test.dart: GH136-AC7 text of 200% fits on 390 × 844
+00:15 +222 ~26: apps/mobile/test/navigation_test.dart: GH136-AC7 text of 200% fits on 844 × 390
+00:15 +223 ~26: apps/mobile/test/navigation_test.dart: GH136-AC7 text of 300% fits on 360 × 640
+00:16 +224 ~26: apps/mobile/test/navigation_test.dart: GH136-AC7 text of 300% fits on 390 × 844
+00:16 +225 ~26: apps/mobile/test/navigation_test.dart: GH136-AC7 text of 300% fits on 844 × 390
+00:16 +226 ~26: apps/mobile/test/navigation_test.dart: GH136-AC7 the sign-in buttons of iOS fit with text of 300%
+00:16 +227 ~26: apps/mobile/test/navigation_test.dart: GH136-AC6 the result of Save in Settings scrolls into view in landscape
+00:16 +228 ~26: apps/mobile/test/navigation_test.dart: GH136-AC8 a screen reader gets names, the state, and no content behind the menu
+00:16 +229 ~26: apps/mobile/test/navigation_test.dart: GH136-AC9 in a session, a swipe from the edge goes back, and another swipe shows the buttons
+00:17 +230 ~26: apps/mobile/test/navigation_test.dart: GH136-AC10 a row shows the marker, the host, the session, the state, and the date
+00:17 +231 ~26: All tests passed!
+Pigeon output matches pigeons/share.dart.
+Running Gradle task 'assembleRelease'...                        
+Font asset "lucide.ttf" was tree-shaken, reducing it from 1034592 to 6936 bytes (99.3% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Running Gradle task 'assembleRelease'...                           34.1s
+✓ Built build/app/outputs/flutter-apk/app-release.apk (54.0MB)
+Wrote build/mobile/atode-mobile-0.10.0.apk (versionCode 1000). It is signed with the debug key of this machine, not an upload key.

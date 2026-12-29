@@ -1,0 +1,63 @@
+Starting a new emulator, emulator-5600, headless ...
+Atode Android share E2E (#169)
+date:     2026-12-29T01:29:09Z
+checks:   commit 9f900ce1b08e3741831156a8f76b32726d5b844d
+label:    gh22
+apk:      atode-mobile-0.10.0.apk, sha256 760143020479a774c1b5bf7c459468cd8286bd511b0e1f888dbfe72249f995de
+emulator: new atode-share-e2e, Android 15
+
+  ok: a new install starts, and Maestro sees the app
+GH18-AC1: a share to the closed app
+  ok: "cold" is in one row
+  ok: the app shows "Saved"
+  screenshot: build/evidence/mobile-share-gh22/1-cold.png
+GH18-AC2: a share to the open app
+  ok: "warm" is in one row
+  ok: the app shows "Saved"
+GH169-AC4: two shares, one directly after the other, to the closed app
+  ok: "closed first" is in one row
+  ok: "closed second" is in one row
+  ok: the app shows "Saved"
+  screenshot: build/evidence/mobile-share-gh22/2-two-shares.png
+GH169-AC4: two shares, one directly after the other, to the open app
+  ok: "open first" is in one row
+  ok: "open second" is in one row
+  ok: the app shows "Saved"
+GH169-AC3: Android ends the process, and the app opens later from the recent apps
+  ok: the process ended
+  ok: the app shows no old message
+  screenshot: build/evidence/mobile-share-gh22/3-recent-apps.png
+GH169-AC2, GH169-AC5: a stop and a new start
+  ok: the app shows no old message
+  screenshot: build/evidence/mobile-share-gh22/4-new-start.png
+  ok: "open second" is in one row after the new start
+  ok: "open first" is in one row after the new start
+  ok: "closed second" is in one row after the new start
+  ok: "closed first" is in one row after the new start
+  ok: "warm" is in one row after the new start
+  ok: "cold" is in one row after the new start
+GH169-AC1, GH169-AC3: Android makes the activity again after a share
+  screenshot: build/evidence/mobile-share-gh22/timing-1.png
+  run 1: 0.1 s, activity created 2 times: saved
+  screenshot: build/evidence/mobile-share-gh22/timing-2.png
+  run 2: 0.2 s, activity created 2 times: saved
+  screenshot: build/evidence/mobile-share-gh22/timing-3.png
+  run 3: 0.3 s, activity created 2 times: saved
+  screenshot: build/evidence/mobile-share-gh22/timing-4.png
+  run 4: 0.1 s, activity created 2 times: saved
+  screenshot: build/evidence/mobile-share-gh22/timing-5.png
+  run 5: 0.2 s, activity created 2 times: saved
+  screenshot: build/evidence/mobile-share-gh22/timing-6.png
+  run 6: 0.3 s, activity created 2 times: saved
+GH169-AC2: a stop and a new start after the timing runs
+  ok: the app shows no old message
+  screenshot: build/evidence/mobile-share-gh22/5-after-timing.png
+  ok: "timing 6" is in one row after the new start
+  ok: "timing 5" is in one row after the new start
+  ok: "timing 4" is in one row after the new start
+  ok: "timing 3" is in one row after the new start
+  ok: "timing 2" is in one row after the new start
+  ok: "timing 1" is in one row after the new start
+Timing result, 6 runs: saved 6, no message 0, lost 0, not known 0
+PASS: all share checks passed.
+share exit 0
