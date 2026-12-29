@@ -280,8 +280,14 @@ app passes the origin of its own certificate, not a web origin.
   entry of `ATODE_PASSKEY_ORIGINS` does.
 - When the passkey signed an origin that is not on the list, the server logs
   that origin and nothing else of the request, as on iOS (GH22-AC1).
-- Android tells the app when no passkey is there, so the cancel message and
-  the "no passkey" message are different (GH22-AC21).
+- Android does not always tell the app that no passkey is there. On an
+  Android 15 emulator with no passkey, it shows the bar "Sign in another
+  way" for a passkey on another device, and waits. When the person closes the
+  bar, the app gets "canceled" (seen on 2026-12-28). So the cancel message of
+  a passkey names both causes, as on iOS. Some devices answer "no
+  credential", and then the app shows the "no passkey" message (GH22-AC21).
+- A build with a debug key gets the same two answers. The app then says that
+  the sign-in needs the app from Google Play.
 
 **GitHub.** The app opens the hand-off in an Auth Tab with the `https`
 redirect `/app/oauth/android`. The browser checks `assetlinks.json`, and
@@ -559,6 +565,11 @@ Proof: E2E with screenshots. The iOS run signs the build with the team
 `SZP43QR59Q` for the associated domain. The Android run sets the App Link
 state with `adb shell pm set-app-links`, because the emulator cannot verify
 a local host.
+The test build names `127.0.0.1` in its App Link: Android takes a domain with
+a top-level domain or an IP address there, and not `localhost`. The two
+release builds, `mobile:package` and `mobile:bundle`, read the manifest of the
+finished file. They stop when it names a local host or does not name
+`atode.nakamadevs.com`.
 
 ```gherkin
 Scenario: GH22-AC17 Check the deployed server for the app routes
@@ -619,7 +630,7 @@ Scenario: GH22-AC21 Say why a sign-in did not work on Android
   Given the app runs on Android and the server is <host>
   When the platform ends the sign-in with a code
   Then the app shows the message for the code:
-    | canceled    | You stopped the sign-in.                                                                         |
+    | canceled    | The sign-in stopped. If Android showed no passkey, this device has none for <host>. Make one in the Atode web app, or use a token. |
     | noPasskey   | No passkey for <host> on this device. Make one in the Atode web app, or use a token.              |
     | unsupported | This device cannot use passkeys here. Use a token.                                               |
     | unverified  | This sign-in needs the app from Google Play and a server that is set up for it. Use a token for <host>. |
@@ -627,8 +638,9 @@ Scenario: GH22-AC21 Say why a sign-in did not work on Android
   And it stores nothing
 ```
 
-Proof: unit with a fake passkey API and a fake browser. For GitHub,
-`canceled` and `unverified` have the same messages.
+Proof: unit with a fake passkey API and a fake browser, and the sheet of the
+emulator in GH22-AC16. For GitHub, `canceled` shows "You stopped the
+sign-in.", and `unverified` has the same message as in the table.
 
 ## Configuration
 
