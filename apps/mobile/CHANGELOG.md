@@ -8,6 +8,8 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-29
+
 - Android: "Sign in with a passkey" and "Sign in with GitHub", as on iOS
   (#22). The passkey sheet is the one of Android. GitHub opens in the
   browser, and only this app can get the answer. When the browser cannot do
