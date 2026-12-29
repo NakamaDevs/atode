@@ -10,6 +10,8 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-29
+
 ### Added
 
 - The Android app can sign in with a passkey and through the hand-off, as
