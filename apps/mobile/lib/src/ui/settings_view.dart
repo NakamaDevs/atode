@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:atode_client/atode_client.dart' show accountDeletionPage;
 import 'package:atode_theme/navigation_tokens.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shad/shad.dart';
 
@@ -11,8 +10,8 @@ import '../mobile_controller.dart';
 import '../navigation.dart';
 import 'parts.dart';
 
-/// Settings. Its section Sync has the sign-in with a passkey on iOS
-/// (GH22-AC11). There the person can also paste a server URL and a
+/// Settings. Its section Sync has the sign-in with a passkey and with
+/// GitHub (GH22-AC11). There the person can also paste a server URL and a
 /// token, check the connection, or sign out (GH20-AC1 to GH20-AC3,
 /// GH20-AC6).
 ///
@@ -51,8 +50,8 @@ class _SettingsViewState extends State<SettingsView> {
   String? _message;
   var _busy = false;
 
-  /// Whether the phone can sign in with GitHub: iOS 17.4 or later
-  /// (GH22-AC11).
+  /// Whether the phone can sign in with GitHub (GH22-AC11). See
+  /// `HandoffBrowser.available`.
   var _github = false;
 
   @override
@@ -65,9 +64,6 @@ class _SettingsViewState extends State<SettingsView> {
       }),
     );
   }
-
-  /// The passkey sheet is on iOS only for now. Android follows after #67.
-  bool get _passkeys => defaultTargetPlatform == TargetPlatform.iOS;
 
   Future<void> _passkey() =>
       _signIn(() => widget.controller.signInWithPasskey(serverUrl: _url.text));
@@ -231,35 +227,33 @@ class _SettingsViewState extends State<SettingsView> {
                   autocorrect: false,
                 ),
               ),
-              if (_passkeys) ...[
-                const SizedBox(height: 16),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: _ActionButton(
+                  key: const ValueKey('passkey-sign-in'),
+                  enabled: !_busy,
+                  onPressed: _passkey,
+                  icon: LucideIcons.keyRound,
+                  label: 'Sign in with a passkey',
+                ),
+              ),
+              if (_github) ...[
+                const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: _ActionButton(
-                    key: const ValueKey('passkey-sign-in'),
+                    variant: ShadButtonVariant.outline,
+                    key: const ValueKey('github-sign-in'),
                     enabled: !_busy,
-                    onPressed: _passkey,
-                    icon: LucideIcons.keyRound,
-                    label: 'Sign in with a passkey',
+                    onPressed: _gitHub,
+                    icon: LucideIcons.logIn,
+                    label: 'Sign in with GitHub',
                   ),
                 ),
-                if (_github) ...[
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: _ActionButton(
-                      variant: ShadButtonVariant.outline,
-                      key: const ValueKey('github-sign-in'),
-                      enabled: !_busy,
-                      onPressed: _gitHub,
-                      icon: LucideIcons.logIn,
-                      label: 'Sign in with GitHub',
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                const Text('Or use a token instead'),
               ],
+              const SizedBox(height: 24),
+              const Text('Or use a token instead'),
               const SizedBox(height: 12),
               Field(
                 label: 'Token',

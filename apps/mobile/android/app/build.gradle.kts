@@ -28,6 +28,10 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The host of the App Link of the GitHub sign-in (GH-22). Only the
+        // local test build of mobile:e2e:sign-in names another host.
+        manifestPlaceholders["appLinkHost"] =
+            providers.gradleProperty("appLinkHost").getOrElse("atode.nakamadevs.com")
     }
 
     // GH67-AC1: the upload key comes from the environment, never from the
@@ -60,6 +64,14 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+// The passkey sheet and the sign-in browser (GH-22). Android 13 and earlier
+// get the passkeys through Google Play services.
+dependencies {
+    implementation("androidx.browser:browser:1.10.0")
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
 }
 
 flutter {

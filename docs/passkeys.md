@@ -140,5 +140,5 @@ stay.
 - After too many wrong codes or failed sign-ins from one network address,
   the server answers "Too many tries" for some minutes.
 - The sign-in with a real authenticator, with a phone and a QR code, and
-  from a phone app is checked by hand, not by an automatic test. The phone
-  apps are [issue 22](https://github.com/NakamaDevs/atode/issues/22).
+  from a phone app is checked by hand, not by an automatic test. For the
+  phone apps, see [Sign in](mobile.md#sign-in).

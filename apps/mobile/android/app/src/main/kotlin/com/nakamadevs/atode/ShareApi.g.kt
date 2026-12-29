@@ -547,8 +547,8 @@ interface AppHost {
   }
 }
 /**
- * The passkey sheet of the system (GH-22). iOS only for now: Android
- * follows after #67.
+ * The passkey sheet of the system (GH-22): `ASAuthorizationController` on
+ * iOS, Credential Manager on Android.
  *
  * Generated interface from Pigeon that represents a handler of messages from Flutter.
  */
@@ -556,7 +556,9 @@ interface PasskeyHost {
   /**
    * Shows the sheet for [relyingPartyId] with [challenge], base64url
    * text. Fails with the code `canceled` when the person closes the
-   * sheet, `unsupported` before iOS 16, and `failed` otherwise.
+   * sheet, `unsupported` before iOS 16 or with no passkey provider on
+   * Android, and `failed` otherwise. Android also has `noPasskey`, and
+   * `unverified` when the host does not name this app (GH22-AC21).
    */
   suspend fun signIn(relyingPartyId: String, challenge: String): PasskeyAssertion
 
@@ -707,20 +709,25 @@ interface LinkHost {
   }
 }
 /**
- * The browser of the GitHub hand-off: `ASWebAuthenticationSession` with an
- * `https` callback (GH22-AC14). iOS only for now: Android follows after
- * #67.
+ * The browser of the GitHub hand-off (GH22-AC14):
+ * `ASWebAuthenticationSession` with an `https` callback on iOS, an Auth Tab
+ * or a Custom Tab with a verified App Link on Android.
  *
  * Generated interface from Pigeon that represents a handler of messages from Flutter.
  */
 interface WebAuthHost {
-  /** Whether the `https` callback works on this phone: iOS 17.4 or later. */
+  /**
+   * Whether the `https` callback works on this phone: iOS 17.4 or later. On
+   * Android, a browser with Auth Tab, or an App Link that Android 12 or
+   * later verified.
+   */
   fun httpsCallbackAvailable(): Boolean
   /**
    * Opens [url] and returns the URL of the redirect to
    * `https://[callbackHost][callbackPath]`. Fails with the code
    * `canceled` when the person closes the browser, `unsupported` before
-   * iOS 17.4, and `failed` otherwise.
+   * iOS 17.4 or with no browser, `unverified` when the host does not name
+   * this app (Android), and `failed` otherwise.
    */
   suspend fun open(url: String, callbackHost: String, callbackPath: String): String
 

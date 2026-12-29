@@ -4,14 +4,9 @@ import 'package:atode_client/atode_client.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import 'app_client.dart';
 import 'pigeon/share_api.g.dart';
 import 'transport.dart';
-
-/// The client of this app on the server (GH-22).
-const iosClientId = 'atode-ios';
-
-/// The label of this phone in the device list (GH-22 spec, "The app").
-const iosLabel = 'iPhone app';
 
 /// Posts [body] as JSON to [url] and returns the status and the body.
 typedef PostJson = Future<({int status, String body})> Function(
@@ -23,11 +18,12 @@ typedef PostJson = Future<({int status, String body})> Function(
 abstract interface class PasskeyPlatform {
   /// Shows the sheet for [rpId] with [challenge]. Throws a
   /// [PlatformException] with the code `canceled`, `unsupported`, or
-  /// `failed`.
+  /// `failed`, and on Android also `noPasskey` or `unverified`.
   Future<PasskeyAssertion> signIn(String rpId, String challenge);
 }
 
-/// The sheet through Pigeon to `ASAuthorizationController` (iOS).
+/// The sheet through Pigeon to `ASAuthorizationController` on iOS, and
+/// Credential Manager on Android.
 final class PigeonPasskeys implements PasskeyPlatform {
   PigeonPasskeys([PasskeyHost? host]) : _host = host ?? PasskeyHost();
 
@@ -44,8 +40,14 @@ enum PasskeyFailure {
   /// phone has no passkey for the host (GH22-AC20).
   canceled,
 
-  /// The phone has no passkey for the host, or the sheet failed.
+  /// The phone has no passkey for the host. On iOS also a failed sheet.
   noPasskey,
+
+  /// The sheet failed for another reason (Android only).
+  failed,
+
+  /// Android does not accept this app for the host (GH22-AC21).
+  unverified,
 
   /// The phone cannot show the sheet.
   unsupported,
@@ -58,14 +60,18 @@ enum PasskeyFailure {
 
   /// The message of the sync screen for the relying party [rpId]. It
   /// never holds server text.
-  String message(String rpId) => switch (this) {
+  String message(String rpId, AppClient client) => switch (this) {
+    // Android can also answer only "canceled" when it has no passkey.
     canceled =>
-      'The sign-in stopped. If iOS showed no passkey, this phone has none '
+      'The sign-in stopped. If ${client.system} showed no passkey, this ${client.device} has none '
           'for $rpId. Make one in the Atode web app, or use a token.',
     noPasskey =>
-      'No passkey for $rpId on this phone. Make one in the Atode web app, '
+      'No passkey for $rpId on this ${client.device}. Make one in the Atode web app, '
           'or use a token.',
-    unsupported => 'This phone cannot use passkeys here. Use a token.',
+    failed => 'The passkey sign-in did not work. Try again, or use a token.',
+    unverified => AppClient.unverified(rpId),
+    unsupported =>
+      'This ${client.device} cannot use passkeys here. Use a token.',
     refused => 'The server refused the passkey.',
     network => 'Could not reach the server.',
   };
@@ -81,7 +87,7 @@ final class PasskeyException implements Exception {
   final String rpId;
 
   /// The message of the sync screen.
-  String get message => failure.message(rpId);
+  String message(AppClient client) => failure.message(rpId, client);
 
   @override
   String toString() => 'PasskeyException(${failure.name})';
@@ -97,12 +103,13 @@ Future<HandoffResult> passkeySignIn({
   required PasskeyPlatform platform,
   required PostJson post,
   required String installationId,
+  required AppClient client,
   DateTime Function()? clock,
 }) async {
   final base = Uri.parse(serverUrl);
   final options = await _post(post, base.resolve('auth/passkey/options'), {
     'purpose': 'sign-in',
-    'client_id': iosClientId,
+    'client_id': client.id,
   });
   final challenge = options['challenge'];
   final rpId = options['rpId'];
@@ -116,6 +123,8 @@ Future<HandoffResult> passkeySignIn({
     throw PasskeyException(switch (error.code) {
       'canceled' => PasskeyFailure.canceled,
       'unsupported' => PasskeyFailure.unsupported,
+      'unverified' => PasskeyFailure.unverified,
+      'failed' when client == AppClient.android => PasskeyFailure.failed,
       _ => PasskeyFailure.noPasskey,
     }, rpId: rpId);
   }
@@ -125,8 +134,8 @@ Future<HandoffResult> passkeySignIn({
     'authenticatorData': assertion.authenticatorData,
     'signature': assertion.signature,
     'userHandle': ?assertion.userHandle,
-    'client_id': iosClientId,
-    'label': iosLabel,
+    'client_id': client.id,
+    'label': client.label,
     'installation_id': installationId,
   });
   final access = json['access_token'];

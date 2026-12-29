@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_local/testing.dart';
+import 'package:atode_mobile/src/app_client.dart';
 import 'package:atode_mobile/src/mobile_controller.dart';
 import 'package:atode_mobile/src/passkey_sign_in.dart';
 import 'package:atode_mobile/src/pigeon/share_api.g.dart';
@@ -87,19 +88,21 @@ void main() {
   late FakeStorageArea secrets;
   late List<SyncSettings> checked;
 
-  MobileController controller() => MobileController.open(
-    memoryArea(),
-    secrets: secrets,
-    clock: () => DateTime.utc(2026, 12, 14, 9),
-    open: (_) => (backend: FakeServer(), close: () {}),
-    check: (settings) async {
-      checked.add(settings);
-      return ServerCheck.connected;
-    },
-    passkeys: sheet,
-    postJson: routes.postJson,
-    postForm: routes.postForm,
-  );
+  MobileController controller([AppClient? client = AppClient.ios]) =>
+      MobileController.open(
+        memoryArea(),
+        client: client,
+        secrets: secrets,
+        clock: () => DateTime.utc(2026, 12, 14, 9),
+        open: (_) => (backend: FakeServer(), close: () {}),
+        check: (settings) async {
+          checked.add(settings);
+          return ServerCheck.connected;
+        },
+        passkeys: sheet,
+        postJson: routes.postJson,
+        postForm: routes.postForm,
+      );
 
   setUp(() {
     sheet = FakeSheet();
@@ -198,6 +201,57 @@ void main() {
     });
   });
 
+  test('GH22-AC12 the Android app signs in as atode-android', () async {
+    final app = controller(AppClient.android);
+    expect(
+      await app.signInWithPasskey(serverUrl: server),
+      'Signed in as Ada. Connected.',
+    );
+    expect(routes.calls.first.body, {
+      'purpose': 'sign-in',
+      'client_id': 'atode-android',
+    });
+    expect(routes.calls.last.body['client_id'], 'atode-android');
+    expect(routes.calls.last.body['label'], 'Android app');
+    expect(checked.single.token, refresh);
+  });
+
+  group('GH22-AC21 on Android the message says what happened', () {
+    for (final (code, expected) in [
+      (
+        'canceled',
+        'The sign-in stopped. If Android showed no passkey, this device has '
+            'none for atode.example. Make one in the Atode web app, or use a '
+            'token.',
+      ),
+      (
+        'noPasskey',
+        'No passkey for atode.example on this device. Make one in the Atode '
+            'web app, or use a token.',
+      ),
+      ('unsupported', 'This device cannot use passkeys here. Use a token.'),
+      (
+        'unverified',
+        'This sign-in needs the app from Google Play and a server that is '
+            'set up for it. Use a token for atode.example.',
+      ),
+      (
+        'failed',
+        'The passkey sign-in did not work. Try again, or use a token.',
+      ),
+    ]) {
+      test(code, () async {
+        sheet.error = PlatformException(code: code);
+        final message = await controller(AppClient.android)
+            .signInWithPasskey(serverUrl: server);
+        expect(message, expected);
+        expect(await secrets.get(StorageAreaSyncSettings.key), isNull);
+        expect(checked, isEmpty);
+        expect(routes.calls, hasLength(1));
+      });
+    }
+  });
+
   group('GH22-AC15 sign out', () {
     test('revokes the session, then deletes it', () async {
       final app = controller();
@@ -228,6 +282,7 @@ void main() {
       final area = memoryArea();
       final app = MobileController.open(
         area,
+        client: AppClient.ios,
         secrets: secrets,
         open: (_) => (backend: FakeServer(), close: () {}),
         check: (_) async => ServerCheck.connected,
@@ -248,7 +303,7 @@ void main() {
     Future<void> open(WidgetTester tester, TargetPlatform platform) async {
       debugDefaultTargetPlatformOverride = platform;
       answerPendingShare(tester, null);
-      await pumpApp(tester, AtodeMobileApp(controller: controller()));
+      await pumpApp(tester, AtodeMobileApp(controller: controller(null)));
       await tester.pumpAndSettle();
       await goTo(tester, 'settings');
     }
@@ -285,9 +340,15 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
-    testWidgets('has no passkey button on Android yet', (tester) async {
+    testWidgets('signs in on Android as the Android app', (tester) async {
       await open(tester, TargetPlatform.android);
-      expect(find.byKey(const ValueKey('passkey-sign-in')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('passkey-sign-in')));
+      await tester.pumpAndSettle();
+      expect(routes.calls.first.body['client_id'], 'atode-android');
+      expect(
+        find.text('Signed in with a passkey as Ada, on atode.nakamadevs.com.'),
+        findsOneWidget,
+      );
       debugDefaultTargetPlatformOverride = null;
     });
   });

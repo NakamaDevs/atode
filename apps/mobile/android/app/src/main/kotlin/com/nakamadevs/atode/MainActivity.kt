@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 class MainActivity : FlutterActivity(), ShareHost, AppHost, LinkHost {
     private val scope = MainScope()
     private val inbox by lazy { ShareInbox(File(inboxFolder())) }
+    private val browser by lazy { AuthBrowser(this) }
     private var receiver: ShareReceiver? = null
 
     /** A share that is not in the inbox, because the write failed. */
@@ -56,6 +57,8 @@ class MainActivity : FlutterActivity(), ShareHost, AppHost, LinkHost {
         ShareHost.setUp(messenger, this)
         AppHost.setUp(messenger, this)
         LinkHost.setUp(messenger, this)
+        PasskeyHost.setUp(messenger, PasskeySheet(this))
+        WebAuthHost.setUp(messenger, browser)
         receiver = ShareReceiver(messenger)
     }
 
@@ -163,7 +166,15 @@ class MainActivity : FlutterActivity(), ShareHost, AppHost, LinkHost {
         }
     }
 
+    @Deprecated("FlutterActivity has no activity result launcher.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (browser.onActivityResult(requestCode, resultCode, data)) return
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onDestroy() {
+        browser.close()
         scope.cancel()
         super.onDestroy()
     }

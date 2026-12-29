@@ -472,8 +472,8 @@ class AppHost {
   }
 }
 
-/// The passkey sheet of the system (GH-22). iOS only for now: Android
-/// follows after #67.
+/// The passkey sheet of the system (GH-22): `ASAuthorizationController` on
+/// iOS, Credential Manager on Android.
 class PasskeyHost {
   /// Constructor for [PasskeyHost]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
@@ -493,7 +493,9 @@ class PasskeyHost {
 
   /// Shows the sheet for [relyingPartyId] with [challenge], base64url
   /// text. Fails with the code `canceled` when the person closes the
-  /// sheet, `unsupported` before iOS 16, and `failed` otherwise.
+  /// sheet, `unsupported` before iOS 16 or with no passkey provider on
+  /// Android, and `failed` otherwise. Android also has `noPasskey`, and
+  /// `unverified` when the host does not name this app (GH22-AC21).
   Future<PasskeyAssertion> signIn(
     String relyingPartyId,
     String challenge,
@@ -625,9 +627,9 @@ class LinkHost {
   }
 }
 
-/// The browser of the GitHub hand-off: `ASWebAuthenticationSession` with an
-/// `https` callback (GH22-AC14). iOS only for now: Android follows after
-/// #67.
+/// The browser of the GitHub hand-off (GH22-AC14):
+/// `ASWebAuthenticationSession` with an `https` callback on iOS, an Auth Tab
+/// or a Custom Tab with a verified App Link on Android.
 class WebAuthHost {
   /// Constructor for [WebAuthHost]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
@@ -645,7 +647,9 @@ class WebAuthHost {
 
   final String pigeonVar_messageChannelSuffix;
 
-  /// Whether the `https` callback works on this phone: iOS 17.4 or later.
+  /// Whether the `https` callback works on this phone: iOS 17.4 or later. On
+  /// Android, a browser with Auth Tab, or an App Link that Android 12 or
+  /// later verified.
   Future<bool> httpsCallbackAvailable() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.atode_mobile.WebAuthHost.httpsCallbackAvailable$pigeonVar_messageChannelSuffix';
@@ -667,7 +671,8 @@ class WebAuthHost {
   /// Opens [url] and returns the URL of the redirect to
   /// `https://[callbackHost][callbackPath]`. Fails with the code
   /// `canceled` when the person closes the browser, `unsupported` before
-  /// iOS 17.4, and `failed` otherwise.
+  /// iOS 17.4 or with no browser, `unverified` when the host does not name
+  /// this app (Android), and `failed` otherwise.
   Future<String> open(
     String url,
     String callbackHost,

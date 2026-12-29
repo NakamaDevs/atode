@@ -8,6 +8,14 @@ lines under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+- Android: "Sign in with a passkey" and "Sign in with GitHub", as on iOS
+  (#22). The passkey sheet is the one of Android. GitHub opens in the
+  browser, and only this app can get the answer. When the browser cannot do
+  that, the app does not show the GitHub button. The token stays.
+- Android: a sign-in that does not work says why, for example that this
+  device has no passkey for the server (#22). The APK of the GitHub release
+  has a debug key, so it signs in with a token only.
+
 ## [0.9.1] - 2026-12-29
 
 - Each release also goes to the Google Play internal testing track (#67),

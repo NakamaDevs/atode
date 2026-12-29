@@ -22,6 +22,11 @@ uploads it to the Play internal track: see
 a later release, uninstall the earlier one first. That removes the links
 saved on the phone, because 0.1.0 does not sync.
 
+In this APK, sign in with a token. **Sign in with a passkey** and **Sign in
+with GitHub** need the app from Google Play: Android and the browser check
+the signing certificate of the app, and a debug key is not on the list of
+the server. The app says so when you try.
+
 The application ID is `com.nakamadevs.atode` (owner, 2026-12-14). It is
 final, for TestFlight and Play. Release 0.1.0 used the provisional
 `dev.nakamadevs.atode`. That is a different app for the phone: uninstall
@@ -53,6 +58,33 @@ with no `http` or `https` link shows **No link to save**.
 
 The title is the title that the other app shares, else the text around the
 link.
+
+## Sign in
+
+Open **Settings**. The section Sync has three ways to sign in, in this
+order:
+
+1. **Sign in with a passkey**. The system shows its passkey sheet. Make the
+   passkey first in the Atode web app (see [passkeys.md](passkeys.md)).
+   With no passkey on the device, Android can show only the bar "Sign in
+   another way". Close it, and the app says what to do.
+2. **Sign in with GitHub**. The sign-in opens in the browser, and comes back
+   to the app.
+3. **Or use a token instead**: see
+   [Sync with your server](#sync-with-your-server).
+
+The device then shows in the device list of the web app, as "iPhone app" or
+"Android app".
+
+| Way | iOS | Android |
+|---|---|---|
+| Passkey | iOS 16 or later | A passkey provider, for example Google Password Manager. Without one, the app says that the device cannot use passkeys |
+| GitHub | iOS 17.4 or later | A default browser with Auth Tab (Chrome 137 or later). Another browser with Custom Tabs works on Android 12 or later, when Android verified the link of the app |
+| Token | All versions | All versions |
+
+When GitHub cannot work on the device, the app does not show the button. The
+Android app must come from Google Play for the first two ways. For your own
+server, see [self-hosting.md](self-hosting.md).
 
 ## Sync with your server
 
@@ -112,6 +144,7 @@ in `apps/mobile/mise.toml`. The root `mise run verify` does not need it.
 | `mise run mobile:package` | Build `build/mobile/atode-mobile-<version>.apk` and `SHA256SUMS` |
 | `mise run mobile:e2e` | The emulator E2E: cold and warm shares, and a share from Chrome with no network |
 | `mise run mobile:e2e:share` | The Android share E2E with Maestro: one save for each share, also when Android makes the screen again directly after the share |
+| `mise run mobile:e2e:sign-in` | The Android sign-in E2E with a local server and a stub GitHub: the GitHub sign-in through the App Link, a cancel, sync, Revoke, and a search of the Android log for secrets |
 | `mise run mobile:package:ios` | Build `build/mobile/atode-mobile-<version>-ios-simulator.zip` (needs Xcode) |
 | `mise run mobile:test:ios` | The Swift tests of the iOS host (`ios/RunnerTests`), in the Runner app on the simulator |
 | `mise run mobile:e2e:ios` | The simulator E2E: the Pigeon integration test, a new install, a share from Safari with Maestro, the inbox on start and on resume, one save for each page, and the links after a new start |
@@ -136,6 +169,15 @@ script must fail:
 ```sh
 mise run mobile:e2e:share --apk <old.apk> --label before --timing-only
 ```
+
+`mobile:e2e:sign-in` needs Docker and the same image, and makes its own
+emulator too. It builds a test APK whose App Link names `127.0.0.1`, with
+`--android-project-arg appLinkHost=127.0.0.1`. No other build uses that
+setting. Android does not take `localhost` as the host of an App Link. The emulator cannot verify a local host, so the script sets the
+state of the link with `pm set-app-links`. It proves the way through the App
+Link. It does not prove the Auth Tab or a real passkey. It writes
+`build/evidence/mobile-sign-in-output.txt` and the screenshots in
+`build/evidence/mobile-sign-in/`.
 
 `mobile:e2e:ios` needs Xcode with the iOS 27.2 simulator `iPhone 18 Pro`
 (set `ATODE_IOS_DEVICE` and `ATODE_IOS_RUNTIME` for another one). It

@@ -16,6 +16,7 @@ import 'package:atode_local/atode_local.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'app_client.dart';
 import 'github_sign_in.dart';
 import 'passkey_sign_in.dart';
 import 'pigeon/share_api.g.dart';
@@ -43,13 +44,15 @@ final class MobileController extends ChangeNotifier {
     this._postJson,
     this._postForm,
     this._clock,
+    this._client,
   );
 
   /// A controller with the links in [area] and the secrets in [secrets].
   ///
   /// [open], [check], [postJson], and [postForm] reach the server,
   /// [passkeys] shows the passkey sheet, and [browser] opens the GitHub
-  /// hand-off. Null uses the real ones.
+  /// hand-off. Null uses the real ones. [client] is the app on the server,
+  /// or null for the one of this platform.
   factory MobileController.open(
     KeyedStorageArea area, {
     required StorageArea secrets,
@@ -60,6 +63,7 @@ final class MobileController extends ChangeNotifier {
     HandoffBrowser? browser,
     PostJson? postJson,
     PostForm? postForm,
+    AppClient? client,
   }) {
     final store = KeyedLinkStore(area);
     final settings = StorageAreaSyncSettings(secrets);
@@ -95,6 +99,7 @@ final class MobileController extends ChangeNotifier {
       postJson ?? transportPostJson,
       postForm ?? transportPostForm,
       clock ?? DateTime.now,
+      client ?? AppClient.current,
     );
   }
 
@@ -118,6 +123,7 @@ final class MobileController extends ChangeNotifier {
   final PostJson _postJson;
   final PostForm _postForm;
   final DateTime Function() _clock;
+  final AppClient _client;
 
   /// The account name of a passkey or GitHub sign-in, or null for a
   /// pasted token and when sync is off.
@@ -348,15 +354,16 @@ final class MobileController extends ChangeNotifier {
         platform: _passkeys,
         post: _postJson,
         installationId: await _installationId(),
+        client: _client,
         clock: _clock,
       );
     } on PasskeyException catch (error) {
-      return error.message;
+      return error.message(_client);
     }
     return _keep(url.url!, result, method: 'passkey');
   }
 
-  /// Signs in through the GitHub hand-off in `ASWebAuthenticationSession`
+  /// Signs in through the GitHub hand-off in the sign-in browser
   /// (GH22-AC14): the server's page, a one-time code on the `https`
   /// redirect, and the trade with the PKCE verifier. A hand-off that fails
   /// stores nothing. Returns the message of the sync screen.
@@ -366,9 +373,9 @@ final class MobileController extends ChangeNotifier {
     final host = Uri.parse(url.url!).host;
     final request = HandoffRequest.create(
       serverUrl: url.url!,
-      clientId: iosClientId,
-      redirectUri: 'https://$host$iosRedirectPath',
-      label: iosLabel,
+      clientId: _client.id,
+      redirectUri: 'https://$host${_client.redirectPath}',
+      label: _client.label,
       installationId: await _installationId(),
     );
     final String returned;
@@ -376,12 +383,14 @@ final class MobileController extends ChangeNotifier {
       returned = await _browser.open(
         request.authorizeUrl.toString(),
         host,
-        iosRedirectPath,
+        _client.redirectPath,
       );
     } on PlatformException catch (error) {
-      return error.code == 'canceled'
-          ? 'You stopped the sign-in.'
-          : 'The GitHub sign-in did not open. Use a passkey or a token.';
+      return switch (error.code) {
+        'canceled' => 'You stopped the sign-in.',
+        'unverified' => AppClient.unverified(host),
+        _ => 'The GitHub sign-in did not open. Use a passkey or a token.',
+      };
     }
     final HandoffResult result;
     try {
@@ -396,10 +405,7 @@ final class MobileController extends ChangeNotifier {
   }
 
   /// Whether this phone can sign in with GitHub (GH22-AC11).
-  Future<bool> gitHubSignInAvailable() =>
-      defaultTargetPlatform == TargetPlatform.iOS
-      ? _browser.available()
-      : Future.value(false);
+  Future<bool> gitHubSignInAvailable() => _browser.available();
 
   /// The server URL of a sign-in, or the message that refuses it.
   ({String? url, String? message}) _signInUrl(String serverUrl) {

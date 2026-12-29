@@ -36,6 +36,8 @@ export MISE_EXEC_AUTO_INSTALL=false
 # GH60-AC14: the APK holds the Inter files of the theme package and their
 # license, so the app needs no font from the network.
 built=$app/build/app/outputs/flutter-apk/app-release.apk
+# The App Link of a release names the production host only (GH-22).
+python3 scripts/check_app_link.py "$built"
 for file in OFL.txt Inter-Regular.ttf Inter-Medium.ttf Inter-SemiBold.ttf \
   Inter-Bold.ttf Inter-ExtraBold.ttf Inter-Italic.ttf; do
   if ! unzip -p "$built" "assets/flutter_assets/packages/atode_theme/fonts/$file" |

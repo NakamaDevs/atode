@@ -523,14 +523,16 @@ class AppHostSetup {
     }
   }
 }
-/// The passkey sheet of the system (GH-22). iOS only for now: Android
-/// follows after #67.
+/// The passkey sheet of the system (GH-22): `ASAuthorizationController` on
+/// iOS, Credential Manager on Android.
 ///
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.
 protocol PasskeyHost {
   /// Shows the sheet for [relyingPartyId] with [challenge], base64url
   /// text. Fails with the code `canceled` when the person closes the
-  /// sheet, `unsupported` before iOS 16, and `failed` otherwise.
+  /// sheet, `unsupported` before iOS 16 or with no passkey provider on
+  /// Android, and `failed` otherwise. Android also has `noPasskey`, and
+  /// `unverified` when the host does not name this app (GH22-AC21).
   func signIn(relyingPartyId: String, challenge: String) async throws -> PasskeyAssertion
 }
 
@@ -542,7 +544,9 @@ class PasskeyHostSetup {
     let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
     /// Shows the sheet for [relyingPartyId] with [challenge], base64url
     /// text. Fails with the code `canceled` when the person closes the
-    /// sheet, `unsupported` before iOS 16, and `failed` otherwise.
+    /// sheet, `unsupported` before iOS 16 or with no passkey provider on
+    /// Android, and `failed` otherwise. Android also has `noPasskey`, and
+    /// `unverified` when the host does not name this app (GH22-AC21).
     let signInChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.PasskeyHost.signIn\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       signInChannel.setMessageHandler { message, reply in
@@ -668,18 +672,21 @@ class LinkHostSetup {
     }
   }
 }
-/// The browser of the GitHub hand-off: `ASWebAuthenticationSession` with an
-/// `https` callback (GH22-AC14). iOS only for now: Android follows after
-/// #67.
+/// The browser of the GitHub hand-off (GH22-AC14):
+/// `ASWebAuthenticationSession` with an `https` callback on iOS, an Auth Tab
+/// or a Custom Tab with a verified App Link on Android.
 ///
 /// Generated protocol from Pigeon that represents a handler of messages from Flutter.
 protocol WebAuthHost {
-  /// Whether the `https` callback works on this phone: iOS 17.4 or later.
+  /// Whether the `https` callback works on this phone: iOS 17.4 or later. On
+  /// Android, a browser with Auth Tab, or an App Link that Android 12 or
+  /// later verified.
   func httpsCallbackAvailable() throws -> Bool
   /// Opens [url] and returns the URL of the redirect to
   /// `https://[callbackHost][callbackPath]`. Fails with the code
   /// `canceled` when the person closes the browser, `unsupported` before
-  /// iOS 17.4, and `failed` otherwise.
+  /// iOS 17.4 or with no browser, `unverified` when the host does not name
+  /// this app (Android), and `failed` otherwise.
   func open(url: String, callbackHost: String, callbackPath: String) async throws -> String
 }
 
@@ -689,7 +696,9 @@ class WebAuthHostSetup {
   /// Sets up an instance of `WebAuthHost` to handle messages through the `binaryMessenger`.
   static func setUp(binaryMessenger: FlutterBinaryMessenger, api: WebAuthHost?, messageChannelSuffix: String = "") {
     let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
-    /// Whether the `https` callback works on this phone: iOS 17.4 or later.
+    /// Whether the `https` callback works on this phone: iOS 17.4 or later. On
+    /// Android, a browser with Auth Tab, or an App Link that Android 12 or
+    /// later verified.
     let httpsCallbackAvailableChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.WebAuthHost.httpsCallbackAvailable\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       httpsCallbackAvailableChannel.setMessageHandler { _, reply in
@@ -706,7 +715,8 @@ class WebAuthHostSetup {
     /// Opens [url] and returns the URL of the redirect to
     /// `https://[callbackHost][callbackPath]`. Fails with the code
     /// `canceled` when the person closes the browser, `unsupported` before
-    /// iOS 17.4, and `failed` otherwise.
+    /// iOS 17.4 or with no browser, `unverified` when the host does not name
+    /// this app (Android), and `failed` otherwise.
     let openChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.atode_mobile.WebAuthHost.open\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       openChannel.setMessageHandler { message, reply in

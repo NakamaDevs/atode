@@ -63,6 +63,12 @@ if [ "$found" != "$upload_key" ]; then
   fail "the bundle certificate ${found:-(none)} is not the upload key $upload_key."
 fi
 
+# The App Link of a release names the production host only (GH-22).
+python3 scripts/check_app_link.py "$built" || {
+  rm -f "$built"
+  fail "the bundle is not a release build."
+}
+
 mkdir -p "$out"
 aab=atode-mobile-$version.aab
 cp "$built" "$out/$aab"

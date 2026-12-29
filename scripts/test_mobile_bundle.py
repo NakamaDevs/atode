@@ -12,6 +12,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,7 +23,7 @@ OTHER = "00:" * 31 + "00"
 FAKE_MISE = """#!/bin/sh
 echo "$PWD $*" >> "$FAKE_LOG"
 mkdir -p build/app/outputs/bundle/release
-echo bundle > build/app/outputs/bundle/release/app-release.aab
+cp "$FAKE_AAB" build/app/outputs/bundle/release/app-release.aab
 """
 
 FAKE_KEYTOOL = """#!/bin/sh
@@ -47,7 +48,8 @@ class MobileBundleTest(unittest.TestCase):
         self.repo = (self.tmp / "repo").resolve()
         (self.repo / "scripts").mkdir(parents=True)
         (self.repo / "apps" / "mobile").mkdir(parents=True)
-        shutil.copy(SCRIPT, self.repo / "scripts" / "mobile-bundle.sh")
+        for script in (SCRIPT, SCRIPT.parent / "check_app_link.py"):
+            shutil.copy(script, self.repo / "scripts" / script.name)
         (self.repo / "apps" / "mobile" / "pubspec.yaml").write_text("name: atode_mobile\nversion: 0.7.4\n")
         subprocess.run(["git", "init", "-q", str(self.repo)], env=clean_env(self.tmp), check=True)
         self.bin = self.tmp / "bin"
@@ -60,11 +62,19 @@ class MobileBundleTest(unittest.TestCase):
         self.keystore = self.tmp / "upload.p12"
         self.keystore.write_text("not a real keystore\n")
 
+    def bundle(self, host: str) -> str:
+        """The path of a bundle whose manifest names [host]."""
+        path = self.tmp / f"{host}.aab"
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("base/manifest/AndroidManifest.xml", host)
+        return str(path)
+
     def run_bundle(self, **extra: str) -> subprocess.CompletedProcess[str]:
         env = clean_env(self.tmp)
         env["PATH"] = f"{self.bin}{os.pathsep}{env['PATH']}"
         env["FAKE_LOG"] = str(self.log)
         env["FAKE_FINGERPRINT"] = UPLOAD
+        env["FAKE_AAB"] = self.bundle("atode.nakamadevs.com")
         env["ATODE_ANDROID_KEYSTORE"] = str(self.keystore)
         env["ATODE_ANDROID_KEYSTORE_PASSWORD"] = "test-password-not-real"
         env.update(extra)
@@ -116,6 +126,13 @@ class MobileBundleTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("not the upload key", result.stderr)
         self.assertFalse((self.repo / "build" / "mobile" / "atode-mobile-0.7.4.aab").exists())
+
+    def test_gh22_a_bundle_with_a_local_app_link_stops_and_is_not_kept(self) -> None:
+        result = self.run_bundle(FAKE_AAB=self.bundle("127.0.0.1"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("127.0.0.1", result.stderr)
+        self.assertFalse((self.repo / "build" / "mobile" / "atode-mobile-0.7.4.aab").exists())
+        self.assertFalse((self.repo / "apps/mobile/build/app/outputs/bundle/release/app-release.aab").exists())
 
     def test_gh67_ac2_the_password_is_not_printed(self) -> None:
         for extra in ({}, {"FAKE_FINGERPRINT": OTHER}):

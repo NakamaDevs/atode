@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:atode_local/atode_local.dart';
 import 'package:atode_local/testing.dart';
+import 'package:atode_mobile/src/app_client.dart';
 import 'package:atode_mobile/src/github_sign_in.dart';
 import 'package:atode_mobile/src/mobile_controller.dart';
 import 'package:atode_mobile/src/server_connection.dart';
@@ -83,21 +84,24 @@ void main() {
   late FakeStorageArea secrets;
   late List<SyncSettings> checked;
 
-  MobileController controller({KeyedStorageArea? area}) =>
-      MobileController.open(
-        area ?? memoryArea(),
-        secrets: secrets,
-        clock: () => DateTime.utc(2026, 12, 15, 9),
-        open: (_) => (backend: FakeServer(), close: () {}),
-        check: (settings) async {
-          checked.add(settings);
-          return ServerCheck.connected;
-        },
-        passkeys: FakeSheet(),
-        browser: browser,
-        postJson: routes.postJson,
-        postForm: routes.postForm,
-      );
+  MobileController controller({
+    KeyedStorageArea? area,
+    AppClient? client = AppClient.ios,
+  }) => MobileController.open(
+    area ?? memoryArea(),
+    client: client,
+    secrets: secrets,
+    clock: () => DateTime.utc(2026, 12, 15, 9),
+    open: (_) => (backend: FakeServer(), close: () {}),
+    check: (settings) async {
+      checked.add(settings);
+      return ServerCheck.connected;
+    },
+    passkeys: FakeSheet(),
+    browser: browser,
+    postJson: routes.postJson,
+    postForm: routes.postForm,
+  );
 
   setUp(() {
     browser = FakeBrowser();
@@ -132,6 +136,46 @@ void main() {
     expect(checked.single.token, refresh);
     expect(app.accountName, 'Ada');
     expect(app.connection, 'Signed in with GitHub as Ada, on atode.example.');
+  });
+
+  group('GH22-AC14 the Android app', () {
+    const redirect = 'https://atode.example/app/oauth/android';
+
+    test('opens the hand-off with its client and its redirect', () async {
+      browser.answer = (state) =>
+          '$redirect?code=code-1&state=$state&iss=https%3A%2F%2Fatode.example';
+      final app = controller(client: AppClient.android);
+      expect(
+        await app.signInWithGitHub(serverUrl: server),
+        'Signed in as Ada. Connected.',
+      );
+      final opened = browser.opened.single;
+      expect(opened.path, '/app/oauth/android');
+      expect(opened.url.queryParameters['client_id'], 'atode-android');
+      expect(opened.url.queryParameters['redirect_uri'], redirect);
+      expect(opened.url.queryParameters['label'], 'Android app');
+      expect(routes.tokenCalls.single['client_id'], 'atode-android');
+      expect(routes.tokenCalls.single['redirect_uri'], redirect);
+      expect(checked.single.token, refresh);
+    });
+
+    test('refuses the redirect of the iOS app', () async {
+      final app = controller(client: AppClient.android);
+      expect(await app.signInWithGitHub(serverUrl: server), 'Sign-in failed.');
+      expect(routes.tokenCalls, isEmpty);
+      expect(await secrets.get(StorageAreaSyncSettings.key), isNull);
+    });
+
+    test('GH22-AC21 says when the browser does not know this app', () async {
+      browser.error = PlatformException(code: 'unverified');
+      final app = controller(client: AppClient.android);
+      expect(
+        await app.signInWithGitHub(serverUrl: server),
+        'This sign-in needs the app from Google Play and a server that is '
+        'set up for it. Use a token for atode.example.',
+      );
+      expect(await secrets.get(StorageAreaSyncSettings.key), isNull);
+    });
   });
 
   group('GH22-AC14 an answer that is not for this request stores '
@@ -234,24 +278,29 @@ void main() {
     Future<void> open(WidgetTester tester, TargetPlatform platform) async {
       debugDefaultTargetPlatformOverride = platform;
       answerPendingShare(tester, null);
-      await pumpApp(tester, AtodeMobileApp(controller: controller()));
+      await pumpApp(
+        tester,
+        AtodeMobileApp(controller: controller(client: null)),
+      );
       await tester.pumpAndSettle();
       await goTo(tester, 'settings');
     }
 
-    testWidgets('shows passkey, GitHub, and token, in this order', (
-      tester,
-    ) async {
-      await open(tester, TargetPlatform.iOS);
-      double top(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dy;
-      expect(top('passkey-sign-in'), lessThan(top('github-sign-in')));
-      expect(
-        top('github-sign-in'),
-        lessThan(tester.getTopLeft(find.text('Or use a token instead')).dy),
-      );
-      expect(find.text('Sign in with GitHub'), findsOneWidget);
-      debugDefaultTargetPlatformOverride = null;
-    });
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+      testWidgets('shows passkey, GitHub, and token, in this order, on '
+          '${platform.name}', (tester) async {
+        await open(tester, platform);
+        double top(String key) =>
+            tester.getTopLeft(find.byKey(ValueKey(key))).dy;
+        expect(top('passkey-sign-in'), lessThan(top('github-sign-in')));
+        expect(
+          top('github-sign-in'),
+          lessThan(tester.getTopLeft(find.text('Or use a token instead')).dy),
+        );
+        expect(find.text('Sign in with GitHub'), findsOneWidget);
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
 
     testWidgets('signs in with GitHub on the production server', (
       tester,
@@ -278,8 +327,12 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
-    testWidgets('has no GitHub button on Android yet', (tester) async {
+    testWidgets('has no GitHub button on Android with no Auth Tab and no '
+        'verified App Link', (tester) async {
+      browser = FakeBrowser(supported: false);
       await open(tester, TargetPlatform.android);
+      expect(find.byKey(const ValueKey('passkey-sign-in')), findsOneWidget);
+      expect(find.byKey(const ValueKey('token')), findsOneWidget);
       expect(find.byKey(const ValueKey('github-sign-in')), findsNothing);
       debugDefaultTargetPlatformOverride = null;
     });
