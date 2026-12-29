@@ -145,6 +145,48 @@ void main() {
     );
   });
 
+  test('GH22-AC6 wrong passkey answers of the Android app block the address '
+      'with the production score', () async {
+    // This server has no ATODE_BOT_BLOCK_SCORE, so the score is 50.
+    expect(Platform.environment, isNot(contains('ATODE_BOT_BLOCK_SCORE')));
+    final statuses = <int>[];
+    // A failure is 1 point and an answer over the limit is 2 points.
+    while (statuses.length < 40) {
+      final request = await http.postUrl(
+        serverUri(pod, '/auth/passkey/sign-in'),
+      );
+      request.headers.contentType = ContentType.json;
+      request.add(
+        utf8.encode(
+          jsonEncode({
+            'id': 'AAAA',
+            'clientDataJSON': 'AAAA',
+            'authenticatorData': 'AAAA',
+            'signature': 'AAAA',
+            'client_id': 'atode-android',
+          }),
+        ),
+      );
+      final response = await request.close();
+      final body = await utf8.decodeStream(response);
+      statuses.add(response.statusCode);
+      if (body.contains('Blocked')) break;
+    }
+    expect(statuses.take(limit), everyElement(HttpStatus.forbidden));
+    expect(
+      statuses.sublist(limit, statuses.length - 1),
+      everyElement(HttpStatus.tooManyRequests),
+    );
+    expect(statuses.last, HttpStatus.forbidden);
+    expect(statuses, hasLength(limit + (50 - limit + 1) ~/ 2 + 1));
+    // The block is for each route, also for a good request.
+    final next = await post(
+      '/auth/passkey/options',
+      json: {'purpose': 'sign-in'},
+    );
+    expect(next.statusCode, HttpStatus.forbidden);
+  });
+
   test('wrong codes at the token route', () async {
     await expectLimit(
       () => post(

@@ -65,7 +65,9 @@ void main() {
         ...Platform.environment,
         'ATODE_EXTENSION_IDS': extensionId,
         'ATODE_RATE_AUTH_FAILURES': '1000/600',
-        // Each refused sign-in of this file adds to the score of one IP.
+        // Each refused sign-in adds to the bot score of its IP, and all
+        // tests of this file use one IP. sign_in_limits_test.dart proves
+        // the block with the production score.
         'ATODE_BOT_BLOCK_SCORE': '100000',
         'ATODE_IOS_APP_IDS': 'ABCDE12345.com.example.atode',
         'ATODE_IOS_PASSKEY_ORIGINS': iosOrigin,
