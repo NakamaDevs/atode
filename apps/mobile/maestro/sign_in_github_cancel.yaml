@@ -1,0 +1,8 @@
+# GH22-AC14: the person closes the browser, and the app stores nothing.
+appId: com.nakamadevs.atode
+---
+- back
+- extendedWaitUntil:
+    visible: "You stopped the sign-in."
+    timeout: 20000
+- assertVisible: "Sync is off."

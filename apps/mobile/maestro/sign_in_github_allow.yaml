@@ -1,0 +1,12 @@
+# GH22-AC16: GitHub (a stub) signs the synthetic owner in, Allow sends the
+# redirect, and the app shows the account.
+appId: com.nakamadevs.atode
+---
+- tapOn: "Sign in with GitHub"
+- extendedWaitUntil:
+    visible: "Allow this client?"
+    timeout: 30000
+- tapOn: "Allow"
+- extendedWaitUntil:
+    visible: 'Signed in with GitHub as atode-e2e-owner, on .*'
+    timeout: 30000

@@ -1,0 +1,26 @@
+# GH22-AC21: the passkey sheet ends with an error, and the app shows EXPECT.
+appId: com.nakamadevs.atode
+---
+- tapOn: "Server URL"
+- eraseText: 40
+- tapOn: "Server URL"
+- eraseText: 40
+- inputText: ${SERVER_URL}
+- pressKey: Enter
+- tapOn: "Sign in with a passkey"
+# With no passkey, Android can show a bar for a passkey on another device. Its
+# close button has no text of its own, so the tap goes to its position. For
+# some hosts, Android answers with an error and shows no bar.
+- extendedWaitUntil:
+    visible: "Sign in another way|${EXPECT}"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Sign in another way"
+    commands:
+      - tapOn:
+          point: "78%,95%"
+- extendedWaitUntil:
+    visible: ${EXPECT}
+    timeout: 30000
+- assertVisible: "Sync is off."

@@ -1,0 +1,21 @@
+# GH22-AC11, GH22-AC16: the three ways are in Settings, and the GitHub
+# button opens the page of the server in the browser.
+appId: com.nakamadevs.atode
+---
+- tapOn: "Open menu"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Sign in with GitHub"
+    timeout: 20000
+- assertVisible: "Sign in with a passkey"
+- assertVisible: "Or use a token instead"
+- tapOn: "Server URL"
+- eraseText: 40
+- tapOn: "Server URL"
+- eraseText: 40
+- inputText: ${SERVER_URL}
+- pressKey: Enter
+- tapOn: "Sign in with GitHub"
+- extendedWaitUntil:
+    visible: "Connect to Atode"
+    timeout: 60000

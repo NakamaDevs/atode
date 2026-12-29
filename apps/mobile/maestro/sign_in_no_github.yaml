@@ -1,0 +1,13 @@
+# GH22-AC11: with no Auth Tab and no verified App Link, Settings shows the
+# passkey and the token, and no GitHub button.
+appId: com.nakamadevs.atode
+---
+- tapOn: "Open menu"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Sign in with a passkey"
+    timeout: 20000
+- assertVisible: "Or use a token instead"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "Sign in with GitHub"

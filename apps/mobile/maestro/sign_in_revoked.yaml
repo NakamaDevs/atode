@@ -1,0 +1,11 @@
+# GH22-AC16: after Revoke in the web app, the next sync asks for a new
+# sign-in.
+appId: com.nakamadevs.atode
+---
+- swipe:
+    start: 50%, 30%
+    end: 50%, 75%
+    duration: 800
+- extendedWaitUntil:
+    visible: '[\s\S]*${EXPECT}[\s\S]*'
+    timeout: 30000
