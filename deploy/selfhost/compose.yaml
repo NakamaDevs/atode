@@ -32,9 +32,9 @@ services:
       start_period: 10s
 
   server:
-    # ghcr.io/nakamadevs/atode-server:0.17.1. The image is for amd64 only. On
+    # ghcr.io/nakamadevs/atode-server:0.18.0. The image is for amd64 only. On
     # an arm64 host, Docker must emulate amd64.
-    image: ghcr.io/nakamadevs/atode-server@sha256:9297fb1d4a1b61ceb150835e0b3821579995c72bce3ce485e1ed62b45aa39f64
+    image: ghcr.io/nakamadevs/atode-server@sha256:f550016cb1915a1cd21094e31358c63f2f5d21ec5fb7a84fca47dd5e1d7cbe71
     platform: linux/amd64
     environment:
       SERVERPOD_DATABASE_PASSWORD: ${ATODE_DB_PASSWORD:?set ATODE_DB_PASSWORD in .env}

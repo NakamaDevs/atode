@@ -30,7 +30,7 @@ Android origin does not work for an iOS or a web challenge.
 ### Not checked
 
 - The web app in a real browser with the owner's account.
-- The self-hosting files with this image: they still use server 0.16.1.
+- The self-hosting files with this image: they still use server 0.17.1.
 - A real passkey from an Android device (GH22-AC1, GH22-AC18). Production lists
   three certificates of Play app signing. It is not confirmed which Android
   version reports which one.

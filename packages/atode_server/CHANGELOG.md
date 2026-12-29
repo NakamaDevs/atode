@@ -10,6 +10,10 @@ under the new version. See `docs/releasing.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- `deploy/selfhost/compose.yaml` uses the image of server 0.18.0 (#113).
+
 ## [0.18.0] - 2026-12-29
 
 ### Added
