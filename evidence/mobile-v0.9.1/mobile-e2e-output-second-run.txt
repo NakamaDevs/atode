@@ -1,0 +1,33 @@
+Building the release APK (mise run mobile:package) ...
+Starting the emulator Pixel_9_API_35 headless ...
+Atode mobile E2E run (GH18-AC1 to AC3)
+date:     2026-12-29T00:22:47Z
+commit:   8feaeb08fe6d7c71ba63740766258532fe459233 (with local changes)
+emulator: Pixel_9_API_35, Android 15, arm64-v8a
+chrome:   159.0.8154.112
+apk:      atode-mobile-0.9.1.apk, sha256 f68024174f1a322c87edecb48715e8c0cc786c060017deccf6ab9783d8129724
+run:      282ff646
+
+GH18-AC1 V2-AC9: a cold ACTION_SEND
+  ok: one row, for the cold share
+  ok: MainActivity took the share at start once
+  screenshot: build/evidence/mobile/mobile-cold.png
+GH18-AC2 V2-AC10: a warm ACTION_SEND
+  ok: the status is "Saved"
+  ok: the warm share is the newest row
+  ok: the share came through onNewIntent once
+  ok: no second cold start
+  screenshot: build/evidence/mobile/mobile-warm.png
+GH18-AC2: a rotation saves nothing more
+  ok: two rows and "Saved" after the rotation
+  screenshot: build/evidence/mobile/mobile-rotated.png
+GH18-AC2: a start from the recent apps repeats no share
+  ok: still two rows
+  ok: no share result on the screen
+  ok: the old intent was not taken as a share
+GH18-AC3 V2-AC8 V2-AC11: share a page from Chrome, offline
+FAILED: timed out waiting for the page in Chrome
+  app labels: []
+  screenshot: build/evidence/mobile/failure.png
+
+Some checks failed.
