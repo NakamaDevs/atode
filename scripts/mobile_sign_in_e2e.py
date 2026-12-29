@@ -81,10 +81,16 @@ class Relay:
 
     def __init__(self, port: int) -> None:
         self.target = port
-        self.traffic = bytearray()
+        # One part for each direction of each connection, so that a secret in
+        # two packets stays in one piece.
+        self._parts: list[bytearray] = []
         self.listener = socket.create_server(("127.0.0.1", 0))
         self.port = self.listener.getsockname()[1]
         threading.Thread(target=self._accept, daemon=True).start()
+
+    def traffic(self) -> bytes:
+        """What passed until now, also in a connection that is still open."""
+        return b"\n".join(bytes(part) for part in list(self._parts))
 
     def _accept(self) -> None:
         while True:
@@ -103,6 +109,7 @@ class Relay:
 
     def _pass(self, source: socket.socket, sink: socket.socket) -> None:
         kept = bytearray()
+        self._parts.append(kept)
         try:
             while data := source.recv(65536):
                 kept += data
@@ -110,9 +117,6 @@ class Relay:
         except OSError:
             pass
         finally:
-            # One direction of one connection at a time, so that a secret
-            # in two packets stays in one piece.
-            self.traffic += kept + b"\n"
             for end in (source, sink):
                 try:
                     end.shutdown(socket.SHUT_RDWR)
@@ -222,7 +226,7 @@ class Checks(share.Checks):
 
     def secrets(self) -> None:
         log("GH22-AC15: no secret in the Android log")
-        found = found_secrets(bytes(self.relay.traffic))
+        found = found_secrets(self.relay.traffic())
         for kind, values in found.items():
             check(bool(values), f"the relay saw the {kind} of the run")
         text = self.device.adb("logcat", "-d", "-b", "all")

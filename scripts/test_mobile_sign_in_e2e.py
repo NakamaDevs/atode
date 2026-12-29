@@ -43,11 +43,11 @@ class SignInE2eTest(unittest.TestCase):
                     self.assertEqual(other.recv(64), b"question")
                     other.sendall(b"answer")
                     self.assertEqual(client.recv(64), b"answer")
-            end = time.monotonic() + 5
-            while time.monotonic() < end and not (b"question" in relay.traffic and b"answer" in relay.traffic):
-                time.sleep(0.01)
-        self.assertIn(b"question", relay.traffic)
-        self.assertIn(b"answer", relay.traffic)
+                    # Chrome keeps a connection open, so the traffic of an
+                    # open connection counts too.
+                    traffic = relay.traffic()
+        self.assertIn(b"question", traffic)
+        self.assertIn(b"answer", traffic)
 
 
 if __name__ == "__main__":
